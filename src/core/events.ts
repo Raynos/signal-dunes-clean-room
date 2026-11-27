@@ -1,0 +1,148 @@
+// Typed global event bus. Systems talk to each other through this, never by reaching into
+// each other's internals. Add new events to `GameEvents` (keep it alphabetical per section).
+
+import type { SurfaceKind } from '../world/height';
+
+export interface Vec3Like {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Minimal shape of anything that can hit / be hit. Full type lives in entities/actor.ts. */
+export interface ActorRef {
+  id: number;
+  kind: string;
+  name: string;
+  pos: Vec3Like;
+  level: number;
+}
+
+export type DamageKind = 'slash' | 'pierce' | 'blunt' | 'whip' | 'arrow' | 'bullet' | 'fire' | 'shock' | 'crush' | 'fall';
+
+export interface GameEvents {
+  // --- lifecycle ---------------------------------------------------------------------------
+  'game:ready': {};
+  'game:pause': { paused: boolean };
+  'game:saved': {};
+  'game:resize': { w: number; h: number; portrait: boolean };
+
+  // --- input -------------------------------------------------------------------------------
+  'input:device': { device: 'touch' | 'kbm' | 'gamepad' };
+
+  // --- player movement ---------------------------------------------------------------------
+  'player:jump': { double?: boolean };
+  'player:land': { impact: number; surface: SurfaceKind };
+  'player:footstep': { foot: 0 | 1; surface: SurfaceKind; speed: number; x: number; y: number; z: number };
+  'player:dodge': { dirX: number; dirZ: number };
+  'player:slide': { active: boolean };
+  /** Left the ground at speed off a crest while sliding. */
+  'player:launch': { speed: number };
+  'player:died': { killer?: ActorRef };
+  'player:respawn': {};
+  'player:area': { biome: string; name: string };
+  'player:grapple': { phase: 'throw' | 'latch' | 'pull' | 'release'; x: number; y: number; z: number };
+
+  // --- camera ------------------------------------------------------------------------------
+  'camera:mode': { mode: 'third' | 'first' | 'mount' | 'cinematic' };
+  'camera:shake': { amount: number; duration?: number; x?: number; y?: number; z?: number };
+
+  // --- combat ------------------------------------------------------------------------------
+  'combat:swing': { attacker: ActorRef; weapon: string; combo: number; heavy?: boolean };
+  'combat:shoot': { attacker: ActorRef; weapon: string; charged?: number };
+  'combat:hit': {
+    attacker: ActorRef | null; target: ActorRef; amount: number; crit: boolean; kind: DamageKind;
+    x: number; y: number; z: number; killed: boolean; weak?: boolean; blocked?: boolean;
+  };
+  'combat:miss': { attacker: ActorRef; x: number; y: number; z: number; surface?: SurfaceKind };
+  'combat:state': { inCombat: boolean };
+  'actor:spawned': { actor: ActorRef };
+  'actor:died': { actor: ActorRef; killer: ActorRef | null; xp: number };
+  'actor:aggro': { actor: ActorRef };
+
+  // --- rpg ---------------------------------------------------------------------------------
+  'rpg:xp': { amount: number; total: number; toNext: number };
+  'rpg:levelup': { level: number };
+  'rpg:loot': { itemId: string; count: number; rarity: string; name: string };
+  'rpg:gold': { amount: number; total: number };
+  'rpg:equip': { slot: string; itemId: string | null };
+  'rpg:weapon': { itemId: string | null; holstered: boolean; ranged: boolean };
+  'rpg:stats': {};
+  'rpg:inventory': {};
+
+  // --- quests ------------------------------------------------------------------------------
+  'quest:started': { id: string; title: string; kind: 'main' | 'side' | 'bounty' | 'happening' };
+  'quest:progress': { id: string; objective: number; have: number; need: number; text: string };
+  'quest:step': { id: string; step: number; title: string };
+  'quest:completed': { id: string; title: string; kind: 'main' | 'side' | 'bounty' | 'happening' };
+  'quest:failed': { id: string; title: string };
+  'quest:tracker': {};
+  /** Generic story flag set (quests, world scripts and cutscenes key off these). */
+  'story:flag': { flag: string; value: number | boolean | string };
+
+  // --- world -------------------------------------------------------------------------------
+  'world:interact': { id: string; kind: string };
+  'world:discover': { poi: string; name: string; kind: string; xp: number };
+  'world:collect': { id: string; kind: string; have: number; total: number };
+  'world:spire': { id: string; lit: boolean };
+  'world:happening': { id: string; phase: 'start' | 'end' | 'fail'; name: string };
+  'world:weather': { kind: 'clear' | 'wind' | 'storm' | 'lightning'; intensity: number };
+  'world:timeOfDay': { mood: string };
+  'npc:talk': { npc: string };
+  'dialog:open': { npc: string; node: string };
+  'dialog:close': { npc: string };
+  'shop:open': { shop: string };
+  'shop:close': { shop: string };
+
+  // --- mounts ------------------------------------------------------------------------------
+  'mount:on': { kind: 'camel' | 'singer' | 'boss'; id: number };
+  'mount:off': { kind: 'camel' | 'singer' | 'boss'; id: number; thrown?: boolean };
+  'singer:breach': { x: number; y: number; z: number; size: number };
+  'singer:hook': { phase: 'call' | 'hooked' | 'climb' | 'riding' | 'lost' };
+
+  // --- boss --------------------------------------------------------------------------------
+  'boss:phase': { phase: number; name: string };
+  'boss:stomp': { x: number; y: number; z: number; power: number };
+  'boss:core': { id: string; broken: boolean; remaining: number };
+  'boss:defeated': {};
+
+  // --- ui ----------------------------------------------------------------------------------
+  'ui:toast': { text: string; kind?: 'info' | 'warn' | 'loot' | 'quest' | 'xp'; icon?: string };
+  'ui:banner': { title: string; sub?: string; kind?: 'area' | 'quest' | 'level' | 'boss' | 'discover' };
+  'ui:prompt': { text: string | null; action?: string };
+  'ui:open': { panel: 'inventory' | 'map' | 'quests' | 'shop' | 'dialog' | 'pause' | 'bounties' | 'character' | null };
+  'ui:damageNumber': { x: number; y: number; z: number; amount: number; crit: boolean; kind: 'dealt' | 'taken' | 'heal' | 'xp' };
+}
+
+type Handler<T> = (payload: T) => void;
+
+export class Events {
+  private map = new Map<string, Set<Handler<any>>>();
+
+  on<K extends keyof GameEvents>(type: K, fn: Handler<GameEvents[K]>): () => void {
+    let set = this.map.get(type);
+    if (!set) this.map.set(type, (set = new Set()));
+    set.add(fn);
+    return () => set!.delete(fn);
+  }
+
+  once<K extends keyof GameEvents>(type: K, fn: Handler<GameEvents[K]>): () => void {
+    const off = this.on(type, (p) => {
+      off();
+      fn(p);
+    });
+    return off;
+  }
+
+  emit<K extends keyof GameEvents>(type: K, payload: GameEvents[K]): void {
+    const set = this.map.get(type);
+    if (!set) return;
+    for (const fn of [...set]) {
+      try {
+        fn(payload);
+      } catch (err) {
+        console.error(`[events] handler for ${type} threw`, err);
+      }
+    }
+  }
+}
