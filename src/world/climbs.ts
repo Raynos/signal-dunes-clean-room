@@ -18,6 +18,7 @@ export const CLIMBS: ClimbDef[] = [
   { id: 'kestrel', massif: 'mesa_kestrel', toward: [214, 112], color: 0x8f1f1a },
   { id: 'farseer', massif: 'farseer', toward: [40, -44], color: 0xe8dcc0 },
   { id: 'roost', massif: 'kite_roost', toward: [-66, -168], color: 0xd9b25a },
+  { id: 'pool', massif: 'mesa_north', toward: [214, -14], color: 0x2f6f6a },
 ];
 
 export interface ClimbFoot {

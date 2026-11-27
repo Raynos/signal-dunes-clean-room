@@ -182,7 +182,7 @@ function oases(A: Area, parent: THREE.Object3D, r: () => number) {
   reeds(A, d.x + 3, d.z - 2, 8, 2.4, 1.1, 0x9a8a52);
   // The Hidden Pool
   const h = POI.mirror_pool, hy = A.h(h.x, h.z);
-  parent.add(makeWater(h.x, h.z, 7, hy + 0.35));
+  parent.add(makeWater(h.x, h.z, 7, hy + 1.25));
   for (let i = 0; i < 5; i++) { const a = i * 1.3, rr = 7.5 + r() * 2; palm(A, h.x + Math.sin(a) * rr, h.z + Math.cos(a) * rr, 5.5 + r() * 3, r() * 6, 0.12 + r() * 0.2); }
   reeds(A, h.x + 5, h.z + 3, 12, 2.6, 1.6); reeds(A, h.x - 5, h.z - 3, 9, 2.2, 1.4);
   // vista markers
@@ -292,6 +292,7 @@ export function buildSetPieces(parent: THREE.Object3D): void {
   redGate(red);
   climbStages(red, 'pulpit');
   climbStages(red, 'kestrel');
+  climbStages(red, 'pool');
   red.finish(parent);
   const wild = new Area('wilds', 306, DUST.sand, 'tan');
   listeners(wild);

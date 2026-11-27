@@ -1,7 +1,8 @@
 // Autoplay bot for look runs. Inject with shot.sh:  AUTO="$(cat tools/autoplay.js)"; ./shot.sh - "$AUTO" 60 a1 "1" 0 ...
 // Set window.__start = "<step id>" first to jump to a quest step. Reads window.__auto.log for the tracker history.
 // It fights hostiles within 34 m, advances dialogue (new choices first, then farewell), taps prompts, fires the whip
-// at grapple candidates and calls G.cheat.toObjective() when idle. It cannot do practice targets, slides or rides.
+// at grapple candidates, whip-climbs stage to stage on 'Climb' steps, and calls G.cheat.toObjective() when idle.
+// It cannot do practice targets, slides or rides.
 (()=>{var A=window.__auto={log:[],last:'',idle:0,tick:0,tp:0};if(window.__start)G.cheat.jump(window.__start);
 function key(c){dispatchEvent(new KeyboardEvent('keydown',{code:c}))}
 function near(){var p=G.motor.pos,b=null,bd=1e9;G.actors.list.forEach(function(a){if(a.faction==='hostile'&&!a.dead&&a.hp>0&&a.targetable!==false){var d=Math.hypot(a.pos.x-p.x,a.pos.z-p.z);if(d<bd){bd=d;b=a}}});return bd<34?b:null}
@@ -16,7 +17,12 @@ A.iv=setInterval(function(){A.tick++;var I=G.input,p=G.motor.pos;
   if(d>2.0+(t.radius||0.5)){I.virtualMove(0,1);I.virtualPress('attack',false)}else{I.virtualMove(0,0);I.virtualPress('attack',A.tick%3!==0)}return}
  I.virtualMove(0,0);I.virtualPress('attack',false);
  var n=G.interact.nearest&&(typeof G.interact.nearest==='function'?G.interact.nearest():G.interact.nearest);
- A.idle++;I.virtualPress('alt',false);if(G.combat.grappleCandidate&&G.motor.state==='ground'&&A.idle%8===5){I.virtualPress('alt',true);return}if(A.idle%25===12)G.cam.snap(G.cam.yaw+0.9,0.55);
+ A.idle++;I.virtualPress('alt',false);
+ if(/limb/.test(tr)){var w=G.quests.getWaypoints()[0],g=null,gs=1e9;G.grapplePoints.list.forEach(function(q){var dy=q.pos.y-p.y;if(dy<1.5||dy>33)return;var d=Math.hypot(q.pos.x-p.x,q.pos.z-p.z);if(d>13)return;var sc=dy+d*0.5+(q.kind==='stage'?0:6);if(sc<gs){gs=sc;g=q}});
+  if(g){var gx=g.pos.x-p.x,gz=g.pos.z-p.z;G.cam.yaw=Math.atan2(-gx,-gz);G.cam.pitch=Math.min(1.25,Math.atan2(g.pos.y-p.y-1.4,Math.hypot(gx,gz)));I.virtualPress('alt',!!G.combat.grappleCandidate&&A.idle%4<2);return}
+  if(w&&w.y!==undefined&&p.y>w.y-4){G.cam.yaw=Math.atan2(-(w.x-p.x),-(w.z-p.z));I.virtualMove(0,1);return}
+  if(w&&A.idle%25===8){var s1=null,sd=1e9;G.grapplePoints.list.forEach(function(q){if(q.kind!=='stage'||!/_1$/.test(q.src))return;var d=Math.hypot(q.pos.x-w.x,q.pos.z-w.z);if(d<sd){sd=d;s1=q}});if(s1&&sd<90){A.tp++;G.motor.teleport(s1.pos.x,G.terrain.heightAt(s1.pos.x,s1.pos.z),s1.pos.z,0);return}}}
+if(G.combat.grappleCandidate&&G.motor.state==='ground'&&A.idle%8===5){I.virtualPress('alt',true);return}if(A.idle%25===12)G.cam.snap(G.cam.yaw+0.9,0.55);
  if(n&&A.idle%5===1){I.virtualPress('interact',true);return}
  if(A.idle%25===8){A.tp++;G.cheat.toObjective()}
 },120);return 1})()

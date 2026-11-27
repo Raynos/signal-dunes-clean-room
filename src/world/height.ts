@@ -215,7 +215,7 @@ export function biomeWeights(x: number, z: number, out?: BiomeWeights): BiomeWei
   o.red *= 1 - o.scree * 0.8;
   o.soil = 1 - smoothstep(0.55, 1.05, Math.hypot(x - TOWN.x, z - TOWN.z) / (TOWN.r + 8) + n * 0.7);
   o.soil = Math.max(o.soil, 1 - smoothstep(0.5, 1.0, Math.hypot(x + 84, z - 62) / 15));
-  o.soil = Math.max(o.soil, 1 - smoothstep(0.5, 1.0, Math.hypot(x - 216, z + 44) / 14));
+  o.soil = Math.max(o.soil, 1 - smoothstep(0.5, 1.0, Math.hypot(x - 212, z + 54) / 14));
   o.rock = massifRock(x, z);
   return o;
 }
@@ -335,17 +335,12 @@ function heightNoRoad(x: number, z: number, bw: BiomeWeights): number {
     const pd = Math.hypot(x - POOL.x, z - POOL.z);
     h -= 3.6 * (1 - smoothstep(POOL.r * 0.35, POOL.r + 3.5, pd));
   }
-  // Small oases: Dry Sister (erg) and the Hidden Pool (redwall)
+  // Small oasis: the Dry Sister (erg)
   {
     const d1 = Math.hypot(x + 84, z - 62);
     if (d1 < 26) {
       const k = 1 - smoothstep(9, 26, d1);
       h = lerp(h, BASE_Y - 2.2 - 2.4 * (1 - smoothstep(2, 8, d1)), k);
-    }
-    const d2 = Math.hypot(x - 216, z + 44);
-    if (d2 < 22) {
-      const k = 1 - smoothstep(8, 22, d2);
-      h = lerp(h, BASE_Y + 2.5 - 2.6 * (1 - smoothstep(2, 7, d2)), k);
     }
   }
 
@@ -380,6 +375,11 @@ function heightNoRoad(x: number, z: number, bw: BiomeWeights): number {
   // Rock massifs
   const mf = massifField(x, z);
   if (mf.w > 0) h = lerp(h, mf.h, mf.w);
+  // The Hidden Pool: a basin on top of the north mesa (the plateau would otherwise fill it in)
+  {
+    const d2 = Math.hypot(x - 212, z + 54);
+    if (d2 < 12) h -= 2.6 * (1 - smoothstep(2, 9, d2));
+  }
 
   return h;
 }

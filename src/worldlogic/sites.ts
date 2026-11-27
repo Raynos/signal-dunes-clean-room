@@ -139,7 +139,7 @@ export const REST_SITES: SiteDef[] = [
   { id: 'rest_roost', kind: 'campfire', prompt: 'Rest at the Roost', x: -89, z: -195, r: 2.6, gate: 'none' },
   { id: 'rest_kesh', kind: 'campfire', prompt: 'Rest at Kesh\'s fire', x: 164, z: 74, r: 2.6, gate: 'none', settle: 14 },
   { id: 'rest_listeners', kind: 'campfire', prompt: 'Rest with the Pilgrim', x: 55, z: -140, r: 2.6, gate: 'none', settle: 8 },
-  { id: 'rest_hidden_pool', kind: 'campfire', prompt: 'Rest at the Hidden Pool', x: 219, z: -40, r: 2.6, gate: 'none', settle: 8 },
+  { id: 'rest_hidden_pool', kind: 'campfire', prompt: 'Rest at the Hidden Pool', x: 204, z: -49, r: 2.6, gate: 'none' },
 ];
 
 /** Shop counters beside each vendor (talking to the vendor also offers the shop). */

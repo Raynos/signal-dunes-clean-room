@@ -40,7 +40,7 @@ const SHARD_ROWS: Row[] = [
   [130, -62, 'mesa_top', 'redwall', 'On the Pulpit, west edge'],
   [206, -62, 'mesa_top', 'redwall', 'On the northern mesa'],
   [172, 34, 'ground', 'redwall', 'Halfway along the Narrows'],
-  [216, -44, 'pool', 'redwall', 'In the Hidden Pool'],
+  [212, -54, 'pool', 'redwall', 'In the Hidden Pool'],
   [190, -20, 'high', 'redwall', 'On the butte above the Red Gate arch'],
   [236, -24, 'mesa_top', 'redwall', 'On the lone eastern butte'],
   [214, 40, 'mesa_top', 'redwall', 'On the roof of Kestrel Hold'],

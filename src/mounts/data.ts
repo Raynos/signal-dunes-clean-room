@@ -44,7 +44,7 @@ export const LOST_CAMELS: { id: string; name: string; x: number; z: number }[] =
   { id: 'lost_camel_brine', name: 'Brine', x: -206, z: 70 },
   { id: 'lost_camel_ash', name: 'Ash', x: -104, z: -70 },
   { id: 'lost_camel_salteye', name: 'Salt-Eye', x: 126, z: 104 },
-  { id: 'lost_camel_oldsalt', name: 'Old Salt', x: 216, z: -44 },
+  { id: 'lost_camel_oldsalt', name: 'Old Salt', x: 219, z: -50 },
 ];
 
 /** A few lines for the drovers who walk with the caravans (shown as toasts when talked to). */

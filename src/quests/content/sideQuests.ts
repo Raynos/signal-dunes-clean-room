@@ -240,7 +240,7 @@ const lostString: QuestDef = {
         interact('lost_camel_brine', 'Find Brine near Singer\'s Cradle', -206, 70),
         interact('lost_camel_ash', 'Find Ash at the edge of the Wormgrave', -104, -70),
         interact('lost_camel_salteye', 'Find Salt-Eye on the rim of the Glass Flats', 126, 104),
-        interact('lost_camel_oldsalt', 'Find Old Salt', 216, -44),
+        interact('lost_camel_oldsalt', 'Find Old Salt', 219, -50),
       ],
       onComplete: [{ do: 'cue', id: 'camels_home' }],
     },

@@ -189,8 +189,8 @@ export const POIS: PoiDef[] = [
     blurb: 'A slot canyon barely two camels wide.' },
   { id: 'kestrel_hold', name: 'Kestrel Hold', kind: 'camp', x: 208, z: 46, r: 22, biome: 'redwall',
     blurb: 'The Hollow Banner stronghold, cut into the mesa.' },
-  { id: 'mirror_pool', name: 'The Hidden Pool', kind: 'secret', x: 216, z: -44, r: 12, biome: 'redwall',
-    blurb: 'An oasis in a blind canyon. Nobody will say who planted the palms.' },
+  { id: 'mirror_pool', name: 'The Hidden Pool', kind: 'secret', x: 212, z: -54, r: 12, biome: 'redwall',
+    blurb: 'An oasis on a mesa top, a whip climb above the road. Nobody will say who planted the palms.' },
   { id: 'pulpit', name: 'The Pulpit', kind: 'vista', x: 142, z: -52, r: 14, biome: 'redwall' },
 
   // Centre / misc
