@@ -484,7 +484,7 @@ export class AudioEngine implements AudioApi {
             const c = this.ctx;
             if (!c || c.currentTime - t0 > AUDIO_TUNE.lateLimit) return;
             const e2 = this.bank?.get(sfxKey(id, 0));
-            if (e2) this.startVoice(id, R, e2.buf, g, pan, lp, rate, delay, R.send ?? 0.12, R.ui ? this.uiBus : this.sfxBus);
+            if (e2) this.startVoice(id, R, e2.buf, g, pan, lp, rate, delay, R.ui ? 0 : R.send ?? 0.12, R.ui ? this.uiBus : this.sfxBus);
           });
           return;
         }
