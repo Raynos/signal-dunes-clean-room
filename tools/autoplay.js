@@ -1,15 +1,17 @@
-// Autoplay bot for look runs. Inject with shot.sh:  AUTO="$(cat tools/autoplay.js)"; ./shot.sh - "$AUTO" 60 a1 "1" 0 ...
+// Autoplay bot for look runs. Inject with shot.sh:  AUTO="$(grep -v '^//' tools/autoplay.js)"; ./shot.sh - "$AUTO" 60 a1 "1" 0 ...
 // Set window.__start = "<step id>" first to jump to a quest step. Reads window.__auto.log for the tracker history.
 // It fights hostiles within 34 m, advances dialogue (new choices first, then farewell), taps prompts, fires the whip
 // at grapple candidates, whip-climbs stage to stage on 'Climb' steps, walks to a waypoint within 45 m and calls
 // G.cheat.toObjective() for anything farther.
+// A step with no progress for 150 s is skipped with G.quests.advance and logged as SKIP (slides, rides, hooks).
 // It shoots the paper kites with the bow (posts it hits like any hostile). It cannot do slides or rides.
 (()=>{var A=window.__auto={log:[],last:'',idle:0,tick:0,tp:0};if(window.__start)G.cheat.jump(window.__start);
 function key(c){dispatchEvent(new KeyboardEvent('keydown',{code:c}))}
 function near(){var p=G.motor.pos,b=null,bd=1e9;G.actors.list.forEach(function(a){if(a.faction==='hostile'&&!a.dead&&a.hp>0&&a.targetable!==false&&Math.abs(a.pos.y-p.y)<6){var d=Math.hypot(a.pos.x-p.x,a.pos.z-p.z);if(d<bd){bd=d;b=a}}});return bd<34?b:null}
 A.iv=setInterval(function(){A.tick++;var I=G.input,p=G.motor.pos;
  var tr=G.quests.getTracker().map(function(t){return t.title+':'+(t.lines||t.objectives||[]).map(function(o){return (o.text||o)+(o.need>1?' '+o.have+'/'+o.need:'')}).join('/')}).join(' ; ');
- if(tr!==A.last){A.last=tr;A.log.push('['+Math.round(G.time.real)+'s L'+G.rpg.level+'] '+tr.slice(0,110))}
+ A.stall=(A.stall||0)+1;if(A.stall>1250){A.stall=0;var q0=G.quests.getTracker()[0];if(q0){A.log.push('SKIP '+q0.stepTitle);G.quests.advance(q0.questId)}}
+ if(tr!==A.last){A.stall=0;A.last=tr;A.log.push('['+Math.round(G.time.real)+'s L'+G.rpg.level+'] '+tr.slice(0,110))}
  if(G.rpg.hp<G.rpg.maxHp*0.5)G.rpg.heal(9999);
  I.virtualPress('interact',false);
  if(G.dialog&&G.dialog.isOpen){I.virtualMove(0,0);I.virtualPress('attack',false);var cs=document.querySelectorAll('.choice');if(cs.length>1){var seen=A.seen||(A.seen={});var pick=null;for(var i=0;i<cs.length;i++){var k=cs[i].textContent;if(!/Farewell|Goodbye|Leave|Not now|Later/i.test(k)&&!seen[k]){pick=cs[i];seen[k]=1;break}}if(!pick)pick=cs[cs.length-1];if(A.tick%3===0)pick.click()}else key('Space');return}
