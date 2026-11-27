@@ -1,0 +1,207 @@
+// The player as an Actor (`G.player`): what enemies target and hit. Position/yaw mirror the motor,
+// hp mirrors G.rpg (authoritative). Incoming hits go through resolveDamage: dodge i-frames and
+// combat i-frames (skills, respawn) negate them, otherwise rpg.rollIncoming mitigates and
+// rpg.damage applies, then stagger / knockback / feedback. Death -> respawn at the rest point.
+//
+// HitInfo conventions for enemies hitting the player:
+//  - `amount` is the enemy's RAW damage (enemyStats.damage x move mult). The player rolls it
+//    against defence using `attacker.level`. Set `(hit as any).premitigated = true` to skip that
+//    (boss percent hits already rolled with combatMath.rollPercentHit).
+//  - `crit: true` forces a crit roll (x1.5). `stagger` >= 1 staggers (unless hyper-armoured).
+//  - `knockback` m/s along (dirX, dirZ).
+
+import * as THREE from 'three';
+import { G } from '../core/g';
+import { Actor, type HitInfo, type HitResult } from './actor';
+import { PLAYER_START, TOWN } from '../world/zone';
+import { groundYBelow } from '../core/physics';
+import { COMBAT_TUNING as T } from '../combat/tuning';
+import { emit, haptic, hitStop, shake, slowMo } from '../combat/util';
+
+const _p = new THREE.Vector3();
+
+export class Player extends Actor {
+  kind = 'player';
+  /** Where the player comes back after dying. */
+  readonly respawnPoint = new THREE.Vector3(PLAYER_START.x, 0, PLAYER_START.z);
+  respawnYaw = PLAYER_START.yaw;
+  /** Seconds until respawn while dead (0 when alive). */
+  deadTimer = 0;
+  /** Extra invulnerability (respawn grace, cutscenes). Seconds left. */
+  invulnTime = 0;
+  /** Last attacker that hurt us (for death recaps / music). */
+  lastAttacker: Actor | null = null;
+  private perfectCd = 0;
+  private townKnown = false;
+
+  constructor() {
+    super();
+    this.name = 'You';
+    this.faction = 'player';
+    this.radius = 0.4;
+    this.height = 1.78;
+    this.syncFromSystems();
+    G.events?.on('world:discover', (p) => {
+      if (p.poi === 'lastwater' || p.kind === 'town') this.reachTown();
+    });
+    G.events?.on('world:interact', (p) => {
+      if (p.kind === 'rest' || p.kind === 'campfire' || p.kind === 'bed') {
+        const m = G.motor;
+        if (m) this.setRespawn(m.pos.x, m.pos.z, m.yaw);
+      }
+    });
+  }
+
+  /** Set the rest point (x, z on the ground; y is resolved at respawn). */
+  setRespawn(x: number, z: number, yaw?: number): void {
+    this.respawnPoint.set(x, 0, z);
+    if (yaw !== undefined) this.respawnYaw = yaw;
+  }
+
+  /** True while hits pass through (dodge i-frames, skill i-frames, respawn grace, dead). */
+  get iframes(): boolean {
+    if (!this.alive || this.invulnTime > 0) return true;
+    if (G.motor?.invulnerable) return true;
+    const c = G.combat as unknown as { iframes?: boolean } | undefined;
+    return !!c?.iframes;
+  }
+
+  private reachTown() {
+    if (this.townKnown) return;
+    this.townKnown = true;
+    this.setRespawn(TOWN.x, TOWN.z, 0);
+  }
+
+  private syncFromSystems() {
+    const m = G.motor;
+    if (m) {
+      this.pos.copy(m.pos);
+      this.vel.copy(m.vel);
+      this.yaw = m.yaw;
+    }
+    const rpg = G.rpg;
+    if (rpg) {
+      this.maxHp = rpg.maxHp;
+      if (this.alive) this.hp = rpg.hp;
+      this.level = rpg.level;
+    }
+  }
+
+  update(dt: number): void {
+    this.syncFromSystems();
+    if (this.invulnTime > 0) this.invulnTime -= dt;
+    if (this.perfectCd > 0) this.perfectCd -= dt;
+    // Walking into Lastwater makes it the rest point.
+    if (!this.townKnown && Math.hypot(this.pos.x - TOWN.x, this.pos.z - TOWN.z) < TOWN.r) this.reachTown();
+    // rpg hp can reach 0 without a hit through us (falls, scripted damage).
+    if (this.alive && G.rpg && G.rpg.hp <= 0) {
+      this.hp = 0;
+      this.alive = false;
+      this.die(null);
+    }
+    if (!this.alive) {
+      this.deadTimer -= dt;
+      if (this.deadTimer <= 0) this.respawn();
+    }
+  }
+
+  protected override resolveDamage(hit: HitInfo): HitResult {
+    if (!this.alive) return { dealt: 0, killed: false };
+    if (this.iframes) {
+      // Perfect dodge: a hit that only missed because of dodge i-frames.
+      if (G.motor?.invulnerable && T.perfectDodgeSlowMo > 0 && this.perfectCd <= 0 && hit.attacker) {
+        this.perfectCd = T.perfectDodgeCooldown;
+        slowMo(T.perfectDodgeSlowMo, T.perfectDodgeTime);
+        haptic('light');
+      }
+      return { dealt: 0, killed: false };
+    }
+    const rpg = G.rpg;
+    let amount = Math.max(0, hit.amount);
+    let crit = !!hit.crit;
+    if (rpg && !(hit as any).premitigated) {
+      const roll = rpg.rollIncoming(amount, hit.attacker?.level ?? rpg.level, 1, crit ? 1 : 0);
+      amount = roll.amount;
+      crit = roll.crit;
+    }
+    amount = Math.round(amount);
+    if (amount <= 0) return { dealt: 0, killed: false };
+    hit.crit = crit;
+    // Actor.takeDamage subtracts `dealt` from this.hp; rpg keeps its own (authoritative) copy.
+    if (rpg) rpg.damage(amount);
+    this.lastAttacker = hit.attacker;
+    return { dealt: amount, killed: false };
+  }
+
+  protected override onDamaged(hit: HitInfo, res: HitResult): void {
+    if (res.dealt <= 0) return;
+    if (G.rpg) this.hp = G.rpg.hp;
+    const p = hit.point ?? this.aimPoint(_p);
+    emit('ui:damageNumber', { x: p.x, y: p.y, z: p.z, amount: res.dealt, crit: !!hit.crit, kind: 'taken' });
+    const frac = res.dealt / Math.max(1, this.maxHp);
+    shake(T.hurtShakeBase + frac * T.hurtShakePerHp, 0.3);
+    haptic(frac > 0.15 ? 'heavy' : 'medium');
+    if (frac >= T.hurtHitStopFrac) hitStop(T.hurtHitStopMs / 1000);
+    const c = G.combat as unknown as { armored?: boolean; onPlayerHurt?: (h: HitInfo, dealt: number) => void } | undefined;
+    c?.onPlayerHurt?.(hit, res.dealt);
+    if (res.killed) return;
+
+    // Push: direction from the hit, else away from the attacker.
+    let dx = hit.dirX ?? 0, dz = hit.dirZ ?? 0;
+    if (dx === 0 && dz === 0 && hit.attacker) {
+      dx = this.pos.x - hit.attacker.pos.x;
+      dz = this.pos.z - hit.attacker.pos.z;
+    }
+    const l = Math.hypot(dx, dz);
+    if (l > 1e-4) { dx /= l; dz /= l; }
+    const kb = hit.knockback ?? 0;
+    const st = hit.stagger ?? 0;
+    const m = G.motor;
+    if (!m) return;
+    const armored = !!c?.armored || !!G.rpg?.hasTag?.('armor');
+    if (st >= T.playerPoise && !armored) {
+      m.stagger(dx, dz, Math.max(kb, 2), T.playerStaggerTime * Math.min(2, st));
+    } else if (kb > 0 && l > 1e-4) {
+      const k = kb * T.playerNudge * (armored ? 0.3 : 1);
+      m.impulse(dx * k, 0, dz * k);
+    }
+  }
+
+  protected override onKilled(hit: HitInfo): void {
+    if (G.rpg) G.rpg.setHp(0);
+    this.die(hit.attacker);
+  }
+
+  private die(killer: Actor | null) {
+    this.deadTimer = T.respawnDelay;
+    G.motor?.setDead(true);
+    shake(0.6, 0.6);
+    haptic('heavy');
+    emit('player:died', { killer: killer ?? undefined });
+  }
+
+  /** Bring the player back at the rest point (also usable by scripts). */
+  respawn(): void {
+    const rp = this.respawnPoint;
+    let y = G.terrain ? G.terrain.heightAt(rp.x, rp.z) : 0;
+    if (G.physics) {
+      try { y = groundYBelow(rp.x, rp.z, y + 60); } catch { /* terrain only */ }
+    }
+    const m = G.motor;
+    if (m) {
+      m.setDead(false);
+      m.teleport(rp.x, y + 0.05, rp.z, this.respawnYaw);
+    }
+    this.alive = true;
+    this.deadTimer = 0;
+    this.invulnTime = T.respawnInvuln;
+    this.lastAttacker = null;
+    // rpg refills hp + waterskin on this event.
+    emit('player:respawn', {});
+    if (G.rpg) {
+      if (G.rpg.hp <= 0) G.rpg.setHp(G.rpg.maxHp);
+      this.hp = G.rpg.hp;
+    } else this.hp = this.maxHp;
+    this.syncFromSystems();
+  }
+}
