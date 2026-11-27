@@ -56,12 +56,13 @@ export interface UzurCoreDef {
 export const UZUR_CORES: UzurCoreDef[] = [
   // Health is the budget rpg/enemyStats.ts sets for the fight. Measured with a level-13 character in
   // the gear the story hands out (68 a blow on a leg core): about ten minutes, not half an hour.
+  // The hind cores show from one flank only and only while the leg is planted, so they carry half.
   { id: 'leg_fl', name: 'Left Foreleg Core', hp: 9000, phase: 1, limb: 'fl' },
   { id: 'leg_fr', name: 'Right Foreleg Core', hp: 9000, phase: 1, limb: 'fr' },
-  { id: 'leg_bl', name: 'Left Hind Core', hp: 9000, phase: 1, limb: 'bl' },
-  { id: 'leg_br', name: 'Right Hind Core', hp: 9000, phase: 1, limb: 'br' },
-  { id: 'chest_l', name: 'Left Heart Core', hp: 16000, phase: 2, limb: null },
-  { id: 'chest_r', name: 'Right Heart Core', hp: 16000, phase: 2, limb: null },
+  { id: 'leg_bl', name: 'Left Hind Core', hp: 4500, phase: 1, limb: 'bl' },
+  { id: 'leg_br', name: 'Right Hind Core', hp: 4500, phase: 1, limb: 'br' },
+  { id: 'chest_l', name: 'Left Heart Core', hp: 12000, phase: 2, limb: null },
+  { id: 'chest_r', name: 'Right Heart Core', hp: 12000, phase: 2, limb: null },
 ];
 
 /** Damage-kind multipliers on cores (it is stone: crush it, shoot it; whips barely scratch). */
