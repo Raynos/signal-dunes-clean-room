@@ -1,0 +1,543 @@
+// Uzur-Tor, the Mountain That Walks: the visual rig.
+//
+// A colossus built from stratified rock masses hung on a simple bone hierarchy. Dormant, it
+// kneels with its head bowed and is crusted over with slabs and drifted sand so that from
+// anywhere in the zone it reads as a mountain. The boss logic (entities/boss) drives the bones.
+//
+// Local space: faces -z, y up, x to its right. All sizes in metres.
+
+import * as THREE from 'three';
+import { mulberry32, lerp, clamp01, easeInOutCubic, smoothstep, noise2, fbm2, ridged2 } from '../core/math';
+import { buildBoulderGeometry, makeRockMaterial, ROCK_PALETTES } from '../world/rocks';
+
+/** Overall scale of the colossus. */
+export const SLEEPER_SCALE = 1.25;
+const S = SLEEPER_SCALE;
+
+export const DIM = {
+  thigh: 31 * S,
+  shin: 31 * S,
+  footH: 7 * S,
+  hipW: 13 * S,      // half distance between hip joints
+  pelvisH: 15 * S,
+  abdomen: 24 * S,   // spine length pelvis -> chest joint
+  chest: 26 * S,     // chest joint -> neck
+  shoulderW: 27 * S, // half shoulder width
+  upperArm: 34 * S,
+  forearm: 34 * S,
+  hand: 11 * S,
+  head: 15 * S,
+};
+/** Hip joint height when standing straight. */
+export const STAND_HIP = DIM.thigh + DIM.shin + DIM.footH;
+
+export type BoneName =
+  | 'pelvis' | 'spine' | 'chest' | 'head'
+  | 'armL' | 'foreL' | 'handL' | 'armR' | 'foreR' | 'handR'
+  | 'thighL' | 'shinL' | 'footL' | 'thighR' | 'shinR' | 'footR';
+
+export type Pose = Partial<Record<BoneName, [number, number, number]>> & { hipY: number; hipZ?: number; lean?: number };
+
+/** Kneeling, sitting back on its heels, hands on the ground, head bowed: the mountain. */
+export const POSE_DORMANT: Pose = {
+  hipY: 0.36 * DIM.shin + 4 * S,
+  hipZ: 6 * S,
+  pelvis: [0.12, 0, 0],
+  thighL: [1.36, 0, 0.3], thighR: [1.36, 0, -0.3],
+  shinL: [-2.58, 0, 0], shinR: [-2.58, 0, 0],
+  footL: [1.15, 0, 0], footR: [1.15, 0, 0],
+  spine: [0.34, 0, 0],
+  chest: [0.42, 0, 0],
+  head: [0.74, 0, 0.05],
+  armL: [0.58, 0, 0.5], armR: [0.52, 0, -0.5],
+  foreL: [0.62, 0, -0.34], foreR: [0.7, 0, 0.34],
+  handL: [0.3, 0, 0], handR: [0.3, 0, 0],
+};
+
+export const POSE_STAND: Pose = {
+  hipY: STAND_HIP - 3 * S,
+  pelvis: [0.04, 0, 0],
+  thighL: [0.1, 0, 0.07], thighR: [0.1, 0, -0.07],
+  shinL: [-0.2, 0, 0], shinR: [-0.2, 0, 0],
+  footL: [0.1, 0, 0], footR: [0.1, 0, 0],
+  spine: [0.16, 0, 0],
+  chest: [0.2, 0, 0],
+  head: [0.12, 0, 0],
+  armL: [0.1, 0, 0.2], armR: [0.1, 0, -0.2],
+  foreL: [0.28, 0, -0.06], foreR: [0.28, 0, 0.06],
+  handL: [0.1, 0, 0], handR: [0.1, 0, 0],
+};
+
+export interface CoreDef {
+  id: string;
+  bone: BoneName;
+  pos: [number, number, number];
+  radius: number;
+}
+
+/** The five signal cores (weak points), in bone-local space. */
+export const SLEEPER_CORES: CoreDef[] = [
+  { id: 'core_shin_l', bone: 'shinL', pos: [1.5 * S, -DIM.shin * 0.62, -6.4 * S], radius: 4.2 * S },
+  { id: 'core_shin_r', bone: 'shinR', pos: [-1.5 * S, -DIM.shin * 0.62, -6.4 * S], radius: 4.2 * S },
+  { id: 'core_chest', bone: 'chest', pos: [0, DIM.chest * 0.42, -13.5 * S], radius: 5.4 * S },
+  { id: 'core_back', bone: 'chest', pos: [0, DIM.chest * 0.5, 13 * S], radius: 5.0 * S },
+  { id: 'core_head', bone: 'head', pos: [0, DIM.head * 0.62, -6.8 * S], radius: 4.0 * S },
+];
+
+/** Mountain shell lobes: [cx, cz, rx, rz, height, power]. Faces -z; heights before the -50 drop. */
+const LOBES: number[][] = [
+  [0, 8, 112, 118, 128, 1.5],    // the mass
+  [3, 14, 70, 66, 182, 1.5],     // summit: the bowed back
+  [-3, -30, 36, 32, 150, 1.3],   // the brow
+  [-46, 6, 44, 46, 156, 1.4],    // left shoulder
+  [50, 0, 44, 48, 143, 1.4],     // right shoulder
+  [-36, -60, 38, 38, 96, 1.4],   // knees / hands
+  [34, -64, 38, 38, 88, 1.4],
+  [6, 70, 60, 52, 112, 1.4],     // heels and the long back slope
+];
+
+export class SleeperRig {
+  readonly root = new THREE.Group();
+  readonly bones = {} as Record<BoneName, THREE.Group>;
+  readonly material: THREE.ShaderMaterial;
+  readonly shellMaterial: THREE.ShaderMaterial;
+  /**
+   * The mountain: a continuous shell of rock over the kneeling body, pre-fractured into slabs
+   * that slough off when it wakes. While it is intact the body underneath is not drawn.
+   */
+  readonly shell: { mesh: THREE.Mesh; out: THREE.Vector3; speed: number; delay: number; spin: number; gone: boolean }[] = [];
+  readonly shellGroup = new THREE.Group();
+  /** The ruined Fifth Voice as it shows on the dormant summit. */
+  readonly summitSpire = new THREE.Group();
+  shellIntact = true;
+  readonly cores: { def: CoreDef; mesh: THREE.Mesh; light: THREE.Mesh; alive: boolean }[] = [];
+  readonly spire: THREE.Group;
+  private eyeMat: THREE.MeshBasicMaterial;
+  private coreMat: THREE.MeshBasicMaterial;
+  /** 0 = stone-dead mountain, 1 = fully awake (veins, eyes, cores lit). */
+  awake = 0;
+  private pose: Pose = structuredClone(POSE_DORMANT);
+  private geos: THREE.BufferGeometry[] = [];
+
+  constructor() {
+    this.material = makeRockMaterial({ ...ROCK_PALETTES.sleeper, vein: 0xff6a22 }, { groundShadow: false });
+    this.material.uniforms.uLocalTex.value = 1;
+    this.material.uniforms.uFacet.value = 0.45;
+    this.shellMaterial = makeRockMaterial({ ...ROCK_PALETTES.sleeper, dust: 0xa58a6c, dustAmount: 0.95 }, { groundShadow: false, side: THREE.DoubleSide });
+    this.shellMaterial.uniforms.uLocalTex.value = 1;
+    this.shellMaterial.uniforms.uFacet.value = 0.3;
+    this.eyeMat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
+    this.coreMat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
+
+    // A few shared boulder shapes; every chunk is a scaled instance with its own texture offset.
+    for (let i = 0; i < 7; i++) this.geos.push(buildBoulderGeometry(900 + i * 17, { detail: 12, blocky: 4.2, strata: 0.035 }));
+
+    this.buildSkeleton();
+    this.buildBody();
+    this.spire = this.buildCrownSpire();
+    this.buildCores();
+    this.buildShell();
+    this.applyPose(this.pose);
+    this.setShellIntact(true);
+  }
+
+  private bone(name: BoneName, parent: THREE.Object3D, x: number, y: number, z: number): THREE.Group {
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(x, y, z);
+    g.rotation.order = 'YXZ';
+    parent.add(g);
+    this.bones[name] = g;
+    return g;
+  }
+
+  private buildSkeleton() {
+    const D = DIM;
+    const pelvis = this.bone('pelvis', this.root, 0, STAND_HIP, 0);
+    const spine = this.bone('spine', pelvis, 0, D.pelvisH * 0.5, 0);
+    const chest = this.bone('chest', spine, 0, D.abdomen, 0);
+    this.bone('head', chest, 0, D.chest + 2 * S, -3 * S);
+    for (const side of [1, -1] as const) {
+      const L = side === 1 ? 'L' : 'R';
+      // +x is the creature's right; "L" limbs sit at -x. Keep the naming consistent with that.
+      const sx = side === 1 ? -1 : 1;
+      const arm = this.bone(`arm${L}` as BoneName, chest, sx * D.shoulderW, D.chest * 0.78, 0);
+      const fore = this.bone(`fore${L}` as BoneName, arm, 0, -D.upperArm, 0);
+      this.bone(`hand${L}` as BoneName, fore, 0, -D.forearm, 0);
+      const thigh = this.bone(`thigh${L}` as BoneName, pelvis, sx * D.hipW, -D.pelvisH * 0.2, 0);
+      const shin = this.bone(`shin${L}` as BoneName, thigh, 0, -D.thigh, 0);
+      this.bone(`foot${L}` as BoneName, shin, 0, -D.shin, 0);
+    }
+  }
+
+  private chunkCount = 0;
+  /** Add one rock mass to a bone. Size is full extents; rot is Euler XYZ. */
+  private chunk(
+    parent: THREE.Object3D, x: number, y: number, z: number, sx: number, sy: number, sz: number,
+    rot: [number, number, number] = [0, 0, 0], mat: THREE.Material = this.material,
+  ): THREE.Mesh {
+    const n = this.chunkCount++;
+    const src = this.geos[n % this.geos.length];
+    const geo = src.clone();
+    geo.scale(sx / 2, sy / 2, sz / 2);
+    geo.computeVertexNormals();
+    const count = geo.getAttribute('position').count;
+    const off = new Float32Array(count * 3);
+    const ox = (n * 37.7) % 211, oy = (n * 13.3) % 97, oz = (n * 71.1) % 173;
+    for (let i = 0; i < count; i++) {
+      off[i * 3] = ox; off[i * 3 + 1] = oy; off[i * 3 + 2] = oz;
+    }
+    geo.setAttribute('aTexOff', new THREE.BufferAttribute(off, 3));
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.rotation.set(rot[0], rot[1], rot[2]);
+    m.castShadow = false;
+    m.receiveShadow = false;
+    m.frustumCulled = false;
+    parent.add(m);
+    return m;
+  }
+
+  private buildBody() {
+    const D = DIM;
+    const b = this.bones;
+    const c = (p: THREE.Object3D, x: number, y: number, z: number, sx: number, sy: number, sz: number, r?: [number, number, number]) =>
+      this.chunk(p, x * S, y * S, z * S, sx * S, sy * S, sz * S, r);
+
+    // Pelvis: a wide wedge with hip blocks.
+    c(b.pelvis, 0, 0, 0, 36, 17, 24);
+    c(b.pelvis, -14, -3, 1, 15, 15, 19, [0, 0.2, 0.1]);
+    c(b.pelvis, 14, -3, 1, 15, 15, 19, [0, -0.2, -0.1]);
+    c(b.pelvis, 0, -6, -6, 16, 12, 12, [0.3, 0, 0]);
+    // Abdomen: stacked slabs narrowing to the waist, like a column of bedded stone.
+    c(b.spine, 0, 4, 0, 30, 11, 21, [0, 0.1, 0]);
+    c(b.spine, 0, 12, -0.5, 26, 10, 19, [0, -0.15, 0.04]);
+    c(b.spine, 0, 20, -1, 30, 10, 21, [0.05, 0.1, -0.03]);
+    // Chest: the great mass. Broad plates front and back, shoulder ridges.
+    c(b.chest, 0, 10, 0, 50, 24, 29, [0.06, 0, 0]);
+    c(b.chest, 0, 22, 1, 58, 15, 27, [0.02, 0, 0]);
+    c(b.chest, -13, 12, -11, 21, 21, 10, [0.1, 0.25, 0.06]);
+    c(b.chest, 13, 12, -11, 21, 21, 10, [0.1, -0.25, -0.06]);
+    c(b.chest, 0, 13, 12.5, 40, 26, 9, [-0.12, 0, 0]);
+    c(b.chest, -27, 23, 0, 20, 17, 23, [0, 0, 0.35]);
+    c(b.chest, 27, 23, 0, 20, 17, 23, [0, 0, -0.35]);
+    // Spinal ridge: a row of upthrust fins down the back.
+    for (let i = 0; i < 5; i++) c(b.chest, (i % 2 ? 1.5 : -1.5), 2 + i * 6.2, 16.5 - i * 0.5, 7 + (i % 3) * 2, 9, 9 - i * 0.6, [-0.5, 0.2 * (i % 2 ? 1 : -1), 0]);
+    for (let i = 0; i < 3; i++) c(b.spine, 0, 3 + i * 7, 12, 6, 8, 7, [-0.4, 0, 0]);
+    // Neck + head: a blunt wedge, heavy brow, no jaw. It has a face only if you look for one.
+    c(b.chest, 0, 27, -2, 16, 9, 15);
+    c(b.head, 0, 7, 0, 19, 16, 21, [0.08, 0, 0]);
+    c(b.head, 0, 12.5, -5.5, 21, 6.5, 12, [0.34, 0, 0]);   // brow
+    c(b.head, 0, 2.5, -7.5, 13, 8, 8, [-0.2, 0, 0]);        // muzzle slab
+    c(b.head, -8.5, 6, 1, 6, 13, 16, [0, 0, 0.14]);
+    c(b.head, 8.5, 6, 1, 6, 13, 16, [0, 0, -0.14]);
+    // Eyes: deep sockets under the brow that kindle when it wakes.
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(1.5 * S, 12, 8), this.eyeMat);
+      eye.position.set(sx * 5.2 * S, 8.6 * S, -9.6 * S);
+      eye.scale.set(1.5, 0.55, 0.6);
+      eye.frustumCulled = false;
+      b.head.add(eye);
+    }
+
+    for (const L of ['L', 'R'] as const) {
+      const sx = L === 'L' ? -1 : 1;
+      const arm = b[`arm${L}` as BoneName];
+      const fore = b[`fore${L}` as BoneName];
+      const hand = b[`hand${L}` as BoneName];
+      const thigh = b[`thigh${L}` as BoneName];
+      const shin = b[`shin${L}` as BoneName];
+      const foot = b[`foot${L}` as BoneName];
+      // Shoulder boss + upper arm (two masses) + elbow
+      c(arm, sx * 1, 1, 0, 21, 19, 22, [0, 0, sx * 0.2]);
+      c(arm, 0, -12, 0, 15, 20, 16, [0, sx * 0.3, 0]);
+      c(arm, 0, -26, 0.5, 13, 16, 14, [0.1, 0, 0]);
+      c(fore, 0, 0, 0, 14, 12, 15);
+      // Forearm flares toward the wrist: a club.
+      c(fore, 0, -11, -0.5, 14, 18, 15, [0, sx * 0.2, 0]);
+      c(fore, 0, -25, -1, 18, 18, 19, [0.05, 0, 0]);
+      // Fist: a boulder with knuckle blocks.
+      c(hand, 0, -5, -1, 19, 15, 20);
+      for (let k = 0; k < 3; k++) c(hand, (k - 1) * 6, -11.5, -5, 6, 8, 9, [0.3, 0, 0]);
+      // Thigh (two masses), knee cap
+      c(thigh, 0, -8, 0, 20, 22, 21, [0, sx * 0.15, 0]);
+      c(thigh, 0, -23, -0.5, 17, 18, 18);
+      c(shin, 0, 0, -2, 16, 13, 17, [0.2, 0, 0]);
+      // Shin: column that widens to the ankle, with a greave plate on the front.
+      c(shin, 0, -13, 0, 14, 20, 15, [0, sx * 0.25, 0]);
+      c(shin, 0, -26, 0, 17, 14, 17);
+      c(shin, 0, -16, -6, 11, 22, 6, [0.08, 0, 0]);
+      // Foot: a long slab with a heel block.
+      c(foot, 0, -3, -7, 19, 9, 31, [0, 0, 0]);
+      c(foot, 0, -1, 6, 15, 11, 13, [0, 0, 0]);
+    }
+    void D;
+  }
+
+  /** The Fifth Voice: a broken signal spire growing out of its shoulders like a crown. */
+  private buildCrownSpire(): THREE.Group {
+    const g = new THREE.Group();
+    const b = this.bones.chest;
+    g.position.set(0, DIM.chest * 0.9, 9 * S);
+    g.rotation.x = -0.28;
+    b.add(g);
+    this.addShafts(g);
+    return g;
+  }
+
+  private addShafts(g: THREE.Group) {
+    const stone = this.material;
+    const shaft = (h: number, r0: number, r1: number, x: number, z: number, tilt: number, ry: number) => {
+      const geo = new THREE.CylinderGeometry(r1, r0, h, 7, 6);
+      const pos = geo.getAttribute('position');
+      const rng = mulberry32(Math.round(h * 100));
+      for (let i = 0; i < pos.count; i++) {
+        const k = 1 + (rng() - 0.5) * 0.14;
+        pos.setXYZ(i, pos.getX(i) * k, pos.getY(i), pos.getZ(i) * k);
+      }
+      geo.translate(0, h / 2, 0);
+      geo.computeVertexNormals();
+      const off = new Float32Array(pos.count * 3).fill(31.7);
+      geo.setAttribute('aTexOff', new THREE.BufferAttribute(off, 3));
+      const m = new THREE.Mesh(geo, stone);
+      m.position.set(x, 0, z);
+      m.rotation.set(tilt, ry, 0, 'YXZ');
+      m.frustumCulled = false;
+      g.add(m);
+      return m;
+    };
+    shaft(34 * S, 3.4 * S, 0.9 * S, 0, 0, 0, 0);
+    shaft(19 * S, 2.4 * S, 0.7 * S, -5 * S, 1 * S, 0.22, 1.3);
+    shaft(15 * S, 2.1 * S, 0.5 * S, 5.5 * S, 0.5 * S, 0.3, -1.4);
+    shaft(10 * S, 1.8 * S, 0.5 * S, 1 * S, 4 * S, 0.35, 3.1);
+  }
+
+  private buildCores() {
+    for (const def of SLEEPER_CORES) {
+      const bone = this.bones[def.bone];
+      // A cluster of crystal shards around a bright heart.
+      const g = new THREE.Group();
+      g.position.set(def.pos[0], def.pos[1], def.pos[2]);
+      bone.add(g);
+      const shard = new THREE.OctahedronGeometry(def.radius * 0.62, 0);
+      shard.scale(0.55, 1.5, 0.55);
+      const rng = mulberry32(def.id.length * 131 + def.radius * 10);
+      let first: THREE.Mesh | null = null;
+      for (let i = 0; i < 7; i++) {
+        const m = new THREE.Mesh(shard, this.coreMat);
+        const a = (i / 7) * Math.PI * 2;
+        const tilt = i === 0 ? 0 : 0.5 + rng() * 0.5;
+        m.rotation.set(Math.cos(a) * tilt, rng() * 3, Math.sin(a) * tilt);
+        const sc = i === 0 ? 1 : 0.45 + rng() * 0.35;
+        m.scale.setScalar(sc);
+        m.frustumCulled = false;
+        g.add(m);
+        first = first ?? m;
+      }
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(def.radius * 0.5, 12, 8), this.coreMat);
+      glow.frustumCulled = false;
+      g.add(glow);
+      g.visible = false;
+      this.cores.push({ def, mesh: g as unknown as THREE.Mesh, light: glow, alive: true });
+    }
+  }
+
+  /** Height of the mountain shell above the root at a local point (metres; may be negative). */
+  static shellHeight(x: number, z: number): number {
+    let y = -1e9;
+    for (let i = 0; i < LOBES.length; i++) {
+      const L = LOBES[i];
+      const d = Math.hypot((x - L[0]) / L[2], (z - L[1]) / L[3]);
+      const v = d < 1 ? L[4] * Math.pow(1 - d * d, L[5]) : L[4] * (1 - d) * 0.7;
+      // polynomial smooth max
+      const k = 22;
+      const hh = Math.max(k - Math.abs(y - v), 0) / k;
+      y = Math.max(y, v) + hh * hh * k * 0.25;
+    }
+    y -= 50;
+    // Erosion: ridged spurs and gullies running down the fall line, stronger higher up.
+    const up = clamp01((y + 20) / 150);
+    const ang = Math.atan2(z - 8, x);
+    const rad = Math.hypot(x, z - 8);
+    const spur = ridged2(ang * 2.6 + fbm2(x / 60, z / 60, 2, 7) * 1.2, rad / 150, 3, 11) - 0.45;
+    y += spur * 24 * (0.35 + up * 0.65) * smoothstep(-45, -10, y) * (1 - smoothstep(95, 128, y) * 0.8);
+    y += fbm2(x / 30, z / 30, 4, 13) * 9 + noise2(x / 7, z / 7, 17) * 1.2;
+    // Bedded cliffs: benches and risers, as on any desert peak.
+    const step = 17;
+    const t = (y + noise2(x / 90, z / 90, 19) * 5) / step;
+    const f = t - Math.floor(t);
+    const yT = (Math.floor(t) + smoothstep(0.5, 0.95, f)) * step;
+    y = lerp(y, yT, 0.42 * smoothstep(-25, 10, y));
+    return y;
+  }
+
+  private buildShell() {
+    const cell = 1.9;
+    const x0 = -122, x1 = 122, z0 = -118, z1 = 134;
+    const nx = Math.round((x1 - x0) / cell) + 1;
+    const nz = Math.round((z1 - z0) / cell) + 1;
+    const H = new Float32Array(nx * nz);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) H[j * nx + i] = SleeperRig.shellHeight(x0 + i * cell, z0 + j * cell);
+    const hAt = (i: number, j: number) => H[Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))];
+
+    // Fracture pattern: Voronoi cells, smaller near the summit.
+    const rng = mulberry32(4242);
+    const seeds: { x: number; z: number; quads: number[] }[] = [];
+    for (let i = 0; i < 34; i++) {
+      const a = rng() * Math.PI * 2;
+      const r = Math.pow(rng(), 0.75) * 100;
+      seeds.push({ x: Math.cos(a) * r, z: 8 + Math.sin(a) * r * 1.05, quads: [] });
+    }
+    const FLOOR = -46;
+    for (let j = 0; j < nz - 1; j++) {
+      for (let i = 0; i < nx - 1; i++) {
+        if (Math.max(hAt(i, j), hAt(i + 1, j), hAt(i, j + 1), hAt(i + 1, j + 1)) < FLOOR) continue;
+        const cx = x0 + (i + 0.5) * cell, cz = z0 + (j + 0.5) * cell;
+        // jitter the lookup so fracture lines are ragged
+        const jx = cx + noise2(cx / 9, cz / 9, 23) * 5, jz = cz + noise2(cx / 9 + 40, cz / 9, 23) * 5;
+        let best = 0, bd = 1e9;
+        for (let s = 0; s < seeds.length; s++) {
+          const d = (jx - seeds[s].x) ** 2 + (jz - seeds[s].z) ** 2;
+          if (d < bd) { bd = d; best = s; }
+        }
+        seeds[best].quads.push(j * nx + i);
+      }
+    }
+    for (const seed of seeds) {
+      if (seed.quads.length === 0) continue;
+      const map = new Map<number, number>();
+      const pos: number[] = [], nor: number[] = [], dust: number[] = [], idx: number[] = [];
+      let sx = 0, sy = 0, sz = 0;
+      const vert = (i: number, j: number) => {
+        const key = j * nx + i;
+        let id = map.get(key);
+        if (id !== undefined) return id;
+        id = pos.length / 3;
+        const x = x0 + i * cell, z = z0 + j * cell, y = Math.max(hAt(i, j), FLOOR - 6);
+        pos.push(x, y, z);
+        const gx = (hAt(i + 1, j) - hAt(i - 1, j)) / (2 * cell), gz = (hAt(i, j + 1) - hAt(i, j - 1)) / (2 * cell);
+        const il = 1 / Math.hypot(gx, 1, gz);
+        nor.push(-gx * il, il, -gz * il);
+        dust.push(1 - smoothstep(-34, -6, y + noise2(x / 14, z / 14, 29) * 9));
+        sx += x; sy += y; sz += z;
+        map.set(key, id);
+        return id;
+      };
+      for (const q of seed.quads) {
+        const i = q % nx, j = (q / nx) | 0;
+        const a = vert(i, j), b = vert(i + 1, j), c = vert(i, j + 1), d = vert(i + 1, j + 1);
+        idx.push(a, c, b, b, c, d);
+      }
+      const n = pos.length / 3;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      geo.setAttribute('aDust', new THREE.Float32BufferAttribute(dust, 1));
+      geo.setAttribute('aTexOff', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+      geo.setIndex(idx);
+      const mesh = new THREE.Mesh(geo, this.shellMaterial);
+      mesh.frustumCulled = false;
+      this.shellGroup.add(mesh);
+      const cx = sx / n, cy = sy / n, cz = sz / n - 8;
+      const l = Math.hypot(cx, cz) || 1;
+      this.shell.push({
+        mesh, out: new THREE.Vector3(cx / l, 0, cz / l),
+        speed: 5 + rng() * 6,
+        // The summit cracks first; the skirts go last.
+        delay: clamp01(1 - (cy + 40) / 170) * 5.5 + rng() * 1.2,
+        spin: (rng() - 0.5) * 0.25, gone: false,
+      });
+    }
+    this.root.add(this.shellGroup);
+
+    // The broken spire that crowns the summit: the one thing on the mountain that was built.
+    this.addShafts(this.summitSpire);
+    const sy = SleeperRig.shellHeight(3, 14);
+    this.summitSpire.position.set(3, sy - 6, 14);
+    this.summitSpire.rotation.set(-0.16, 0.4, 0.1);
+    this.root.add(this.summitSpire);
+  }
+
+  // -------------------------------------------------------------------------------------------
+
+  applyPose(p: Pose) {
+    const b = this.bones;
+    b.pelvis.position.y = p.hipY;
+    b.pelvis.position.z = p.hipZ ?? 0;
+    for (const k of Object.keys(b) as BoneName[]) {
+      const r = p[k];
+      if (r) b[k].rotation.set(r[0], r[1], r[2]);
+    }
+  }
+
+  /** Blend between two poses into the live pose and apply it. */
+  blendPose(a: Pose, b: Pose, t: number) {
+    const k = easeInOutCubic(clamp01(t));
+    const out = this.pose;
+    out.hipY = lerp(a.hipY, b.hipY, k);
+    out.hipZ = lerp(a.hipZ ?? 0, b.hipZ ?? 0, k);
+    for (const name of Object.keys(this.bones) as BoneName[]) {
+      const ra = a[name] ?? [0, 0, 0];
+      const rb = b[name] ?? [0, 0, 0];
+      out[name] = [lerp(ra[0], rb[0], k), lerp(ra[1], rb[1], k), lerp(ra[2], rb[2], k)];
+    }
+    this.applyPose(out);
+  }
+
+  /** World position of a core (for hit zones, aim assist, VFX). */
+  corePos(i: number, out: THREE.Vector3): THREE.Vector3 {
+    return (this.cores[i].mesh as unknown as THREE.Object3D).getWorldPosition(out);
+  }
+
+  /** Intact: the mountain. Not intact: slabs are free to fall and the body is drawn. */
+  setShellIntact(v: boolean) {
+    this.shellIntact = v;
+    this.bones.pelvis.visible = !v;
+    this.summitSpire.visible = v;
+    if (v) {
+      this.shellGroup.visible = true;
+      for (const c of this.shell) {
+        c.mesh.position.set(0, 0, 0);
+        c.mesh.rotation.set(0, 0, 0);
+        c.mesh.visible = true;
+        c.gone = false;
+      }
+    }
+  }
+
+  /** Slough the mountain off. Call every frame with seconds since waking began. */
+  updateShell(t: number, dt: number) {
+    let left = 0;
+    for (const c of this.shell) {
+      if (c.gone) continue;
+      left++;
+      if (t < c.delay) {
+        // Pre-break shudder.
+        const k = clamp01((t - c.delay + 1.2) / 1.2);
+        c.mesh.position.y = Math.sin(t * 47 + c.delay * 9) * 0.25 * k;
+        continue;
+      }
+      const lt = t - c.delay;
+      const p = c.mesh.position;
+      p.addScaledVector(c.out, c.speed * dt * (0.4 + lt * 0.5));
+      p.y -= (2 + lt * 13) * dt;
+      c.mesh.rotation.x += c.spin * dt * c.out.z;
+      c.mesh.rotation.z -= c.spin * dt * c.out.x;
+      if (p.y < -150) {
+        c.mesh.visible = false;
+        c.gone = true;
+      }
+    }
+    if (left === 0) this.shellGroup.visible = false;
+    return left;
+  }
+
+  update(_dt: number, time: number) {
+    const a = this.awake;
+    this.material.uniforms.uVeinGlow.value = a * (0.75 + 0.25 * Math.sin(time * 1.7));
+    const flick = 0.85 + 0.15 * Math.sin(time * 9.0);
+    this.eyeMat.color.setRGB(9 * a * flick, 3.2 * a * flick, 0.7 * a);
+    this.coreMat.color.setRGB(7 * a, 3.4 * a * (0.8 + 0.2 * Math.sin(time * 3.1)), 1.0 * a);
+    for (const c of this.cores) (c.mesh as unknown as THREE.Object3D).visible = a > 0.02 && c.alive;
+  }
+}

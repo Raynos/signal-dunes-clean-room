@@ -127,11 +127,18 @@ uniform float uAspect;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
-vec3 aces(vec3 x) {
-  // Narkowicz fit, with a touch of pre-desaturation on very bright values to avoid neon clipping.
-  float l = dot(x, vec3(0.2126, 0.7152, 0.0722));
-  x = mix(x, vec3(l), smoothstep(2.0, 12.0, l) * 0.35);
+float acesC(float x) {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+vec3 tonemap(vec3 x) {
+  // Per-channel ACES skews bright orange toward yellow. Blend with a hue-preserving version
+  // (curve applied to the peak channel) so lit sand stays sand-coloured, then let the very
+  // brightest values roll off to white.
+  vec3 pc = vec3(acesC(x.r), acesC(x.g), acesC(x.b));
+  float m = max(max(x.r, x.g), max(x.b, 1e-4));
+  vec3 hp = x * (acesC(m) / m);
+  vec3 c = mix(hp, pc, 0.3);
+  return mix(c, vec3(1.0), smoothstep(3.0, 14.0, m) * 0.6);
 }
 
 void main() {
@@ -167,7 +174,7 @@ void main() {
   col += rays;
 
   col *= uExposure;
-  col = aces(col);
+  col = tonemap(col);
 
   // Grade (display-referred): tint, contrast about mid grey, saturation, split tone.
   col *= uTint;

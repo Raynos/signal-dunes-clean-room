@@ -9,7 +9,7 @@ import {
 } from '../core/math';
 import {
   ZONE_HALF, WIND_DIR, ROADS, ROAD_HALF_WIDTH, RIDGES, MASSIFS, TOWN, POOL, GLASS_Y, BASE_Y,
-  SLEEPER, DUNGEON, BIOMES, type BiomeId,
+  SLEEPER, DUNGEON, BIOMES, type BiomeId, type MassifDef,
 } from './zone';
 
 export type SurfaceKind = 'sand' | 'ash' | 'salt' | 'rock' | 'road' | 'soil' | 'water' | 'scree';
@@ -220,6 +220,27 @@ export function biomeWeights(x: number, z: number, out?: BiomeWeights): BiomeWei
   return o;
 }
 
+/**
+ * Normalised footprint distance of a massif at a world point: < 1 inside, 1 on the rim.
+ * The cliff meshes (world/rocks.ts) are built on the d = 1 contour of this same function.
+ */
+export function massifD(m: MassifDef, x: number, z: number): number {
+  const dx = x - m.x;
+  const dz = z - m.z;
+  const c = Math.cos(m.rot);
+  const s = Math.sin(m.rot);
+  const lx = (dx * c + dz * s) / m.rx;
+  const lz = (-dx * s + dz * c) / m.rz;
+  // Super-ellipse footprint with a wobbly rim.
+  const wob = 1 + 0.16 * noise2(x / 9 + m.x, z / 9 + m.z, 5) + 0.07 * noise2(x / 3.3, z / 3.3, 6);
+  return Math.pow(Math.pow(Math.abs(lx), 2.6) + Math.pow(Math.abs(lz), 2.6), 1 / 2.6) / wob;
+}
+
+/** Plateau surface height of a massif at a point (before blending with the ground around it). */
+export function massifTopY(m: MassifDef, x: number, z: number): number {
+  return m.top + fbm2(x / 14, z / 14, 3, 33) * 1.6 + noise2(x / 4, z / 4, 34) * 0.3;
+}
+
 function massifField(x: number, z: number): { h: number; w: number } {
   // Returns blended plateau height and weight for rock massifs.
   let w = 0;
@@ -228,19 +249,13 @@ function massifField(x: number, z: number): { h: number; w: number } {
     const dx = x - m.x;
     const dz = z - m.z;
     if (Math.abs(dx) > m.rx + m.rz + 12 || Math.abs(dz) > m.rx + m.rz + 12) continue;
-    const c = Math.cos(m.rot);
-    const s = Math.sin(m.rot);
-    const lx = (dx * c + dz * s) / m.rx;
-    const lz = (-dx * s + dz * c) / m.rz;
-    // Super-ellipse footprint with a wobbly rim.
-    const wob = 1 + 0.16 * noise2(x / 9 + m.x, z / 9 + m.z, 5) + 0.08 * noise2(x / 3.3, z / 3.3, 6);
-    const d = Math.pow(Math.pow(Math.abs(lx), 2.6) + Math.pow(Math.abs(lz), 2.6), 1 / 2.6) / wob;
-    const edge = m.kind === 'pinnacle' ? 0.34 : 0.2;
-    const k = 1 - smoothstep(1 - edge, 1.0, d);
+    const d = massifD(m, x, z);
+    // The heightfield rises well inside the rim (so coarse terrain LODs never poke through);
+    // the cliff mesh and its cap hide the join.
+    const k = 1 - smoothstep(0.72, 0.9, d);
     if (k > w) {
       w = k;
-      const topNoise = fbm2(x / 14, z / 14, 3, 33) * 2.2 + noise2(x / 4, z / 4, 34) * 0.4;
-      h = m.top + topNoise - (m.kind === 'pinnacle' ? d * d * 5 : 0);
+      h = massifTopY(m, x, z);
     }
   }
   return { h, w };

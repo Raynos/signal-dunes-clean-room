@@ -8,6 +8,9 @@ import { initRenderer } from './render/renderer';
 import { makeNoiseTexture } from './render/textures';
 import { TerrainMesh, TerrainShadowBaker } from './world/terrainMesh';
 import { PLAYER_START } from './world/zone';
+import { buildLandforms } from './world/landforms';
+import { SleeperRig } from './entities/sleeperRig';
+import { SLEEPER } from './world/zone';
 import { setMood, mood, MOODS, U } from './render/atmosphere';
 
 async function boot() {
@@ -34,12 +37,31 @@ async function boot() {
   G.scene.add(tmesh.group);
   const shadowBaker = new TerrainShadowBaker(tmesh.textures.height);
   G.terrainMesh = tmesh;
+  const t1 = performance.now();
+  G.landforms = buildLandforms();
+  console.log(`[boot] landforms ${(performance.now() - t1).toFixed(0)} ms`);
+  const t2 = performance.now();
+  const sleeper = new SleeperRig();
+  sleeper.root.position.set(SLEEPER.x, terrain.heightAt(SLEEPER.x, SLEEPER.z), SLEEPER.z);
+  sleeper.root.rotation.y = Math.atan2(-(PLAYER_START.x - SLEEPER.x), -(PLAYER_START.z - SLEEPER.z)) + 0.5;
+  G.scene.add(sleeper.root);
+  G.sleeperRig = sleeper;
+  console.log(`[boot] sleeper ${(performance.now() - t2).toFixed(0)} ms`);
 
   // Temporary look-around camera until the player rig lands.
   const cam = G.camera;
   const start = PLAYER_START;
   const view = { x: start.x, z: start.z, yaw: start.yaw, pitch: -0.02, h: 2.2 };
   G.view = view;
+  // Debug helper: stand at (x,z) `h` metres up and look at a world point.
+  G.look = (x: number, z: number, h: number, tx: number, ty: number, tz: number, fov = 62) => {
+    const y = terrain.heightAt(x, z) + h;
+    const dx = tx - x, dy = ty - y, dz = tz - z;
+    view.x = x; view.z = z; view.h = h;
+    view.yaw = Math.atan2(-dx, -dz);
+    view.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    cam.fov = fov; cam.updateProjectionMatrix();
+  };
   G.setMood = setMood;
   G.mood = mood;
   G.MOODS = MOODS;
@@ -60,6 +82,7 @@ async function boot() {
     cam.position.set(view.x, terrain.heightAt(view.x, view.z) + view.h, view.z);
     cam.rotation.set(view.pitch, view.yaw, 0);
     cam.updateMatrixWorld();
+    sleeper.update(tm.dt, tm.now);
     tmesh.update(cam.position);
     rs.shadowFocus.copy(cam.position);
     shadowBaker.update(G.renderer);

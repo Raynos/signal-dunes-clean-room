@@ -256,19 +256,35 @@ export interface MassifDef {
 }
 
 export const MASSIFS: MassifDef[] = [
-  // Redwall: two long mesas with the Narrows between, and the gate arch on the road.
+  // Redwall: mesas with the Narrows slot canyon between two of them, and gate buttes on the road.
   { id: 'mesa_pulpit', x: 142, z: -52, rx: 30, rz: 24, rot: 0.3, top: 58, kind: 'mesa' },
-  { id: 'mesa_north', x: 206, z: -62, rx: 34, rz: 30, rot: -0.2, top: 48, kind: 'mesa' },
-  { id: 'mesa_kestrel', x: 210, z: 48, rx: 30, rz: 38, rot: 0.1, top: 52, kind: 'mesa' },
-  { id: 'mesa_narrows_w', x: 152, z: 40, rx: 16, rz: 40, rot: 0.08, top: 40, kind: 'mesa' },
-  { id: 'butte_gate_n', x: 190, z: -20, rx: 12, rz: 11, rot: 0, top: 44, kind: 'butte' },
-  { id: 'butte_gate_s', x: 191, z: 16, rx: 12, rz: 11, rot: 0, top: 42, kind: 'butte' },
+  { id: 'mesa_north', x: 206, z: -62, rx: 34, rz: 28, rot: -0.2, top: 48, kind: 'mesa' },
+  { id: 'mesa_kestrel', x: 212, z: 50, rx: 33, rz: 38, rot: 0.1, top: 52, kind: 'mesa' },
+  { id: 'mesa_narrows_w', x: 153, z: 42, rx: 19, rz: 40, rot: 0.08, top: 40, kind: 'mesa' },
+  { id: 'butte_gate_n', x: 190, z: -22, rx: 12, rz: 11, rot: 0, top: 40, kind: 'butte' },
+  { id: 'butte_gate_s', x: 191, z: 18, rx: 12, rz: 11, rot: 0, top: 38, kind: 'butte' },
   { id: 'butte_e', x: 236, z: -24, rx: 12, rz: 16, rot: 0.4, top: 36, kind: 'butte' },
   // Lone features
-  { id: 'farseer', x: 56, z: -66, rx: 9, rz: 8, rot: 0.5, top: 46, kind: 'pinnacle' },
+  { id: 'farseer', x: 56, z: -66, rx: 7.5, rz: 7, rot: 0.5, top: 44, kind: 'pinnacle' },
   { id: 'kite_roost', x: -92, z: -200, rx: 14, rz: 12, rot: 0.2, top: 34, kind: 'butte' },
-  { id: 'threadneedle', x: -112, z: 110, rx: 9, rz: 5, rot: 0.9, top: 26, kind: 'pinnacle' },
-  { id: 'lastwater_rock', x: -36, z: -14, rx: 13, rz: 10, rot: -0.4, top: 20, kind: 'butte' },
+  { id: 'lastwater_rock', x: -36, z: -14, rx: 12, rz: 9, rot: -0.4, top: 14, kind: 'butte' },
+];
+
+/** Natural rock arches (pure meshes; the ground under them is ordinary terrain). */
+export interface ArchDef {
+  id: string;
+  /** Foot A and foot B on the ground, apex height above the higher foot, and thickness. */
+  ax: number; az: number;
+  bx: number; bz: number;
+  rise: number;
+  thick: number;
+}
+
+export const ARCHES: ArchDef[] = [
+  // The Red Gate: the road passes under it between the two gate buttes.
+  { id: 'red_gate', ax: 190, az: -13, bx: 191, bz: 9, rise: 30, thick: 6.5 },
+  // Threadneedle: the stone eye at the foot of the Razor. Slide off the dune and thread it.
+  { id: 'threadneedle', ax: -118, az: 100, bx: -104, bz: 118, rise: 17, thick: 3.6 },
 ];
 
 /** Compass helpers. Yaw 0 looks north (-z); yaw increases turning left (counter-clockwise from above). */

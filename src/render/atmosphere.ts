@@ -231,10 +231,10 @@ const c = (hex: number): [number, number, number] => {
 export const MOODS: Record<string, Mood> = {
   // Default: late golden afternoon. Sun low in the north-west, long dune shadows.
   golden: {
-    sunAz: 0.9, sunEl: 0.3, sun: c(0xffdcb0), sunIntensity: 2.8,
+    sunAz: 0.9, sunEl: 0.3, sun: c(0xffe4c4), sunIntensity: 2.7,
     zenith: c(0x2b5fa4), horizon: c(0xf0dcc0), fog: c(0xdcc0a0), fogSun: c(0xffe2b0), fogDensity: 0.0006,
-    ambSky: c(0x6f8cc0), ambGround: c(0x8a5a38), exposure: 1.0,
-    saturation: 1.08, contrast: 1.1, tint: [1.0, 0.985, 0.95], bloom: 0.9, stars: 0, wind: 0.45, storm: 0,
+    ambSky: c(0x93a6c6), ambGround: c(0xb88352), exposure: 1.0,
+    saturation: 1.0, contrast: 1.08, tint: [1.0, 0.985, 0.95], bloom: 0.9, stars: 0, wind: 0.45, storm: 0,
   },
   noon: {
     sunAz: 0.9, sunEl: 1.05, sun: c(0xfff1d8), sunIntensity: 3.6,
