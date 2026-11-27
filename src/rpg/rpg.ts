@@ -192,6 +192,7 @@ export class Rpg {
       this.hp = this.maxHp;
       this.refillWaterskin();
       for (const l of levels) this.emit('rpg:levelup', { level: l });
+      this.wearWhatFits();
     }
     void source;
     this.requestSave();
@@ -233,20 +234,19 @@ export class Rpg {
       this.emit('rpg:loot', { itemId, count: added, rarity: d.rarity, name: d.name });
       this.emit('rpg:inventory', {});
       this.requestSave();
-      // Gear for an empty slot goes straight on: the lash Nettle hands you is in your hand, not
-      // at the bottom of a pack you have not opened yet.
-      if (d.slot && !this.inventory.equipped[d.slot] && this.level >= d.reqLevel && this.equip(itemId)) {
-        this.emit('ui:toast', { text: `${d.name} equipped.`, kind: 'info' });
-      }
+      // Gear that beats what is worn goes straight on: the lash Nettle hands you is in your
+      // hand, not at the bottom of a pack you have not opened yet.
+      this.wearIfBetter(itemId);
     }
     if (added < n) this.emit('ui:toast', { text: 'Your pack is full.', kind: 'warn' });
     return added === n;
   }
 
   /**
-   * A quest reward that outclasses what is worn goes straight on: a higher item level in the
-   * same slot and, for weapons, the same kind (a spear is never swapped for a sword). Loot and
-   * shop goods never do this: only what the story hands over.
+   * Gear that outclasses what is worn goes straight on: an empty slot, or a higher item level in
+   * the same slot and, for weapons, the same kind (a spear is never swapped for a sword). What
+   * it replaces stays in the pack. A thumb on a phone should not have to manage a wardrobe to
+   * keep up with the road.
    */
   wearIfBetter(itemId: string): boolean {
     const d = ITEMS[itemId];
@@ -256,6 +256,13 @@ export class Rpg {
     if (!this.equip(itemId)) return false;
     this.emit('ui:toast', { text: `${d.name} equipped.`, kind: 'info' });
     return true;
+  }
+
+  /** On a new level: anything in the pack that was waiting on it and beats what is worn. */
+  private wearWhatFits(): void {
+    const ids = this.inventory.bag.map((b) => b.id).filter((id) => ITEMS[id]?.slot);
+    ids.sort((a, b) => ITEMS[a].level - ITEMS[b].level);
+    for (const id of ids) this.wearIfBetter(id);
   }
 
   removeItem(itemId: string, count = 1): boolean {

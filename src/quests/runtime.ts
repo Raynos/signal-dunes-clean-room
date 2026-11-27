@@ -69,8 +69,6 @@ export function grantRewards(r: Rewards | undefined, source: string): void {
   if (r.xp) grantXp(r.xp, source);
   if (r.gold) addGold(r.gold);
   grantItems(r.items);
-  // reward gear better than what is worn is put on (see Rpg.wearIfBetter)
-  for (const g of r.items ?? []) G.rpg?.wearIfBetter?.(typeof g === 'string' ? g : g[0]);
   if (r.flags) for (const [k, v] of Object.entries(r.flags)) G.story?.set(k, v);
   if (r.text) toast(r.text, 'loot');
 }
