@@ -32,7 +32,7 @@ import {
 import { BOSSES } from '../world/cast';
 import { MASSIFS, SLEEPER, TOWN } from '../world/zone';
 import { UZUR_TOR } from '../rpg/enemyStats';
-import { GROUPS_STATIC, QUERY_WORLD } from '../core/physics';
+import { GROUPS_STATIC, QUERY_WORLD, groundYBelow } from '../core/physics';
 import { BONE_NAMES, BossSkeleton, CONTACT, CROWN, LIMBS, type LimbId } from './skeleton';
 import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, copyPose, lerpPose, newPose, smooth } from './uzurPose';
 import { HazardField } from './hazards';
@@ -563,7 +563,7 @@ export class UzurTor {
       this.startMove('enter2');
       try { G.singer?.summonForBoss?.(this.root.x, this.root.z); } catch { /* optional */ }
     } else if (ph === 3) this.startMove('enter3');
-    this.cine(ph === 1 ? 'uzur_stride' : ph === 2 ? 'uzur_heart' : 'uzur_kneel', 3);
+    this.cine(ph === 1 ? 'uzur_stride' : ph === 2 ? 'uzur_heart' : 'uzur_kneel', 4);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -578,6 +578,14 @@ export class UzurTor {
     this.moveT += dt;
     this.hazards.update(dt);
     if (this.state !== 'dormant') this.activeT += dt;
+    if (this.shotTrack > 0) {
+      this.shotTrack -= dt;
+      const cine = (G.cam as any)?.cine as { active: boolean; look: THREE.Vector3 } | undefined;
+      if (cine?.active) {
+        this.skel.point('chest', 0, 0, 0, _v);
+        cine.look.lerp(_v, 1 - Math.exp(-2.5 * dt));
+      }
+    }
 
     switch (this.state) {
       case 'dormant':
@@ -599,11 +607,7 @@ export class UzurTor {
         break;
       case 'collapse': {
         // the shot of it falling keeps the falling body in frame
-        const look = (G.cam as any)?.cine?.look as THREE.Vector3 | undefined;
-        if (look) {
-          this.skel.point('chest', 0, 0, 0, _v);
-          look.lerp(_v, 1 - Math.exp(-2.5 * dt));
-        }
+        this.shotTrack = 1;
         if (this.stateT >= UZUR.collapseTime) this.enterState('dead');
         break;
       }
@@ -707,17 +711,51 @@ export class UzurTor {
   }
 
   /** Camera cue placed around the boss: angle off its facing, distance, height, look height. */
-  private cineAt(id: string, dur: number, ang: number, dist: number, h: number, look: number): void {
-    const a = this.yaw + ang;
-    const x = this.root.x - Math.sin(a) * dist, z = this.root.z - Math.cos(a) * dist;
-    const gy = G.terrain ? G.terrain.heightAt(x, z) : this.root.y;
-    G.events?.emit('boss:cine', {
-      id, dur, blend: 0.8, x, y: gy + h, z, tx: this.root.x, ty: this.root.y + look, tz: this.root.z, fov: 50,
-    });
+  private cineAt(id: string, dur: number, ang: number, dist: number, h: number, look: number, lead = 0): void {
+    // (lead: metres ahead of the hips the shot is built around)
+    const ox = this.root.x - Math.sin(this.yaw) * lead, oz = this.root.z - Math.cos(this.yaw) * lead;
+    const ty = this.root.y + look;
+    // The asked-for angle may put the camera on a mesa or behind one. Try it, its mirror, then
+    // wider and tighter; if the rock around it hides it from every side, go up and look over.
+    let x = 0, z = 0, y = 0, best = Infinity;
+    search: for (const up of [0, 45, 95]) {
+      for (const k of [1, -1, 0.45, -0.45, 1.6, -1.6, 2.3, -2.3]) {
+        const a = this.yaw + ang * k;
+        const cx = ox - Math.sin(a) * dist, cz = oz - Math.cos(a) * dist;
+        if (Math.abs(cx) > 244 || Math.abs(cz) > 244) continue;
+        const g = G.terrain ? G.terrain.heightAt(cx, cz) : this.root.y;
+        const cy = g + h + up;
+        let bad = Math.max(0, groundYBelow(cx, cz, g + 400) - g - 1.5) + up * 0.1;
+        // two lines of sight, to its chest and to its feet: a mesa in front of its legs hides it too
+        const dx = ox - cx, dz = oz - cz;
+        for (const yy of [ty, this.root.y + 12]) {
+          const dy = yy - cy, l = Math.hypot(dx, dy, dz) || 1;
+          _raySee.origin.x = cx; _raySee.origin.y = cy; _raySee.origin.z = cz;
+          _raySee.dir.x = dx / l; _raySee.dir.y = dy / l; _raySee.dir.z = dz / l;
+          // (anything but its own rock: a mesa it is standing against counts)
+          if (G.physics.castRay(_raySee as any, l * 0.97, true, undefined, QUERY_WORLD, undefined, undefined, this.notRock)) bad += 40;
+        }
+        if (bad < best) { best = bad; x = cx; z = cz; y = cy; }
+        if (bad <= up * 0.1) break search;
+      }
+    }
+    if (best === Infinity) {
+      const a = this.yaw + ang;
+      x = ox - Math.sin(a) * dist; z = oz - Math.cos(a) * dist;
+      y = (G.terrain ? G.terrain.heightAt(x, z) : this.root.y) + h;
+    }
+    G.events?.emit('boss:cine', { id, dur, blend: 0.8, x, y, z, tx: ox, ty, tz: oz, fov: 50 });
   }
 
+  /** Seconds left of a shot that keeps its eye on the chest as the body moves. */
+  private shotTrack = 0;
+
+  /** The shot that opens a phase. Down on its arms the body lies far ahead of its hips, so the
+   *  camera stands off from where the body is going and follows the chest there. */
   private cine(id: string, dur: number): void {
-    this.cineAt(id, dur, 0.7, 170, 25, 60);
+    const low = this.phase >= 2;
+    this.cineAt(id, dur, 0.7, low ? 240 : 170, 25, 60, low ? 60 : 0);
+    this.shotTrack = dur;
   }
 
   // --- roam ----------------------------------------------------------------------------------
@@ -1923,6 +1961,7 @@ export class UzurTor {
   }
 
   private readonly isRock = (c: any): boolean => this.plateOf.has(c.handle);
+  private readonly notRock = (c: any): boolean => !this.plateOf.has(c.handle);
 
   /** Carry a player standing on a moving limb; push them out of a limb that swept into them. */
   private carryPlayer(_dt: number): void {
@@ -1974,6 +2013,7 @@ export class UzurTor {
 }
 
 const _rayDown = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: -1, z: 0 } };
+const _raySee = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: -1, z: 0 } };
 const _tgt = { x: 0, z: 0 };
 const _edge = { x: 0, z: 0 };
 
