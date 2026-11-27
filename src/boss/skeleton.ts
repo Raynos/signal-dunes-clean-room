@@ -79,10 +79,14 @@ export class BossSkeleton {
     }
   }
 
-  /** Set the root transform and refresh every bone matrix. */
-  place(x: number, y: number, z: number, yaw: number): void {
+  /**
+   * Set the root transform and refresh every bone matrix. Rotation order YXZ: yaw, then pitch
+   * (+ raises the front, -z) and roll (+ raises the right side, +x) to follow sloping ground.
+   */
+  place(x: number, y: number, z: number, yaw: number, pitch = 0, roll = 0): void {
     this.root.position.set(x, y, z);
-    this.root.rotation.set(0, yaw, 0);
+    this.root.rotation.order = 'YXZ';
+    this.root.rotation.set(pitch, yaw, roll);
     this.root.updateMatrixWorld(true);
   }
 

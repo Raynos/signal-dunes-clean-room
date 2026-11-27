@@ -34,7 +34,7 @@ import { MASSIFS, SLEEPER, TOWN } from '../world/zone';
 import { UZUR_TOR } from '../rpg/enemyStats';
 import { GROUPS_STATIC } from '../core/physics';
 import { BossSkeleton, CROWN, LIMBS, type LimbId } from './skeleton';
-import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, lerpPose, smooth } from './uzurPose';
+import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, copyPose, lerpPose, newPose, smooth } from './uzurPose';
 import { HazardField } from './hazards';
 import { P, emitCue, fx, hurtPlayerPercent, rnd, rndRange, shakeAt, snapPlayer, telegraph, yawTo } from './util';
 
@@ -97,6 +97,9 @@ export const UZUR = {
   wakeTime: 21,
   heartTime: 4.5,
   collapseTime: 7,
+  maxPitch: 0.5,
+  maxRoll: 0.3,
+  liftMax: 15,
   /** Root clamp (|x|, |z|) and keep-outs. */
   bound: 190,
   townKeep: 120,
@@ -114,10 +117,12 @@ export const UZUR_ATTACKS = {
 
 /** Loop route while roaming (never within UZUR.townKeep of Lastwater, clear of the mesas). */
 export const UZUR_ROUTE: readonly [number, number][] = [
-  [130, -165], [95, -150], [55, -140], [15, -130], [20, -170], [65, -185], [110, -190],
+  [92, -112], [55, -118], [20, -115], [28, -150], [60, -170], [72, -135],
 ];
 
 const KEEP_OUTS: { x: number; z: number; r: number }[] = [{ x: TOWN.x, z: TOWN.z, r: UZUR.townKeep }];
+/** Its own plateau: steep rims make a bad stage. Walk targets only (it starts up there). */
+const PLATEAU = { x: 148, z: -178, r: 82 };
 for (const m of MASSIFS) {
   const near = Math.hypot(m.x - SLEEPER.x, m.z - SLEEPER.z) < 260;
   if (near) KEEP_OUTS.push({ x: m.x, z: m.z, r: Math.max(m.rx, m.rz) + (m.kind === 'pinnacle' ? 42 : 45) });
@@ -281,12 +286,23 @@ const _v3 = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
 const _tr = { x: 0, y: 0, z: 0 };
+const _e = new THREE.Euler();
+const _m = new THREE.Matrix4();
+const _h = [0, 0, 0, 0];
+const _w = [0, 0, 0, 0];
+const _need = [0, 0, 0, 0];
+const _l0 = [0, 0, 0, 0];
+/** Contact rise (m) of each POSE_LIFT_* at weight 1 (fore 12.7, hind 18.3). */
+const LIFT_H = [12.7, 12.7, 18.3, 18.3];
 const _mouthLocal = new THREE.Vector3(0, DIM.head * 0.45, -DIM.head * 0.6);
 const _mouthDir = new THREE.Vector3(0, -0.35, -1).normalize();
 
 export class UzurTor {
   readonly skel = new BossSkeleton();
   readonly mixer = new PoseMixer(POSE_DORMANT, 'dormant');
+  /** The pose applied this frame (mixer + terrain fixes). */
+  readonly final = newPose();
+  private readonly liftFix: number[] = [0, 0, 0, 0];
   readonly hazards = new HazardField();
   readonly cores: UzurCore[] = [];
   readonly body = new UzurBody();
@@ -303,6 +319,8 @@ export class UzurTor {
   /** Root transform (feet / planted contacts at the terrain). */
   readonly root = new THREE.Vector3(SLEEPER.x, 0, SLEEPER.z);
   yaw = 0;
+  pitch = 0;
+  roll = 0;
   /** Per-limb: planted on the ground this frame. */
   readonly planted: boolean[] = [true, true, true, true];
   readonly contacts: THREE.Vector3[] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -315,7 +333,9 @@ export class UzurTor {
   readonly beamHit = new THREE.Vector3();
 
   private gait = 0;
-  private routeIdx = 1;
+  /** Seconds the hands have been blocked from walking on (phase 1 plants instead). */
+  blockedT = 0;
+  private routeIdx = 0;
   private walkT = 0;
   private restT = 0;
   private addsT = 20;
@@ -683,7 +703,7 @@ export class UzurTor {
         const t = this.safeTarget(P.x, P.z);
         this.steer(t.x, t.z, UZUR.turnWalk, dt);
         this.walkCycle(dt, 1 - 0.12 * this.brokenLegs);
-        if ((this.walkT > UZUR.walkMin && dP < UZUR.approach) || this.walkT > UZUR.walkMax) this.startMove('plant');
+        if ((this.walkT > UZUR.walkMin && dP < UZUR.approach) || this.walkT > UZUR.walkMax || this.blockedT > 8) this.startMove('plant');
         break;
       }
       case 'plant': {
@@ -729,6 +749,15 @@ export class UzurTor {
     this.mixer.play(this.stompSide === 0 ? POSE_STOMP_UP_L : POSE_STOMP_UP_R, A.windup, 'stomp_up');
     // Where the fist will land: FK of the impact pose at the current root.
     this.poseContact(this.stompSide === 0 ? POSE_STOMP_DOWN_L : POSE_STOMP_DOWN_R, this.stompSide === 0 ? 'fl' : 'fr', this.stompAt);
+    const hl = G.terrain ? G.terrain.heightAt(this.stompAt.x, this.stompAt.z) : this.stompAt.y;
+    if (Math.abs(this.stompAt.y - hl) > 12 || this.frontBlocked(this.stompAt.x, this.stompAt.z)) {
+      // Bad footing for the fist (a rim or a rock): rain stones instead.
+      this.mixer.play(POSE_KNUCKLE, 0.8, 'knuckle');
+      this.startMove('plant');
+      this.moveStep = 1;
+      this.moveT = 1.5;
+      return;
+    }
     const tt = A.windup + A.fall;
     telegraph('circle', this.stompAt.x, this.stompAt.z, A.r, tt);
     telegraph('circle', this.stompAt.x, this.stompAt.z, A.ring.to, tt + 0.3);
@@ -924,7 +953,7 @@ export class UzurTor {
     const hx: number[] = [0, 0, 0], hz: number[] = [0, 0, 0];
     for (let i = 0; i < 3; i++) {
       this.skel.applyPose(pts[i]);
-      this.skel.place(this.root.x, this.root.y, this.root.z, this.yaw);
+      this.skel.place(this.root.x, this.root.y, this.root.z, this.yaw, this.pitch, this.roll);
       this.beamRay(_v, _v2);
       hx[i] = _v2.x; hz[i] = _v2.z;
     }
@@ -1274,7 +1303,8 @@ export class UzurTor {
     const o = _tgt;
     o.x = clamp(x, -UZUR.bound, UZUR.bound);
     o.z = clamp(z, -UZUR.bound, UZUR.bound);
-    for (const k of KEEP_OUTS) {
+    for (let ki = 0; ki <= KEEP_OUTS.length; ki++) {
+      const k = ki < KEEP_OUTS.length ? KEEP_OUTS[ki] : PLATEAU;
       const dx = o.x - k.x, dz = o.z - k.z;
       const d = Math.hypot(dx, dz);
       if (d < k.r) {
@@ -1304,10 +1334,18 @@ export class UzurTor {
     return _edge;
   }
 
+  /** True if a point the hands would reach is inside a massif footprint or Lastwater. */
+  private frontBlocked(x: number, z: number): boolean {
+    if (Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 25) return true;
+    if (Math.abs(x) > 236 || Math.abs(z) > 236) return true;
+    for (const m of MASSIFS) if (Math.hypot(x - m.x, z - m.z) < Math.max(m.rx, m.rz) + 12) return true;
+    return false;
+  }
+
   /** World position of a limb contact if posed as `p` at the current root (temporary FK). */
   private poseContact(p: Pose, limb: LimbId, out: THREE.Vector3): THREE.Vector3 {
     this.skel.applyPose(p);
-    this.skel.place(this.root.x, this.root.y, this.root.z, this.yaw);
+    this.skel.place(this.root.x, this.root.y, this.root.z, this.yaw, this.pitch, this.roll);
     return this.skel.contact(limb, out);
   }
 
@@ -1315,14 +1353,18 @@ export class UzurTor {
   // Posing and placement
   // -------------------------------------------------------------------------------------------
 
+  /** Mixer output + per-limb terrain fix (lift a limb whose contact would sink into the ground). */
   private pose(dt: number): void {
-    this.mixer.update(dt);
+    const f = this.final;
+    copyPose(f, this.mixer.update(dt));
+    if (this.state === 'dormant') return;
+    for (let i = 0; i < 4; i++) addPose(f, LIFTS[i], this.liftFix[i]);
   }
 
   /** Root motion from planted contacts (no foot skating). */
   private walkRootMotion(dt: number): void {
     const sk = this.skel;
-    sk.applyPose(this.mixer.out);
+    sk.applyPose(this.final);
     sk.place(0, 0, 0, 0);
     for (let i = 0; i < 4; i++) {
       this.prevLocalC[i].copy(this.localC[i]);
@@ -1338,8 +1380,20 @@ export class UzurTor {
     }
     if (sw <= 0) return;
     const adv = clamp(dz / sw, 0, 6 * dt);
-    this.root.x += -Math.sin(this.yaw) * adv;
-    this.root.z += -Math.cos(this.yaw) * adv;
+    const fx_ = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    // The hands reach ~80 m ahead: never walk them into a mesa or onto Lastwater.
+    const rx_ = -fz * 40, rz_ = fx_ * 40;
+    const ax = this.root.x + fx_ * (80 + adv), az = this.root.z + fz * (80 + adv);
+    const bl = this.frontBlocked(ax - rx_, az - rz_), br = this.frontBlocked(ax + rx_, az + rz_);
+    if (bl || br || this.frontBlocked(ax, az)) {
+      // Turn away from the blocked side while walking on the spot.
+      this.blockedT += dt;
+      this.yaw += (br && !bl ? 1 : -1) * UZUR.turnWalk * 2.5 * dt;
+      return;
+    }
+    this.blockedT = 0;
+    this.root.x += fx_ * adv;
+    this.root.z += fz * adv;
     this.log.maxRootStep = Math.max(this.log.maxRootStep, adv / Math.max(dt, 1e-4));
     // Hard fail-safes: inside the zone, out of keep-outs.
     this.root.x = clamp(this.root.x, -UZUR.bound, UZUR.bound);
@@ -1354,7 +1408,10 @@ export class UzurTor {
     }
   }
 
-  /** Root height from the planted contacts over the terrain. */
+  /**
+   * Root height, pitch and roll from the planted contacts over the terrain: the body tilts to
+   * follow the slope between its fore and hind limbs, then sits on the weighted contact heights.
+   */
   private ground(dt: number): void {
     const tr = G.terrain;
     if (!tr) return;
@@ -1363,27 +1420,79 @@ export class UzurTor {
       return;
     }
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
-    let sw = 0, sy = 0;
+    const H = _h, W = _w;
+    // Contact heights without this system's own terrain lift (LIFT_H per unit of liftFix).
+    const L0 = _l0;
+    let low = Infinity;
+    for (let i = 0; i < 4; i++) {
+      L0[i] = this.localC[i].y - this.liftFix[i] * LIFT_H[i];
+      low = Math.min(low, L0[i]);
+    }
     for (let i = 0; i < 4; i++) {
       const L = this.localC[i];
-      const wx = this.root.x + L.x * c + L.z * s;
-      const wz = this.root.z - L.x * s + L.z * c;
-      const w = clamp01(1 - Math.abs(L.y) / 6);
-      if (w <= 0) continue;
-      sw += w;
-      sy += w * (tr.heightAt(wx, wz) - L.y);
+      H[i] = tr.heightAt(this.root.x + L.x * c + L.z * s, this.root.z - L.x * s + L.z * c);
+      // Planted: within a few metres of the lowest contact (and not lifted by the walk).
+      W[i] = clamp01(1 - (L0[i] - low) / 6) * (1 - this.liftW[i]);
     }
-    const target = sw > 0.01 ? sy / sw : tr.heightAt(this.root.x, this.root.z);
+    // Pitch from fore (0, 1) vs hind (2, 3); roll from left (0, 2) vs right (1, 3). Only re-solved
+    // while all four limbs are (nominally) down; held through stomps, rears and swings.
+    let tp = this.pitch, trl = this.roll;
+    let allDown = true;
+    for (let i = 0; i < 4; i++) if (L0[i] - low > 4) allDown = false;
+    if (allDown || this.mixer.walk) {
+      // Walking: the swinging limb is weighted out (W includes the swing lift).
+      const wf = W[0] + W[1], wb = W[2] + W[3], wl = W[0] + W[2], wr = W[1] + W[3];
+      if (wf > 0.3 && wb > 0.3) {
+        const hf = (H[0] * W[0] + H[1] * W[1]) / wf, hb = (H[2] * W[2] + H[3] * W[3]) / wb;
+        const zf = (this.localC[0].z * W[0] + this.localC[1].z * W[1]) / wf;
+        const zb = (this.localC[2].z * W[2] + this.localC[3].z * W[3]) / wb;
+        tp = clamp(Math.atan2(hf - hb, Math.max(10, zb - zf)), -UZUR.maxPitch, UZUR.maxPitch);
+      }
+      if (wl > 0.3 && wr > 0.3) {
+        const hl = (H[0] * W[0] + H[2] * W[2]) / wl, hr = (H[1] * W[1] + H[3] * W[3]) / wr;
+        const xl = (this.localC[0].x * W[0] + this.localC[2].x * W[2]) / wl;
+        const xr = (this.localC[1].x * W[1] + this.localC[3].x * W[3]) / wr;
+        trl = clamp(Math.atan2(hr - hl, Math.max(10, xr - xl)), -UZUR.maxRoll, UZUR.maxRoll);
+      }
+    } else if (this.state === 'waking' || this.state === 'collapse' || this.state === 'dead') {
+      tp = 0; trl = 0;
+    }
+    const snap = this.state === 'waking' && this.stateT < 1;
+    const kr = snap ? 1 : 1 - Math.exp(-1.5 * dt);
+    this.pitch += (tp - this.pitch) * kr;
+    this.roll += (trl - this.roll) * kr;
+    _e.set(this.pitch, this.yaw, this.roll, 'YXZ');
+    _m.makeRotationFromEuler(_e);
+    // Root height: the lowest planted contact sits on the ground, unless that buries another
+    // planted limb by more than liftMax (then split the difference). Buried limbs get lifted.
+    let lo = Infinity, hi = -Infinity;
+    const need = _need;
+    for (let i = 0; i < 4; i++) {
+      _v.copy(this.localC[i]).applyMatrix4(_m);
+      need[i] = H[i] - (_v.y - this.liftFix[i] * LIFT_H[i]);
+      if (W[i] < 0.3) continue;
+      lo = Math.min(lo, need[i]);
+      hi = Math.max(hi, need[i]);
+    }
+    const target = lo < Infinity ? Math.max(lo, hi - UZUR.liftMax) : tr.heightAt(this.root.x, this.root.z);
     if (!Number.isFinite(target)) return;
-    const k = this.state === 'waking' && this.stateT < 1 ? 1 : 1 - Math.exp(-3 * dt);
+    const k = snap ? 1 : 1 - Math.exp(-3 * dt);
     this.root.y += (target - this.root.y) * k;
     if (!Number.isFinite(this.root.y)) this.root.y = tr.heightAt(this.root.x, this.root.z);
+    const kl = 1 - Math.exp(-5 * dt);
+    for (let i = 0; i < 4; i++) {
+      const err = W[i] > 0.05 ? need[i] - this.root.y : 0;
+      const want = clamp(err / LIFT_H[i], 0, 1.3);
+      this.liftFix[i] += (want - this.liftFix[i]) * kl;
+    }
+    if (!Number.isFinite(this.pitch)) this.pitch = 0;
+    if (!Number.isFinite(this.roll)) this.roll = 0;
   }
 
   private place(): void {
     if (!Number.isFinite(this.root.x) || !Number.isFinite(this.root.z)) this.root.set(SLEEPER.x, this.root.y, SLEEPER.z);
     const sk = this.skel;
-    sk.place(this.root.x, this.root.y, this.root.z, this.yaw);
+    sk.place(this.root.x, this.root.y, this.root.z, this.yaw, this.pitch, this.roll);
     const tr = G.terrain;
     for (let i = 0; i < 4; i++) {
       sk.contact(LIMBS[i], this.contacts[i]);
@@ -1439,9 +1548,10 @@ export class UzurTor {
     const rig = G.sleeperRig;
     if (!rig) return;
     try {
-      rig.applyPose(this.mixer.out);
+      rig.applyPose(this.final);
       rig.root.position.copy(this.root);
-      rig.root.rotation.set(0, this.yaw, 0);
+      rig.root.rotation.order = 'YXZ';
+      rig.root.rotation.set(this.pitch, this.yaw, this.roll);
       if (this.state !== 'dormant' && this.state !== 'waking') rig.awake = this.state === 'dead' ? Math.max(0, rig.awake - 0.002) : 1;
     } catch (err) {
       console.warn('[uzur] rig sync failed', err);
