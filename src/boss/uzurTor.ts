@@ -1584,6 +1584,8 @@ export class UzurTor {
       c.exposed = fight && !c.broken && (isLeg ? this.phase === 1 : open);
       c.targetable = c.exposed;
       c.zone.active = c.exposed;
+      const rc = G.sleeperRig?.cores?.[i];
+      if (rc) rc.open = c.exposed;
       // Column: a planted limb's core (or the slumped chest) can be hit from the ground below it.
       const g = tr ? tr.heightAt(c.center.x, c.center.z) : this.root.y;
       const limbIdx = isLeg ? LIMBS.indexOf(c.def.limb!) : -1;

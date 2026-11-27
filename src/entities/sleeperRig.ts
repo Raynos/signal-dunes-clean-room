@@ -431,10 +431,10 @@ export class SleeperRig {
   /** The ruined Fifth Voice as it shows on the dormant summit. */
   readonly summitSpire = new THREE.Group();
   shellIntact = true;
-  readonly cores: { def: CoreDef; mesh: THREE.Mesh; light: THREE.Mesh; alive: boolean }[] = [];
+  /** `open`: the fight says this core can be hurt right now (it burns signal-blue; a shut one is a dull ember). */
+  readonly cores: { def: CoreDef; mesh: THREE.Mesh; light: THREE.Mesh; alive: boolean; open: boolean; mat: THREE.MeshBasicMaterial; lit: number }[] = [];
   readonly spire: THREE.Group;
   private eyeMat: THREE.MeshBasicMaterial;
-  private coreMat: THREE.MeshBasicMaterial;
   /** 0 = stone-dead mountain, 1 = fully awake (veins, eyes, cores lit). */
   awake = 0;
   private pose: Pose = structuredClone(POSE_DORMANT);
@@ -448,7 +448,6 @@ export class SleeperRig {
     this.shellMaterial.uniforms.uLocalTex.value = 1;
     this.shellMaterial.uniforms.uFacet.value = 0.3;
     this.eyeMat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
-    this.coreMat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
 
     // A few shared boulder shapes; every chunk is a scaled instance with its own texture offset.
     for (let i = 0; i < 7; i++) this.geos.push(buildBoulderGeometry(900 + i * 17, { detail: 12, blocky: 4.2, strata: 0.035 }));
@@ -643,9 +642,24 @@ export class SleeperRig {
       const shard = new THREE.OctahedronGeometry(def.radius * 0.62, 0);
       shard.scale(0.55, 1.5, 0.55);
       const rng = mulberry32(def.id.length * 131 + def.radius * 10);
+      // The cores sit deep in the limbs. Drawn a few metres nearer than they are, they show through
+      // their own stone (and still hide behind a dune, another limb or the rifle in your hands).
+      const mat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
+      mat.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <project_vertex>',
+          /* glsl */ `#include <project_vertex>
+          {
+            float coreNear = 1.0 - min(0.85, ${(def.radius * 6).toFixed(1)} / max(1.0, -mvPosition.z));
+            vec4 corePulled = projectionMatrix * vec4(mvPosition.xyz * coreNear, 1.0);
+            gl_Position.z = corePulled.z / corePulled.w * gl_Position.w;
+          }`,
+        );
+      };
+      mat.customProgramCacheKey = () => `sleeper-core:${def.radius}`;
       let first: THREE.Mesh | null = null;
       for (let i = 0; i < 7; i++) {
-        const m = new THREE.Mesh(shard, this.coreMat);
+        const m = new THREE.Mesh(shard, mat);
         const a = (i / 7) * Math.PI * 2;
         const tilt = i === 0 ? 0 : 0.5 + rng() * 0.5;
         m.rotation.set(Math.cos(a) * tilt, rng() * 3, Math.sin(a) * tilt);
@@ -655,11 +669,11 @@ export class SleeperRig {
         g.add(m);
         first = first ?? m;
       }
-      const glow = new THREE.Mesh(new THREE.SphereGeometry(def.radius * 0.5, 12, 8), this.coreMat);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(def.radius * 0.5, 12, 8), mat);
       glow.frustumCulled = false;
       g.add(glow);
       g.visible = false;
-      this.cores.push({ def, mesh: g as unknown as THREE.Mesh, light: glow, alive: true });
+      this.cores.push({ def, mesh: g as unknown as THREE.Mesh, light: glow, alive: true, open: false, mat, lit: 0 });
     }
   }
 
@@ -858,7 +872,14 @@ export class SleeperRig {
     this.material.uniforms.uVeinGlow.value = a * (0.75 + 0.25 * Math.sin(time * 1.7));
     const flick = 0.85 + 0.15 * Math.sin(time * 9.0);
     this.eyeMat.color.setRGB(9 * a * flick, 3.2 * a * flick, 0.7 * a);
-    this.coreMat.color.setRGB(7 * a, 3.4 * a * (0.8 + 0.2 * Math.sin(time * 3.1)), 1.0 * a);
-    for (const c of this.cores) (c.mesh as unknown as THREE.Object3D).visible = a > 0.02 && c.alive;
+    // The veins and eyes are fire; a core you can break is the one cold thing on it, so it reads
+    // across the zone as the place to hit.
+    const pulse = 0.78 + 0.22 * Math.sin(time * 4.2);
+    for (const c of this.cores) {
+      (c.mesh as unknown as THREE.Object3D).visible = a > 0.02 && c.alive;
+      c.lit += ((c.open ? 1 : 0) - c.lit) * Math.min(1, _dt * 3);
+      const k = c.lit;
+      c.mat.color.setRGB((1.6 * (1 - k) + 0.5 * k * pulse) * a, (0.55 * (1 - k) + 3.6 * k * pulse) * a, (0.16 * (1 - k) + 5.4 * k * pulse) * a);
+    }
   }
 }
