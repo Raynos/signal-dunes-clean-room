@@ -391,6 +391,27 @@ export interface CoreDef {
   radius: number;
 }
 
+let _coreHalo: THREE.Texture | null = null;
+/** Radial falloff for the cores' halo (one shared texture). */
+function coreHalo(): THREE.Texture {
+  if (_coreHalo) return _coreHalo;
+  const n = 64;
+  const data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const d = Math.hypot(x - (n - 1) / 2, y - (n - 1) / 2) / (n / 2);
+      const v = Math.pow(Math.max(0, 1 - d), 2.2);
+      const o = (y * n + x) * 4;
+      data[o] = data[o + 1] = data[o + 2] = Math.round(v * 255);
+      data[o + 3] = 255;
+    }
+  }
+  _coreHalo = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+  _coreHalo.magFilter = _coreHalo.minFilter = THREE.LinearFilter;
+  _coreHalo.needsUpdate = true;
+  return _coreHalo;
+}
+
 /**
  * The six signal cores, in bone-local space, ids and order matching the quest contract
  * (quests/content/mainQuest.ts SLEEPER_CORES). It knuckle-walks, so the "legs" are the forearms
@@ -673,10 +694,26 @@ export class SleeperRig {
       bone.add(g);
       const shard = new THREE.OctahedronGeometry(def.radius * 0.62, 0);
       shard.scale(0.55, 1.5, 0.55);
+      shard.computeVertexNormals();
+      {
+        // Cut-crystal facets: each face its own brightness, white-hot toward the tips. Baked into
+        // vertex colours, so the unlit glow material still reads as a faceted stone.
+        const pos = shard.getAttribute('position'), nor = shard.getAttribute('normal');
+        const col = new Float32Array(pos.count * 3);
+        const tipY = def.radius * 0.62 * 1.5;
+        for (let i = 0; i < pos.count; i++) {
+          const f = Math.floor(i / 3);
+          const facet = 0.42 + 0.5 * Math.max(0, nor.getX(i) * 0.45 + nor.getY(i) * 0.6 + nor.getZ(i) * 0.66) + ((f * 7) % 5) * 0.05;
+          const tip = Math.pow(Math.abs(pos.getY(i)) / tipY, 2);
+          const v = facet * (1 - tip) + 1.9 * tip;
+          col[i * 3] = v + tip * 0.6; col[i * 3 + 1] = v + tip * 0.3; col[i * 3 + 2] = v;
+        }
+        shard.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      }
       const rng = mulberry32(def.id.length * 131 + def.radius * 10);
       // The cores sit deep in the limbs. Drawn a few metres nearer than they are, they show through
       // their own stone (and still hide behind a dune, another limb or the rifle in your hands).
-      const mat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
+      const mat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, vertexColors: true });
       mat.onBeforeCompile = (shader) => {
         shader.vertexShader = shader.vertexShader.replace(
           '#include <project_vertex>',
@@ -701,11 +738,15 @@ export class SleeperRig {
         g.add(m);
         first = first ?? m;
       }
-      const glow = new THREE.Mesh(new THREE.SphereGeometry(def.radius * 0.5, 12, 8), mat);
+      // The light it throws: a soft halo, not a ball.
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: coreHalo(), color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true,
+      }));
+      glow.scale.setScalar(def.radius * 4.2);
       glow.frustumCulled = false;
       g.add(glow);
       g.visible = false;
-      this.cores.push({ def, mesh: g as unknown as THREE.Mesh, light: glow, alive: true, open: false, mat, lit: 0 });
+      this.cores.push({ def, mesh: g as unknown as THREE.Mesh, light: glow as unknown as THREE.Mesh, alive: true, open: false, mat, lit: 0 });
     }
   }
 
@@ -912,6 +953,7 @@ export class SleeperRig {
       c.lit += ((c.open ? 1 : 0) - c.lit) * Math.min(1, _dt * 3);
       const k = c.lit;
       c.mat.color.setRGB((1.6 * (1 - k) + 0.5 * k * pulse) * a, (0.55 * (1 - k) + 3.6 * k * pulse) * a, (0.16 * (1 - k) + 5.4 * k * pulse) * a);
+      ((c.light as unknown as THREE.Sprite).material as THREE.SpriteMaterial).color.copy(c.mat.color).multiplyScalar(0.3 + 0.25 * k);
     }
   }
 }
