@@ -267,7 +267,7 @@ function makeArcGeometry(): THREE.BufferGeometry {
     const u = i / seg;
     const a = (u - 0.5) * span;
     const wdt = Math.sin(u * Math.PI);
-    const rO = 1.0, rI = 1.0 - 0.55 * wdt;
+    const rO = 1.0, rI = 1.0 - 0.38 * wdt;
     // local: forward is -z, swing goes right to left
     pos.push(Math.sin(-a) * rO, 0, -Math.cos(a) * rO, Math.sin(-a) * rI, 0, -Math.cos(a) * rI);
     uv.push(u, 1, u, 0);
@@ -692,7 +692,7 @@ export class Fx {
       case 'slash':
         // tilt the sweep toward the camera and alternate its roll, so it never reads as a flat line
         this.arcFlip = -this.arcFlip;
-        this.arc(x, y, z, e.yaw ?? 0, e.scale ?? 1.7, hasC ? _c.r * 1.5 : 1.5, hasC ? _c.g * 1.5 : 1.3, hasC ? _c.b * 1.5 : 1.0,
+        this.arc(x, y, z, e.yaw ?? 0, (e.scale ?? 1.9) * 0.8, hasC ? _c.r * 0.8 : 0.8, hasC ? _c.g * 0.8 : 0.7, hasC ? _c.b * 0.8 : 0.55,
           dy * 0.9 + this.arcFlip * rnd(0.25, 0.5), 0.22, 0.3 + dx * 0.9);
         break;
       case 'muzzle': {

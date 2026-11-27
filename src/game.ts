@@ -14,6 +14,7 @@ import { bootCombat } from './combat';
 import { installAudioDirector, directorUpdate } from './audio/director';
 import { Fx } from './render/fx';
 import { installVisuals } from './render/visuals';
+import { Tracks } from './render/tracks';
 import { initEnemies } from './enemies';
 import { initMounts, updateMounts } from './mounts';
 
@@ -33,6 +34,8 @@ export async function startGame(stage: Stage) {
   G.playerRig = playerRig;
   const fx = new Fx();
   G.fx = fx;
+  const tracks = new Tracks();
+  G.tracks = tracks;
 
   const quests = initQuests();
   quests.registerSaves(registerSave);
@@ -65,6 +68,7 @@ export async function startGame(stage: Stage) {
   stage.camera = (_dt, rawDt) => cam.update(rawDt);
   stage.late.push((dt, rawDt) => {
     fx.update(dt);
+    tracks.update(dt);
     directorUpdate(rawDt);
   });
   stage.end.push(() => G.input.endFrame());

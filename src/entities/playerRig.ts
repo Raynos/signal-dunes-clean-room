@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import { angleDelta, damp, clamp } from '../core/math';
 import { buildHumanoid, OUTFITS, type HumanoidBody } from './humanoidBody';
-import { HumanoidAnimator, makeDrive, type HumanoidDrive, type HumanoidMode } from './humanoidAnim';
+import { HumanoidAnimator, makeDrive, driveFromCombat, type HumanoidDrive, type HumanoidMode } from './humanoidAnim';
 import { ClothSheet, type ClothSphere } from './cloth';
 
 const _v = new THREE.Vector3();
@@ -104,11 +104,8 @@ export class PlayerRig {
     d.slope = m.grounded && n.y > 0.3 ? clamp(-(n.x * -sy + n.z * -cy) / n.y, -0.8, 0.8) : 0;
     d.sprint = m.sprinting ? 1 : 0;
     const combat = G.combat;
-    const act = combat?.action;
-    d.action = act ? act.anim : null;
-    d.actionT = act ? Math.min(1, act.t / Math.max(1e-3, act.dur)) : 0;
+    driveFromCombat(d, combat as any);
     const stance = combat?.stance ?? 'none';
-    d.armed = stance === 'ranged' ? 'ranged' : stance === 'melee' ? 'melee' : 'none';
     d.aimPitch = G.cam && (m.strafe || stance === 'ranged') ? G.cam.pitch : 0;
 
     this.anim.update(dt, d);
