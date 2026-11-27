@@ -10,7 +10,7 @@
 function mainQ(){var t=G.quests.getTracker();for(var i=0;i<t.length;i++)if(t[i].kind==='main')return t[i];return t[0]}
 function mainW(){var w=G.quests.getWaypoints();for(var i=0;i<w.length;i++)if(w[i].kind==='main')return w[i];return w[0]}
 function key(c){dispatchEvent(new KeyboardEvent('keydown',{code:c}))}
-function near(){var p=G.motor.pos,b=null,bd=1e9;G.actors.list.forEach(function(a){if(a.faction==='hostile'&&!a.dead&&a.hp>0&&a.targetable!==false&&Math.abs(a.pos.y-p.y)<6){var d=Math.hypot(a.pos.x-p.x,a.pos.z-p.z);if(d<bd){bd=d;b=a}}});var q=mainQ(),o=q&&(q.objectives||[]).filter(function(x){return !x.done})[0];return bd<(o&&/^(Speak|Talk|Mount|Take|Climb onto|Hook|Plant|Ride)/.test(o.text)?9:34)?b:null}
+function near(){var p=G.motor.pos,b=null,bd=1e9;G.actors.list.forEach(function(a){if(a.faction==='hostile'&&!a.dead&&a.hp>0&&a.targetable!==false&&Math.abs(a.pos.y-p.y)<6){var d=Math.hypot(a.pos.x-p.x,a.pos.z-p.z);if(d<bd){bd=d;b=a}}});var q=mainQ(),o=q&&(q.objectives||[]).filter(function(x){return !x.done})[0];return bd<(o&&/^(Speak|Talk|Mount|Climb onto|Hook|Plant|Ride|Set|Light|Enter|Open|Use|Read|Pull|Raise|Place|Claim)/.test(o.text)?9:34)?b:null}
 A.iv=setInterval(function(){A.tick++;var I=G.input,p=G.motor.pos;
  var tr=[mainQ()].filter(Boolean).map(function(t){return t.title+':'+(t.lines||t.objectives||[]).map(function(o){return (o.text||o)+(o.need>1?' '+o.have+'/'+o.need:'')}).join('/')}).join(' ; ');
  A.stall=(A.stall||0)+1;if(A.stall>1250){A.stall=0;var q0=mainQ();if(q0){A.log.push('SKIP '+q0.stepTitle);G.quests.advance(q0.questId)}}
