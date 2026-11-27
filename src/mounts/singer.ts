@@ -353,14 +353,14 @@ export class Singer extends Actor {
   /** Plant the Caller at the player's feet (inventory / HUD). */
   useCaller(): boolean {
     const m = G.motor;
-    if (!m || !this.callerAllowed() || !G.terrain?.isLooseSand(m.pos.x, m.pos.z)) return false;
+    if (!m || G.dungeon?.inside || !this.callerAllowed() || !G.terrain?.isLooseSand(m.pos.x, m.pos.z)) return false;
     return this.callTo(m.pos.x, m.pos.z, { boss: !!G.story?.has?.('boss_active') || !!G.story?.has?.('sleeper_awake') });
   }
 
   /** True when holding interact here should plant the Caller (camels then leave the hold alone). */
   callerUsableHere(): boolean {
     const m = G.motor;
-    if (!m || this.hasPlayer || this.mode === 'called' || this.mode === 'boss') return false;
+    if (!m || this.hasPlayer || this.mode === 'called' || this.mode === 'boss' || G.dungeon?.inside) return false;
     if (!SINGER_TUNING.callerOnHold && !G.story?.has?.('sleeper_awake')) return false;
     return this.callerAllowed() && !!G.terrain?.isLooseSand(m.pos.x, m.pos.z);
   }

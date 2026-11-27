@@ -1,7 +1,8 @@
 // Autoplay bot for look runs. Inject with shot.sh:  AUTO="$(cat tools/autoplay.js)"; ./shot.sh - "$AUTO" 60 a1 "1" 0 ...
 // Set window.__start = "<step id>" first to jump to a quest step. Reads window.__auto.log for the tracker history.
 // It fights hostiles within 34 m, advances dialogue (new choices first, then farewell), taps prompts, fires the whip
-// at grapple candidates, whip-climbs stage to stage on 'Climb' steps, and calls G.cheat.toObjective() when idle.
+// at grapple candidates, whip-climbs stage to stage on 'Climb' steps, walks to a waypoint within 45 m and calls
+// G.cheat.toObjective() for anything farther.
 // It cannot do practice targets, slides or rides.
 (()=>{var A=window.__auto={log:[],last:'',idle:0,tick:0,tp:0};if(window.__start)G.cheat.jump(window.__start);
 function key(c){dispatchEvent(new KeyboardEvent('keydown',{code:c}))}
@@ -24,5 +25,6 @@ A.iv=setInterval(function(){A.tick++;var I=G.input,p=G.motor.pos;
   if(w&&A.idle%25===8){var s1=null,sd=1e9;G.grapplePoints.list.forEach(function(q){if(q.kind!=='stage'||!/_1$/.test(q.src))return;var d=Math.hypot(q.pos.x-w.x,q.pos.z-w.z);if(d<sd){sd=d;s1=q}});if(s1&&sd<90){var rm=null,rd=1e9;G.grapplePoints.list.forEach(function(q){if(!q.massif)return;var d=Math.hypot(q.pos.x-s1.pos.x,q.pos.z-s1.pos.z);if(d<rd){rd=d;rm=q}});var ox=s1.pos.x-rm.pos.x,oz=s1.pos.z-rm.pos.z,ol=Math.hypot(ox,oz)||1;var tx=s1.pos.x+ox/ol*7,tz=s1.pos.z+oz/ol*7;A.tp++;G.motor.teleport(tx,G.terrain.heightAt(tx,tz),tz,0);return}}}
 if(G.combat.grappleCandidate&&G.motor.state==='ground'&&A.idle%8===5){I.virtualPress('alt',true);return}if(A.idle%25===12)G.cam.snap(G.cam.yaw+0.9,0.55);
  if(n&&A.idle%5===1){I.virtualPress('interact',true);return}
- if(A.idle%25===8){A.tp++;G.cheat.toObjective()}
+ var wq=G.quests.getWaypoints()[0];if(wq){var wd=Math.hypot(wq.x-p.x,wq.z-p.z);if(wd<45&&wd>2.5&&(wq.y===undefined||wq.y===null||Math.abs(wq.y-p.y)<8)&&(A.walk=(A.walk||0)+1)<160){G.cam.yaw=Math.atan2(-(wq.x-p.x),-(wq.z-p.z));I.virtualMove(0,1);return}}
+ if(A.idle%25===8){A.tp++;A.walk=0;G.cheat.toObjective()}
 },120);return 1})()
