@@ -156,7 +156,13 @@ export default async function hudDev(stage: Stage) {
         r.addItem(id);
         r.equip(id);
       }
-      if (combat.stance !== 'ranged') tap('swap');
+      let n = 0;
+      const go = () => {
+        if (combat.stance === 'ranged' || n++ > 3) return;
+        tap('swap');
+        setTimeout(go, 450);
+      };
+      go();
     },
     cool: () => {
       for (const s of r.skillsFor(combat.stance === 'ranged' ? 'ranged' : 'melee')) r.triggerCooldown(s.id);

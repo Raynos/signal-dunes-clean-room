@@ -178,7 +178,7 @@
 .w-boss { position: absolute; left: 50%; transform: translateX(-50%); width: min(44rem, 94vw); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.6s; }
 .w-boss.on { opacity: 1; visibility: visible; }
 .w-boss .bn { font: 600 2.1rem var(--f-d); letter-spacing: 0.28em; text-transform: uppercase; color: #f6e7c4; text-shadow: 0 0.1rem 0.3rem #000, 0 0 1.2rem rgba(0, 0, 0, 0.8); margin-right: -0.28em; }
-.w-boss .bt { font: 500 1.1rem var(--f-u); letter-spacing: 0.3em; text-transform: uppercase; color: var(--saffron-l); text-shadow: var(--shadow-t); margin: 0.1rem 0 0.5rem; }
+.w-boss .btl { font: 500 1.1rem var(--f-u); letter-spacing: 0.3em; text-transform: uppercase; color: var(--saffron-l); text-shadow: var(--shadow-t); margin: 0.1rem 0 0.5rem; }
 .w-boss .bar { height: 1.3rem; border-radius: 0; clip-path: polygon(0.8rem 0, calc(100% - 0.8rem) 0, 100% 50%, calc(100% - 0.8rem) 100%, 0.8rem 100%, 0 50%); border: none; box-shadow: none; background: rgba(6, 8, 13, 0.85); }
 .w-boss .frame { position: relative; padding: 0.15rem; background: linear-gradient(var(--brass-l), var(--brass-d)); clip-path: polygon(0.9rem 0, calc(100% - 0.9rem) 0, 100% 50%, calc(100% - 0.9rem) 100%, 0.9rem 100%, 0 50%); filter: drop-shadow(0 0.2rem 0.5rem rgba(0, 0, 0, 0.6)); }
 .w-boss .fill { background: linear-gradient(#ffb070, #d2542a 50%, #8a2412); }
@@ -814,5 +814,21 @@
 .sd-ui[data-layout="portrait"] .w-loot { bottom: calc(46% + 0.6rem); width: 18rem; }
 .sd-ui[data-layout="portrait"] .w-loot .loot:nth-child(n + 4) { display: none; }
 .sd-ui[data-layout="portrait"] .loot .li { width: 2.2rem; height: 2.2rem; font-size: 1.5rem; }
+/* boss fights: the target frame clears the boss block (name, title, bar, cores, phase) */
+.sd-ui[data-layout="portrait"][data-boss="1"] .w-target { top: calc(26.4rem + var(--sat)); }
+.sd-ui[data-layout="landscape"][data-boss="1"] .w-target { top: 11.4rem; }
+.sd-ui[data-layout="landscape"][data-boss="1"] .w-boss .bn { font-size: 1.7rem; }
+.sd-ui[data-layout="landscape"][data-boss="1"] .w-boss .cores { margin-top: 0.5rem; }
+.sd-ui[data-layout="landscape"][data-boss="1"] .w-boss .ph { margin-top: 0.3rem; }
+.sd-ui[data-layout="desktop"][data-boss="1"] .w-target { top: 13.6rem; }
+.w-boss::before { content: ""; position: absolute; left: -8%; right: -8%; top: -1rem; bottom: -1rem; z-index: -1; background: radial-gradient(ellipse 50% 60% at 50% 45%, rgba(8, 10, 16, 0.5), transparent 75%); }
+.sd-ui[data-layout="portrait"][data-boss="1"] .w-banner { top: 39%; }
+.sd-ui[data-layout="portrait"][data-boss="1"] .w-toasts { top: 51%; }
+.sd-ui[data-layout="landscape"][data-boss="1"] .w-banner { top: 40%; }
+.sd-ui[data-layout="desktop"][data-boss="1"] .w-banner { top: 30%; }
+/* landscape: loot beside the minimap, clear of the stick */
+.sd-ui[data-layout="landscape"] .w-loot { left: calc(12rem + var(--sal)); top: 5.2rem; width: 18rem; }
+.sd-ui[data-layout="landscape"] .w-loot .loot:nth-child(n + 3) { display: none; }
+.sd-ui[data-layout="landscape"] .loot .li { width: 2.2rem; height: 2.2rem; font-size: 1.5rem; }
 .wp .ar { width: 1rem; height: 1.4rem; top: -2.9rem; transform-origin: 0.5rem 2.9rem; }
 .wp .ar::before { clip-path: polygon(50% 0, 100% 100%, 50% 70%, 0 100%); }

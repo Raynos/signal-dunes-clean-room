@@ -188,12 +188,12 @@ export class Hud {
     this.cTsub = new Cell(t.querySelector('.sub')!);
     this.cTrank = new Cell(t, 'data-rank');
 
-    const b = (this.boss = el('w-boss', '<div class="bn"></div><div class="bt"></div><div class="frame"><div class="bar"><i class="ghost"></i><i class="fill"></i><div class="ticks"><i></i><i></i><i></i><i></i></div></div></div><div class="cores"></div><div class="ph"></div>'));
+    const b = (this.boss = el('w-boss', '<div class="bn"></div><div class="btl"></div><div class="frame"><div class="bar"><i class="ghost"></i><i class="fill"></i><div class="ticks"><i></i><i></i><i></i><i></i></div></div></div><div class="cores"></div><div class="ph"></div>'));
     this.bossF = new Flags(b);
     this.bossBar = b.querySelector('.bar')!;
     this.bossCores = b.querySelector('.cores')!;
     this.cBn = new Cell(b.querySelector('.bn')!);
-    this.cBt = new Cell(b.querySelector('.bt')!);
+    this.cBt = new Cell(b.querySelector('.btl')!);
     this.cBph = new Cell(b.querySelector('.ph')!);
 
     this.tracker = el('w-tracker');
