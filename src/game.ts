@@ -21,6 +21,9 @@ import { buildTown } from './world/dressing/town';
 import { buildSites } from './world/dressing/sites';
 import { buildSetPieces } from './world/dressing/setpieces';
 import { initUI } from './ui';
+import { initBosses, updateBosses } from './boss';
+import { initDungeon, updateDungeon } from './dungeon';
+import { DungeonVisual } from './render/dungeonVisual';
 import { initWorldLogic, updateWorldLogic } from './worldlogic';
 import { initEnemies } from './enemies';
 import { initMounts, updateMounts } from './mounts';
@@ -54,6 +57,10 @@ export async function startGame(stage: Stage) {
   buildTown(G.scene);
   const spawner = initEnemies();
   initWorldLogic();
+  initBosses();
+  G.physics.step();
+  initDungeon();
+  const dungeonVis = new DungeonVisual(G.scene);
   const sites = buildSites(G.scene);
   buildSetPieces(G.scene);
   installAudioDirector();
@@ -73,6 +80,8 @@ export async function startGame(stage: Stage) {
     motor.update(dt, cam.yaw);
     G.physics.step();
     spawner.update(dt);
+    updateBosses(dt);
+    updateDungeon(dt);
     G.actors.update(dt);
     projectiles.update(dt);
     pickups.update(dt);
@@ -88,6 +97,7 @@ export async function startGame(stage: Stage) {
     weapons.update(rawDt);
     singerVis.update(dt);
     sites.update(dt);
+    dungeonVis.update(dt);
     ui.update(rawDt);
     directorUpdate(rawDt);
   });

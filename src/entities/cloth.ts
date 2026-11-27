@@ -226,7 +226,7 @@ export class ClothSheet {
     if (terrain) {
       for (let k = (rows - 3) * cols * 3; k < p.length; k += 3) {
         const gy = terrain.heightAt(p[k], p[k + 2]) + 0.03;
-        if (p[k + 1] < gy) {
+        if (p[k + 1] < gy && p[k + 1] > gy - 3) { // far below the sand means we are in the Undercroft
           p[k + 1] = gy;
           prev[k] = lerp1(prev[k], p[k], 0.5);
           prev[k + 2] = lerp1(prev[k + 2], p[k + 2], 0.5);

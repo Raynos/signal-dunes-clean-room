@@ -208,7 +208,7 @@ export class CameraRig implements CameraRigApi {
     this.boom = free < this.boom ? free : Math.min(free, this.boom + T.boomOut * dt);
     _p.set(ox - _f.x * this.boom, oy - _f.y * this.boom, oz - _f.z * this.boom);
     const gy = G.terrain.heightAt(_p.x, _p.z) + 0.35;
-    if (_p.y < gy) _p.y = gy;
+    if (_p.y < gy && m.pos.y > gy - 6) _p.y = gy; // not when the player is underground (the Undercroft)
 
     // ---- first person eye ----
     _eye.set(m.pos.x + _f.x * 0.1, this.pivot.y - T.pivotHeight + T.eyeHeight, m.pos.z + _f.z * 0.1);
