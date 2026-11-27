@@ -321,7 +321,7 @@ const RING_FRAG = /* glsl */ `
   }`;
 
 // Ground warnings: a grid draped on the ground, shape drawn in the fragment shader.
-const TG_N = 12;
+const TG_N = 32;
 const TG_FRAG = /* glsl */ `
   uniform float uT; uniform vec3 uColor; uniform vec4 uShape; // x: 0 circle 1 cone 2 line, y: arc/2, z: width/length
   uniform float uTime;
@@ -342,11 +342,15 @@ const TG_FRAG = /* glsl */ `
       inside = min(min(uShape.z - abs(q.x), 1.0 - abs(q.y)), 1.0);
     }
     if (inside < 0.0) discard;
-    float border = (1.0 - smoothstep(0.0, 0.05, inside));
+    // uShape.w: 1 for a man-sized mark, falling toward 0.12 for one that covers a battlefield.
+    // A big one is a thin bright edge and a faint wash, never a sheet of colour over the world.
+    float wash = uShape.w;
+    float thin = max(wash, 0.3);
+    float border = (1.0 - smoothstep(0.0, 0.05 * thin, inside));
     float fill = step(d, uT);
-    float front = (1.0 - smoothstep(0.0, 0.07, abs(d - uT))) * step(d, uT + 0.02);
+    float front = (1.0 - smoothstep(0.0, 0.07 * thin, abs(d - uT))) * step(d, uT + 0.02);
     float pulse = 0.75 + 0.25 * sin(uTime * 14.0);
-    float a = 0.1 + fill * 0.26 + border * 0.75 * pulse + front * 0.55;
+    float a = (0.1 + fill * 0.26) * wash + border * 0.75 * pulse + front * 0.55;
     // flash as it lands, then gone
     a *= 1.0 + smoothstep(0.86, 1.0, uT) * 1.6;
     a *= smoothstep(0.0, 0.06, uT + 0.03);
@@ -794,6 +798,9 @@ export class Fx {
     } else if (e.shape === 'cone') {
       u.uShape.value.set(1, (e.arc ?? 1.2) * 0.5, 0, 0);
     } else u.uShape.value.set(0, 0, 0, 0);
+    u.uShape.value.w = Math.min(1, Math.max(0.12, 14 / Math.max(sx, sz)));
+    // (the drape follows the ground between grid points only so well: lift it by what a cell can miss)
+    const lift = 0.07 + (Math.max(sx, sz) * 2 / TG_N) * 0.04;
     // Drape over the ground. Outdoors that is the terrain; indoors one ray finds the floor.
     const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
     const under = U.uUnderground.value > 0.5;
@@ -807,7 +814,7 @@ export class Fx {
         const lx = ((c / TG_N) * 2 - 1) * sx, lz = ((r / TG_N) * 2 - 1) * sz;
         // rotate by yaw: local -z is forward
         const wx = cx + lx * cy + lz * sy, wz = cz - lx * sy + lz * cy;
-        pos.setXYZ(i, wx, (under ? floor : terrain.heightAt(wx, wz)) + 0.07, wz);
+        pos.setXYZ(i, wx, (under ? floor : terrain.heightAt(wx, wz)) + lift, wz);
       }
     }
     pos.needsUpdate = true;
