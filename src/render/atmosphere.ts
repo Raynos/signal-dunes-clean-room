@@ -181,7 +181,7 @@ export function atmo<T extends THREE.Material>(mat: T, opts: AtmoOpts = {}): T {
         vec3 wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
         float fres = pow(1.0 - max(dot(wn, vdir), 0.0), 4.0);
         float back = max(dot(-vdir, uSunDir) * 0.5 + 0.5, 0.0);
-        outgoingLight += uSunColor * mix(vec3(0.35), diffuseColor.rgb * 2.2, 0.75) * fres * back * ${rim.toFixed(3)} * (0.25 + 0.75 * tsh) * (1.0 - uUnderground);
+        outgoingLight += uSunColor * mix(vec3(0.35), diffuseColor.rgb * 2.2, 0.75) * fres * back * ${rim.toFixed(3)} * (0.5 + 0.5 * tsh) * (1.0 - uUnderground);
         ` : ''}
       }
       #endif
@@ -264,8 +264,9 @@ export const MOODS: Record<string, Mood> = {
   boss: {
     sunAz: -0.34, sunEl: 0.16, sun: c(0xff6a3a), sunIntensity: 2.9,
     zenith: c(0x2a1c3c), horizon: c(0xe0552c), fog: c(0xb8563a), fogSun: c(0xff8040), fogDensity: 0.0021,
-    ambSky: c(0x6a5a8a), ambGround: c(0x7a3a30), exposure: 1.05,
-    saturation: 1.1, contrast: 1.12, tint: [1.03, 0.95, 0.93], bloom: 1.2, stars: 0.15, wind: 0.8, storm: 0.25,
+    // the fight is fought looking into the sun, in the mountain's shadow: the fill has to carry the hero
+    ambSky: c(0xa08fc8), ambGround: c(0xb06048), exposure: 1.05,
+    saturation: 1.1, contrast: 1.08, tint: [1.03, 0.95, 0.93], bloom: 1.2, stars: 0.15, wind: 0.8, storm: 0.25,
   },
   dawn: {
     sunAz: -1.9, sunEl: 0.2, sun: c(0xffc9a8), sunIntensity: 2.8,
