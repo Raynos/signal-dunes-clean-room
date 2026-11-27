@@ -81,7 +81,8 @@ function garbTier(tier: number): { defence: number; maxHp: number } {
 /** Raw damage that removes 1/6 of a same-level, expectedly-geared player's hp. */
 export function trashHit(level: number): number {
   const l = clampLevel(level);
-  return expectedPlayerHp(l) / 6 / (1 - defenceReduction(expectedPlayerDefence(l), l));
+  // A trash hit takes about a ninth of the bar; the first levels are gentler still.
+  return expectedPlayerHp(l) / (9 + Math.max(0, 4 - l) * 2) / (1 - defenceReduction(expectedPlayerDefence(l), l));
 }
 
 export interface EnemyStats {
