@@ -1,9 +1,19 @@
-// Procedural animation for the humanoid body. No clips on disk: locomotion is foot-IK driven by
-// speed, everything else is layered poses. The owner fills in a `HumanoidDrive` each frame.
+// Procedural animation for the humanoid body. Locomotion is foot-IK driven by speed; weapons are
+// held with two-bone arm IK in chest space; attacks are sparse keyframe clips (humanoidMoves.ts)
+// layered over both with a short cross-fade. The owner fills in a `HumanoidDrive` each frame.
 
 import * as THREE from 'three';
 import { clamp, clamp01, lerp, smoothstep, damp } from '../core/math';
-import { type HumanoidBody, type BoneId, LEG_UPPER, LEG_LOWER, HIP_HEIGHT } from './humanoidBody';
+import { type HumanoidBody, type BoneId, LEG_UPPER, LEG_LOWER, ARM_UPPER, ARM_LOWER, HIP_HEIGHT } from './humanoidBody';
+import {
+  CARRY, findClip, sampleClip, NCH, SHOULDER_X,
+  C_HIPSYAW, C_HIPSX, C_HIPSY, C_HIPSZ, C_LEAN, C_ROLL, C_ROOTYAW, C_ROOTY, C_ROOTZ, C_SPINEX, C_SPINEY, C_CHESTX, C_CHESTY,
+  C_HEADX, C_HEADY, C_AR, C_FR, C_AL, C_FL, C_IKR, C_HR, C_DR, C_UR, C_IKL, C_HL, C_DL, C_UL, C_G2ON, C_G2, C_FTL, C_FTR,
+  C_PTL, C_PTR, C_AIM,
+} from './humanoidClips';
+import { actionClipTime } from './humanoidMoves';
+
+export { CLIPS, defineClip, defineCarry, CARRY, findClip, type ClipPose, type Clip } from './humanoidClips';
 
 export type HumanoidMode = 'ground' | 'air' | 'slide' | 'dodge' | 'dead' | 'stagger' | 'ride' | 'sit' | 'grapple';
 
@@ -29,79 +39,50 @@ export interface HumanoidDrive {
   slope: number;
   /** Upper-body aim pitch, radians (+ up). */
   aimPitch: number;
-  /** Upper-body action: clip name + normalised time. */
+  /** Action clip name and its time (phase time for attacks: 0..1 windup, 1..2 active, 2..3 recovery). */
   action: string | null;
   actionT: number;
-  /** What is in hand, for idle arm poses. */
+  /** Coarse "what is in hand" (kept for older callers; `weapon` wins when set). */
   armed: 'none' | 'melee' | 'ranged';
   /** 0..1 sprint lean. */
   sprint: number;
+  /** Carry pose key: a weapon class ('scimitar', 'spear', ...) or an idle pose ('pose:crossed'). */
+  weapon?: string | null;
+  /** Where the head and chest turn to look, relative to body yaw (radians, + left), and up. */
+  lookYaw?: number;
+  lookPitch?: number;
+  /** Set > 0 on the frame of taking a hit; the animator consumes it (a flinch). */
+  flinch?: number;
 }
 
 export function makeDrive(): HumanoidDrive {
   return {
     speed: 0, moveX: 0, moveF: 1, mode: 'ground', modeT: 0, vy: 0, turn: 0, carve: 0, tuck: 0, land: 0, slope: 0,
-    aimPitch: 0, action: null, actionT: 0, armed: 'none', sprint: 0,
+    aimPitch: 0, action: null, actionT: 0, armed: 'none', sprint: 0, weapon: null, lookYaw: 0, lookPitch: 0, flinch: 0,
   };
 }
 
-// ---------------------------------------------------------------------------------------------
-// Action clips: sparse keyframes over upper-body channels. Angles in radians.
-// ---------------------------------------------------------------------------------------------
-
-/** Channels an action clip may drive. Anything it leaves out keeps its locomotion value. */
-export interface ClipPose {
-  hipsYaw?: number; hipsY?: number; hipsLean?: number;
-  spineX?: number; spineY?: number; chestX?: number; chestY?: number; headY?: number; headX?: number;
-  armR?: [number, number, number]; foreR?: number; handR?: [number, number, number];
-  armL?: [number, number, number]; foreL?: number; handL?: [number, number, number];
-  /** Planted-foot stance: forward offset of the lead (left) foot and how far apart. */
-  stance?: number;
-}
-export interface Clip { keys: { t: number; p: ClipPose }[]; }
-
-const CH_SCALAR = ['hipsYaw', 'hipsY', 'hipsLean', 'spineX', 'spineY', 'chestX', 'chestY', 'headY', 'headX', 'foreR', 'foreL', 'stance'] as const;
-const CH_VEC = ['armR', 'handR', 'armL', 'handL'] as const;
-
-export const CLIPS: Record<string, Clip> = {};
-
-/** Register (or replace) a clip. Keys must be sorted by t and every key should list the same channels. */
-export function defineClip(name: string, keys: [number, ClipPose][]) {
-  CLIPS[name] = { keys: keys.map(([t, p]) => ({ t, p })) };
+/** The slice of CombatApi the animator needs. */
+export interface CombatLike {
+  readonly stance: 'none' | 'melee' | 'whip' | 'ranged';
+  readonly weaponClass: string | null;
+  readonly action: { id: string; anim: string; t: number; dur: number } | null;
+  readonly charge: number;
 }
 
-const _pose: Required<ClipPose> = {
-  hipsYaw: 0, hipsY: 0, hipsLean: 0, spineX: 0, spineY: 0, chestX: 0, chestY: 0, headY: 0, headX: 0,
-  armR: [0, 0, 0], foreR: 0, handR: [0, 0, 0], armL: [0, 0, 0], foreL: 0, handL: [0, 0, 0], stance: 0,
-};
-const _has: Record<string, boolean> = {};
-
-function ease(t: number) {
-  return t * t * (3 - 2 * t);
-}
-
-/** Sample a clip into `_pose`, marking the channels it drives in `_has`. */
-function sampleClip(c: Clip, t: number) {
-  const ks = c.keys;
-  let i = 0;
-  while (i < ks.length - 2 && ks[i + 1].t <= t) i++;
-  const a = ks[i], b = ks[Math.min(i + 1, ks.length - 1)];
-  const span = Math.max(1e-5, b.t - a.t);
-  const u = ease(clamp01((t - a.t) / span));
-  for (const ch of CH_SCALAR) {
-    const va = a.p[ch], vb = b.p[ch];
-    _has[ch] = va !== undefined || vb !== undefined;
-    if (_has[ch]) _pose[ch] = lerp(va ?? vb ?? 0, vb ?? va ?? 0, u);
-  }
-  for (const ch of CH_VEC) {
-    const va = a.p[ch], vb = b.p[ch];
-    _has[ch] = va !== undefined || vb !== undefined;
-    if (_has[ch]) {
-      const x = va ?? vb!, y = vb ?? va!;
-      _pose[ch][0] = lerp(x[0], y[0], u);
-      _pose[ch][1] = lerp(x[1], y[1], u);
-      _pose[ch][2] = lerp(x[2], y[2], u);
-    }
+/** Fill the action / weapon fields of a drive from the player's combat state. */
+export function driveFromCombat(d: HumanoidDrive, combat: CombatLike | null | undefined) {
+  const act = combat?.action ?? null;
+  const stance = combat?.stance ?? 'none';
+  if (stance !== 'none') d.weapon = combat?.weaponClass ?? null;
+  else if (!(act && act.anim === 'holster')) d.weapon = null; // keep it in hand while it is being put away
+  d.armed = stance === 'ranged' ? 'ranged' : stance === 'none' ? 'none' : 'melee';
+  if (act) {
+    d.action = act.anim;
+    d.actionT = actionClipTime(act.id, act.anim, act.t, act.dur, combat!.charge);
+  } else {
+    d.action = null;
+    d.actionT = 0;
   }
 }
 
@@ -109,9 +90,15 @@ function sampleClip(c: Clip, t: number) {
 
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const _x = new THREE.Vector3();
+const _y = new THREE.Vector3();
+const _z = new THREE.Vector3();
+const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _qh = new THREE.Quaternion();
+const _qa = new THREE.Quaternion();
+const _qf = new THREE.Quaternion();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const XAXIS = new THREE.Vector3(1, 0, 0);
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -122,14 +109,26 @@ function stepLength(speed: number): number {
   return lerp(1.95, 2.5, clamp01((speed - 6.4) / 3));
 }
 
+function wrapPi(a: number): number {
+  return a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+}
+
+function rotX(V: Float32Array, o: number, c: number, s: number) {
+  const y = V[o + 1], z = V[o + 2];
+  V[o + 1] = y * c - z * s;
+  V[o + 2] = y * s + z * c;
+}
+
 export class HumanoidAnimator {
   /** Locomotion cycle, 0..1 (left heel strike at 0, right at 0.5). */
   phase = 0;
   /** Fires with 0 (left) or 1 (right) when a foot plants. */
   onStep: ((foot: 0 | 1) => void) | null = null;
   time = Math.random() * 10;
-  /** Scales the idle sway (NPCs standing around differ slightly). */
+  /** Offsets the idle sway (people standing around differ slightly). */
   idleSeed = Math.random() * 6.28;
+  /** Scales idle fidgeting (0 = statue). */
+  idleScale = 1;
 
   private b: Record<BoneId, THREE.Bone>;
   private moveK = 0;
@@ -138,12 +137,14 @@ export class HumanoidAnimator {
   private dodgeK = 0;
   private deadK = 0;
   private rideK = 0;
+  private sitK = 0;
+  private grapK = 0;
   private crouch = 0;
   private crouchV = 0;
   private lean = 0;
   private fwdLean = 0;
-  private actionW = 0;
-  private lastAction: string | null = null;
+  private accLean = 0;
+  private lastSpeed = 0;
   private lastPhase = 0;
   private footL = new THREE.Vector3();
   private footR = new THREE.Vector3();
@@ -151,9 +152,32 @@ export class HumanoidAnimator {
   private pitchR = 0;
   private mx = 0;
   private mf = 1;
+  // layering
+  private base = new Float32Array(NCH);
+  private tgt = new Float32Array(NCH);
+  private out = new Float32Array(NCH);
+  private snap = new Float32Array(NCH);
+  private inited = false;
+  private curClip: string | null = null;
+  private lastT = 0;
+  private fadeT = 1;
+  private fadeDur = 0.1;
+  private carryW = 0;
+  private carryKey: string | null = null;
+  private rec = 0;
+  private recV = 0;
+  private fl = 0;
+  private flV = 0;
+  private lookY = 0;
+  private lookP = 0;
 
   constructor(readonly body: HumanoidBody) {
     this.b = body.bones;
+  }
+
+  /** Recoil impulse (a shot, a parried blow): the chest and weapon arm kick back and settle. */
+  kick(amount: number) {
+    this.recV += amount * 22;
   }
 
   update(dt: number, d: HumanoidDrive) {
@@ -170,7 +194,11 @@ export class HumanoidAnimator {
     this.dodgeK = damp(this.dodgeK, d.mode === 'dodge' ? 1 : 0, 22, dt);
     this.deadK = damp(this.deadK, d.mode === 'dead' ? 1 : 0, 7, dt);
     this.rideK = damp(this.rideK, d.mode === 'ride' || d.mode === 'sit' ? 1 : 0, 10, dt);
-    const k = this.moveK;
+    this.sitK = damp(this.sitK, d.mode === 'sit' ? 1 : 0, 10, dt);
+    this.grapK = damp(this.grapK, d.mode === 'grapple' ? 1 : 0, 14, dt);
+    // Turning on the spot shuffles the feet instead of pivoting on glued soles.
+    const turnK = onGround ? smoothstep(1.2, 4.5, Math.abs(d.turn)) * (1 - this.moveK) : 0;
+    const k = Math.max(this.moveK, turnK * 0.22);
     const runK = smoothstep(2.4, 6.2, speed);
     const sprintK = smoothstep(6.6, 9.2, speed);
     // Smooth the travel direction so strafing blends rather than snaps.
@@ -186,19 +214,30 @@ export class HumanoidAnimator {
     }
     this.crouchV += (-260 * this.crouch - 24 * this.crouchV) * dt;
     this.crouch = clamp(this.crouch + this.crouchV * dt, -0.05, 0.34);
+    // ---- flinch and recoil springs ----
+    if (d.flinch && d.flinch > 0) {
+      this.flV += Math.min(d.flinch, 2) * 14;
+      d.flinch = 0;
+    }
+    this.flV += (-190 * this.fl - 20 * this.flV) * dt;
+    this.fl = clamp(this.fl + this.flV * dt, -0.6, 1.2);
+    this.recV += (-240 * this.rec - 24 * this.recV) * dt;
+    this.rec = clamp(this.rec + this.recV * dt, -0.5, 1.5);
 
     // ---- gait ----
     const sl = stepLength(Math.max(speed, 0.3));
     if (onGround && speed > 0.12) this.phase = (this.phase + (speed / (2 * sl)) * dt) % 1;
+    else if (turnK > 0.01) this.phase = (this.phase + Math.abs(d.turn) * 0.3 * dt) % 1;
     const contact = Math.min(sl * 1.2, 0.86 + sprintK * 0.08);
     const duty = clamp(contact / (2 * sl), 0.2, 0.62);
-    const liftH = 0.05 + 0.03 * Math.min(speed, 10) + runK * 0.06;
+    const liftH = 0.05 + 0.03 * Math.min(speed, 10) + runK * 0.06 + turnK * 0.1;
     const ph = this.phase;
-    if (this.onStep && k > 0.3) {
+    if (this.onStep && this.moveK > 0.3) {
       if (ph < this.lastPhase) this.onStep(0);
       else if (this.lastPhase < 0.5 && ph >= 0.5) this.onStep(1);
     }
     this.lastPhase = ph;
+    const strafeK = Math.abs(mx) * (1 - runK * 0.5);
 
     for (let side = 0; side < 2; side++) {
       const s = side === 0 ? -1 : 1;
@@ -218,51 +257,59 @@ export class HumanoidAnimator {
         pitch = lerp(-0.6 - runK * 0.5, 0.28, e) - 0.25 * Math.sin(Math.PI * u) * runK;
       }
       const tgt = side === 0 ? this.footL : this.footR;
-      const width = lerp(0.105, 0.06, runK);
+      // Side-steps keep the feet apart instead of crossing them.
+      const width = lerp(0.105, 0.06, runK) + strafeK * 0.05;
+      const mk = this.moveK;
       // Travel is along the (body-space) move direction; forward is -z.
-      const fx = s * width + mx * along * k;
-      const fz = -mf * along * k + s * 0.03 * (1 - k);
+      const fx = s * width + mx * along * mk * (1 - strafeK * 0.35);
+      const fz = -mf * along * mk + s * 0.03 * (1 - mk);
       // On a slope the lead foot lands higher (uphill) or lower.
       const fy = lift * k - d.slope * fz * 0.9;
       tgt.set(fx, fy, fz);
-      if (side === 0) this.pitchL = pitch * k;
-      else this.pitchR = pitch * k;
+      const pk = pitch * mk * (1 - strafeK * 0.6);
+      if (side === 0) this.pitchL = pk;
+      else this.pitchR = pk;
     }
 
     // ---- body: hips, spine, arms (locomotion + idle) ----
     const c2 = Math.cos(ph * Math.PI * 2), s2 = Math.sin(ph * Math.PI * 2);
-    const bobA = (0.018 + 0.03 * runK) * k;
-    const bob = -bobA * Math.cos(Math.PI * 4 * (ph - duty * 0.5)) - runK * 0.035 * k;
-    const idle = 1 - k;
-    const breath = Math.sin(t * 1.7 + this.idleSeed);
-    let hipsY = HIP_HEIGHT - 0.015 + bob - this.crouch - idle * 0.004 * breath;
-    let hipsX = (-s2 * 0.022 * (1 - runK)) * k + idle * 0.012 * Math.sin(t * 0.6 + this.idleSeed);
+    const mk = this.moveK;
+    const bobA = (0.018 + 0.03 * runK) * mk;
+    const bob = -bobA * Math.cos(Math.PI * 4 * (ph - duty * 0.5)) - runK * 0.035 * mk;
+    const idle = (1 - mk) * this.idleScale;
+    const seed = this.idleSeed;
+    const breath = Math.sin(t * 1.55 + seed);
+    const breath2 = Math.sin(t * 1.55 + seed - 0.9);
+    // slow weight shift from one leg to the other
+    const shift = Math.sin(t * 0.27 + seed * 1.3) + 0.35 * Math.sin(t * 0.61 + seed);
+    let hipsY = HIP_HEIGHT - 0.015 + bob - this.crouch - idle * (0.004 * breath + 0.006 * Math.abs(shift));
+    let hipsX = (-s2 * 0.022 * (1 - runK)) * mk + idle * 0.022 * shift;
     let hipsZ = 0;
-    let hipsYaw = -0.16 * k * c2 * (0.6 + 0.4 * runK);
-    let hipsRoll = 0.05 * k * s2 * (1 - runK * 0.5);
-    this.fwdLean = damp(this.fwdLean, k * (0.05 + 0.028 * Math.min(speed, 10) + d.sprint * 0.06) + clamp(d.slope, -0.5, 0.5) * 0.25 * k, 8, dt);
-    let spineX = -this.fwdLean * 0.55 + idle * 0.012 * breath;
-    let chestX = -this.fwdLean * 0.45 + idle * 0.02 * breath;
-    let spineY = 0.1 * k * c2;
-    let chestY = 0.2 * k * c2 * (0.7 + 0.5 * runK);
-    let headX = this.fwdLean * 0.6 - d.aimPitch * 0.4;
-    let headY = -0.14 * k * c2 * 0.4 + idle * 0.16 * Math.sin(t * 0.33 + this.idleSeed * 2);
-    this.lean = damp(this.lean, clamp(d.turn * 0.035 * Math.min(speed, 9) / 6, -0.3, 0.3), 9, dt);
+    let hipsYaw = -0.16 * mk * c2 * (0.6 + 0.4 * runK) * (1 - strafeK * 0.7) + idle * 0.03 * shift;
+    let hipsRoll = 0.05 * mk * s2 * (1 - runK * 0.5) + idle * 0.035 * shift;
+    // lean into speed changes: shoulders lead a start, sit back into a stop
+    const accel = dt > 1e-4 ? (speed - this.lastSpeed) / dt : 0;
+    this.lastSpeed = speed;
+    this.accLean = damp(this.accLean, onGround ? clamp(accel * 0.012, -0.16, 0.14) : 0, 9, dt);
+    this.fwdLean = damp(
+      this.fwdLean,
+      mk * mf * (0.05 + 0.028 * Math.min(speed, 10) + d.sprint * 0.06) + clamp(d.slope, -0.5, 0.5) * 0.25 * mk, 8, dt,
+    );
+    const fl = this.fwdLean + this.accLean;
+    let spineX = -fl * 0.55 + idle * 0.014 * breath;
+    let chestX = -fl * 0.45 + idle * 0.03 * breath2;
+    let spineY = 0.1 * mk * c2;
+    let chestY = 0.2 * mk * c2 * (0.7 + 0.5 * runK);
+    let headX = fl * 0.6 + idle * 0.02 * Math.sin(t * 0.41 + seed);
+    let headY = -0.06 * mk * c2 + idle * 0.2 * Math.sin(t * 0.33 + seed * 2) * (0.5 + 0.5 * Math.sin(t * 0.11 + seed));
+    this.lean = damp(this.lean, clamp(d.turn * 0.035 * Math.min(speed, 9) / 6, -0.3, 0.3) - mx * strafeK * 0.06 * mk, 9, dt);
 
-    const armA = (0.32 + 0.62 * runK + 0.2 * sprintK) * k;
-    const aL: [number, number, number] = [-armA * c2 + 0.04 + 0.1 * runK * k, 0, -0.1 - 0.06 * runK * k - idle * 0.01 * breath];
-    const aR: [number, number, number] = [armA * c2 + 0.04 + 0.1 * runK * k, 0, 0.1 + 0.06 * runK * k + idle * 0.01 * breath];
-    let fL = 0.22 + (1.15 * runK + 0.25 * sprintK) * k + Math.max(0, -c2) * 0.35 * k * (1 - runK * 0.5);
-    let fR = 0.22 + (1.15 * runK + 0.25 * sprintK) * k + Math.max(0, c2) * 0.35 * k * (1 - runK * 0.5);
-    const hL: [number, number, number] = [0, 0, 0];
-    const hR: [number, number, number] = [0, 0, 0];
-    // A blade or rifle in hand: the weapon arm carries, it does not pump.
-    if (d.armed !== 'none') {
-      const w = d.armed === 'melee' ? 0.55 : 0.8;
-      aR[0] = lerp(aR[0], 0.18, w);
-      aR[2] = lerp(aR[2], 0.24, w);
-      fR = lerp(fR, 0.75 + 0.2 * runK * k, w);
-    }
+    const armA = (0.32 + 0.62 * runK + 0.2 * sprintK) * mk;
+    const sh = idle * 0.012 * breath2; // shoulders rise with the breath
+    const aL: [number, number, number] = [-armA * c2 + 0.04 + 0.1 * runK * mk, 0, -0.1 - 0.06 * runK * mk - sh];
+    const aR: [number, number, number] = [armA * c2 + 0.04 + 0.1 * runK * mk, 0, 0.1 + 0.06 * runK * mk + sh];
+    let fL = 0.22 + (1.15 * runK + 0.25 * sprintK) * mk + Math.max(0, -c2) * 0.35 * mk * (1 - runK * 0.5);
+    let fR = 0.22 + (1.15 * runK + 0.25 * sprintK) * mk + Math.max(0, c2) * 0.35 * mk * (1 - runK * 0.5);
 
     let rootRx = 0, rootRz = this.lean, rootY = 0, rootZ = 0;
 
@@ -334,16 +381,20 @@ export class HumanoidAnimator {
       fL = lerp(fL, 1.7, tuckK); fR = lerp(fR, 1.7, tuckK);
     }
 
-    // ---- riding / sitting: straddle, knees out ----
+    // ---- riding (straddle, knees out) / sitting on the ground (cross-legged) ----
     const rk = this.rideK;
     if (rk > 0.001) {
-      const sit = d.mode === 'sit' ? 1 : 0;
-      this.footL.lerp(_v.set(-0.3, lerp(0.34, 0.04, sit), lerp(-0.12, -0.34, sit)), rk);
-      this.footR.lerp(_v.set(0.3, lerp(0.34, 0.04, sit), lerp(-0.12, -0.3, sit)), rk);
-      hipsY = lerp(hipsY, lerp(0.74, 0.26, sit) + bob * 0.5, rk);
-      spineX = lerp(spineX, -0.1 - 0.02 * Math.min(speed, 12), rk);
-      aL[0] = lerp(aL[0], 0.55, rk); aR[0] = lerp(aR[0], 0.55, rk);
-      fL = lerp(fL, 0.9, rk); fR = lerp(fR, 0.9, rk);
+      const sit = this.sitK;
+      this.footL.lerp(_v.set(lerp(-0.3, -0.26, sit), lerp(0.34, 0.03, sit), lerp(-0.12, -0.3, sit)), rk);
+      this.footR.lerp(_v.set(lerp(0.3, 0.24, sit), lerp(0.34, 0.03, sit), lerp(-0.12, -0.26, sit)), rk);
+      this.pitchL = lerp(this.pitchL, lerp(-0.25, 0.5, sit), rk);
+      this.pitchR = lerp(this.pitchR, lerp(-0.25, 0.5, sit), rk);
+      hipsY = lerp(hipsY, lerp(0.74, 0.2, sit) + bob * 0.5 - idle * 0.004 * breath, rk);
+      hipsZ = lerp(hipsZ, lerp(0, 0.1, sit), rk);
+      spineX = lerp(spineX, lerp(-0.1 - 0.02 * Math.min(speed, 12), -0.12, sit), rk);
+      aL[0] = lerp(aL[0], lerp(0.55, 0.5, sit), rk); aR[0] = lerp(aR[0], lerp(0.55, 0.5, sit), rk);
+      aL[2] = lerp(aL[2], lerp(-0.1, -0.22, sit), rk); aR[2] = lerp(aR[2], lerp(0.1, 0.22, sit), rk);
+      fL = lerp(fL, lerp(0.9, 0.75, sit), rk); fR = lerp(fR, lerp(0.9, 0.75, sit), rk);
     }
 
     // ---- stagger: thrown back on the heels ----
@@ -353,39 +404,140 @@ export class HumanoidAnimator {
       aL[2] -= 0.5 * u; aR[2] += 0.5 * u;
       hipsY -= 0.06 * u;
     }
+    // flinch from a hit
+    const flc = this.fl;
+    spineX += 0.22 * flc; chestX += 0.14 * flc; headX -= 0.2 * flc; hipsY -= 0.035 * Math.abs(flc);
 
-    // ---- action clip (upper body, optionally stance) ----
-    const clip = d.action ? CLIPS[d.action] : undefined;
-    this.actionW = damp(this.actionW, clip ? 1 : 0, clip ? 30 : 12, dt);
-    const useClip = clip ?? (this.lastAction ? CLIPS[this.lastAction] : undefined);
-    if (clip) this.lastAction = d.action;
-    if (useClip && this.actionW > 0.002) {
-      const w = this.actionW;
-      sampleClip(useClip, clip ? d.actionT : 1);
-      const P = _pose;
-      if (_has.hipsYaw) hipsYaw = lerp(hipsYaw, P.hipsYaw, w);
-      if (_has.hipsY) hipsY += P.hipsY * w;
-      if (_has.hipsLean) rootRx += P.hipsLean * w;
-      if (_has.spineX) spineX = lerp(spineX, P.spineX, w);
-      if (_has.spineY) spineY = lerp(spineY, P.spineY, w);
-      if (_has.chestX) chestX = lerp(chestX, P.chestX, w);
-      if (_has.chestY) chestY = lerp(chestY, P.chestY, w);
-      if (_has.headX) headX = lerp(headX, P.headX, w);
-      if (_has.headY) headY = lerp(headY, P.headY, w);
-      if (_has.armR) { aR[0] = lerp(aR[0], P.armR[0], w); aR[1] = lerp(aR[1], P.armR[1], w); aR[2] = lerp(aR[2], P.armR[2], w); }
-      if (_has.armL) { aL[0] = lerp(aL[0], P.armL[0], w); aL[1] = lerp(aL[1], P.armL[1], w); aL[2] = lerp(aL[2], P.armL[2], w); }
-      if (_has.foreR) fR = lerp(fR, P.foreR, w);
-      if (_has.foreL) fL = lerp(fL, P.foreL, w);
-      if (_has.handR) { hR[0] = P.handR[0] * w; hR[1] = P.handR[1] * w; hR[2] = P.handR[2] * w; }
-      if (_has.handL) { hL[0] = P.handL[0] * w; hL[1] = P.handL[1] * w; hL[2] = P.handL[2] * w; }
-      if (_has.stance && k < 0.5) {
-        // Plant into a fighting stance while standing still: lead foot forward.
-        const st = P.stance * w * (1 - k * 2);
-        this.footL.z -= 0.22 * st; this.footL.x -= 0.05 * st;
-        this.footR.z += 0.2 * st; this.footR.x += 0.06 * st;
-        hipsY -= 0.07 * Math.abs(st);
+    // ---- base pose: everything above, dense ----
+    const B = this.base;
+    const locoTwist = spineY + chestY;
+    B[C_HIPSYAW] = hipsYaw; B[C_HIPSX] = hipsX; B[C_HIPSY] = hipsY; B[C_HIPSZ] = hipsZ;
+    B[C_LEAN] = rootRx; B[C_ROLL] = rootRz; B[C_ROOTYAW] = 0; B[C_ROOTY] = rootY; B[C_ROOTZ] = rootZ;
+    B[C_SPINEX] = spineX; B[C_SPINEY] = spineY; B[C_CHESTX] = chestX; B[C_CHESTY] = chestY;
+    B[C_HEADX] = headX; B[C_HEADY] = headY;
+    B[C_AR] = aR[0]; B[C_AR + 1] = aR[1]; B[C_AR + 2] = aR[2]; B[C_FR] = fR;
+    B[C_AL] = aL[0]; B[C_AL + 1] = aL[1]; B[C_AL + 2] = aL[2]; B[C_FL] = fL;
+    B[C_IKR] = 0; B[C_IKL] = 0; B[C_G2ON] = 0; B[C_G2] = 0; B[C_AIM] = 0;
+    B[C_FTL] = this.footL.x; B[C_FTL + 1] = this.footL.y; B[C_FTL + 2] = this.footL.z;
+    B[C_FTR] = this.footR.x; B[C_FTR + 1] = this.footR.y; B[C_FTR + 2] = this.footR.z;
+    B[C_PTL] = this.pitchL; B[C_PTR] = this.pitchR;
+
+    // ---- carry: what is in hand, and how ----
+    const wKey = d.weapon !== undefined && d.weapon !== null ? d.weapon : d.weapon === undefined ? (d.armed === 'melee' ? 'scimitar' : d.armed === 'ranged' ? 'rifle' : null) : null;
+    const carryNow = wKey ? CARRY[wKey] : undefined;
+    if (carryNow && wKey !== this.carryKey) {
+      // a different thing in hand: start its blend from wherever the arms are
+      if (this.carryKey && this.carryW > 0.3) this.restartFade(0.16);
+      this.carryKey = wKey;
+    }
+    this.carryW = damp(this.carryW, carryNow ? 1 : 0, 9, dt);
+    const carry = this.carryKey ? CARRY[this.carryKey] : undefined;
+    if (carry && this.carryW > 0.002) {
+      const cw = this.carryW;
+      const cv = carry.v, chh = carry.h;
+      const still = cw * (1 - mk) * (1 - air) * (1 - sk);
+      for (let c = 0; c <= C_HEADY; c++) if (chh[c]) B[c] += cv[c] * (c === C_HIPSY || c === C_HIPSYAW ? still : cw * (1 - sk));
+      if (chh[C_FTL]) { B[C_FTL] += cv[C_FTL] * still; B[C_FTL + 2] += cv[C_FTL + 2] * still; }
+      if (chh[C_FTR]) { B[C_FTR] += cv[C_FTR] * still; B[C_FTR + 2] += cv[C_FTR + 2] * still; }
+      const hw = cw * (1 - sk * 0.85);
+      const pump = carry.bob * armA;
+      const bobY = carry.bob * mk * 0.016 * Math.cos(Math.PI * 4 * ph) - idle * 0.006 * breath2;
+      if (chh[C_AR] && !chh[C_HR]) { for (let c = 0; c < 4; c++) B[C_AR + c] = lerp(B[C_AR + c], cv[C_AR + c], hw); }
+      if (chh[C_AL] && !chh[C_HL] && !chh[C_G2]) { for (let c = 0; c < 4; c++) B[C_AL + c] = lerp(B[C_AL + c], cv[C_AL + c], hw); }
+      if (chh[C_HR]) {
+        B[C_IKR] = hw;
+        for (let c = 0; c < 9; c++) B[C_HR + c] = cv[C_HR + c];
+        B[C_HR + 1] += bobY;
+        B[C_HR + 2] -= pump * c2 * 0.07;
+      }
+      if (chh[C_G2]) {
+        B[C_IKL] = hw; B[C_G2ON] = 1; B[C_G2] = cv[C_G2];
+      } else if (chh[C_HL]) {
+        B[C_IKL] = hw;
+        for (let c = 0; c < 9; c++) B[C_HL + c] = cv[C_HL + c];
+        B[C_HL + 1] += bobY;
+        B[C_HL + 2] += pump * c2 * 0.07;
+      }
+      if (chh[C_AIM]) B[C_AIM] = cv[C_AIM] * cw;
+    }
+    // hanging from the whip: the right arm is the rope
+    const gk = this.grapK;
+    if (gk > 0.01) {
+      B[C_IKR] = Math.max(B[C_IKR], gk);
+      B[C_HR] = lerp(B[C_HR], 0.16, gk); B[C_HR + 1] = lerp(B[C_HR + 1], 0.44, gk); B[C_HR + 2] = lerp(B[C_HR + 2], -0.2, gk);
+      B[C_DR] = 0; B[C_DR + 1] = 0.85; B[C_DR + 2] = -0.52;
+      B[C_UR] = 0; B[C_UR + 1] = 0; B[C_UR + 2] = 0;
+      B[C_SPINEX] += 0.2 * gk; B[C_CHESTX] += 0.15 * gk;
+    }
+
+    // ---- action clip over the base, cross-faded ----
+    const clip = findClip(d.action, this.carryKey ?? wKey);
+    const key = clip ? clip.name : null;
+    if (key !== this.curClip || (clip && d.actionT < this.lastT - 0.25)) {
+      this.restartFade(clip ? 0.065 : 0.2);
+      this.curClip = key;
+    }
+    this.lastT = d.actionT;
+    const T = this.tgt;
+    T.set(B);
+    if (clip) {
+      sampleClip(clip, d.actionT, T);
+      if (clip.driven[C_FTL]) {
+        // feet planted by the clip do not also walk
+        T[C_PTL] = clip.driven[C_PTL] ? T[C_PTL] : 0;
+        T[C_PTR] = clip.driven[C_PTR] ? T[C_PTR] : 0;
       }
     }
+    const O = this.out;
+    if (!this.inited) {
+      this.snap.set(T);
+      this.inited = true;
+    }
+    this.fadeT += dt;
+    const fu = clamp01(this.fadeT / this.fadeDur);
+    const f = fu * fu * (3 - 2 * fu);
+    const S = this.snap;
+    if (f >= 1) O.set(T);
+    else {
+      for (let c = 0; c < NCH; c++) O[c] = S[c] + (T[c] - S[c]) * f;
+      // a hand target only means something while that hand is on IK
+      for (let hnd = 0; hnd < 2; hnd++) {
+        const ik = hnd ? C_IKL : C_IKR, h0 = hnd ? C_HL : C_HR;
+        if (S[ik] < 0.02) for (let c = 0; c < 9; c++) O[h0 + c] = T[h0 + c];
+        else if (T[ik] < 0.02) for (let c = 0; c < 9; c++) O[h0 + c] = S[h0 + c];
+      }
+      if (S[C_G2ON] < 0.02 && T[C_G2ON] > 0.5) O[C_G2] = T[C_G2];
+      else if (T[C_G2ON] < 0.02) O[C_G2] = S[C_G2];
+    }
+
+    // ---- finals ----
+    hipsYaw = O[C_HIPSYAW]; hipsX = O[C_HIPSX]; hipsY = O[C_HIPSY]; hipsZ = O[C_HIPSZ];
+    rootRx = O[C_LEAN]; rootRz = O[C_ROLL]; rootY = O[C_ROOTY]; rootZ = O[C_ROOTZ];
+    let rootYaw = O[C_ROOTYAW];
+    spineX = O[C_SPINEX]; spineY = O[C_SPINEY]; chestX = O[C_CHESTX]; chestY = O[C_CHESTY];
+    // the head keeps facing where the body is going while the torso winds and unwinds
+    headY = O[C_HEADY] - (spineY + chestY - locoTwist) * 0.75;
+    headX = O[C_HEADX];
+    this.footL.set(O[C_FTL], O[C_FTL + 1], O[C_FTL + 2]);
+    this.footR.set(O[C_FTR], O[C_FTR + 1], O[C_FTR + 2]);
+    let pitchL = O[C_PTL], pitchR = O[C_PTR];
+    let ikR = O[C_IKR], ikL = O[C_IKL];
+
+    // aim: torso and arms follow the pitch; look: head and chest turn to a point of interest
+    const aimK = O[C_AIM];
+    const ap = d.aimPitch;
+    spineX += ap * (0.08 + 0.22 * aimK);
+    chestX += ap * (0.1 + 0.25 * aimK);
+    headX += ap * (0.35 - 0.1 * aimK);
+    this.lookY = damp(this.lookY, clamp(d.lookYaw ?? 0, -1.3, 1.3), 6, dt);
+    this.lookP = damp(this.lookP, clamp(d.lookPitch ?? 0, -0.7, 0.7), 6, dt);
+    headY += this.lookY * 0.62;
+    chestY += this.lookY * 0.2;
+    spineY += this.lookY * 0.1;
+    headX += this.lookP * 0.7;
+    // recoil
+    const rec = this.rec;
+    chestX += rec * 0.09; spineX += rec * 0.04; headX -= rec * 0.05;
 
     // ---- death: crumple backward ----
     const dead = this.deadK;
@@ -393,33 +545,146 @@ export class HumanoidAnimator {
       const u = d.mode === 'dead' ? clamp01(d.modeT / 0.7) : 1;
       const fall = 1 - Math.pow(1 - u, 2.2);
       rootRx = lerp(rootRx, 1.45 * fall, dead);
+      rootYaw = lerp(rootYaw, 0, dead);
       rootY = lerp(rootY, 0.14 * fall, dead);
       hipsY = lerp(hipsY, HIP_HEIGHT - 0.1 * (1 - fall), dead);
-      aL[2] = lerp(aL[2], -1.1, dead * fall); aR[2] = lerp(aR[2], 0.9, dead * fall);
-      aL[0] = lerp(aL[0], -0.3, dead); aR[0] = lerp(aR[0], -0.2, dead);
+      O[C_AL + 2] = lerp(O[C_AL + 2], -1.1, dead * fall); O[C_AR + 2] = lerp(O[C_AR + 2], 0.9, dead * fall);
+      O[C_AL] = lerp(O[C_AL], -0.3, dead); O[C_AR] = lerp(O[C_AR], -0.2, dead);
       this.footL.lerp(_v.set(-0.16, 0.02, -0.1), dead);
       this.footR.lerp(_v.set(0.2, 0.02, 0.12), dead);
       headX = lerp(headX, 0.3, dead);
+      spineX = lerp(spineX, 0.05, dead); chestX = lerp(chestX, 0.1, dead);
+      ikR *= 1 - dead * fall; ikL *= 1 - dead * fall;
+      pitchL = lerp(pitchL, -0.5, dead); pitchR = lerp(pitchR, -0.6, dead);
     }
 
     // ---- write bones ----
     b.root.position.set(0, rootY, rootZ);
-    b.root.rotation.set(rootRx, 0, rootRz);
+    b.root.rotation.set(rootRx, rootYaw, rootRz);
     b.hips.position.set(hipsX, hipsY, hipsZ);
     b.hips.rotation.set(0, hipsYaw, hipsRoll);
     b.spine.rotation.set(spineX, spineY - hipsYaw * 0.5, -hipsRoll * 0.6);
-    b.chest.rotation.set(chestX - d.aimPitch * 0.35 * (d.armed === 'ranged' ? 1 : 0.3), chestY - hipsYaw * 0.5, -hipsRoll * 0.4);
+    b.chest.rotation.set(chestX, chestY - hipsYaw * 0.5, -hipsRoll * 0.4);
     b.neck.rotation.set(headX * 0.4, headY * 0.4, 0);
     b.head.rotation.set(headX * 0.6, headY * 0.6, 0);
-    b.armL.rotation.set(aL[0], aL[1], aL[2]);
-    b.armR.rotation.set(aR[0], aR[1], aR[2]);
-    b.foreL.rotation.set(fL, 0, 0);
-    b.foreR.rotation.set(fR, 0, 0);
-    b.handL.rotation.set(hL[0], hL[1], hL[2]);
-    b.handR.rotation.set(hR[0], hR[1], hR[2]);
+    b.armL.rotation.set(O[C_AL], O[C_AL + 1], O[C_AL + 2]);
+    b.armR.rotation.set(O[C_AR], O[C_AR + 1], O[C_AR + 2]);
+    b.foreL.rotation.set(O[C_FL], 0, 0);
+    b.foreR.rotation.set(O[C_FR], 0, 0);
+    b.handL.rotation.set(0, 0, 0);
+    b.handR.rotation.set(0, 0, 0);
 
-    this.solveLeg(0, this.footL, this.pitchL);
-    this.solveLeg(1, this.footR, this.pitchR);
+    if (ikR > 0.003 || ikL > 0.003) {
+      const W = this.tgt; // scratch from here on: the targets after aim, recoil and grip
+      for (let c = C_IKR; c <= C_G2; c++) W[c] = O[c];
+      // charge-up tremble
+      if (clip && d.actionT >= 0.98 && clip.name.includes('_charge')) {
+        W[C_HR] += Math.sin(t * 61) * 0.004; W[C_HR + 1] += Math.sin(t * 47) * 0.004;
+      }
+      W[C_HR + 2] += rec * 0.05; W[C_HR + 1] += rec * 0.015; W[C_DR + 1] += rec * 0.16;
+      const g2 = W[C_G2ON];
+      if (g2 > 0.01) {
+        // the off hand rides the weapon
+        const s = W[C_G2];
+        const tx = W[C_HR] + W[C_DR] * s, ty = W[C_HR + 1] + W[C_DR + 1] * s, tz = W[C_HR + 2] + W[C_DR + 2] * s;
+        const kk = S[C_IKL] < 0.02 && f < 1 ? 1 : g2;
+        W[C_HL] = lerp(W[C_HL], tx, kk); W[C_HL + 1] = lerp(W[C_HL + 1], ty, kk); W[C_HL + 2] = lerp(W[C_HL + 2], tz, kk);
+        for (let c = 0; c < 6; c++) W[C_DL + c] = lerp(W[C_DL + c], W[C_DR + c], kk);
+      }
+      if (aimK > 0.01 && Math.abs(ap) > 1e-3) {
+        const th = ap * 0.3 * aimK;
+        const cs = Math.cos(th), sn = Math.sin(th);
+        rotX(W, C_HR, cs, sn); rotX(W, C_DR, cs, sn); rotX(W, C_UR, cs, sn);
+        rotX(W, C_HL, cs, sn); rotX(W, C_DL, cs, sn); rotX(W, C_UL, cs, sn);
+      }
+      if (ikR > 0.003) this.solveArm(1, ikR, W, C_HR);
+      if (ikL > 0.003) this.solveArm(0, ikL, W, C_HL);
+    }
+
+    this.solveLeg(0, this.footL, pitchL);
+    this.solveLeg(1, this.footR, pitchR);
+  }
+
+  private restartFade(dur: number) {
+    if (this.inited) {
+      this.snap.set(this.out);
+      this.snap[C_ROOTYAW] = wrapPi(this.snap[C_ROOTYAW]);
+    }
+    this.fadeT = 0;
+    this.fadeDur = dur;
+  }
+
+  /** Snap straight to the current drive's pose (spawn, teleports, look-dev). */
+  settle() {
+    this.fadeT = 1e3;
+    this.carryW = this.carryKey ? 1 : 0;
+  }
+
+  /**
+   * Two-bone arm IK in chest space. `V[o..]` holds the wrist target (relative to the point
+   * midway between the shoulders), then the weapon direction, then its edge direction.
+   */
+  private solveArm(side: 0 | 1, w: number, V: Float32Array, o: number) {
+    const b = this.b;
+    const arm = side ? b.armR : b.armL, fore = side ? b.foreR : b.foreL, hand = side ? b.handR : b.handL;
+    const sx = side ? SHOULDER_X : -SHOULDER_X;
+    let dx = V[o] - sx, dy = V[o + 1], dz = V[o + 2];
+    let len = Math.hypot(dx, dy, dz);
+    if (len < 1e-4) { dx = 0; dy = -1; dz = 0; len = 0.3; }
+    dx /= len; dy /= len; dz /= len;
+    const L1 = ARM_UPPER, L2 = ARM_LOWER;
+    const reach = clamp(len, 0.13, L1 + L2 - 0.006);
+    const a = Math.acos(clamp((L1 * L1 + reach * reach - L2 * L2) / (2 * L1 * reach), -1, 1));
+    // Elbow hint: out, down and back; higher and wider when the hand is up.
+    const up = clamp01(dy * 1.2 + 0.2);
+    let px = (side ? 1 : -1) * (0.55 + 0.5 * up), py = -0.8 + 0.5 * up, pz = 0.5;
+    const pd = px * dx + py * dy + pz * dz;
+    px -= pd * dx; py -= pd * dy; pz -= pd * dz;
+    let pl = Math.hypot(px, py, pz);
+    if (pl < 1e-3) { px = side ? 1 : -1; py = 0; pz = 0; pl = 1; }
+    px /= pl; py /= pl; pz /= pl;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const ux = dx * ca + px * sa, uy = dy * ca + py * sa, uz = dz * ca + pz * sa;
+    let fx = dx * reach - ux * L1, fy = dy * reach - uy * L1, fz = dz * reach - uz * L1;
+    const flen = Math.hypot(fx, fy, fz) || 1;
+    fx /= flen; fy /= flen; fz /= flen;
+    const fu = fx * ux + fy * uy + fz * uz;
+    let bx = fx - fu * ux, by = fy - fu * uy, bz = fz - fu * uz;
+    let bl = Math.hypot(bx, by, bz);
+    if (bl < 1e-3) { bx = -px; by = -py; bz = -pz; bl = 1; }
+    bx /= bl; by /= bl; bz /= bl;
+    _y.set(-ux, -uy, -uz);
+    _z.set(-bx, -by, -bz);
+    _x.crossVectors(_y, _z);
+    _m.makeBasis(_x, _y, _z);
+    _qa.setFromRotationMatrix(_m);
+    _qf.setFromAxisAngle(XAXIS, Math.acos(clamp(fu, -1, 1)));
+    // Hand: weapon axis along -z, its edge along -y.
+    let wx = V[o + 3], wy = V[o + 4], wz = V[o + 5];
+    let wl = Math.hypot(wx, wy, wz);
+    if (wl < 1e-3) { wx = 0; wy = 0; wz = -1; wl = 1; }
+    wx /= wl; wy /= wl; wz /= wl;
+    let ex = V[o + 6], ey = V[o + 7], ez = V[o + 8];
+    if (Math.hypot(ex, ey, ez) < 0.05) {
+      if (Math.abs(wy) > 0.92) { ex = 0; ey = 0; ez = -1; }
+      else { ex = 0; ey = -1; ez = 0; }
+    }
+    const ed = ex * wx + ey * wy + ez * wz;
+    ex -= ed * wx; ey -= ed * wy; ez -= ed * wz;
+    let el = Math.hypot(ex, ey, ez);
+    if (el < 1e-3) { ex = 1; ey = 0; ez = 0; el = 1; }
+    ex /= el; ey /= el; ez /= el;
+    _z.set(-wx, -wy, -wz);
+    _y.set(-ex, -ey, -ez);
+    _x.crossVectors(_y, _z);
+    _m.makeBasis(_x, _y, _z);
+    _qh.setFromRotationMatrix(_m);
+    _q.copy(_qa).multiply(_qf).invert().multiply(_qh);
+    if (w >= 0.999) {
+      arm.quaternion.copy(_qa); fore.quaternion.copy(_qf); hand.quaternion.copy(_q);
+    } else {
+      arm.quaternion.slerp(_qa, w); fore.quaternion.slerp(_qf, w); hand.quaternion.slerp(_q, w);
+    }
   }
 
   /** Two-bone IK in the root bone's space. `target` is where the sole should be. */
