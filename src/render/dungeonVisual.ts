@@ -157,7 +157,8 @@ varying vec2 vUv; varying vec3 vCol; varying float vKind; varying float vSeed;
 void main() {
   vUv = uv; vKind = aInfo.y; vSeed = aInfo.w;
   float lvl = uLvl[int(aInfo.z + 0.5)];
-  vCol = aColor * lvl;
+  // soft glows fade as the camera walks into them, or a brazier at arm's length fills the screen
+  vCol = aColor * lvl * (aInfo.y < 0.5 ? smoothstep(2.0, 9.0, distance(cameraPosition, aCenter)) : 1.0);
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 up = aInfo.y > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   float s = aInfo.x;
@@ -440,6 +441,7 @@ export class DungeonVisual {
       let k = D.lightLevel(i) * l.intensity;
       if (l.kind === 'brazier') k *= 0.86 + 0.1 * Math.sin(t * 9 + i * 2.1) + 0.06 * Math.sin(t * 23 + i);
       else if (l.kind === 'signal') k *= 0.85 + 0.15 * Math.sin(t * 1.7 + i);
+      else if (l.kind === 'crack') k *= 0.5;
       this.lcol[i].setHex(l.color).multiplyScalar(k * 1.15);
       this.lvl[i] = k / l.intensity;
       const d = (l.x - p.x) ** 2 + (l.y - p.y) ** 2 + (l.z - p.z) ** 2;
@@ -450,7 +452,7 @@ export class DungeonVisual {
       this.near.position.set(l.x, l.y + 0.3, l.z);
       this.near.color.setHex(l.color);
       this.near.distance = l.range * 1.6;
-      this.near.intensity = 60 * l.intensity * this.lvl[nearI] * this.under;
+      this.near.intensity = 26 * l.intensity * this.lvl[nearI] * this.under;
     }
     const st = D.state;
     for (let i = 0; i < this.L.chimes.length; i++) {
