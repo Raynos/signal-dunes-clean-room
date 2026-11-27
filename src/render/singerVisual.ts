@@ -32,7 +32,26 @@ export class SingerVisual {
   private built = false;
 
   constructor() {
-    const mat = atmo(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, side: THREE.DoubleSide }), { rim: 0.22 });
+    const raw = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, side: THREE.DoubleSide });
+    // Ninety metres of animal is never a silhouette: the sand it swims in throws light up under
+    // it and the sky fills its back, so the plates read on the shaded side too (the side a rider's
+    // camera looks at whenever the sun is ahead).
+    raw.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        /* glsl */ `
+        #ifdef USE_FOG
+        {
+          vec3 wnF = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+          float upF = wnF.y * 0.5 + 0.5;
+          float day = clamp(dot(uSunColor, vec3(0.3333)), 0.3, 1.0);
+          outgoingLight += diffuseColor.rgb * mix(vec3(0.62, 0.38, 0.22), vec3(0.30, 0.27, 0.32), upF) * 0.6 * day * (1.0 - uUnderground);
+        }
+        #endif
+        #include <opaque_fragment>`,
+      );
+    };
+    const mat = atmo(raw, { rim: 0.5 });
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = true;
