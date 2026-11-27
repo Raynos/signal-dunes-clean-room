@@ -66,6 +66,19 @@ export class Player extends Actor {
     return !!c?.iframes;
   }
 
+  /** Perfect dodge: a hit (or projectile) that only missed because of dodge i-frames. */
+  private perfectDodge() {
+    if (!G.motor?.invulnerable || T.perfectDodgeSlowMo <= 0 || this.perfectCd > 0) return;
+    this.perfectCd = T.perfectDodgeCooldown;
+    slowMo(T.perfectDodgeSlowMo, T.perfectDodgeTime);
+    haptic('light');
+  }
+
+  /** Called by G.projectiles when a projectile passes through us during i-frames. */
+  onProjectileDodged(): void {
+    this.perfectDodge();
+  }
+
   private reachTown() {
     if (this.townKnown) return;
     this.townKnown = true;
@@ -108,12 +121,7 @@ export class Player extends Actor {
   protected override resolveDamage(hit: HitInfo): HitResult {
     if (!this.alive) return { dealt: 0, killed: false };
     if (this.iframes) {
-      // Perfect dodge: a hit that only missed because of dodge i-frames.
-      if (G.motor?.invulnerable && T.perfectDodgeSlowMo > 0 && this.perfectCd <= 0 && hit.attacker) {
-        this.perfectCd = T.perfectDodgeCooldown;
-        slowMo(T.perfectDodgeSlowMo, T.perfectDodgeTime);
-        haptic('light');
-      }
+      if (hit.attacker) this.perfectDodge();
       return { dealt: 0, killed: false };
     }
     const rpg = G.rpg;

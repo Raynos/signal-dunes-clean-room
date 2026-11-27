@@ -32,7 +32,9 @@ export const COMBAT_TUNING = {
   defaultAttackMoveScale: 0.35,
   /** Hit stop: +ms per combo index, + for the finisher, crit and kill bonuses, overall cap. */
   comboHitStopRampMs: 8,
-  finisherHitStopBonusMs: 10,
+  finisherHitStopBonusMs: 5,
+  /** Combo finishers / heavies push harder than the authored knockback. */
+  finisherKnockbackMult: 1.5,
   critHitStopBonusMs: 20,
   killHitStopBonusMs: 60,
   maxHitStopMs: 260,
@@ -77,6 +79,8 @@ export const COMBAT_TUNING = {
   drawMeleeTime: 0.18,
   /** Bow draw time = weapon.drawTime * this (feel target ~0.6 s for the horn bow). */
   bowDrawScale: 0.8,
+  /** Bow spread multiplier at full draw (snap shots use the full spread). */
+  bowDrawSteady: 0.4,
   /** Rifle bolt cycle = weapon.reload * this (feel target ~1.1 s). */
   rifleCycleScale: 0.8,
   /** Repeater interval = weapon.fireInterval * this (feel target ~6 shots/s). */

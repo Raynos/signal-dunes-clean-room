@@ -4,7 +4,8 @@
 
 import { G } from '../core/g';
 import type { GameEvents } from '../core/events';
-import type { Actor } from '../entities/actor';
+import type { Actor, HitZone } from '../entities/actor';
+import type * as THREE from 'three';
 import { enemyBase } from '../world/cast';
 
 /** Emit (guarded). */
@@ -128,4 +129,27 @@ export function isYankable(a: Actor, yanks: readonly string[]): boolean {
   if (typeof x.whipYankable === 'boolean') return x.whipYankable;
   if (a.rank === 'boss' || a.rank === 'elite') return false;
   return yanks.includes(archetypeOf(a));
+}
+
+/**
+ * First active hit zone of `a` that the ray passes through within maxT (zones inside the body
+ * capsule never win ActorManager.raycast's nearest-hit test, so ranged hits re-check here).
+ */
+export function rayZone(a: Actor, o: THREE.Vector3, d: THREE.Vector3, maxT: number): HitZone | null {
+  let best: HitZone | null = null;
+  let bestT = maxT;
+  for (let i = 0; i < a.zones.length; i++) {
+    const z = a.zones[i];
+    if (!z.active) continue;
+    const ox = o.x - z.center.x, oy = o.y - z.center.y, oz = o.z - z.center.z;
+    const b = ox * d.x + oy * d.y + oz * d.z;
+    const c = ox * ox + oy * oy + oz * oz - z.radius * z.radius;
+    const disc = b * b - c;
+    if (disc < 0) continue;
+    const t = -b - Math.sqrt(disc);
+    if (t < -z.radius * 2 || t > bestT) continue;
+    bestT = t;
+    best = z;
+  }
+  return best;
 }

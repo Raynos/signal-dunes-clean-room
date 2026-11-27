@@ -18,6 +18,7 @@ import { G } from '../core/g';
 import type { GameEvents } from '../core/events';
 import type { Actor, HitInfo, HitZone } from '../entities/actor';
 import { raycastWorld } from '../core/physics';
+import { rayZone } from './util';
 
 export interface ProjectileSpawn {
   kind: string;
@@ -253,14 +254,14 @@ export class Projectiles {
         continue;
       }
       s.pos.copy(r.point);
-      s.zone = r.zone;
+      s.zone = r.zone ?? (tgt.zones.length ? rayZone(tgt, _pt, _d, r.t + tgt.radius * 2 + 0.5) : null);
       if (s.hits < s.hitIds.length) s.hitIds[s.hits++] = tgt.id;
       if (s.hit.amount > 0) {
         const h = _hit;
         const sp = Math.hypot(s.vel.x, s.vel.z) || 1;
         h.attacker = s.hit.attacker; h.amount = s.hit.amount; h.kind = s.hit.kind; h.crit = s.hit.crit;
         h.knockback = s.hit.knockback; h.stagger = s.hit.stagger;
-        h.zone = r.zone?.id ?? s.hit.zone;
+        h.zone = s.zone?.id ?? s.hit.zone;
         h.point = r.point;
         h.dirX = s.vel.x / sp; h.dirZ = s.vel.z / sp;
         try { tgt.takeDamage(h); } catch (err) { console.error('[projectiles] takeDamage threw', err); }

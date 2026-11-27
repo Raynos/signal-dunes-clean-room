@@ -28,7 +28,7 @@ import { COMBAT_TUNING as T } from './tuning';
 import { AimAssist } from './aimAssist';
 import type { ProjectileView } from './projectiles';
 import {
-  defenceOf, emit, enemyIdOf, fx, fxClear, fxo, haptic, hitStop, impactFxFor, isMountedRider, isPlayerTarget,
+  defenceOf, emit, enemyIdOf, fx, fxClear, fxo, haptic, rayZone, hitStop, impactFxFor, isMountedRider, isPlayerTarget,
   isYankable, shake,
 } from './util';
 
@@ -132,7 +132,11 @@ export class Combat implements CombatApi {
   lockTarget: Actor | null = null;
   softTarget: Actor | null = null;
   inCombat = false;
-  ammo = -1;
+  /** Magazine of the equipped ranged weapon (kept across stance changes; -1 for bows). */
+  private mag = -1;
+  get ammo(): number {
+    return this._stance === 'ranged' ? this.mag : -1;
+  }
   reloading = 0;
   readonly whip = { active: false, phase: 'recover' as 'throw' | 'latched' | 'recover', tip: new THREE.Vector3(), t: 0 };
 
@@ -378,12 +382,10 @@ export class Combat implements CombatApi {
     if (s === 'ranged') {
       if (w && w.id !== this.lastRangedId) {
         this.lastRangedId = w.id;
-        this.ammo = w.cls === 'bow' ? -1 : (w.magSize ?? (w.cls === 'rifle' ? RIFLE.fire.magSize : REPEATER.fire.magSize));
+        this.mag = w.cls === 'bow' ? -1 : (w.magSize ?? (w.cls === 'rifle' ? RIFLE.fire.magSize : REPEATER.fire.magSize));
         this.reloading = 0;
       }
     }
-    if (s !== 'ranged') this.ammo = -1;
-    else if (w?.cls === 'bow') this.ammo = -1;
   }
 
   private onEquipChange(slot: string) {
@@ -1098,7 +1100,8 @@ export class Combat implements CombatApi {
     const n = Math.max(1, a.hits);
     let hitStopMs = step.hitStopMs;
     if (a.type === 'step' && !a.heavy) {
-      hitStopMs += a.combo * T.comboHitStopRampMs + (a.finisher ? T.finisherHitStopBonusMs : 0);
+      // Rising impact through the combo; the finisher keeps its authored (big) value + a bonus.
+      hitStopMs += a.finisher ? T.finisherHitStopBonusMs : a.combo * T.comboHitStopRampMs;
     }
     const stagger = a.type === 'ult' ? this.ultStagger : step.stagger;
     for (let i = 0; i < hits.length; i++) {
@@ -1110,7 +1113,7 @@ export class Combat implements CombatApi {
       o.moveDmg = a.moveDmg / n;
       o.kind = step.kind;
       o.stagger = stagger / (n > 1 ? Math.sqrt(n) : 1);
-      o.knockback = step.knockback * T.knockbackScale * (a.ticks === n - 1 ? 1 : 0.35);
+      o.knockback = step.knockback * T.knockbackScale * (a.ticks === n - 1 ? 1 : 0.35) * (a.finisher ? T.finisherKnockbackMult : 1);
       o.dirX = dx / d;
       o.dirZ = dz / d;
       t.aimPoint(_p);
@@ -1147,7 +1150,7 @@ export class Combat implements CombatApi {
     const b = sk.buff ?? {};
     if (b.fireRate || b.infiniteMag) {
       this.stormT = sk.duration ?? 5;
-      if (this.ammo >= 0) this.reloading = 0;
+      if (this.mag >= 0) this.reloading = 0;
       return;
     }
     const mods: Record<string, number> = {};
@@ -1599,13 +1602,13 @@ export class Combat implements CombatApi {
       this.reloading -= dt;
       if (this.reloading <= 0) {
         this.reloading = 0;
-        this.ammo = w.magSize ?? (ms.cls === 'rifle' ? ms.fire.magSize : ms.cls === 'repeater' ? ms.fire.magSize : -1);
+        this.mag = w.magSize ?? (ms.cls === 'rifle' ? ms.fire.magSize : ms.cls === 'repeater' ? ms.fire.magSize : -1);
       }
     }
     this.idleFire += dt;
-    if (this.ammo >= 0 && this.reloading <= 0) {
+    if (this.mag >= 0 && this.reloading <= 0) {
       const mag = w.magSize ?? 1;
-      if (this.ammo <= 0 || (this.ammo < mag && this.idleFire > T.autoReloadIdle && !inp?.held('attack'))) this.startReload(w, ms);
+      if (this.mag <= 0 || (this.mag < mag && this.idleFire > T.autoReloadIdle && !inp?.held('attack'))) this.startReload(w, ms);
     }
 
     // Aim assist (and look sensitivity while aiming).
@@ -1624,14 +1627,14 @@ export class Combat implements CombatApi {
       case 'bow': this.updateBow(dt, w, ms); break;
       case 'rifle':
         if (inp.pressed('attack') || (this.buf === 'attack' && this.bufT > 0)) {
-          if (this.fireCd <= 0 && this.ammo > 0 && this.reloading <= 0 && !(this.acting && this.act.type === 'shot')) {
+          if (this.fireCd <= 0 && this.mag > 0 && this.reloading <= 0 && !(this.acting && this.act.type === 'shot')) {
             this.buf = null;
             this.fireRifle(w, ms);
           } else if (inp.pressed('attack')) this.queue('attack');
         }
         break;
       case 'repeater':
-        if (inp.held('attack') && this.fireCd <= 0 && this.reloading <= 0 && (this.ammo > 0 || this.stormT > 0)) this.fireRepeater(w, ms);
+        if (inp.held('attack') && this.fireCd <= 0 && this.reloading <= 0 && (this.mag > 0 || this.stormT > 0)) this.fireRepeater(w, ms);
         break;
     }
   }
@@ -1685,7 +1688,8 @@ export class Combat implements CombatApi {
     const speed = lerp(f.minSpeed, f.maxSpeed, c);
     const dmg = bowChargeMult(c, f.minDmg, f.maxDmg) * (perfect ? 1 + f.perfectBonus : 1);
     this.getAim(_aimO, _aimD);
-    this.applySpread(_aimD, this.spread);
+    // A fully drawn bow is steadier than a snap shot.
+    this.applySpread(_aimD, this.spread * lerp(1, T.bowDrawSteady, c));
     const lift = this.aim.ballisticLift(_aimO, speed, f.gravity);
     if (lift > 0) this.pitchDir(_aimD, lift);
     this.launch('arrow', _aimO, _aimD, speed, f.gravity, dmg, perfect ? 1 : 0, '', w.procs.some((p) => p.tag === 'ring') && perfect ? 1 : 0);
@@ -1707,7 +1711,7 @@ export class Combat implements CombatApi {
     this.getAim(_aimO, _aimD);
     this.applySpread(_aimD, this.spread);
     this.hitscan(_aimO, _aimD, f.range, f.range * T.hitscanRangeMult, f.dmg, f.kind, f.stagger, f.knockback, f.hitStopMs, f.shake, f.falloffMin, w.pierce ? 3 : 0);
-    this.ammo = Math.max(0, this.ammo - 1);
+    this.mag = Math.max(0, this.mag - 1);
     this.bloom += T.rifleShotBloomDeg * DEG;
     try {
       G.cam?.kick(ms.recoil * (1 - 0.35 * this.ads), (this.rng() - 0.5) * ms.recoil * T.recoilYawJitter);
@@ -1731,7 +1735,7 @@ export class Combat implements CombatApi {
     const lift = this.aim.ballisticLift(_aimO, f.boltSpeed, f.gravity);
     if (lift > 0) this.pitchDir(_aimD, lift);
     this.launch('bolt', _aimO, _aimD, f.boltSpeed, f.gravity, f.dmg, 0, '', 0);
-    if (this.stormT <= 0) this.ammo = Math.max(0, this.ammo - 1);
+    if (this.stormT <= 0) this.mag = Math.max(0, this.mag - 1);
     this.bloom = Math.min(f.maxBloom, this.bloom + f.bloom);
     try { G.cam?.kick(ms.recoil, (this.rng() - 0.5) * ms.recoil); } catch { /* optional */ }
     shake(f.shake, 0.1);
@@ -1781,13 +1785,14 @@ export class Combat implements CombatApi {
       const t = r.actor;
       seen.push(t);
       const dist = from + r.t;
-      const head = this.isHeadshot(t, r.zone, r.point);
+      const zone = r.zone ?? (t.zones.length ? rayZone(t, _o, dir, r.t + t.radius * 2 + 0.5) : null);
+      const head = this.isHeadshot(t, zone, r.point);
       const o = this.resetHo();
       o.slot = 'ranged'; o.moveDmg = moveDmg; o.kind = kind; o.stagger = stagger; o.knockback = knockback;
       const hl = Math.hypot(dir.x, dir.z) || 1;
       o.dirX = dir.x / hl; o.dirZ = dir.z / hl;
       o.point = _p.copy(r.point);
-      o.zone = head ? null : r.zone;
+      o.zone = head ? null : zone;
       o.headshot = head;
       o.mult = rangeFalloff(dist, range, falloffMin);
       o.hitStopMs = hitStopMs * T.rangedHitStopScale * (hits === 0 ? 1 : 0);

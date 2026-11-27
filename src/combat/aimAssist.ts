@@ -279,7 +279,7 @@ export class AimAssist {
       }
     }
 
-    this.friction = damp(this.friction, fr, AIM_ASSIST.frictionLambda, dt);
+    this.friction = on ? damp(this.friction, fr, AIM_ASSIST.frictionLambda, dt) : 1;
     if (inp) inp.lookScale = adsLookScale * this.friction;
     this.prevCamYaw = cam.yaw;
     this.prevCamPitch = cam.pitch;
