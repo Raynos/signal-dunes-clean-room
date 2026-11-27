@@ -98,6 +98,8 @@ export class Undercroft {
   private surfaceSpot: { x: number; y: number; z: number; yaw: number } | null = null;
   private rng = mulberry32(0x0c0f);
   private built = false;
+  private registered = false;
+  private regCheckT = 0;
   private unsub: (() => void)[] = [];
   /** Telemetry for tests. */
   readonly log = { enters: 0, exits: 0, respawns: 0, killPlane: 0, chests: [] as string[], wrongNotes: 0, trapHits: 0 };
@@ -331,8 +333,15 @@ export class Undercroft {
         enabled: () => this.chimeEnabled(n),
       });
     }
+    this.registerWorld();
+  }
+
+  /** (Re-)install our entries in G.interact (upsert by id; worldlogic may register after us). */
+  private registerWorld(): void {
     const ia = G.interact;
     if (!ia?.add) return;
+    const pts = this.layout.points;
+    this.registered = true;
     for (const d of this.local) {
       const prev = ia.get?.(d.id);
       ia.add({
@@ -484,6 +493,12 @@ export class Undercroft {
     if (U?.uUnderground) U.uUnderground.value = this.under;
     if (this.questDone() && !this.state.cantorDead) this.applyQuestDone();
     this.localInteract();
+    this.regCheckT -= dt;
+    if (this.regCheckT <= 0) {
+      this.regCheckT = 3;
+      const e = G.interact?.get?.('uc_chime_1_erg');
+      if (G.interact && (!this.registered || (e && e.enabled !== this.local.find((d) => d.id === 'uc_chime_1_erg')?.enabled))) this.registerWorld();
+    }
     if (!this.inside) return;
     this.room = roomAt(P.x, P.y, P.z, this.layout);
     if (this.room) {

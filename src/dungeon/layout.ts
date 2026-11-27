@@ -318,7 +318,7 @@ function rampShapes(rp: Ramp, floorBelow: number, out: Shape[]): void {
   const yaw = Math.atan2(-dx, -dz);
   const pitch = Math.atan2(dy, run);
   // Slab: top face on the walking line; push down by half thickness along the slab normal.
-  const nx = Math.sin(pitch) * (dx / run), ny = Math.cos(pitch), nz = Math.sin(pitch) * (dz / run);
+  const nx = -Math.sin(pitch) * (dx / run), ny = Math.cos(pitch), nz = -Math.sin(pitch) * (dz / run);
   out.push({
     kind: 'box', id: `${rp.id}_slab`, room: rp.room, role: 'ramp', mat: 'stair', solid: true,
     cx: (rp.x0 + rp.x1) / 2 - nx * T / 2, cy: (rp.y0 + rp.y1) / 2 - ny * T / 2, cz: (rp.z0 + rp.z1) / 2 - nz * T / 2,
@@ -349,7 +349,7 @@ const RAMPS: (Ramp & { floorBelow: number })[] = [
   // Chamber, flight 1: from door 3 at the loft's east end down the east wall.
   { id: 'ramp_flight1', x0: 89, y0: -68, z0: 162, x1: 89, y1: -77, z1: 172, w: 6, steps: 18, room: 'chamber', floorBelow: -86 },
   // Chamber, flight 2: along the south wall to the floor.
-  { id: 'ramp_flight2', x0: 82, y0: -77, z0: 174, x1: 70, y1: -86, z1: 174, w: 4, steps: 18, room: 'chamber', floorBelow: -86 },
+  { id: 'ramp_flight2', x0: 86, y0: -77, z0: 174, x1: 74, y1: -86, z1: 174, w: 4, steps: 18, room: 'chamber', floorBelow: -86 },
 ];
 
 const DOORS: DoorSlot[] = [
@@ -439,15 +439,16 @@ function build(): UndercroftLayout {
   // Chamber: the east-wall flight sits in a walled stairwell so the arena stays a closed duel.
   shapes.push(box('chamber_stairwell_w', 'chamber', 'wall', 'stone_block', 85, -86, 163, 86, -66, 171));
   shapes.push(box('chamber_flight_landing', 'chamber', 'floor', 'carved', 86, -86, 171, 92, -77, 176));
-  shapes.push(box('chamber_flight2_rail', 'chamber', 'wall', 'stone_block', 70, -86, 171.5, 86, -76, 172));
+  shapes.push(box('chamber_flight2_rail', 'chamber', 'wall', 'stone_block', 76, -86, 171.5, 85, -76, 172));
   // Passage floor around the collapsing plate (x 40-44, z 108-112: the trap's own collider), the
-  // pit under it and a rubble ramp out of the pit on the vault side.
+  // pit under it and two rubble ramps out of the pit (north half climbs west, south half east).
   shapes.push(box('passage_floor_e', 'passage', 'floor', 'stone_block', 44, -39, 107, 46, -38, 113));
   shapes.push(box('passage_floor_w', 'passage', 'floor', 'stone_block', 38, -39, 107, 40, -38, 113));
   shapes.push(box('passage_floor_n', 'passage', 'floor', 'stone_block', 40, -39, 107, 44, -38, 108));
   shapes.push(box('passage_floor_s', 'passage', 'floor', 'stone_block', 40, -39, 112, 44, -38, 113));
   shapes.push(box('passage_pit_floor', 'passage', 'pit', 'rubble', 40, -41.6, 108, 44, -40.6, 112));
-  rampShapes({ id: 'ramp_pit', x0: 44, y0: -40.6, z0: 110, x1: 40, y1: -38.2, z1: 110, w: 4, steps: 5, room: 'passage' }, -40.6, shapes);
+  rampShapes({ id: 'ramp_pit_w', x0: 44, y0: -40.6, z0: 109, x1: 40, y1: -38.2, z1: 109, w: 2, steps: 5, room: 'passage' }, -40.6, shapes);
+  rampShapes({ id: 'ramp_pit_e', x0: 40, y0: -40.6, z0: 111, x1: 44, y1: -38.2, z1: 111, w: 2, steps: 5, room: 'passage' }, -40.6, shapes);
   // Chamber north wall under the loft balcony (the balcony floor closes it above -69).
   shapes.push(box('chamber_wall_n', 'chamber', 'wall', 'stone_block', 39, -87, 149, 93, -69, 150));
   // Resonator pillars, metronome pillars, chime posts, mural slab, heart pedestal.

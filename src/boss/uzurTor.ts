@@ -265,8 +265,12 @@ const GRAPPLE_DEFS: { id: string; bone: BoneName; p: [number, number, number]; p
   { id: 'core_br', bone: 'shinR', p: [7 * S, -DIM.shin * 0.62, -2 * S], phases: 1 },
   { id: 'elbow_l', bone: 'foreL', p: [-6 * S, 0, 3 * S], phases: 7 },
   { id: 'elbow_r', bone: 'foreR', p: [6 * S, 0, 3 * S], phases: 7 },
-  { id: 'arm_l', bone: 'armL', p: [-7.5 * S, -DIM.upperArm * 0.5, 2 * S], phases: 6 },
-  { id: 'arm_r', bone: 'armR', p: [7.5 * S, -DIM.upperArm * 0.5, 2 * S], phases: 6 },
+  { id: 'arm_lo_l', bone: 'armL', p: [-7.5 * S, -DIM.upperArm * 0.75, 2 * S], phases: 6 },
+  { id: 'arm_lo_r', bone: 'armR', p: [7.5 * S, -DIM.upperArm * 0.75, 2 * S], phases: 6 },
+  { id: 'arm_hi_l', bone: 'armL', p: [-7.5 * S, -DIM.upperArm * 0.35, 2 * S], phases: 6 },
+  { id: 'arm_hi_r', bone: 'armR', p: [7.5 * S, -DIM.upperArm * 0.35, 2 * S], phases: 6 },
+  { id: 'haunch_l', bone: 'thighL', p: [-9 * S, -DIM.thigh * 0.4, 0], phases: 4 },
+  { id: 'haunch_r', bone: 'thighR', p: [9 * S, -DIM.thigh * 0.4, 0], phases: 4 },
   { id: 'shoulder_l', bone: 'armL', p: [-4 * S, 8 * S, 3 * S], phases: 6 },
   { id: 'shoulder_r', bone: 'armR', p: [4 * S, 8 * S, 3 * S], phases: 6 },
   { id: 'ledge_l', bone: 'chest', p: [-15 * S, DIM.chest * 0.42, -10 * S], phases: 2 },
@@ -1117,6 +1121,17 @@ export class UzurTor {
 
   private crownInteract(): void {
     const can = this.crownReachable();
+    // The world interact registry owns the prompt (and its quest/item gate): keep its
+    // 'sleeper_crown' entry on the crown while it can be reached, parked far below otherwise.
+    const ia = G.interact;
+    const e = ia?.get?.('sleeper_crown');
+    if (e) {
+      e.x = this.crown.x;
+      e.z = this.crown.z;
+      e.gy = can ? this.crown.y - 1 : -9999;
+      e.radius = UZUR.crownRange;
+      return;
+    }
     if (can !== this.crownPrompt) {
       this.crownPrompt = can;
       G.events?.emit('ui:prompt', { text: can ? 'Drive the Signal Heart into its crown' : null, action: 'interact' });

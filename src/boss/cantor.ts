@@ -73,6 +73,12 @@ export const CANTOR_TUNING = {
   tempo: [1, 1, 1.12, 1.22],
   idleGap: [0.7, 1.4] as [number, number],
   staggerTime: 2.4,
+  /** Poise decay relative to trash (POISE_DECAY). */
+  poiseDecayScale: 0.12,
+  /** Hugged this long (phase 2+): glide back to open range for the beam / tempo step. */
+  hugTime: 5,
+  hopBack: 9,
+  hopTime: 0.55,
   staggerImmune: 6,
   staggerTaken: 1.25,
   transitionTime: 2.6,
@@ -126,6 +132,8 @@ export class Cantor extends Actor {
   private beamTickT = 0;
   private cool: Record<string, number> = {};
   private gap = 1;
+  private hugT = 0;
+  private hopT = 0;
   private poiseMeter = 0;
   private staggerImmune = 0;
   private metronomeT = 0;
@@ -224,7 +232,8 @@ export class Cantor extends Actor {
     snapPlayer();
     this.stateT += dt;
     this.hazards.update(dt);
-    this.poiseMeter = Math.max(0, this.poiseMeter - POISE_DECAY * this.stats.poise * dt);
+    // Bosses bleed poise much slower than trash (sustained pressure staggers it every ~20 s).
+    this.poiseMeter = Math.max(0, this.poiseMeter - POISE_DECAY * CANTOR_TUNING.poiseDecayScale * this.stats.poise * dt);
     if (this.staggerImmune > 0) this.staggerImmune -= dt;
     for (const k in this.cool) this.cool[k] -= dt;
     this.act = 'idle';
@@ -288,6 +297,24 @@ export class Cantor extends Actor {
     if (!P.alive) return 0;
     this.gap -= dt;
     let speed = 0;
+    if (this.hopT > 0) {
+      // Glide backwards (away from the player), facing them.
+      this.hopT -= dt;
+      const v = CANTOR_TUNING.hopBack / CANTOR_TUNING.hopTime;
+      this.pos.x -= (dx / (d || 1)) * v * dt;
+      this.pos.z -= (dz / (d || 1)) * v * dt;
+      this.act = 'leap';
+      this.actT = 1 - this.hopT / CANTOR_TUNING.hopTime;
+      if (this.hopT <= 0) this.gap = Math.min(this.gap, 0.15);
+      return v;
+    }
+    this.hugT = d < 3.5 ? this.hugT + dt : Math.max(0, this.hugT - dt * 2);
+    if (this.phase >= 2 && this.hugT > CANTOR_TUNING.hugTime && (this.cool.choir_beam ?? 0) <= 0) {
+      this.hugT = 0;
+      this.hopT = CANTOR_TUNING.hopTime;
+      fx('dust_ring', this.pos.x, this.pos.y + 0.1, this.pos.z, 1.2);
+      return 0;
+    }
     if (d > 4.2) {
       speed = CANTOR_TUNING.walk * (d > 10 ? 1.25 : 1);
       this.pos.x += (dx / d) * speed * dt;
