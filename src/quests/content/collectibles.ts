@@ -4,6 +4,7 @@
 
 import type { CollectibleDef, CollectMilestone } from '../types';
 import { milestoneXp } from '../xp';
+import { onTop } from '../runtime';
 
 type Row = [x: number, z: number, place: CollectibleDef['place'], biome: CollectibleDef['biome'], hint: string];
 
@@ -13,7 +14,7 @@ const SHARD_ROWS: Row[] = [
   [-146, 160, 'ridge_crest', 'erg', 'On the Razor\'s crest, past the summit'],
   [-128, 188, 'ridge_crest', 'erg', 'Where the Razor starts to fall away south'],
   [-98, 84, 'ridge_crest', 'erg', 'Top of the Younger Sister'],
-  [-112, 110, 'high', 'erg', 'On top of Threadneedle Arch. Whip up, or launch from the Razor'],
+  [-112, 110, 'high', 'erg', 'On the crown of Threadneedle Arch. Whip up, or launch from the Razor'],
   [-84, 62, 'pool', 'erg', 'At the bottom of the Dry Sister\'s pool'],
   [-232, 176, 'ridge_crest', 'erg', 'Crest of the far western dune'],
   [-222, 120, 'ground', 'erg', 'In Old Clatter\'s scrape. Mind the owner'],
@@ -84,11 +85,11 @@ export const VISTAS: CollectibleDef[] = [
   { id: 'vista_first_sight', kind: 'vista', name: 'First Sight', x: 15, z: 186, place: 'ridge_crest', biome: 'road', ref: 'first_sight', hint: 'The saddle on the Salt Road' },
   { id: 'vista_razor_crest', kind: 'vista', name: 'The Razor\'s Edge', x: -168, z: 134, place: 'ridge_crest', biome: 'erg', ref: 'razor_crest', hint: 'The tallest crest in the zone' },
   { id: 'vista_mirror', kind: 'vista', name: 'The Mirror', x: 150, z: 132, place: 'ground', biome: 'glass', ref: 'mirror_heart', hint: 'The dead-flat heart of the Glass Flats' },
-  { id: 'vista_pulpit', kind: 'vista', name: 'The Pulpit', x: 142, z: -52, place: 'mesa_top', biome: 'redwall', ref: 'pulpit', minY: 50, hint: 'Top of the Pulpit mesa' },
-  { id: 'vista_farseer', kind: 'vista', name: 'Farseer Rock', x: 56, z: -66, place: 'high', biome: 'road', ref: 'farseer', minY: 38, hint: 'The watch-post on the needle' },
-  { id: 'vista_lastwater_rock', kind: 'vista', name: 'Lastwater Watch', x: -36, z: -14, place: 'high', biome: 'oasis', minY: 15, hint: 'The watch-post on Lastwater Rock' },
+  { id: 'vista_pulpit', kind: 'vista', name: 'The Pulpit', x: 142, z: -52, place: 'mesa_top', biome: 'redwall', ref: 'pulpit', minY: onTop('mesa_pulpit'), hint: 'Top of the Pulpit mesa' },
+  { id: 'vista_farseer', kind: 'vista', name: 'Farseer Rock', x: 56, z: -66, place: 'high', biome: 'road', ref: 'farseer', minY: onTop('farseer'), hint: 'The watch-post on the needle' },
+  { id: 'vista_lastwater_rock', kind: 'vista', name: 'Lastwater Watch', x: -36, z: -14, place: 'high', biome: 'oasis', minY: onTop('lastwater_rock'), hint: 'The watch-post on Lastwater Rock' },
   { id: 'vista_skull_brow', kind: 'vista', name: 'The Skull\'s Brow', x: -182, z: -172, place: 'high', biome: 'wormgrave', minAbove: 10, hint: 'On top of the eldest Singer\'s skull' },
-  { id: 'vista_kite_perch', kind: 'vista', name: 'Kite-Mother\'s Perch', x: -92, z: -200, place: 'mesa_top', biome: 'wormgrave', minY: 28, hint: 'Top of the Roost butte' },
+  { id: 'vista_kite_perch', kind: 'vista', name: 'Kite-Mother\'s Perch', x: -92, z: -200, place: 'mesa_top', biome: 'wormgrave', minY: onTop('kite_roost'), hint: 'Top of the Roost butte' },
 ];
 
 const CACHE_ROWS: [number, number, CollectibleDef['place'], CollectibleDef['biome'], 1 | 2 | 3, string][] = [

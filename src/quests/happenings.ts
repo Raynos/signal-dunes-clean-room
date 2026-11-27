@@ -113,6 +113,12 @@ export class Happenings {
     for (const k of Object.keys(this.cooldowns)) this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
     const a = this.active;
     if (a) {
+      // Its quest vanished under us (a save was loaded mid-event): forget it quietly.
+      if (this.quests.status(a.questId) !== 'active') {
+        this.active = null;
+        this.cooldowns[a.id] = this.defs.get(a.id)?.cooldown ?? 0;
+        return;
+      }
       a.elapsed += dt;
       const p = playerPos();
       // Walked away, or a story moment took over: end quietly.
@@ -144,7 +150,7 @@ export class Happenings {
   }
 
   serialize(): unknown {
-    return { v: 1, cooldowns: this.cooldowns, quiet: this.quiet };
+    return { v: 1, cooldowns: { ...this.cooldowns }, quiet: this.quiet };
   }
 
   deserialize(data: unknown): void {

@@ -65,9 +65,12 @@ function onLooseSand(s: Site): boolean {
   return !inTown(s, 0);
 }
 
-function pickRoadPoint(p: Site, rng: () => number, min: number, max: number, roads?: string[]): Site | null {
+function pickRoadPoint(
+  p: Site, rng: () => number, min: number, max: number, roads?: string[], keep?: (q: Site) => boolean,
+): Site | null {
   const cands = ROAD_PTS.filter((q) => {
     if (roads && !roads.includes(q.id)) return false;
+    if (keep && !keep(q)) return false;
     const d = dist(p, q);
     return d >= min && d <= max && !inTown(q, 26);
   });
@@ -274,10 +277,8 @@ export const HAPPENINGS: HappeningDef[] = [
     fail: 'The raiders pack up their toll and move on, richer.',
     levels: [9, 15], cooldown: 900, weight: 2,
     requires: { done: 'main_05_undertow' },
-    site: (p, _l, rng) => {
-      const s = pickRoadPoint(p, rng, 30, 170, ['east']);
-      return s && s.x > 40 && s.x < 200 ? s : null;
-    },
+    // The open stretch of the Red Road between the well and the Red Gate.
+    site: (p, _l, rng) => pickRoadPoint(p, rng, 30, 170, ['east'], (q) => q.x > 40 && q.x < 180),
     build: (s, lvl) => ({
       summary: 'Banner raiders are charging a toll on the Red Road. Nobody pays it twice.',
       rewards: { xp: happenXp(lvl), gold: happenGold(lvl) * 2, items: [['banner_token', 3]] },

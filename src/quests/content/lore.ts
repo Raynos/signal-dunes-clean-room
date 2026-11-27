@@ -67,7 +67,7 @@ export const TABLETS: Tablet[] = [
   },
   {
     n: 12, title: 'To Whoever Holds the Heart',
-    text: 'The Heart is not a key. It is a voice. Put it where the hill can hear it, in the crown, and let it sing until the hill lies down. '
+    text: 'The Heart is not a key; it is a voice. Put it where the hill can hear it, in the crown, and let it sing until the hill lies down. '
       + 'We were afraid to. Be braver than us.',
   },
 ];

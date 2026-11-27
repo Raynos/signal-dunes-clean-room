@@ -4,6 +4,7 @@
 import type { QuestDef } from '../types';
 import { interact, talk } from './mainQuest';
 import { foundXp, sideGold } from '../xp';
+import { onTop } from '../runtime';
 
 // ---------------------------------------------------------------------------------------------
 // Lastwater cast
@@ -137,7 +138,7 @@ const proving: QuestDef = {
       id: 'climb', title: 'Farseer Rock',
       journal: 'A lone pinnacle north-east of the well. There is a watch-post on top, and no stair.',
       onStart: [{ do: 'give', item: 'rifle_jezail', once: true }],
-      objectives: [{ type: 'reach', at: { x: 56, z: -66, r: 10 }, minY: 38, text: 'Climb Farseer Rock' }],
+      objectives: [{ type: 'reach', at: { x: 56, z: -66, r: 10 }, minY: onTop('farseer'), text: 'Climb Farseer Rock' }],
     },
     {
       id: 'marks', title: 'Three Marks',

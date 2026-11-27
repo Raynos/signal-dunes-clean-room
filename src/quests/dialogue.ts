@@ -208,7 +208,9 @@ export class Dialogue {
       this.playTalk(next, fromHub);
       return;
     }
-    if (fromHub) this.showHub(false);
+    // Something else still waiting at this NPC (a side quest turn-in, an offer): show the menu.
+    const more = this.talks().some((t) => t.open) || (G.quests?.availableAt(this.npc).length ?? 0) > 0;
+    if (fromHub || more) this.showHub(false);
     else this.close();
   }
 

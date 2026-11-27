@@ -4,6 +4,7 @@
 import { NPC } from '../../world/cast';
 import { DUNGEON } from '../../world/zone';
 import { mainChapterGold, optionalXp } from '../xp';
+import { onTop } from '../runtime';
 import type { Area, Objective, Page, QuestDef, ScriptChoice, TalkObj } from '../types';
 
 // ---------------------------------------------------------------------------------------------
@@ -35,6 +36,8 @@ export const UC_ROOMS = {
 /** Boss contract: core ids the Uzur-Tor fight emits on 'boss:core', and its phase numbers. */
 export const SLEEPER_CORES = ['leg_fl', 'leg_fr', 'leg_bl', 'leg_br', 'chest_l', 'chest_r'] as const;
 export const SLEEPER_PHASES = { stride: 1, heart: 2, kneel: 3 } as const;
+
+const PULPIT_TOP = onTop('mesa_pulpit', 0);
 
 const SPIRE = {
   erg: { x: -176, z: 196 },
@@ -145,7 +148,7 @@ const ch2: QuestDef = {
       journal: 'The watch-post on Lastwater Rock looks out over every road. The only way up is the lash.',
       objectives: [
         { type: 'event', on: { event: 'player:grapple', match: { phase: 'latch' } }, text: 'Crack the lash at a rock lip' },
-        { type: 'reach', at: { x: -36, z: -14, r: 9 }, minY: 15, text: 'Climb to the watch-post on Lastwater Rock' },
+        { type: 'reach', at: { x: -36, z: -14, r: 9 }, minY: onTop('lastwater_rock'), text: 'Climb to the watch-post on Lastwater Rock' },
       ],
       onComplete: [
         { do: 'cue', id: 'watchpost_view' },
@@ -314,7 +317,7 @@ const ch4: QuestDef = {
     {
       id: 'roost', title: 'Kite-Mother\'s Roost',
       journal: 'Ysolde lives on top of a butte among the carrion kites. There are no stairs.',
-      objectives: [{ type: 'reach', at: { x: -92, z: -198, r: 12 }, minY: 26, text: 'Whip-climb to the Roost' }],
+      objectives: [{ type: 'reach', at: { x: -92, z: -198, r: 12 }, minY: onTop('kite_roost'), text: 'Whip-climb to the Roost' }],
     },
     {
       id: 'ysolde', title: 'The Kite-Mother',
@@ -432,7 +435,7 @@ const ch5: QuestDef = {
           type: 'ride', mount: 'singer', text: 'Ride the Singer to the Glass Flats',
           via: [
             { x: -150, z: 72, r: 26 }, { x: -104, z: 150, r: 26 }, { x: -36, z: 196, r: 26 },
-            { x: 30, z: 170, r: 26 }, { x: 86, z: 150, r: 26 },
+            { x: 30, z: 170, r: 26 }, { x: 62, z: 164, r: 22 },
           ],
         },
       ],
@@ -586,15 +589,15 @@ const ch7: QuestDef = {
       id: 'climb', title: 'Up the Pulpit',
       journal: 'The stair gives out halfway. The rest is rock lips and a long drop.',
       onStart: [
-        { do: 'spawn', enemy: 'marksman', count: 2, x: 150, z: -46, r: 10, y: 58, level: 11, tag: 'ms07_pulpit', near: 70 },
-        { do: 'spawn', enemy: 'raider', count: 2, x: 136, z: -58, r: 8, y: 58, level: 11, tag: 'ms07_pulpit', near: 70 },
+        { do: 'spawn', enemy: 'marksman', count: 2, x: 150, z: -46, r: 10, y: PULPIT_TOP, level: 11, tag: 'ms07_pulpit', near: 70 },
+        { do: 'spawn', enemy: 'raider', count: 2, x: 136, z: -58, r: 8, y: PULPIT_TOP, level: 11, tag: 'ms07_pulpit', near: 70 },
       ],
-      objectives: [{ type: 'reach', at: { x: SPIRE.high.x, z: SPIRE.high.z, r: 18 }, minY: 50, text: 'Climb to the top of the Pulpit' }],
+      objectives: [{ type: 'reach', at: { x: SPIRE.high.x, z: SPIRE.high.z, r: 18 }, minY: onTop('mesa_pulpit'), text: 'Climb to the top of the Pulpit' }],
     },
     {
       id: 'light', title: 'The Fourth Voice', setPiece: true,
       journal: 'The last socket. Every Voice will be singing for the first time in a generation.',
-      objectives: [interact('spire_redwall', 'Set the Voice-Key in the High Spire', SPIRE.high.x, SPIRE.high.z, 58)],
+      objectives: [interact('spire_redwall', 'Set the Voice-Key in the High Spire', SPIRE.high.x, SPIRE.high.z, PULPIT_TOP)],
       onComplete: [
         { do: 'take', item: 'voice_key_high' },
         { do: 'spire', id: 'spire_redwall' },

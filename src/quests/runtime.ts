@@ -4,7 +4,7 @@
 
 import { G } from '../core/g';
 import { NPC, enemyBase, ENEMY, ELITES, BOSSES } from '../world/cast';
-import { POI, BIOMES, DUNGEON } from '../world/zone';
+import { POI, BIOMES, DUNGEON, MASSIFS } from '../world/zone';
 import type { Action, Area, Cond, FieldMatch, ItemGrant, Rewards, SpawnAction, Spot } from './types';
 
 // ---------------------------------------------------------------------------------------------
@@ -93,6 +93,19 @@ export function npcHome(id: string): { x: number; z: number } | null {
   if (mv && G.story?.has(mv.flag)) return { x: mv.x, z: mv.z };
   const n = NPC[id];
   return n ? { x: n.x, z: n.z } : null;
+}
+
+/**
+ * Height threshold for "standing on top of massif <id>": its plateau minus a margin. Derived from
+ * zone.ts so quests keep working when the world builder retunes heights.
+ */
+export function onTop(id: string, margin = 6): number {
+  const m = MASSIFS.find((q) => q.id === id);
+  if (!m) {
+    console.warn(`[quests] unknown massif ${id}`);
+    return -Infinity;
+  }
+  return m.top - margin;
 }
 
 export function spotOf(m: Spot | { poi: string; r?: number } | { npc: string }): (Spot & { r: number }) | null {

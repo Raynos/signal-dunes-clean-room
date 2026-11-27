@@ -195,7 +195,7 @@ export class Bounties {
   }
 
   serialize(): unknown {
-    return { v: 1, offers: this.offers, timer: this.timer };
+    return { v: 1, offers: [...this.offers], timer: this.timer };
   }
 
   deserialize(data: unknown): void {

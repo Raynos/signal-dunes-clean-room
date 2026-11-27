@@ -982,7 +982,8 @@ export class QuestSystem {
         stepTime: st.stepTime, bonus: st.bonus, runs: st.runs, misses: st.misses,
       });
     }
-    return { v: 1, quests, tracked: this.tracked, discovered: [...this.discovered] };
+    // Deep copy: callers may hold on to the snapshot while play continues.
+    return JSON.parse(JSON.stringify({ v: 1, quests, tracked: this.tracked, discovered: [...this.discovered] }));
   }
 
   deserialize(data: unknown): void {
