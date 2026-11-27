@@ -88,8 +88,8 @@ export const UZUR = {
   walkMin: 6,
   walkMax: 14,
   restTime: 6.5,
-  addsEvery: 45,
-  addsCap: 5,
+  addsEvery: 50,
+  addsCap: 3,
   leaveDist: 230,
   leaveTime: 60,
   reengage: 150,
@@ -963,11 +963,13 @@ export class UzurTor {
     if (!sp?.spawnGroup) return;
     const alive = sp.countAlive ? sp.countAlive('uzur_adds') : 0;
     if (alive >= UZUR.addsCap) return;
-    const n = Math.min(3, UZUR.addsCap - alive);
+    // Two at a time, a level under it. Measured on a level-13 character: three level-14 Torspawn a
+    // wave, five alive, did 85% of the damage in the fight and the mountain itself almost none.
+    const n = Math.min(2, UZUR.addsCap - alive);
     // Torspawn break off its skin and land between the boss and the player.
     const x = P.x + (this.root.x - P.x) * 0.25, z = P.z + (this.root.z - P.z) * 0.25;
     try {
-      sp.spawnGroup('torspawn', n, x, z, 10, { level: 14, tag: 'uzur_adds', aggro: true, leash: 200 });
+      sp.spawnGroup('torspawn', n, x, z, 10, { level: 13, tag: 'uzur_adds', aggro: true, leash: 200 });
       this.log.attacks.adds = (this.log.attacks.adds ?? 0) + 1;
     } catch (err) {
       console.warn('[uzur] adds failed', err);
