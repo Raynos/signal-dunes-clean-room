@@ -361,6 +361,13 @@ function heightNoRoad(x: number, z: number, bw: BiomeWeights): number {
     h = lerp(h, pan, bw.salt);
   }
 
+  // The Narrows' south mouth: the canyon floor runs down to the salt pan on a long ramp. Without
+  // it the Redwall shelf ends in a scarp too steep to walk, and the slot is sealed.
+  if (z > 54 && z < 98 && Math.abs(x - 176) < 16) {
+    const k = (1 - smoothstep(7, 16, Math.abs(x - 176))) * smoothstep(54, 58, z) * (1 - smoothstep(94, 98, z));
+    h = lerp(h, lerp(-5, GLASS_Y, smoothstep(58, 94, z)), k);
+  }
+
   // The Sink: funnel down toward the Undercroft
   {
     const d = Math.hypot(x - DUNGEON.entrance.x, z - DUNGEON.entrance.z);

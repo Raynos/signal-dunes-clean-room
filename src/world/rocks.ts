@@ -294,9 +294,10 @@ export function buildMassifGeometry(m: MassifDef, terrain: TerrainData): THREE.B
   const pos = new Float32Array(vertCount * 3);
   const dust = new Float32Array(vertCount);
   const taper = m.kind === 'pinnacle' ? 0.3 : m.kind === 'butte' ? 0.07 : 0.02;
-  // Talus rises about a third of the way up at roughly the angle of repose.
-  const talusFrac = m.kind === 'pinnacle' ? 0.3 : 0.36;
-  const talusOut = Math.min(m.kind === 'mesa' ? 20 : 11, height * talusFrac * 1.25);
+  // A short rubble skirt only. The heightfield is the ground everything stands on (enemies, camps,
+  // quest sites), so the apron must not bury it: a big talus cone hid whatever was near a cliff.
+  const talusFrac = m.kind === 'pinnacle' ? 0.08 : 0.1;
+  const talusOut = Math.min(m.kind === 'mesa' ? 5 : 3.5, height * talusFrac * 1.25);
 
   for (let j = 0; j <= rows; j++) {
     const v = j / rows; // 0 = foot, 1 = rim

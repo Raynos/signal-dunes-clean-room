@@ -5,6 +5,7 @@ import { NPC } from '../../world/cast';
 import { DUNGEON } from '../../world/zone';
 import { mainChapterGold, optionalXp } from '../xp';
 import { onTop } from '../runtime';
+import { PULPIT_GATE } from '../../world/climbs';
 import type { Area, Objective, Page, QuestDef, ScriptChoice, TalkObj } from '../types';
 
 // ---------------------------------------------------------------------------------------------
@@ -581,13 +582,13 @@ const ch7: QuestDef = {
     },
     {
       id: 'gate', title: 'The Pulpit Gate',
-      journal: 'An iron gate at the Pulpit\'s foot, and a stair cut into the mesa behind it.',
-      objectives: [interact('pulpit_gate', 'Unlock the Pulpit gate', 164, -36)],
+      journal: 'A gate at the Pulpit\'s foot, and the Banner\'s climbing stages pinned to the rock above it.',
+      objectives: [interact('pulpit_gate', 'Unlock the Pulpit gate', PULPIT_GATE.x, PULPIT_GATE.z)],
       onComplete: [{ do: 'take', item: 'pulpit_key' }, { do: 'cue', id: 'pulpit_gate_open' }],
     },
     {
       id: 'climb', title: 'Up the Pulpit',
-      journal: 'The stair gives out halfway. The rest is rock lips and a long drop.',
+      journal: 'Four throws of the whip, stage to stage, and a long drop under every one.',
       onStart: [
         { do: 'spawn', enemy: 'marksman', count: 2, x: 150, z: -46, r: 10, y: PULPIT_TOP, level: 11, tag: 'ms07_pulpit', near: 70 },
         { do: 'spawn', enemy: 'raider', count: 2, x: 136, z: -58, r: 8, y: PULPIT_TOP, level: 11, tag: 'ms07_pulpit', near: 70 },

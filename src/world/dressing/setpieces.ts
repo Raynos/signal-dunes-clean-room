@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
 import { POI } from '../zone';
-import { biomeWeights, roadDistance } from '../height';
+import { biomeWeights, massifTopY, roadDistance } from '../height';
+import { CLIMBS, climbFoot } from '../climbs';
+import { raycastWorld } from '../../core/physics';
 import { Area, M, S, DUST, curve, cylGeo, sheetGeo, tubeGeo } from './kit';
 import { PAL, banner, cairn, campfire, fence, goods, lanternBody, palm, rack, reeds, signpost, tent } from './furniture';
 import { makeWater } from './water';
@@ -229,6 +231,54 @@ function scatter(A: Area, r: () => number) {
   }
 }
 
+/**
+ * Climbing stages up a cliff: timber decks let into the face, each a whip hop above the last and
+ * set to alternate sides so the next one is never straight overhead. Every deck carries a grapple
+ * point on its outer lip; the rim's own points finish the climb.
+ */
+function climbStages(A: Area, id: string) {
+  const b = A.props, c = CLIMBS.find((v) => v.id === id)!, f = climbFoot(id);
+  const gy = A.h(f.x, f.z);
+  const top = massifTopY(f.m, f.m.x + f.dx * f.r * 0.96, f.m.z + f.dz * f.r * 0.96);
+  const n = Math.max(2, Math.ceil((top - gy) / 16.5));
+  const tx = -f.dz, tz = f.dx; // along the wall
+  const ry = Math.atan2(-f.dx, -f.dz); // local +z runs into the rock
+  const rope = 0xb89c6a;
+  for (let k = 1; k < n; k++) {
+    const h = gy + ((top - gy) * k) / n, off = (k % 2 ? 1 : -1) * 2.8;
+    const ox = f.x + tx * off, oz = f.z + tz * off;
+    const hit = raycastWorld(ox, h + 0.5, oz, -f.dx, 0, -f.dz, 40);
+    const t = hit.hit ? hit.t : 9.5;
+    const fx = ox - f.dx * t, fz = oz - f.dz * t; // the face at this height
+    const cx = fx + f.dx * 1.8, cz = fz + f.dz * 1.8; // deck: 4.2 m deep, its back let into the rock
+    b.frame(cx, h, cz, ry, () => {
+      for (let i = 0; i < 7; i++) b.box(-1.65 + i * 0.55, -0.12, 0, 0.5, 0.12, 4.2 - (i % 3) * 0.12, { color: i % 2 ? PAL.wood : PAL.woodDark, surf: S.WOOD, ground: null, tint: 0.14 });
+      for (const jz of [-1.5, 0.2, 1.7]) b.box(0, -0.32, jz, 3.9, 0.2, 0.24, { color: PAL.woodDark, surf: S.WOOD, ground: null });
+      for (const sx of [-1.55, 1.55]) {
+        b.beam(sx, -0.3, -1.9, sx, -3.6, 2.2, 0.2, { color: PAL.woodDark, surf: S.WOOD, round: true, ground: null });
+        b.beam(sx, -0.3, 0.2, sx, -2.0, 2.2, 0.15, { color: PAL.woodDark, surf: S.WOOD, round: true, ground: null });
+        b.beam(sx * 1.13, -0.3, -2.0, sx * 1.13, 1.25, -2.0, 0.1, { color: PAL.wood, surf: S.WOOD, round: true, ground: null });
+        b.beam(sx * 1.13, -0.3, 1.9, sx * 1.13, 1.25, 1.9, 0.1, { color: PAL.wood, surf: S.WOOD, round: true, ground: null });
+        b.beam(sx * 1.13, 1.05, -2.0, sx * 1.13, 0.95, 1.9, 0.035, { color: rope, surf: S.CLOTH, round: true, ground: null });
+      }
+      // pennant under the lip, a lantern to climb toward, and the old knotted rope the Banner used
+      b.box(0, -2.3, -2.14, 1.2, 2.1, 0.04, { color: c.color, color2: 0x1c1512, surf: S.CLOTH, ground: null, tint: 0.1 });
+      lanternBody(b, 1.75, 1.35, -2.0, 1.3);
+      const side = k % 2 ? -1 : 1;
+      b.beam(side * 1.5, -0.2, -2.12, side * 1.5 + 0.2, -(top - gy) / n + 1.4, -2.3, 0.05, { color: rope, surf: S.CLOTH, round: true, ground: null });
+      for (let q = 1; q < 6; q++) b.box(side * 1.5 + 0.2 * (q / 6) - 0.07, -q * 2.2, -2.2, 0.14, 0.14, 0.14, { color: rope, surf: S.CLOTH, ground: null });
+    });
+    A.solid(cx, h - 0.16, cz, 1.95, 0.16, 2.1, ry);
+    G.grapplePoints?.add(fx + f.dx * 3.55, h + 0.35, fz + f.dz * 3.55, 'stage', `${id}_${k}`);
+  }
+  // at the foot: two marker posts and a pennant line so the way up reads from the road
+  for (const s of [-1, 1]) {
+    const px = f.x + tx * s * 2.6 - f.dx * 5, pz = f.z + tz * s * 2.6 - f.dz * 5, py = A.h(px, pz);
+    b.cyl(px, py - 0.5, pz, 0.09, 0.14, 4.3, { seg: 6, color: PAL.woodDark, color2: PAL.wood, surf: S.WOOD, ground: py });
+    b.box(px, py + 2.6, pz, 0.05, 1.2, 0.7, { color: c.color, surf: S.CLOTH, ground: null, ry });
+  }
+}
+
 export function buildSetPieces(parent: THREE.Object3D): void {
   const r = rng(909);
   const grave = new Area('wormgrave', 303, DUST.ash, 'tan');
@@ -240,9 +290,13 @@ export function buildSetPieces(parent: THREE.Object3D): void {
   const red = new Area('redwall', 305, DUST.red, 'tan');
   kestrelHold(red);
   redGate(red);
+  climbStages(red, 'pulpit');
+  climbStages(red, 'kestrel');
   red.finish(parent);
   const wild = new Area('wilds', 306, DUST.sand, 'tan');
   listeners(wild);
+  climbStages(wild, 'farseer');
+  climbStages(wild, 'roost');
   oases(wild, parent, r);
   scatter(wild, r);
   wild.finish(parent);

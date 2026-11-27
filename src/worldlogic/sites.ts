@@ -7,6 +7,7 @@ import { NPC } from '../world/cast';
 import { POI, MASSIFS } from '../world/zone';
 import { UC_ROOMS } from '../quests/content/mainQuest';
 import { ROAD_CAMPS } from '../mounts/data';
+import { PULPIT_GATE } from '../world/climbs';
 
 export interface SiteDef {
   id: string;
@@ -56,7 +57,7 @@ export const QUEST_SITES: SiteDef[] = [
   { id: 'glass_conductor_3', kind: 'spire_conductor', prompt: 'Set a charged core in the south conductor', x: SPIRE.glass.x, z: SPIRE.glass.z + 10, r: 2.4, item: 'fulgurite_core' },
   { id: 'spire_glass', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.glass.x, z: SPIRE.glass.z, r: 4, item: 'voice_key_glass' },
   // VII. The Hollow Banner
-  { id: 'pulpit_gate', kind: 'gate', prompt: 'Unlock the Pulpit gate', x: 164, z: -36, r: 3.2, item: 'pulpit_key', settle: 12, setFlag: 'pulpit_gate_open' },
+  { id: 'pulpit_gate', kind: 'gate', prompt: 'Unlock the Pulpit gate', x: PULPIT_GATE.x, z: PULPIT_GATE.z, r: 3.2, item: 'pulpit_key', setFlag: 'pulpit_gate_open' },
   { id: 'spire_redwall', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.high.x, z: SPIRE.high.z, y: PULPIT_TOP, r: 4, item: 'voice_key_high' },
   // VIII. The Undercroft (the dungeon builder may re-add these at the real chime positions)
   ...chimes(1, ['erg', 'marrow', 'glass', 'high'], UC_ROOMS.hall, 4),
