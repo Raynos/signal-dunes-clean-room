@@ -173,15 +173,15 @@ export function atmo<T extends THREE.Material>(mat: T, opts: AtmoOpts = {}): T {
         ${useTS ? `
         float tsh = terrainShadow(vAtmoWorld, vAtmoWorld.y - 0.4);
         // Only the direct part should darken: approximate by scaling toward ambient.
-        vec3 ambOnly = atmoAmbient(normalize(vNormal)) * diffuseColor.rgb * 0.55;
+        vec3 ambOnly = atmoAmbient(normalize((vec4(normal, 0.0) * viewMatrix).xyz)) * diffuseColor.rgb * 0.55;
         outgoingLight = mix(min(outgoingLight, ambOnly + outgoingLight * 0.32), outgoingLight, tsh);
         ` : 'float tsh = 1.0;'}
         ${rim > 0 ? `
         vec3 vdir = normalize(cameraPosition - vAtmoWorld);
-        vec3 wn = normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz);
-        float fres = pow(1.0 - max(dot(wn, vdir), 0.0), 3.0);
+        vec3 wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+        float fres = pow(1.0 - max(dot(wn, vdir), 0.0), 4.0);
         float back = max(dot(-vdir, uSunDir) * 0.5 + 0.5, 0.0);
-        outgoingLight += uSunColor * fres * back * ${rim.toFixed(3)} * (0.25 + 0.75 * tsh) * (1.0 - uUnderground);
+        outgoingLight += uSunColor * mix(vec3(0.35), diffuseColor.rgb * 2.2, 0.75) * fres * back * ${rim.toFixed(3)} * (0.25 + 0.75 * tsh) * (1.0 - uUnderground);
         ` : ''}
       }
       #endif

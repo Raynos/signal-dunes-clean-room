@@ -35,7 +35,7 @@ vec3 pre(vec3 c) {
   if (uFirst < 0.5) return c;
   c = min(c, vec3(24.0));
   float l = luma(c);
-  float k = smoothstep(0.75, 1.9, l);
+  float k = smoothstep(2.2, 5.0, l);
   return c * k;
 }
 void main() {
