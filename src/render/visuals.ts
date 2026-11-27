@@ -1,6 +1,8 @@
 // The visual factory gameplay asks for bodies (G.visuals). Real bodies come from the creature and
 // humanoid modules; anything they do not cover yet gets a plain stand-in so the game still runs.
 
+import { makeBeast } from './creatures/beasts';
+import { makeCamel } from './creatures/camel';
 import * as THREE from 'three';
 import { G } from '../core/g';
 import type { CreaturePose, CreatureVisual, VisualFactory } from '../core/contracts';
@@ -84,7 +86,14 @@ function first<A extends unknown[]>(list: Maker<A>[], ...a: A): CreatureVisual |
   return null;
 }
 
+let beastsRegistered = false;
+
 export function installVisuals(): VisualFactory {
+  if (!beastsRegistered) {
+    beastsRegistered = true;
+    makers.enemy.push((id: string, opts: any) => makeBeast(id, opts));
+    makers.camel.push((opts: any) => makeCamel(opts));
+  }
   const f: VisualFactory = {
     enemy(id, opts = {}) {
       const s = (opts.scale ?? 1) * (opts.elite ? 1.5 : 1);
