@@ -1,0 +1,31 @@
+// Archetype -> brain.
+
+import type { EnemyArchetype } from '../../world/cast';
+import type { Brain } from '../enemy';
+import { bruteBrain } from './brute';
+import { burrowerBrain } from './burrower';
+import { casterBrain } from './caster';
+import { chargerBrain } from './charger';
+import { crawlerBrain } from './crawler';
+import { flyerBrain } from './flyer';
+import { houndBrain } from './hound';
+import { humanoidBrain } from './humanoid';
+import { riderBrain } from './rider';
+import { shooterBrain } from './shooter';
+
+export const BRAINS: Record<EnemyArchetype, Brain> = {
+  crawler: crawlerBrain,
+  hound: houndBrain,
+  burrower: burrowerBrain,
+  flyer: flyerBrain,
+  humanoid: humanoidBrain,
+  shooter: shooterBrain,
+  rider: riderBrain,
+  brute: bruteBrain,
+  caster: casterBrain,
+  charger: chargerBrain,
+};
+
+export function brainFor(arch: EnemyArchetype): Brain {
+  return BRAINS[arch] ?? humanoidBrain;
+}

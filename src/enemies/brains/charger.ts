@@ -1,0 +1,162 @@
+// Charger (Horned Strider): grazes when unaware. Engaged it keeps its distance, paws the sand
+// (long windup, line decal through you and well past), then commits to a straight CHARGE that
+// overruns. Dodge it and it skids to a stop, blown and exposed (stats.exposed: low poise, extra
+// damage taken) - the reward window. Up close it tosses its horns. The Ironhorn wheels round and
+// comes again before it tires.
+
+import type { AttackDef, Brain, Enemy } from '../enemy';
+import { ctx, fx, inTownKeepOut, rnd, shake, telegraph, yawTo } from '../util';
+import { attack, engage, reachOf } from './common';
+
+const CHARGE = attack({
+  id: 'charge', windup: 1.0, active: 8, recover: 0.8, windupAction: 'windup', action: 'charge', recoverAction: 'idle',
+  range: 0, arc: 0, mult: 1, kind: 'crush', knockback: 12, pStagger: 1.5, hold: true, noHit: true, lockAt: 0.45,
+  track: 3, heavy: true, weapon: 'charge', swingAtWindup: true,
+});
+const RECHARGE: AttackDef = { ...CHARGE, id: 'recharge', windup: 0.6, lockAt: 0.3 };
+const TOSS = attack({
+  id: 'toss', windup: 0.6, active: 0.22, recover: 0.85, action: 'attack', range: 1.6, arc: 1.6, mult: 1.0,
+  kind: 'pierce', knockback: 7, pStagger: 0.8, tele: { shape: 'cone', r: 3.4, arc: 1.6 }, lockAt: 0.35,
+  heavy: true, weapon: 'horns',
+});
+
+interface S {
+  len: number;
+  trav: number;
+  hitDist: number;
+  charges: number;
+  dustT: number;
+}
+
+function st(e: Enemy): S {
+  return e.bs as S;
+}
+
+export const chargerBrain: Brain = {
+  init(e) {
+    e.bs = { len: 0, trav: 0, hitDist: 0, charges: 0, dustT: 0 } as S;
+    e.accel = 10;
+    e.turnRate = 3;
+    e.maxStepUp = 0.7;
+  },
+
+  idle(e) {
+    // Grazing: slow drifts with long pauses, head down.
+    e.wander(10, e.stats.walk * 0.4, 4, 10);
+  },
+
+  onAggro(e) {
+    e.startBusy('alert', 'taunt', 0.8);
+    return true;
+  },
+
+  fight(e, dt) {
+    const tr = e.stats.charge?.triggerRange ?? 18;
+    const d = e.tdist;
+    if (d < reachOf(e, TOSS) + 1.2) {
+      const r = engage(e, 'melee', reachOf(e, TOSS) + 0.4, e.stats.run, dt, 2);
+      if (r === 'ready' && e.startAttack(TOSS)) return;
+    } else if (e.canAttack() && d > 6 && d < tr) {
+      st(e).charges = 0;
+      if (e.startAttack(CHARGE)) return;
+    }
+    // Keep a charging distance: back off if crowded, close if far.
+    if (d < 8) {
+      const ax = e.pos.x - ctx.px, az = e.pos.z - ctx.pz;
+      const l = Math.hypot(ax, az) || 1;
+      e.moveTo(ctx.px + (ax / l) * 12, ctx.pz + (az / l) * 12, e.stats.walk * 1.2, 1);
+      e.facePlayer(3);
+    } else if (d > tr - 2) {
+      e.moveTo(ctx.px, ctx.pz, e.stats.run * 0.7, 1);
+    } else {
+      e.ring(12, e.stats.walk, 0.25);
+      if (rnd() < dt * 0.15) e.startBusy('taunt', 'taunt', 0.8);
+    }
+  },
+
+  attackEvent(e, a, ev) {
+    const s = st(e);
+    if (a === CHARGE || a === RECHARGE) {
+      if (ev === 'windup') fx('sand_puff', e.pos.x + e.fwdX, e.groundY, e.pos.z + e.fwdZ, 0.7);
+      if (ev === 'commit') {
+        // The line runs through where you stand and well beyond: it will overrun.
+        const dx = ctx.px - e.pos.x, dz = ctx.pz - e.pos.z;
+        s.hitDist = Math.hypot(dx, dz);
+        s.len = s.hitDist + 10;
+        s.trav = 0;
+        e.atkYaw = yawTo(dx, dz);
+        e.yaw = e.atkYaw;
+        telegraph('line', e.pos.x, e.pos.z, s.len, Math.max(0.3, e.windupDur(a) - e.atkT), e.atkYaw, { w: 2.6 });
+      }
+      if (ev === 'active') {
+        e.ghost = true;
+        s.charges++;
+      }
+      if (ev === 'recover') {
+        e.ghost = false;
+        const again = (e.rare || e.isElite) && s.charges < 2 && !e.atkHit;
+        if (again) e.recoverOverride = 0.5;
+        else if (!e.atkHit && e.stats.exposed) {
+          // Overran: blown and exposed.
+          e.recoverOverride = e.stats.exposed.seconds;
+          e.exposedT = e.stats.exposed.seconds;
+          e.poiseMeter = 0;
+        }
+      }
+      if (ev === 'end') {
+        if ((e.rare || e.isElite) && s.charges < 2 && e.tdist > 5) {
+          // Ironhorn: wheel round and come again.
+          e.startAttack(RECHARGE);
+        }
+      }
+      if (ev === 'interrupt') e.ghost = false;
+    }
+  },
+
+  attackTick(e, a, phase, dt) {
+    const s = st(e);
+    if (a !== CHARGE && a !== RECHARGE) return;
+    if (phase === 2) {
+      const spd = e.stats.charge?.speed ?? 13;
+      // Ramp to full speed over the first 0.3 s.
+      const v = spd * Math.min(1, 0.45 + e.atkT * 2);
+      e.moveDir(e.atkYaw, v);
+      s.trav += e.speedH * dt;
+      s.dustT -= dt;
+      if (s.dustT <= 0) {
+        s.dustT = 0.15;
+        fx('sand_puff', e.pos.x, e.groundY, e.pos.z, 0.8);
+      }
+      if (!e.atkHit) {
+        const dx = ctx.px - e.pos.x, dz = ctx.pz - e.pos.z;
+        const fwd = dx * e.fwdX + dz * e.fwdZ;
+        const side = Math.abs(dx * -e.fwdZ + dz * e.fwdX);
+        if (fwd > -0.3 && fwd < e.radius + 1.2 && side < e.radius + ctx.pRadius + 0.2 && Math.abs(e.tdy) < 2.2) {
+          const m = (e.stats.charge?.damage ?? e.stats.damage * 1.8) / Math.max(1, e.stats.damage);
+          // Throw the player off to the side of the horns.
+          const sgn = dx * -e.fwdZ + dz * e.fwdX >= 0 ? 1 : -1;
+          if (e.hitPlayer(m, 'crush', a.knockback, a.pStagger, e.fwdX - e.fwdZ * sgn * 0.6, e.fwdZ + e.fwdX * sgn * 0.6)) {
+            e.atkHit = true;
+            shake(0.6, ctx.px, ctx.py, ctx.pz, 0.3);
+          }
+        }
+      }
+      const ahead = inTownKeepOut(e.pos.x + e.fwdX * 3, e.pos.z + e.fwdZ * 3, 1);
+      if (s.trav >= s.len || e.blockedT > 0 || ahead || e.atkT > 4) {
+        if (e.blockedT > 0) fx('dust_ring', e.pos.x, e.groundY, e.pos.z, 1.2);
+        e.endActive();
+      }
+      return;
+    }
+    if (phase === 3 && e.exposedT > 0) {
+      // Skid, then stand blown.
+      e.act = 'stagger';
+      e.actT = Math.min(1, e.atkT / Math.max(0.1, e.stats.exposed?.seconds ?? 2));
+    }
+  },
+
+  onDeath(e) {
+    fx('blood', e.pos.x, e.pos.y + 1.3, e.pos.z, e.isElite ? 2 : 1.4);
+    fx('dust_ring', e.pos.x, e.groundY, e.pos.z, 1.2);
+  },
+};
