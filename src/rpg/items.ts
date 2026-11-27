@@ -341,6 +341,8 @@ const CHARMS: [string, string, number, Rarity, StatMods, string, string, string]
   ['charm_echo_bell', 'Echo Bell', 12, 'rare', { skillCooldownPct: -0.2 }, 'Skills recover 20% faster.', 'dungeon:chest', 'It rings a moment before you strike it.'],
   ['charm_listener', "Listener's Stone", 13, 'epic', { xpPct: 0.1, skillCooldownPct: -0.1, defence: 10 }, '+10% XP, skills 10% faster, +10 defence.', 'collect', 'Chipped from a standing stone that leans toward the mountain.'],
   ['charm_heartstone', 'Heartstone Chip', 14, 'epic', { attackPct: 0.1, defencePct: 0.1 }, '+10% damage, +10% defence.', 'drop:torspawn_heart', 'Warm. Beating, faintly.'],
+  ['surveyors_glass', "Surveyor's Glass", 13, 'rare', { critMult: 0.15 }, 'Critical hits deal +15% more.', 'quest:found_survey', 'A brass sighting-glass. Stakes do not walk.'],
+  ['listening_bell', 'Listening Bell', 13, 'epic', { maxHp: 60, xpPct: 0.05 }, '+60 health, +5% XP.', 'quest:side_vigil', 'Ring it near the mountain and listen to what comes back.'],
 ];
 for (const [id, name, level, rarity, mods, desc, source, flavor] of CHARMS) {
   const base = nicePrice((25 + 14 * Math.pow(level, 1.5)) * RARITY_PRICE[rarity]);
@@ -459,6 +461,12 @@ const QUEST_ITEMS: [string, string, Rarity, string][] = [
   ['singer_caller', 'The Caller', 'epic', 'A drum-stake that sings into the sand. Something answers.'],
   ['pulpit_key', 'Pulpit Key', 'rare', 'Captain Rusk\'s key to the stair up the Pulpit mesa.'],
   ['signal_heart', 'Signal Heart', 'legend', 'The fifth voice, taken from the Cantor. It is singing to the mountain.'],
+  ['waterskin', "Imra's Waterskin", 'common', 'Goat-hide, patched twice. Drink to heal.'],
+  ['kite_sinew', 'Kite Sinew', 'common', 'Long, dry, elastic. Nettle braids it into the fall of a whip.'],
+  ['storm_filament', 'Storm-Filament', 'rare', 'A thread of storm-wire from a golem core. It twitches.'],
+  ['water_cask', "Fenn's Water Cask", 'common', 'A cask for the Hull family. On credit. Do not tell anyone.'],
+  ['brothers_knife', "Kesh's Brother's Knife", 'fine', 'Still sharp. He kept it sharp for nothing his whole life.'],
+  ['sealed_letter', 'Sealed Letter', 'common', 'Lastwater wax. Addressed to Tamsin Rahe.'],
 ];
 for (const [id, name, rarity, desc] of QUEST_ITEMS) {
   registerItem({ id, name, kind: 'quest', rarity, level: 1, icon: 'q_' + id, price: 0, sell: 0, stack: 99, source: 'quest', desc, key: true });

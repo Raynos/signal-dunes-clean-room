@@ -81,9 +81,9 @@ export const SHOPS: Record<ShopId, ShopDef> = {
       { id: 'whip_popper', kind: 'upgrade', minLevel: 3 },
       { id: 'whip_ninebraid', kind: 'item', minLevel: 5 },
       { id: 'whip_weighted', kind: 'upgrade', minLevel: 7 },
-      { id: 'whip_singergut', kind: 'item', minLevel: 9 },
+      { id: 'whip_singergut', kind: 'item', minLevel: 9, flag: 'unlock:nettle_singergut', flagFallbackLevel: 11 },
       { id: 'whip_stormfall', kind: 'upgrade', minLevel: 11 },
-      { id: 'whip_thundercrack', kind: 'item', minLevel: 12, flag: 'spire_glass_lit', flagFallbackLevel: 13 },
+      { id: 'whip_thundercrack', kind: 'item', minLevel: 12, flag: 'unlock:nettle_thundercrack', flagFallbackLevel: 13 },
     ],
   },
   fenn: {
