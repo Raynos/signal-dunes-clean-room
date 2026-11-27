@@ -431,8 +431,6 @@
 .sd-ui[data-layout="desktop"] .w-boss { top: 2rem; width: 62rem; }
 .sd-ui[data-layout="desktop"][data-boss="1"] .w-target { top: 13rem; }
 .sd-ui[data-layout="desktop"] .w-toasts { top: 20%; }
-/* during a scripted shot the middle of the frame is the picture: notes sit low, like subtitles */
-.sd-ui[data-cine="1"] .w-toasts { top: 76%; }
 .sd-ui[data-layout="desktop"] .w-banner { top: 22%; }
 .sd-ui[data-layout="desktop"] .w-banner .bh { font-size: 4.6rem; }
 .sd-ui[data-layout="desktop"] .w-loot { right: 2rem; left: auto; bottom: 12rem; width: 24rem; }
@@ -853,3 +851,7 @@
 .sd-ui[data-layout="landscape"] .loot .li { width: 2.2rem; height: 2.2rem; font-size: 1.5rem; }
 .wp .ar { width: 1rem; height: 1.4rem; top: -2.9rem; transform-origin: 0.5rem 2.9rem; }
 .wp .ar::before { clip-path: polygon(50% 0, 100% 100%, 50% 70%, 0 100%); }
+
+/* During a scripted shot the middle of the frame is the picture: notes sit low, like subtitles.
+   (Last in the file: it has to beat the layout and boss-bar placements above.) */
+.sd-ui[data-cine="1"][data-layout] .w-toasts { top: 76%; }
