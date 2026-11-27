@@ -339,7 +339,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * Math.PI * 2 + 0.17;
     const lx = TOWN.x + Math.cos(a) * 44.2, lz = TOWN.z + Math.sin(a) * 44.2;
-    if (gates.some((g) => Math.hypot(g.x - lx, g.z - lz) < 7) || massifD(rock, lx, lz) < 1.4) continue;
+    if (gates.some((g) => Math.hypot(g.x - lx, g.z - lz) < 7) || massifD(rock, lx, lz) < 1.4 || A.h(lx, lz) > TOWN.y + 5) continue;
     if (i % 3 === 0) lampPost(A, lx, lz, 3.3, -a + Math.PI);
     else if (i % 3 === 1) goods(A, lx, lz, 3, 0.9);
     else potCluster(A, lx, lz, 4, 0.8);
@@ -397,7 +397,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   rug(A, -22.9, 2.0, 1.6, 2.2, W, [PAL.madder, PAL.saffron]);
   campfire(A, 14.2, 10.6, true);
   for (let i = 0; i < 3; i++) sack(b, 13.2 + Math.cos(i * 2.1) * 1.4, A.h(13.2, 10.6), 10.6 + Math.sin(i * 2.1) * 1.4, 1, i);
-  crate(b, -7.2, 23.4, 0, 0.6, 0.3);
+  crate(b, -7.2, A.h(-7.2, 23.4), 23.4, 0.6, 0.3);
 
   A.finish(parent);
   void curve; void tubeGeo; void latheGeo; void G;

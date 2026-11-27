@@ -25,7 +25,7 @@ export const GRAPPLE_TUNING = {
   losSlack: 3,
   losSlackFrac: 0.15,
   /** Hits within this normalised footprint distance of the point's own massif do not block. */
-  ownCliffD: 1.25,
+  ownCliffD: 1.6, // wide enough for the clutter at a cliff's foot (talus, scaffolds, stalls)
 };
 
 export interface GrapplePoint {
@@ -152,8 +152,12 @@ export class GrapplePoints {
       const h = Math.hypot(dx, dz);
       let dyaw = Math.atan2(-dx, -dz) - aimYaw;
       dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
-      const dpitch = Math.atan2(dy, h) - aimPitch;
-      const ang = Math.hypot(dyaw, dpitch * pw);
+      // True angle between the aim and the point, after the aim's pitch is eased toward the point
+      // (pw = how much pitch error is kept). A lip high overhead is then as easy to pick as one
+      // straight ahead: its yaw error shrinks with elevation, as it does on screen.
+      const pp = Math.atan2(dy, h);
+      const ap = aimPitch + (pp - aimPitch) * (1 - pw);
+      const ang = Math.acos(Math.max(-1, Math.min(1, Math.sin(ap) * Math.sin(pp) + Math.cos(ap) * Math.cos(pp) * Math.cos(dyaw))));
       if (ang > maxAngle) continue;
       const d = Math.sqrt(d2);
       const score = ang / maxAngle + (h / maxRange) * 0.25;

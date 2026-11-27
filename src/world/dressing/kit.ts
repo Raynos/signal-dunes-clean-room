@@ -445,7 +445,7 @@ uniform vec3 uDustCol;`)
     c *= 0.9 + 0.2 * nB.g;
     float streak = texture2D(uNoiseTex, vec2((wp.x + wp.z) * 0.37, wp.y * 0.035)).b;
     c *= 1.0 - 0.22 * smoothstep(0.52, 0.8, streak) * (1.0 - wN.y);
-    float crack = smoothstep(0.014, 0.0, abs(nA.g - 0.5)) * smoothstep(0.5, 0.62, nA.b);
+    float crack = (1.0 - smoothstep(0.0, 0.014, abs(nA.g - 0.5))) * smoothstep(0.5, 0.62, nA.b);
     c *= 1.0 - 0.45 * crack;
     float plasterGap = smoothstep(0.66, 0.72, nA.a) * (1.0 - abs(wN.y));
     float course = smoothstep(0.42, 0.5, abs(fract(wp.y * 3.2) - 0.5));
@@ -461,7 +461,7 @@ uniform vec3 uDustCol;`)
     // dressed stone
     c *= 0.72 + 0.5 * nA.r;
     c *= 0.88 + 0.24 * nB.b;
-    float crack = smoothstep(0.02, 0.0, abs(nA.g - 0.5)) * smoothstep(0.45, 0.6, nA.b);
+    float crack = (1.0 - smoothstep(0.0, 0.02, abs(nA.g - 0.5))) * smoothstep(0.45, 0.6, nA.b);
     c *= 1.0 - 0.5 * crack;
   } else if (st < 3.5) {
     // bone: pale, pitted, long stress lines
@@ -509,7 +509,7 @@ uniform vec3 uDustCol;`)
   }
   // sand gathers at the foot of everything and settles on ledges
   float gh = vSurf.w / 64.0;
-  float foot = smoothstep(0.75, 0.0, gh + (nA.b - 0.5) * 0.5) * step(vSurf.w, 254.5);
+  float foot = (1.0 - smoothstep(0.0, 0.75, gh + (nA.b - 0.5) * 0.5)) * step(vSurf.w, 254.5);
   float ledge = smoothstep(0.75, 0.97, wN.y) * smoothstep(0.35, 0.7, nA.g + nB.r * 0.3) * 0.55;
   c = mix(c, uDustCol * (0.82 + 0.3 * nB.g), clamp(max(foot * 0.9, ledge) * dustK, 0.0, 0.92));
   diffuseColor.rgb = c;

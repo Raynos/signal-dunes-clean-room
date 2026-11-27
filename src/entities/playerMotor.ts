@@ -141,6 +141,9 @@ export class PlayerMotor implements PlayerMotorApi {
   private gPopUp = 1.6;
   private gBest = Infinity;
   private gStuck = 0;
+  /** Mantle over the lip: 0 = not mantling, else progress 0..1 from gFrom to the target. */
+  private gMantle = 0;
+  private gFrom = new THREE.Vector3();
   private gDirX = 0;
   private gDirZ = 0;
 
@@ -843,6 +846,7 @@ export class PlayerMotor implements PlayerMotorApi {
     this.gPopUp = opts?.popUp ?? this.tuning.grapplePopUp;
     this.gBest = Infinity;
     this.gStuck = 0;
+    this.gMantle = 0;
     const dx = target.x - this.center.x, dz = target.z - this.center.z;
     const dl = Math.hypot(dx, dz);
     this.gDirX = dl > 1e-3 ? dx / dl : -Math.sin(this.yaw);
@@ -875,6 +879,20 @@ export class PlayerMotor implements PlayerMotorApi {
     const fx = this.center.x, fy = this.center.y - FEET, fz = this.center.z;
     const dx = t.x - fx, dy = t.y - fy, dz = t.z - fz;
     const dist = Math.hypot(dx, dy, dz);
+    if (this.gMantle > 0) {
+      // Caught under the lip: haul straight over it (no collision), up first and then in.
+      this.gMantle = Math.min(1, this.gMantle + h / 0.28);
+      const k = this.gMantle, up = Math.min(1, k * 1.6), inn = k * k;
+      this.center.set(
+        this.gFrom.x + (t.x - this.gFrom.x) * inn,
+        this.gFrom.y + (t.y + 0.25 + FEET - this.gFrom.y) * (1 - (1 - up) * (1 - up)),
+        this.gFrom.z + (t.z - this.gFrom.z) * inn,
+      );
+      this.vel.set(0, 0, 0);
+      this.syncBody();
+      if (k >= 1) this.grapplePop();
+      return;
+    }
     if (dist <= T.grappleArrive) { this.grapplePop(); return; }
 
     // Aim a little above the target, proportional to the remaining distance: a slight arc.
@@ -892,7 +910,8 @@ export class PlayerMotor implements PlayerMotorApi {
     if (dist < this.gBest - 0.05) { this.gBest = dist; this.gStuck = 0; }
     else this.gStuck += h;
     if (this.gStuck > T.grappleStuckTime) {
-      if (dist <= T.grapplePopReach) this.grapplePop();
+      // Stuck means rock is in the way (usually the underside of the lip): a pop would only hit it again.
+      if (dist <= T.grappleMantleReach) { this.gMantle = 0.0001; this.gFrom.copy(this.center); }
       else { this.vel.multiplyScalar(0.25); this.endGrapple(); }
       return;
     }

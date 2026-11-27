@@ -90,7 +90,25 @@ export async function startGame(stage: Stage) {
     playerRig.handR.getWorldPosition(fx.whipHand);
     stage.focus.copy(motor.pos);
   });
-  stage.camera = (_dt, rawDt) => cam.update(rawDt);
+  // Dialogue: turn to the speaker and bring them into frame over the shoulder.
+  let talkTo: { x: number; z: number } | null = null;
+  G.events.on('dialog:open', (e) => {
+    const n = G.npcs?.list.find((v: { id: string }) => v.id === e.npc);
+    talkTo = n ? n.pos : null;
+    if (talkTo) motor.yaw = Math.atan2(-(talkTo.x - motor.pos.x), -(talkTo.z - motor.pos.z));
+  });
+  G.events.on('dialog:close', () => { talkTo = null; });
+  stage.camera = (_dt, rawDt) => {
+    if (talkTo) {
+      const want = Math.atan2(-(talkTo.x - motor.pos.x), -(talkTo.z - motor.pos.z)) + (G.camera.aspect < 1 ? 0.13 : 0.3);
+      let d = (want - cam.yaw) % (Math.PI * 2);
+      if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2;
+      const k = Math.min(1, rawDt * 3.5);
+      cam.yaw += d * k;
+      cam.pitch += ((G.camera.aspect < 1 ? -0.34 : -0.12) - cam.pitch) * k; // lifts the pair above the dialogue panel
+    }
+    cam.update(rawDt);
+  };
   stage.late.push((dt, rawDt) => {
     fx.update(dt);
     tracks.update(dt);

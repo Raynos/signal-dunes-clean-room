@@ -117,6 +117,8 @@ export const PLAYER_MOTOR_TUNING = {
   grappleArrive: 1.1,
   /** If the pull is blocked this close to the target, pop anyway (e.g. under a lip). */
   grapplePopReach: 2.2,
+  /** Stuck further out than the pop reach but inside this: mantle over the lip instead of letting go. */
+  grappleMantleReach: 7,
   grappleStuckTime: 0.25,
   grappleMaxTime: 2.2,
   grappleForward: 4.5,

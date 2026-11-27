@@ -603,7 +603,7 @@ export function fabric<T extends THREE.Material>(mat: T): T {
         // sun-bleach and grime in broad patches, thread in fine ones
         diffuseColor.rgb *= 0.88 + 0.08 * fbA.r + 0.1 * fbB.g + 0.1 * fbC.b;
         // dust gathers low: boots and hems take on the colour of the sand
-        float dusty = smoothstep(0.42, 0.0, vRest.y) * (0.3 + 0.4 * fbB.r);
+        float dusty = (1.0 - smoothstep(0.0, 0.42, vRest.y)) * (0.3 + 0.4 * fbB.r);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.4, 0.25), dusty * 0.5);`,
       )
       .replace(
