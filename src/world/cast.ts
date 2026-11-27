@@ -160,7 +160,7 @@ export const NPCS: NpcDef[] = [
     blurb: 'The last person alive who has ridden a Singer and kept both legs.' },
   { id: 'jun', name: 'Jun Marrow', title: 'Saltcutter Foreman', role: 'quest', x: 104, z: 128, yaw: -0.8, look: 'saltcutter',
     blurb: 'Cuts salt between lightning strikes. Counts under his breath.' },
-  { id: 'kesh', name: 'Kesh', title: 'Banner Deserter', role: 'quest', x: 162, z: 70, yaw: 0.9, look: 'raider',
+  { id: 'kesh', name: 'Kesh', title: 'Banner Deserter', role: 'quest', x: 168, z: 76, yaw: 0.9, look: 'raider',
     blurb: 'Cut the hole out of his own flag and walked.' },
   { id: 'pilgrim', name: 'The Listening Pilgrim', title: '', role: 'lore', x: 60, z: -144, yaw: -0.6, look: 'pilgrim',
     blurb: 'Sits with the standing stones. Says the mountain breathes once a year.' },
