@@ -15,6 +15,9 @@ import { installAudioDirector, directorUpdate } from './audio/director';
 import { Fx } from './render/fx';
 import { installVisuals } from './render/visuals';
 import { Tracks } from './render/tracks';
+import { PlayerWeapons } from './render/humans';
+import { buildTown } from './world/dressing/town';
+import { initWorldLogic, updateWorldLogic } from './worldlogic';
 import { initEnemies } from './enemies';
 import { initMounts, updateMounts } from './mounts';
 
@@ -36,13 +39,16 @@ export async function startGame(stage: Stage) {
   G.fx = fx;
   const tracks = new Tracks();
   G.tracks = tracks;
+  const weapons = new PlayerWeapons(playerRig);
 
   const quests = initQuests();
   quests.registerSaves(registerSave);
   const { combat, projectiles, pickups } = bootCombat();
   installVisuals();
   initMounts();
+  buildTown(G.scene);
   const spawner = initEnemies();
+  initWorldLogic();
   installAudioDirector();
 
   // A save from an earlier session continues where it left off (the title screen offers New Game).
@@ -53,6 +59,7 @@ export async function startGame(stage: Stage) {
     if (dt <= 0) return;
     G.rpg.update(dt);
     combat.update(dt);
+    updateWorldLogic(dt);
     updateMounts(dt);
     motor.update(dt, cam.yaw);
     G.physics.step();
@@ -69,6 +76,7 @@ export async function startGame(stage: Stage) {
   stage.late.push((dt, rawDt) => {
     fx.update(dt);
     tracks.update(dt);
+    weapons.update(rawDt);
     directorUpdate(rawDt);
   });
   stage.end.push(() => G.input.endFrame());

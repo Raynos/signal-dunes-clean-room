@@ -3,6 +3,7 @@
 
 import { makeBeast } from './creatures/beasts';
 import { makeCamel } from './creatures/camel';
+import { makeHumanEnemy, makeHumanKind, makeNpc } from './humans';
 import * as THREE from 'three';
 import { G } from '../core/g';
 import type { CreaturePose, CreatureVisual, VisualFactory } from '../core/contracts';
@@ -93,6 +94,9 @@ export function installVisuals(): VisualFactory {
     beastsRegistered = true;
     makers.enemy.push((id: string, opts: any) => makeBeast(id, opts));
     makers.camel.push((opts: any) => makeCamel(opts));
+    makers.enemy.push((id: string, opts: any) => makeHumanEnemy(id, opts));
+    makers.npc.push((id: string) => makeNpc(id));
+    makers.humanoid.push((kind: string, seed: number) => makeHumanKind(kind, seed));
   }
   const f: VisualFactory = {
     enemy(id, opts = {}) {

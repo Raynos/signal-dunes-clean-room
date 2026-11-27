@@ -447,9 +447,9 @@ uniform vec3 uDustCol;`)
     c *= 1.0 - 0.22 * smoothstep(0.52, 0.8, streak) * (1.0 - wN.y);
     float crack = smoothstep(0.014, 0.0, abs(nA.g - 0.5)) * smoothstep(0.5, 0.62, nA.b);
     c *= 1.0 - 0.45 * crack;
-    float patch = smoothstep(0.66, 0.72, nA.a) * (1.0 - abs(wN.y));
+    float plasterGap = smoothstep(0.66, 0.72, nA.a) * (1.0 - abs(wN.y));
     float course = smoothstep(0.42, 0.5, abs(fract(wp.y * 3.2) - 0.5));
-    c = mix(c, c * vec3(0.78, 0.66, 0.56) * (1.0 - 0.35 * course), patch * 0.7);
+    c = mix(c, c * vec3(0.78, 0.66, 0.56) * (1.0 - 0.35 * course), plasterGap * 0.7);
   } else if (st < 1.5) {
     // wood: grain along v, sun-bleached on top
     float gr = texture2D(uNoiseTex, vec2(vPUv.x * 1.9, vPUv.y * 0.09)).r;
