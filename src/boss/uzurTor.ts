@@ -304,6 +304,9 @@ const GRAPPLE_DEFS: { id: string; bone: BoneName; p: [number, number, number]; p
   { id: 'crown_l', bone: 'chest', p: [-9 * S, CROWN.p[1] + 2 * S, CROWN.p[2]], phases: 4 },
   { id: 'crown_r', bone: 'chest', p: [9 * S, CROWN.p[1] + 2 * S, CROWN.p[2]], phases: 4 },
   { id: 'crown', bone: 'chest', p: [CROWN.p[0], CROWN.p[1] + 2 * S, CROWN.p[2] + 2.5 * S], phases: 4 },
+  // The last hop: the edges of its back either side of the crown (placed by perchCrown as it kneels).
+  { id: 'lip_l', bone: 'chest', p: [-14 * S, CROWN.p[1], CROWN.p[2]], phases: 4 },
+  { id: 'lip_r', bone: 'chest', p: [14 * S, CROWN.p[1], CROWN.p[2]], phases: 4 },
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -1692,7 +1695,7 @@ export class UzurTor {
     const al = Math.hypot(e[0], e[2]) || 1;
     const ax = e[0] / al, az = e[2] / al;
     for (const g of this.gps) {
-      const sgn = g.def.id === 'crown_l' ? -1 : g.def.id === 'crown_r' ? 1 : 0;
+      const sgn = g.def.id === 'lip_l' ? -1 : g.def.id === 'lip_r' ? 1 : 0;
       if (g.def.id === 'crown') put(g.p, cx, top + 0.8, cz);
       if (!sgn) continue;
       let lx = cx, lz = cz, ly = top;
@@ -1891,19 +1894,23 @@ export class UzurTor {
         }
       }
     }
-    for (let i = 0; i < 6; i++) {
+    // Swept into the player: out through the nearest face. (Not mid-whip: the cord hauls a rider
+    // over lips and through overhangs on its own, and ends outside the stone.)
+    const tr0 = G.terrain;
+    const low = tr0 ? m.pos.y - tr0.heightAt(m.pos.x, m.pos.z) < 2.5 : false;
+    for (let i = 0; i < (m.state === 'grapple' ? 0 : low ? 6 : 2); i++) {
       _tr.x = m.pos.x; _tr.y = m.pos.y + 0.9; _tr.z = m.pos.z;
       const pr = W.projectPoint(_tr, false, undefined, QUERY_WORLD, undefined, undefined, this.isRock);
       if (!pr || !pr.isInside) break;
       _v.set(pr.point.x - _tr.x, pr.point.y - _tr.y, pr.point.z - _tr.z);
       const l = _v.length();
-      if (_v.y < -0.25 * l || l < 1e-3) {
-        // Never down into the ground: from under a limb, out sideways and away from the body.
+      if (low && (_v.y < -0.25 * l || l < 1e-3)) {
+        // On the sand, never down into it: from under a limb, out sideways and away from the body.
         _v.set(m.pos.x - this.root.x, 0, m.pos.z - this.root.z);
         if (_v.lengthSq() < 1e-4) _v.set(0, 0, 1);
         m.pos.addScaledVector(_v.normalize(), 2);
-      } else {
-        m.pos.addScaledVector(_v, (l + 0.5) / l);
+      } else if (l > 1e-3) {
+        m.pos.addScaledVector(_v, Math.min(l + 0.5, 3) / l);
       }
       moved = true;
     }
