@@ -6,9 +6,10 @@ import { MAX_LEVEL, clampLevel, defenceReduction, killXpBase, levelAttackMult, p
 export { MAX_LEVEL };
 
 /**
- * XP needed to go from level i to i+1 (index = current level). Tuned with the progression sim so
- * the main quest + moderate side content lands L5 after the Erg, L9 after Wormgrave, L11 after
- * the Glass Flats, L13 after Redwall, L14 after the Undercroft, L15 around the final boss.
+ * XP needed to go from level i to i+1 (index = current level). With QUEST_XP.main below, the
+ * main quest + moderate side content lands ~L5 after ch3 (Erg Spire), ~L9 after ch5 (the ride),
+ * ~L11 after ch6 (Glass Spire), ~L13 after ch8 (the Undercroft), high L14 after ch9, and L15 at
+ * the final boss. The main quest alone (plus the kills it forces) reaches the boss at ~L13.
  */
 export const XP_TABLE: readonly number[] = [
   0, // (unused)
@@ -30,21 +31,25 @@ export const totalXpForLevel = (level: number): number => {
 // ---------------------------------------------------------------------------------------------
 
 export const QUEST_XP = {
-  /** Main quest, per chapter (1-based index 1..10). Index 0 unused. */
-  main: [0, 180, 150, 560, 1650, 2150, 3200, 2750, 3700, 5700, 8800] as readonly number[],
-  /** Recommended chapter beats the numbers were tuned for. */
+  /**
+   * Main quest, per chapter (1-based index 1..10). Index 0 unused. Sums to 51,130; the quest's
+   * forced kills add ~19k more by the boss. Chapter 9 has no fights, so it carries the pre-boss
+   * lump that lifts a main-quest-only player from ~L12 to ~L13 before Uzur-Tor.
+   */
+  main: [0, 180, 250, 900, 2600, 3800, 5600, 6000, 6800, 12000, 13000] as readonly number[],
+  /** Recommended chapter beats the numbers were tuned for (main quest + moderate side content). */
   chapters: [
     '',
-    '1 The Broken Caravan (Salt Road -> Lastwater, L1-2)',
+    '1 Dead Air (Salt Road -> Lastwater; L1-2)',
     '2 Lastwater (whip from Nettle, bow from Brask, Onnoway; L2-3)',
-    '3 The First Voice (Great Erg, Erg Spire; ends ~L5)',
-    '4 The Singer\'s Hook (Ysolde, hook + caller, first ride; L5-7)',
-    '5 The Marrow Spire (Wormgrave; ends ~L9)',
-    '6 Storm Glass (Jun, Glass Spire; ends ~L11)',
-    '7 The Hollow Banner (Kesh, Redwall, Captain Rusk; L11-12)',
-    '8 The High Spire (Pulpit, fourth voice; ends ~L13)',
-    '9 The Undercroft (the Sink, the Cantor, Signal Heart; ends ~L14)',
-    '10 The Mountain That Walks (Uzur-Tor; L14-15)',
+    '3 The First Voice (camel, the Razor, Erg Spire; ends ~L5)',
+    '4 What the Bones Know (Ysolde, barbs, hook + caller, Marrow Spire; L5-7)',
+    '5 Ride the Undertow (first Singer ride to the Glass Flats; ends ~L9)',
+    '6 The Third Voice (Jun, golem cores, Glass Spire; ends ~L11)',
+    '7 The Hollow Banner (Kesh, Captain Rusk, the Pulpit, fourth Voice; L11-12)',
+    '8 The Undercroft (the Sink, the Cantor, Signal Heart; ends ~L13)',
+    '9 The Mountain Walks (Uzur-Tor wakes, call the Singer; ends high L14)',
+    '10 The Long Signal (Uzur-Tor; L15 during the fight)',
   ] as readonly string[],
 } as const;
 
