@@ -99,9 +99,11 @@ export class CameraRig implements CameraRigApi {
    */
   playShot(e: { dur: number; x: number; y: number; z: number; tx: number; ty: number; tz: number; fov?: number }) {
     const c = this.cine;
-    let y = Math.max(e.y, groundYBelow(e.x, e.z, e.y + 400) + 4);
+    // (under the dunes the room is the room: there is nothing above to climb out to)
+    const open = !G.dungeon?.inside;
+    let y = open ? Math.max(e.y, groundYBelow(e.x, e.z, e.y + 400) + 4) : e.y;
     const dx = e.tx - e.x, dz = e.tz - e.z;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; open && i < 5; i++) {
       const dy = e.ty - y;
       const l = Math.hypot(dx, dy, dz) || 1;
       // the far third is the subject itself (it is rock too)
