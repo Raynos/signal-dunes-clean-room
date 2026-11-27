@@ -32,11 +32,12 @@ export const totalXpForLevel = (level: number): number => {
 
 export const QUEST_XP = {
   /**
-   * Main quest, per chapter (1-based index 1..10). Index 0 unused. Sums to 51,130; the quest's
-   * forced kills add ~19k more by the boss. Chapter 9 has no fights, so it carries the pre-boss
-   * lump that lifts a main-quest-only player from ~L12 to ~L13 before Uzur-Tor.
+   * Main quest, per chapter (1-based index 1..10). Index 0 unused. Sums to 53,130; the quest's
+   * forced kills add ~19k more by the boss. Chapters 4-6 pay enough that a player who does the
+   * main quest and nothing else (measured with tools/autoplay.js) walks into Kestrel Hold at L10,
+   * not L9. Chapter 9 has no fights, so it carries a pre-boss lump before Uzur-Tor.
    */
-  main: [0, 180, 250, 900, 2600, 3800, 5600, 6000, 6800, 12000, 13000] as readonly number[],
+  main: [0, 180, 250, 900, 3400, 5000, 7400, 6000, 6800, 10000, 13000] as readonly number[],
   /** Recommended chapter beats the numbers were tuned for (main quest + moderate side content). */
   chapters: [
     '',

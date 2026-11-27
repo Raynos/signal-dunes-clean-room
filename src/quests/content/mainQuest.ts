@@ -217,7 +217,7 @@ const ch3: QuestDef = {
   title: 'The First Voice',
   summary: 'The Erg Spire stands half drowned in the dune sea, past the Razor. Carry the Voice-Key to it.',
   next: 'main_04_bones',
-  rewards: { gold: mainChapterGold(3) },
+  rewards: { gold: mainChapterGold(3), items: ['scimitar_saltsteel', 'garb_saltcutter'] },
   steps: [
     {
       id: 'camel', title: 'A Camel from Hask',
@@ -313,7 +313,7 @@ const ch4: QuestDef = {
   title: 'What the Bones Know',
   summary: 'The Wormgrave is where the Singers came to die. The Kite-Mother lives above it, and she knows how to ride one.',
   next: 'main_05_undertow',
-  rewards: { gold: mainChapterGold(4) },
+  rewards: { gold: mainChapterGold(4), items: ['whip_ninebraid'] },
   steps: [
     {
       id: 'roost', title: 'Kite-Mother\'s Roost',
@@ -406,7 +406,7 @@ const ch5: QuestDef = {
   title: 'Ride the Undertow',
   summary: 'Two Voices sing. The third is across the whole zone, on the Glass Flats. Ysolde says ride.',
   next: 'main_06_third_voice',
-  rewards: { gold: mainChapterGold(5) },
+  rewards: { gold: mainChapterGold(5), items: ['scimitar_tulwar', 'garb_bonepicker', 'bow_kitewing'] },
   steps: [
     {
       id: 'cradle', title: 'Singer\'s Cradle',
@@ -543,7 +543,7 @@ const ch7: QuestDef = {
   title: 'The Hollow Banner',
   summary: 'The High Spire stands on the Pulpit, in Redwall, and the Hollow Banner holds the only gate up.',
   next: 'main_08_undercroft',
-  rewards: { gold: mainChapterGold(7) },
+  rewards: { gold: mainChapterGold(7), items: ['garb_bannerbreaker', 'whip_singergut', 'bow_banner'] },
   extras: [
     { type: 'kill', target: 'deadeye_vane', count: 1, optional: true, text: 'Silence Deadeye Vane', bonus: { xp: optionalXp(12), gold: 80 } },
     {
@@ -621,7 +621,7 @@ const ch8: QuestDef = {
   title: 'The Undercroft',
   summary: 'Four Voices sang together, and the ground answered. Under the Sink there is a stair nobody has ever seen.',
   next: 'main_09_mountain_walks',
-  rewards: { gold: mainChapterGold(8) },
+  rewards: { gold: mainChapterGold(8), items: ['scimitar_shamshir'] },
   steps: [
     {
       id: 'tremor', title: 'The Ground Gives',
@@ -748,7 +748,7 @@ const ch9: QuestDef = {
   title: 'The Mountain Walks',
   summary: 'Four Voices without the Fifth is the wrong chord. It does not soothe. It wakes.',
   next: 'main_10_long_signal',
-  rewards: { gold: mainChapterGold(9) },
+  rewards: { gold: mainChapterGold(9), items: ['whip_thundercrack'] },
   steps: [
     {
       id: 'climb_out', title: 'Out of the Dark', setPiece: true,

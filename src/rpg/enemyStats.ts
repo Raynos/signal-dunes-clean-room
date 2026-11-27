@@ -150,7 +150,7 @@ export function enemyStats(id: string, level?: number, rank?: Rank): EnemyStats 
   const a = ARCHETYPE[arch];
   const lvl = clampLevel(level ?? r.level ?? (def ? Math.round((def.levels[0] + def.levels[1]) / 2) : 1));
   const k = RANK[r.rank];
-  const hpUnits = r.rank === 'elite' ? Math.max(a.hp * k.hp, ELITE_MIN_HP) : a.hp * k.hp;
+  const hpUnits = r.rank === 'elite' ? Math.max(a.hp * k.hp, ELITE_MIN_HP) * (ELITES.find((e) => e.id === id)?.hp ?? 1) : a.hp * k.hp;
   const dmgUnits = r.rank === 'elite' ? Math.min(a.dmg * k.dmg, ELITE_MAX_DMG) : a.dmg * k.dmg;
   const coinMid = coinBase(lvl) * a.coin * k.coin;
   return {

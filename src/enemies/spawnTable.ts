@@ -121,7 +121,8 @@ export const SPAWN_POINTS: SpawnPointDef[] = [
   // --- Redwall (L10-13) ----------------------------------------------------------------------
   P('rai_rw_1', 'raider', 3, 140, -14, 7, 10, 11),
   P('mk_rw_1', 'marksman', 1, 167, -23, 3, 11, 11),
-  P('rai_narrows', 'raider', 2, 176, 4, 4, 11, 12),
+  // (one sentry, not a pack: Captain Rusk and his two at the gate are the fight here)
+  P('rai_narrows', 'raider', 1, 176, 4, 4, 11, 12),
   P('mk_narrows', 'marksman', 1, 170, 80, 3, 12, 12),
   P('rdr_rw_2', 'rider', 2, 232, 4, 6, 12, 13),
   P('rai_pool', 'raider', 3, 217, -25, 6, 12, 13),

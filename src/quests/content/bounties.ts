@@ -57,7 +57,7 @@ export const ELITE_BOUNTIES: BountyDef[] = [
     ['DEADEYE VANE. Banner marksman on the rim over Kestrel Hold.', 'He has never missed twice. Make sure he does not get a second shot.'],
     ['Posted by the Red Road posts. Payment guaranteed. Survival not.'],
   ]),
-  elite('captain_rusk', 'Wanted: Captain Rusk', 13, [
+  elite('captain_rusk', 'Wanted: Captain Rusk', 12, [
     ['CAPTAIN RUSK. Lance of the Hollow Banner. Holds the Red Gate on camelback.', 'He takes a toll on every load and a hand from anyone who argues.'],
     ['Off the camel first. Then the rest. — Posted by the Warden of Lastwater'],
   ]),

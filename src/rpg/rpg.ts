@@ -243,6 +243,21 @@ export class Rpg {
     return added === n;
   }
 
+  /**
+   * A quest reward that outclasses what is worn goes straight on: a higher item level in the
+   * same slot and, for weapons, the same kind (a spear is never swapped for a sword). Loot and
+   * shop goods never do this: only what the story hands over.
+   */
+  wearIfBetter(itemId: string): boolean {
+    const d = ITEMS[itemId];
+    if (!d?.slot || this.level < d.reqLevel || this.inventory.bagCount(itemId) < 1) return false;
+    const cur = ITEMS[this.inventory.equipped[d.slot] ?? ''];
+    if (cur && (cur.level >= d.level || (d.weapon && cur.weapon && cur.weapon.cls !== d.weapon.cls))) return false;
+    if (!this.equip(itemId)) return false;
+    this.emit('ui:toast', { text: `${d.name} equipped.`, kind: 'info' });
+    return true;
+  }
+
   removeItem(itemId: string, count = 1): boolean {
     const ok = this.inventory.remove(itemId, Math.max(1, Math.floor(count)));
     if (ok) {
