@@ -107,6 +107,16 @@ export interface GameEvents {
   'boss:stomp': { x: number; y: number; z: number; power: number };
   'boss:core': { id: string; broken: boolean; remaining: number };
   'boss:defeated': {};
+  /**
+   * Cinematic camera cue (wake, phase changes, death): look from (x,y,z) at (tx,ty,tz) for `dur`
+   * seconds, blending in/out over `blend`. `id` names the shot ('wake_wide', 'wake_rear', ...).
+   */
+  'boss:cine': {
+    id: string; dur: number; x: number; y: number; z: number; tx: number; ty: number; tz: number;
+    fov?: number; blend?: number;
+  };
+  /** Boss signal beam on/off and where it runs this frame (origin -> ground point), width w. */
+  'boss:beam': { on: boolean; x: number; y: number; z: number; tx: number; ty: number; tz: number; w: number };
 
   // --- ui ----------------------------------------------------------------------------------
   // ---- effects requested by gameplay; drawn by render/vfx ----
@@ -141,6 +151,8 @@ export interface GameEvents {
   'ui:prompt': { text: string | null; action?: string };
   'ui:open': { panel: 'inventory' | 'map' | 'quests' | 'shop' | 'dialog' | 'pause' | 'bounties' | 'character' | null };
   'ui:damageNumber': { x: number; y: number; z: number; amount: number; crit: boolean; kind: 'dealt' | 'taken' | 'heal' | 'xp' };
+  /** Screen fade request (dungeon transitions): ease to `to` (1 = black, 0 = clear) over `dur` s. */
+  'ui:fade': { to: number; dur: number };
 }
 
 type Handler<T> = (payload: T) => void;
