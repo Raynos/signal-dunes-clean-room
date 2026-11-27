@@ -265,6 +265,8 @@ const GRAPPLE_DEFS: { id: string; bone: BoneName; p: [number, number, number]; p
   { id: 'core_br', bone: 'shinR', p: [7 * S, -DIM.shin * 0.62, -2 * S], phases: 1 },
   { id: 'elbow_l', bone: 'foreL', p: [-6 * S, 0, 3 * S], phases: 7 },
   { id: 'elbow_r', bone: 'foreR', p: [6 * S, 0, 3 * S], phases: 7 },
+  { id: 'arm_l', bone: 'armL', p: [-7.5 * S, -DIM.upperArm * 0.5, 2 * S], phases: 6 },
+  { id: 'arm_r', bone: 'armR', p: [7.5 * S, -DIM.upperArm * 0.5, 2 * S], phases: 6 },
   { id: 'shoulder_l', bone: 'armL', p: [-4 * S, 8 * S, 3 * S], phases: 6 },
   { id: 'shoulder_r', bone: 'armR', p: [4 * S, 8 * S, 3 * S], phases: 6 },
   { id: 'ledge_l', bone: 'chest', p: [-15 * S, DIM.chest * 0.42, -10 * S], phases: 2 },
