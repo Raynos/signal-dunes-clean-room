@@ -136,6 +136,7 @@ export class AudioEngine implements AudioApi {
   private paused = false;
   private wantRunning = false;
   private timer = 0;
+  private lastUpdate = -1e9;
 
   // Music: a director drives `auto`; a direct setMusic pins until released.
   private autoMusic: MusicState | null = null;
@@ -789,6 +790,10 @@ export class AudioEngine implements AudioApi {
   update(dt: number): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
+    // directorUpdate() already calls this; a second call in the same frame is ignored.
+    const wall = performance.now();
+    if (wall - this.lastUpdate < 2) return;
+    this.lastUpdate = wall;
     try {
       const now = ctx.currentTime;
       this.score?.tick();

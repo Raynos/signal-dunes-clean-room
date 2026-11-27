@@ -1433,7 +1433,7 @@ export const SFX_IDS: readonly string[] = Object.keys(SFX);
 export function varCount(R: Recipe): number {
   if (R.vars) return R.vars;
   if (R.loop) return 1;
-  return R.dur <= 0.6 ? 3 : R.dur <= 2.5 ? 2 : 1;
+  return R.dur <= 0.6 ? 3 : R.dur <= 1.3 ? 2 : 1;
 }
 
 /** Render one variation. Pure JS; returns peak-normalised mono samples. */

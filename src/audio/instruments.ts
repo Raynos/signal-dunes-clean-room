@@ -53,10 +53,10 @@ const INST: Record<string, (m: number, seed: number) => InstRender> = {
   /** Oud-ish: paired courses (slightly detuned) plucked with a plectrum click. */
   pluck: (m, seed) => {
     const f = mtof(m);
-    const s = new Synth(2.2, MID, seed);
+    const s = new Synth(1.8, LO, seed);
     const t60 = Math.max(0.8, Math.min(2.4, 2.4 - (m - 40) * 0.04));
-    s.ks({ f, dur: 2.2, t60, bright: 0.5, pick: 0.2, a: 1 });
-    s.ks({ f: f * 1.0025, dur: 2.2, t60: t60 * 0.9, bright: 0.45, pick: 0.23, a: 0.5 });
+    s.ks({ f, dur: 1.8, t60, bright: 0.5, pick: 0.2, a: 1 });
+    s.ks({ f: f * 1.0025, dur: 1.8, t60: t60 * 0.9, bright: 0.45, pick: 0.23, a: 0.5 });
     s.layer({ dur: 0.03, src: 'noise', bp: 2500, bq: 1, a: perc(0.0005, 0.006, 0.25) });
     s.filter('hp', 70);
     return finish(s, 0.25);
@@ -64,10 +64,10 @@ const INST: Record<string, (m: number, seed: number) => InstRender> = {
   /** Duduk / ney-like lead: reedy saw+pulse through nasal formants, delayed vibrato, breath. */
   lead: (m, seed) => {
     const f = mtof(m);
-    const s = new Synth(3.2, MID, seed);
+    const s = new Synth(2.6, LO, seed);
     const vibD = (t: number) => 0.24 * smooth01((t - 0.35) / 0.6);
     const fr: Fn = (t) => f * Math.pow(2, (vibD(t) * Math.sin(6.2832 * 5.2 * t)) / 12);
-    const env: Fn = (t) => E.ahr(0.1, 2.55, 0.5)(t) * (1 + 0.08 * Math.sin(6.2832 * 0.7 * t));
+    const env: Fn = (t) => E.ahr(0.1, 2.0, 0.45)(t) * (1 + 0.08 * Math.sin(6.2832 * 0.7 * t));
     s.layer({ src: 'saw', f: fr, lp: 2200, a: sc(env, 0.45) });
     s.layer({ src: 'sq', pw: 0.35, f: fr, lp: 1400, a: sc(env, 0.3) });
     s.layer({ src: 'saw', f: fr, bp: 700, bq: 2.5, a: sc(env, 0.35) });
@@ -129,7 +129,7 @@ const INST: Record<string, (m: number, seed: number) => InstRender> = {
   /** Low spiccato strings for pulses. */
   str: (m, seed) => {
     const f = mtof(m);
-    const s = new Synth(0.55, MID, seed);
+    const s = new Synth(0.55, LO, seed);
     for (const d of [1, 1.006]) s.layer({ src: 'saw', f: f * d, lp: E.exp(2600, 600, 0.2), a: perc(0.005, 0.12, 0.45) });
     s.layer({ src: 'noise', bp: f * 4, bq: 3, a: perc(0.003, 0.04, 0.08) });
     return finish(s, 0.05);
@@ -137,15 +137,15 @@ const INST: Record<string, (m: number, seed: number) => InstRender> = {
   /** Dungeon metal: inharmonic struck plate. */
   ping: (m, seed) => {
     const f = mtof(m);
-    const s = new Synth(3.5, MID, seed);
-    s.modes({ f, ratios: [1, 2.76, 5.4, 8.93, 1.47], decays: [2.5, 1.3, 0.7, 0.35, 1.8], amps: [1, 0.5, 0.25, 0.12, 0.3], attack: 0.002 });
+    const s = new Synth(2.5, LO, seed);
+    s.modes({ f, ratios: [1, 2.76, 5.4, 8.93, 1.47], decays: [1.8, 1.0, 0.6, 0.3, 1.3], amps: [1, 0.5, 0.25, 0.12, 0.3], attack: 0.002 });
     s.layer({ dur: 0.02, src: 'noise', bp: f * 3, bq: 2, a: perc(0.0005, 0.004, 0.3) });
     return finish(s, 0.3);
   },
   bell: (m, seed) => {
     const f = mtof(m);
-    const s = new Synth(3, MID, seed);
-    s.modes({ f, ratios: [1, 2, 2.42, 3.01, 4.1], decays: [2, 1.2, 0.9, 0.6, 0.4], amps: [1, 0.5, 0.3, 0.25, 0.15], attack: 0.002 });
+    const s = new Synth(2.2, LO, seed);
+    s.modes({ f, ratios: [1, 2, 2.42, 3.01, 4.1], decays: [1.5, 1.0, 0.9, 0.6, 0.4], amps: [1, 0.5, 0.3, 0.25, 0.15], attack: 0.002 });
     return finish(s, 0.3);
   },
   /** Storm: a dissonant semitone cluster that swells and breaks off. */
@@ -183,7 +183,7 @@ const INST: Record<string, (m: number, seed: number) => InstRender> = {
 
 function choir(m: number, seed: number, vowel: number[]): InstRender {
   const f = mtof(m);
-  return loopRender(3, 0.8, 0, LO, seed, false, (s) => {
+  return loopRender(2.2, 0.7, 0, LO, seed, false, (s) => {
     [-9, -3, 4, 10].forEach((cents, k) => {
       s.voice({ dur: s.dur, f0: f * Math.pow(2, cents / 1200), a: 1, v0: vowel, breath: 0.25, rough: 0.05, vib: [4.6 + k * 0.37, 0.12] });
     });

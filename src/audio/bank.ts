@@ -17,6 +17,8 @@ interface Job {
 export interface BankEntry {
   buf: AudioBuffer;
   loop: boolean;
+  /** performance.now() of the last get(), for LRU eviction. */
+  used: number;
 }
 
 /** Priorities: lower = sooner. */
@@ -26,6 +28,8 @@ export const sfxKey = (id: string, v: number) => `s:${id}:${v}`;
 export const instKey = (name: string, midi: number) => `i:${name}:${midi}`;
 
 const MAX_IN_FLIGHT = 2;
+/** Soft memory budget for rendered buffers; least-recently-used ones beyond it are dropped. */
+export const BANK_BUDGET = { bytes: 48e6, minIdleMs: 20000 };
 /** Main-thread fallback budget per slice (ms). */
 const SLICE_MS = 6;
 
@@ -60,7 +64,9 @@ export class BufferBank {
   }
 
   get(key: string): BankEntry | undefined {
-    return this.ready.get(key);
+    const e = this.ready.get(key);
+    if (e) e.used = performance.now();
+    return e;
   }
   has(key: string): boolean {
     return this.ready.has(key);
@@ -171,8 +177,22 @@ export class BufferBank {
     const buf = this.ctx.createBuffer(1, data.length, sr);
     if (buf.copyToChannel) buf.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
     else buf.getChannelData(0).set(data);
-    this.ready.set(key, { buf, loop });
+    this.ready.set(key, { buf, loop, used: performance.now() });
     this.bytes += data.length * 4;
+    if (this.bytes > BANK_BUDGET.bytes) this.evict();
+  }
+
+  /** Drop least-recently-used buffers until under budget (they re-render on demand). */
+  private evict(): void {
+    const now = performance.now();
+    const cands: [string, BankEntry][] = [];
+    for (const kv of this.ready) if (now - kv[1].used > BANK_BUDGET.minIdleMs) cands.push(kv);
+    cands.sort((a, b) => a[1].used - b[1].used);
+    for (const [k, e] of cands) {
+      if (this.bytes <= BANK_BUDGET.bytes * 0.85) break;
+      this.ready.delete(k);
+      this.bytes -= e.buf.length * 4;
+    }
   }
 
   private flush(key: string): void {
