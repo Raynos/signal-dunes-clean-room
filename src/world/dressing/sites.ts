@@ -91,9 +91,9 @@ function roadGate(A: Area, x: number, z: number, yaw: number, color: number) {
   for (const s of [-1, 1]) A.solid(x + Math.cos(yaw) * s * 6.2, y + 4, z - Math.sin(yaw) * s * 6.2, 1.8, 6, 1.8, yaw);
 }
 
-function camp(A: Area, x: number, z: number, seed: number, cols: [number, number]) {
+function camp(A: Area, x: number, z: number, seed: number, cols: [number, number], angle?: number) {
   const r = (n: number) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
-  const a0 = r(1) * 6.28;
+  const a0 = angle ?? r(1) * 6.28;
   campfire(A, x, z, true);
   tent(A, x + Math.sin(a0) * 4.6, z + Math.cos(a0) * 4.6, a0 + Math.PI, 3.2, 3.6, 2.1, cols);
   if (r(2) > 0.4) tent(A, x + Math.sin(a0 + 1.9) * 5.2, z + Math.cos(a0 + 1.9) * 5.2, a0 + 1.9 + Math.PI, 2.6, 3.0, 1.8, [cols[1], cols[0]]);
@@ -214,7 +214,7 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
   const palettes: [number, number][] = [[PAL.cream, PAL.madder], [PAL.cream, PAL.indigo], [PAL.saffron, PAL.teal], [PAL.cream, PAL.sage]];
   let ci = 0;
   for (const it of ((G.interact as any)?.list ?? []) as { id: string; kind: string; x: number; y: number; z: number }[]) {
-    if (it.kind === 'campfire') { camp(A, it.x, it.z, ++ci, it.id === 'rest_kesh' ? [0x3a2c26, 0x8f1f1a] : palettes[ci % 4]); continue; }
+    if (it.kind === 'campfire') { camp(A, it.x, it.z, ++ci, it.id === 'rest_kesh' ? [0x3a2c26, 0x8f1f1a] : palettes[ci % 4], it.id === 'rest_broken_caravan' ? -1.9 : undefined); continue; }
     if (it.kind === 'caller') {
       standingStones(A, it.x, it.z, 9, 7.5, 1.5, 3);
       b.cyl(it.x, A.h(it.x, it.z) - 0.4, it.z, 1.6, 1.3, 0.9, { seg: 9, color: STONE_D, surf: S.STONE, ground: A.h(it.x, it.z) });
