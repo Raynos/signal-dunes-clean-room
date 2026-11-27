@@ -20,8 +20,12 @@ export const GRAPPLE_TUNING = {
   rimLift: 0.3,
   /** Arch crown: the target sits on top of the stone, this fraction of thickness above the centreline. */
   archTopFrac: 0.34,
-  /** Line-of-sight test: a world hit this close to the point still counts as reaching it. */
-  losSlack: 2.2,
+  /** Line-of-sight test: a world hit this close to the point (m, or fraction of the distance,
+   *  whichever is larger) still counts: the cord meets the cliff face just under the lip. */
+  losSlack: 3,
+  losSlackFrac: 0.15,
+  /** Hits within this normalised footprint distance of the point's own massif do not block. */
+  ownCliffD: 1.25,
 };
 
 export interface GrapplePoint {
@@ -31,6 +35,8 @@ export interface GrapplePoint {
   readonly kind: string;
   /** Source id (massif / arch id / custom). */
   readonly src: string;
+  /** Owning massif for rim points (line-of-sight hits on it do not block). */
+  readonly massif: MassifDef | null;
   enabled: boolean;
 }
 
@@ -64,8 +70,8 @@ export class GrapplePoints {
     return this;
   }
 
-  add(x: number, y: number, z: number, kind = 'custom', src = ''): GrapplePoint {
-    const p: GrapplePoint = { index: this.list.length, pos: new THREE.Vector3(x, y, z), kind, src, enabled: true };
+  add(x: number, y: number, z: number, kind = 'custom', src = '', massif: MassifDef | null = null): GrapplePoint {
+    const p: GrapplePoint = { index: this.list.length, pos: new THREE.Vector3(x, y, z), kind, src, massif, enabled: true };
     this.list.push(p);
     return p;
   }
@@ -83,7 +89,7 @@ export class GrapplePoints {
       xs.push(m.x + dx * Math.max(0, r - T.rimInset));
       zs.push(m.z + dz * Math.max(0, r - T.rimInset));
     }
-    const first = this.add(xs[0], massifTopY(m, xs[0], zs[0]) + T.rimLift, zs[0], 'rim', m.id);
+    const first = this.add(xs[0], massifTopY(m, xs[0], zs[0]) + T.rimLift, zs[0], 'rim', m.id, m);
     let acc = 0;
     for (let i = 0; i < N; i++) {
       const j = (i + 1) % N;
@@ -96,7 +102,7 @@ export class GrapplePoints {
         const t = seg > 0 ? at / seg : 0;
         const x = xs[i] + sx * t, z = zs[i] + sz * t;
         if (Math.hypot(x - first.pos.x, z - first.pos.z) < T.rimSpacing * 0.5) continue;
-        this.add(x, massifTopY(m, x, z) + T.rimLift, z, 'rim', m.id);
+        this.add(x, massifTopY(m, x, z) + T.rimLift, z, 'rim', m.id, m);
       }
       acc += seg - at;
     }
@@ -116,14 +122,17 @@ export class GrapplePoints {
    * Best enabled point inside a cone around `dir` from `origin`, within `maxRange`.
    * `pitchWeight` < 1 makes the vertical part of the angle count less (a rim high above the
    * aim line is still "in the cone"). `minUp`: ignore points lower than origin.y + minUp.
-   * `los`: require a clear-ish line (Rapier) when physics is up. Returns a shared object.
+   * `maxRise`: when set, `maxRange` is measured horizontally and points may sit up to `maxRise`
+   * above the origin (cliff lips are tall). `los`: require a clear-ish line (Rapier) when
+   * physics is up. Returns a shared object.
    */
   nearestInCone(
     origin: THREE.Vector3, dir: THREE.Vector3, maxRange: number, maxAngle: number,
-    opts?: { pitchWeight?: number; minUp?: number; los?: boolean },
+    opts?: { pitchWeight?: number; minUp?: number; maxRise?: number; los?: boolean },
   ): GrappleQuery | null {
     const pw = opts?.pitchWeight ?? 1;
     const minUp = opts?.minUp ?? -Infinity;
+    const maxRise = opts?.maxRise;
     const aimYaw = Math.atan2(-dir.x, -dir.z);
     const aimPitch = Math.asin(Math.max(-1, Math.min(1, dir.y)));
     let best: GrapplePoint | null = null;
@@ -136,8 +145,10 @@ export class GrapplePoints {
       if (!p.enabled) continue;
       const dx = p.pos.x - origin.x, dy = p.pos.y - origin.y, dz = p.pos.z - origin.z;
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 > mr2 || d2 < 1) continue;
-      if (dy < minUp) continue;
+      if (dy < minUp || d2 < 1) continue;
+      if (maxRise !== undefined) {
+        if (dx * dx + dz * dz > mr2 || dy > maxRise) continue;
+      } else if (d2 > mr2) continue;
       const h = Math.hypot(dx, dz);
       let dyaw = Math.atan2(-dx, -dz) - aimYaw;
       dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
@@ -145,9 +156,9 @@ export class GrapplePoints {
       const ang = Math.hypot(dyaw, dpitch * pw);
       if (ang > maxAngle) continue;
       const d = Math.sqrt(d2);
-      const score = ang / maxAngle + (d / maxRange) * 0.25;
+      const score = ang / maxAngle + (h / maxRange) * 0.25;
       if (score >= bestScore) continue;
-      if (opts?.los && !this.clear(origin, p.pos, d)) continue;
+      if (opts?.los && !this.clear(origin, p, d)) continue;
       bestScore = score;
       best = p;
       bestAng = ang;
@@ -160,14 +171,20 @@ export class GrapplePoints {
     return _q;
   }
 
-  /** Clear line from origin to the point (a hit within losSlack of the point is fine). */
-  clear(origin: THREE.Vector3, p: THREE.Vector3, dist?: number): boolean {
+  /**
+   * Clear line from origin to the point. A hit near the point is fine, and so is a hit on the
+   * point's own massif (the cord meets that cliff face on the way up).
+   */
+  clear(origin: THREE.Vector3, gp: GrapplePoint, dist?: number): boolean {
     if (!G.physics) return true;
+    const p = gp.pos;
     const d = dist ?? origin.distanceTo(p);
     if (d < 1e-3) return true;
     try {
       const h = raycastWorld(origin.x, origin.y, origin.z, (p.x - origin.x) / d, (p.y - origin.y) / d, (p.z - origin.z) / d, d);
-      return !h.hit || d - h.t < GRAPPLE_TUNING.losSlack;
+      if (!h.hit || d - h.t < Math.max(GRAPPLE_TUNING.losSlack, d * GRAPPLE_TUNING.losSlackFrac)) return true;
+      // On the owning massif's cliff (its footprint plus the talus apron)?
+      return !!gp.massif && massifD(gp.massif, h.x, h.z) < GRAPPLE_TUNING.ownCliffD;
     } catch {
       return true;
     }

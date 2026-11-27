@@ -63,6 +63,8 @@ export const COMBAT_TUNING = {
   grapplePitchWeight: 0.35,
   /** Points lower than this relative to the feet are ignored (grapple pulls you up, not down). */
   grappleMinUp: 1.2,
+  /** Grapple range (weapon.grappleRange) is horizontal; a point may sit up to this high above the hand. */
+  grappleMaxRise: 34,
   /** Prefer a grapple point over an enemy when the point is this much better aligned (rad). */
   grapplePreferAngle: 4 * DEG,
   /** Heavy (non-yankable) targets pull the player to them instead (a short zip). */

@@ -876,7 +876,7 @@ export class Combat implements CombatApi {
     this.getAim(_aimO, _aimD);
     _hand.set(m.pos.x, m.pos.y + T.whipHandHeight, m.pos.z);
     return gp.nearestInCone(_hand, _aimD, range, T.grappleConeDeg * DEG, {
-      pitchWeight: T.grapplePitchWeight, minUp: T.grappleMinUp - T.whipHandHeight, los: true,
+      pitchWeight: T.grapplePitchWeight, minUp: T.grappleMinUp - T.whipHandHeight, maxRise: T.grappleMaxRise, los: true,
     });
   }
 
