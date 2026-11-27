@@ -178,8 +178,9 @@ export function enemyStats(id: string, level?: number, rank?: Rank): EnemyStats 
 export const CANTOR = {
   id: BOSSES.cantor.id,
   level: BOSSES.cantor.level,
-  /** hp = power(12) * 250: ~205 s for an L13 player with L12 gear at ~45% uptime. */
-  hpUnits: 250,
+  /** hp = power(12) * 190: ~155 s for an L13 player with L12 gear at ~45% uptime, about five
+   *  minutes for someone who came down the story at L12 with a level-10 blade. */
+  hpUnits: 190,
   defence: 0.15,
   poise: 6,
   /** Phase starts at this hp fraction. */
