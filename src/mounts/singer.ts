@@ -790,6 +790,9 @@ export class Singer extends Actor {
     if (returning) mode = 'riding';
 
     const want = this.hasDesire ? this.desiredYaw : this.heading;
+    // Only a rider's stick gets the turn-onto-heading plan; its own passes and wandering were
+    // tuned on the plain one.
+    const snap = this.hasDesire && this.mode === 'riding';
     const dist = Math.max(T.planMinDist, sp * T.planHorizon);
     const steps = T.planSteps;
     const hStep = dist / sp / steps;
@@ -809,13 +812,13 @@ export class Singer extends Actor {
       // Step at which this turn comes onto the wanted heading (it then holds it). Without this
       // the plan picked whichever rate ended the horizon aligned, i.e. the slowest one, and a
       // rider steering at a marker spiralled around it.
-      let aligned = this.hasDesire && Math.abs(angleDelta(yaw, want)) < 0.04 ? 0 : -1;
+      let aligned = snap && Math.abs(angleDelta(yaw, want)) < 0.04 ? 0 : -1;
       for (let s = 1; s <= steps; s++) {
         rate += (w - rate) * Math.min(1, T.turnResponse * hStep);
         if (aligned >= 0) {
           yaw = want;
           rate = 0;
-        } else if (this.hasDesire) {
+        } else if (snap) {
           const d0 = angleDelta(yaw, want), ny = yaw + rate * hStep;
           if (d0 * angleDelta(ny, want) <= 0 && Math.abs(d0) < 1.6) {
             yaw = want;
@@ -831,7 +834,7 @@ export class Singer extends Actor {
       const align = this.hasDesire ? Math.cos(angleDelta(yaw, want)) : 1 - Math.abs(k) * 0.25;
       const ok = returning ? minC > 0 : minC >= T.safeClear;
       if (ok) {
-        const late = this.hasDesire ? (aligned < 0 ? 1 : aligned / steps) * 0.3 + Math.abs(k) * 0.05 : 0;
+        const late = snap ? (aligned < 0 ? 1 : aligned / steps) * 0.3 + Math.abs(k) * 0.05 : 0;
         const score = align + Math.min(minC, 40) / 50 - Math.abs(k - this.planK) * 0.04 - late;
         if (score > bestScore) {
           bestScore = score;
@@ -1336,12 +1339,13 @@ export class Singer extends Actor {
     } else this.goLost();
   }
 
-  private readonly camFollow = { dist: SINGER_TUNING.camDist, height: SINGER_TUNING.camHeight };
+  private readonly camFollow = { dist: SINGER_TUNING.camDist, height: SINGER_TUNING.camHeight, yaw: 0 };
 
   private camFrame(on: boolean) {
     const c = G.cam as any;
     if (!c) return;
     if (on) {
+      this.camFollow.yaw = this.heading;
       if ('follow' in c) c.follow = this.camFollow;
       if ('roll' in c) c.roll = this.bank * SINGER_TUNING.camRollK;
     } else {
@@ -1454,7 +1458,9 @@ export class Singer extends Actor {
       text = 'Climb';
       action = 'jump';
     } else if (m && this.mode === 'riding') {
-      text = null;
+      // Nothing else on screen says how to get off: shown as the ride starts, then now and again.
+      text = this.modeT < 8 || this.modeT % 45 > 39 ? 'Hold Jump to leap off' : null;
+      action = 'jump';
     } else if (m && this.rideable && m.state !== 'external' && m.state !== 'dead' && this.surfaced > 0.05) {
       const k = this.hookCandidate(m.pos.x, m.pos.y, m.pos.z);
       if (k >= 0 && this.hasItem('singer_hook')) text = 'Hook the Singer';

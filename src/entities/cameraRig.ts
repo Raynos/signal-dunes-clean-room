@@ -51,7 +51,7 @@ export class CameraRig implements CameraRigApi {
   readonly aimOrigin = new THREE.Vector3();
   readonly aimDir = new THREE.Vector3(0, 0, -1);
   /** Override the follow distance / pivot height (mounts, the Singer, boss framing). null = default. */
-  follow: { dist: number; height: number } | null = null;
+  follow: { dist: number; height: number; yaw?: number } | null = null;
   /** Cinematic shot: when `active`, the camera eases to it and ignores input. */
   readonly cine = { active: false, pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50, blend: 0 };
   /** Extra roll (radians) requested by mounts. */
@@ -142,8 +142,12 @@ export class CameraRig implements CameraRigApi {
     const sliding = m.state === 'slide';
     // Long boom (the Singer): with thumbs busy, settle high and look down the length of the thing.
     if (this.follow && this.sinceLook > 0.8) this.pitch = damp(this.pitch, -0.44, 1.4, dt);
+    // ...and swing in behind where it is heading, on every device: left alone, the boom ends up
+    // across the body and the creature fills the screen.
+    const folYaw = this.follow ? this.follow.yaw : undefined;
+    if (folYaw !== undefined && this.sinceLook > 0.8) this.yaw += angleDelta(this.yaw, folYaw) * (1 - Math.exp(-1.5 * dt));
     // Lazy follow: with thumbs busy, the camera drifts behind the direction of travel.
-    if (this.mode !== 'first' && !m.strafe && !cine.active && speed > 1.2) {
+    if (folYaw === undefined && this.mode !== 'first' && !m.strafe && !cine.active && speed > 1.2) {
       const device = input.device;
       const want = sliding ? T.followSlide : device === 'kbm' ? 0 : T.followLazy;
       if (want > 0 && this.sinceLook > (sliding ? 0.35 : T.followDelay)) {
