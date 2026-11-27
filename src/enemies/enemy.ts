@@ -1134,7 +1134,9 @@ export class Enemy extends Actor {
     if (inSleeper(x, z) && !this.flyer) return false;
     if (this.flyer && this.altitude > 1.5) return !inSleeper(x, z, -10);
     if (this.mesa >= 0) {
-      if (massifD(MASSIFS[this.mesa], x, z) > 0.9) return false;
+      // The heightfield plateau ends at d = 0.72 and falls away under the cap mesh: past it a
+      // terrain walker sinks out of sight inside the cliff.
+      if (massifD(MASSIFS[this.mesa], x, z) > 0.7) return false;
     } else if (massifAt(x, z) >= 0) return false;
     const t = G.terrain;
     if (!t) return true;
@@ -1150,7 +1152,7 @@ export class Enemy extends Actor {
   }
 
   private canStandRay(x: number, z: number, fx: number, fz: number): boolean {
-    if (this.mesa >= 0 && massifD(MASSIFS[this.mesa], x, z) > 0.9) return false;
+    if (this.mesa >= 0 && massifD(MASSIFS[this.mesa], x, z) > 0.94) return false;
     if (!G.physics) return true;
     const dx = x - fx, dz = z - fz;
     const d = Math.hypot(dx, dz);

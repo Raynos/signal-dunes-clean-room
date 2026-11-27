@@ -5,7 +5,7 @@
 // It cannot do practice targets, slides or rides.
 (()=>{var A=window.__auto={log:[],last:'',idle:0,tick:0,tp:0};if(window.__start)G.cheat.jump(window.__start);
 function key(c){dispatchEvent(new KeyboardEvent('keydown',{code:c}))}
-function near(){var p=G.motor.pos,b=null,bd=1e9;G.actors.list.forEach(function(a){if(a.faction==='hostile'&&!a.dead&&a.hp>0&&a.targetable!==false){var d=Math.hypot(a.pos.x-p.x,a.pos.z-p.z);if(d<bd){bd=d;b=a}}});return bd<34?b:null}
+function near(){var p=G.motor.pos,b=null,bd=1e9;G.actors.list.forEach(function(a){if(a.faction==='hostile'&&!a.dead&&a.hp>0&&a.targetable!==false&&Math.abs(a.pos.y-p.y)<6){var d=Math.hypot(a.pos.x-p.x,a.pos.z-p.z);if(d<bd){bd=d;b=a}}});return bd<34?b:null}
 A.iv=setInterval(function(){A.tick++;var I=G.input,p=G.motor.pos;
  var tr=G.quests.getTracker().map(function(t){return t.title+':'+(t.lines||t.objectives||[]).map(function(o){return o.text||o}).join('/')}).join(' ; ');
  if(tr!==A.last){A.last=tr;A.log.push('['+Math.round(G.time.real)+'s L'+G.rpg.level+'] '+tr.slice(0,110))}
