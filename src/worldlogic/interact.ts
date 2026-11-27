@@ -146,6 +146,17 @@ export class Interactables {
     else if (had) G.events?.emit('ui:prompt', { text: null });
   }
 
+  /**
+   * Another system (a mount) owns the prompt now. Forget ours without emitting null (that would
+   * wipe theirs). If ours is still on screen and theirs was emitted earlier, `replace` puts their
+   * text back.
+   */
+  yieldPrompt(replace: string | null): void {
+    if (this.promptText !== null && replace) G.events?.emit('ui:prompt', { text: replace, action: 'interact' });
+    this.prompted = null;
+    this.promptText = null;
+  }
+
   /** Use an interactable now (input or scripts). Returns true when it ran. */
   use(idOrEntry: string | Interactable): boolean {
     const e = typeof idOrEntry === 'string' ? this.byId.get(idOrEntry) : idOrEntry;

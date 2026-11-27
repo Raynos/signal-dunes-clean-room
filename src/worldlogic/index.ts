@@ -27,6 +27,7 @@ export type { NpcView, NpcMarker } from './npcs';
 /** Hold this long (no interactable in reach, on loose sand, carrying it) to plant the Singer Caller. */
 const CALLER_HOLD = 0.7;
 const CALLER_PROMPT = 'Hold to plant the Caller';
+const CALLER_RELEASE_PROMPT = 'Release to plant the Caller';
 
 export interface WorldLogic {
   interact: Interactables;
@@ -42,7 +43,7 @@ export interface WorldLogic {
 let wl: WorldLogic | null = null;
 let panel: string | null = null;
 let shopOpen = false;
-let callerFired = false;
+let callerHeld = 0;
 
 export function initWorldLogic(): WorldLogic {
   if (wl) return wl;
@@ -70,7 +71,7 @@ export function initWorldLogic(): WorldLogic {
     ev.on('ui:open', (p) => { panel = p.panel; });
     ev.on('shop:open', () => { shopOpen = true; });
     ev.on('shop:close', () => { shopOpen = false; });
-    ev.on('player:respawn', () => { callerFired = false; });
+    ev.on('player:respawn', () => { callerHeld = 0; });
   }
 
   registerSave('worldlogic', {
@@ -102,34 +103,53 @@ function canAct(): boolean {
   if (!m || m.state === 'dead' || m.state === 'external' || m.state === 'grapple') return false;
   if (G.player?.deadTimer > 0 || G.player?.alive === false) return false;
   if (G.combat?.action) return false;
-  // Mount systems run their own prompts: stay out of their way.
-  if (G.camels?.riding || G.camels?.target || G.singer?.hasPlayer || G.singer?.riding) return false;
-  if (G.quests?.inSetPiece?.()) return false;
   return true;
+}
+
+let lastCamel: unknown = null;
+
+/** The camel system's prompt text for its target (mirrors mounts/camels.ts setPrompt). */
+function camelPrompt(c: any): string {
+  return c.role === 'lost' ? `Calm ${c.displayName}` : `Ride ${c.role === 'owned' ? c.displayName : 'camel'}`;
 }
 
 export function updateWorldLogic(dt: number): void {
   const w = wl;
   if (!w) return;
-  const act = canAct();
-  w.interact.active = act;
-  const best = w.interact.pick();
   const inp = G.input;
+  // Mounts run their own prompts and interact handling. While riding, stay out of the way; a camel
+  // in reach wins only when it is closer than our best pick. (Run this BEFORE updateMounts so a
+  // closer NPC / object can claim the press; run after, and camels always win it.)
+  const camel = G.camels?.target ?? null;
+  const camelChanged = camel !== lastCamel;
+  lastCamel = camel;
+  const mountBusy = !!(G.camels?.riding || G.singer?.hasPlayer || G.singer?.riding);
+  const act = canAct() && !mountBusy;
+  w.interact.active = act;
+  let best = w.interact.pick();
+  const m = G.motor;
+  if (best && camel && m) {
+    const dc = Math.hypot(camel.pos.x - m.pos.x, camel.pos.z - m.pos.z);
+    const db = Math.hypot(best.x - m.pos.x, best.z - m.pos.z);
+    if (dc <= db) best = w.interact.nearest = null;
+  }
 
   // The Singer Caller: hold interact on loose sand when nothing else is in reach.
   let extra: string | null = null;
-  if (act && !best && G.singer?.callerUsableHere?.()) {
-    extra = CALLER_PROMPT;
+  if (act && !best && !camel && G.singer?.callerUsableHere?.()) {
+    // Planted on release: while the key is held callerUsableHere() stays true, so the camels'
+    // hold-to-whistle leaves it alone (planting mid-hold would whistle Patience a frame later).
+    extra = callerHeld >= CALLER_HOLD ? CALLER_RELEASE_PROMPT : CALLER_PROMPT;
     if (inp?.held('interact')) {
-      if (!callerFired && inp.holdTime('interact') >= CALLER_HOLD) {
-        callerFired = true;
-        inp.consume('interact');
-        G.singer.useCaller();
-      }
-    }
-  }
-  if (inp && !inp.held('interact')) callerFired = false;
-  w.interact.syncPrompt(extra);
+      callerHeld = inp.holdTime('interact');
+    } else if (callerHeld >= CALLER_HOLD) {
+      callerHeld = 0;
+      G.singer.useCaller();
+    } else callerHeld = 0;
+  } else if (!inp?.held('interact')) callerHeld = 0;
+  if (!best && camel && act) w.interact.yieldPrompt(camelChanged ? null : camelPrompt(camel));
+  else if (mountBusy) w.interact.yieldPrompt(null);
+  else w.interact.syncPrompt(extra);
 
   if (act && best && inp?.pressed('interact')) {
     inp.consume('interact');

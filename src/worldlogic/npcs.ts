@@ -30,6 +30,7 @@ const IDLE: Record<string, CreatureAction> = {
 };
 
 const FACE_R = 5;
+const MOVES = Object.entries(NPC_MOVES);
 const BARK_R = 6;
 
 export class Npc extends Actor {
@@ -179,7 +180,8 @@ export class Npcs {
 
   /** Move NPCs the story relocates (Imra to Lastwater). Out of the player's sight only. */
   private applyMoves(force = false): void {
-    for (const [id, mv] of Object.entries(NPC_MOVES)) {
+    for (let i = 0; i < MOVES.length; i++) {
+      const [id, mv] = MOVES[i];
       const a = this.actors.get(id);
       if (!a) continue;
       const def = a.def;
@@ -187,7 +189,9 @@ export class Npcs {
       const tx = moved ? mv.x : def.x, tz = moved ? mv.z : def.z, tyaw = moved ? mv.yaw : def.yaw;
       if (Math.hypot(a.home.x - tx, a.home.z - tz) < 0.5) continue;
       const m = G.motor;
-      const seen = (x: number, z: number) => !!m && Math.hypot(m.pos.x - x, m.pos.z - z) < 70;
+      // Not while the player stands next to either spot (or is talking to them).
+      const seen = (x: number, z: number) => !!m && Math.hypot(m.pos.x - x, m.pos.z - z) < 30;
+      if (!force && G.dialog?.npcId === id) continue;
       if (!force && (seen(a.pos.x, a.pos.z) || seen(tx, tz))) continue;
       a.placeAt(tx, tz, tyaw);
       const it = this.interact.get(`npc_${id}`);

@@ -34,6 +34,7 @@ export class Discovery {
   area = '';
   areaName = '';
   private cand = '';
+  private candName = '';
   private candT = 0;
   private poiT = 0;
   private fogT = 0;
@@ -167,9 +168,10 @@ export class Discovery {
       return;
     }
     // Must hold for a moment before it counts (no flicker on borders); the first area is instant.
-    const key = `${id}|${name}`;
-    if (this.cand !== key) {
-      this.cand = key;
+    const fresh = this.cand !== id || this.candName !== name;
+    if (fresh) {
+      this.cand = id;
+      this.candName = name;
       this.candT = 0;
     }
     this.candT += dt;

@@ -133,7 +133,7 @@ export const TARGETS: TargetDef[] = [
 export const REST_SITES: SiteDef[] = [
   { id: 'rest_lastwater', kind: 'bed', prompt: 'Rest at the caravanserai', x: 4, z: -4, r: 2.6, gate: 'none' },
   { id: 'rest_broken_caravan', kind: 'campfire', prompt: 'Rest by the fire', x: 4, z: 216, r: 2.6, gate: 'none' },
-  ...ROAD_CAMPS.map((c): SiteDef => ({ id: `rest_${c.id}`, kind: 'campfire', prompt: `Rest at the ${c.name}`, x: c.x + 3, z: c.z + 2, r: 2.6, gate: 'none', settle: 8 })),
+  ...ROAD_CAMPS.map((c): SiteDef => ({ id: `rest_${c.id}`, kind: 'campfire', prompt: `Rest at the ${c.name}`, x: c.x - 3, z: c.z - 2, r: 2.6, gate: 'none', settle: 8 })), // the camp camel is tethered at +3,+2
   { id: 'rest_saltcutters', kind: 'campfire', prompt: 'Rest at the Saltcutter Camp', x: 100, z: 132, r: 2.6, gate: 'none' },
   { id: 'rest_roost', kind: 'campfire', prompt: 'Rest at the Roost', x: -89, z: -195, r: 2.6, gate: 'none' },
   { id: 'rest_kesh', kind: 'campfire', prompt: 'Rest at Kesh\'s fire', x: 164, z: 74, r: 2.6, gate: 'none', settle: 14 },
