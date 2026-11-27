@@ -241,8 +241,8 @@ const GRIPS: Record<string, { r: Grip; l: Grip }> = {
     l: { c: [0, 0.013, -0.42], axis: [0, 0, -1], palm: [-0.4, -0.92, 0], side: [0.92, -0.4, 0], wrist: [-0.055, -0.062, -0.345], R: 0.0185, curl: 0.72 },
   },
   repeater: {
-    r: { c: [0, 0.008, 0.05], axis: [0, 0, -1], palm: [0.9, -0.45, 0], side: [-0.45, -0.9, 0], wrist: [0.05, -0.05, 0.14], R: 0.031, curl: 0.8 },
-    l: { c: [0, 0.008, -0.36], axis: [0, 0, -1], palm: [-0.4, -0.92, 0], side: [0.92, -0.4, 0], wrist: [-0.062, -0.075, -0.285], R: 0.031, curl: 0.66 },
+    r: { c: [0, -0.014, 0.078], axis: [0, 0.24, -1], palm: [0.92, -0.4, 0], side: [-0.4, -0.92, 0], wrist: [0.046, -0.07, 0.152], R: 0.021, thumb: 0.25 },
+    l: { c: [0, 0.008, -0.4], axis: [0, 0, -1], palm: [-0.4, -0.92, 0], side: [0.92, -0.4, 0], wrist: [-0.056, -0.07, -0.325], R: 0.0235, curl: 0.72 },
   },
   bow: {
     r: { c: [0, 0, 0], axis: [0, 0, 1], palm: [0.7, -0.7, 0], side: [0.7, 0.7, 0], wrist: [0.05, -0.078, -0.016], R: 0.004, offs: [0.021, -0.016, -0.037, -0.057] },
@@ -365,6 +365,60 @@ function buildRifle(k: Kit) {
   k.put(new THREE.ConeGeometry(0.011, 0.05, 9), MATTE, RED, -0.0275, -0.062, -0.5, Math.PI, 0, 0);
 }
 
+/** A repeating crossbow: a tiller, a horn prod, a bolt magazine worked by a lever. */
+function buildRepeater(k: Kit) {
+  const grain = (i: number, a: number, base: number) => _c.set(base).lerp(new THREE.Color(WALNUT_DK), (0.5 + 0.5 * Math.sin(a * 5 + i * 0.6) * Math.sin(a * 2 + i * 0.23 + 1)) * 0.75).getHex();
+  const st: number[][] = [];
+  const S = (z: number, y: number, rx: number, ry: number) => st.push([0, y, z, rx, ry, WALNUT]);
+  S(0.5, -0.135, 0.02, 0.05); S(0.4, -0.105, 0.0195, 0.04); S(0.3, -0.074, 0.019, 0.031); S(0.22, -0.05, 0.0185, 0.0265); S(0.15, -0.031, 0.018, 0.024);
+  S(0.11, -0.021, 0.0178, 0.023); S(0.07, -0.012, 0.0185, 0.0225); S(0.03, -0.004, 0.021, 0.025); S(-0.03, 0.004, 0.0225, 0.027);
+  for (let z = -0.1; z > -0.5; z -= 0.08) S(z, 0.008, 0.0225, 0.026);
+  S(-0.5, 0.008, 0.0215, 0.025);
+  k.sweep(st, 16, GLOSS, { tint: grain });
+  k.sweep(alongZ([[-0.5, 0.0228, 0.0262, BRASS], [-0.535, 0.0222, 0.0256, BRASS], [-0.545, 0.018, 0.02, BRASS]], 0.008), 14, METAL);
+  // prod: horn limbs swept back from the nose, bound on with cord
+  const prod: number[][] = [];
+  for (let i = 0; i <= 28; i++) {
+    const x = -0.26 + (0.52 * i) / 28, t = Math.abs(x) / 0.26;
+    prod.push([x, 0.022 + t * t * 0.004, -0.5 + 0.13 * Math.pow(t, 1.7) - (t > 0.85 ? (t - 0.85) * 0.1 : 0), 0.0075 - t * 0.003, 0.0165 - t * 0.008, t > 0.9 ? BONE : HORN]);
+  }
+  const hornA = new THREE.Color(HORN), hornB = new THREE.Color(HORN_LT);
+  k.sweep(prod, 12, GLOSS, { tint: (i, a, base) => {
+    const t = Math.abs(-0.26 + (0.52 * i) / 28) / 0.26;
+    if (t > 0.9) return base;
+    if ((t > 0.74 && t < 0.79) || (t > 0.2 && t < 0.25)) return GOLD;
+    return Math.sin(a) > 0.2 ? LACQUER : _c.copy(hornA).lerp(hornB, 0.5 + 0.5 * Math.sin(i * 1.9 + a * 3)).getHex();
+  } });
+  for (let i = 0; i < 5; i++) k.sweep(alongZ([[-0.478 - i * 0.009, 0.0245, 0.031, RED], [-0.4825 - i * 0.009, 0.0262, 0.0328, RED], [-0.487 - i * 0.009, 0.0245, 0.031, RED]], 0.012), 14, MATTE, { capA: false, capB: false });
+  const tipZ = -0.5 + 0.13 - 0.015;
+  for (const sx of [-1, 1]) k.seg([sx * 0.257, 0.026, tipZ], [0, 0.04, -0.2], 0.0016, MATTE, STRING, 5);
+  // magazine: a tall bolt box with brass straps and a lid, bolts showing through a slot
+  const box = (w: number, h: number, z0: number, z1: number, y: number, color: number, mat: number) =>
+    k.sweep(alongZ([[z0, w * Math.SQRT2, h * Math.SQRT2, color], [z1, w * Math.SQRT2, h * Math.SQRT2, color]], y), 4, mat, { flat: true, phase: Math.PI / 4 });
+  box(0.027, 0.05, -0.14, -0.38, 0.094, 0x4a2c1c, GLOSS);
+  box(0.0295, 0.007, -0.134, -0.386, 0.149, BRASS, METAL);
+  for (const z of [-0.16, -0.36]) box(0.0282, 0.051, z + 0.008, z - 0.008, 0.094, BRASS, METAL);
+  box(0.0276, 0.03, -0.2, -0.32, 0.1, 0x1c1410, MATTE);
+  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) k.box(0.002, 0.0055, 0.1, METAL, STEEL, sx * 0.0284, 0.078 + i * 0.0085, -0.26);
+  // the face the shooter looks at: a brass lozenge and its pins
+  k.box(0.026, 0.026, 0.002, METAL, BRASS, 0, 0.098, -0.139, 0, 0, Math.PI / 4).box(0.012, 0.012, 0.003, GLOSS, 0x9fd8d0, 0, 0.098, -0.1385, 0, 0, Math.PI / 4);
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) k.ball([sx * 0.02, 0.094 + sy * 0.04, -0.139], 0.003, METAL, BRASS);
+  // sights on the lid: the notch and the bead top out on the aim line (y = 0.178)
+  k.box(0.005, 0.024, 0.008, METAL, IRON, 0.0085, 0.168, -0.15).box(0.005, 0.024, 0.008, METAL, IRON, -0.0085, 0.168, -0.15).box(0.022, 0.006, 0.008, METAL, IRON, 0, 0.158, -0.15);
+  k.box(0.0036, 0.022, 0.008, METAL, BRASS, 0, 0.167, -0.372);
+  // the lever: two arms pivoting on the tiller, a bar across the top to pull
+  for (const sx of [-1, 1]) {
+    k.seg([sx * 0.0335, 0.022, -0.08], [sx * 0.0335, 0.12, -0.2], 0.0058, GLOSS, WALNUT_DK).ball([sx * 0.034, 0.022, -0.08], 0.0085, METAL, BRASS);
+    k.seg([sx * 0.0335, 0.12, -0.2], [sx * 0.0335, 0.132, -0.12], 0.0052, GLOSS, WALNUT_DK);
+  }
+  // nut, bolt in the groove, trigger and guard
+  k.box(0.012, 0.012, 0.03, METAL, STEEL, 0, 0.036, -0.2);
+  k.sweep(alongZ([[-0.39, 0.0038, BONE], [-0.545, 0.0038, BONE], [-0.545, 0.0055, STEEL], [-0.59, 0.0006, STEEL]], 0.036), 8, METAL);
+  k.put(new THREE.TorusGeometry(0.027, 0.0034, 7, 16, Math.PI), METAL, BRASS, 0, -0.02, -0.03, Math.PI, Math.PI / 2, 0);
+  k.seg([0, -0.02, -0.032], [0, -0.04, -0.024], 0.0028, METAL, STEEL);
+  for (let i = 0; i < 5; i++) k.ball([-0.0228, 0.01, -0.09 - i * 0.07], 1, GLOSS, i % 2 ? BONE : 0x9fd8d0, 0.0016, 0.006, 0.006);
+}
+
 function bowY(t: number): number {
   return t < 0.8 ? -0.14 * Math.pow(Math.sin((t / 0.8) * Math.PI / 2), 1.5) : -0.14 + 0.078 * Math.pow((t - 0.8) / 0.2, 1.25);
 }
@@ -417,6 +471,7 @@ export function makeViewWeapon(cls: string): THREE.Mesh | null {
   const k = new Kit();
   if (cls === 'riflefp') { buildRifle(k); hand(k, GRIPS.rifle.l); }
   else if (cls === 'bowfp') { buildBow(k); hand(k, GRIPS.bow.l); }
+  else if (cls === 'repeaterfp') { buildRepeater(k); hand(k, GRIPS.repeater.l); }
   else return null;
   return k.mesh();
 }
