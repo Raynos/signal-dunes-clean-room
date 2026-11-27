@@ -21,7 +21,7 @@ A.iv=setInterval(function(){A.tick++;var I=G.input,p=G.motor.pos;
  if(/limb/.test(tr)){var w=G.quests.getWaypoints()[0],g=null,gs=1e9;G.grapplePoints.list.forEach(function(q){var dy=q.pos.y-p.y;if(dy<1.5||dy>33)return;var d=Math.hypot(q.pos.x-p.x,q.pos.z-p.z);if(d>13)return;var sc=dy+d*0.5+(q.kind==='stage'?0:6);if(sc<gs){gs=sc;g=q}});
   if(g){var gx=g.pos.x-p.x,gz=g.pos.z-p.z;G.cam.yaw=Math.atan2(-gx,-gz);G.cam.pitch=Math.min(1.25,Math.atan2(g.pos.y-p.y-1.4,Math.hypot(gx,gz)));I.virtualPress('alt',!!G.combat.grappleCandidate&&A.idle%4<2);return}
   if(w&&w.y!==undefined&&p.y>w.y-4){G.cam.yaw=Math.atan2(-(w.x-p.x),-(w.z-p.z));I.virtualMove(0,1);return}
-  if(w&&A.idle%25===8){var s1=null,sd=1e9;G.grapplePoints.list.forEach(function(q){if(q.kind!=='stage'||!/_1$/.test(q.src))return;var d=Math.hypot(q.pos.x-w.x,q.pos.z-w.z);if(d<sd){sd=d;s1=q}});if(s1&&sd<90){A.tp++;G.motor.teleport(s1.pos.x,G.terrain.heightAt(s1.pos.x,s1.pos.z),s1.pos.z,0);return}}}
+  if(w&&A.idle%25===8){var s1=null,sd=1e9;G.grapplePoints.list.forEach(function(q){if(q.kind!=='stage'||!/_1$/.test(q.src))return;var d=Math.hypot(q.pos.x-w.x,q.pos.z-w.z);if(d<sd){sd=d;s1=q}});if(s1&&sd<90){var rm=null,rd=1e9;G.grapplePoints.list.forEach(function(q){if(!q.massif)return;var d=Math.hypot(q.pos.x-s1.pos.x,q.pos.z-s1.pos.z);if(d<rd){rd=d;rm=q}});var ox=s1.pos.x-rm.pos.x,oz=s1.pos.z-rm.pos.z,ol=Math.hypot(ox,oz)||1;var tx=s1.pos.x+ox/ol*7,tz=s1.pos.z+oz/ol*7;A.tp++;G.motor.teleport(tx,G.terrain.heightAt(tx,tz),tz,0);return}}}
 if(G.combat.grappleCandidate&&G.motor.state==='ground'&&A.idle%8===5){I.virtualPress('alt',true);return}if(A.idle%25===12)G.cam.snap(G.cam.yaw+0.9,0.55);
  if(n&&A.idle%5===1){I.virtualPress('interact',true);return}
  if(A.idle%25===8){A.tp++;G.cheat.toObjective()}

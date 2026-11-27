@@ -11,13 +11,13 @@ import type { DamageKind } from '../core/events';
 import { angleDelta, clamp, clamp01 } from '../core/math';
 import { raycastWorld } from '../core/physics';
 import { ELITES, enemyBase, type EliteDef, type EnemyArchetype, type EnemyDef } from '../world/cast';
-import { massifD } from '../world/height';
+import { massifD, massifTopY } from '../world/height';
 import { MASSIFS } from '../world/zone';
 import { enemyStats, type EnemyStats, type Rank } from '../rpg/enemyStats';
 import { POISE_DECAY } from '../rpg/combatMath';
 import { releaseToken, tryToken, type TokenKind } from './tokens';
 import {
-  ctx, enemies, fx, inBounds, inSleeper, inTownKeepOut, massifAt, refreshCtx, rnd, rndRange, telegraph, yawTo,
+  ctx, enemies, fx, inBounds, inSleeper, inTownKeepOut, massifAt, massifNear, refreshCtx, rnd, rndRange, telegraph, yawTo,
 } from './util';
 import { brainFor } from './brains';
 
@@ -348,15 +348,14 @@ export class Enemy extends Actor {
     this.home.z = o.z;
     this.pos.set(o.x, 0, o.z);
     this.yaw = this.lastYaw = o.yaw ?? rnd() * Math.PI * 2;
-    const th = G.terrain ? G.terrain.heightAt(o.x, o.z) : 0;
+    // Placed on a mesa top (rim watchers, hold garrisons): stay on it.
+    this.mesa = massifAt(o.x, o.z, 1.0);
+    const th = this.surf(o.x, o.z);
     if (o.y !== undefined && Math.abs(o.y - th) > 2.5) {
       this.groundMode = 'ray';
       this.groundY = o.y;
-      this.mesa = massifAt(o.x, o.z, 1.0);
     } else {
       this.groundY = th;
-      // Placed on a mesa top (rim watchers): stay on it.
-      this.mesa = massifAt(o.x, o.z, 1.0);
     }
     this.pos.y = this.groundY;
 
@@ -1134,21 +1133,31 @@ export class Enemy extends Actor {
     if (inSleeper(x, z) && !this.flyer) return false;
     if (this.flyer && this.altitude > 1.5) return !inSleeper(x, z, -10);
     if (this.mesa >= 0) {
-      // The heightfield plateau ends at d = 0.72 and falls away under the cap mesh: past it a
-      // terrain walker sinks out of sight inside the cliff.
-      if (massifD(MASSIFS[this.mesa], x, z) > 0.7) return false;
-    } else if (massifAt(x, z) >= 0) return false;
+      if (massifD(MASSIFS[this.mesa], x, z) > 0.9) return false;
+    } else if (massifNear(x, z, 6.5) >= 0) return false;
     const t = G.terrain;
     if (!t) return true;
     if (this.buried > 0.5 && !t.isLooseSand(x, z)) return false;
     if (this.flyer) return true;
-    const h = t.heightAt(x, z);
-    const rise = h - t.heightAt(fx, fz);
+    const h = this.surf(x, z);
+    const rise = h - this.surf(fx, fz);
     if (rise > 0.02) {
       const step = Math.hypot(x - fx, z - fz);
       if (rise > this.maxStepUp * step + 0.02) return false;
     }
     return true;
+  }
+
+  /**
+   * Ground height for a terrain walker. On its own mesa that is the plateau top right out to the
+   * rim: the heightfield falls away under the cap mesh from d = 0.72, and an enemy following it
+   * sinks out of sight inside the cliff.
+   */
+  private surf(x: number, z: number): number {
+    const t = G.terrain ? G.terrain.heightAt(x, z) : 0;
+    if (this.mesa < 0) return t;
+    const m = MASSIFS[this.mesa];
+    return massifD(m, x, z) < 0.97 ? Math.max(t, massifTopY(m, x, z)) : t;
   }
 
   private canStandRay(x: number, z: number, fx: number, fz: number): boolean {
@@ -1176,7 +1185,7 @@ export class Enemy extends Actor {
       const gy = this.rayGround(this.pos.x, this.pos.z, this.groundY + 1.2);
       if (gy > this.groundY - 8) this.groundY = gy;
     } else if (G.terrain) {
-      this.groundY = G.terrain.heightAt(this.pos.x, this.pos.z);
+      this.groundY = this.surf(this.pos.x, this.pos.z);
     }
     this.pos.y = this.groundY + this.altitude;
   }
@@ -1204,8 +1213,8 @@ export class Enemy extends Actor {
       if (this.alive && G.terrain && this.groundMode === 'terrain' && this.buried < 0.5) {
         const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
         const L = Math.max(0.5, this.radius);
-        const hf = G.terrain.heightAt(this.pos.x + fx * L, this.pos.z + fz * L);
-        const hb = G.terrain.heightAt(this.pos.x - fx * L, this.pos.z - fz * L);
+        const hf = this.surf(this.pos.x + fx * L, this.pos.z + fz * L);
+        const hb = this.surf(this.pos.x - fx * L, this.pos.z - fz * L);
         p.pitch += clamp(Math.atan2(hf - hb, 2 * L), -0.5, 0.5) * (this.archetype === 'humanoid' || this.archetype === 'shooter' ? 0.15 : 0.8);
       }
     }

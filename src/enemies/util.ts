@@ -127,6 +127,23 @@ export function massifAt(x: number, z: number, d = 1.06): number {
   return -1;
 }
 
+/**
+ * Index of a massif whose rim is within `margin` metres, else -1. The cliff mesh stands a few
+ * metres outside the rim and its rubble skirt a few more: a ground walker closer than ~6 m is
+ * inside rock.
+ */
+export function massifNear(x: number, z: number, margin: number): number {
+  for (let i = 0; i < MASSIFS.length; i++) {
+    const m = MASSIFS[i];
+    const d = 1 + margin / Math.min(m.rx, m.rz);
+    const dx = x - m.x, dz = z - m.z;
+    const b = MASSIF_BOUND[i] * d;
+    if (dx * dx + dz * dz > b * b) continue;
+    if (massifD(m, x, z) < d) return i;
+  }
+  return -1;
+}
+
 export function massifIndex(m: MassifDef): number {
   return MASSIFS.indexOf(m);
 }
@@ -162,7 +179,7 @@ export function validSpawn(x: number, z: number, opts?: { flyer?: boolean; sand?
   if (!inBounds(x, z, 6)) return false;
   if (inTownKeepOut(x, z, 6)) return false;
   if (inSleeper(x, z, 4)) return false;
-  if (massifAt(x, z, 1.2) >= 0) return false;
+  if (massifNear(x, z, 9) >= 0) return false;
   if (inWater(x, z)) return false;
   const t = G.terrain;
   if (!t) return true;
