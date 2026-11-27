@@ -395,7 +395,7 @@ export class Camel extends Actor {
     if (!this.playerRiding && this.state !== 'enemy' && this.state !== 'caravan') {
       const ax = hit.attacker ? hit.attacker.pos.x : this.pos.x - (hit.dirX ?? 0);
       const az = hit.attacker ? hit.attacker.pos.z : this.pos.z - (hit.dirZ ?? 0);
-      this.flee(ax, az, 6);
+      this.flee(ax, az, this.role === 'owned' ? 2.5 : 6);
     }
   }
 

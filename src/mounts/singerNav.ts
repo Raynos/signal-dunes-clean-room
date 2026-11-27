@@ -67,8 +67,8 @@ export class SingerNav {
         this.ride[i] = rideBlocked ? 0 : 1e9;
       }
     }
-    chamfer(this.sand);
-    chamfer(this.ride);
+    signedField(this.sand);
+    signedField(this.ride);
     this.built = true;
   }
 
@@ -79,20 +79,62 @@ export class SingerNav {
     return iz * NAV_N + ix;
   }
 
-  /** Metres of clearance (negative outside the grid). */
+  /** Signed metres of clearance: + room to the nearest blocked cell, - depth inside a blocked area. */
   sandClear(x: number, z: number): number {
     const i = this.idx(x, z);
-    return i < 0 ? -10 : this.sand[i];
+    return i < 0 ? -50 : this.sand[i];
   }
 
   rideClear(x: number, z: number): number {
     const i = this.idx(x, z);
-    return i < 0 ? -10 : this.ride[i];
+    return i < 0 ? -50 : this.ride[i];
   }
 
   isRoad(x: number, z: number): boolean {
     const i = this.idx(x, z);
     return i >= 0 && this.road[i] === 1;
+  }
+}
+
+/**
+ * In place: 0 = blocked / large = free  ->  signed metres: + distance to the nearest blocked cell
+ * when free, - distance to the nearest free cell when blocked (so there is always a way out).
+ */
+function signedField(d: Float32Array) {
+  const inv = new Float32Array(d.length);
+  for (let i = 0; i < d.length; i++) inv[i] = d[i] === 0 ? 1e9 : 0;
+  chamfer(d);
+  chamferInner(inv);
+  for (let i = 0; i < d.length; i++) if (d[i] === 0) d[i] = -inv[i];
+}
+
+/** Chamfer without the grid-edge rule (distance to the nearest zero cell). */
+function chamferInner(d: Float32Array) {
+  const N = NAV_N;
+  const a = NAV_CELL, b = NAV_CELL * Math.SQRT2;
+  for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
+    const i = iz * N + ix;
+    let v = d[i];
+    if (v === 0) continue;
+    if (ix > 0) v = Math.min(v, d[i - 1] + a);
+    if (iz > 0) {
+      v = Math.min(v, d[i - N] + a);
+      if (ix > 0) v = Math.min(v, d[i - N - 1] + b);
+      if (ix < N - 1) v = Math.min(v, d[i - N + 1] + b);
+    }
+    d[i] = v;
+  }
+  for (let iz = N - 1; iz >= 0; iz--) for (let ix = N - 1; ix >= 0; ix--) {
+    const i = iz * N + ix;
+    let v = d[i];
+    if (v === 0) continue;
+    if (ix < N - 1) v = Math.min(v, d[i + 1] + a);
+    if (iz < N - 1) {
+      v = Math.min(v, d[i + N] + a);
+      if (ix < N - 1) v = Math.min(v, d[i + N + 1] + b);
+      if (ix > 0) v = Math.min(v, d[i + N - 1] + b);
+    }
+    d[i] = v;
   }
 }
 

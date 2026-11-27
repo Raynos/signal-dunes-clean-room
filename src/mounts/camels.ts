@@ -34,6 +34,8 @@ export const CAMELS_TUNING = {
   fovLeap: 4,
   shakeThrow: 0.6,
   shakeHardLand: 0.3,
+  /** Camera roll per radian of camel lean (CameraRig.roll). */
+  camRollK: 0.3,
 };
 
 type Phase = 'none' | 'mounting' | 'riding';
@@ -212,7 +214,7 @@ export class Camels {
   canRide(c: Camel): boolean {
     if (!c.alive || c.rider || c.playerRiding) return false;
     if (c.role === 'caravan' || c.role === 'enemy' || c.role === 'lost' || c.state === 'caravan' || c.state === 'enemy') return false;
-    if (c.state === 'flee') return false;
+    if (c.state === 'flee' && c.role !== 'owned') return false;
     return this.unlocked;
   }
 
@@ -275,6 +277,8 @@ export class Camels {
     m.yaw = c.yaw;
     c.velocity(_vel);
     m.vel.copy(_vel);
+    const cam = G.cam as any;
+    if (cam && 'roll' in cam) cam.roll = c.bank * CAMELS_TUNING.camRollK;
   }
 
   private updateRidingInput(dt: number) {
@@ -394,6 +398,8 @@ export class Camels {
     }
     this.setPrompt(null);
     G.cam?.setMode('third');
+    const cam = G.cam as any;
+    if (cam && 'roll' in cam) cam.roll = 0;
     if (c && (wasRiding || mode !== 'none')) {
       G.events?.emit('mount:off', mode === 'thrown' ? { kind: 'camel', id: c.id, thrown: true } : { kind: 'camel', id: c.id });
     }

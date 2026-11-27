@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import type { CreatureAction, CreatureVisual } from '../core/contracts';
-import { Camel } from './camel';
+import { Camel, massifAt } from './camel';
 import { DROVER_BARKS, ROAD_CAMPS } from './data';
 import { catmullRom2, clamp, clamp01, damp, hashString } from '../core/math';
 import { PLAY_HALF, ROADS, TOWN, PLAYER_START, type RoadDef } from '../world/zone';
@@ -43,6 +43,8 @@ export const CARAVAN_TUNING = {
   lostFrac: 0.6,
   lostHold: 40,
   talkRange: 2.6,
+  /** Path is pushed this far (m) outside massif cliff footprints. */
+  massifPad: 4.5,
   /** Resample spacing of the loop path (m). */
   pathStep: 1,
   /** Boot: the Salt Road caravan's lead starts here (ahead of PLAYER_START, walking to town). */
@@ -235,6 +237,27 @@ function buildLoop(def: CaravanDef): Loop {
     X[i] = a[0] + (b[0] - a[0]) * t;
     Z[i] = a[1] + (b[1] - a[1]) * t;
   }
+  // Keep clear of cliff footprints (the Red Road brushes the Narrows mesa): push points outward,
+  // then relax so the detour is smooth.
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < n; i++) {
+      for (let guard = 0; guard < 40; guard++) {
+        const m = massifAt(X[i], Z[i], T.massifPad);
+        if (!m) break;
+        const dx = X[i] - m.x, dz = Z[i] - m.z;
+        const l = Math.hypot(dx, dz) || 1;
+        X[i] += (dx / l) * 0.5;
+        Z[i] += (dz / l) * 0.5;
+      }
+    }
+    for (let k = 0; k < 6; k++) {
+      for (let i = 0; i < n; i++) {
+        const a = (i - 1 + n) % n, b = (i + 1) % n;
+        const nx = (X[a] + X[b] + X[i] * 2) / 4, nz = (Z[a] + Z[b] + Z[i] * 2) / 4;
+        if (!massifAt(nx, nz, T.massifPad)) { X[i] = nx; Z[i] = nz; }
+      }
+    }
+  }
   const loop: Loop = { x: X, z: Z, n, len: (n * len) / n, stops: [], in1: [0, 0] };
   const nearestS = (px: number, pz: number, s0 = 0, s1 = len): number => {
     let best = s0, bd = Infinity;
@@ -407,7 +430,8 @@ export class Caravan {
   private nextStop = 0;
   private lostT = 0;
   private lostFlagged = false;
-  private resumeT = -1;
+  /** Seconds until it walks on by itself (-1 = not scheduled). */
+  resumeT = -1;
 
   constructor(def: CaravanDef) {
     this.def = def;
@@ -766,7 +790,7 @@ export class Caravans {
       }));
       this.offs.push(ev.on('world:happening', (p) => {
         if (p.id === 'caravan_attack' && p.phase !== 'start') {
-          for (const c of this.list) if (c.underAttack) { c.underAttack = false; c.halted = true; (c as any).resumeT = 4; }
+          for (const c of this.list) if (c.underAttack) { c.underAttack = false; c.halted = true; c.resumeT = 4; }
         }
       }));
     }
@@ -804,7 +828,7 @@ export class Caravans {
       if (!c.underAttack) continue;
       if (p && c.distTo(p.x, p.z) > 60) continue;
       c.underAttack = false;
-      (c as any).resumeT = 3;
+      c.resumeT = 3;
     }
   }
 

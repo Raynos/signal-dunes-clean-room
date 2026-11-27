@@ -46,6 +46,8 @@ export const SINGER_TUNING = {
   breachSpeed: 14,
   /** Gravity on the breach arc (lighter than real: it reads huge and slow). */
   breachGravity: 7.5,
+  /** How fast the launch speed builds at the start of a breach (m/s^2). */
+  breachKickAccel: 30,
   /** Cruise depth of the head centre, in head radii below the surface (deep .. shallow, porpoising). */
   cruiseDeep: 1.8,
   cruiseShallow: 0.75,
@@ -54,10 +56,13 @@ export const SINGER_TUNING = {
   surfaceLift: 0.3,
   diveDepth: 2.3,
   ySpringW: 1.35,
+  /** Limits on the depth spring: vertical acceleration (m/s^2) and climb slope (vy / speed). */
+  yAccelMax: 10,
+  climbSlopeMax: 0.85,
   lookAhead1: 10,
   lookAhead2: 22,
   // --- planner -----------------------------------------------------------------------------------
-  planHorizon: 3.5,
+  planHorizon: 4,
   planMinDist: 45,
   planSteps: 8,
   /** Required clearance (m) from blocked cells along the planned path. */
@@ -125,6 +130,11 @@ export const SINGER_TUNING = {
   shakeSurge: 0.25,
   shakeSlam: 0.9,
   shakeBreachNear: 0.5,
+  /** Camera framing while on it (CameraRig.follow / roll, when the rig has them). */
+  camDist: 26,
+  camHeight: 3.5,
+  /** Camera roll per radian of body bank: the horizon tilts in a turn. */
+  camRollK: 0.6,
   /** Hold interact in loose sand to plant the Caller when it is needed (the finale), else HUD only. */
   callerOnHold: false,
 };
@@ -238,6 +248,9 @@ export class Singer extends Actor {
   private prompt: string | null = null;
   private readonly offs: (() => void)[] = [];
   private apexWatch = false;
+  private breachApexH = 20;
+  private breachKick = 0;
+  private roadLeapCd = 0;
 
   constructor() {
     super();
@@ -312,10 +325,10 @@ export class Singer extends Actor {
     }
     // Start point: back along the pass line, far enough to take 12-20 s.
     const tArrive = lerp(T.callArriveMin, T.callArriveMax, 0.5);
-    const dist = Math.hypot(x - hx, z - hz);
-    const far = dist > T.callSpeedMax * T.callArriveMax || this.clearFor('called', hx, hz) < 0;
-    if (far && !this.playerSees(hx, hz, 140)) {
-      for (const back of [180, 150, 120, 95, 70]) {
+    // Unless the player is watching it, it comes in from out of sight along the pass line, timed
+    // to be alongside the call point in ~tArrive seconds.
+    if (!this.playerSees(hx, hz, 140)) {
+      for (const back of [175, 150, 125, 100, 80]) {
         const sx = x - this.passDir.x * back + -this.passDir.z * T.passOffset * this.passSide;
         const sz = z - this.passDir.z * back + this.passDir.x * T.passOffset * this.passSide;
         if (this.clearFor('called', sx, sz) < T.safeClear) continue;
@@ -325,10 +338,13 @@ export class Singer extends Actor {
     }
     this.mode = opts?.boss ? 'boss' : 'called';
     this.modeT = 0;
-    this.passPhase = 'approach';
+    // Already right there: it sinks and swings out first, so the arrival still reads as an answer.
+    this.passPhase = Math.hypot(this.headPos.x - x, this.headPos.z - z) < 90 ? 'turn' : 'approach';
     this.passCount = 0;
     const d2 = Math.hypot(this.headPos.x - x, this.headPos.z - z);
-    this.targetSpeed = clamp(d2 / tArrive, T.wildSpeed, T.callSpeedMax);
+    const passT = T.passLead / T.passSpeed;
+    this.targetSpeed = clamp((d2 - T.passLead) / Math.max(4, tArrive - passT), T.wildSpeed, T.callSpeedMax);
+    this.speed = Math.max(this.speed, this.targetSpeed * 0.8);
     this.songT = Math.max(this.songT, 3);
     G.events?.emit('singer:hook', { phase: 'call' });
     return true;
@@ -497,6 +513,7 @@ export class Singer extends Actor {
     this.layoutSegments();
     this.scanSurface();
     this.riderUpdate(dt);
+    if (this.hasPlayer) this.camFrame(true);
     this.plough(dt);
     this.cosmetics(dt);
     this.updatePrompt();
@@ -709,7 +726,10 @@ export class Singer extends Actor {
       const fx = -Math.sin(this.heading), fz = -Math.cos(this.heading);
       const roadAhead = this.nav.isRoad(this.headPos.x + fx * T.roadBreachLook, this.headPos.z + fz * T.roadBreachLook)
         || this.nav.isRoad(this.headPos.x + fx * T.roadBreachLook * 0.6, this.headPos.z + fz * T.roadBreachLook * 0.6);
-      if (roadAhead || this.rideBreachT <= 0) {
+      if (this.roadLeapCd > 0) this.roadLeapCd -= dt;
+      const leapRoad = roadAhead && this.roadLeapCd <= 0;
+      if (leapRoad || this.rideBreachT <= 0) {
+        if (leapRoad) this.roadLeapCd = 5;
         this.startBreach(T.rideBreachRiderApex - this.segments[T.riderSeg].radius, true);
         this.rideBreachT = T.rideBreachMin + this.rng() * (T.rideBreachMax - T.rideBreachMin);
       }
@@ -768,6 +788,8 @@ export class Singer extends Actor {
     const steps = T.planSteps;
     const hStep = dist / sp / steps;
     let bestK = 0, bestScore = -Infinity, bestMin = 0;
+    // Fallback when no candidate is clear: the one that ends with the most room.
+    let fbK = 0, fbScore = -Infinity, fbMin = 0;
     const ks = PLAN_KS;
     for (let ci = 0; ci < ks.length; ci++) {
       const k = ks[ci];
@@ -775,6 +797,7 @@ export class Singer extends Actor {
       let yaw = this.heading;
       let px = this.headPos.x, pz = this.headPos.z;
       let minC = Infinity;
+      let endC = 0;
       // Turn-rate inertia: ramp from the current rate toward w.
       let rate = this.yawRate;
       for (let s = 1; s <= steps; s++) {
@@ -784,15 +807,28 @@ export class Singer extends Actor {
         pz += -Math.cos(yaw) * sp * hStep;
         const c = this.clearFor(mode, px, pz);
         if (c < minC) minC = c;
+        endC = c;
       }
       const align = this.hasDesire ? Math.cos(angleDelta(yaw, want)) : 1 - Math.abs(k) * 0.25;
       const ok = returning ? minC > 0 : minC >= T.safeClear;
-      const score = (ok ? 3 : 0) + align + Math.min(minC, 40) / 50 - Math.abs(k - this.planK) * 0.04;
-      if (score > bestScore) {
-        bestScore = score;
-        bestK = k;
-        bestMin = minC;
+      if (ok) {
+        const score = align + Math.min(minC, 40) / 50 - Math.abs(k - this.planK) * 0.04;
+        if (score > bestScore) {
+          bestScore = score;
+          bestK = k;
+          bestMin = minC;
+        }
       }
+      const fs = endC + minC * 0.5 + align * 2;
+      if (fs > fbScore) {
+        fbScore = fs;
+        fbK = k;
+        fbMin = minC;
+      }
+    }
+    if (bestScore === -Infinity) {
+      bestK = fbK;
+      bestMin = fbMin;
     }
     this.planK = bestK;
     this.braking = returning ? bestMin <= 0 : bestMin < T.safeClear;
@@ -842,7 +878,16 @@ export class Singer extends Actor {
     }
     let y = this.headPos.y;
     if (this.ballistic) {
-      this.vy -= T.breachGravity * dt;
+      // Falling far past the apex height (it leapt off a crest): fall faster, so a ridden breach
+      // stays a ~14 m hop and not a cliff dive.
+      const over = this.vy < 0 ? Math.max(0, y - g0 - this.breachApexH) : 0;
+      if (this.breachKick > 0) {
+        this.vy = Math.min(this.breachKick, this.vy + T.breachKickAccel * dt);
+        if (this.vy >= this.breachKick) this.breachKick = 0;
+      } else {
+        this.vy -= T.breachGravity * Math.min(2.5, 1 + over * 0.15) * dt;
+        this.vy = Math.max(this.vy, -Math.max(18, this.speed * 1.6));
+      }
       y += this.vy * dt;
       if (this.vy < 0 && y < ty) this.ballistic = false; // the spring catches the dive
       if (this.apexWatch && this.vy <= 0) {
@@ -851,8 +896,13 @@ export class Singer extends Actor {
       }
     } else {
       const w = T.ySpringW;
-      const a = w * w * (ty - y) - 2 * w * this.vy;
+      // Bounded climb rate and vertical acceleration keep the path smooth (the body follows it).
+      const a = clamp(w * w * (ty - y) - 2 * w * this.vy, -T.yAccelMax, T.yAccelMax);
+      const vmax = Math.max(3, this.speed * T.climbSlopeMax);
       this.vy += a * dt;
+      // Over the climb limit (coming out of a breach): ease back, never snap.
+      if (this.vy > vmax) this.vy = Math.max(vmax, this.vy - T.yAccelMax * 1.5 * dt);
+      else if (this.vy < -vmax) this.vy = Math.min(-vmax, this.vy + T.yAccelMax * 1.5 * dt);
       y += this.vy * dt;
     }
     this.headPos.set(nx, y, nz);
@@ -865,7 +915,9 @@ export class Singer extends Actor {
     const ter = G.terrain;
     const g = ter ? ter.heightAt(this.headPos.x, this.headPos.z) : 0;
     const rise = Math.max(4, g + apexAboveGround - this.headPos.y);
-    this.vy = Math.max(this.vy, Math.sqrt(2 * T.breachGravity * rise));
+    // The launch speed is reached over a fraction of a second (no kink in the path).
+    this.breachKick = Math.max(this.vy, Math.sqrt(2 * T.breachGravity * rise) * 1.04);
+    this.breachApexH = apexAboveGround;
     this.ballistic = true;
     this.apexWatch = ridden;
     this.mouthKick = 1;
@@ -904,20 +956,52 @@ export class Singer extends Actor {
     this.yawRate = 0;
     this.vy = 0;
     this.ballistic = false;
+    this.breachKick = 0;
     const g = ter ? ter.heightAt(x, z) : 0;
     const y = submerged ? g - T.headRadius * (T.cruiseDeep + 0.5) : g;
     this.headPos.set(x, y, z);
     this.speed = Math.max(this.speed, T.wildSpeed);
-    // Fill the trail straight back.
+    // Fill the trail straight back: a gently smoothed depth profile under the ground, resampled
+    // so consecutive trail points are exactly `trailStep` apart in 3D.
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const n = Math.ceil((T.length + 20) / T.trailStep);
+    const step = T.trailStep;
+    const n = Math.ceil((T.length + 40) / step);
+    const ys = new Float32Array(n + 1);
+    for (let i = 0; i <= n; i++) {
+      const bx = x - fx * i * step, bz = z - fz * i * step;
+      ys[i] = submerged ? Math.min(y, (ter ? ter.heightAt(bx, bz) : 0) - T.radius * 2.2) : y;
+    }
+    // Straight and level under everything (it is out of sight; the spring brings it up).
+    let lowest = y;
+    for (let i = 0; i <= n; i++) lowest = Math.min(lowest, ys[i]);
+    for (let i = 0; i <= n; i++) ys[i] = lowest;
+    if (submerged) this.headPos.y = lowest;
+    const y0 = lowest;
+    // Walk from the head backwards at exact 3D spacing, then push tail-first.
+    const px: number[] = [], py: number[] = [], pz: number[] = [];
+    let cx = x, cy = y0, cz = z, u = 0; // u = horizontal distance back along the profile
+    while (px.length < TRAIL_CAP - 8 && px.length * step < T.length + 30) {
+      // find the next point at 3D distance `step` along the profile
+      let lo = u, hi = u + step;
+      const at = (uu: number) => {
+        const f = uu / step, i = Math.min(n - 1, Math.floor(f)), t = Math.min(1, f - i);
+        return ys[i] + (ys[i + 1] - ys[i]) * t;
+      };
+      for (let it = 0; it < 18; it++) {
+        const mid = (lo + hi) / 2;
+        const d = Math.hypot(mid - u, at(mid) - cy);
+        if (d < step) lo = mid; else hi = mid;
+      }
+      u = hi;
+      cx = x - fx * u;
+      cz = z - fz * u;
+      cy = at(u);
+      px.push(cx); py.push(cy); pz.push(cz);
+    }
     this.trailCount = 0;
     this.trailHead = 0;
-    for (let i = n; i >= 1; i--) {
-      const bx = x - fx * i * T.trailStep, bz = z - fz * i * T.trailStep;
-      const by = submerged ? (ter ? ter.heightAt(bx, bz) : 0) - T.radius * 2.2 : y;
-      this.trailPush(bx, by, bz);
-    }
+    for (let i = px.length - 1; i >= 0; i--) this.trailPush(px[i], py[i], pz[i]);
+    // The head sits exactly one step ahead of the newest trail point.
     this.layoutSegments();
   }
 
@@ -1161,13 +1245,14 @@ export class Singer extends Actor {
     m.yaw = this.segYaw(T.riderSeg);
     m.vel.set(-Math.sin(this.heading) * this.speed, this.vy, -Math.cos(this.heading) * this.speed);
     // Air time on a breach, and the slam back down.
-    const air = _w.y - gy;
+    const base = this.segments[T.riderSeg].radius * (0.95 + (T.headRadius / T.radius) * T.surfaceLift);
+    const air = _w.y - gy - base;
     if (air > 6) {
       this.riderAir = true;
       this.riderAirMax = Math.max(this.riderAirMax, air);
-    } else if (this.riderAir && air < 2.5) {
+    } else if (this.riderAir && air < 1.5) {
       this.riderAir = false;
-      const k = clamp(this.riderAirMax / 14, 0.4, 1.3);
+      const k = clamp((this.riderAirMax + base) / 14, 0.4, 1.3);
       this.riderAirMax = 0;
       G.cam?.shake(T.shakeSlam * k, 0.6);
       haptic('heavy');
@@ -1219,6 +1304,7 @@ export class Singer extends Actor {
       m.setExternal(false);
     }
     G.cam?.setMode('third');
+    this.camFrame(false);
     if (wasRiding) G.events?.emit('mount:off', how === 'thrown' ? { kind: 'singer', id: this.id, thrown: true } : { kind: 'singer', id: this.id });
     G.events?.emit('singer:hook', { phase: 'lost' });
     if (this.mode === 'riding' && this.leash && G.story?.has?.('boss_active')) {
@@ -1228,6 +1314,20 @@ export class Singer extends Actor {
       this.modeT = 0;
       if (m) { this.callPt.x = m.pos.x; this.callPt.z = m.pos.z; }
     } else this.goLost();
+  }
+
+  private readonly camFollow = { dist: SINGER_TUNING.camDist, height: SINGER_TUNING.camHeight };
+
+  private camFrame(on: boolean) {
+    const c = G.cam as any;
+    if (!c) return;
+    if (on) {
+      if ('follow' in c) c.follow = this.camFollow;
+      if ('roll' in c) c.roll = this.bank * SINGER_TUNING.camRollK;
+    } else {
+      if ('follow' in c && c.follow === this.camFollow) c.follow = null;
+      if ('roll' in c) c.roll = 0;
+    }
   }
 
   private goLost() {
