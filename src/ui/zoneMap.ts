@@ -239,6 +239,14 @@ export class ZoneMap {
     return changed;
   }
 
+  /** Take fog and found POIs from an outside source of truth (worldlogic's Discovery: same 50 x 50 grid). */
+  syncFrom(seenCell: (cx: number, cz: number) => boolean, found?: Iterable<string>) {
+    for (let j = 0; j < FOG_N; j++) for (let i = 0; i < FOG_N; i++) this.fog[j * FOG_N + i] = seenCell(i, j) ? 255 : 0;
+    if (found) for (const id of found) this.discovered.add(id);
+    this.fogDirty = true;
+    this.version++;
+  }
+
   revealAll() {
     this.fog.fill(255);
     for (const p of POIS) this.discovered.add(p.id);

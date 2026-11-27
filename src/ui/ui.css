@@ -708,3 +708,111 @@
 .sd-ui[data-layout="landscape"] .choice { padding: 0.6rem 1.2rem; font-size: 1.4rem; }
 .sd-ui[data-layout="landscape"] .hub { grid-template-columns: repeat(6, 1fr); }
 .sd-ui[data-layout="landscape"] .win.small { width: min(72rem, 92vw); }
+
+/* ================================================================== additions (hud.ts) */
+/* the stick returns to its rest spot when let go (the input layer leaves --ox/--oy behind) */
+.z-move:not(.active) .stick { left: 9.6rem; top: calc(100% - 12.4rem - var(--sab)); }
+.sd-ui[data-layout="landscape"] .z-move:not(.active) .stick { left: calc(12.5rem + var(--sal)); top: calc(100% - 10.5rem); }
+.sd-ui[data-lefty="1"] .z-move:not(.active) .stick { left: auto; right: 9.6rem; }
+.sd-ui[data-lefty="1"][data-layout="landscape"] .z-move:not(.active) .stick { left: auto; right: calc(12.5rem + var(--sar)); }
+.z-move:not(.active) .stick .knob { transform: none; }
+
+/* action cluster: centre of each button from the right / bottom edge. An arc round the attack. */
+.sd-ui[data-layout="portrait"] .b-attack { --x: 7.8rem; --y: 11.4rem; --s: 8.8rem; }
+.sd-ui[data-layout="portrait"] .b-dodge { --x: 16.2rem; --y: 7.7rem; --s: 5.8rem; }
+.sd-ui[data-layout="portrait"] .b-skill1 { --x: 16.5rem; --y: 14.4rem; --s: 5.6rem; }
+.sd-ui[data-layout="portrait"] .b-skill2 { --x: 12.2rem; --y: 19.5rem; --s: 5.6rem; }
+.sd-ui[data-layout="portrait"] .b-jump { --x: 5.6rem; --y: 20.3rem; --s: 5.6rem; }
+.sd-ui[data-layout="portrait"] .b-alt { --x: 19.7rem; --y: 22.1rem; --s: 5.2rem; }
+.sd-ui[data-layout="portrait"] .b-skill3 { --x: 10rem; --y: 27.2rem; --s: 6rem; }
+.sd-ui[data-layout="portrait"] .b-swap { --x: 3.7rem; --y: 27.4rem; --s: 4.6rem; }
+.sd-ui[data-layout="portrait"] .b-heal { --x: 3.7rem; --y: 33rem; --s: 4.6rem; }
+.sd-ui[data-layout="portrait"] .b-lock { --x: 16.4rem; --y: 28.8rem; --s: 4.2rem; }
+.sd-ui[data-layout="portrait"] .b-mount { --x: 3.7rem; --y: 38.4rem; --s: 4.2rem; }
+.sd-ui[data-layout="portrait"] .b-fire2 { --x: 4.6rem; --y: 30rem; --s: 6rem; }
+.sd-ui[data-layout="landscape"] .b-attack { --x: 8.8rem; --y: 8.8rem; --s: 8.8rem; }
+.sd-ui[data-layout="landscape"] .b-dodge { --x: 19rem; --y: 8.1rem; --s: 5.6rem; }
+.sd-ui[data-layout="landscape"] .b-skill1 { --x: 17.5rem; --y: 14.1rem; --s: 5.4rem; }
+.sd-ui[data-layout="landscape"] .b-skill2 { --x: 12.9rem; --y: 18.2rem; --s: 5.4rem; }
+.sd-ui[data-layout="landscape"] .b-jump { --x: 6.8rem; --y: 18.9rem; --s: 5.4rem; }
+.sd-ui[data-layout="landscape"] .b-alt { --x: 25.3rem; --y: 12.9rem; --s: 5rem; }
+.sd-ui[data-layout="landscape"] .b-skill3 { --x: 19.7rem; --y: 21.9rem; --s: 5.8rem; }
+.sd-ui[data-layout="landscape"] .b-swap { --x: 10.6rem; --y: 25.6rem; --s: 4.4rem; }
+.sd-ui[data-layout="landscape"] .b-heal { --x: 4rem; --y: 25.6rem; --s: 4.4rem; }
+.sd-ui[data-layout="landscape"] .b-lock { --x: 26.2rem; --y: 5.6rem; --s: 4.2rem; }
+.sd-ui[data-layout="landscape"] .b-mount { --x: 4rem; --y: 31.2rem; --s: 4.2rem; }
+.sd-ui[data-layout="landscape"] .b-fire2 { --x: 25rem; --y: 19rem; --s: 6rem; }
+/* the second fire button sits under the other thumb (PUBG) */
+.sd-ui:not([data-layout="desktop"]) .b-fire2 { right: auto; left: calc(var(--x) + var(--sal)); transform: translate(-50%, 50%); }
+.sd-ui[data-lefty="1"]:not([data-layout="desktop"]) .b-fire2 { left: auto; right: calc(var(--x) + var(--sar)); transform: translate(50%, 50%); }
+.sd-ui[data-layout="desktop"] .b-fire2 { display: none; }
+.b-fire2 .face { opacity: 0.8; }
+.btn.act .face { border-color: var(--saffron-l); box-shadow: 0 0 1.2rem rgba(248, 205, 106, 0.5), inset 0 0 1rem rgba(248, 205, 106, 0.3); }
+.btn.act .ic { color: var(--saffron-l); }
+.sd-ui[data-layout="desktop"] .btn.act::before { background: linear-gradient(#fff0c0, var(--saffron)); }
+.sd-ui[data-stance="ranged"] .b-attack .face::before { background: repeating-conic-gradient(from -2.5deg, #ffb48c 0 5deg, transparent 0 30deg); }
+/* desktop hotbar: LMB RMB Q E R (orb) Shift Space Tab H T */
+.sd-ui[data-layout="desktop"] .btn { --s: 5rem; --y: 5.7rem; }
+.sd-ui[data-layout="desktop"] .b-attack { --x: -33.4rem; }
+.sd-ui[data-layout="desktop"] .b-alt { --x: -27.6rem; }
+.sd-ui[data-layout="desktop"] .b-skill1 { --x: -21.8rem; }
+.sd-ui[data-layout="desktop"] .b-skill2 { --x: -16rem; }
+.sd-ui[data-layout="desktop"] .b-skill3 { --x: -10.2rem; }
+.sd-ui[data-layout="desktop"] .b-dodge { --x: 10.2rem; }
+.sd-ui[data-layout="desktop"] .b-jump { --x: 16rem; }
+.sd-ui[data-layout="desktop"] .b-swap { --x: 21.8rem; }
+.sd-ui[data-layout="desktop"] .b-heal { --x: 27.6rem; }
+.sd-ui[data-layout="desktop"] .b-lock { --x: 33.4rem; }
+.sd-ui[data-layout="desktop"] .b-mount { --x: 39.2rem; }
+.sd-ui[data-layout="desktop"] .btn .cd { inset: 0; }
+.sd-ui[data-layout="desktop"] .btn .chg { display: none; }
+.sd-ui[data-layout="desktop"] .btn .tag { right: -0.5rem; bottom: auto; top: -0.5rem; }
+/* energy (the Signal) under the health bar; a dark plate behind the phone vitals for bright sand */
+.bar.en { height: 0.55rem; margin-top: 0.3rem; }
+.bar.en > .fill { background: linear-gradient(#d6f1ff, #4fa8e6 60%, #2a6fb0); }
+.bar.en.full > .fill { animation: sd-enfull 1.8s ease-in-out infinite; }
+@keyframes sd-enfull { 50% { filter: brightness(1.5); } }
+.w-vitals::before { content: ""; position: absolute; left: -0.9rem; right: -2.6rem; top: -0.6rem; bottom: -0.6rem; z-index: -1; background: linear-gradient(90deg, rgba(13, 17, 28, 0.5), rgba(13, 17, 28, 0.3) 60%, transparent); }
+.sd-ui[data-layout="landscape"] .w-vitals::before { left: -3rem; right: -3rem; background: linear-gradient(90deg, transparent, rgba(13, 17, 28, 0.45) 20%, rgba(13, 17, 28, 0.45) 80%, transparent); }
+.w-vitals .sub .gold { display: flex; align-items: center; gap: 0.3rem; margin-left: auto; font: 700 1.2rem var(--f-u); color: var(--saffron-l); text-shadow: var(--shadow-t); }
+.w-vitals .sub .gold .ic { font-size: 1.4rem; }
+/* one tracked quest while fighting on a phone, so the target frame has room */
+.sd-ui[data-layout="portrait"][data-combat="1"] .w-tracker .q:nth-child(n + 2) { display: none; }
+.sd-ui[data-layout="portrait"][data-combat="1"] .w-tracker li:nth-child(n + 3) { display: none; }
+.w-tracker .q { transition: opacity 0.3s; }
+.w-map .cone { position: absolute; inset: 0; pointer-events: none; }
+.w-prompt .pic .ic { stroke-width: 2; }
+/* screens: small helpers */
+.scr .note { font: 500 1.2rem var(--f-u); color: var(--ink3); margin-top: 0.6rem; }
+.scr .empty { padding: 3rem 1rem; text-align: center; font: 500 1.6rem var(--f-d); font-style: italic; color: var(--ink3); }
+.scr .cardbtns { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1.4rem; }
+.scr .price { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--ink); }
+.scr .price .ic { font-size: 1.6rem; color: #a8640a; }
+.scr .price.no { color: #b02a18; }
+.eq .slot { margin-bottom: 1.2rem; }
+.choice.dim2 { opacity: 0.7; }
+.dbox .choices:empty { display: none; }
+.dbox.typing .more, .dbox.pick .more, .dbox.pick .hint { display: none; }
+.scr.confirm { align-items: center; justify-content: center; z-index: 3; }
+.sd-ui[data-layout="portrait"] .set { grid-template-columns: 1fr; gap: 0.5rem 0; }
+.sd-ui[data-layout="portrait"] .set label { margin-top: 1rem; }
+.sd-ui[data-layout="portrait"] .set .slider { width: 100%; }
+.sd-ui[data-layout="portrait"] .set .toggle, .sd-ui[data-layout="portrait"] .set .seg { justify-self: start; }
+.sd-ui[data-layout="portrait"] .mapwrap .zoom { bottom: 1rem; right: 1rem; }
+.mapwrap .recenter { position: absolute; right: 1.4rem; top: 1.4rem; }
+/* portrait top: menu as a 2x2 block beside the minimap, xp under the vitals */
+.sd-ui[data-layout="portrait"] .w-menu { display: grid; grid-template-columns: repeat(2, 3.5rem); gap: 0.55rem; top: calc(1.5rem + var(--sat)); }
+.sd-ui[data-layout="portrait"] .w-vitals .bars { width: 14.4rem; }
+.sd-ui[data-layout="portrait"] .w-xp { top: calc(6.1rem + var(--sat)); left: calc(0.9rem + var(--sal)); width: 18.7rem; }
+.sd-ui[data-layout="portrait"] .w-tracker { top: calc(7.5rem + var(--sat)); }
+.sd-ui[data-layout="portrait"] .w-target { top: calc(17.2rem + var(--sat)); }
+.sd-ui[data-layout="portrait"][data-combat="1"] .w-tracker .qs { display: none; }
+.w-vitals .buff { width: 1.5rem; height: 1.5rem; font-size: 1.05rem; margin: 0 0.3rem; }
+.sd-ui[data-layout="portrait"] .w-banner { top: 27%; }
+.sd-ui[data-layout="portrait"] .w-banner .bh { font-size: 2.7rem; letter-spacing: 0.08em; margin-right: -0.08em; }
+.sd-ui[data-layout="portrait"] .w-toasts { top: 40%; }
+.sd-ui[data-layout="portrait"] .w-loot { bottom: calc(46% + 0.6rem); width: 18rem; }
+.sd-ui[data-layout="portrait"] .w-loot .loot:nth-child(n + 4) { display: none; }
+.sd-ui[data-layout="portrait"] .loot .li { width: 2.2rem; height: 2.2rem; font-size: 1.5rem; }
+.wp .ar { width: 1rem; height: 1.4rem; top: -2.9rem; transform-origin: 0.5rem 2.9rem; }
+.wp .ar::before { clip-path: polygon(50% 0, 100% 100%, 50% 70%, 0 100%); }
