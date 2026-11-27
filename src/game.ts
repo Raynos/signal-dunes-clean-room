@@ -19,6 +19,8 @@ import { PlayerWeapons } from './render/humans';
 import { SingerVisual } from './render/singerVisual';
 import { buildTown } from './world/dressing/town';
 import { buildSites } from './world/dressing/sites';
+import { buildSetPieces } from './world/dressing/setpieces';
+import { initUI } from './ui';
 import { initWorldLogic, updateWorldLogic } from './worldlogic';
 import { initEnemies } from './enemies';
 import { initMounts, updateMounts } from './mounts';
@@ -53,10 +55,13 @@ export async function startGame(stage: Stage) {
   const spawner = initEnemies();
   initWorldLogic();
   const sites = buildSites(G.scene);
+  buildSetPieces(G.scene);
   installAudioDirector();
 
   // A save from an earlier session continues where it left off (the title screen offers New Game).
-  if (!new URLSearchParams(location.search).has('fresh')) loadGame();
+  const q = new URLSearchParams(location.search);
+  if (!q.has('fresh')) loadGame();
+  const ui = initUI({ title: !q.has('fresh') && !q.has('notitle') });
 
   stage.update.push((dt, rawDt) => {
     G.input.update(rawDt);
@@ -83,6 +88,7 @@ export async function startGame(stage: Stage) {
     weapons.update(rawDt);
     singerVis.update(dt);
     sites.update(dt);
+    ui.update(rawDt);
     directorUpdate(rawDt);
   });
   stage.end.push(() => G.input.endFrame());
