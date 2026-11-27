@@ -130,6 +130,9 @@ export const SPAWN_POINTS: SpawnPointDef[] = [
   P('rdr_rw_3', 'rider', 1, 112, -18, 4, 10, 11),
   P('rai_kestrel', 'raider', 3, 194, 98, 7, 12, 13),
   P('mk_kestrel', 'marksman', 1, 232, 98, 3, 13, 13),
+  // on the Hold itself, up the whip climb: the Banner's nest is not left empty
+  P('rai_hold', 'raider', 3, 216, 58, 6, 12, 13),
+  P('mk_hold', 'marksman', 2, 200, 38, 5, 13, 13),
   P('rai_gate', 'raider', 2, 206, -4, 4, 12, 13),
   P('rai_n_mesa', 'raider', 2, 234, -99, 6, 12, 13),
 

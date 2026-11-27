@@ -547,7 +547,7 @@ const ch7: QuestDef = {
   extras: [
     { type: 'kill', target: 'deadeye_vane', count: 1, optional: true, text: 'Silence Deadeye Vane', bonus: { xp: optionalXp(12), gold: 80 } },
     {
-      type: 'kill', target: ['raider', 'marksman', 'rider'], count: 8, area: { poi: 'kestrel_hold', r: 50 }, optional: true,
+      type: 'kill', target: ['raider', 'marksman', 'rider'], count: 8, area: { poi: 'kestrel_hold', r: 62 }, optional: true,
       text: 'Break Kestrel Hold', bonus: { xp: optionalXp(12), gold: 80 },
     },
   ],

@@ -14,6 +14,7 @@ import { clearHazards, updateHazards } from './hazards';
 import { updateLocalShots } from './shots';
 import { ELITE_POINTS, SPAWN_POINTS, type SpawnPointDef } from './spawnTable';
 import { recountTokens } from './tokens';
+import { massifD } from '../world/height';
 import { ctx, enemies, inBounds, inTownKeepOut, massifAt, refreshCtx, rnd, rndRange, validSpawn } from './util';
 
 export const SPAWNER_TUNING = {
@@ -239,13 +240,22 @@ export class Spawner {
           p.rareDone = true;
         } else rare = rnd() < SPAWNER_TUNING.rareChance;
       }
-      // Elites placed on a mesa top (Deadeye Vane on Kestrel Hold) stand on the rock, not the sand.
+      // A point set on a mesa top (Kestrel Hold and its rim-watcher) stands on the rock, not the
+      // sand: an elite exactly where it was put, a pack scattered over the plateau round it.
       let y: number | undefined;
-      const mi = d.elite ? massifAt(d.x, d.z, 1.0) : -1;
+      const mi = massifAt(d.x, d.z, d.elite ? 1.0 : 0.8);
       if (mi >= 0) {
         spot.x = d.x;
         spot.z = d.z;
-        y = G.physics ? groundYBelow(d.x, d.z, MASSIFS[mi].top + 30) : undefined;
+        if (!d.elite) {
+          for (let k = 0; k < 8; k++) {
+            const a = rnd() * Math.PI * 2, r = d.r * Math.sqrt(rnd());
+            const x = d.x + Math.cos(a) * r, z = d.z + Math.sin(a) * r;
+            if (massifD(MASSIFS[mi], x, z) < 0.8) { spot.x = x; spot.z = z; break; }
+          }
+        }
+        // the pack takes the plateau's own height (a ray would land some of them on tent roofs)
+        y = d.elite && G.physics ? groundYBelow(spot.x, spot.z, MASSIFS[mi].top + 30) : undefined;
       }
       const e = this.make({
         id: d.enemy, level: lvl, rare, x: spot.x, z: spot.z, y, packId: d.id, pointId: d.id,
