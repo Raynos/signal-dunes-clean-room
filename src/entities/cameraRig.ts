@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import type { CameraRigApi, CameraMode } from '../core/contracts';
-import { raycastWorld } from '../core/physics';
+import { groundYBelow, raycastWorld } from '../core/physics';
 import { clamp, clamp01, lerp, damp, angleDelta, smoothstep, noise2 } from '../core/math';
 
 export const CAM_TUNING = {
@@ -86,6 +86,33 @@ export class CameraRig implements CameraRigApi {
       }
       this.shake(a, e.duration);
     });
+    G.events.on('boss:cine', (e) => this.playShot(e));
+  }
+
+  /** Seconds left on a scripted shot (boss:cine). */
+  private shotT = 0;
+
+  /**
+   * A scripted shot: look from a point at a point for a while, then hand the camera back. The
+   * asker picks the spot from a plan view, so lift it clear of any rock it landed in and of
+   * anything standing between it and the subject.
+   */
+  playShot(e: { dur: number; x: number; y: number; z: number; tx: number; ty: number; tz: number; fov?: number }) {
+    const c = this.cine;
+    let y = Math.max(e.y, groundYBelow(e.x, e.z, e.y + 400) + 4);
+    const dx = e.tx - e.x, dz = e.tz - e.z;
+    for (let i = 0; i < 5; i++) {
+      const dy = e.ty - y;
+      const l = Math.hypot(dx, dy, dz) || 1;
+      // the far third is the subject itself (it is rock too)
+      if (!raycastWorld(e.x, y, e.z, dx / l, dy / l, dz / l, l * 0.66).hit) break;
+      y += 22;
+    }
+    c.pos.set(e.x, y, e.z);
+    c.look.set(e.tx, e.ty, e.tz);
+    c.fov = e.fov ?? 50;
+    c.active = true;
+    this.shotT = Math.max(0.5, e.dur);
   }
 
   setMode(mode: CameraMode) {
@@ -128,6 +155,10 @@ export class CameraRig implements CameraRigApi {
     // Aim assist needs to know what the player themselves asked for this frame.
     (G.combat as any)?.noteLook?.(look.yaw, look.pitch, dt);
     const cine = this.cine;
+    if (this.shotT > 0) {
+      this.shotT -= dt;
+      if (this.shotT <= 0) cine.active = false;
+    }
     cine.blend = damp(cine.blend, cine.active ? 1 : 0, 3.5, dt);
     if (!cine.active) {
       this.yaw += look.yaw;

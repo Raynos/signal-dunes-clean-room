@@ -32,8 +32,8 @@ import {
 import { BOSSES } from '../world/cast';
 import { MASSIFS, SLEEPER, TOWN } from '../world/zone';
 import { UZUR_TOR } from '../rpg/enemyStats';
-import { GROUPS_STATIC } from '../core/physics';
-import { BossSkeleton, CROWN, LIMBS, type LimbId } from './skeleton';
+import { GROUPS_STATIC, QUERY_WORLD } from '../core/physics';
+import { BONE_NAMES, BossSkeleton, CONTACT, CROWN, LIMBS, type LimbId } from './skeleton';
 import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, copyPose, lerpPose, newPose, smooth } from './uzurPose';
 import { HazardField } from './hazards';
 import { P, emitCue, fx, hurtPlayerPercent, rnd, rndRange, shakeAt, snapPlayer, telegraph, yawTo } from './util';
@@ -246,6 +246,18 @@ interface Seg {
   col: any;
 }
 
+/** The rock of one bone: a kinematic body carrying a hull for every chunk the rig draws on it. */
+interface Plate {
+  bone: BoneName;
+  body: any;
+  cols: any[];
+  /** Bone transform at the last sync and the one before (what carries a rider). */
+  cur: THREE.Matrix4;
+  prev: THREE.Matrix4;
+  /** Rock points in bone space (kept for the hands and feet: their footprint when planted). */
+  pts: Float32Array[];
+}
+
 function segDefs(): { bone: BoneName; a: [number, number, number]; b: [number, number, number]; r: number }[] {
   const out: { bone: BoneName; a: [number, number, number]; b: [number, number, number]; r: number }[] = [];
   for (const side of ['L', 'R'] as const) {
@@ -378,7 +390,14 @@ export class UzurTor {
   private savedRespawn: { x: number; z: number } | null = null;
   private readonly segs: Seg[] = [];
   private collidersOn = false;
-  private readonly gps: { def: (typeof GRAPPLE_DEFS)[number]; gp: { pos: THREE.Vector3; enabled: boolean } }[] = [];
+  private readonly plates: Plate[] = [];
+  private readonly plateOf = new Map<number, Plate>();
+  /** How far the rock of each planted hand or foot reaches from its contact point at ground level (0: not measured). */
+  private readonly plantR = [0, 0, 0, 0];
+  /** The crown in chest space; kneeling, it is perched on whatever rock is uppermost there (perchCrown). */
+  private readonly crownP: [number, number, number] = [CROWN.p[0], CROWN.p[1], CROWN.p[2]];
+  private perchT = 0;
+  private readonly gps: { def: (typeof GRAPPLE_DEFS)[number]; p: [number, number, number]; gp: { pos: THREE.Vector3; enabled: boolean } }[] = [];
   private unsub: (() => void)[] = [];
   /** Telemetry for tests. */
   readonly log = {
@@ -420,9 +439,10 @@ export class UzurTor {
       for (const def of GRAPPLE_DEFS) {
         const gp = gpm.add(0, -999, 0, 'boss', `uzur_${def.id}`);
         gp.enabled = false;
-        this.gps.push({ def, gp });
+        this.gps.push({ def, p: [def.p[0], def.p[1], def.p[2]], gp });
       }
     }
+    this.snapToRock();
     const ev = G.events;
     if (!ev) return;
     this.unsub.push(ev.on('story:cue', (c) => {
@@ -574,9 +594,16 @@ export class UzurTor {
       case 'heart':
         this.updateHeart(dt);
         break;
-      case 'collapse':
+      case 'collapse': {
+        // the shot of it falling keeps the falling body in frame
+        const look = (G.cam as any)?.cine?.look as THREE.Vector3 | undefined;
+        if (look) {
+          this.skel.point('chest', 0, 0, 0, _v);
+          look.lerp(_v, 1 - Math.exp(-2.5 * dt));
+        }
         if (this.stateT >= UZUR.collapseTime) this.enterState('dead');
         break;
+      }
       case 'dead':
         break;
     }
@@ -586,6 +613,7 @@ export class UzurTor {
     this.place();
     this.syncCores();
     this.syncColliders(dt);
+    this.perchCrown(dt);
     this.syncGrapple();
     this.syncRig();
     this.crownInteract();
@@ -1243,7 +1271,7 @@ export class UzurTor {
     this.beamOff();
     this.hazards.clear();
     this.mixer.play(POSE_COLLAPSE, UZUR.collapseTime, 'collapse');
-    this.cineAt('sleeper_falls', UZUR.collapseTime + 1, -1.3, 260, 40, 40);
+    this.cineAt('sleeper_falls', UZUR.collapseTime + 1, -1.3, 200, 30, 40);
     shakeAt(1, this.root.x, this.root.z, 800, UZUR.collapseTime);
     for (const c of this.cores) { c.exposed = false; c.targetable = false; c.zone.active = false; }
   }
@@ -1564,7 +1592,7 @@ export class UzurTor {
       const h = tr ? tr.heightAt(this.contacts[i].x, this.contacts[i].z) : this.root.y;
       this.planted[i] = this.contacts[i].y - h < 3;
     }
-    sk.point(CROWN.bone, CROWN.p[0], CROWN.p[1], CROWN.p[2], this.crown);
+    sk.point(CROWN.bone, this.crownP[0], this.crownP[1], this.crownP[2], this.crown);
     this.body.pos.set(this.root.x, this.root.y, this.root.z);
     this.maybeReengage();
   }
@@ -1579,7 +1607,7 @@ export class UzurTor {
       const c = this.cores[i];
       const def = SLEEPER_CORES[i];
       sk.point(def.bone, def.pos[0], def.pos[1], def.pos[2], c.center);
-      const r = c.radius;
+      const r = def.radius;
       const isLeg = c.def.limb !== null;
       c.exposed = fight && !c.broken && (isLeg ? this.phase === 1 : open);
       c.targetable = c.exposed;
@@ -1590,7 +1618,19 @@ export class UzurTor {
       const g = tr ? tr.heightAt(c.center.x, c.center.z) : this.root.y;
       const limbIdx = isLeg ? LIMBS.indexOf(c.def.limb!) : -1;
       const column = isLeg ? this.planted[limbIdx] : slumped;
-      if (column && c.center.y - r > g) {
+      c.radius = r;
+      if (isLeg && !column) this.plantR[limbIdx] = 0;
+      if (column && isLeg) {
+        // A planted limb: the whole hand or foot under the core takes the blow (the crystal is
+        // still the weak point), so a blade can reach it from wherever the rock lets you stand.
+        const ct = this.contacts[limbIdx];
+        const cg = tr ? tr.heightAt(ct.x, ct.z) : this.root.y;
+        // (based well under the sand: the ground round a foot is rarely level with it)
+        c.pos.set(ct.x, cg - 8, ct.z);
+        if (!this.plantR[limbIdx]) this.plantR[limbIdx] = this.footprint(limbIdx, ct, cg);
+        c.radius = this.plantR[limbIdx];
+        c.height = Math.max(r * 2, c.center.y - cg + r) + 8;
+      } else if (column && c.center.y - r > g) {
         c.pos.set(c.center.x, g, c.center.z);
         c.height = c.center.y - g + r;
       } else {
@@ -1601,10 +1641,75 @@ export class UzurTor {
     }
   }
 
+  /** Radius of a planted hand or foot's rock round its contact point, within a man's reach of the ground. */
+  private footprint(limb: number, ct: THREE.Vector3, ground: number): number {
+    const bone = CONTACT[LIMBS[limb]].bone;
+    const pl = this.plates.find((p) => p.bone === bone);
+    if (!pl) return 6;
+    const e = this.skel.bones[bone].matrixWorld.elements;
+    let far = 0;
+    for (const pts of pl.pts) {
+      for (let k = 0; k < pts.length; k += 3) {
+        const x = pts[k], y = pts[k + 1], z = pts[k + 2];
+        if (e[1] * x + e[5] * y + e[9] * z + e[13] > ground + 3.5) continue;
+        far = Math.max(far, Math.hypot(e[0] * x + e[4] * y + e[8] * z + e[12] - ct.x, e[2] * x + e[6] * y + e[10] * z + e[14] - ct.z));
+      }
+    }
+    return clamp(far + 0.4, 5, 24);
+  }
+
+  /** Top of the boss's own rock under (x, z), looking down from `fromY` (null: none there). */
+  private rockTop(x: number, z: number, fromY: number): number | null {
+    _rayDown.origin.x = x; _rayDown.origin.y = fromY; _rayDown.origin.z = z;
+    const h = G.physics.castRay(_rayDown as any, 140, true, undefined, QUERY_WORLD, undefined, undefined, this.isRock);
+    return h ? fromY - h.timeOfImpact : null;
+  }
+
+  /**
+   * Phase 3. Bowed to the ground, its back is a tilted plateau and the bone-space crown is deep
+   * inside it. Put the crown where a rider can stand (on top, at the foot of the spire) and the
+   * two whip lips at the plateau's edges either side. Measured while it is still; kept in chest
+   * space so they ride its heaves.
+   */
+  private perchCrown(dt: number): void {
+    if (!G.physics || !this.plates.length || this.state !== 'fight' || this.phase !== 3) return;
+    this.perchT -= dt;
+    if (this.perchT > 0 || this.move !== 'kneel' || this.moveT < 1) return;
+    this.perchT = 0.35;
+    const chest = this.skel.bones[CROWN.bone].matrixWorld;
+    _v.set(CROWN.p[0], CROWN.p[1], CROWN.p[2]).applyMatrix4(chest);
+    const cx = _v.x, cz = _v.z;
+    const top = this.rockTop(cx, cz, _v.y + 70);
+    if (top === null) return;
+    _m.copy(chest).invert();
+    const put = (p: number[], x: number, y: number, z: number) => {
+      _v2.set(x, y, z).applyMatrix4(_m);
+      p[0] = _v2.x; p[1] = _v2.y; p[2] = _v2.z;
+    };
+    put(this.crownP, cx, top + 1, cz);
+    // its shoulders run along the chest's own x: walk out each way until the rock falls away
+    const e = chest.elements;
+    const al = Math.hypot(e[0], e[2]) || 1;
+    const ax = e[0] / al, az = e[2] / al;
+    for (const g of this.gps) {
+      const sgn = g.def.id === 'crown_l' ? -1 : g.def.id === 'crown_r' ? 1 : 0;
+      if (g.def.id === 'crown') put(g.p, cx, top + 0.8, cz);
+      if (!sgn) continue;
+      let lx = cx, lz = cz, ly = top;
+      for (let d = 1.5; d <= 36; d += 1.5) {
+        const x = cx + ax * sgn * d, z = cz + az * sgn * d;
+        const t = this.rockTop(x, z, top + 40);
+        if (t === null || t < ly - 4) break;
+        lx = x; lz = z; ly = t;
+      }
+      put(g.p, lx + ax * sgn * 0.9, ly + 0.5, lz + az * sgn * 0.9);
+    }
+  }
+
   private syncGrapple(): void {
     const bit = this.state === 'fight' ? 1 << (this.phase - 1) : 0;
     for (const g of this.gps) {
-      this.skel.point(g.def.bone, g.def.p[0], g.def.p[1], g.def.p[2], g.gp.pos);
+      this.skel.point(g.def.bone, g.p[0], g.p[1], g.p[2], g.gp.pos);
       let on = (g.def.phases & bit) !== 0;
       if (on && g.def.id.startsWith('core_')) on = !this.cores[LIMBS.indexOf(g.def.id.slice(5) as LimbId)].broken;
       g.gp.enabled = on;
@@ -1650,6 +1755,80 @@ export class UzurTor {
       }
       this.segs.push(seg);
     }
+    // The rock itself: one body per bone, a hull per chunk. The capsules above stay as the
+    // fallback (no rig, no physics) and are switched off wherever these exist.
+    const rig = G.sleeperRig;
+    if (R && W && rig?.rockPoints) {
+      for (const bone of BONE_NAMES) {
+        try {
+          const chunks: Float32Array[] = rig.rockPoints(bone, 2);
+          if (!chunks.length) continue;
+          const plate: Plate = {
+            bone, body: W.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()), cols: [],
+            cur: new THREE.Matrix4(), prev: new THREE.Matrix4(),
+            pts: LIMBS.some((l) => CONTACT[l].bone === bone) ? chunks : [],
+          };
+          for (const pts of chunks) {
+            const desc = R.ColliderDesc.convexHull(pts);
+            if (!desc) continue;
+            const col = W.createCollider(desc.setCollisionGroups(GROUPS_STATIC), plate.body);
+            plate.cols.push(col);
+            this.plateOf.set(col.handle, plate);
+          }
+          this.plates.push(plate);
+        } catch (err) {
+          console.warn('[uzur] rock collider failed', bone, err);
+        }
+      }
+    }
+  }
+
+  /**
+   * Grapple points, the crown and the cores were laid out on the bones; the rock is thicker than
+   * that. Move each out to the stone you can see. Runs once, while the hulls still sit in bone space.
+   */
+  private snapToRock(): void {
+    const R = G.RAPIER;
+    if (!R || !this.plates.length) return;
+    const far = 120;
+    /** Distance from `a` along unit `d` to where the ray leaves the bone's rock (null: never touches it). */
+    const surface = (bone: BoneName, a: number[], d: number[]): number | null => {
+      const pl = this.plates.find((p) => p.bone === bone);
+      if (!pl) return null;
+      const ray = new R.Ray(
+        { x: a[0] + d[0] * far, y: a[1] + d[1] * far, z: a[2] + d[2] * far }, { x: -d[0], y: -d[1], z: -d[2] });
+      let best: number | null = null;
+      for (const c of pl.cols) {
+        const t = c.castRay(ray, far * 2, true);
+        if (t >= 0 && (best === null || far - t > best)) best = far - t;
+      }
+      return best;
+    };
+    const out = (bone: BoneName, p: number[], a: number[], d: number[], lift: number): boolean => {
+      const l = Math.hypot(d[0], d[1], d[2]);
+      if (l < 1e-4) return false;
+      const u = [d[0] / l, d[1] / l, d[2] / l];
+      const t = surface(bone, a, u);
+      if (t === null) return false;
+      p[0] = a[0] + u[0] * (t + lift); p[1] = a[1] + u[1] * (t + lift); p[2] = a[2] + u[2] * (t + lift);
+      return true;
+    };
+    // Grapple points: straight out from the bone's long axis, or from the joint for the ones past its end.
+    for (const g of this.gps) {
+      const p = g.def.p;
+      if (!out(g.def.bone, g.p, [0, p[1], 0], [p[0], 0, p[2]], 0.7)) out(g.def.bone, g.p, [0, 0, 0], p, 0.7);
+    }
+    // Cores: set in the face of the rock, standing proud of it (the rig's crystals move with them).
+    const rig = G.sleeperRig;
+    for (let i = 0; i < SLEEPER_CORES.length; i++) {
+      const def = SLEEPER_CORES[i];
+      const p = def.pos as number[];
+      const done = def.bone === 'chest'
+        ? out(def.bone, p, [p[0], p[1], 0], [0, 0, Math.sign(p[2]) || -1], def.radius * 0.1)
+        : out(def.bone, p, [0, p[1], 0], [p[0], 0, p[2]], def.radius * 0.1);
+      if (done) rig?.cores?.[i]?.mesh?.position.set(p[0], p[1], p[2]);
+    }
+    for (const pl of this.plates) for (const c of pl.cols) c.setEnabled(false);
   }
 
   private syncColliders(dt: number): void {
@@ -1660,7 +1839,7 @@ export class UzurTor {
       sk.point(s.bone, s.a[0], s.a[1], s.a[2], s.A);
       sk.point(s.bone, s.b[0], s.b[1], s.b[2], s.B);
       if (!s.body) continue;
-      if (on !== this.collidersOn) s.col?.setEnabled(on);
+      if (on !== this.collidersOn) s.col?.setEnabled(on && !this.plates.length);
       _v.copy(s.B).sub(s.A);
       const l = _v.length();
       if (l > 1e-4) _q.setFromUnitVectors(_up, _v.multiplyScalar(1 / l));
@@ -1670,9 +1849,73 @@ export class UzurTor {
         s.body.setNextKinematicRotation(_q);
       }
     }
+    for (const pl of this.plates) {
+      if (on !== this.collidersOn) for (const c of pl.cols) c.setEnabled(on);
+      pl.prev.copy(pl.cur);
+      pl.cur.copy(sk.bones[pl.bone].matrixWorld);
+      if (!on) continue;
+      pl.cur.decompose(_v, _q, _v2);
+      _tr.x = _v.x; _tr.y = _v.y; _tr.z = _v.z;
+      if (this.collidersOn) {
+        pl.body.setNextKinematicTranslation(_tr);
+        pl.body.setNextKinematicRotation(_q);
+      } else {
+        // just switched on: appear in place rather than sweep in from where the hulls were built
+        pl.body.setTranslation(_tr, true);
+        pl.body.setRotation(_q, true);
+      }
+    }
+    const was = this.collidersOn;
     this.collidersOn = on;
-    if (on) this.carryPlayer(dt);
+    if (!on) return;
+    if (!this.plates.length) this.carryPlayer(dt);
+    else if (was) this.rideRock();
   }
+
+  /** On the rock: go where the stone underfoot goes, and get out of any that swept into you. */
+  private rideRock(): void {
+    const m = G.motor, W = G.physics;
+    if (!m || !W || !P.has || !P.alive) return;
+    let moved = false;
+    if (m.grounded) {
+      _rayDown.origin.x = P.x; _rayDown.origin.y = P.y + 0.6; _rayDown.origin.z = P.z;
+      const h = W.castRay(_rayDown as any, 1.5, true, undefined, QUERY_WORLD);
+      const pl = h ? this.plateOf.get(h.collider.handle) : undefined;
+      if (pl) {
+        _v.copy(m.pos).applyMatrix4(_m.copy(pl.prev).invert()).applyMatrix4(pl.cur);
+        const step = _v.distanceTo(m.pos);
+        if (step > 0 && step < 8) {
+          m.pos.copy(_v);
+          moved = true;
+          this.log.maxCarry = Math.max(this.log.maxCarry, step);
+        }
+      }
+    }
+    for (let i = 0; i < 6; i++) {
+      _tr.x = m.pos.x; _tr.y = m.pos.y + 0.9; _tr.z = m.pos.z;
+      const pr = W.projectPoint(_tr, false, undefined, QUERY_WORLD, undefined, undefined, this.isRock);
+      if (!pr || !pr.isInside) break;
+      _v.set(pr.point.x - _tr.x, pr.point.y - _tr.y, pr.point.z - _tr.z);
+      const l = _v.length();
+      if (_v.y < -0.25 * l || l < 1e-3) {
+        // Never down into the ground: from under a limb, out sideways and away from the body.
+        _v.set(m.pos.x - this.root.x, 0, m.pos.z - this.root.z);
+        if (_v.lengthSq() < 1e-4) _v.set(0, 0, 1);
+        m.pos.addScaledVector(_v.normalize(), 2);
+      } else {
+        m.pos.addScaledVector(_v, (l + 0.5) / l);
+      }
+      moved = true;
+    }
+    // Only after we moved the player (never touches someone in the Undercroft).
+    const tr = G.terrain;
+    if (tr && moved) {
+      const gy = tr.heightAt(m.pos.x, m.pos.z);
+      if (m.pos.y < gy) m.pos.y = gy + 0.05;
+    }
+  }
+
+  private readonly isRock = (c: any): boolean => this.plateOf.has(c.handle);
 
   /** Carry a player standing on a moving limb; push them out of a limb that swept into them. */
   private carryPlayer(_dt: number): void {
@@ -1723,6 +1966,7 @@ export class UzurTor {
   }
 }
 
+const _rayDown = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: -1, z: 0 } };
 const _tgt = { x: 0, z: 0 };
 const _edge = { x: 0, z: 0 };
 

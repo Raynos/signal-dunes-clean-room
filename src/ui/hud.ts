@@ -450,7 +450,7 @@ export class Hud {
     const ui = this.ui;
     const r = G.rpg, c = G.combat, inp = G.input;
     this.stepBanner(dt);
-    const cine = G.cam?.mode === 'cinematic';
+    const cine = G.cam?.mode === 'cinematic' || !!(G.cam as any)?.cine?.active;
     if (cine !== this.cine) {
       this.cine = cine;
       this.root.dataset.cine = cine ? '1' : '0';

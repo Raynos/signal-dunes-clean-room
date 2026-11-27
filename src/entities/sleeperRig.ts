@@ -509,6 +509,7 @@ export class SleeperRig {
     }
     geo.setAttribute('aTexOff', new THREE.BufferAttribute(off, 3));
     const m = new THREE.Mesh(geo, mat);
+    m.userData.rock = true;
     m.position.set(x, y, z);
     m.rotation.set(rot[0], rot[1], rot[2]);
     m.castShadow = false;
@@ -620,6 +621,7 @@ export class SleeperRig {
       const off = new Float32Array(pos.count * 3).fill(31.7);
       geo.setAttribute('aTexOff', new THREE.BufferAttribute(off, 3));
       const m = new THREE.Mesh(geo, stone);
+      m.userData.rock = true;
       m.position.set(x, 0, z);
       m.rotation.set(tilt, ry, 0, 'YXZ');
       m.frustumCulled = false;
@@ -630,6 +632,36 @@ export class SleeperRig {
     shaft(19 * S, 2.4 * S, 0.7 * S, -5 * S, 1 * S, 0.22, 1.3);
     shaft(15 * S, 2.1 * S, 0.5 * S, 5.5 * S, 0.5 * S, 0.3, -1.4);
     shaft(10 * S, 1.8 * S, 0.5 * S, 1 * S, 4 * S, 0.35, 3.1);
+  }
+
+  /**
+   * Every rock chunk that rides on a bone, as points in that bone's own space. The fight builds its
+   * collision from these, so what stops a foot or a camera is the stone on screen.
+   */
+  rockPoints(bone: BoneName, step = 1): Float32Array[] {
+    const bones = new Set<THREE.Object3D>(Object.values(this.bones));
+    const out: Float32Array[] = [];
+    const v = new THREE.Vector3();
+    const walk = (o: THREE.Object3D, parent: THREE.Matrix4) => {
+      for (const ch of o.children) {
+        if (bones.has(ch)) continue;
+        ch.updateMatrix();
+        const local = parent.clone().multiply(ch.matrix);
+        const mesh = ch as THREE.Mesh;
+        if (mesh.isMesh && ch.userData.rock) {
+          const pos = mesh.geometry.getAttribute('position');
+          const arr = new Float32Array(Math.ceil(pos.count / step) * 3);
+          for (let i = 0, k = 0; i < pos.count; i += step, k += 3) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(local);
+            arr[k] = v.x; arr[k + 1] = v.y; arr[k + 2] = v.z;
+          }
+          out.push(arr);
+        }
+        walk(ch, local);
+      }
+    };
+    walk(this.bones[bone], new THREE.Matrix4());
+    return out;
   }
 
   private buildCores() {
