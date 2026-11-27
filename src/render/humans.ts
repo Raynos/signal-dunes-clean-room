@@ -334,7 +334,7 @@ export function makeHumanKind(kind: string, seed: number): CreatureVisual | null
 // ---------------------------------------------------------------------------------------------
 
 interface Sockets { handR: THREE.Object3D; handL: THREE.Object3D; back: THREE.Object3D; hip: THREE.Object3D }
-const FWD = new THREE.Vector3(0, 0, -1);
+const FWD = new THREE.Vector3(0, 0, -1), BACK = new THREE.Vector3(0, 0, 1), _d2 = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const SLING: Record<string, [number, number, number, number, number, number]> = {
   // position on the back socket, direction the tip points
@@ -345,7 +345,7 @@ const SLING: Record<string, [number, number, number, number, number, number]> = 
 const VIEW: Record<string, { p: [number, number, number]; r: [number, number, number]; ads: [number, number, number] }> = {
   rifle: { p: [0.115, -0.125, -0.3], r: [0.02, 0.05, 0], ads: [0, -0.094, -0.26] },
   repeater: { p: [0.12, -0.15, -0.36], r: [0.02, 0.06, 0], ads: [0, -0.115, -0.3] },
-  bow: { p: [0.05, -0.1, -0.52], r: [1.45, 0, -0.25], ads: [-0.03, -0.06, -0.5] },
+  bow: { p: [0.1, -0.12, -0.52], r: [1.45, 0, -0.38], ads: [0.0, -0.07, -0.5] },
 };
 
 export class PlayerWeapons {
@@ -370,10 +370,12 @@ export class PlayerWeapons {
     this.coil.rotation.set(0, 0, 0.2);
     this.offhand.visible = false;
     rig.handL.add(this.offhand);
-    const armGeo = new THREE.CylinderGeometry(0.034, 0.05, 0.5, 8);
-    armGeo.translate(0, -0.25, 0);
-    armGeo.rotateX(-Math.PI / 2); // runs from the origin back along +z
-    const armMat = atmo(new THREE.MeshStandardMaterial({ color: 0x9a8562, roughness: 0.9 }), { rim: 0.2 });
+    // forearm running back along +z from the wrist, with a bracer and a closed hand at the origin
+    const ap = new Parts();
+    ap.rod(0.03, 0.043, 0.07, 0.62, 0x9a8562, 9).rod(0.036, 0.04, 0.09, 0.2, 0x3f2a1e, 9).rod(0.038, 0.038, 0.2, 0.215, 0xc9a25a, 9).rod(0.037, 0.037, 0.075, 0.09, 0xc9a25a, 9)
+      .box(0.075, 0.085, 0.1, 0x7a5236, 0, 0.005, 0.02).box(0.03, 0.05, 0.06, 0x7a5236, 0.04, 0.03, -0.01);
+    const armGeo = ap.build();
+    const armMat = atmo(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { rim: 0.2 });
     this.armR = new THREE.Mesh(armGeo, armMat);
     this.armL = new THREE.Mesh(armGeo, armMat);
     this.view.add(this.viewHold, this.armR, this.armL);
@@ -405,8 +407,8 @@ export class PlayerWeapons {
   update(dt: number) {
     const c = G.combat as any, eq = G.rpg?.equipped as Record<string, string | null> | undefined;
     if (!c || !eq) return;
-    const melee: string | null = eq.melee ? (ITEMS[eq.melee] as any)?.cls ?? null : null;
-    const ranged: string | null = eq.ranged ? (ITEMS[eq.ranged] as any)?.cls ?? null : null;
+    const melee: string | null = eq.melee ? ITEMS[eq.melee]?.weapon?.cls ?? null : null;
+    const ranged: string | null = eq.ranged ? ITEMS[eq.ranged]?.weapon?.cls ?? null : null;
     const act = c.action as { anim: string; t: number } | null;
     const stance: string = c.stance;
     const fp = G.cam?.fpBlend ?? 0;
@@ -422,6 +424,7 @@ export class PlayerWeapons {
 
     this.view.visible = firstPerson;
     if (!firstPerson) return;
+    const bow = inHand === 'bow';
     const V = VIEW[inHand!], cam = G.camera as THREE.PerspectiveCamera, camRig = G.cam;
     const portrait = cam.aspect < 1;
     this.adsK += ((c.ads ? 1 : 0) - this.adsK) * Math.min(1, dt * 14);
@@ -453,13 +456,10 @@ export class PlayerWeapons {
     h.updateMatrix();
     const grip = _v.set(0, -0.02, 0.02).applyMatrix4(h.matrix);
     this.armR.position.copy(grip);
-    this.armR.lookAt(grip.x * 0.2 - 0.02, grip.y + 0.26, grip.z - 0.6);
-    this.armR.rotateY(Math.PI);
-    this.armR.rotation.set(-0.5, -0.3, 0);
-    const fore = _v.set(0, inHand === 'bow' ? -0.02 : -0.03, inHand === 'bow' ? 0.0 : -0.42).applyMatrix4(h.matrix);
-    this.armL.visible = inHand !== 'bow' || true;
+    this.armR.quaternion.setFromUnitVectors(BACK, _d2.set(0.24 - grip.x, -0.5 - grip.y, 0.22 - grip.z).normalize());
+    const fore = _v.set(0, bow ? -0.158 : -0.03, bow ? 0.0 : -0.42).applyMatrix4(h.matrix);
     this.armL.position.copy(fore);
-    this.armL.rotation.set(-0.55, 0.75, 0);
+    this.armL.quaternion.setFromUnitVectors(BACK, _d2.set(-0.26 - fore.x, -0.5 - fore.y, 0.2 - fore.z).normalize());
     this.view.updateMatrixWorld(true);
   }
 }
