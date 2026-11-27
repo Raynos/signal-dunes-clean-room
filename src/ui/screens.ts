@@ -152,7 +152,6 @@ export class Screens {
     this.cur = p;
     this.render();
     this.sync();
-    G.audio?.play?.('ui_open');
   }
 
   /** Close what is open (Esc, the X, the backdrop). The title needs a choice, so it stays. */
@@ -181,7 +180,6 @@ export class Screens {
     }
     if (p === 'inventory') G.rpg?.markSeen?.();
     this.hide();
-    G.audio?.play?.('ui_close');
   }
 
   private hide() {
@@ -389,7 +387,7 @@ export class Screens {
       if (d.slot) btns += eqSlot ? `<div class="bt ghost" data-act="unequip" data-arg="${eqSlot}">Unequip</div>` : `<div class="bt gold${low ? ' dis' : ''}" data-act="equip" data-arg="${d.id}">${icon('check')}Equip</div>`;
       if (d.use) btns += `<div class="bt${low ? ' dis' : ''}" data-act="use" data-arg="${d.id}">${d.use.type === 'mount' ? 'Use' : d.kind === 'consumable' ? 'Eat' : 'Use'}</div>`;
     }
-    return `<div class="card" style="--rcd:${RARITY_INK[d.rarity]}"><div class="rar">${RARITY_NAME[d.rarity as Rarity]} ${KIND_NAME[d.kind] ?? ''}${d.slot ? ` &middot; Level ${d.level}` : ''}</div><div class="hero"><div class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${icon(d.icon)}</div><div><div class="h1">${esc(d.name)}</div>${big}</div></div>${kv ? `<div class="kv">${kv}</div>` : ''}${cur ? `<div class="note">Compared with ${esc(cur.name)}</div>` : eqSlot ? '<div class="note">Equipped</div>' : ''}${d.special ? `<div class="spec">${esc(d.special)}</div>` : ''}<div>${esc(d.desc)}</div>${d.flavor ? `<div class="flav">${esc(d.flavor)}</div>` : ''}${low ? `<div class="note" style="color:#b02a18">Requires level ${d.reqLevel}</div>` : ''}<div class="cardbtns">${btns}${extra}</div></div>`;
+    return `<div class="card" style="--rcd:${RARITY_INK[d.rarity]}"><div class="rar">${RARITY_NAME[d.rarity as Rarity]} ${KIND_NAME[d.kind] ?? ''}${d.slot ? ` &middot; Level ${d.level}` : ''}</div><div class="hero"><div class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${icon(d.icon)}</div><div><div class="h1">${esc(d.name)}</div>${big}</div></div>${kv ? `<div class="kv">${kv}</div>` : ''}${cur ? `<div class="note">Compared with ${esc(cur.name)}</div>` : eqSlot ? '<div class="note">Equipped</div>' : ''}${low ? `<div class="note" style="color:#b02a18">Requires level ${d.reqLevel}</div>` : ''}<div class="cardbtns">${btns}${extra}</div>${d.special ? `<div class="spec">${esc(d.special)}</div>` : ''}<div>${esc(d.desc)}</div>${d.flavor ? `<div class="flav">${esc(d.flavor)}</div>` : ''}</div>`;
   }
 
   // ---- journal --------------------------------------------------------------------------------
@@ -400,7 +398,7 @@ export class Screens {
     if (!j) return '<div class="col main"><div class="empty">No journal yet.</div></div>';
     const all: any[] = [...j.active, ...j.completed];
     if (!this.selQuest || !all.some((e) => e.id === this.selQuest)) this.selQuest = j.active[0]?.id ?? j.completed[0]?.id ?? null;
-    const row = (e: any) => `<div class="li ${e.kind}${e.id === this.selQuest ? ' sel' : ''}${e.status === 'active' ? '' : ' dis'}" data-act="quest" data-arg="${e.id}"><div class="pin">${icon(e.status === 'active' ? QUEST_PIN[e.kind] ?? 'p_side' : 'check')}</div><div><div class="lt">${esc(e.title)}</div><div class="ls">${e.kind === 'main' ? (e.chapter ? `Chapter ${e.chapter}` : 'Main quest') : e.kind === 'side' ? 'Side quest' : e.kind === 'bounty' ? 'Bounty' : 'Happening'}${e.level ? ` &middot; Level ${e.level}` : ''}${e.region ? ` &middot; ${esc(e.region)}` : ''}</div></div>${e.tracked && e.status === 'active' ? '<div class="lr"><span class="badge gold">Tracked</span></div>' : ''}</div>`;
+    const row = (e: any) => `<div class="li ${e.kind}${e.id === this.selQuest ? ' sel' : ''}${e.status === 'active' ? '' : ' dis'}" data-act="quest" data-arg="${e.id}"><div class="pin">${icon(e.status === 'active' ? QUEST_PIN[e.kind] ?? 'p_side' : 'check')}</div><div><div class="lt">${esc(e.title)}</div><div class="ls">${e.kind === 'main' ? (e.chapter ? `Chapter ${e.chapter}` : 'Main quest') : e.kind === 'side' ? 'Side quest' : e.kind === 'bounty' ? 'Bounty' : 'Happening'}${e.level ? ` &middot; Level ${e.level}` : ''}${e.region ? ` &middot; ${esc(String(e.region).replace(/^./, (ch) => ch.toUpperCase()))}` : ''}</div></div>${e.tracked && e.status === 'active' ? '<div class="lr"><span class="badge gold">Tracked</span></div>' : ''}</div>`;
     let list = `<div class="h2">Active</div>${j.active.length ? j.active.map(row).join('') : '<div class="empty">The road is quiet.</div>'}`;
     if (j.completed.length) list += `<div class="h2" style="margin-top:2rem">Finished</div>${j.completed.map(row).join('')}`;
     const cc = G.collectibles?.counts?.();
@@ -636,7 +634,7 @@ export class Screens {
     haptic('light');
     switch (name) {
       case 'close': this.close(); return;
-      case 'tab': this.open(arg as Panel); return;
+      case 'tab': G.audio?.play?.('ui_tab'); this.open(arg as Panel); return;
       case 'item': this.sel = this.sel === arg && this.ui.layout === 'portrait' ? null : arg; break;
       case 'equip': if (r.equip(arg)) this.sel = arg; break;
       case 'unequip': r.unequip(arg); break;
@@ -697,8 +695,8 @@ export class Screens {
   private fromTitle = false;
 
   private shopResult(res: { ok: boolean; reason?: string }) {
-    if (res.ok) G.audio?.play?.('ui_coin');
-    else this.ui.toast(SHOP_FAIL[res.reason ?? ''] ?? 'The trade falls through.', 'warn');
+    if (!res.ok) G.audio?.play?.('ui_error');
+    if (!res.ok) this.ui.toast(SHOP_FAIL[res.reason ?? ''] ?? 'The trade falls through.', 'warn');
   }
 
   private startNew() {
@@ -773,8 +771,9 @@ export class Screens {
 
   private clampMap() {
     const m = this.map, half = ZONE_SIZE / 2;
-    m.x = Math.max(-half, Math.min(half, m.x));
-    m.z = Math.max(-half, Math.min(half, m.z));
+    const lx = Math.max(0, half - (m.w / 2 / m.k) * 0.7), lz = Math.max(0, half - (m.h / 2 / m.k) * 0.7);
+    m.x = Math.max(-lx, Math.min(lx, m.x));
+    m.z = Math.max(-lz, Math.min(lz, m.z));
     m.dirty = true;
   }
 
@@ -864,7 +863,7 @@ export class Screens {
       c.fillStyle = 'rgba(227,154,38,0.22)';
       c.fill();
       drawIcon(c, w.kind === 'main' ? 'p_quest' : 'p_side', x, y, 24 * dpr, col);
-      if (w.label) label(w.label, x, y + 14 * dpr, 12, '#6b3a05');
+      if (w.label && (!G.motor || Math.hypot(x - X(G.motor.pos.x), y - Y(G.motor.pos.z)) > 46 * dpr)) label(w.label, x, y + 14 * dpr, 12, '#6b3a05');
     }
     const p = G.motor;
     if (p) {

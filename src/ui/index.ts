@@ -42,6 +42,8 @@ export class UI {
   readonly touchLayer: HTMLElement;
   readonly hudLayer: HTMLElement;
   readonly screenLayer: HTMLElement;
+  /** Above the screens: toasts stay readable while a menu is open. */
+  readonly topLayer: HTMLElement;
   layout: Layout = 'portrait';
   /** px per rem / 10. */
   scale = 1;
@@ -65,7 +67,8 @@ export class UI {
     this.touchLayer = el('sd-layer sd-touch');
     this.hudLayer = el('sd-layer sd-hud');
     this.screenLayer = el('sd-layer sd-screens');
-    root.append(this.fxLayer, this.worldLayer, this.touchLayer, this.hudLayer, this.screenLayer);
+    this.topLayer = el('sd-layer sd-top');
+    root.append(this.fxLayer, this.worldLayer, this.touchLayer, this.hudLayer, this.screenLayer, this.topLayer);
     host.appendChild(root);
 
     this.hud = new Hud(this);

@@ -255,7 +255,8 @@ export class Hud {
     this.cBk = new Cell(b.querySelector('.bk')!);
     this.cBh = new Cell(b.querySelector('.bh')!);
     this.cBs = new Cell(b.querySelector('.bs')!);
-    h.append(this.loot, this.log, this.toasts, b);
+    h.append(this.loot, this.log, b);
+    this.ui.topLayer.appendChild(this.toasts);
     const gone = (e: AnimationEvent) => {
       const t = e.target as HTMLElement;
       if (t.parentElement === e.currentTarget) t.remove();
