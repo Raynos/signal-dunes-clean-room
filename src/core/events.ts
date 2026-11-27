@@ -79,6 +79,8 @@ export interface GameEvents {
   'quest:tracker': {};
   /** Generic story flag set (quests, world scripts and cutscenes key off these). */
   'story:flag': { flag: string; value: number | boolean | string };
+  /** A scripted moment the world/cinematics layer should play (e.g. 'sleeper_wakes', 'spire_ignite:spire_erg'). */
+  'story:cue': { id: string; arg?: string };
 
   // --- world -------------------------------------------------------------------------------
   'world:interact': { id: string; kind: string };
