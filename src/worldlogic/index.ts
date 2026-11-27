@@ -1,0 +1,151 @@
+// World logic: the non-visual layer between the player and the story. Interactables (G.interact),
+// the cast as NPC actors (G.npcs), discovery and the map fog (G.discovery), weather and time of day
+// (G.weather), training targets (G.targets), scripted world objects and happenings (G.worldState),
+// and debug jumps (G.cheat / debugJump).
+//
+// Boot (game.ts), after initQuests, combat, visuals, mounts and enemies, before loadGame():
+//   initWorldLogic();
+// Per frame (stage update), after quests.update(dt) and updateMounts (mounts consume interact first):
+//   updateWorldLogic(dt);
+
+import { G } from '../core/g';
+import { registerSave } from '../rpg/save';
+import { Interactables } from './interact';
+import { QuestGate } from './questGate';
+import { Npcs } from './npcs';
+import { Discovery } from './discovery';
+import { Weather } from './weather';
+import { Targets } from './targets';
+import { WorldScript } from './world';
+import { TARGETS } from './sites';
+import { debugJump, makeCheats, type Cheats } from './cheat';
+
+export { debugJump } from './cheat';
+export type { InteractDef, Interactable } from './interact';
+export type { NpcView, NpcMarker } from './npcs';
+
+/** Hold this long (no interactable in reach, on loose sand, carrying it) to plant the Singer Caller. */
+const CALLER_HOLD = 0.7;
+const CALLER_PROMPT = 'Hold to plant the Caller';
+
+export interface WorldLogic {
+  interact: Interactables;
+  gate: QuestGate;
+  npcs: Npcs;
+  discovery: Discovery;
+  weather: Weather;
+  targets: Targets;
+  world: WorldScript;
+  cheat: Cheats;
+}
+
+let wl: WorldLogic | null = null;
+let panel: string | null = null;
+let shopOpen = false;
+let callerFired = false;
+
+export function initWorldLogic(): WorldLogic {
+  if (wl) return wl;
+  const interact = new Interactables();
+  const gate = new QuestGate();
+  const discovery = new Discovery();
+  const weather = new Weather();
+  const world = new WorldScript(interact, gate, weather, discovery);
+  const npcs = new Npcs(interact);
+  const targets = new Targets(TARGETS);
+  const cheat = makeCheats(discovery);
+  wl = { interact, gate, npcs, discovery, weather, targets, world, cheat };
+
+  G.interact = interact;
+  G.npcs = npcs;
+  G.discovery = discovery;
+  G.weather = weather;
+  G.targets = targets;
+  G.worldState = world;
+  G.cheat = cheat;
+  G.debugJump = debugJump;
+
+  const ev = G.events;
+  if (ev) {
+    ev.on('ui:open', (p) => { panel = p.panel; });
+    ev.on('shop:open', () => { shopOpen = true; });
+    ev.on('shop:close', () => { shopOpen = false; });
+    ev.on('player:respawn', () => { callerFired = false; });
+  }
+
+  registerSave('worldlogic', {
+    save: () => ({ discovery: discovery.serialize(), weather: weather.serialize() }),
+    load: (d: any) => {
+      discovery.deserialize(d?.discovery);
+      weather.deserialize(d?.weather);
+      gate.invalidate();
+      // The story is loaded by now (sections load in registration order; quests register first).
+      queueMicrotask(() => {
+        npcs.resync();
+        weather.apply(0);
+      });
+    },
+    reset: () => {
+      discovery.reset();
+      weather.reset();
+      gate.invalidate();
+      npcs.resync();
+    },
+  });
+  return wl;
+}
+
+/** Can the player use things right now? */
+function canAct(): boolean {
+  if (G.dialog?.isOpen || shopOpen || (panel !== null && panel !== undefined)) return false;
+  const m = G.motor;
+  if (!m || m.state === 'dead' || m.state === 'external' || m.state === 'grapple') return false;
+  if (G.player?.deadTimer > 0 || G.player?.alive === false) return false;
+  if (G.combat?.action) return false;
+  // Mount systems run their own prompts: stay out of their way.
+  if (G.camels?.riding || G.camels?.target || G.singer?.hasPlayer || G.singer?.riding) return false;
+  if (G.quests?.inSetPiece?.()) return false;
+  return true;
+}
+
+export function updateWorldLogic(dt: number): void {
+  const w = wl;
+  if (!w) return;
+  const act = canAct();
+  w.interact.active = act;
+  const best = w.interact.pick();
+  const inp = G.input;
+
+  // The Singer Caller: hold interact on loose sand when nothing else is in reach.
+  let extra: string | null = null;
+  if (act && !best && G.singer?.callerUsableHere?.()) {
+    extra = CALLER_PROMPT;
+    if (inp?.held('interact')) {
+      if (!callerFired && inp.holdTime('interact') >= CALLER_HOLD) {
+        callerFired = true;
+        inp.consume('interact');
+        G.singer.useCaller();
+      }
+    }
+  }
+  if (inp && !inp.held('interact')) callerFired = false;
+  w.interact.syncPrompt(extra);
+
+  if (act && best && inp?.pressed('interact')) {
+    inp.consume('interact');
+    w.interact.use(best);
+  }
+
+  w.npcs.update(dt);
+  w.targets.update(dt);
+  w.discovery.update(dt);
+  w.weather.update(dt);
+  w.world.update(dt);
+}
+
+/** Alias for stage code that prefers the short name. */
+export const update = updateWorldLogic;
+
+export function worldLogic(): WorldLogic | null {
+  return wl;
+}
