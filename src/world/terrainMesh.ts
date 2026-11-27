@@ -1,0 +1,588 @@
+// Terrain rendering: a geometry clipmap centred on the camera that displaces itself from the
+// baked height texture, plus the sand shader (the look of the whole game lives here).
+
+import * as THREE from 'three';
+import { U, ATMO_PARS } from '../render/atmosphere';
+import { GRID_N, rawHeight, type TerrainData } from './height';
+import { ZONE_HALF } from './zone';
+
+const FAR_N = 384;
+const FAR_HALF = 1536; // far height texture covers +-1536 m at 8 m per texel
+
+// ---------------------------------------------------------------------------------------------
+// Data textures
+// ---------------------------------------------------------------------------------------------
+
+export interface TerrainTextures {
+  height: THREE.DataTexture;
+  far: THREE.DataTexture;
+  normal: THREE.DataTexture;
+  splatA: THREE.DataTexture;
+  splatB: THREE.DataTexture;
+}
+
+export function buildTerrainTextures(t: TerrainData): TerrainTextures {
+  const N = GRID_N;
+  const height = new THREE.DataTexture(t.heights, N, N, THREE.RedFormat, THREE.FloatType);
+  height.minFilter = height.magFilter = THREE.NearestFilter;
+  height.needsUpdate = true;
+
+  // Far field (beyond the zone) for the horizon.
+  const farData = new Float32Array(FAR_N * FAR_N);
+  const cell = (FAR_HALF * 2) / (FAR_N - 1);
+  for (let iz = 0; iz < FAR_N; iz++) {
+    const z = -FAR_HALF + iz * cell;
+    for (let ix = 0; ix < FAR_N; ix++) {
+      const x = -FAR_HALF + ix * cell;
+      farData[iz * FAR_N + ix] = rawHeight(x, z);
+    }
+  }
+  const far = new THREE.DataTexture(farData, FAR_N, FAR_N, THREE.RedFormat, THREE.FloatType);
+  far.minFilter = far.magFilter = THREE.NearestFilter;
+  far.needsUpdate = true;
+
+  // Normal (RG), convexity/crest (B), broad ambient occlusion (A).
+  const nd = new Uint8Array(N * N * 4);
+  const h = t.heights;
+  const at = (ix: number, iz: number) => {
+    ix = ix < 0 ? 0 : ix > N - 1 ? N - 1 : ix;
+    iz = iz < 0 ? 0 : iz > N - 1 ? N - 1 : iz;
+    return h[iz * N + ix];
+  };
+  const cellM = (ZONE_HALF * 2) / (N - 1);
+  for (let iz = 0; iz < N; iz++) {
+    for (let ix = 0; ix < N; ix++) {
+      const dx = (at(ix + 1, iz) - at(ix - 1, iz)) / (2 * cellM);
+      const dz = (at(ix, iz + 1) - at(ix, iz - 1)) / (2 * cellM);
+      const l = 1 / Math.hypot(dx, 1, dz);
+      const c = at(ix, iz);
+      // Convexity at ~3 m: positive on crests.
+      const r1 = 6;
+      const lap1 = c - (at(ix + r1, iz) + at(ix - r1, iz) + at(ix, iz + r1) + at(ix, iz - r1)) / 4;
+      // Occlusion at ~14 m: how sunk below the surroundings.
+      const r2 = 28;
+      const lap2 = (at(ix + r2, iz) + at(ix - r2, iz) + at(ix, iz + r2) + at(ix, iz - r2)
+        + at(ix + 20, iz + 20) + at(ix - 20, iz + 20) + at(ix + 20, iz - 20) + at(ix - 20, iz - 20)) / 8 - c;
+      const i = (iz * N + ix) * 4;
+      nd[i] = Math.max(0, Math.min(255, (-dx * l * 0.5 + 0.5) * 255));
+      nd[i + 1] = Math.max(0, Math.min(255, (-dz * l * 0.5 + 0.5) * 255));
+      nd[i + 2] = Math.max(0, Math.min(255, (lap1 * 0.9 + 0.5) * 255));
+      nd[i + 3] = Math.max(0, Math.min(255, (1 - Math.max(0, lap2) * 0.11) * 255));
+    }
+  }
+  const mk = (data: Uint8Array) => {
+    const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    return tex;
+  };
+  return { height, far, normal: mk(nd), splatA: mk(t.splatA), splatB: mk(t.splatB) };
+}
+
+// ---------------------------------------------------------------------------------------------
+// GPU bake of the large-scale terrain shadow ("shadow clearance") map.
+// For each texel, march toward the sun and record how high above the ground the shadow volume
+// reaches (negative = lit with that much margin) and the distance to the occluder.
+// ---------------------------------------------------------------------------------------------
+
+const SHADOW_FRAG = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uHeightTex;
+uniform vec3 uSunDir;
+float H(vec2 xz) {
+  vec2 f = (xz + 250.0) / 500.0 * ${(GRID_N - 1).toFixed(1)};
+  f = clamp(f, vec2(0.0), vec2(${(GRID_N - 1.001).toFixed(3)}));
+  ivec2 i = ivec2(f);
+  vec2 t = f - vec2(i);
+  float a = texelFetch(uHeightTex, i, 0).r;
+  float b = texelFetch(uHeightTex, i + ivec2(1, 0), 0).r;
+  float c = texelFetch(uHeightTex, i + ivec2(0, 1), 0).r;
+  float d = texelFetch(uHeightTex, i + ivec2(1, 1), 0).r;
+  return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
+}
+void main() {
+  vec2 xz = (vUv - 0.5) * 500.0;
+  float h0 = H(xz);
+  vec2 dir = normalize(uSunDir.xz);
+  float tanEl = uSunDir.y / max(length(uSunDir.xz), 1e-3);
+  float best = -60.0;
+  float bestT = 0.0;
+  // Start a little way out and bias down: grazing slopes must not shadow themselves in bands.
+  float t = 5.0;
+  for (int i = 0; i < 220; i++) {
+    vec2 p = xz + dir * t;
+    if (abs(p.x) > 250.0 || abs(p.y) > 250.0) break;
+    float v = H(p) - t * tanEl - h0 - 0.45;
+    if (v > best) { best = v; bestT = t; }
+    t += 0.6 + t * 0.013;
+  }
+  gl_FragColor = vec4(best, bestT, 0.0, 1.0);
+}`;
+
+export class TerrainShadowBaker {
+  readonly target: THREE.WebGLRenderTarget;
+  private mat: THREE.ShaderMaterial;
+  private scene = new THREE.Scene();
+  private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private lastDir = new THREE.Vector3(0, -1, 0);
+
+  constructor(heightTex: THREE.Texture, size = 1024) {
+    this.target = new THREE.WebGLRenderTarget(size, size, {
+      type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false,
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+    });
+    this.mat = new THREE.ShaderMaterial({
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: SHADOW_FRAG,
+      uniforms: { uHeightTex: { value: heightTex }, uSunDir: { value: new THREE.Vector3() } },
+      depthTest: false, depthWrite: false,
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+    const m = new THREE.Mesh(geo, this.mat);
+    m.frustumCulled = false;
+    this.scene.add(m);
+    U.uTShadow.value = this.target.texture;
+  }
+
+  /** Re-bake if the sun has moved noticeably. Cheap enough to call every frame. */
+  update(renderer: THREE.WebGLRenderer, force = false) {
+    const sun = U.uSunDir.value;
+    if (!force && sun.dot(this.lastDir) > 0.99996) return;
+    this.lastDir.copy(sun);
+    this.mat.uniforms.uSunDir.value.copy(sun);
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.target);
+    renderer.render(this.scene, this.cam);
+    renderer.setRenderTarget(prev);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Sand shader
+// ---------------------------------------------------------------------------------------------
+
+const HEIGHT_FN = /* glsl */ `
+uniform sampler2D uHeightTex;
+uniform sampler2D uFarTex;
+float fetchBilinear(sampler2D tex, vec2 f, float maxI) {
+  f = clamp(f, vec2(0.0), vec2(maxI - 0.001));
+  ivec2 i = ivec2(f);
+  vec2 t = f - vec2(i);
+  float a = texelFetch(tex, i, 0).r;
+  float b = texelFetch(tex, i + ivec2(1, 0), 0).r;
+  float c = texelFetch(tex, i + ivec2(0, 1), 0).r;
+  float d = texelFetch(tex, i + ivec2(1, 1), 0).r;
+  return mix(mix(a, b, t.x), mix(c, d, t.x), t.y);
+}
+float farHeight(vec2 xz) {
+  return fetchBilinear(uFarTex, (xz + ${FAR_HALF.toFixed(1)}) / ${(FAR_HALF * 2).toFixed(1)} * ${(FAR_N - 1).toFixed(1)}, ${(FAR_N - 1).toFixed(1)});
+}
+float zoneHeight(vec2 xz) {
+  return fetchBilinear(uHeightTex, (xz + 250.0) / 500.0 * ${(GRID_N - 1).toFixed(1)}, ${(GRID_N - 1).toFixed(1)});
+}
+// Exact baked heights inside the zone; blends to the coarse far field just outside it.
+float terrainHeight(vec2 xz) {
+  float o = max(abs(xz.x), abs(xz.y)) - 250.0;
+  if (o <= 0.0) return zoneHeight(xz);
+  float hz = zoneHeight(clamp(xz, vec2(-250.0), vec2(250.0)));
+  return mix(hz, farHeight(xz), smoothstep(0.0, 40.0, o));
+}`;
+
+const VERT = /* glsl */ `
+#include <common>
+#include <shadowmap_pars_vertex>
+${HEIGHT_FN}
+uniform vec3 uCenter;     // snapped level centre (x, z) + cell size in .y
+uniform float uCell;
+uniform sampler2D uTracks;
+uniform vec4 uTrackRect;  // centre x, centre z, size, enabled
+varying vec3 vWorld;
+varying vec3 vFarN;
+varying float vOutside;
+
+void main() {
+  vec2 g = position.xz;                 // grid coords in cells, [-64, 64]
+  vec2 xz = uCenter.xz + g * uCell;
+  // Geomorph the outer band onto the next-coarser grid so levels meet without cracks.
+  float d = max(abs(g.x), abs(g.y));
+  float k = clamp((d - 50.0) / 9.5, 0.0, 1.0);
+  vec2 coarse = floor(xz / (2.0 * uCell) + 0.5) * 2.0 * uCell;
+  xz = mix(xz, coarse, k);
+
+  float h = terrainHeight(xz);
+  float o = max(abs(xz.x), abs(xz.y)) - 250.0;
+  vOutside = smoothstep(-1.0, 6.0, o);
+  vFarN = vec3(0.0, 1.0, 0.0);
+  if (o > -8.0) {
+    float e = max(uCell * 2.0, 8.0);
+    float hx = terrainHeight(xz + vec2(e, 0.0)) - terrainHeight(xz - vec2(e, 0.0));
+    float hz = terrainHeight(xz + vec2(0.0, e)) - terrainHeight(xz - vec2(0.0, e));
+    vFarN = normalize(vec3(-hx, 2.0 * e, -hz));
+  }
+
+  // Footprints / tracks press the sand down near the player.
+  if (uTrackRect.w > 0.5) {
+    vec2 tuv = (xz - uTrackRect.xy) / uTrackRect.z + 0.5;
+    if (tuv.x > 0.0 && tuv.x < 1.0 && tuv.y > 0.0 && tuv.y < 1.0) {
+      vec2 ed = min(tuv, 1.0 - tuv);
+      float fade = smoothstep(0.0, 0.08, min(ed.x, ed.y));
+      h -= texture2D(uTracks, tuv).r * 0.22 * fade;
+    }
+  }
+
+  vec3 wp = vec3(xz.x, h, xz.y);
+  vWorld = wp;
+  vec4 worldPosition = vec4(wp, 1.0);
+  vec4 mvPosition = viewMatrix * worldPosition;
+  gl_Position = projectionMatrix * mvPosition;
+  vec3 transformedNormal = vec3(0.0, 1.0, 0.0);
+  #include <shadowmap_vertex>
+}`;
+
+const FRAG = /* glsl */ `
+precision highp float;
+#include <common>
+#include <packing>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
+${ATMO_PARS}
+uniform sampler2D uNormalTex;
+uniform sampler2D uSplatA;
+uniform sampler2D uSplatB;
+uniform sampler2D uNoiseTex;
+uniform sampler2D uTracks;
+uniform vec4 uTrackRect;
+uniform vec3 uColSand;
+uniform vec3 uColSandLight;
+uniform vec3 uColAsh;
+uniform vec3 uColSalt;
+uniform vec3 uColRed;
+uniform vec3 uColSoil;
+uniform vec3 uColScree;
+uniform vec3 uColRoad;
+uniform vec3 uColRock;
+uniform float uSleeperAwake;
+varying vec3 vWorld;
+varying vec3 vFarN;
+varying float vOutside;
+
+void main() {
+  vec3 wp = vWorld;
+  vec2 uvZ = wp.xz / 500.0 + 0.5;
+  float inside = 1.0 - vOutside;
+  vec3 V = cameraPosition - wp;
+  float dist = length(V);
+  V /= dist;
+
+  // ---- macro normal, crest, occlusion, biome weights ----
+  vec4 nt = texture2D(uNormalTex, uvZ);
+  vec3 N;
+  N.xz = nt.rg * 2.0 - 1.0;
+  N.y = sqrt(max(1.0 - dot(N.xz, N.xz), 0.0));
+  N = normalize(mix(N, vFarN, vOutside));
+  float crest = (nt.b * 2.0 - 1.0) * inside;
+  float ao = mix(1.0, nt.a, inside);
+  vec4 sA = texture2D(uSplatA, uvZ) * inside;
+  vec4 sB = texture2D(uSplatB, uvZ) * inside;
+  float ash = sA.r, salt = sA.g, red = sA.b, soil = sA.a;
+  float rock = sB.g, scree = sB.b;
+  float roadD = (1.0 - sB.r) * 10.0;
+
+  // ---- wind frame ----
+  vec2 w = normalize(uWind.xz);
+  vec2 wq = vec2(dot(wp.xz, w), dot(wp.xz, vec2(-w.y, w.x)));
+  float slope = 1.0 - N.y;
+  float leeFace = smoothstep(0.1, 0.155, slope) * smoothstep(0.1, 0.7, dot(normalize(N.xz + 1e-5), w));
+
+  vec4 n1 = texture2D(uNoiseTex, wp.xz * 0.011);
+  vec4 n2 = texture2D(uNoiseTex, wp.xz * 0.053 + 0.31);
+  vec4 n3 = texture2D(uNoiseTex, wp.xz * 0.37 + 0.67);
+
+  float roadEdge = 3.2 + (n2.r - 0.5) * 2.2 + (n3.g - 0.5) * 0.8;
+  float road = (1.0 - smoothstep(roadEdge - 0.7, roadEdge + 0.5, roadD)) * inside;
+  float sandy = (1.0 - salt) * (1.0 - rock) * (1.0 - road * 0.85) * (1.0 - soil * 0.55);
+
+  // ---- ripples (two scales), aligned across the wind ----
+  float warp = (n2.g - 0.5) * 7.0 + (n3.r - 0.5) * 1.6;
+  float rippleMask = sandy * (1.0 - leeFace) * (1.0 - scree * 0.7) * smoothstep(0.25, 0.55, n1.b + n2.a * 0.3);
+  // fine ripples, ~0.3 m
+  float p1 = wq.x * 21.0 + warp * 2.2 + (n3.b - 0.5) * 3.0;
+  float aa1 = 1.0 - smoothstep(0.7, 2.2, fwidth(p1));
+  float r1 = cos(p1 + 0.55 * cos(p1)) * aa1;
+  // broad ripples, ~1.7 m
+  float p2 = wq.x * 3.7 + warp;
+  float aa2 = 1.0 - smoothstep(0.7, 2.2, fwidth(p2));
+  float r2 = cos(p2 + 0.5 * cos(p2)) * aa2;
+  float rip = (r1 * 0.16 + r2 * 0.2) * rippleMask;
+  vec3 wind3 = vec3(w.x, 0.0, w.y);
+  vec3 Nd = normalize(N + wind3 * rip);
+  // grain-scale roughness near the camera
+  float nearK = 1.0 - smoothstep(4.0, 26.0, dist);
+  vec4 g1 = texture2D(uNoiseTex, wp.xz * 1.9);
+  Nd = normalize(Nd + vec3(g1.r - 0.5, 0.0, g1.g - 0.5) * 0.22 * nearK * sandy);
+
+  // ---- tracks ----
+  float track = 0.0;
+  if (uTrackRect.w > 0.5) {
+    vec2 tuv = (wp.xz - uTrackRect.xy) / uTrackRect.z + 0.5;
+    if (tuv.x > 0.0 && tuv.x < 1.0 && tuv.y > 0.0 && tuv.y < 1.0) {
+      vec2 ed = min(tuv, 1.0 - tuv);
+      float fade = smoothstep(0.0, 0.08, min(ed.x, ed.y));
+      float e = 1.0 / 512.0;
+      float tc = texture2D(uTracks, tuv).r;
+      float tx = texture2D(uTracks, tuv + vec2(e, 0.0)).r - texture2D(uTracks, tuv - vec2(e, 0.0)).r;
+      float tz = texture2D(uTracks, tuv + vec2(0.0, e)).r - texture2D(uTracks, tuv - vec2(0.0, e)).r;
+      track = tc * fade;
+      Nd = normalize(Nd + vec3(tx, 0.0, tz) * 2.6 * fade);
+    }
+  }
+
+  // ---- albedo ----
+  float tone = n1.r * 0.6 + n2.b * 0.4;
+  vec3 sand = mix(uColSand, uColSandLight, clamp(tone * 0.9 + crest * 1.6 + 0.1, 0.0, 1.0));
+  // slip faces: smooth, slightly paler, with faint avalanche tongues running down the face
+  float tongues = texture2D(uNoiseTex, vec2(wq.x * 0.035, wq.y * 0.62)).g;
+  sand = mix(sand, sand * (0.93 + tongues * 0.2), leeFace);
+  vec3 alb = sand;
+  vec3 ashC = uColAsh * (0.82 + tone * 0.4);
+  alb = mix(alb, ashC, ash);
+  vec3 redC = mix(uColRed, uColRock, smoothstep(0.35, 0.75, n2.r + slope * 1.5)) * (0.85 + tone * 0.3);
+  alb = mix(alb, redC, red);
+  vec3 screeC = uColScree * (0.7 + n3.a * 0.5 + n2.g * 0.2);
+  alb = mix(alb, screeC, scree * (0.75 + 0.25 * n3.r));
+  alb = mix(alb, uColSoil * (0.8 + tone * 0.4), soil * (0.6 + 0.4 * n2.b));
+
+  // rock massif tops: banded stone with sand collecting on the flats
+  if (rock > 0.01) {
+    float band = sin(wp.y * 1.9 + n2.r * 4.0) * 0.5 + 0.5;
+    vec3 rc = mix(uColRock * 0.72, uColRock * 1.15, band) * (0.8 + n3.g * 0.4);
+    float dust = smoothstep(0.5, 0.8, N.y + (n3.b - 0.5) * 0.3) * 0.75;
+    rc = mix(rc, sand, dust);
+    alb = mix(alb, rc, rock);
+  }
+
+  // salt pan: polygonal crust cracks
+  float gloss = 0.0;
+  if (salt > 0.01) {
+    vec2 sp = wp.xz * 0.19 + (n2.rg - 0.5) * 0.5;
+    vec2 ip = floor(sp);
+    vec2 fp = fract(sp);
+    float f1 = 8.0, f2 = 8.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 o = vec2(float(i), float(j));
+      vec2 h2 = fract(sin(vec2(dot(ip + o, vec2(127.1, 311.7)), dot(ip + o, vec2(269.5, 183.3)))) * 43758.5453);
+      float dd = length(o + h2 - fp);
+      if (dd < f1) { f2 = f1; f1 = dd; } else if (dd < f2) { f2 = dd; }
+    }
+    float crack = 1.0 - smoothstep(0.0, 0.07, f2 - f1);
+    float ridge = smoothstep(0.07, 0.2, f2 - f1) * (1.0 - smoothstep(0.2, 0.42, f2 - f1));
+    float cfade = 1.0 - smoothstep(60.0, 190.0, dist);
+    vec3 sc = uColSalt * (0.9 + tone * 0.16) * (1.0 - crack * 0.42 * cfade) + ridge * 0.035 * cfade;
+    alb = mix(alb, sc, salt);
+    Nd = normalize(mix(Nd, normalize(N + vec3(n3.r - 0.5, 0.0, n3.g - 0.5) * 0.05), salt));
+    gloss = salt * (0.5 + 0.5 * smoothstep(0.35, 0.7, n1.g)) * (1.0 - crack * cfade);
+  }
+
+  // road: packed bed, half-buried flagstones, wheel ruts
+  if (road > 0.01) {
+    vec2 rp = wp.xz * 2.1 + (n3.rg - 0.5) * 0.5;
+    vec2 ip = floor(rp);
+    vec2 fp = fract(rp);
+    float f1 = 8.0, f2 = 8.0; float id = 0.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 o = vec2(float(i), float(j));
+      vec2 h2 = fract(sin(vec2(dot(ip + o, vec2(127.1, 311.7)), dot(ip + o, vec2(269.5, 183.3)))) * 43758.5453);
+      float dd = length(o + h2 * 0.8 - fp);
+      if (dd < f1) { f2 = f1; f1 = dd; id = h2.x; } else if (dd < f2) { f2 = dd; }
+    }
+    float gap = smoothstep(0.0, 0.1, f2 - f1);
+    float stoneK = step(0.45, id) * smoothstep(0.5, 0.66, n2.a + (1.0 - roadD / 3.4) * 0.2) * (1.0 - smoothstep(30.0, 90.0, dist) * 0.6);
+    vec3 stone = mix(sand, uColRoad, 0.55) * (0.8 + id * 0.3) * (0.82 + 0.18 * gap);
+    vec3 bed = mix(sand * 0.84, uColRoad * 0.8, 0.3);
+    float ruts = smoothstep(0.42, 0.1, abs(roadD - 1.15)) * 0.16;
+    vec3 rc = mix(bed * (1.0 - ruts), stone, stoneK * gap);
+    alb = mix(alb, rc, road);
+    Nd = normalize(mix(Nd, normalize(N + vec3(0.0)), road * 0.6));
+  }
+
+  // wind-driven sand skimming over the surface (never still)
+  float f1w = texture2D(uNoiseTex, vec2(wq.x * 0.011 - uTime * 0.085, wq.y * 0.09)).r;
+  float f2w = texture2D(uNoiseTex, vec2(wq.x * 0.029 - uTime * 0.19, wq.y * 0.31) + 0.3).g;
+  float f3w = texture2D(uNoiseTex, vec2(wq.x * 0.08 - uTime * 0.46, wq.y * 1.1) + 0.6).b;
+  float wisp = smoothstep(0.5, 0.82, f1w * 0.5 + f2w * 0.32 + f3w * 0.18 + crest * 0.5 + uWind.y * 0.16 - 0.08);
+  wisp *= (0.35 + uWind.y) * (1.0 - leeFace * 0.6) * (sandy * (1.0 - scree) + salt * 0.5 + road * 0.5);
+  alb = mix(alb, alb * 1.16 + vec3(0.05, 0.04, 0.03), wisp * 0.55);
+
+  // compressed sand in tracks is a touch darker
+  alb *= 1.0 - track * 0.16;
+  // contact occlusion in troughs
+  alb *= mix(0.86, 1.0, ao);
+
+  // ---- lighting ----
+  vec3 L = uSunDir;
+  // Flattened normal gives the crisp terminator that makes dunes read as dunes.
+  vec3 Ns = normalize(Nd * vec3(1.0, 0.7, 1.0));
+  float ndl = max(dot(Ns, L), 0.0);
+  float sh = terrainShadow(wp, wp.y);
+  float shNear = getShadowMask();
+  sh *= shNear;
+  vec3 amb = atmoAmbient(Nd) * (0.55 + 0.45 * ao);
+  // bounce: shadowed faces that look toward sunlit sand pick up warm fill
+  amb += uSunColor * uColSand * 0.05 * (1.0 - sh) * max(dot(Nd, -L * vec3(1.0, 0.0, 1.0)) * 0.5 + 0.5, 0.0);
+  vec3 col = alb * (uSunColor * ndl * sh + amb);
+
+  vec3 Hh = normalize(L + V);
+  float ndh = max(dot(Nd, Hh), 0.0);
+  float ndv = max(dot(Nd, V), 0.0);
+  float fres = pow(1.0 - ndv, 4.0);
+  // soft sheen + grazing "ocean" highlight
+  float spec = pow(ndh, 22.0) * 0.07 + pow(ndh, 140.0) * 0.28 * (0.3 + fres * 2.2);
+  // glitter: view-dependent sparkle grains
+  vec2 guv = wp.xz * 1.37 + V.xz * 0.21;
+  float gn = texture2D(uNoiseTex, guv).a * 0.7 + texture2D(uNoiseTex, guv * 2.7 + 0.4).r * 0.3;
+  float glit = smoothstep(0.69, 0.76, gn) * pow(ndh, 5.0) * 2.4;
+  glit += smoothstep(0.73, 0.78, gn) * pow(max(dot(Nd, normalize(L + V * 0.6)), 0.0), 3.0) * 0.5;
+  glit *= 1.0 - smoothstep(18.0, 70.0, dist);
+  col += uSunColor * (spec + glit * (0.25 + salt * 0.6)) * sh * (sandy * (1.0 - ash * 0.4) + salt) * (1.0 - track * 0.7);
+  // powdery rim: fine sand forward-scatters at grazing angles
+  float back = max(dot(-V, L), 0.0);
+  col += alb * uSunColor * fres * (0.04 + 0.3 * back * back) * (0.2 + 0.8 * sh) * sandy;
+  col += alb * uAmbSky * fres * 0.18;
+
+  // salt pan mirror: the sky lies down on it
+  if (gloss > 0.01) {
+    vec3 R = reflect(-V, normalize(mix(Nd, vec3(0.0, 1.0, 0.0), 0.85)));
+    float rh = max(R.y, 0.0);
+    vec3 skyR = mix(uSkyHorizon, uSkyZenith, pow(rh, 0.5));
+    float sd = max(dot(R, L), 0.0);
+    skyR += uSunColor * (pow(sd, 90.0) * 1.5 + pow(sd, 900.0) * 9.0) * sh;
+    float fr = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
+    col = mix(col, skyR, fr * gloss * 0.85);
+  }
+
+  col = atmoFog(col, wp);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const srgb = (hex: number) => new THREE.Color(hex);
+
+export class TerrainMesh {
+  readonly group = new THREE.Group();
+  readonly material: THREE.ShaderMaterial;
+  readonly textures: TerrainTextures;
+  private levels: { mesh: THREE.Mesh; cell: number; center: THREE.Vector3 }[] = [];
+  readonly trackRect = new THREE.Vector4(0, 0, 64, 0);
+
+  constructor(t: TerrainData, noiseTex: THREE.Texture) {
+    this.textures = buildTerrainTextures(t);
+    U.uHeightTex.value = this.textures.height;
+    U.uNoiseTex.value = noiseTex;
+
+    const uniforms: Record<string, THREE.IUniform> = {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
+      ...U,
+      uFarTex: { value: this.textures.far },
+      uNormalTex: { value: this.textures.normal },
+      uSplatA: { value: this.textures.splatA },
+      uSplatB: { value: this.textures.splatB },
+      uTracks: { value: null },
+      uTrackRect: { value: this.trackRect },
+      uCenter: { value: new THREE.Vector3() },
+      uCell: { value: 1 },
+      uColSand: { value: srgb(0xc4834c) },
+      uColSandLight: { value: srgb(0xd9a56a) },
+      uColAsh: { value: srgb(0x574a4c) },
+      uColSalt: { value: srgb(0xece6da) },
+      uColRed: { value: srgb(0xb9673c) },
+      uColSoil: { value: srgb(0x7a5a3a) },
+      uColScree: { value: srgb(0x8f7a66) },
+      uColRoad: { value: srgb(0xc7ab86) },
+      uColRock: { value: srgb(0xa2573a) },
+      uSleeperAwake: { value: 0 },
+    };
+    this.material = new THREE.ShaderMaterial({
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      uniforms,
+      lights: true,
+      fog: false,
+    });
+
+    const M = 64;
+    const full = makeGrid(M, 0);
+    const ring = makeGrid(M, 31);
+    const levelCount = 7;
+    for (let l = 0; l < levelCount; l++) {
+      const cell = 0.5 * Math.pow(2, l);
+      const mat = l === 0 ? this.material : this.material; // shared program; per-level uniforms set in onBeforeRender
+      const mesh = new THREE.Mesh(l === 0 ? full : ring, mat);
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      const center = new THREE.Vector3();
+      mesh.onBeforeRender = () => {
+        this.material.uniforms.uCenter.value.copy(center);
+        this.material.uniforms.uCell.value = cell;
+        this.material.uniformsNeedUpdate = true;
+      };
+      mesh.renderOrder = -10 + l;
+      this.levels.push({ mesh, cell, center });
+      this.group.add(mesh);
+    }
+  }
+
+  setTracks(tex: THREE.Texture | null) {
+    this.material.uniforms.uTracks.value = tex;
+    this.trackRect.w = tex ? 1 : 0;
+  }
+
+  /** Re-centre the clipmap rings on the camera. */
+  update(camPos: THREE.Vector3) {
+    for (const lv of this.levels) {
+      const snap = lv.cell * 2;
+      lv.center.set(Math.floor(camPos.x / snap) * snap, 0, Math.floor(camPos.z / snap) * snap);
+    }
+  }
+}
+
+/** Grid of (2M)^2 quads in cell units centred on 0, optionally with a square hole of half-size `hole` (in coarse = 2-cell units). */
+function makeGrid(M: number, hole: number): THREE.BufferGeometry {
+  const n = M * 2 + 1;
+  const pos = new Float32Array(n * n * 3);
+  for (let z = 0; z < n; z++) {
+    for (let x = 0; x < n; x++) {
+      const i = (z * n + x) * 3;
+      pos[i] = x - M;
+      pos[i + 1] = 0;
+      pos[i + 2] = z - M;
+    }
+  }
+  const idx: number[] = [];
+  // The hole is expressed in this ring's own cells: the inner level covers +-32 of these cells.
+  for (let z = 0; z < n - 1; z++) {
+    for (let x = 0; x < n - 1; x++) {
+      if (hole > 0) {
+        const cx = x - M;
+        const cz = z - M;
+        if (cx >= -hole && cx < hole && cz >= -hole && cz < hole) continue;
+      }
+      const a = z * n + x;
+      const b = a + 1;
+      const c = a + n;
+      const d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+  return geo;
+}

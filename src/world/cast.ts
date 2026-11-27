@@ -17,7 +17,8 @@ export type EnemyArchetype =
   | 'shooter'   // humanoid marksman: keeps range, telegraphed shots
   | 'rider'     // humanoid on a camel: charges with a lance; whip pulls the rider off
   | 'brute'     // big slow heavy hitter with a weak point
-  | 'caster';   // floating ranged construct
+  | 'caster'    // floating ranged construct
+  | 'charger';  // big horned beast: paws the sand, charges in a straight line; dodge and it overruns
 
 export interface EnemyDef {
   id: string;
@@ -31,9 +32,15 @@ export interface EnemyDef {
 }
 
 export const ENEMIES: EnemyDef[] = [
-  { id: 'skitter', name: 'Dune Skitter', archetype: 'crawler', biomes: ['erg', 'road'], levels: [1, 4],
-    rare: { id: 'skitter_gilded', name: 'Gilded Skitter', trick: 'drops double coin; kicks sand that blinds briefly' },
-    blurb: 'Knee-high, six-legged, hungry. Comes up out of the sand in threes.' },
+  { id: 'skitter', name: 'Sand Skitterer', archetype: 'crawler', biomes: ['erg', 'road'], levels: [1, 4],
+    rare: { id: 'skitter_gilded', name: 'Gilded Skitterer', trick: 'drops double coin; kicks sand that blinds briefly' },
+    blurb: 'Knee-high, six-legged, hungry. Burrows under loose sand and erupts in threes.' },
+  { id: 'duneray', name: 'Dune Ray', archetype: 'flyer', biomes: ['erg', 'road', 'glass'], levels: [3, 8],
+    rare: { id: 'duneray_sunback', name: 'Sunback Ray', trick: 'its swoop drags a wake of blinding sand' },
+    blurb: 'Rides the crest-wind like a kite of skin. Swoops from the dune tops.' },
+  { id: 'strider', name: 'Horned Strider', archetype: 'charger', biomes: ['erg', 'wormgrave', 'glass'], levels: [6, 11],
+    rare: { id: 'strider_ironhorn', name: 'Ironhorn Strider', trick: 'does not stop after a charge: wheels round and comes again' },
+    blurb: 'Stilt-legged, horned, short-tempered. It paws the sand once. Move.' },
   { id: 'jackal', name: 'Dust Jackal', archetype: 'hound', biomes: ['erg', 'wormgrave', 'road'], levels: [2, 6],
     rare: { id: 'jackal_pale', name: 'Pale Howler', trick: 'howl buffs the pack and calls two more' },
     blurb: 'Lean pack hunters. They circle until one of you gets tired.' },
@@ -93,6 +100,8 @@ export const ELITES: EliteDef[] = [
     blurb: 'Leads the biggest pack in the Wormgrave.' },
   { id: 'mother_carrion', name: 'Mother Carrion', title: 'Queen of Kites', base: 'kite', level: 9, x: -182, z: -172,
     blurb: 'Roosts in the eye socket of the Skull.' },
+  { id: 'old_longhorn', name: 'Old Longhorn', title: 'the Dune Breaker', base: 'strider', level: 10, x: 118, z: 84,
+    blurb: 'One horn, taller than a tent pole. Has never lost a charge.' },
   { id: 'prism_tyrant', name: 'The Prism Tyrant', title: 'Glass Sovereign', base: 'golem', level: 11, x: 208, z: 210,
     blurb: 'A golem grown around a whole lightning strike.' },
   { id: 'deadeye_vane', name: 'Deadeye Vane', title: 'the Rim-Watcher', base: 'marksman', level: 12, x: 214, z: 60,

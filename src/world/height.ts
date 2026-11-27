@@ -82,9 +82,9 @@ function ridgeHeight(x: number, z: number): number {
       if (Math.abs(den) < 1e-6) continue;
       const px = s.ax - x;
       const pz = s.az - z;
-      const q = (WX * pz - WZ * px) / den; // param along segment
+      const q = (px * WZ - pz * WX) / den; // param along segment
       if (q < -0.02 || q > 1.02) continue;
-      const t = (ex * pz - ez * px) / den; // distance along wind to crest (>0: crest is downwind)
+      const t = (px * ez - pz * ex) / den; // distance along wind to crest (>0: crest is downwind)
       const u = lerp(s.u0, s.u1, clamp01(q));
       // Taper crest height to nothing at the ends (barchan horns).
       const taper = smoothstep(0, 0.14, u) * smoothstep(1, 0.86, u);
@@ -289,8 +289,11 @@ function heightNoRoad(x: number, z: number, bw: BiomeWeights): number {
   // Medium and small transverse dunes
   const ergBoost = 1 + 0.5 * (1 - smoothstep(0.6, 1.1, Math.hypot(x - BIOMES.erg.x, z - BIOMES.erg.z) / BIOMES.erg.r));
   const med = periodicDunes(wx, wz, 41, 51, 1.1) * 5.2 * ergBoost;
-  const small = periodicDunes(wx, wz, 11.5, 53, 0.8) * 0.75;
-  h += (med + small) * duneMask * (1 - 0.35 * clamp01(mega / 30));
+  // Small dunes come in patches (never wall-to-wall corduroy) and vanish beyond the zone,
+  // where the coarse far-field grid could not represent them anyway.
+  const patch = smoothstep(-0.15, 0.35, noise2(x / 70, z / 70, 55));
+  const small = periodicDunes(wx, wz, 13.5, 53, 1.6) * 0.55 * patch * (1 - outer);
+  h += (med * (1 - outer * 0.6) + small) * duneMask * (1 - 0.35 * clamp01(mega / 30));
 
   // Wormgrave: hummocky, slightly raised
   h += bw.ash * (1.5 + fbm2(x / 34, z / 34, 3, 61) * 2.4);
@@ -412,6 +415,8 @@ export function rawHeight(x: number, z: number, bwOut?: BiomeWeights): number {
 // ---------------------------------------------------------------------------------------------
 
 export const GRID_N = 1025; // samples per side
+/** Road splat value at the road edge (see splatB.R encoding). */
+const ROAD_SPLAT_EDGE = 1 - ROAD_HALF_WIDTH / 10;
 export const GRID_CELL = (ZONE_HALF * 2) / (GRID_N - 1);
 
 export class TerrainData {
@@ -419,7 +424,7 @@ export class TerrainData {
   readonly heights = new Float32Array(GRID_N * GRID_N);
   /** Splat A (RGBA8): R ash, G salt, B red, A soil. */
   readonly splatA = new Uint8Array(GRID_N * GRID_N * 4);
-  /** Splat B (RGBA8): R road, G rock, B scree, A unused(255). */
+  /** Splat B (RGBA8): R road proximity (1 - dist/10 m), G rock, B scree, A unused(255). */
   readonly splatB = new Uint8Array(GRID_N * GRID_N * 4);
   minY = Infinity;
   maxY = -Infinity;
@@ -437,7 +442,8 @@ export class TerrainData {
         if (h < this.minY) this.minY = h;
         if (h > this.maxY) this.maxY = h;
         const rd = roadInfluence(x, z);
-        const road = 1 - smoothstep(ROAD_HALF_WIDTH - 0.6, ROAD_HALF_WIDTH + 1.6, rd.d);
+        // Road channel stores distance to the centreline: 1 at the centre, 0 at 10 m or more.
+        const road = clamp01(1 - rd.d / 10);
         this.splatA[i * 4] = bw.ash * 255;
         this.splatA[i * 4 + 1] = bw.salt * 255;
         this.splatA[i * 4 + 2] = bw.red * 255;
@@ -514,7 +520,7 @@ export class TerrainData {
   }
 
   surfaceAt(x: number, z: number): SurfaceKind {
-    if (this.splat(this.splatB, x, z, 0) > 0.5) return 'road';
+    if (this.splat(this.splatB, x, z, 0) > ROAD_SPLAT_EDGE) return 'road';
     if (this.splat(this.splatB, x, z, 1) > 0.45) return 'rock';
     if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + 2 && this.heightAt(x, z) < POOL.waterY) return 'water';
     if (this.splat(this.splatA, x, z, 1) > 0.5) return 'salt';
@@ -532,7 +538,7 @@ export class TerrainData {
   }
 
   biomeAt(x: number, z: number): BiomeId {
-    if (this.splat(this.splatB, x, z, 0) > 0.5) return 'road';
+    if (this.splat(this.splatB, x, z, 0) > ROAD_SPLAT_EDGE) return 'road';
     if (this.splat(this.splatA, x, z, 1) > 0.5) return 'glass';
     if (this.splat(this.splatB, x, z, 2) > 0.5) return 'sleeper';
     if (this.splat(this.splatA, x, z, 2) > 0.5) return 'redwall';
