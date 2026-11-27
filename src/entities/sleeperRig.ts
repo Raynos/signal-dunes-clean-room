@@ -38,34 +38,350 @@ export type BoneName =
 
 export type Pose = Partial<Record<BoneName, [number, number, number]>> & { hipY: number; hipZ?: number; lean?: number };
 
-/** Kneeling, sitting back on its heels, hands on the ground, head bowed: the mountain. */
+// Pose sign conventions (rotation order YXZ, local space faces -z):
+//  - limbs hang along -y: +x swings them FORWARD (hip / shoulder flexion), +z swings them toward +x
+//    (so "outward" is -z for the L limbs at -x, +z for the R limbs).
+//  - pelvis / spine / chest / head point along +y: NEGATIVE x bows them forward, +x tips them back.
+//  - Every pose is authored so its planted contacts sit at y ~ 0 under the root (the boss logic
+//    adds the root height from the terrain). Additive poses (POSE_LIFT_*) are deltas with hipY 0.
+
+/** Kneeling, sitting back on its heels, hands on the ground, head bowed: the mountain. Fits under the shell. */
 export const POSE_DORMANT: Pose = {
-  hipY: 0.36 * DIM.shin + 4 * S,
-  hipZ: 6 * S,
-  pelvis: [0.12, 0, 0],
-  thighL: [1.36, 0, 0.3], thighR: [1.36, 0, -0.3],
-  shinL: [-2.58, 0, 0], shinR: [-2.58, 0, 0],
-  footL: [1.15, 0, 0], footR: [1.15, 0, 0],
-  spine: [0.34, 0, 0],
-  chest: [0.42, 0, 0],
-  head: [0.74, 0, 0.05],
-  armL: [0.58, 0, 0.5], armR: [0.52, 0, -0.5],
-  foreL: [0.62, 0, -0.34], foreR: [0.7, 0, 0.34],
-  handL: [0.3, 0, 0], handR: [0.3, 0, 0],
+  hipY: 10, hipZ: 22,
+  pelvis: [-0.05, 0, 0], spine: [-0.1, 0, 0],
+  chest: [-0.3, 0, 0], head: [-0.95, 0, 0.05],
+  armL: [0.85, 0, -0.24], armR: [0.8, 0, 0.24],
+  foreL: [0.25, 0, 0.16], foreR: [0.3, 0, -0.16],
+  handL: [0.2, 0, 0], handR: [0.2, 0, 0],
+  thighL: [1.5, 0, -0.32], thighR: [1.5, 0, 0.32],
+  shinL: [-3.05, 0, 0], shinR: [-3.05, 0, 0],
+  footL: [0.45, 0, 0], footR: [0.45, 0, 0],
 };
 
+/** Upright on its hind legs, arms hanging (wake-up beat between RISE and REAR). */
 export const POSE_STAND: Pose = {
-  hipY: STAND_HIP - 3 * S,
-  pelvis: [0.04, 0, 0],
-  thighL: [0.1, 0, 0.07], thighR: [0.1, 0, -0.07],
-  shinL: [-0.2, 0, 0], shinR: [-0.2, 0, 0],
-  footL: [0.1, 0, 0], footR: [0.1, 0, 0],
-  spine: [0.16, 0, 0],
-  chest: [0.2, 0, 0],
-  head: [0.12, 0, 0],
-  armL: [0.1, 0, 0.2], armR: [0.1, 0, -0.2],
-  foreL: [0.28, 0, -0.06], foreR: [0.28, 0, 0.06],
+  hipY: 90,
+  pelvis: [-0.04, 0, 0], spine: [-0.12, 0, 0],
+  chest: [-0.12, 0, 0], head: [0.15, 0, 0],
+  armL: [0.28, 0, -0.2], armR: [0.28, 0, 0.2],
+  foreL: [0.3, 0, 0.06], foreR: [0.3, 0, -0.06],
   handL: [0.1, 0, 0], handR: [0.1, 0, 0],
+  thighL: [0.18, 0, -0.07], thighR: [0.18, 0, 0.07],
+  shinL: [-0.2, 0, 0], shinR: [-0.2, 0, 0],
+  footL: [0.06, 0, 0], footR: [0.06, 0, 0],
+};
+
+/** Wake: pushing up off its hands out of the dormant kneel, hips lifting. */
+export const POSE_RISE: Pose = {
+  hipY: 54, hipZ: 12,
+  pelvis: [-0.45, 0, 0], spine: [-0.35, 0, 0],
+  chest: [-0.3, 0, 0], head: [0.2, 0, 0],
+  armL: [1.35, 0, -0.15], armR: [1.35, 0, 0.15],
+  foreL: [0.15, 0, 0.05], foreR: [0.15, 0, -0.05],
+  handL: [0.2, 0, 0], handR: [0.2, 0, 0],
+  thighL: [1.55, 0, -0.2], thighR: [1.55, 0, 0.2],
+  shinL: [-2, 0, 0], shinR: [-2, 0, 0],
+  footL: [0.9, 0, 0], footR: [0.9, 0, 0],
+};
+
+/** Wake: reared up to full height (~230 m to the fists), arms flung up, head back: the roar. */
+export const POSE_REAR: Pose = {
+  hipY: 90,
+  pelvis: [0.05, 0, 0], spine: [0.1, 0, 0],
+  chest: [0.15, 0, 0], head: [0.5, 0, 0],
+  armL: [2.5, 0, -0.7], armR: [2.5, 0, 0.7],
+  foreL: [0.7, 0, 0.1], foreR: [0.7, 0, -0.1],
+  handL: [0.3, 0, 0], handR: [0.3, 0, 0],
+  thighL: [-0.05, 0, -0.1], thighR: [-0.05, 0, 0.1],
+  shinL: [-0.05, 0, 0], shinR: [-0.05, 0, 0],
+  footL: [0.05, 0, 0], footR: [0.05, 0, 0],
+};
+
+/** Neutral knuckle-walking stance: all four limbs planted, torso pitched forward, shoulders ~102 m. */
+export const POSE_KNUCKLE: Pose = {
+  hipY: 80,
+  pelvis: [-0.75, 0, 0], spine: [-0.4, 0, 0],
+  chest: [-0.3, 0, 0], head: [0.9, 0, 0],
+  armL: [1.45, 0, -0.05], armR: [1.45, 0, 0.05],
+  foreL: [0.1, 0, 0], foreR: [0.1, 0, 0],
+  handL: [0.15, 0, 0], handR: [0.15, 0, 0],
+  thighL: [1.15, 0, -0.05], thighR: [1.15, 0, 0.05],
+  shinL: [-0.98, 0, 0], shinR: [-0.98, 0, 0],
+  footL: [0.58, 0, 0], footR: [0.58, 0, 0],
+};
+
+/** Walk key 0 of 4 (lateral sequence; left hind leg about to swing). Cycle 0-1-2-3-0. */
+export const POSE_WALK_0: Pose = {
+  hipY: 80,
+  pelvis: [-0.75, 0, 0], spine: [-0.4, 0, 0],
+  chest: [-0.3, 0, 0], head: [0.9, 0, 0],
+  armL: [1.417, 0, -0.05], armR: [1.55, 0, 0.05],
+  foreL: [0.1, 0, 0], foreR: [0.1, 0, 0],
+  handL: [0.15, 0, 0], handR: [0.15, 0, 0],
+  thighL: [1.002, 0, -0.05], thighR: [1.199, 0, 0.05],
+  shinL: [-0.98, 0, 0], shinR: [-0.98, 0, 0],
+  footL: [0.728, 0, 0], footR: [0.531, 0, 0],
+};
+
+/** Walk key 1 (left foreleg about to swing). */
+export const POSE_WALK_1: Pose = {
+  hipY: 80,
+  pelvis: [-0.75, 0, 0], spine: [-0.4, 0, 0],
+  chest: [-0.3, 0, 0], head: [0.9, 0, 0],
+  armL: [1.35, 0, -0.05], armR: [1.483, 0, 0.05],
+  foreL: [0.1, 0, 0], foreR: [0.1, 0, 0],
+  handL: [0.15, 0, 0], handR: [0.15, 0, 0],
+  thighL: [1.298, 0, -0.05], thighR: [1.101, 0, 0.05],
+  shinL: [-0.98, 0, 0], shinR: [-0.98, 0, 0],
+  footL: [0.432, 0, 0], footR: [0.629, 0, 0],
+};
+
+/** Walk key 2 (right hind leg about to swing). */
+export const POSE_WALK_2: Pose = {
+  hipY: 80,
+  pelvis: [-0.75, 0, 0], spine: [-0.4, 0, 0],
+  chest: [-0.3, 0, 0], head: [0.9, 0, 0],
+  armL: [1.55, 0, -0.05], armR: [1.417, 0, 0.05],
+  foreL: [0.1, 0, 0], foreR: [0.1, 0, 0],
+  handL: [0.15, 0, 0], handR: [0.15, 0, 0],
+  thighL: [1.199, 0, -0.05], thighR: [1.002, 0, 0.05],
+  shinL: [-0.98, 0, 0], shinR: [-0.98, 0, 0],
+  footL: [0.531, 0, 0], footR: [0.728, 0, 0],
+};
+
+/** Walk key 3 (right foreleg about to swing). */
+export const POSE_WALK_3: Pose = {
+  hipY: 80,
+  pelvis: [-0.75, 0, 0], spine: [-0.4, 0, 0],
+  chest: [-0.3, 0, 0], head: [0.9, 0, 0],
+  armL: [1.483, 0, -0.05], armR: [1.35, 0, 0.05],
+  foreL: [0.1, 0, 0], foreR: [0.1, 0, 0],
+  handL: [0.15, 0, 0], handR: [0.15, 0, 0],
+  thighL: [1.101, 0, -0.05], thighR: [1.298, 0, 0.05],
+  shinL: [-0.98, 0, 0], shinR: [-0.98, 0, 0],
+  footL: [0.629, 0, 0], footR: [0.432, 0, 0],
+};
+
+/** ADDITIVE (deltas, hipY 0): lift the left foreleg (fist) during its swing. */
+export const POSE_LIFT_FL: Pose = {
+  hipY: 0,
+  armL: [-0.35, 0, 0], foreL: [1, 0, 0],
+  handL: [-0.25, 0, 0],
+};
+
+/** ADDITIVE: lift the right foreleg. */
+export const POSE_LIFT_FR: Pose = {
+  hipY: 0,
+  armR: [-0.35, 0, 0], foreR: [1, 0, 0],
+  handR: [-0.25, 0, 0],
+};
+
+/** ADDITIVE: lift the left hind leg. */
+export const POSE_LIFT_BL: Pose = {
+  hipY: 0,
+  thighL: [0.3, 0, 0], shinL: [-0.75, 0, 0],
+  footL: [0.45, 0, 0],
+};
+
+/** ADDITIVE: lift the right hind leg. */
+export const POSE_LIFT_BR: Pose = {
+  hipY: 0,
+  thighR: [0.3, 0, 0], shinR: [-0.75, 0, 0],
+  footR: [0.45, 0, 0],
+};
+
+/** Flinch when a core breaks: rears its forequarters up, head thrown back, elbows buckling. */
+export const POSE_STAGGER: Pose = {
+  hipY: 80,
+  pelvis: [-0.75, 0, 0], spine: [-0.3, 0, 0],
+  chest: [-0.15, 0, 0], head: [1.5, 0, 0.15],
+  armL: [1.25, 0, -0.15], armR: [1.25, 0, 0.15],
+  foreL: [0.45, 0, 0.1], foreR: [0.45, 0, -0.1],
+  handL: [0.15, 0, 0], handR: [0.15, 0, 0],
+  thighL: [1.15, 0, -0.05], thighR: [1.15, 0, 0.05],
+  shinL: [-0.98, 0, 0], shinR: [-0.98, 0, 0],
+  footL: [0.58, 0, 0], footR: [0.58, 0, 0],
+};
+
+/** Stomp windup: left fist raised high in front (~48 m). */
+export const POSE_STOMP_UP_L: Pose = {
+  hipY: 80,
+  pelvis: [-0.75, 0, 0], spine: [-0.4, 0, 0],
+  chest: [-0.25, 0.06, 0.05], head: [0.9, 0, 0],
+  armL: [2.75, 0, -0.2], armR: [1.45, 0, 0.05],
+  foreL: [-0.95, 0, 0.05], foreR: [0.1, 0, 0],
+  handL: [0.4, 0, 0], handR: [0.15, 0, 0],
+  thighL: [1.15, 0, -0.05], thighR: [1.15, 0, 0.05],
+  shinL: [-0.98, 0, 0], shinR: [-0.98, 0, 0],
+  footL: [0.58, 0, 0], footR: [0.58, 0, 0],
+};
+
+/** Stomp impact: left fist slammed down ahead of the stance (~92 m in front of the hips). */
+export const POSE_STOMP_DOWN_L: Pose = {
+  hipY: 80,
+  pelvis: [-0.75, 0, 0], spine: [-0.4, 0, 0],
+  chest: [-0.32, 0, -0.02], head: [0.9, 0, 0],
+  armL: [1.68, 0, -0.08], armR: [1.45, 0, 0.05],
+  foreL: [0.05, 0, 0], foreR: [0.1, 0, 0],
+  handL: [0.15, 0, 0], handR: [0.15, 0, 0],
+  thighL: [1.15, 0, -0.05], thighR: [1.15, 0, 0.05],
+  shinL: [-0.98, 0, 0], shinR: [-0.98, 0, 0],
+  footL: [0.58, 0, 0], footR: [0.58, 0, 0],
+};
+
+/** Stomp windup, right fist. */
+export const POSE_STOMP_UP_R: Pose = {
+  hipY: 80,
+  pelvis: [-0.75, 0, 0], spine: [-0.4, 0, 0],
+  chest: [-0.25, -0.06, -0.05], head: [0.9, 0, 0],
+  armL: [1.45, 0, -0.05], armR: [2.75, 0, 0.2],
+  foreL: [0.1, 0, 0], foreR: [-0.95, 0, -0.05],
+  handL: [0.15, 0, 0], handR: [0.4, 0, 0],
+  thighL: [1.15, 0, -0.05], thighR: [1.15, 0, 0.05],
+  shinL: [-0.98, 0, 0], shinR: [-0.98, 0, 0],
+  footL: [0.58, 0, 0], footR: [0.58, 0, 0],
+};
+
+/** Stomp impact, right fist. */
+export const POSE_STOMP_DOWN_R: Pose = {
+  hipY: 80,
+  pelvis: [-0.75, 0, 0], spine: [-0.4, 0, 0],
+  chest: [-0.32, 0, 0.02], head: [0.9, 0, 0],
+  armL: [1.45, 0, -0.05], armR: [1.68, 0, 0.08],
+  foreL: [0.1, 0, 0], foreR: [0.05, 0, 0],
+  handL: [0.15, 0, 0], handR: [0.15, 0, 0],
+  thighL: [1.15, 0, -0.05], thighR: [1.15, 0, 0.05],
+  shinL: [-0.98, 0, 0], shinR: [-0.98, 0, 0],
+  footL: [0.58, 0, 0], footR: [0.58, 0, 0],
+};
+
+/** Double slam windup: reared up on its hind legs, both fists overhead. */
+export const POSE_SLAM_WIND: Pose = {
+  hipY: 86.5,
+  pelvis: [-0.35, 0, 0], spine: [-0.12, 0, 0],
+  chest: [0.08, 0, 0], head: [0.55, 0, 0],
+  armL: [3, 0, -0.35], armR: [3, 0, 0.35],
+  foreL: [0.55, 0, 0], foreR: [0.55, 0, 0],
+  handL: [0.3, 0, 0], handR: [0.3, 0, 0],
+  thighL: [0.7, 0, -0.07], thighR: [0.7, 0, 0.07],
+  shinL: [-0.62, 0, 0], shinR: [-0.62, 0, 0],
+  footL: [0.27, 0, 0], footR: [0.27, 0, 0],
+};
+
+/** Double slam impact: both fists driven into the ground ~115 m ahead. */
+export const POSE_SLAM_HIT: Pose = {
+  hipY: 76,
+  pelvis: [-0.8, 0, 0], spine: [-0.5, 0, 0],
+  chest: [-0.35, 0, 0], head: [1.1, 0, 0],
+  armL: [2.1, 0, -0.1], armR: [2.1, 0, 0.1],
+  foreL: [0, 0, 0], foreR: [0, 0, 0],
+  handL: [0.3, 0, 0], handR: [0.3, 0, 0],
+  thighL: [1.3, 0, -0.05], thighR: [1.3, 0, 0.05],
+  shinL: [-1.2, 0, 0], shinR: [-1.2, 0, 0],
+  footL: [0.65, 0, 0], footR: [0.65, 0, 0],
+};
+
+/** Phase 2: down on its forearms, hips up, chest low (~42 m), head forward to sweep the beam. */
+export const POSE_HEART: Pose = {
+  hipY: 46,
+  pelvis: [-0.9, 0, 0], spine: [-0.45, 0, 0],
+  chest: [-0.2, 0, 0], head: [1.3, 0, 0],
+  armL: [1.5, 0, -0.12], armR: [1.5, 0, 0.12],
+  foreL: [1.5, 0, 0.12], foreR: [1.5, 0, -0.12],
+  handL: [-0.7, 0, 0], handR: [-0.7, 0, 0],
+  thighL: [1.98, 0, -0.15], thighR: [1.98, 0, 0.15],
+  shinL: [-2.23, 0, 0], shinR: [-2.23, 0, 0],
+  footL: [1.15, 0, 0], footR: [1.15, 0, 0],
+};
+
+/** Beam sweep start: torso and head turned to its left (beam yaw ~ +0.75 rad). */
+export const POSE_BEAM_L: Pose = {
+  hipY: 46,
+  pelvis: [-0.9, 0, 0], spine: [-0.45, 0.35, 0],
+  chest: [-0.2, 0.35, 0], head: [1.3, 0.3, 0],
+  armL: [1.5, 0, -0.12], armR: [1.5, 0, 0.12],
+  foreL: [1.5, 0, 0.12], foreR: [1.5, 0, -0.12],
+  handL: [-0.7, 0, 0], handR: [-0.7, 0, 0],
+  thighL: [1.98, 0, -0.15], thighR: [1.98, 0, 0.15],
+  shinL: [-2.23, 0, 0], shinR: [-2.23, 0, 0],
+  footL: [1.15, 0, 0], footR: [1.15, 0, 0],
+};
+
+/** Beam sweep end: turned to its right. */
+export const POSE_BEAM_R: Pose = {
+  hipY: 46,
+  pelvis: [-0.9, 0, 0], spine: [-0.45, -0.35, 0],
+  chest: [-0.2, -0.35, 0], head: [1.3, -0.3, 0],
+  armL: [1.5, 0, -0.12], armR: [1.5, 0, 0.12],
+  foreL: [1.5, 0, 0.12], foreR: [1.5, 0, -0.12],
+  handL: [-0.7, 0, 0], handR: [-0.7, 0, 0],
+  thighL: [1.98, 0, -0.15], thighR: [1.98, 0, 0.15],
+  shinL: [-2.23, 0, 0], shinR: [-2.23, 0, 0],
+  footL: [1.15, 0, 0], footR: [1.15, 0, 0],
+};
+
+/** Vent / rammed: chest dropped onto its forearms (chest cores ~22 m), the open-chest window. */
+export const POSE_HEART_SLUMP: Pose = {
+  hipY: 34,
+  pelvis: [-1, 0, 0], spine: [-0.5, 0, 0],
+  chest: [-0.3, 0, 0], head: [-0.25, 0, 0.05],
+  armL: [2.55, 0, -0.18], armR: [2.55, 0, 0.18],
+  foreL: [0.75, 0, 0.15], foreR: [0.75, 0, -0.15],
+  handL: [-0.3, 0, 0], handR: [-0.3, 0, 0],
+  thighL: [2, 0, -0.15], thighR: [2, 0, 0.15],
+  shinL: [-2.35, 0, 0], shinR: [-2.35, 0, 0],
+  footL: [1, 0, 0], footR: [1, 0, 0],
+};
+
+/** Phase 3: kneeling prostrate, forearms flat on the ground, head bowed; crown on its back ~45 m up. */
+export const POSE_KNEEL: Pose = {
+  hipY: 24,
+  pelvis: [-0.85, 0, 0], spine: [-0.5, 0, 0],
+  chest: [-0.3, 0, 0], head: [-0.25, 0, 0.05],
+  armL: [2.55, 0, -0.18], armR: [2.55, 0, 0.18],
+  foreL: [0.75, 0, 0.15], foreR: [0.75, 0, -0.15],
+  handL: [-0.3, 0, 0], handR: [-0.3, 0, 0],
+  thighL: [2.15, 0, -0.22], thighR: [2.15, 0, 0.22],
+  shinL: [-2.87, 0, 0], shinR: [-2.87, 0, 0],
+  footL: [0.5, 0, 0], footR: [0.5, 0, 0],
+};
+
+/** Phase 3 desperate heave: back arched up, fists lifted (throws climbers off). */
+export const POSE_KNEEL_SHRUG: Pose = {
+  hipY: 24,
+  pelvis: [-0.75, 0, 0], spine: [-0.4, 0, 0],
+  chest: [-0.2, 0, 0], head: [0.1, 0, 0],
+  armL: [2.25, 0, -0.18], armR: [2.25, 0, 0.18],
+  foreL: [0.75, 0, 0.15], foreR: [0.75, 0, -0.15],
+  handL: [-0.3, 0, 0], handR: [-0.3, 0, 0],
+  thighL: [2.15, 0, -0.22], thighR: [2.15, 0, 0.22],
+  shinL: [-2.87, 0, 0], shinR: [-2.87, 0, 0],
+  footL: [0.5, 0, 0], footR: [0.5, 0, 0],
+};
+
+/** Death: toppled onto its left side, limbs splayed. */
+export const POSE_COLLAPSE: Pose = {
+  hipY: 22,
+  pelvis: [-1.3, 0, 0.35], spine: [-0.25, 0, 0.1],
+  chest: [-0.05, 0, 0.12], head: [0.1, 0.2, 0.5],
+  armL: [2.2, 0, -1.1], armR: [2.6, 0, 0.6],
+  foreL: [0.4, 0, 0.2], foreR: [0.2, 0, -0.2],
+  handL: [0, 0, 0], handR: [0, 0, 0],
+  thighL: [2.4, 0, -0.6], thighR: [2, 0, 0.3],
+  shinL: [-2.4, 0, 0], shinR: [-2.6, 0, 0],
+  footL: [0.4, 0, 0], footR: [0.4, 0, 0],
+};
+
+/** Every named pose, for the boss state machine and look-dev. */
+export const SLEEPER_POSES: Record<string, Pose> = {
+  DORMANT: POSE_DORMANT, STAND: POSE_STAND, RISE: POSE_RISE, REAR: POSE_REAR, KNUCKLE: POSE_KNUCKLE,
+  WALK_0: POSE_WALK_0, WALK_1: POSE_WALK_1, WALK_2: POSE_WALK_2, WALK_3: POSE_WALK_3,
+  LIFT_FL: POSE_LIFT_FL, LIFT_FR: POSE_LIFT_FR, LIFT_BL: POSE_LIFT_BL, LIFT_BR: POSE_LIFT_BR,
+  STAGGER: POSE_STAGGER, STOMP_UP_L: POSE_STOMP_UP_L, STOMP_DOWN_L: POSE_STOMP_DOWN_L,
+  STOMP_UP_R: POSE_STOMP_UP_R, STOMP_DOWN_R: POSE_STOMP_DOWN_R, SLAM_WIND: POSE_SLAM_WIND,
+  SLAM_HIT: POSE_SLAM_HIT, HEART: POSE_HEART, BEAM_L: POSE_BEAM_L, BEAM_R: POSE_BEAM_R,
+  HEART_SLUMP: POSE_HEART_SLUMP, KNEEL: POSE_KNEEL, KNEEL_SHRUG: POSE_KNEEL_SHRUG,
+  COLLAPSE: POSE_COLLAPSE,
 };
 
 export interface CoreDef {
@@ -75,13 +391,18 @@ export interface CoreDef {
   radius: number;
 }
 
-/** The five signal cores (weak points), in bone-local space. */
+/**
+ * The six signal cores, in bone-local space, ids and order matching the quest contract
+ * (quests/content/mainQuest.ts SLEEPER_CORES). It knuckle-walks, so the "legs" are the forearms
+ * (front) and shins (back); the chest pair sits on the underside plates of the chest.
+ */
 export const SLEEPER_CORES: CoreDef[] = [
-  { id: 'core_shin_l', bone: 'shinL', pos: [1.5 * S, -DIM.shin * 0.62, -6.4 * S], radius: 4.2 * S },
-  { id: 'core_shin_r', bone: 'shinR', pos: [-1.5 * S, -DIM.shin * 0.62, -6.4 * S], radius: 4.2 * S },
-  { id: 'core_chest', bone: 'chest', pos: [0, DIM.chest * 0.42, -13.5 * S], radius: 5.4 * S },
-  { id: 'core_back', bone: 'chest', pos: [0, DIM.chest * 0.5, 13 * S], radius: 5.0 * S },
-  { id: 'core_head', bone: 'head', pos: [0, DIM.head * 0.62, -6.8 * S], radius: 4.0 * S },
+  { id: 'leg_fl', bone: 'foreL', pos: [0, -DIM.forearm * 0.7, -7 * S], radius: 4.2 * S },
+  { id: 'leg_fr', bone: 'foreR', pos: [0, -DIM.forearm * 0.7, -7 * S], radius: 4.2 * S },
+  { id: 'leg_bl', bone: 'shinL', pos: [1.5 * S, -DIM.shin * 0.62, -6.4 * S], radius: 4.2 * S },
+  { id: 'leg_br', bone: 'shinR', pos: [-1.5 * S, -DIM.shin * 0.62, -6.4 * S], radius: 4.2 * S },
+  { id: 'chest_l', bone: 'chest', pos: [-10 * S, DIM.chest * 0.42, -13.5 * S], radius: 5 * S },
+  { id: 'chest_r', bone: 'chest', pos: [10 * S, DIM.chest * 0.42, -13.5 * S], radius: 5 * S },
 ];
 
 /** Mountain shell lobes: [cx, cz, rx, rz, height, power]. Faces -z; heights before the -50 drop. */
