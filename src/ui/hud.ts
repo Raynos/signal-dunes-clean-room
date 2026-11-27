@@ -399,6 +399,8 @@ export class Hud {
       this.bannerT -= dt;
       return;
     }
+    // a scripted shot owns the screen: place names wait until it is over
+    if (this.cine && this.bannerQ.length && !['quest', 'boss'].includes(this.bannerQ[0].kind ?? 'area')) return;
     const m = this.bannerQ.shift();
     if (!m) return;
     const kind = m.kind ?? 'area';
