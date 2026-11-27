@@ -357,7 +357,17 @@ void main() {
   alb = mix(alb, redC, red);
   vec3 screeC = uColScree * (0.7 + n3.a * 0.5 + n2.g * 0.2);
   alb = mix(alb, screeC, scree * (0.75 + 0.25 * n3.r));
-  alb = mix(alb, uColSoil * (0.8 + tone * 0.4), soil * (0.6 + 0.4 * n2.b));
+  // town ground: packed earth, cracked where it dried, pebbled, with sand blown into the low spots
+  if (soil > 0.01) {
+    vec4 n4 = texture2D(uNoiseTex, wp.xz * 0.53);
+    float crack = 1.0 - smoothstep(0.0, 0.03, abs(n4.g - 0.5));
+    float pebble = smoothstep(0.6, 0.68, n4.b * n3.r * 2.0);
+    vec3 soilC = uColSoil * (0.9 + tone * 0.4);
+    soilC = mix(soilC, soilC * 0.5, crack * 0.75);
+    soilC = mix(soilC, soilC * 1.4 + 0.02, pebble);
+    float drift = smoothstep(0.48, 0.7, n1.g + n2.r * 0.3);
+    alb = mix(alb, soilC, soil * (0.9 - 0.55 * drift));
+  }
 
   // rock massif tops: banded stone with sand collecting on the flats
   if (rock > 0.01) {

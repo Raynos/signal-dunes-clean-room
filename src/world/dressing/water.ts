@@ -33,22 +33,22 @@ void main() {
   vec2 slope = ((n1.rg - 0.5) * 0.5 + (n2.gb - 0.5) * 0.35 + (n3.br - 0.5) * 0.18) * 0.34 * wind;
   vec3 N = normalize(vec3(slope.x, 1.0, slope.y));
   float ndv = max(dot(N, V), 0.0);
-  float fres = 0.025 + 0.975 * pow(1.0 - ndv, 5.0);
+  float fres = min(0.025 + 0.975 * pow(1.0 - ndv, 5.0), 0.58); // never a full mirror: the pool keeps its colour at a glance
   vec3 R = reflect(-V, N);
   R.y = abs(R.y);
-  vec3 sky = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.55));
+  vec3 sky = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.3)) * 0.82;
   float tsh = terrainShadow(vW, vW.y - 0.3);
   float sd = max(dot(R, uSunDir), 0.0);
   float glint = (pow(sd, 380.0) * 9.0 + pow(sd, 40.0) * 0.3) * tsh;
   float d = max(vDepth, 0.0);
   vec3 light = uAmbSky * 0.85 + uSunColor * max(uSunDir.y, 0.05) * 0.5 * (0.35 + 0.65 * tsh);
-  vec3 body = mix(uShallow, uDeep, 1.0 - exp(-d * 1.15)) * light;
+  vec3 body = mix(uShallow, uDeep, 1.0 - exp(-d * 1.15)) * light * 1.25;
   // caustic shimmer in the shallows
   float ca = smoothstep(0.55, 0.9, n2.r * n3.g * 2.2) * exp(-d * 1.6) * tsh;
   body += uSunColor * ca * 0.12;
   vec3 col = mix(body, sky, fres) + uSunColor * glint;
   float edge = smoothstep(0.0, 0.07, vDepth);
-  float foam = smoothstep(0.16, 0.02, d) * smoothstep(0.42, 0.62, n2.g + n3.r * 0.4);
+  float foam = (1.0 - smoothstep(0.02, 0.16, d)) * smoothstep(0.42, 0.62, n2.g + n3.r * 0.4);
   col = mix(col, light * vec3(0.92, 0.9, 0.82), foam * 0.35);
   float alpha = mix(1.0 - exp(-d * 2.6), 1.0, fres) * edge;
   alpha = max(alpha, foam * 0.5 * edge);
