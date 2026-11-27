@@ -140,6 +140,8 @@ export class CameraRig implements CameraRigApi {
 
     const speed = m.speed;
     const sliding = m.state === 'slide';
+    // Long boom (the Singer): with thumbs busy, settle high and look down the length of the thing.
+    if (this.follow && this.sinceLook > 0.8) this.pitch = damp(this.pitch, -0.44, 1.4, dt);
     // Lazy follow: with thumbs busy, the camera drifts behind the direction of travel.
     if (this.mode !== 'first' && !m.strafe && !cine.active && speed > 1.2) {
       const device = input.device;
@@ -203,11 +205,13 @@ export class CameraRig implements CameraRigApi {
     const ox = this.pivot.x + _r.x * shoulder, oy = this.pivot.y + lift, oz = this.pivot.z + _r.z * shoulder;
     // Collision: pull in instantly, ease back out.
     let free = this.dist;
-    const hit = raycastWorld(ox, oy, oz, -_f.x, -_f.y, -_f.z, this.dist + 0.4);
-    if (hit.hit) free = Math.max(0.5, hit.t - 0.35);
+    // A long follow boom (the Singer) rides over the dunes instead of being pulled in by them:
+    // the ground clamp below lifts the camera where a crest gets in the way.
+    const hit = fol ? null : raycastWorld(ox, oy, oz, -_f.x, -_f.y, -_f.z, this.dist + 0.4);
+    if (hit && hit.hit) free = Math.max(0.5, hit.t - 0.35);
     this.boom = free < this.boom ? free : Math.min(free, this.boom + T.boomOut * dt);
     _p.set(ox - _f.x * this.boom, oy - _f.y * this.boom, oz - _f.z * this.boom);
-    const gy = G.terrain.heightAt(_p.x, _p.z) + 0.35;
+    const gy = G.terrain.heightAt(_p.x, _p.z) + (fol ? 2.5 : 0.35);
     if (_p.y < gy && m.pos.y > gy - 6) _p.y = gy; // not when the player is underground (the Undercroft)
 
     // ---- first person eye ----

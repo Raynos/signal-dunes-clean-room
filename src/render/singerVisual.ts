@@ -11,7 +11,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const _p = new THREE.Vector3(), _t = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
 const _col = new THREE.Color();
 
-const C_BACK = 0x43362f, C_GAP = 0x1c1412, C_FLANK = 0x7c6148, C_BELLY = 0xc2a882, C_BONE = 0xe8dcc0, C_THROAT = 0x3a1410;
+const C_BACK = 0x5e4a3a, C_GAP = 0x2c201b, C_FLANK = 0x7c6148, C_BELLY = 0xc2a882, C_BONE = 0xe8dcc0, C_THROAT = 0x3a1410;
 
 export class SingerVisual {
   readonly mesh: THREE.Mesh;

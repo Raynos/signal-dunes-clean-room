@@ -131,8 +131,8 @@ export const SINGER_TUNING = {
   shakeSlam: 0.9,
   shakeBreachNear: 0.5,
   /** Camera framing while on it (CameraRig.follow / roll, when the rig has them). */
-  camDist: 26,
-  camHeight: 3.5,
+  camDist: 30,
+  camHeight: 6.5,
   /** Camera roll per radian of body bank: the horizon tilts in a turn. */
   camRollK: 0.6,
   /** Hold interact in loose sand to plant the Caller when it is needed (the finale), else HUD only. */
