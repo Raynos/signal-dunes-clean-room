@@ -123,7 +123,7 @@ void main() {
   // broad colour beds, then thin contrasting bands inside them
   vec3 alb = mix(uDark, uLight, smoothstep(0.38, 0.62, b1));
   alb = mix(alb, uLight * 1.05, smoothstep(0.52, 0.7, b2) * 0.25);
-  alb = mix(alb, uDark * 0.8, smoothstep(0.42, 0.34, b2) * 0.4);
+  alb = mix(alb, uDark * 0.8, (1.0 - smoothstep(0.34, 0.42, b2)) * 0.4);
   // fine laminations
   float lam = sin(sy * 5.5 + b3 * 9.0) * 0.5 + 0.5;
   float lamAA = 1.0 - smoothstep(0.6, 2.0, fwidth(sy * 5.5));
@@ -184,10 +184,10 @@ void main() {
   if (uVeinGlow > 0.001) {
     float v1 = abs(tri(tp, bw, 0.045).a - 0.5);
     float v2 = abs(tri(tp, bw, 0.016).r - 0.5);
-    float vein = smoothstep(0.022, 0.0, v1) * smoothstep(0.1, 0.02, v2);
+    float vein = (1.0 - smoothstep(0.0, 0.022, v1)) * (1.0 - smoothstep(0.02, 0.1, v2));
     float pulse = 0.65 + 0.35 * sin(uTime * 1.3 + tp.y * 0.08);
     col += uVein * vein * uVeinGlow * pulse * 6.0;
-    col = mix(col, col * 0.7, smoothstep(0.06, 0.0, v1) * uVeinGlow * 0.5);
+    col = mix(col, col * 0.7, (1.0 - smoothstep(0.0, 0.06, v1)) * uVeinGlow * 0.5);
   }
 
   col = atmoFog(col, wp);

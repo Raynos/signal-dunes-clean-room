@@ -7,11 +7,22 @@ import { ActorManager } from './entities/actor';
 import { PlayerMotor } from './entities/playerMotor';
 import { PlayerRig } from './entities/playerRig';
 import { CameraRig } from './entities/cameraRig';
+import { Rpg } from './rpg/rpg';
+import { registerSave, loadGame } from './rpg/save';
+import { initQuests } from './quests';
+import { bootCombat } from './combat';
+import { installAudioDirector, directorUpdate } from './audio/director';
+import { Fx } from './render/fx';
+import { installVisuals } from './render/visuals';
+import { initEnemies } from './enemies';
+import { initMounts, updateMounts } from './mounts';
 
 export async function startGame(stage: Stage) {
   const terrain = stage.terrain;
   G.actors = new ActorManager();
   G.input = new Input(G.canvas);
+  G.rpg = new Rpg();
+
   const motor = new PlayerMotor();
   G.motor = motor;
   motor.teleport(PLAYER_START.x, terrain.heightAt(PLAYER_START.x, PLAYER_START.z), PLAYER_START.z, PLAYER_START.yaw);
@@ -20,16 +31,41 @@ export async function startGame(stage: Stage) {
   cam.snap(PLAYER_START.yaw, -0.06);
   const playerRig = new PlayerRig();
   G.playerRig = playerRig;
+  const fx = new Fx();
+  G.fx = fx;
+
+  const quests = initQuests();
+  quests.registerSaves(registerSave);
+  const { combat, projectiles, pickups } = bootCombat();
+  installVisuals();
+  initMounts();
+  const spawner = initEnemies();
+  installAudioDirector();
+
+  // A save from an earlier session continues where it left off (the title screen offers New Game).
+  if (!new URLSearchParams(location.search).has('fresh')) loadGame();
 
   stage.update.push((dt, rawDt) => {
     G.input.update(rawDt);
     if (dt <= 0) return;
+    G.rpg.update(dt);
+    combat.update(dt);
+    updateMounts(dt);
     motor.update(dt, cam.yaw);
     G.physics.step();
+    spawner.update(dt);
     G.actors.update(dt);
+    projectiles.update(dt);
+    pickups.update(dt);
+    quests.update(dt);
     playerRig.update(dt);
+    playerRig.handR.getWorldPosition(fx.whipHand);
     stage.focus.copy(motor.pos);
   });
   stage.camera = (_dt, rawDt) => cam.update(rawDt);
+  stage.late.push((dt, rawDt) => {
+    fx.update(dt);
+    directorUpdate(rawDt);
+  });
   stage.end.push(() => G.input.endFrame());
 }

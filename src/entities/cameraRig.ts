@@ -125,6 +125,8 @@ export class CameraRig implements CameraRigApi {
 
     // ---- look ----
     const look = input.consumeLook();
+    // Aim assist needs to know what the player themselves asked for this frame.
+    (G.combat as any)?.noteLook?.(look.yaw, look.pitch, dt);
     const cine = this.cine;
     cine.blend = damp(cine.blend, cine.active ? 1 : 0, 3.5, dt);
     if (!cine.active) {

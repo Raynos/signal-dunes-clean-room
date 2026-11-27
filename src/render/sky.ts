@@ -63,7 +63,7 @@ void main() {
   vec3 fogc = mix(uFogColor, uFogSunColor, pow(sunD, 5.0) * 0.85 + pow(sunD, 48.0) * 0.5);
   col = mix(col, fogc, clamp(band * 1.25 + uWind.w * 0.9, 0.0, 1.0));
   // Below the horizon: just fog.
-  col = mix(col, fogc, smoothstep(0.0, -0.06, dir.y));
+  col = mix(col, fogc, (1.0 - smoothstep(-0.06, 0.0, dir.y)));
 
   // Sun: wide Mie glow, tight corona, disc
   vec3 sunC = uSunColor;
@@ -95,7 +95,7 @@ void main() {
     vec2 g = floor(suv * 220.0);
     float r = hash(g);
     vec2 f = fract(suv * 220.0) - 0.5;
-    float star = step(0.985, r) * smoothstep(0.35, 0.0, length(f + (vec2(hash(g + 3.0), hash(g + 7.0)) - 0.5) * 0.5));
+    float star = step(0.985, r) * (1.0 - smoothstep(0.0, 0.35, length(f + (vec2(hash(g + 3.0), hash(g + 7.0)) - 0.5) * 0.5)));
     float tw = 0.7 + 0.3 * sin(uTime * (2.0 + r * 6.0) + r * 60.0);
     col += vec3(0.9, 0.95, 1.0) * star * tw * uStars * (1.0 - band) * 1.6;
   }

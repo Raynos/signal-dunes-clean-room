@@ -1,0 +1,977 @@
+// Effects: everything gameplay asks for through `fx:*` events, plus the player's own sand.
+// Two instanced particle batches (lit dust, additive light), pooled arcs / rings / ground warnings,
+// projectiles in flight and the whip cord. No allocations per frame.
+
+import * as THREE from 'three';
+import { G } from '../core/g';
+import { U, ATMO_PARS } from './atmosphere';
+import { groundYBelow } from '../core/physics';
+import { clamp01, lerp } from '../core/math';
+
+// ---------------------------------------------------------------------------------------------
+// Particles
+// ---------------------------------------------------------------------------------------------
+
+const STRIDE = 16;
+/** Sprite shapes. */
+const PUFF = 0, STREAK = 1, CHIP = 2, GLOW = 3;
+
+class ParticleBatch {
+  readonly mesh: THREE.Mesh;
+  n = 0;
+  private cap: number;
+  // simulation state (struct of arrays)
+  private p: Float32Array; // x y z
+  private v: Float32Array; // vx vy vz
+  private life: Float32Array;
+  private max: Float32Array;
+  private s0: Float32Array;
+  private s1: Float32Array;
+  private rot: Float32Array;
+  private rv: Float32Array;
+  private col: Float32Array; // r g b a
+  private drag: Float32Array;
+  private grav: Float32Array;
+  private stretch: Float32Array;
+  private kind: Uint8Array;
+  private seed: Float32Array;
+  private bounce: Uint8Array;
+  private data: Float32Array;
+  private buf: THREE.InstancedInterleavedBuffer;
+  private geo: THREE.InstancedBufferGeometry;
+
+  constructor(cap: number, additive: boolean) {
+    this.cap = cap;
+    this.p = new Float32Array(cap * 3);
+    this.v = new Float32Array(cap * 3);
+    this.life = new Float32Array(cap);
+    this.max = new Float32Array(cap);
+    this.s0 = new Float32Array(cap);
+    this.s1 = new Float32Array(cap);
+    this.rot = new Float32Array(cap);
+    this.rv = new Float32Array(cap);
+    this.col = new Float32Array(cap * 4);
+    this.drag = new Float32Array(cap);
+    this.grav = new Float32Array(cap);
+    this.stretch = new Float32Array(cap);
+    this.kind = new Uint8Array(cap);
+    this.seed = new Float32Array(cap);
+    this.bounce = new Uint8Array(cap);
+    this.data = new Float32Array(cap * STRIDE);
+
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const buf = new THREE.InstancedInterleavedBuffer(this.data, STRIDE);
+    buf.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('aPos', new THREE.InterleavedBufferAttribute(buf, 4, 0));
+    geo.setAttribute('aVel', new THREE.InterleavedBufferAttribute(buf, 4, 4));
+    geo.setAttribute('aCol', new THREE.InterleavedBufferAttribute(buf, 4, 8));
+    geo.setAttribute('aMisc', new THREE.InterleavedBufferAttribute(buf, 4, 12));
+    geo.instanceCount = 0;
+    this.buf = buf;
+    this.geo = geo;
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: U as any,
+      transparent: true,
+      depthWrite: false,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      defines: additive ? { ADDITIVE: 1 } : {},
+      vertexShader: /* glsl */ `
+        attribute vec4 aPos; attribute vec4 aVel; attribute vec4 aCol; attribute vec4 aMisc;
+        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; varying vec3 vWorld;
+        void main() {
+          vec3 c = aPos.xyz;
+          float size = aPos.w;
+          vec4 mv = viewMatrix * vec4(c, 1.0);
+          vec2 off;
+          if (aVel.w > 0.0) {
+            vec3 vv = (viewMatrix * vec4(aVel.xyz, 0.0)).xyz;
+            vec2 ax = normalize(vv.xy + vec2(1e-5, 0.0));
+            float len = size * (1.0 + aVel.w * length(aVel.xyz));
+            off = ax * position.y * len + vec2(-ax.y, ax.x) * position.x * size;
+          } else {
+            float cr = cos(aMisc.x), sr = sin(aMisc.x);
+            off = vec2(position.x * cr - position.y * sr, position.x * sr + position.y * cr) * size;
+          }
+          mv.xy += off;
+          gl_Position = projectionMatrix * mv;
+          vUv = position.xy;
+          vCol = aCol;
+          // dust right on the lens would white out the view: let it thin as it passes
+          if (aMisc.y < 0.5) vCol.a *= smoothstep(0.5, 2.6, -mv.z);
+          vMisc = aMisc.yzw;
+          vWorld = c;
+        }`,
+      fragmentShader: /* glsl */ `
+        ${ATMO_PARS}
+        uniform sampler2D uNoiseTex;
+        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; varying vec3 vWorld;
+        void main() {
+          float kind = vMisc.x;
+          float d = length(vUv);
+          float a;
+          float billow = 1.0;
+          if (kind < 0.5) {
+            // puff: a ball of dust with a billowing outline, eaten away by noise as it ages
+            vec2 nuv = vUv * 0.17 + vMisc.y * vec2(7.31, 3.17);
+            float n1 = texture2D(uNoiseTex, nuv).r;
+            float n2 = texture2D(uNoiseTex, nuv * 3.3 + 0.31).g;
+            float n = n1 * 0.6 + n2 * 0.4;
+            float body = 1.0 - d * d;
+            float erode = mix(0.2, 0.8, vMisc.z);
+            a = smoothstep(0.0, 0.5, body * (0.45 + n * 1.1) - erode);
+            a *= 1.0 - smoothstep(0.8, 1.0, d);
+            // lumps: thick parts catch the light, the gaps between them sit darker
+            billow = 0.7 + 0.6 * n2 * (0.5 + 0.5 * n1);
+          } else if (kind < 1.5) {
+            a = (1.0 - smoothstep(0.0, 1.0, abs(vUv.x))) * (1.0 - smoothstep(0.15, 1.0, abs(vUv.y)));
+            a *= a;
+          } else if (kind < 2.5) {
+            a = step(abs(vUv.x) * 1.25 + abs(vUv.y), 0.92);
+          } else {
+            a = (1.0 - smoothstep(0.0, 1.0, d));
+            a = a * a * a;
+          }
+          a *= vCol.a;
+          if (a < 0.004) discard;
+          #ifdef ADDITIVE
+            vec3 col = vCol.rgb * a;
+            // fade with fog so distant glows do not punch through haze
+            float keep = 1.0 - clamp(length(vWorld - cameraPosition) * uFogParams.x * 0.6, 0.0, 0.85);
+            gl_FragColor = vec4(col * keep, 1.0);
+          #else
+            float sh = terrainShadow(vWorld, vWorld.y - 0.5);
+            vec3 vdir = normalize(vWorld - cameraPosition);
+            // dust lights up when you look through it toward the sun
+            float fwd = pow(max(dot(vdir, uSunDir), 0.0), 6.0);
+            float shade = kind > 1.5 ? 1.0 : billow;
+            vec3 light = atmoAmbient(vec3(0.0, 1.0, 0.0)) * 0.85 + uSunColor * (0.4 + 0.9 * fwd) * sh * (1.0 - uUnderground);
+            vec3 col = vCol.rgb * light * shade;
+            col = atmoFog(col, vWorld);
+            gl_FragColor = vec4(col, a);
+          #endif
+        }`,
+    });
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = additive ? 12 : 10;
+  }
+
+  /** Add one particle. Returns its index (valid until the next update) or -1 when full. */
+  add(
+    x: number, y: number, z: number, vx: number, vy: number, vz: number,
+    life: number, s0: number, s1: number, r: number, g: number, b: number, a: number,
+    kind = PUFF, grav = 0, drag = 1.5, stretch = 0, bounce = 0,
+  ): number {
+    let i = this.n;
+    if (i >= this.cap) {
+      // full: recycle the oldest-looking slot rather than dropping new effects
+      i = (Math.random() * this.cap) | 0;
+    } else this.n++;
+    const i3 = i * 3, i4 = i * 4;
+    this.p[i3] = x; this.p[i3 + 1] = y; this.p[i3 + 2] = z;
+    this.v[i3] = vx; this.v[i3 + 1] = vy; this.v[i3 + 2] = vz;
+    this.life[i] = 0; this.max[i] = life;
+    this.s0[i] = s0; this.s1[i] = s1;
+    this.rot[i] = Math.random() * 6.283; this.rv[i] = (Math.random() - 0.5) * (kind === CHIP ? 14 : 1.6);
+    this.col[i4] = r; this.col[i4 + 1] = g; this.col[i4 + 2] = b; this.col[i4 + 3] = a;
+    this.drag[i] = drag; this.grav[i] = grav; this.stretch[i] = stretch;
+    this.kind[i] = kind; this.seed[i] = Math.random(); this.bounce[i] = bounce;
+    return i;
+  }
+
+  update(dt: number) {
+    const { p, v, life, max, s0, s1, rot, rv, col, drag, grav, stretch, kind, seed, bounce, data } = this;
+    const w = U.uWind.value;
+    const wx = w.x * (0.6 + w.y * 1.6 + w.w * 6), wz = w.z * (0.6 + w.y * 1.6 + w.w * 6);
+    const terrain = G.terrain;
+    const under = U.uUnderground.value > 0.5;
+    let n = this.n;
+    let o = 0;
+    for (let i = 0; i < n; ) {
+      life[i] += dt;
+      if (life[i] >= max[i]) {
+        // swap-remove
+        n--;
+        if (i !== n) {
+          const a3 = i * 3, b3 = n * 3, a4 = i * 4, b4 = n * 4;
+          p[a3] = p[b3]; p[a3 + 1] = p[b3 + 1]; p[a3 + 2] = p[b3 + 2];
+          v[a3] = v[b3]; v[a3 + 1] = v[b3 + 1]; v[a3 + 2] = v[b3 + 2];
+          life[i] = life[n]; max[i] = max[n]; s0[i] = s0[n]; s1[i] = s1[n]; rot[i] = rot[n]; rv[i] = rv[n];
+          col[a4] = col[b4]; col[a4 + 1] = col[b4 + 1]; col[a4 + 2] = col[b4 + 2]; col[a4 + 3] = col[b4 + 3];
+          drag[i] = drag[n]; grav[i] = grav[n]; stretch[i] = stretch[n]; kind[i] = kind[n]; seed[i] = seed[n]; bounce[i] = bounce[n];
+        }
+        continue;
+      }
+      const i3 = i * 3;
+      const k = Math.exp(-drag[i] * dt);
+      const puff = kind[i] === PUFF;
+      // puffs are carried by the wind; solids are not
+      const ax = puff ? wx : 0, az = puff ? wz : 0;
+      v[i3] = (v[i3] - ax) * k + ax;
+      v[i3 + 1] = v[i3 + 1] * k - grav[i] * dt;
+      v[i3 + 2] = (v[i3 + 2] - az) * k + az;
+      p[i3] += v[i3] * dt; p[i3 + 1] += v[i3 + 1] * dt; p[i3 + 2] += v[i3 + 2] * dt;
+      if (bounce[i] && !under) {
+        const gy = terrain.heightAt(p[i3], p[i3 + 2]) + 0.03;
+        if (p[i3 + 1] < gy) {
+          p[i3 + 1] = gy;
+          v[i3 + 1] = Math.abs(v[i3 + 1]) * 0.32;
+          v[i3] *= 0.55; v[i3 + 2] *= 0.55;
+          rv[i] *= 0.5;
+        }
+      }
+      rot[i] += rv[i] * dt;
+      const t = life[i] / max[i];
+      const i4 = i * 4;
+      // fade: quick in, long out
+      const fade = puff ? Math.min(1, t * 9) * (1 - t) * (1 - t) * 1.15 : kind[i] === CHIP ? Math.min(1, (1 - t) * 5) : 1 - t * t;
+      const e = 1 - (1 - t) * (1 - t);
+      data[o] = p[i3]; data[o + 1] = p[i3 + 1]; data[o + 2] = p[i3 + 2]; data[o + 3] = lerp(s0[i], s1[i], puff ? e : t);
+      data[o + 4] = v[i3]; data[o + 5] = v[i3 + 1]; data[o + 6] = v[i3 + 2]; data[o + 7] = stretch[i];
+      data[o + 8] = col[i4]; data[o + 9] = col[i4 + 1]; data[o + 10] = col[i4 + 2]; data[o + 11] = col[i4 + 3] * fade;
+      data[o + 12] = rot[i]; data[o + 13] = kind[i]; data[o + 14] = seed[i]; data[o + 15] = t;
+      o += STRIDE;
+      i++;
+    }
+    this.n = n;
+    this.geo.instanceCount = n;
+    this.mesh.visible = n > 0;
+    if (n > 0) {
+      this.buf.clearUpdateRanges();
+      this.buf.addUpdateRange(0, n * STRIDE);
+      this.buf.needsUpdate = true;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pooled meshes: slash arcs, ground rings, telegraphs
+// ---------------------------------------------------------------------------------------------
+
+interface Timed {
+  mesh: THREE.Mesh;
+  t: number;
+  dur: number;
+  on: boolean;
+}
+
+function makeArcGeometry(): THREE.BufferGeometry {
+  // A swept blade: wide in the middle of the swing, tapering to both ends. uv.x along, uv.y across.
+  const seg = 28;
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  const span = 2.5;
+  for (let i = 0; i <= seg; i++) {
+    const u = i / seg;
+    const a = (u - 0.5) * span;
+    const wdt = Math.sin(u * Math.PI);
+    const rO = 1.0, rI = 1.0 - 0.55 * wdt;
+    // local: forward is -z, swing goes right to left
+    pos.push(Math.sin(-a) * rO, 0, -Math.cos(a) * rO, Math.sin(-a) * rI, 0, -Math.cos(a) * rI);
+    uv.push(u, 1, u, 0);
+    if (i < seg) {
+      const b = i * 2;
+      idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+const ARC_FRAG = /* glsl */ `
+  uniform float uT; uniform vec3 uColor;
+  varying vec2 vUv;
+  void main() {
+    // the bright edge sweeps along the arc; a tail fades behind it
+    float head = uT * 1.25;
+    float behind = head - vUv.x;
+    float a = smoothstep(0.0, 0.03, behind) * exp(-behind * 2.4);
+    float edge = smoothstep(0.1, 1.0, vUv.y);
+    a *= edge * edge * 0.8 + 0.3 * vUv.y;
+    a *= 1.0 - smoothstep(0.6, 1.0, uT);
+    // fine streaks along the sweep, like the air tearing
+    a *= 0.8 + 0.2 * sin(vUv.y * 46.0 + vUv.x * 3.0);
+    gl_FragColor = vec4(uColor * a * (1.4 + 5.0 * edge * edge * edge * edge), 1.0);
+  }`;
+const BASIC_VERT = /* glsl */ `
+  varying vec2 vUv; varying vec3 vWorld;
+  void main() {
+    vUv = uv;
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorld = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }`;
+
+const RING_FRAG = /* glsl */ `
+  uniform float uT; uniform vec3 uColor; uniform float uSoft;
+  varying vec2 vUv;
+  void main() {
+    vec2 q = vUv * 2.0 - 1.0;
+    float d = length(q);
+    float r = 1.0 - (1.0 - uT) * (1.0 - uT);
+    float wdt = mix(0.16, 0.05, uT) + uSoft;
+    float a = (1.0 - smoothstep(0.0, wdt, abs(d - r * 0.92))) * (1.0 - uT) * (1.0 - uT);
+    a += (1.0 - smoothstep(0.0, r * 0.92 + 0.001, d)) * 0.12 * (1.0 - uT) * (1.0 - uT) * (1.0 - uSoft * 4.0);
+    gl_FragColor = vec4(uColor * a, 1.0);
+  }`;
+
+// Ground warnings: a grid draped on the ground, shape drawn in the fragment shader.
+const TG_N = 12;
+const TG_FRAG = /* glsl */ `
+  uniform float uT; uniform vec3 uColor; uniform vec4 uShape; // x: 0 circle 1 cone 2 line, y: arc/2, z: width/length
+  uniform float uTime;
+  varying vec2 vUv;
+  void main() {
+    vec2 q = vUv * 2.0 - 1.0; // forward is -y
+    float d;      // 0 centre .. 1 edge, the fill coordinate
+    float inside; // signed distance-ish to the border (positive inside), in uv units
+    if (uShape.x < 0.5) {
+      d = length(q);
+      inside = 1.0 - d;
+    } else if (uShape.x < 1.5) {
+      d = length(q);
+      float ang = abs(atan(q.x, -q.y));
+      inside = min(1.0 - d, (uShape.y - ang) * d);
+    } else {
+      d = clamp(-q.y * 0.5 + 0.5, 0.0, 1.0);
+      inside = min(min(uShape.z - abs(q.x), 1.0 - abs(q.y)), 1.0);
+    }
+    if (inside < 0.0) discard;
+    float border = (1.0 - smoothstep(0.0, 0.05, inside));
+    float fill = step(d, uT);
+    float front = (1.0 - smoothstep(0.0, 0.07, abs(d - uT))) * step(d, uT + 0.02);
+    float pulse = 0.75 + 0.25 * sin(uTime * 14.0);
+    float a = 0.1 + fill * 0.26 + border * 0.75 * pulse + front * 0.55;
+    // flash as it lands, then gone
+    a *= 1.0 + smoothstep(0.86, 1.0, uT) * 1.6;
+    a *= smoothstep(0.0, 0.06, uT + 0.03);
+    gl_FragColor = vec4(uColor * (0.75 + 0.6 * border + 0.5 * front), clamp(a * 1.25, 0.0, 0.9));
+  }`;
+
+function addMat(frag: string, uniforms: Record<string, THREE.IUniform>, additive = true, side: THREE.Side = THREE.DoubleSide) {
+  return new THREE.ShaderMaterial({
+    uniforms, vertexShader: BASIC_VERT, fragmentShader: frag,
+    transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, side,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Projectiles
+// ---------------------------------------------------------------------------------------------
+
+interface Shot {
+  id: number;
+  on: boolean;
+  mesh: THREE.Mesh;
+  kind: string;
+  x: number; y: number; z: number;
+  vx: number; vy: number; vz: number;
+  g: number;
+  hostile: boolean;
+  age: number;
+  acc: number;
+}
+
+function shaftGeometry(len: number, rad: number, head: number, fletch: boolean): THREE.BufferGeometry {
+  // Points along -z (three's lookAt convention is +z toward target for meshes; we orient manually).
+  const parts: THREE.BufferGeometry[] = [];
+  const sh = new THREE.CylinderGeometry(rad, rad, len, 5, 1);
+  sh.rotateX(Math.PI / 2);
+  parts.push(sh);
+  const hd = new THREE.ConeGeometry(rad * 2.6, head, 4, 1);
+  hd.rotateX(-Math.PI / 2);
+  hd.translate(0, 0, -len / 2 - head / 2);
+  parts.push(hd);
+  if (fletch) {
+    for (let i = 0; i < 3; i++) {
+      const f = new THREE.PlaneGeometry(rad * 7, len * 0.2);
+      f.rotateX(Math.PI / 2);
+      f.translate(rad * 3.5, 0, len / 2 - len * 0.12);
+      f.rotateZ((i / 3) * Math.PI * 2);
+      parts.push(f);
+    }
+  }
+  // merge
+  let nv = 0, ni = 0;
+  for (const p of parts) { nv += p.attributes.position.count; ni += p.index!.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), idx = new Uint16Array(ni);
+  let vo = 0, io = 0;
+  for (const p of parts) {
+    pos.set(p.attributes.position.array as Float32Array, vo * 3);
+    nor.set(p.attributes.normal.array as Float32Array, vo * 3);
+    const ix = p.index!.array;
+    for (let i = 0; i < ix.length; i++) idx[io + i] = ix[i] + vo;
+    vo += p.attributes.position.count; io += ix.length;
+    p.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The system
+// ---------------------------------------------------------------------------------------------
+
+const SAND: [number, number, number] = [0.8, 0.6, 0.39];
+const _c = new THREE.Color();
+const _v = new THREE.Vector3();
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _m = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _z = new THREE.Vector3(0, 0, -1);
+
+function rnd(a: number, b: number) { return a + Math.random() * (b - a); }
+
+export class Fx {
+  readonly dust = new ParticleBatch(2600, false);
+  readonly glow = new ParticleBatch(1400, true);
+  private arcs: Timed[] = [];
+  private rings: Timed[] = [];
+  private tgs: Timed[] = [];
+  private shots: Shot[] = [];
+  private shotGeo: Record<string, THREE.BufferGeometry> = {};
+  private shotMat: THREE.MeshBasicMaterial;
+  private shotGlow: THREE.MeshBasicMaterial;
+  private whip: THREE.Mesh;
+  private whipPos: Float32Array;
+  private whipPts: Float32Array;
+  private whipOn = 0;
+  private whipTip = new THREE.Vector3();
+  private slideAcc = 0;
+  private arcFlip = 1;
+  private runAcc = 0;
+  /** Where the whip leaves the hand; the player rig sets this each frame. */
+  readonly whipHand = new THREE.Vector3();
+  /** Colour of sand under the player's feet (set from the biome). */
+  readonly sand = new THREE.Color(SAND[0], SAND[1], SAND[2]);
+
+  constructor() {
+    const scene = G.scene;
+    scene.add(this.dust.mesh, this.glow.mesh);
+
+    const arcGeo = makeArcGeometry();
+    for (let i = 0; i < 10; i++) {
+      const mesh = new THREE.Mesh(arcGeo, addMat(ARC_FRAG, { uT: { value: 0 }, uColor: { value: new THREE.Color() } }));
+      mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 13;
+      scene.add(mesh);
+      this.arcs.push({ mesh, t: 0, dur: 0.2, on: false });
+    }
+    const ringGeo = new THREE.PlaneGeometry(2, 2, 1, 1);
+    ringGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 12; i++) {
+      const mesh = new THREE.Mesh(ringGeo, addMat(RING_FRAG, { uT: { value: 0 }, uColor: { value: new THREE.Color() }, uSoft: { value: 0 } }));
+      mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 11;
+      scene.add(mesh);
+      this.rings.push({ mesh, t: 0, dur: 0.5, on: false });
+    }
+    for (let i = 0; i < 20; i++) {
+      const g = new THREE.PlaneGeometry(2, 2, TG_N, TG_N);
+      g.rotateX(-Math.PI / 2);
+      const mesh = new THREE.Mesh(g, addMat(TG_FRAG, {
+        uT: { value: 0 }, uColor: { value: new THREE.Color() }, uShape: { value: new THREE.Vector4() }, uTime: U.uTime,
+      }, false));
+      mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 9;
+      scene.add(mesh);
+      this.tgs.push({ mesh, t: 0, dur: 1, on: false });
+    }
+
+    this.shotGeo.arrow = shaftGeometry(0.82, 0.011, 0.07, true);
+    this.shotGeo.javelin = shaftGeometry(1.7, 0.022, 0.24, false);
+    this.shotGeo.spine = shaftGeometry(0.6, 0.03, 0.3, false);
+    this.shotGeo.bullet = shaftGeometry(1.6, 0.012, 0.05, false);
+    this.shotGeo.orb = new THREE.IcosahedronGeometry(0.16, 1);
+    this.shotMat = new THREE.MeshBasicMaterial({ color: 0x3a2a1c });
+    this.shotGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 4.2, 2.2) });
+
+    // Whip cord: a camera-facing ribbon rebuilt each frame.
+    const WN = 28;
+    this.whipPts = new Float32Array(WN * 3);
+    this.whipPos = new Float32Array(WN * 2 * 3);
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.BufferAttribute(this.whipPos, 3).setUsage(THREE.DynamicDrawUsage));
+    const wi: number[] = [];
+    for (let i = 0; i < WN - 1; i++) { const b = i * 2; wi.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    wg.setIndex(wi);
+    this.whip = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0x24160e, side: THREE.DoubleSide }));
+    this.whip.frustumCulled = false; this.whip.visible = false;
+    scene.add(this.whip);
+
+    const ev = G.events;
+    ev.on('fx:spawn', (e) => this.spawn(e.kind, e.x, e.y, e.z, e));
+    ev.on('fx:telegraph', (e) => this.telegraph(e));
+    ev.on('fx:projectile', (e) => this.shotStart(e));
+    ev.on('fx:projectileEnd', (e) => this.shotEnd(e));
+    ev.on('player:footstep', (e) => {
+      if (e.surface === 'rock' || e.surface === 'water') return;
+      const k = clamp01(e.speed / 9);
+      this.puffs(e.x, e.y + 0.05, e.z, 2 + ((k * 3) | 0), 0.5 + k * 0.9, 0.14 + k * 0.1, 0.5 + k * 0.4, 0.32);
+    });
+    ev.on('player:land', (e) => {
+      const m = G.motor;
+      if (!m) return;
+      const k = clamp01(e.impact);
+      if (k < 0.08) return;
+      this.ringOfDust(m.pos.x, m.pos.y + 0.08, m.pos.z, 8 + ((k * 16) | 0), 1.6 + k * 4.5, 0.3 + k * 0.45, 0.42);
+      if (k > 0.55) this.ring(m.pos.x, m.pos.y + 0.06, m.pos.z, 1.6 + k * 2.4, 0.4, this.sand.r * 0.5, this.sand.g * 0.42, this.sand.b * 0.3, 0.06);
+    });
+    ev.on('player:jump', () => {
+      const m = G.motor;
+      if (m) this.puffs(m.pos.x, m.pos.y + 0.05, m.pos.z, 5, 1.1, 0.2, 0.55, 0.34);
+    });
+    ev.on('player:dodge', (e) => {
+      const m = G.motor;
+      if (!m) return;
+      for (let i = 0; i < 9; i++) {
+        this.dust.add(m.pos.x + rnd(-0.2, 0.2), m.pos.y + rnd(0.05, 0.3), m.pos.z + rnd(-0.2, 0.2),
+          -e.dirX * rnd(0.5, 2.6) + rnd(-0.6, 0.6), rnd(0.3, 1.2), -e.dirZ * rnd(0.5, 2.6) + rnd(-0.6, 0.6),
+          rnd(0.5, 0.9), 0.2, rnd(0.6, 1.0), this.sand.r, this.sand.g, this.sand.b, 0.36, PUFF, -0.2, 2.2);
+      }
+    });
+  }
+
+  // ---- building blocks ----
+
+  /** Low rolling puffs of sand. */
+  puffs(x: number, y: number, z: number, n: number, speed: number, size: number, life: number, alpha: number) {
+    const s = this.sand;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, sp = speed * rnd(0.3, 1);
+      this.dust.add(x + Math.cos(a) * 0.1, y, z + Math.sin(a) * 0.1, Math.cos(a) * sp, rnd(0.15, 0.6) * speed, Math.sin(a) * sp,
+        life * rnd(0.7, 1.3), size, size * rnd(2.6, 4), s.r, s.g, s.b, alpha * rnd(0.6, 1), PUFF, -0.15, 2.4);
+    }
+  }
+
+  /** A ring of dust racing outward along the ground. */
+  ringOfDust(x: number, y: number, z: number, n: number, speed: number, size: number, alpha: number) {
+    const s = this.sand;
+    const a0 = Math.random() * 6.283;
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * 6.283 + rnd(-0.12, 0.12), sp = speed * rnd(0.75, 1.1);
+      this.dust.add(x + Math.cos(a) * 0.25, y, z + Math.sin(a) * 0.25, Math.cos(a) * sp, rnd(0.1, 0.7), Math.sin(a) * sp,
+        rnd(0.6, 1.1), size, size * rnd(3, 4.6), s.r, s.g, s.b, alpha * rnd(0.6, 1), PUFF, -0.1, 2.6);
+    }
+  }
+
+  /** A fountain of sand: grains thrown up plus a body of dust. */
+  burst(x: number, y: number, z: number, scale: number, dx = 0, dy = 1, dz = 0) {
+    const s = this.sand;
+    const n = Math.min(46, (10 + scale * 12) | 0);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, sp = rnd(0.6, 3.2) * scale, up = rnd(2.2, 6.5) * Math.sqrt(scale);
+      this.dust.add(x + Math.cos(a) * 0.2 * scale, y + 0.1, z + Math.sin(a) * 0.2 * scale,
+        Math.cos(a) * sp + dx * up * 0.7, up * (0.35 + 0.65 * dy), Math.sin(a) * sp + dz * up * 0.7,
+        rnd(0.8, 1.7), 0.3 * scale, rnd(1.1, 2.1) * scale, s.r, s.g, s.b, rnd(0.28, 0.5), PUFF, 3.4, 1.5);
+    }
+    const g = Math.min(40, (8 + scale * 10) | 0);
+    for (let i = 0; i < g; i++) {
+      const a = Math.random() * 6.283, sp = rnd(1, 5) * scale, up = rnd(3, 9) * Math.sqrt(scale);
+      this.dust.add(x, y + 0.1, z, Math.cos(a) * sp + dx * up, up * (0.3 + 0.7 * dy), Math.sin(a) * sp + dz * up,
+        rnd(0.6, 1.2), rnd(0.02, 0.05), 0.02, s.r * 0.82, s.g * 0.8, s.b * 0.75, 1, CHIP, 14, 0.25, 0, 1);
+    }
+    this.ringOfDust(x, y + 0.08, z, Math.min(18, (6 + scale * 5) | 0), 2.2 + scale * 1.6, 0.35 * scale, 0.36);
+  }
+
+  /** Hard chips flying off a hit (stone, chitin, glass). */
+  chips(x: number, y: number, z: number, n: number, r: number, g: number, b: number, speed: number, size: number, dx = 0, dy = 0, dz = 0) {
+    for (let i = 0; i < n; i++) {
+      _v.set(rnd(-1, 1), rnd(-0.2, 1), rnd(-1, 1)).normalize().multiplyScalar(speed * rnd(0.4, 1));
+      const k = rnd(0.7, 1.1);
+      this.dust.add(x, y, z, _v.x + dx * speed * 0.6, _v.y + dy * speed * 0.6 + 1.2, _v.z + dz * speed * 0.6,
+        rnd(0.5, 1.1), size * rnd(0.5, 1.2), size * 0.5, r * k, g * k, b * k, 1, CHIP, 13, 0.3, 0, 1);
+    }
+  }
+
+  /** Hot streaks: metal on metal, a round striking stone. */
+  sparks(x: number, y: number, z: number, n: number, r: number, g: number, b: number, speed: number, dx = 0, dy = 0, dz = 0, spread = 1) {
+    for (let i = 0; i < n; i++) {
+      _v.set(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).normalize().multiplyScalar(spread);
+      _v.x += dx; _v.y += dy; _v.z += dz;
+      _v.normalize().multiplyScalar(speed * rnd(0.35, 1));
+      this.glow.add(x, y, z, _v.x, _v.y, _v.z, rnd(0.12, 0.34), rnd(0.012, 0.026), 0.004, r, g, b, 1, STREAK, 9, 2.5, 0.055);
+    }
+  }
+
+  flash(x: number, y: number, z: number, size: number, r: number, g: number, b: number, life = 0.09) {
+    this.glow.add(x, y, z, 0, 0, 0, life, size, size * 1.7, r, g, b, 1, GLOW, 0, 0);
+  }
+
+  ring(x: number, y: number, z: number, radius: number, dur: number, r: number, g: number, b: number, soft = 0) {
+    const e = this.take(this.rings);
+    e.dur = dur;
+    e.mesh.position.set(x, y, z);
+    e.mesh.scale.set(radius, 1, radius);
+    const u = (e.mesh.material as THREE.ShaderMaterial).uniforms;
+    u.uColor.value.setRGB(r, g, b);
+    u.uSoft.value = soft;
+  }
+
+  arc(x: number, y: number, z: number, yaw: number, scale: number, r: number, g: number, b: number, tilt = 0, dur = 0.2, pitch = 0) {
+    const e = this.take(this.arcs);
+    e.dur = dur;
+    e.mesh.position.set(x, y, z);
+    e.mesh.rotation.set(pitch, yaw, tilt, 'YXZ');
+    e.mesh.scale.setScalar(scale);
+    (e.mesh.material as THREE.ShaderMaterial).uniforms.uColor.value.setRGB(r, g, b);
+  }
+
+  private take(pool: Timed[]): Timed {
+    let best = pool[0];
+    for (let i = 0; i < pool.length; i++) {
+      const e = pool[i];
+      if (!e.on) { best = e; break; }
+      if (e.t / e.dur > best.t / best.dur) best = e;
+    }
+    best.on = true; best.t = 0; best.mesh.visible = true;
+    (best.mesh.material as THREE.ShaderMaterial).uniforms.uT.value = 0;
+    return best;
+  }
+
+  // ---- events ----
+
+  spawn(kind: string, x: number, y: number, z: number, e: { dx?: number; dy?: number; dz?: number; tx?: number; ty?: number; tz?: number; yaw?: number; scale?: number; color?: number } = {}) {
+    const s = e.scale ?? 1;
+    const dx = e.dx ?? 0, dy = e.dy ?? 0, dz = e.dz ?? 0;
+    const hasC = e.color !== undefined;
+    if (hasC) _c.setHex(e.color!);
+    switch (kind) {
+      case 'sand_puff':
+        this.puffs(x, y + 0.05, z, (5 * s + 2) | 0, 1.2 * s, 0.22 * s, 0.7, 0.38);
+        break;
+      case 'sand_burst':
+        this.burst(x, y, z, s, dx, dy || 1, dz);
+        break;
+      case 'breach':
+        this.burst(x, y, z, Math.min(6, s * 3), 0, 1, 0);
+        this.burst(x + rnd(-2, 2) * s, y, z + rnd(-2, 2) * s, Math.min(5, s * 2.2), 0, 1, 0);
+        this.ringOfDust(x, y + 0.2, z, 26, 9 * s, 1.4 * s, 0.4);
+        break;
+      case 'dust_ring':
+        this.ringOfDust(x, y + 0.08, z, (12 + s * 8) | 0, 3.2 * s + 1.5, 0.4 * s, 0.4);
+        break;
+      case 'shock':
+        this.ring(x, y + 0.08, z, 3.2 * s, 0.45, hasC ? _c.r * 2 : 1.6, hasC ? _c.g * 2 : 1.25, hasC ? _c.b * 2 : 0.8, 0);
+        this.ringOfDust(x, y + 0.08, z, (14 + s * 8) | 0, 5 * s + 2, 0.5 * s, 0.42);
+        break;
+      case 'echo_pulse':
+        this.ring(x, y + 0.1, z, 4 * s, 0.7, 0.5, 1.3, 2.2, 0.02);
+        break;
+      case 'spark':
+        this.sparks(x, y, z, (9 * s + 4) | 0, hasC ? _c.r * 4 : 5, hasC ? _c.g * 4 : 3.4, hasC ? _c.b * 4 : 1.4, 7 * Math.sqrt(s), dx, dy, dz);
+        this.flash(x, y, z, 0.32 * s, 3, 2.2, 1.1);
+        break;
+      case 'blood':
+        // Kept dry: a spray of dark dust and a few heavy drops, not gore.
+        for (let i = 0; i < 7 * s; i++) {
+          _v.set(rnd(-1, 1) + dx * 1.6, rnd(0, 1) + dy, rnd(-1, 1) + dz * 1.6).multiplyScalar(rnd(1, 3.4));
+          this.dust.add(x, y, z, _v.x, _v.y + 1, _v.z, rnd(0.3, 0.6), 0.05, rnd(0.2, 0.4), hasC ? _c.r : 0.36, hasC ? _c.g : 0.07, hasC ? _c.b : 0.06, 0.6, PUFF, 3, 2.5);
+        }
+        this.chips(x, y, z, (5 * s) | 0, hasC ? _c.r : 0.3, hasC ? _c.g : 0.05, hasC ? _c.b : 0.05, 3.5, 0.035, dx, dy, dz);
+        break;
+      case 'chitin':
+        this.chips(x, y, z, (9 * s) | 0, hasC ? _c.r : 0.5, hasC ? _c.g : 0.36, hasC ? _c.b : 0.2, 5, 0.06, dx, dy, dz);
+        this.puffs(x, y, z, 3, 1.4, 0.15, 0.4, 0.3);
+        break;
+      case 'stone_chips':
+        this.chips(x, y, z, (10 * s) | 0, 0.52, 0.4, 0.3, 5.5, 0.055, dx, dy, dz);
+        this.puffs(x, y, z, 4, 1.6, 0.2, 0.55, 0.35);
+        break;
+      case 'glass_shards':
+        this.chips(x, y, z, (10 * s) | 0, 0.55, 0.85, 0.95, 6, 0.06, dx, dy, dz);
+        this.sparks(x, y, z, (8 * s) | 0, 1.4, 3, 4.2, 6, dx, dy, dz);
+        break;
+      case 'slash':
+        // tilt the sweep toward the camera and alternate its roll, so it never reads as a flat line
+        this.arcFlip = -this.arcFlip;
+        this.arc(x, y, z, e.yaw ?? 0, e.scale ?? 1.7, hasC ? _c.r * 1.5 : 1.5, hasC ? _c.g * 1.5 : 1.3, hasC ? _c.b * 1.5 : 1.0,
+          dy * 0.9 + this.arcFlip * rnd(0.25, 0.5), 0.22, 0.3 + dx * 0.9);
+        break;
+      case 'muzzle': {
+        this.flash(x, y, z, 0.42 * s, 6, 4, 1.8, 0.06);
+        this.sparks(x, y, z, 9, 6, 3.6, 1.3, 16 * s, dx, dy, dz, 0.3);
+        for (let i = 0; i < 5; i++) {
+          this.dust.add(x + dx * 0.2, y + dy * 0.2, z + dz * 0.2, dx * rnd(1, 4) + rnd(-0.5, 0.5), dy * rnd(1, 4) + rnd(0.1, 0.7), dz * rnd(1, 4) + rnd(-0.5, 0.5),
+            rnd(0.5, 1.0), 0.1, rnd(0.5, 0.9), 0.5, 0.48, 0.46, 0.34, PUFF, -0.4, 2.2);
+        }
+        break;
+      }
+      case 'tracer': {
+        if (e.tx === undefined) break;
+        _a.set(e.tx - x, (e.ty ?? y) - y, (e.tz ?? z) - z);
+        const len = _a.length();
+        if (len < 0.5) break;
+        _a.multiplyScalar(1 / len);
+        const sp = 240;
+        const n = Math.min(10, 2 + ((len / 14) | 0));
+        for (let i = 0; i < n; i++) {
+          const o = (i / n) * len * 0.5;
+          const life = Math.max(0.03, (len - o) / sp);
+          this.glow.add(x + _a.x * o, y + _a.y * o, z + _a.z * o, _a.x * sp, _a.y * sp, _a.z * sp, life, 0.022, 0.012, 5, 3.6, 1.6, 0.9, STREAK, 0, 0, 0.02);
+        }
+        break;
+      }
+      case 'arrow_trail':
+        this.glow.add(x, y, z, 0, 0, 0, 0.22, 0.03, 0.005, 1.2, 1.0, 0.7, 0.35, GLOW, 0, 0);
+        break;
+      case 'heal':
+        for (let i = 0; i < 16; i++) {
+          const a = Math.random() * 6.283, r = rnd(0.25, 0.6);
+          this.glow.add(x + Math.cos(a) * r, y + rnd(0, 0.6), z + Math.sin(a) * r, 0, rnd(0.8, 2.2), 0, rnd(0.5, 1.0), 0.05, 0.01, 0.6, 2.4, 1.3, 1, GLOW, -0.3, 0.6);
+        }
+        this.ring(x, y + 0.06, z, 1.3, 0.6, 0.3, 1.3, 0.7, 0.03);
+        break;
+      case 'levelup':
+        for (let i = 0; i < 40; i++) {
+          const a = (i / 40) * 6.283, r = 0.5;
+          this.glow.add(x + Math.cos(a) * r, y + 0.1, z + Math.sin(a) * r, Math.cos(a) * 1.2, rnd(2, 6), Math.sin(a) * 1.2, rnd(0.7, 1.3), 0.07, 0.01, 3.4, 2.5, 0.9, 1, GLOW, -0.5, 1.1);
+        }
+        this.ring(x, y + 0.06, z, 4.5, 0.8, 2.6, 1.9, 0.7, 0.02);
+        this.ring(x, y + 0.06, z, 2.2, 0.5, 2.6, 2.2, 1.4, 0.04);
+        this.flash(x, y + 1, z, 2.4, 2.4, 1.8, 0.8, 0.25);
+        break;
+      case 'pickup':
+        for (let i = 0; i < 8; i++) {
+          this.glow.add(x + rnd(-0.15, 0.15), y + rnd(0, 0.3), z + rnd(-0.15, 0.15), rnd(-0.6, 0.6), rnd(1, 2.6), rnd(-0.6, 0.6), rnd(0.3, 0.6), 0.05, 0.008,
+            hasC ? _c.r * 3 : 3, hasC ? _c.g * 3 : 2.3, hasC ? _c.b * 3 : 0.9, 1, GLOW, 0, 1.5);
+        }
+        break;
+      case 'glint':
+        this.glow.add(x, y, z, 0, 0, 0, 0.5, 0.02, 0.3 * s, hasC ? _c.r * 3 : 3, hasC ? _c.g * 3 : 2.6, hasC ? _c.b * 3 : 1.6, 0.9, GLOW, 0, 0);
+        break;
+      case 'signal': {
+        const r = hasC ? _c.r * 3 : 0.7, g = hasC ? _c.g * 3 : 2.0, b = hasC ? _c.b * 3 : 3.4;
+        this.flash(x, y, z, 0.9 * s, r, g, b, 0.16);
+        this.sparks(x, y, z, (12 * s) | 0, r * 1.4, g * 1.4, b * 1.4, 8 * s, dx, dy, dz);
+        for (let i = 0; i < 8 * s; i++) {
+          this.glow.add(x + rnd(-0.3, 0.3) * s, y + rnd(-0.3, 0.3) * s, z + rnd(-0.3, 0.3) * s, rnd(-1, 1), rnd(0.4, 2.5), rnd(-1, 1), rnd(0.5, 1.1), 0.06 * s, 0.01, r, g, b, 1, GLOW, -0.4, 0.8);
+        }
+        this.ring(x, y, z, 2.2 * s, 0.45, r * 0.6, g * 0.6, b * 0.6, 0.02);
+        break;
+      }
+      case 'ember':
+        for (let i = 0; i < 6 * s; i++) {
+          this.glow.add(x + rnd(-0.2, 0.2), y, z + rnd(-0.2, 0.2), rnd(-0.4, 0.4), rnd(0.8, 2.4), rnd(-0.4, 0.4), rnd(0.8, 1.8), 0.025, 0.005, 5, 2.2, 0.5, 1, GLOW, -0.6, 0.5);
+        }
+        break;
+      case 'explosion':
+        this.flash(x, y + 0.5, z, 3.2 * s, 7, 4.4, 1.6, 0.14);
+        this.sparks(x, y + 0.4, z, 26, 7, 3.6, 1.2, 15 * s, 0, 0.5, 0);
+        this.burst(x, y, z, 1.8 * s);
+        this.ring(x, y + 0.1, z, 5 * s, 0.5, 2.4, 1.5, 0.6, 0);
+        for (let i = 0; i < 10; i++) {
+          this.dust.add(x + rnd(-0.6, 0.6) * s, y + rnd(0.2, 1.2) * s, z + rnd(-0.6, 0.6) * s, rnd(-2, 2), rnd(1, 4), rnd(-2, 2), rnd(1.2, 2.2), 0.6 * s, 2.4 * s, 0.16, 0.13, 0.11, 0.5, PUFF, -0.6, 1.6);
+        }
+        break;
+      default:
+        this.puffs(x, y, z, 4, 1.2, 0.2, 0.6, 0.35);
+    }
+  }
+
+  telegraph(e: { shape: 'circle' | 'cone' | 'line'; x: number; z: number; r: number; dur: number; yaw?: number; arc?: number; w?: number; hostile?: boolean }) {
+    const t = this.take(this.tgs);
+    t.dur = Math.max(0.05, e.dur);
+    const mesh = t.mesh;
+    const u = (mesh.material as THREE.ShaderMaterial).uniforms;
+    const hostile = e.hostile !== false;
+    if (hostile) u.uColor.value.setRGB(1.5, 0.13, 0.04); else u.uColor.value.setRGB(0.1, 0.6, 1.5);
+    const yaw = e.yaw ?? 0;
+    let sx = e.r, sz = e.r, ox = 0, oz = 0;
+    if (e.shape === 'line') {
+      // the quad spans the whole length, starting at the caster
+      sx = Math.max(0.3, (e.w ?? 1) * 0.5);
+      sz = e.r * 0.5;
+      ox = -Math.sin(yaw) * sz; oz = -Math.cos(yaw) * sz;
+      u.uShape.value.set(2, 0, 1, 0);
+    } else if (e.shape === 'cone') {
+      u.uShape.value.set(1, (e.arc ?? 1.2) * 0.5, 0, 0);
+    } else u.uShape.value.set(0, 0, 0, 0);
+    // Drape over the ground. Outdoors that is the terrain; indoors one ray finds the floor.
+    const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
+    const under = U.uUnderground.value > 0.5;
+    const cx = e.x + ox, cz = e.z + oz;
+    const sy = Math.sin(yaw), cy = Math.cos(yaw);
+    const floor = under ? groundYBelow(cx, cz, (G.motor?.pos.y ?? 0) + 2.5) : 0;
+    const terrain = G.terrain;
+    let i = 0;
+    for (let r = 0; r <= TG_N; r++) {
+      for (let c = 0; c <= TG_N; c++, i++) {
+        const lx = ((c / TG_N) * 2 - 1) * sx, lz = ((r / TG_N) * 2 - 1) * sz;
+        // rotate by yaw: local -z is forward
+        const wx = cx + lx * cy + lz * sy, wz = cz - lx * sy + lz * cy;
+        pos.setXYZ(i, wx, (under ? floor : terrain.heightAt(wx, wz)) + 0.07, wz);
+      }
+    }
+    pos.needsUpdate = true;
+    mesh.position.set(0, 0, 0);
+  }
+
+  private shotStart(e: { id: number; kind: string; x: number; y: number; z: number; vx: number; vy: number; vz: number; gravity: number; hostile: boolean }) {
+    let s: Shot | null = null;
+    for (let i = 0; i < this.shots.length; i++) if (!this.shots[i].on) { s = this.shots[i]; break; }
+    if (!s) {
+      if (this.shots.length >= 48) return;
+      const mesh = new THREE.Mesh(this.shotGeo.arrow, this.shotMat);
+      mesh.frustumCulled = false;
+      G.scene.add(mesh);
+      s = { id: 0, on: false, mesh, kind: '', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, hostile: false, age: 0, acc: 0 };
+      this.shots.push(s);
+    }
+    const k = e.kind;
+    const geo = k.includes('bullet') || k.includes('round') ? 'bullet' : k.includes('javelin') ? 'javelin' : k.includes('spine') || k.includes('shard') || k.includes('quill') ? 'spine'
+      : k.includes('arrow') || k.includes('bolt') ? 'arrow' : 'orb';
+    s.mesh.geometry = this.shotGeo[geo];
+    s.mesh.material = geo === 'bullet' || geo === 'orb' ? this.shotGlow : this.shotMat;
+    s.mesh.scale.setScalar(geo === 'orb' && k.includes('sand') ? 1.6 : 1);
+    s.mesh.visible = true;
+    s.on = true; s.id = e.id; s.kind = geo;
+    s.x = e.x; s.y = e.y; s.z = e.z; s.vx = e.vx; s.vy = e.vy; s.vz = e.vz; s.g = e.gravity; s.hostile = e.hostile;
+    s.age = 0; s.acc = 0;
+  }
+
+  private shotEnd(e: { id: number; x: number; y: number; z: number; hit: 'actor' | 'world' | 'none' }) {
+    for (let i = 0; i < this.shots.length; i++) {
+      const s = this.shots[i];
+      if (!s.on || s.id !== e.id) continue;
+      s.on = false;
+      s.mesh.visible = false;
+      if (e.hit === 'world') {
+        const sp = Math.hypot(s.vx, s.vy, s.vz) || 1;
+        if (s.kind === 'bullet') this.sparks(e.x, e.y, e.z, 7, 5, 3.2, 1.3, 7, -s.vx / sp, 0.6, -s.vz / sp);
+        this.puffs(e.x, e.y, e.z, s.kind === 'bullet' ? 5 : 3, 1.6, 0.14, 0.5, 0.36);
+      }
+      return;
+    }
+  }
+
+  /** The player's continuous sand: surf spray, sprint dust, skids. */
+  private playerSand(dt: number) {
+    const m = G.motor;
+    if (!m || dt <= 0) return;
+    const sp = m.speed;
+    const s = this.sand;
+    if (m.state === 'slide' && m.grounded && sp > 2.5) {
+      // Rooster tail: thrown up and back from the board edge, harder when carving.
+      const carve = Math.min(1, Math.abs(m.carve) * 0.7);
+      const rate = (16 + sp * 2.6) * (1 + carve * 1.6);
+      this.slideAcc += rate * dt;
+      const ux = m.vel.x / sp, uz = m.vel.z / sp;
+      const side = m.carve > 0 ? 1 : -1;
+      // right of travel
+      const rx = -uz, rz = ux;
+      while (this.slideAcc >= 1) {
+        this.slideAcc -= 1;
+        const lat = side * carve * rnd(1.5, 4.5) + rnd(-0.8, 0.8);
+        const back = rnd(0.05, 0.4) * sp;
+        this.dust.add(m.pos.x + rx * rnd(-0.25, 0.25) - ux * 0.2, m.pos.y + 0.08, m.pos.z + rz * rnd(-0.25, 0.25) - uz * 0.2,
+          ux * back + rx * lat, rnd(0.8, 2.4) + sp * 0.06 + carve * 1.6, uz * back + rz * lat,
+          rnd(0.7, 1.4), 0.22, rnd(0.9, 1.8) + sp * 0.03, s.r, s.g, s.b, rnd(0.2, 0.4), PUFF, 1.6, 1.3);
+        if (Math.random() < 0.55) {
+          this.dust.add(m.pos.x + rx * rnd(-0.2, 0.2), m.pos.y + 0.06, m.pos.z + rz * rnd(-0.2, 0.2),
+            ux * sp * rnd(0.2, 0.6) + rx * lat * 1.5, rnd(1.5, 4.5) + carve * 2, uz * sp * rnd(0.2, 0.6) + rz * lat * 1.5,
+            rnd(0.4, 0.8), rnd(0.018, 0.04), 0.015, s.r * 0.85, s.g * 0.82, s.b * 0.78, 1, CHIP, 13, 0.3, 0, 1);
+        }
+      }
+    } else if (m.grounded && ((m as any).skidding || (m.sprinting && sp > 7.5))) {
+      this.runAcc += ((m as any).skidding ? 34 : 9) * dt;
+      while (this.runAcc >= 1) {
+        this.runAcc -= 1;
+        this.dust.add(m.pos.x + rnd(-0.2, 0.2), m.pos.y + 0.06, m.pos.z + rnd(-0.2, 0.2), m.vel.x * 0.12 + rnd(-0.5, 0.5), rnd(0.2, 0.8), m.vel.z * 0.12 + rnd(-0.5, 0.5),
+          rnd(0.6, 1.1), 0.18, rnd(0.7, 1.2), s.r, s.g, s.b, rnd(0.18, 0.3), PUFF, -0.1, 2);
+      }
+    } else {
+      this.slideAcc = 0;
+    }
+  }
+
+  private updateWhip(dt: number) {
+    const w = G.combat?.whip;
+    const active = !!w && w.active;
+    if (active) this.whipTip.copy(w!.tip);
+    this.whipOn = active ? 1 : Math.max(0, this.whipOn - dt * 9);
+    if (this.whipOn <= 0) {
+      this.whip.visible = false;
+      return;
+    }
+    this.whip.visible = true;
+    const N = this.whipPts.length / 3;
+    const h = this.whipHand, tip = this.whipTip;
+    const len = h.distanceTo(tip);
+    const latched = active && w!.phase === 'latched';
+    const t = G.time.now;
+    // sideways axis for the wave: perpendicular to the cord, mostly horizontal
+    _a.subVectors(tip, h).normalize();
+    _b.set(-_a.z, 0.35, _a.x).normalize();
+    const slack = latched ? 0.02 : 0.1 + (1 - this.whipOn) * 0.5;
+    const pts = this.whipPts;
+    for (let i = 0; i < N; i++) {
+      const u = i / (N - 1);
+      const env = Math.sin(u * Math.PI);
+      const wave = latched ? Math.sin(u * 9 - t * 30) * 0.03 * env : Math.sin(u * 7.5 - t * 26) * (0.1 + len * 0.012) * env * (0.4 + u);
+      const sag = -env * len * slack * 0.5;
+      pts[i * 3] = lerp(h.x, tip.x, u) + _b.x * wave;
+      pts[i * 3 + 1] = lerp(h.y, tip.y, u) + _b.y * wave + sag;
+      pts[i * 3 + 2] = lerp(h.z, tip.z, u) + _b.z * wave;
+    }
+    const cam = G.camera.position;
+    const pos = this.whipPos;
+    for (let i = 0; i < N; i++) {
+      const i0 = Math.max(0, i - 1) * 3, i1 = Math.min(N - 1, i + 1) * 3, ic = i * 3;
+      _a.set(pts[i1] - pts[i0], pts[i1 + 1] - pts[i0 + 1], pts[i1 + 2] - pts[i0 + 2]);
+      _m.set(cam.x - pts[ic], cam.y - pts[ic + 1], cam.z - pts[ic + 2]);
+      _b.crossVectors(_a, _m).normalize();
+      // a whip tapers from the thong to the cracker; never thinner than a pixel or so at range
+      const u = i / (N - 1);
+      const wdt = (lerp(0.02, 0.006, u) + _m.length() * 0.0009) * this.whipOn;
+      const o = i * 6;
+      pos[o] = pts[ic] + _b.x * wdt; pos[o + 1] = pts[ic + 1] + _b.y * wdt; pos[o + 2] = pts[ic + 2] + _b.z * wdt;
+      pos[o + 3] = pts[ic] - _b.x * wdt; pos[o + 4] = pts[ic + 1] - _b.y * wdt; pos[o + 5] = pts[ic + 2] - _b.z * wdt;
+    }
+    this.whip.geometry.attributes.position.needsUpdate = true;
+  }
+
+  update(dt: number) {
+    this.playerSand(dt);
+    this.dust.update(dt);
+    this.glow.update(dt);
+    for (const pool of [this.arcs, this.rings, this.tgs]) {
+      for (let i = 0; i < pool.length; i++) {
+        const e = pool[i];
+        if (!e.on) continue;
+        e.t += dt;
+        if (e.t >= e.dur) {
+          e.on = false; e.mesh.visible = false;
+          continue;
+        }
+        (e.mesh.material as THREE.ShaderMaterial).uniforms.uT.value = e.t / e.dur;
+      }
+    }
+    for (let i = 0; i < this.shots.length; i++) {
+      const s = this.shots[i];
+      if (!s.on) continue;
+      s.age += dt;
+      if (s.age > 8) { s.on = false; s.mesh.visible = false; continue; }
+      s.vy -= s.g * dt;
+      s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+      s.mesh.position.set(s.x, s.y, s.z);
+      _v.set(s.vx, s.vy, s.vz).normalize();
+      s.mesh.quaternion.copy(_q.setFromUnitVectors(_z, _v));
+      // a thin wake so the eye can follow it
+      s.acc += dt * (s.kind === 'bullet' ? 0 : 60);
+      while (s.acc >= 1) {
+        s.acc -= 1;
+        if (s.hostile) this.glow.add(s.x, s.y, s.z, 0, 0, 0, 0.3, 0.05, 0.005, 2.2, 0.5, 0.2, 0.55, GLOW, 0, 0);
+        else this.glow.add(s.x, s.y, s.z, 0, 0, 0, 0.2, 0.028, 0.004, 1.3, 1.1, 0.8, 0.4, GLOW, 0, 0);
+      }
+    }
+    this.updateWhip(dt);
+  }
+}

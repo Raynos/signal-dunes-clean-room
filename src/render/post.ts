@@ -188,7 +188,7 @@ void main() {
   // Vignette
   vec2 vq = cc;
   vq.x *= mix(1.0, uAspect, 0.5);
-  float vig = smoothstep(0.95, 0.25, length(vq) * 1.15);
+  float vig = (1.0 - smoothstep(0.25, 0.95, length(vq) * 1.15));
   col *= mix(1.0, vig, uVignette);
 
   col = mix(col, uFlash.rgb, uFlash.a);

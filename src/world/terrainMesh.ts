@@ -406,7 +406,7 @@ void main() {
     float stoneK = step(0.45, id) * smoothstep(0.5, 0.66, n2.a + (1.0 - roadD / 3.4) * 0.2) * (1.0 - smoothstep(30.0, 90.0, dist) * 0.6);
     vec3 stone = mix(sand, uColRoad, 0.55) * (0.8 + id * 0.3) * (0.82 + 0.18 * gap);
     vec3 bed = mix(sand * 0.84, uColRoad * 0.8, 0.3);
-    float ruts = smoothstep(0.42, 0.1, abs(roadD - 1.15)) * 0.16;
+    float ruts = (1.0 - smoothstep(0.1, 0.42, abs(roadD - 1.15))) * 0.16;
     vec3 rc = mix(bed * (1.0 - ruts), stone, stoneK * gap);
     alb = mix(alb, rc, road);
     Nd = normalize(mix(Nd, normalize(N + vec3(0.0)), road * 0.6));
