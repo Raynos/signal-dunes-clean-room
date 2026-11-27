@@ -796,6 +796,10 @@
 .sd-ui[data-layout="landscape"] .w-ammo { left: 50%; margin-left: 4.6rem; top: 50%; margin-top: 2.2rem; bottom: auto; transform: none; background: none; padding: 0; }
 .sd-ui[data-layout="landscape"] .w-ammo b { font-size: 2.4rem; }
 .sd-ui[data-layout="landscape"] .w-loot { top: 5.7rem; }
+/* phones: the round count sits by the reticle (PUBG), so the prompt keeps its usual place */
+.sd-ui[data-layout="portrait"] .w-ammo { left: 50%; margin-left: 4.6rem; top: 50%; margin-top: 2.2rem; bottom: auto; transform: none; background: none; padding: 0; }
+.sd-ui[data-layout="portrait"] .w-ammo b { font-size: 2.4rem; }
+.sd-ui[data-layout="portrait"][data-stance="ranged"] .w-prompt { bottom: calc(33.5rem + var(--sab)); }
 .sd-top .w-toasts { z-index: 2; }
 .sd-ui[data-hud="off"] .toast { background: rgba(13, 17, 28, 0.92); border: 0.1rem solid var(--line); border-radius: 0.4rem; box-shadow: 0 0.4rem 1.4rem rgba(0, 0, 0, 0.45); padding: 0.7rem 1.8rem; }
 .scr .cardbtns { margin: 1rem 0 1.4rem; }
