@@ -117,7 +117,7 @@ export const crawlerBrain: Brain = {
     const s = st(e);
     const run = e.stats.run;
     if (s.under) {
-      const r = engage(e, 'melee', 1.6, run * 1.1, dt, 4);
+      const r = engage(e, 'melee', 2.0, run * 1.1, dt, 4);
       if (r === 'ready') {
         e.startAttack(AMBUSH);
         return;
@@ -130,9 +130,13 @@ export const crawlerBrain: Brain = {
           surface(e);
         }
       } else if (e.blockedT > 0) {
-        disengage(e);
-        surface(e);
-      }
+        s.waitT += dt;
+        if (s.waitT > 0.5) {
+          s.waitT = 0;
+          disengage(e);
+          surface(e);
+        }
+      } else s.waitT = 0;
       return;
     }
     const tor = isTor(e);

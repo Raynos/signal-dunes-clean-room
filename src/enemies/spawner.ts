@@ -5,6 +5,8 @@
 // killTag / countAlive). Also ticks enemy hazards and the fallback projectile integrator.
 
 import { G } from '../core/g';
+import { groundYBelow } from '../core/physics';
+import { MASSIFS } from '../world/zone';
 import { ELITES, enemyBase } from '../world/cast';
 import type { Rank } from '../rpg/enemyStats';
 import { Enemy } from './enemy';
@@ -12,7 +14,7 @@ import { clearHazards, updateHazards } from './hazards';
 import { updateLocalShots } from './shots';
 import { ELITE_POINTS, SPAWN_POINTS, type SpawnPointDef } from './spawnTable';
 import { recountTokens } from './tokens';
-import { ctx, enemies, inBounds, inTownKeepOut, refreshCtx, rnd, rndRange, validSpawn } from './util';
+import { ctx, enemies, inBounds, inTownKeepOut, massifAt, refreshCtx, rnd, rndRange, validSpawn } from './util';
 
 export const SPAWNER_TUNING = {
   /** Instantiate spawn points whose centre is within this of the player. */
@@ -237,8 +239,16 @@ export class Spawner {
           p.rareDone = true;
         } else rare = rnd() < SPAWNER_TUNING.rareChance;
       }
+      // Elites placed on a mesa top (Deadeye Vane on Kestrel Hold) stand on the rock, not the sand.
+      let y: number | undefined;
+      const mi = d.elite ? massifAt(d.x, d.z, 1.0) : -1;
+      if (mi >= 0) {
+        spot.x = d.x;
+        spot.z = d.z;
+        y = G.physics ? groundYBelow(d.x, d.z, MASSIFS[mi].top + 30) : undefined;
+      }
       const e = this.make({
-        id: d.enemy, level: lvl, rare, x: spot.x, z: spot.z, packId: d.id, pointId: d.id,
+        id: d.enemy, level: lvl, rare, x: spot.x, z: spot.z, y, packId: d.id, pointId: d.id,
         yaw: rnd() * Math.PI * 2,
       });
       if (e) p.members.push(e);

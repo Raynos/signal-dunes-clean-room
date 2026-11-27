@@ -355,6 +355,8 @@ export class Enemy extends Actor {
       this.mesa = massifAt(o.x, o.z, 1.0);
     } else {
       this.groundY = th;
+      // Placed on a mesa top (rim watchers): stay on it.
+      this.mesa = massifAt(o.x, o.z, 1.0);
     }
     this.pos.y = this.groundY;
 
@@ -608,8 +610,12 @@ export class Enemy extends Actor {
       this.actT = a.hold ? (this.atkT % 1) : clamp01(this.atkT / dur);
       this.pose.telegraph = Math.max(0, 1 - this.atkT * 8);
       this.face(this.atkYaw, 0);
-      if (a.lunge) this.moveDir(this.atkYaw, a.lunge / dur);
-      else this.stop();
+      if (a.lunge) {
+        // Committed lunge: full speed at once (no acceleration ramp).
+        this.moveDir(this.atkYaw, a.lunge / dur);
+        this.vel.x = this.wantX;
+        this.vel.z = this.wantZ;
+      } else this.stop();
       if (!a.noHit && !this.atkHit && this.atkT >= (a.hitDelay ?? 0)) {
         if (this.meleeCheck(a)) this.atkHit = true;
       }
@@ -710,7 +716,7 @@ export class Enemy extends Actor {
     if (!ctx.has || ctx.dead || ctx.inTown) return false;
     let r = this.aggroR;
     const behind = Math.abs(angleDelta(this.yaw, this.tyaw)) > ENEMY_TUNING.behindAngle;
-    if (behind && !ctx.sprinting) r *= 0.5;
+    if (behind && !ctx.sprinting && this.buried < 0.5) r *= 0.5;
     if (this.sinceHit < 8) r *= 2;
     if (this.buried > 0.5) r *= this.ambushMul * (ctx.sprinting ? 1.6 : 1);
     const d2 = this.tdist * this.tdist + this.tdy * this.tdy;
