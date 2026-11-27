@@ -28,7 +28,7 @@ export const ROCK_PALETTES = {
   red: { dark: 0x8e5e48, light: 0xcf9c78, dust: 0xc69a6a, strata: 1, dustAmount: 0.8 },
   tan: { dark: 0x8d7458, light: 0xcfb28c, dust: 0xc69a6a, strata: 1.2, dustAmount: 0.9 },
   bone: { dark: 0x9a927e, light: 0xe2dccb, dust: 0x6a5c5c, strata: 0.5, dustAmount: 0.5 },
-  ash: { dark: 0x3a3436, light: 0x6a5f60, dust: 0x574a4c, strata: 0.8, dustAmount: 0.7 },
+  ash: { dark: 0x62565a, light: 0x9c8e90, dust: 0x8a7a78, strata: 0.8, dustAmount: 0.7 },
   sleeper: { dark: 0x4f4034, light: 0x9a7f66, dust: 0xb08a62, strata: 1.6, dustAmount: 0.75 },
   vault: { dark: 0x3d3a44, light: 0x77727f, dust: 0x8a7a66, strata: 0.6, dustAmount: 0.3 },
 } satisfies Record<string, RockPalette>;
