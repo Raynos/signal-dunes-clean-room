@@ -1,0 +1,1550 @@
+// UZUR-TOR, the Mountain That Walks: the final fight at the Sleeper.
+//
+// Logic only: a BossSkeleton (same bones as the visual rig) is posed every frame by a small
+// animation state machine (PoseMixer + knuckle-walk cycle) and placed on the terrain from its
+// planted contacts. The same Pose + root transform drive G.sleeperRig when it exists.
+//
+//  dormant ─(story:cue sleeper_wakes)─▶ waking (shell breaks, rise, roar; boss:cine cues)
+//    ─▶ roam (walks its loop, no attacks) ─(story:cue boss_start)─▶ fight
+//  fight phase 1 "Stride": walks at the player, plants, stomps (shock rings), rockfall, torspawn.
+//        Four limb cores (leg_fl/fr/bl/br) on the forearms and shins; reachable from the ground
+//        while the limb is planted, from whip points on the limb, from the Singer, or by rifle.
+//  fight phase 2 "Heart": drops onto its forearms; beam sweeps L→R, then the chest opens
+//        (chest_l / chest_r) for UZUR.exposeTime s. A Singer ram slumps it (chest low + open).
+//  fight phase 3 "Kneel": kneels; heaves, roars and rockfall; climb to the crown and interact
+//        `sleeper_crown` → heart timeline → boss:defeated → collapse (story:cue sleeper_falls).
+//
+// Player death respawns at the arena edge; broken cores stay broken. If the player is away
+// (> UZUR.leaveDist) for UZUR.leaveTime s the fight resets (unbroken cores heal, adds go).
+
+import * as THREE from 'three';
+import { G } from '../core/g';
+import { Actor, type HitInfo, type HitResult, type HitZone } from '../entities/actor';
+import type { DamageKind } from '../core/events';
+import { angleDelta, clamp, clamp01 } from '../core/math';
+import {
+  DIM, SLEEPER_CORES, SLEEPER_SCALE,
+  POSE_COLLAPSE, POSE_DORMANT, POSE_HEART, POSE_HEART_SLUMP, POSE_BEAM_L, POSE_BEAM_R, POSE_KNEEL,
+  POSE_KNEEL_SHRUG, POSE_KNUCKLE, POSE_REAR, POSE_RISE, POSE_SLAM_HIT, POSE_SLAM_WIND, POSE_STAGGER,
+  POSE_STAND, POSE_STOMP_DOWN_L, POSE_STOMP_DOWN_R, POSE_STOMP_UP_L, POSE_STOMP_UP_R,
+  type BoneName, type Pose,
+} from '../entities/sleeperRig';
+import { BOSSES } from '../world/cast';
+import { MASSIFS, SLEEPER, TOWN } from '../world/zone';
+import { UZUR_TOR } from '../rpg/enemyStats';
+import { GROUPS_STATIC } from '../core/physics';
+import { BossSkeleton, CROWN, LIMBS, type LimbId } from './skeleton';
+import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, lerpPose, smooth } from './uzurPose';
+import { HazardField } from './hazards';
+import { P, emitCue, fx, hurtPlayerPercent, rnd, rndRange, shakeAt, snapPlayer, telegraph, yawTo } from './util';
+
+const S = SLEEPER_SCALE;
+
+// ---------------------------------------------------------------------------------------------
+// Data
+// ---------------------------------------------------------------------------------------------
+
+export interface UzurCoreDef {
+  id: string;
+  name: string;
+  hp: number;
+  phase: number;
+  limb: LimbId | null;
+}
+
+/** Six cores in quest order. Total 56 000 hp, the same budget as rpg/enemyStats UZUR_TOR. */
+export const UZUR_CORES: UzurCoreDef[] = [
+  { id: 'leg_fl', name: 'Left Foreleg Core', hp: 8000, phase: 1, limb: 'fl' },
+  { id: 'leg_fr', name: 'Right Foreleg Core', hp: 8000, phase: 1, limb: 'fr' },
+  { id: 'leg_bl', name: 'Left Hind Core', hp: 8000, phase: 1, limb: 'bl' },
+  { id: 'leg_br', name: 'Right Hind Core', hp: 8000, phase: 1, limb: 'br' },
+  { id: 'chest_l', name: 'Left Heart Core', hp: 12000, phase: 2, limb: null },
+  { id: 'chest_r', name: 'Right Heart Core', hp: 12000, phase: 2, limb: null },
+];
+
+/** Damage-kind multipliers on cores (it is stone: crush it, shoot it; whips barely scratch). */
+export const CORE_KIND_MULT: Record<DamageKind, number> = {
+  blunt: 1.5, crush: 1.5, bullet: 1.3, shock: 1.25, slash: 1, pierce: 0.9, arrow: 0.9, fire: 0.75, whip: 0.5, fall: 0,
+};
+
+export const UZUR = {
+  level: UZUR_TOR.level,
+  coreDefence: 0.2,
+  /** Ranged weak hits on the core sphere. */
+  coreZoneMult: 2,
+  exposeTime: UZUR_TOR.exposeTime,
+  gaitPeriod: 6.4,
+  turnWalk: 0.1,
+  turnStand: 0.06,
+  /** Phase 1: stop walking when the player is this close to the root. */
+  approach: 70,
+  walkMin: 6,
+  walkMax: 14,
+  restTime: 6.5,
+  addsEvery: 45,
+  addsCap: 5,
+  leaveDist: 230,
+  leaveTime: 60,
+  reengage: 150,
+  ramRadius: 24,
+  ramCoreFrac: 0.1,
+  slumpTime: 7.5,
+  beamTick: 0.25,
+  beamWidth: 7,
+  beamSplash: 7,
+  crownRange: 8,
+  crownShelter: 10,
+  wakeTime: 21,
+  heartTime: 4.5,
+  collapseTime: 7,
+  /** Root clamp (|x|, |z|) and keep-outs. */
+  bound: 190,
+  townKeep: 120,
+};
+
+/** Attack table (seconds; damage as fraction of the player's max hp, rolled by combatMath). */
+export const UZUR_ATTACKS = {
+  stomp: { windup: 1.45, fall: 0.45, recover: 1.6, r: 16, dmg: UZUR_TOR.attacks.stomp, ring: { to: 70, speed: 22, w: 1.3, dmg: UZUR_TOR.attacks.stomp_ring } },
+  slam: { windup: 2.3, fall: 0.5, recover: 2.2, r: 22, dmg: UZUR_TOR.attacks.stomp, ring: { to: 95, speed: 24, w: 1.4, dmg: UZUR_TOR.attacks.stomp_ring } },
+  rockfall: { delay: 1.6, r: 5, count: 6, spread: 26, dmg: UZUR_TOR.attacks.rockfall },
+  roar: { windup: 1.5, r0: 25, to: 130, speed: 26, w: 1.4, dmg: UZUR_TOR.attacks.roar_wave },
+  beam: { aim: 1.6, sweep: 5.0, end: 1.4, dmg: UZUR_TOR.attacks.signal_beam },
+  shrug: { windup: 1.6, hold: 0.7, recover: 1.6, dmg: 0.15 },
+} as const;
+
+/** Loop route while roaming (never within UZUR.townKeep of Lastwater, clear of the mesas). */
+export const UZUR_ROUTE: readonly [number, number][] = [
+  [130, -165], [95, -150], [55, -140], [15, -130], [20, -170], [65, -185], [110, -190],
+];
+
+const KEEP_OUTS: { x: number; z: number; r: number }[] = [{ x: TOWN.x, z: TOWN.z, r: UZUR.townKeep }];
+for (const m of MASSIFS) {
+  const near = Math.hypot(m.x - SLEEPER.x, m.z - SLEEPER.z) < 260;
+  if (near) KEEP_OUTS.push({ x: m.x, z: m.z, r: Math.max(m.rx, m.rz) + (m.kind === 'pinnacle' ? 42 : 45) });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Core actor
+// ---------------------------------------------------------------------------------------------
+
+export class UzurCore extends Actor {
+  kind = 'boss_core';
+  readonly bossId = BOSSES.sleeper.id;
+  readonly def: UzurCoreDef;
+  readonly index: number;
+  readonly zone: HitZone;
+  readonly center = new THREE.Vector3();
+  exposed = false;
+  broken = false;
+  impactFx = 'stone_chips';
+  onBreak: ((c: UzurCore) => void) | null = null;
+  /** Damage taken (tests). */
+  taken = 0;
+
+  constructor(def: UzurCoreDef, index: number) {
+    super();
+    this.def = def;
+    this.index = index;
+    this.name = def.name;
+    this.level = UZUR.level;
+    this.rank = 'boss';
+    this.faction = 'hostile';
+    this.maxHp = this.hp = def.hp;
+    const r = SLEEPER_CORES.find((c) => c.id === def.id)?.radius ?? 5 * S;
+    this.radius = r;
+    this.height = r * 2;
+    this.zone = { id: 'core', center: this.center, radius: r * 0.85, mult: UZUR.coreZoneMult, active: false };
+    this.zones.push(this.zone);
+    this.targetable = false;
+  }
+
+  get defence(): number {
+    return UZUR.coreDefence;
+  }
+
+  get frac(): number {
+    return this.broken ? 0 : this.hp / this.maxHp;
+  }
+
+  update(_dt: number): void {
+    /* positioned by UzurTor */
+  }
+
+  protected override resolveDamage(hit: HitInfo): HitResult {
+    if (this.broken || !this.exposed) return { dealt: 0, killed: false, blocked: true };
+    const amt = Math.round(hit.amount * (CORE_KIND_MULT[hit.kind] ?? 1));
+    // Cores never "die" as actors (no combat kill rewards); hp floor 1, then they break.
+    const dealt = Math.max(0, Math.min(amt, this.hp - 1));
+    return { dealt, killed: false, weak: hit.zone === 'core' };
+  }
+
+  protected override onDamaged(_hit: HitInfo, res: HitResult): void {
+    this.taken += res.dealt;
+    if (!this.broken && this.hp <= 1) {
+      this.broken = true;
+      this.hp = 0;
+      this.alive = false;
+      this.targetable = false;
+      this.zone.active = false;
+      this.onBreak?.(this);
+    }
+  }
+
+  /** Damage that bypasses exposure (Singer rams). */
+  forceDamage(amount: number): void {
+    if (this.broken) return;
+    const was = this.exposed;
+    this.exposed = true;
+    this.takeDamage({ attacker: null, amount, kind: 'crush' });
+    this.exposed = was;
+  }
+}
+
+/** A non-targetable stand-in for the whole body (events, attacker of player hits). */
+class UzurBody extends Actor {
+  kind = 'boss';
+  readonly bossId = BOSSES.sleeper.id;
+  constructor() {
+    super();
+    this.name = BOSSES.sleeper.name;
+    this.level = UZUR.level;
+    this.rank = 'boss';
+    this.targetable = false;
+    this.radius = 30;
+    this.height = 120;
+  }
+  update(): void {}
+}
+
+// ---------------------------------------------------------------------------------------------
+// Collider segments
+// ---------------------------------------------------------------------------------------------
+
+interface Seg {
+  bone: BoneName;
+  a: [number, number, number];
+  b: [number, number, number];
+  r: number;
+  A: THREE.Vector3;
+  B: THREE.Vector3;
+  pA: THREE.Vector3;
+  pB: THREE.Vector3;
+  half: number;
+  body: any;
+  col: any;
+}
+
+function segDefs(): { bone: BoneName; a: [number, number, number]; b: [number, number, number]; r: number }[] {
+  const out: { bone: BoneName; a: [number, number, number]; b: [number, number, number]; r: number }[] = [];
+  for (const side of ['L', 'R'] as const) {
+    out.push({ bone: `arm${side}`, a: [0, 0, 0], b: [0, -DIM.upperArm, 0], r: 6 * S });
+    out.push({ bone: `fore${side}`, a: [0, 0, 0], b: [0, -DIM.forearm, 0], r: 5 * S });
+    out.push({ bone: `hand${side}`, a: [0, 0, 0], b: [0, -11 * S, -4 * S], r: 5 * S });
+    out.push({ bone: `thigh${side}`, a: [0, 0, 0], b: [0, -DIM.thigh, 0], r: 7 * S });
+    out.push({ bone: `shin${side}`, a: [0, 0, 0], b: [0, -DIM.shin, 0], r: 5 * S });
+    out.push({ bone: `foot${side}`, a: [0, -2 * S, 2 * S], b: [0, -3 * S, -8 * S], r: 4.5 * S });
+  }
+  out.push({ bone: 'pelvis', a: [-DIM.hipW, 0, 0], b: [DIM.hipW, 0, 0], r: 9 * S });
+  out.push({ bone: 'spine', a: [0, 0, 0], b: [0, DIM.abdomen, 0], r: 10 * S });
+  out.push({ bone: 'chest', a: [0, 0, 0], b: [0, DIM.chest, 0], r: 9 * S });
+  out.push({ bone: 'chest', a: [-DIM.shoulderW, DIM.chest * 0.8, 0], b: [DIM.shoulderW, DIM.chest * 0.8, 0], r: 7 * S });
+  out.push({ bone: 'head', a: [0, 2 * S, 0], b: [0, DIM.head * 0.8, -DIM.head * 0.4], r: 7 * S });
+  return out;
+}
+
+/** Grapple points that ride on the bones: [bone, local, phases enabled (bitmask 1|2|4 = p1|p2|p3)]. */
+const GRAPPLE_DEFS: { id: string; bone: BoneName; p: [number, number, number]; phases: number }[] = [
+  { id: 'core_fl', bone: 'foreL', p: [-7 * S, -DIM.forearm * 0.7, -2 * S], phases: 1 },
+  { id: 'core_fr', bone: 'foreR', p: [7 * S, -DIM.forearm * 0.7, -2 * S], phases: 1 },
+  { id: 'core_bl', bone: 'shinL', p: [-7 * S, -DIM.shin * 0.62, -2 * S], phases: 1 },
+  { id: 'core_br', bone: 'shinR', p: [7 * S, -DIM.shin * 0.62, -2 * S], phases: 1 },
+  { id: 'elbow_l', bone: 'foreL', p: [-6 * S, 0, 3 * S], phases: 7 },
+  { id: 'elbow_r', bone: 'foreR', p: [6 * S, 0, 3 * S], phases: 7 },
+  { id: 'shoulder_l', bone: 'armL', p: [-4 * S, 8 * S, 3 * S], phases: 6 },
+  { id: 'shoulder_r', bone: 'armR', p: [4 * S, 8 * S, 3 * S], phases: 6 },
+  { id: 'ledge_l', bone: 'chest', p: [-15 * S, DIM.chest * 0.42, -10 * S], phases: 2 },
+  { id: 'ledge_r', bone: 'chest', p: [15 * S, DIM.chest * 0.42, -10 * S], phases: 2 },
+  { id: 'back', bone: 'spine', p: [0, DIM.abdomen * 0.6, 11.5 * S], phases: 4 },
+  { id: 'crown', bone: 'chest', p: [CROWN.p[0], CROWN.p[1] + 2 * S, CROWN.p[2] + 2.5 * S], phases: 4 },
+];
+
+// ---------------------------------------------------------------------------------------------
+
+type State = 'dormant' | 'waking' | 'roam' | 'fight' | 'heart' | 'collapse' | 'dead';
+type Move =
+  | 'none' | 'walk' | 'plant' | 'stomp' | 'slam' | 'stagger' | 'enter2' | 'beam_aim' | 'beam' | 'beam_end'
+  | 'vent' | 'slump' | 'enter3' | 'kneel' | 'shrug' | 'roar';
+
+const _v = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
+const _v3 = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _up = new THREE.Vector3(0, 1, 0);
+const _tr = { x: 0, y: 0, z: 0 };
+const _mouthLocal = new THREE.Vector3(0, DIM.head * 0.45, -DIM.head * 0.6);
+const _mouthDir = new THREE.Vector3(0, -0.35, -1).normalize();
+
+export class UzurTor {
+  readonly skel = new BossSkeleton();
+  readonly mixer = new PoseMixer(POSE_DORMANT, 'dormant');
+  readonly hazards = new HazardField();
+  readonly cores: UzurCore[] = [];
+  readonly body = new UzurBody();
+  readonly name = BOSSES.sleeper.name;
+  readonly title = BOSSES.sleeper.title;
+
+  state: State = 'dormant';
+  phase = 0;
+  stateT = 0;
+  move: Move = 'none';
+  moveT = 0;
+  private moveStep = 0;
+
+  /** Root transform (feet / planted contacts at the terrain). */
+  readonly root = new THREE.Vector3(SLEEPER.x, 0, SLEEPER.z);
+  yaw = 0;
+  /** Per-limb: planted on the ground this frame. */
+  readonly planted: boolean[] = [true, true, true, true];
+  readonly contacts: THREE.Vector3[] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  private readonly localC: THREE.Vector3[] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  private readonly prevLocalC: THREE.Vector3[] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  private readonly liftW: number[] = [0, 0, 0, 0];
+  readonly limbWeak: boolean[] = [false, false, false, false];
+  readonly crown = new THREE.Vector3();
+  readonly mouth = new THREE.Vector3();
+  readonly beamHit = new THREE.Vector3();
+
+  private gait = 0;
+  private routeIdx = 1;
+  private walkT = 0;
+  private restT = 0;
+  private addsT = 20;
+  private rockT = 0;
+  private beamTickT = 0;
+  private beamOn = false;
+  private beamLoop: { stop(f?: number): void; setPos(x: number, y: number, z: number): void } | null = null;
+  private leaveT = 0;
+  private cycle = 0;
+  private stompSide: 0 | 1 = 0;
+  private readonly stompAt = new THREE.Vector3();
+  private shellT = -1;
+  private wakeCues = 0;
+  private fightQueued = false;
+  private crownPrompt = false;
+  private rigDormantY = NaN;
+  private savedRespawn: { x: number; z: number } | null = null;
+  private readonly segs: Seg[] = [];
+  private collidersOn = false;
+  private readonly gps: { def: (typeof GRAPPLE_DEFS)[number]; gp: { pos: THREE.Vector3; enabled: boolean } }[] = [];
+  private unsub: (() => void)[] = [];
+  /** Telemetry for tests. */
+  readonly log = {
+    phaseStart: [] as number[], fightT: 0, attacks: {} as Record<string, number>, rams: 0, coreBreaks: [] as string[],
+    maxRootStep: 0, resets: 0, maxCarry: 0,
+  };
+  fightT = 0;
+  /** Seconds since the boss became active (wake). */
+  activeT = 0;
+
+  constructor() {
+    UZUR_CORES.forEach((d, i) => {
+      const c = new UzurCore(d, i);
+      c.onBreak = (cc) => this.onCoreBreak(cc);
+      this.cores.push(c);
+    });
+    const rig = G.sleeperRig;
+    if (rig?.root) {
+      this.root.copy(rig.root.position);
+      this.yaw = rig.root.rotation.y;
+      this.rigDormantY = rig.root.position.y;
+    } else {
+      this.root.y = G.terrain ? G.terrain.heightAt(SLEEPER.x, SLEEPER.z) : 0;
+      this.yaw = yawTo(-SLEEPER.x, -SLEEPER.z);
+      this.rigDormantY = this.root.y;
+    }
+    this.pose(0);
+    this.walkRootMotion(0);
+    for (let i = 0; i < 4; i++) this.prevLocalC[i].copy(this.localC[i]);
+  }
+
+  /** Register actors, colliders, grapple points and event hooks. */
+  init(): void {
+    const actors = G.actors;
+    if (actors) for (const c of this.cores) actors.add(c);
+    this.buildColliders();
+    const gpm = G.grapplePoints;
+    if (gpm?.add) {
+      for (const def of GRAPPLE_DEFS) {
+        const gp = gpm.add(0, -999, 0, 'boss', `uzur_${def.id}`);
+        gp.enabled = false;
+        this.gps.push({ def, gp });
+      }
+    }
+    const ev = G.events;
+    if (!ev) return;
+    this.unsub.push(ev.on('story:cue', (c) => {
+      if (c.id === 'sleeper_wakes') this.wake();
+      else if (c.id === 'boss_start') this.startFight();
+      else if (c.id === 'sleeper_falls' && this.state !== 'collapse' && this.state !== 'dead') this.startCollapse();
+    }));
+    this.unsub.push(ev.on('world:interact', (e) => {
+      if (e.id === 'sleeper_crown') this.driveHeart();
+    }));
+    this.unsub.push(ev.on('player:died', () => this.onPlayerDied()));
+    this.unsub.push(ev.on('player:respawn', () => this.onPlayerRespawn()));
+  }
+
+  dispose(): void {
+    for (const u of this.unsub) u();
+    this.unsub.length = 0;
+  }
+
+  get active(): boolean {
+    return this.state === 'fight' || this.state === 'heart';
+  }
+
+  get brokenLegs(): number {
+    let n = 0;
+    for (let i = 0; i < 4; i++) if (this.cores[i].broken) n++;
+    return n;
+  }
+
+  get brokenChest(): number {
+    return (this.cores[4].broken ? 1 : 0) + (this.cores[5].broken ? 1 : 0);
+  }
+
+  get hpFrac(): number {
+    let a = 0, b = 0;
+    for (const c of this.cores) { a += c.broken ? 0 : c.hp; b += c.maxHp; }
+    return b > 0 ? a / b : 0;
+  }
+
+  /** Save data: broken cores, whether it is up or down, and where it stands. */
+  serialize(): { broken: string[]; state: 'dormant' | 'awake' | 'dead'; x: number; z: number; yaw: number } {
+    const st = this.state === 'dormant' ? 'dormant' : this.state === 'dead' || this.state === 'collapse' || this.state === 'heart' ? 'dead' : 'awake';
+    return { broken: this.cores.filter((c) => c.broken).map((c) => c.def.id), state: st, x: this.root.x, z: this.root.z, yaw: this.yaw };
+  }
+
+  restore(d: { broken?: string[]; state?: string; x?: number; z?: number; yaw?: number } | null): void {
+    if (!d) return;
+    for (const c of this.cores) {
+      const b = !!d.broken?.includes(c.def.id);
+      c.broken = b;
+      c.alive = !b;
+      c.hp = b ? 0 : c.maxHp;
+      const rig = G.sleeperRig;
+      if (rig?.cores?.[c.index]) rig.cores[c.index].alive = !b;
+    }
+    for (let i = 0; i < 4; i++) this.limbWeak[i] = this.cores[i].broken;
+    if (d.state === 'dormant' || !d.state) return;
+    if (Number.isFinite(d.x) && Number.isFinite(d.z)) { this.root.x = d.x!; this.root.z = d.z!; }
+    if (Number.isFinite(d.yaw)) this.yaw = d.yaw!;
+    const rig = G.sleeperRig;
+    try {
+      rig?.setShellIntact?.(false);
+      if (rig?.shellGroup) rig.shellGroup.visible = false;
+    } catch { /* ignore */ }
+    this.phase = 0;
+    if (d.state === 'dead') {
+      this.phase = 4;
+      this.mixer.snap(POSE_COLLAPSE, 'collapse');
+      this.enterState('dead');
+    } else {
+      this.mixer.snap(POSE_KNUCKLE, 'knuckle');
+      this.enterState('roam');
+      this.startMove('walk');
+    }
+    if (rig) rig.awake = d.state === 'dead' ? 0 : 1;
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Story hooks
+  // -------------------------------------------------------------------------------------------
+
+  wake(): void {
+    if (this.state !== 'dormant') return;
+    this.enterState('waking');
+    this.shellT = 0;
+    this.wakeCues = 0;
+    const rig = G.sleeperRig;
+    try { rig?.setShellIntact?.(false); } catch { /* ignore */ }
+    G.events?.emit('ui:banner', { title: this.name, sub: this.title, kind: 'boss' });
+  }
+
+  startFight(): void {
+    if (this.state === 'dead' || this.state === 'collapse' || this.state === 'heart') return;
+    if (this.state === 'dormant') this.wake();
+    if (this.state === 'waking') { this.fightQueued = true; return; }
+    if (this.state === 'fight') return;
+    this.enterState('fight');
+    this.fightQueued = false;
+    const ph = this.cores[5].broken && this.cores[4].broken ? 3 : this.brokenLegs >= 4 ? 2 : 1;
+    this.phase = 0;
+    this.setPhase(ph, true);
+    const pl = G.player;
+    if (pl?.respawnPoint && !this.savedRespawn) this.savedRespawn = { x: pl.respawnPoint.x, z: pl.respawnPoint.z };
+    try { G.singer?.summonForBoss?.(this.root.x, this.root.z); } catch { /* optional */ }
+  }
+
+  private setPhase(ph: number, resume = false): void {
+    if (ph === this.phase) return;
+    this.phase = ph;
+    this.log.phaseStart[ph] = this.fightT;
+    const names = ['', 'Stride', 'Heart', 'Kneel'];
+    G.events?.emit('boss:phase', { phase: ph, name: names[ph] });
+    if (ph === 1) this.startMove(resume ? 'walk' : 'walk');
+    else if (ph === 2) {
+      this.startMove('enter2');
+      try { G.singer?.summonForBoss?.(this.root.x, this.root.z); } catch { /* optional */ }
+    } else if (ph === 3) this.startMove('enter3');
+    this.cine(ph === 1 ? 'uzur_stride' : ph === 2 ? 'uzur_heart' : 'uzur_kneel', 3);
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Frame
+  // -------------------------------------------------------------------------------------------
+
+  update(dt: number): void {
+    if (!(dt > 0)) return;
+    dt = Math.min(dt, 0.1);
+    snapPlayer();
+    this.stateT += dt;
+    this.moveT += dt;
+    this.hazards.update(dt);
+    if (this.state !== 'dormant') this.activeT += dt;
+
+    switch (this.state) {
+      case 'dormant':
+        break;
+      case 'waking':
+        this.updateWake(dt);
+        break;
+      case 'roam':
+        this.updateRoam(dt);
+        break;
+      case 'fight':
+        this.fightT += dt;
+        this.log.fightT = this.fightT;
+        this.updateFight(dt);
+        this.checkLeave(dt);
+        break;
+      case 'heart':
+        this.updateHeart(dt);
+        break;
+      case 'collapse':
+        if (this.stateT >= UZUR.collapseTime) this.enterState('dead');
+        break;
+      case 'dead':
+        break;
+    }
+    this.pose(dt);
+    this.walkRootMotion(dt);
+    this.ground(dt);
+    this.place();
+    this.syncCores();
+    this.syncColliders(dt);
+    this.syncGrapple();
+    this.syncRig();
+    this.crownInteract();
+  }
+
+  private enterState(s: State): void {
+    this.state = s;
+    this.stateT = 0;
+  }
+
+  private startMove(m: Move): void {
+    this.move = m;
+    this.moveT = 0;
+    this.moveStep = 0;
+    this.log.attacks[m] = (this.log.attacks[m] ?? 0) + 1;
+    const mx = this.mixer;
+    switch (m) {
+      case 'walk': mx.playWalk(1.4); this.walkT = 0; break;
+      case 'plant': mx.play(POSE_KNUCKLE, 1.3, 'knuckle'); this.restT = 0; break;
+      case 'stagger': mx.play(POSE_STAGGER, 0.7, 'stagger'); break;
+      case 'enter2': mx.play(POSE_STAGGER, 1.0, 'stagger'); break;
+      case 'beam_aim': mx.play(POSE_BEAM_L, UZUR_ATTACKS.beam.aim, 'beam_l'); break;
+      case 'beam': mx.play(POSE_BEAM_L, 0.2, 'beam_sweep', POSE_BEAM_R); break;
+      case 'beam_end': mx.play(POSE_HEART, UZUR_ATTACKS.beam.end, 'heart'); break;
+      case 'vent': mx.play(POSE_HEART, 0.8, 'heart'); break;
+      case 'slump': mx.play(POSE_HEART_SLUMP, 0.8, 'heart_slump'); break;
+      case 'enter3': mx.play(POSE_HEART_SLUMP, 1.5, 'heart_slump'); break;
+      case 'kneel': mx.play(POSE_KNEEL, 1.6, 'kneel'); break;
+      case 'shrug': mx.play(POSE_KNEEL_SHRUG, UZUR_ATTACKS.shrug.windup, 'kneel_shrug'); break;
+      case 'roar': mx.play(this.phase >= 3 ? POSE_KNEEL_SHRUG : POSE_HEART, 1.2, 'roar'); break;
+      default: break;
+    }
+  }
+
+  // --- wake ----------------------------------------------------------------------------------
+
+  private updateWake(dt: number): void {
+    const t = this.stateT;
+    const rig = G.sleeperRig;
+    if (this.shellT >= 0) {
+      this.shellT += dt;
+      let left = 0;
+      try { left = rig?.updateShell ? rig.updateShell(this.shellT, dt) : 0; } catch { left = 0; }
+      if (left === 0 && this.shellT > 6) this.shellT = -1;
+    }
+    const mx = this.mixer;
+    const cue = (n: number, at: number, fn: () => void) => {
+      if (this.wakeCues === n && t >= at) { this.wakeCues++; fn(); }
+    };
+    const rx = this.root.x, rz = this.root.z, ry = this.root.y;
+    cue(0, 0, () => {
+      shakeAt(0.5, rx, rz, 600, 3);
+      this.cineFromPlayer('wake_wide', 7, 0.35, 70, 1.0);
+      fx('sand_burst', rx, ry + 5, rz, 8);
+    });
+    cue(1, 4, () => mx.play(POSE_RISE, 5, 'rise'));
+    cue(2, 7, () => this.cineAt('wake_low', 5, -0.9, 140, 20, 80));
+    cue(3, 9, () => mx.play(POSE_STAND, 3, 'stand'));
+    cue(4, 12, () => { mx.play(POSE_REAR, 1.4, 'rear'); this.cineAt('wake_rear', 5, 0.5, 210, 30, 150); });
+    cue(5, 13.4, () => {
+      shakeAt(1, rx, rz, 800, 2.5);
+      G.audio?.play?.('boss_roar', { x: rx, y: ry + 160, z: rz });
+      fx('shock', rx, ry + 1, rz, 12);
+    });
+    cue(6, 16, () => { mx.play(POSE_KNUCKLE, 4, 'knuckle'); this.cineFromPlayer('wake_end', 4, 0.2, 60, 1.0); });
+    if (rig) rig.awake = clamp01(t / 8);
+    if (t >= UZUR.wakeTime) {
+      if (this.fightQueued) {
+        this.enterState('roam');
+        this.startFight();
+      } else {
+        this.enterState('roam');
+        this.startMove('walk');
+      }
+    }
+  }
+
+  /** Camera cue placed relative to the player looking at the boss. */
+  private cineFromPlayer(id: string, dur: number, side: number, back: number, lookFrac: number): void {
+    const dx = this.root.x - P.x, dz = this.root.z - P.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const fx_ = dx / d, fz = dz / d;
+    const x = P.x - fx_ * back * 0.3 + fz * side * back, z = P.z - fz * back * 0.3 - fx_ * side * back;
+    const y = (G.terrain ? G.terrain.heightAt(x, z) : P.y) + 10 + back * 0.2;
+    G.events?.emit('boss:cine', {
+      id, dur, blend: 1, x, y, z, tx: this.root.x, ty: this.root.y + 80 * lookFrac, tz: this.root.z, fov: 55,
+    });
+  }
+
+  /** Camera cue placed around the boss: angle off its facing, distance, height, look height. */
+  private cineAt(id: string, dur: number, ang: number, dist: number, h: number, look: number): void {
+    const a = this.yaw + ang;
+    const x = this.root.x - Math.sin(a) * dist, z = this.root.z - Math.cos(a) * dist;
+    const gy = G.terrain ? G.terrain.heightAt(x, z) : this.root.y;
+    G.events?.emit('boss:cine', {
+      id, dur, blend: 0.8, x, y: gy + h, z, tx: this.root.x, ty: this.root.y + look, tz: this.root.z, fov: 50,
+    });
+  }
+
+  private cine(id: string, dur: number): void {
+    this.cineAt(id, dur, 0.7, 170, 25, 60);
+  }
+
+  // --- roam ----------------------------------------------------------------------------------
+
+  private updateRoam(dt: number): void {
+    const wp = UZUR_ROUTE[this.routeIdx];
+    if (Math.hypot(wp[0] - this.root.x, wp[1] - this.root.z) < 25) this.routeIdx = (this.routeIdx + 1) % UZUR_ROUTE.length;
+    if (this.move !== 'walk') this.startMove('walk');
+    this.steer(wp[0], wp[1], UZUR.turnWalk, dt);
+    this.walkCycle(dt, 1);
+    // Without a quest driving it, a player who walks up to it starts the fight.
+    if (!G.quests && P.has && Math.hypot(P.x - this.root.x, P.z - this.root.z) < UZUR.reengage) this.startFight();
+  }
+
+  // --- fight ---------------------------------------------------------------------------------
+
+  private updateFight(dt: number): void {
+    if (this.phase === 1) this.updateP1(dt);
+    else if (this.phase === 2) this.updateP2(dt);
+    else this.updateP3(dt);
+    // Torspawn adds (phase 1-2).
+    if (this.phase <= 2 && P.alive) {
+      this.addsT -= dt;
+      if (this.addsT <= 0) {
+        this.addsT = UZUR.addsEvery;
+        this.spawnAdds();
+      }
+    }
+  }
+
+  private updateP1(dt: number): void {
+    const A = UZUR_ATTACKS;
+    const dP = Math.hypot(P.x - this.root.x, P.z - this.root.z);
+    switch (this.move) {
+      case 'walk': {
+        this.walkT += dt;
+        const t = this.safeTarget(P.x, P.z);
+        this.steer(t.x, t.z, UZUR.turnWalk, dt);
+        this.walkCycle(dt, 1 - 0.12 * this.brokenLegs);
+        if ((this.walkT > UZUR.walkMin && dP < UZUR.approach) || this.walkT > UZUR.walkMax) this.startMove('plant');
+        break;
+      }
+      case 'plant': {
+        this.restT += dt;
+        this.steer(P.x, P.z, UZUR.turnStand, dt);
+        if (this.moveStep === 0 && this.moveT > 1.4) {
+          this.moveStep = 1;
+          this.cycle++;
+          if (P.alive && dP < 150) {
+            if (this.brokenLegs >= 2 && this.cycle % 3 === 0) this.startMove('slam');
+            else this.beginStomp();
+            return;
+          }
+        }
+        if (this.moveStep === 1 && this.moveT > 2.5) {
+          this.moveStep = 2;
+          if (P.alive) this.rockfall(A.rockfall.count);
+        }
+        if (this.moveT > UZUR.restTime + 1.4) this.startMove('walk');
+        break;
+      }
+      case 'stomp':
+        this.updateStomp();
+        break;
+      case 'slam':
+        this.updateSlam();
+        break;
+      case 'stagger':
+        if (this.moveT > 3.2 && this.moveStep === 0) { this.moveStep = 1; this.mixer.play(POSE_KNUCKLE, 1.6, 'knuckle'); }
+        if (this.moveT > 4.8) this.startMove('plant');
+        break;
+      default:
+        this.startMove('walk');
+    }
+  }
+
+  private beginStomp(): void {
+    // Fist on the player's side.
+    const lx = (P.x - this.root.x) * Math.cos(this.yaw) - (P.z - this.root.z) * Math.sin(this.yaw);
+    this.stompSide = lx < 0 ? 0 : 1;
+    this.startMove('stomp');
+    const A = UZUR_ATTACKS.stomp;
+    this.mixer.play(this.stompSide === 0 ? POSE_STOMP_UP_L : POSE_STOMP_UP_R, A.windup, 'stomp_up');
+    // Where the fist will land: FK of the impact pose at the current root.
+    this.poseContact(this.stompSide === 0 ? POSE_STOMP_DOWN_L : POSE_STOMP_DOWN_R, this.stompSide === 0 ? 'fl' : 'fr', this.stompAt);
+    const tt = A.windup + A.fall;
+    telegraph('circle', this.stompAt.x, this.stompAt.z, A.r, tt);
+    telegraph('circle', this.stompAt.x, this.stompAt.z, A.ring.to, tt + 0.3);
+    G.events?.emit('combat:swing', { attacker: this.body, weapon: 'stomp', combo: 0, heavy: true });
+  }
+
+  private updateStomp(): void {
+    const A = UZUR_ATTACKS.stomp;
+    if (this.moveStep === 0 && this.moveT >= A.windup) {
+      this.moveStep = 1;
+      this.mixer.play(this.stompSide === 0 ? POSE_STOMP_DOWN_L : POSE_STOMP_DOWN_R, A.fall, 'stomp_down');
+    }
+    if (this.moveStep === 1 && this.moveT >= A.windup + A.fall) {
+      this.moveStep = 2;
+      this.impact(this.stompAt, A.r, A.dmg, A.ring.to, A.ring.speed, A.ring.w, A.ring.dmg, 1);
+    }
+    if (this.moveStep === 2 && this.moveT >= A.windup + A.fall + 0.6) {
+      this.moveStep = 3;
+      this.mixer.play(POSE_KNUCKLE, A.recover, 'knuckle');
+    }
+    if (this.moveT >= A.windup + A.fall + 0.6 + A.recover) {
+      this.startMove('plant');
+      this.moveStep = 1;
+      this.moveT = 1.5;
+    }
+  }
+
+  private updateSlam(): void {
+    const A = UZUR_ATTACKS.slam;
+    if (this.moveStep === 0) {
+      this.moveStep = 1;
+      this.mixer.play(POSE_SLAM_WIND, A.windup, 'slam_wind');
+      this.poseContact(POSE_SLAM_HIT, 'fl', _v);
+      this.poseContact(POSE_SLAM_HIT, 'fr', _v2);
+      this.stompAt.copy(_v).add(_v2).multiplyScalar(0.5);
+      telegraph('circle', this.stompAt.x, this.stompAt.z, A.r, A.windup + A.fall);
+      telegraph('circle', this.stompAt.x, this.stompAt.z, A.ring.to, A.windup + A.fall + 0.4);
+      shakeAt(0.3, this.root.x, this.root.z, 300, A.windup);
+    }
+    if (this.moveStep === 1 && this.moveT >= A.windup) {
+      this.moveStep = 2;
+      this.mixer.play(POSE_SLAM_HIT, A.fall, 'slam_hit');
+    }
+    if (this.moveStep === 2 && this.moveT >= A.windup + A.fall) {
+      this.moveStep = 3;
+      this.impact(this.stompAt, A.r, A.dmg, A.ring.to, A.ring.speed, A.ring.w, A.ring.dmg, 1.6);
+      this.impact(this.stompAt, 0, 0, A.ring.to, A.ring.speed * 0.8, A.ring.w, A.ring.dmg, 0, 0.9);
+    }
+    if (this.moveStep === 3 && this.moveT >= A.windup + A.fall + 0.8) {
+      this.moveStep = 4;
+      this.mixer.play(POSE_KNUCKLE, A.recover, 'knuckle');
+    }
+    if (this.moveT >= A.windup + A.fall + 0.8 + A.recover) {
+      this.startMove('plant');
+      this.moveStep = 1;
+      this.moveT = 1.5;
+    }
+  }
+
+  /** Ground impact: damage circle + expanding jumpable ring. */
+  private impact(at: THREE.Vector3, r: number, dmg: number, ringTo: number, speed: number, w: number, ringDmg: number, power: number, delay = 0): void {
+    const fy = G.terrain ? G.terrain.heightAt(at.x, at.z) : at.y;
+    if (r > 0) {
+      this.hazards.add({
+        shape: 'circle', x: at.x, z: at.z, floorY: fy, r, delay, life: 0, src: this.body, dmg, percent: true,
+        level: UZUR.level, kind: 'crush', knockback: 14, stagger: 1.5, fxKind: 'sand_burst', fxScale: r / 4, reach: 8,
+      });
+    }
+    this.hazards.add({
+      shape: 'ring', x: at.x, z: at.z, floorY: fy, r: ringTo, r0: Math.max(2, r), w, delay, life: (ringTo - r) / speed,
+      src: this.body, dmg: ringDmg, percent: true, level: UZUR.level, kind: 'shock', knockback: 6, stagger: 0.6,
+      fxKind: delay === 0 ? 'dust_ring' : '', fxScale: ringTo / 10, jumpable: true, reach: 4,
+    });
+    if (power > 0) {
+      G.events?.emit('boss:stomp', { x: at.x, y: fy, z: at.z, power });
+      shakeAt(0.9 * power, at.x, at.z, 260, 0.8);
+    }
+  }
+
+  private rockfall(n: number): void {
+    const A = UZUR_ATTACKS.rockfall;
+    for (let i = 0; i < n; i++) {
+      let x = P.x, z = P.z;
+      if (i > 0) {
+        const a = rnd() * Math.PI * 2, r = A.spread * Math.sqrt(rnd());
+        x += Math.sin(a) * r; z += Math.cos(a) * r;
+      } else {
+        x += P.vx * 0.6; z += P.vz * 0.6;
+      }
+      const fy = G.terrain ? G.terrain.heightAt(x, z) : P.y;
+      const d = A.delay + i * 0.12;
+      telegraph('circle', x, z, A.r, d);
+      this.hazards.add({
+        shape: 'circle', x, z, floorY: fy, r: A.r, delay: d, life: 0, src: this.body, dmg: A.dmg, percent: true,
+        level: UZUR.level, kind: 'crush', knockback: 5, stagger: 0.8, fxKind: 'stone_chips', fxScale: 2.5, reach: 6,
+      });
+    }
+    this.log.attacks.rockfall = (this.log.attacks.rockfall ?? 0) + 1;
+  }
+
+  private spawnAdds(): void {
+    const sp = G.spawner;
+    if (!sp?.spawnGroup) return;
+    const alive = sp.countAlive ? sp.countAlive('uzur_adds') : 0;
+    if (alive >= UZUR.addsCap) return;
+    const n = Math.min(3, UZUR.addsCap - alive);
+    // Torspawn break off its skin and land between the boss and the player.
+    const x = P.x + (this.root.x - P.x) * 0.25, z = P.z + (this.root.z - P.z) * 0.25;
+    try {
+      sp.spawnGroup('torspawn', n, x, z, 10, { level: 14, tag: 'uzur_adds', aggro: true, leash: 200 });
+      this.log.attacks.adds = (this.log.attacks.adds ?? 0) + 1;
+    } catch (err) {
+      console.warn('[uzur] adds failed', err);
+    }
+  }
+
+  // --- phase 2 -------------------------------------------------------------------------------
+
+  private updateP2(dt: number): void {
+    const B = UZUR_ATTACKS.beam;
+    switch (this.move) {
+      case 'enter2':
+        if (this.moveStep === 0 && this.moveT > 2.5) { this.moveStep = 1; this.mixer.play(POSE_HEART, 3.5, 'heart'); }
+        if (this.moveT > 6.5) this.startMove('vent');
+        break;
+      case 'beam_aim':
+        this.steer(P.x, P.z, UZUR.turnStand, dt);
+        if (this.moveStep === 0) {
+          this.moveStep = 1;
+          this.beamTelegraph();
+          G.events?.emit('combat:swing', { attacker: this.body, weapon: 'signal_beam', combo: 0, heavy: true });
+        }
+        if (this.moveT >= B.aim) this.startMove('beam');
+        break;
+      case 'beam': {
+        this.mixer.k = clamp01(this.moveT / B.sweep);
+        this.beamUpdate(dt);
+        if (this.moveT >= B.sweep) {
+          this.beamOff();
+          this.startMove('beam_end');
+        }
+        break;
+      }
+      case 'beam_end':
+        if (this.moveT >= B.end) this.startMove('vent');
+        break;
+      case 'vent':
+        this.steer(P.x, P.z, UZUR.turnStand * 0.5, dt);
+        if (this.moveStep === 0 && this.moveT > 3) { this.moveStep = 1; if (P.alive) this.rockfall(5); }
+        if (this.moveStep === 1 && this.moveT > 9) { this.moveStep = 2; if (P.alive) this.rockfall(5); }
+        if (this.moveT >= UZUR.exposeTime) {
+          this.cycle++;
+          this.startMove(this.cycle % 3 === 2 ? 'roar' : 'beam_aim');
+        }
+        break;
+      case 'roar':
+        this.updateRoar(dt, 'beam_aim');
+        break;
+      case 'slump':
+        if (this.moveStep === 0 && this.moveT > UZUR.slumpTime) { this.moveStep = 1; this.mixer.play(POSE_HEART, 2, 'heart'); }
+        if (this.moveT > UZUR.slumpTime + 2) this.startMove('beam_aim');
+        break;
+      default:
+        this.startMove('vent');
+    }
+    this.singerRam();
+  }
+
+  private chestOpen(): boolean {
+    return this.phase === 2 && (this.move === 'vent' || this.move === 'slump' || this.move === 'beam_end');
+  }
+
+  /** Mouth position and beam ground point for the current skeleton pose. */
+  private beamRay(outMouth: THREE.Vector3, outHit: THREE.Vector3): void {
+    const head = this.skel.bones.head;
+    outMouth.copy(_mouthLocal).applyMatrix4(head.matrixWorld);
+    _v3.copy(_mouthDir).transformDirection(head.matrixWorld);
+    // March to the ground.
+    let t = 0;
+    const tr = G.terrain;
+    outHit.copy(outMouth);
+    for (let i = 0; i < 120; i++) {
+      t += 3;
+      outHit.copy(outMouth).addScaledVector(_v3, t);
+      const h = tr ? tr.heightAt(outHit.x, outHit.z) : this.root.y;
+      if (outHit.y <= h) { outHit.y = h; break; }
+    }
+  }
+
+  private beamTelegraph(): void {
+    const A = UZUR_ATTACKS.beam;
+    const pts = [POSE_BEAM_L, POSE_HEART, POSE_BEAM_R];
+    const hx: number[] = [0, 0, 0], hz: number[] = [0, 0, 0];
+    for (let i = 0; i < 3; i++) {
+      this.skel.applyPose(pts[i]);
+      this.skel.place(this.root.x, this.root.y, this.root.z, this.yaw);
+      this.beamRay(_v, _v2);
+      hx[i] = _v2.x; hz[i] = _v2.z;
+    }
+    for (let i = 0; i < 2; i++) {
+      const dx = hx[i + 1] - hx[i], dz = hz[i + 1] - hz[i];
+      const len = Math.hypot(dx, dz);
+      telegraph('line', hx[i], hz[i], len + UZUR.beamSplash, A.aim + A.sweep * 0.5 * (i + 1), yawTo(dx, dz), { w: UZUR.beamSplash * 2 });
+    }
+  }
+
+  private beamUpdate(dt: number): void {
+    this.beamRay(this.mouth, this.beamHit);
+    const m = this.mouth, h = this.beamHit;
+    G.events?.emit('boss:beam', { on: true, x: m.x, y: m.y, z: m.z, tx: h.x, ty: h.y, tz: h.z, w: UZUR.beamWidth });
+    if (!this.beamOn) {
+      this.beamOn = true;
+      try { this.beamLoop = G.audio?.loop?.('boss_beam', 'uzur_beam', { x: h.x, y: h.y, z: h.z }) ?? null; } catch { this.beamLoop = null; }
+    }
+    this.beamLoop?.setPos(h.x, h.y, h.z);
+    this.beamTickT -= dt;
+    if (this.beamTickT > 0) return;
+    this.beamTickT = UZUR.beamTick;
+    if (!P.alive) return;
+    // Player within the beam column or the scorch splash at its foot.
+    _v.set(P.x, P.y + 1, P.z);
+    const d = distToSeg(_v, m, h);
+    const splash = Math.hypot(P.x - h.x, P.z - h.z) < UZUR.beamSplash && Math.abs(P.y - h.y) < 5;
+    if (d < UZUR.beamWidth * 0.5 + P.radius || splash) {
+      hurtPlayerPercent(this.body, UZUR_ATTACKS.beam.dmg, 'shock', UZUR.level, { stagger: 0.2 });
+    }
+  }
+
+  private beamOff(): void {
+    if (!this.beamOn) return;
+    this.beamOn = false;
+    G.events?.emit('boss:beam', { on: false, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, w: 0 });
+    try { this.beamLoop?.stop(0.4); } catch { /* ignore */ }
+    this.beamLoop = null;
+  }
+
+  private singerRam(): void {
+    const sg = G.singer;
+    if (!sg?.ramTarget || this.move === 'slump' || this.move === 'enter2') return;
+    const a = this.cores[4].center, b = this.cores[5].center;
+    const gx = (a.x + b.x) * 0.5, gz = (a.z + b.z) * 0.5;
+    const gy = Math.min((a.y + b.y) * 0.5, (G.terrain ? G.terrain.heightAt(gx, gz) : this.root.y) + 22);
+    _v.set(gx, gy, gz);
+    let hit = false;
+    try { hit = sg.ramTarget(_v, UZUR.ramRadius); } catch { hit = false; }
+    if (!hit) return;
+    this.log.rams++;
+    for (let i = 4; i < 6; i++) this.cores[i].forceDamage(this.cores[i].maxHp * UZUR.ramCoreFrac);
+    if (this.phase !== 2) return;
+    this.beamOff();
+    this.startMove('slump');
+    shakeAt(1, gx, gz, 200, 1);
+    fx('stone_chips', gx, gy, gz, 6);
+  }
+
+  // --- phase 3 -------------------------------------------------------------------------------
+
+  private updateP3(dt: number): void {
+    const A = UZUR_ATTACKS.shrug;
+    switch (this.move) {
+      case 'enter3':
+        if (this.moveStep === 0 && this.moveT > 2) { this.moveStep = 1; this.mixer.play(POSE_KNEEL, 4, 'kneel'); }
+        if (this.moveT > 6.5) this.startMove('kneel');
+        break;
+      case 'kneel':
+        this.rockT -= dt;
+        if (this.rockT <= 0 && P.alive) {
+          this.rockT = 5.5;
+          if (!this.playerOnBoss()) this.rockfall(7);
+        }
+        if (this.moveT > 10) {
+          this.cycle++;
+          this.startMove(this.cycle % 2 ? 'shrug' : 'roar');
+        }
+        break;
+      case 'shrug':
+        if (this.moveStep === 0) {
+          this.moveStep = 1;
+          shakeAt(0.4, this.root.x, this.root.z, 200, A.windup);
+          fx('stone_chips', this.crown.x, this.crown.y, this.crown.z, 6);
+          G.events?.emit('combat:swing', { attacker: this.body, weapon: 'shrug', combo: 0, heavy: true });
+        }
+        if (this.moveStep === 1 && this.moveT >= A.windup) {
+          this.moveStep = 2;
+          this.shrugHit();
+        }
+        if (this.moveStep === 2 && this.moveT >= A.windup + A.hold) {
+          this.moveStep = 3;
+          this.mixer.play(POSE_KNEEL, A.recover, 'kneel');
+        }
+        if (this.moveT >= A.windup + A.hold + A.recover) this.startMove('kneel');
+        break;
+      case 'roar':
+        this.updateRoar(dt, 'kneel');
+        break;
+      default:
+        this.startMove('kneel');
+    }
+  }
+
+  playerOnBoss(): boolean {
+    if (!P.has) return false;
+    const gy = G.terrain ? G.terrain.heightAt(P.x, P.z) : this.root.y;
+    return P.y > gy + 4 && Math.hypot(P.x - this.root.x, P.z - this.root.z) < 140;
+  }
+
+  private shrugHit(): void {
+    shakeAt(1, this.root.x, this.root.z, 250, 0.8);
+    if (!this.playerOnBoss() || !P.alive) return;
+    if (P.invulnerable) return;
+    const dc = Math.hypot(P.x - this.crown.x, P.y - this.crown.y, P.z - this.crown.z);
+    if (dc < UZUR.crownShelter) return; // braced on the spire
+    const dx = P.x - this.root.x, dz = P.z - this.root.z;
+    const l = Math.hypot(dx, dz) || 1;
+    hurtPlayerPercent(this.body, UZUR_ATTACKS.shrug.dmg, 'blunt', UZUR.level, { dirX: dx / l, dirZ: dz / l, knockback: 4, stagger: 1 });
+    try { G.motor?.impulse?.((dx / l) * 14, 12, (dz / l) * 14); } catch { /* ignore */ }
+  }
+
+  private updateRoar(dt: number, next: Move): void {
+    const A = UZUR_ATTACKS.roar;
+    if (this.moveStep === 0) {
+      this.moveStep = 1;
+      const hx = this.skel.bones.head.matrixWorld.elements[12], hz = this.skel.bones.head.matrixWorld.elements[14];
+      this.stompAt.set(hx, 0, hz);
+      telegraph('circle', hx, hz, A.r0, A.windup);
+      telegraph('circle', hx, hz, A.to, A.windup + 0.5);
+      G.events?.emit('combat:swing', { attacker: this.body, weapon: 'roar', combo: 0, heavy: true });
+    }
+    if (this.moveStep === 1 && this.moveT >= A.windup) {
+      this.moveStep = 2;
+      G.audio?.play?.('boss_roar', { x: this.stompAt.x, y: this.root.y + 60, z: this.stompAt.z });
+      shakeAt(0.8, this.stompAt.x, this.stompAt.z, 300, 1.5);
+      const fy = G.terrain ? G.terrain.heightAt(this.stompAt.x, this.stompAt.z) : this.root.y;
+      this.hazards.add({
+        shape: 'ring', x: this.stompAt.x, z: this.stompAt.z, floorY: fy, r: A.to, r0: A.r0, w: A.w, delay: 0,
+        life: (A.to - A.r0) / A.speed, src: this.body, dmg: A.dmg, percent: true, level: UZUR.level, kind: 'shock',
+        knockback: 6, stagger: 0.6, fxKind: 'shock', fxScale: 8, jumpable: true, reach: 4,
+      });
+    }
+    if (this.moveStep === 2 && this.moveT >= A.windup + 1.2) {
+      this.moveStep = 3;
+      this.mixer.play(this.phase >= 3 ? POSE_KNEEL : POSE_HEART, 1.2, this.phase >= 3 ? 'kneel' : 'heart');
+    }
+    if (this.moveT >= A.windup + 2.5) this.startMove(next);
+    void dt;
+  }
+
+  // --- crown, heart, collapse ----------------------------------------------------------------
+
+  /** Within reach of the crown during phase 3. */
+  crownReachable(): boolean {
+    return this.state === 'fight' && this.phase === 3 && P.has && P.alive &&
+      Math.hypot(P.x - this.crown.x, P.y + 1 - this.crown.y, P.z - this.crown.z) < UZUR.crownRange;
+  }
+
+  private crownInteract(): void {
+    const can = this.crownReachable();
+    if (can !== this.crownPrompt) {
+      this.crownPrompt = can;
+      G.events?.emit('ui:prompt', { text: can ? 'Drive the Signal Heart into its crown' : null, action: 'interact' });
+    }
+    if (!can) return;
+    const inp = G.input;
+    if (inp?.pressed?.('interact')) {
+      inp.consume?.('interact');
+      G.events?.emit('world:interact', { id: 'sleeper_crown', kind: 'boss' });
+    }
+  }
+
+  driveHeart(): void {
+    if (this.state !== 'fight' || this.phase !== 3) return;
+    this.enterState('heart');
+    this.moveStep = 0;
+    this.beamOff();
+    this.hazards.clear();
+    if (this.crownPrompt) { this.crownPrompt = false; G.events?.emit('ui:prompt', { text: null }); }
+    this.mixer.play(POSE_KNEEL_SHRUG, 1.2, 'heart_spasm');
+    G.events?.emit('boss:cine', {
+      id: 'heart_driven', dur: UZUR.heartTime, blend: 0.5, x: this.crown.x + 14, y: this.crown.y + 8, z: this.crown.z + 14,
+      tx: this.crown.x, ty: this.crown.y, tz: this.crown.z, fov: 45,
+    });
+    fx('signal', this.crown.x, this.crown.y, this.crown.z, 8);
+    G.spawner?.killTag?.('uzur_adds');
+  }
+
+  private updateHeart(_dt: number): void {
+    const t = this.stateT;
+    if (this.moveStep === 0 && t > 1.2) { this.moveStep = 1; this.mixer.play(POSE_KNEEL, 1.5, 'kneel'); fx('signal', this.crown.x, this.crown.y, this.crown.z, 12); }
+    if (this.moveStep === 1 && t > UZUR.heartTime - 1) { this.moveStep = 2; G.events?.emit('ui:fade', { to: 1, dur: 0.6 }); }
+    if (this.moveStep === 2 && t > UZUR.heartTime - 0.2) {
+      this.moveStep = 3;
+      // Off its back before it falls.
+      const p = this.safeEdge(P.x, P.z, 120);
+      const gy = G.terrain ? G.terrain.heightAt(p.x, p.z) : this.root.y;
+      G.motor?.teleport?.(p.x, gy + 0.3, p.z, yawTo(this.root.x - p.x, this.root.z - p.z));
+      this.defeat(p.x, gy, p.z);
+      G.events?.emit('ui:fade', { to: 0, dur: 1.2 });
+      if (this.state === 'heart') this.startCollapse();
+    }
+  }
+
+  private defeat(x: number, y: number, z: number): void {
+    this.phase = 4;
+    const rpg = G.rpg;
+    let xp = 0;
+    if (rpg?.onEnemyKilled) {
+      try {
+        const r = rpg.onEnemyKilled(BOSSES.sleeper.id, UZUR.level, 'boss');
+        xp = r?.xp ?? 0;
+        const drops = (r?.drops ?? []).filter((d: { itemId: string }) => d.itemId !== 'scimitar_longsignal');
+        drops.forEach((d: { itemId: string; count: number }, i: number) => {
+          const ox = Math.sin(i * 2.4) * 2, oz = Math.cos(i * 2.4) * 2;
+          if (G.pickups?.drop) G.pickups.drop(d.itemId, d.count, x + ox, y + 0.4, z + oz);
+          else rpg.addItem?.(d.itemId, d.count);
+        });
+      } catch (err) {
+        console.warn('[uzur] loot failed', err);
+      }
+    }
+    this.body.pos.copy(this.crown);
+    G.events?.emit('actor:died', { actor: this.body, killer: G.player ?? null, xp });
+    G.events?.emit('boss:defeated', {});
+    if (!G.quests) emitCue('sleeper_falls');
+    this.restoreRespawn();
+  }
+
+  startCollapse(): void {
+    if (this.state === 'collapse' || this.state === 'dead') return;
+    if (this.phase < 4 && this.state !== 'heart') this.phase = 4;
+    this.enterState('collapse');
+    this.beamOff();
+    this.hazards.clear();
+    this.mixer.play(POSE_COLLAPSE, UZUR.collapseTime, 'collapse');
+    this.cineAt('sleeper_falls', UZUR.collapseTime + 1, -1.3, 260, 40, 40);
+    shakeAt(1, this.root.x, this.root.z, 800, UZUR.collapseTime);
+    for (const c of this.cores) { c.exposed = false; c.targetable = false; c.zone.active = false; }
+  }
+
+  // --- death / leaving -----------------------------------------------------------------------
+
+  private onPlayerDied(): void {
+    if (!this.active) return;
+    const p = this.safeEdge(P.x, P.z, 125);
+    G.player?.setRespawn?.(p.x, p.z, yawTo(this.root.x - p.x, this.root.z - p.z));
+    this.beamOff();
+  }
+
+  private onPlayerRespawn(): void {
+    if (!this.active) return;
+    this.hazards.clear();
+  }
+
+  private restoreRespawn(): void {
+    const s = this.savedRespawn;
+    if (s) G.player?.setRespawn?.(s.x, s.z);
+    this.savedRespawn = null;
+  }
+
+  private checkLeave(dt: number): void {
+    const d = Math.hypot(P.x - this.root.x, P.z - this.root.z);
+    if (P.has && P.alive && d > UZUR.leaveDist) this.leaveT += dt;
+    else if (d < UZUR.leaveDist) this.leaveT = 0;
+    if (this.leaveT >= UZUR.leaveTime) this.resetFight();
+  }
+
+  /** Clean reset: unbroken cores heal, adds and hazards go, back to roaming. Broken cores stay. */
+  resetFight(): void {
+    this.leaveT = 0;
+    this.log.resets++;
+    this.beamOff();
+    this.hazards.clear();
+    for (const c of this.cores) if (!c.broken) c.hp = c.maxHp;
+    G.spawner?.despawnTag?.('uzur_adds');
+    this.restoreRespawn();
+    this.phase = 0;
+    this.enterState('roam');
+    this.mixer.play(POSE_KNUCKLE, 2, 'knuckle');
+    this.startMove('walk');
+    G.events?.emit('boss:phase', { phase: 0, name: 'Reset' });
+  }
+
+  /** Re-engage after a reset when the player comes back (quest still on the fight step). */
+  private maybeReengage(): void {
+    if (this.state !== 'roam' || this.log.resets === 0) return;
+    if (P.has && Math.hypot(P.x - this.root.x, P.z - this.root.z) < UZUR.reengage) this.startFight();
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Core breaks
+  // -------------------------------------------------------------------------------------------
+
+  private onCoreBreak(c: UzurCore): void {
+    let remaining = 0;
+    for (const k of this.cores) if (!k.broken) remaining++;
+    this.log.coreBreaks.push(`${c.def.id}@${this.fightT.toFixed(0)}`);
+    G.events?.emit('boss:core', { id: c.def.id, broken: true, remaining });
+    G.events?.emit('ui:toast', { text: `${c.def.name} shattered`, kind: 'quest' });
+    fx('signal', c.center.x, c.center.y, c.center.z, 6);
+    fx('stone_chips', c.center.x, c.center.y, c.center.z, 5);
+    shakeAt(0.9, c.center.x, c.center.z, 250, 1);
+    const rig = G.sleeperRig;
+    if (rig?.cores?.[c.index]) rig.cores[c.index].alive = false;
+    if (c.def.limb) {
+      this.limbWeak[LIMBS.indexOf(c.def.limb)] = true;
+      if (this.phase === 1) {
+        if (this.brokenLegs >= 4) this.setPhase(2);
+        else { this.hazards.clear(); this.startMove('stagger'); }
+      }
+    } else if (this.brokenChest >= 2 && this.phase === 2) {
+      this.beamOff();
+      this.setPhase(3);
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Locomotion
+  // -------------------------------------------------------------------------------------------
+
+  /** Advance the gait and fill the mixer's walk pose. */
+  private walkCycle(dt: number, speed: number): void {
+    const s = clamp(speed, 0.4, 1.2);
+    this.gait = (this.gait + (4 / UZUR.gaitPeriod) * s * dt) % 4;
+    const k = Math.floor(this.gait), u = this.gait - k;
+    const wp = this.mixer.walkPose;
+    lerpPose(wp, WALK_KEYS[k], WALK_KEYS[(k + 1) % 4], smooth(u));
+    for (let i = 0; i < 4; i++) this.liftW[i] = 0;
+    const limb = SWING_LIMB[k];
+    const w = Math.sin(Math.PI * u) * (this.limbWeak[limb] ? 0.4 : 1);
+    this.liftW[limb] = w;
+    addPose(wp, LIFTS[limb], w);
+  }
+
+  private steer(tx: number, tz: number, rate: number, dt: number): void {
+    const want = yawTo(tx - this.root.x, tz - this.root.z);
+    const da = angleDelta(this.yaw, want);
+    const st = rate * dt;
+    this.yaw += Math.abs(da) <= st ? da : Math.sign(da) * st;
+    this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw));
+  }
+
+  /** Clamp a walk target out of keep-outs and inside the zone. */
+  private safeTarget(x: number, z: number): { x: number; z: number } {
+    const o = _tgt;
+    o.x = clamp(x, -UZUR.bound, UZUR.bound);
+    o.z = clamp(z, -UZUR.bound, UZUR.bound);
+    for (const k of KEEP_OUTS) {
+      const dx = o.x - k.x, dz = o.z - k.z;
+      const d = Math.hypot(dx, dz);
+      if (d < k.r) {
+        const s = d > 0.01 ? k.r / d : 1;
+        o.x = k.x + (d > 0.01 ? dx * s : k.r);
+        o.z = k.z + (d > 0.01 ? dz * s : 0);
+      }
+    }
+    return o;
+  }
+
+  /** A safe spot on open ground `dist` m from the boss, toward (x, z) if possible. */
+  safeEdge(x: number, z: number, dist: number): { x: number; z: number } {
+    const base = Math.atan2(x - this.root.x, z - this.root.z);
+    for (let i = 0; i < 18; i++) {
+      const a = base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.35;
+      const px = this.root.x + Math.sin(a) * dist, pz = this.root.z + Math.cos(a) * dist;
+      if (Math.abs(px) > 230 || Math.abs(pz) > 230) continue;
+      let bad = false;
+      for (const m of MASSIFS) if (Math.hypot(px - m.x, pz - m.z) < Math.max(m.rx, m.rz) + 6) bad = true;
+      if (Math.hypot(px - TOWN.x, pz - TOWN.z) < TOWN.r) bad = true;
+      if (!bad && G.terrain && G.terrain.slopeAt?.(px, pz) > 0.6) bad = true;
+      if (!bad) { _edge.x = px; _edge.z = pz; return _edge; }
+    }
+    _edge.x = clamp(this.root.x + Math.sin(base) * dist, -230, 230);
+    _edge.z = clamp(this.root.z + Math.cos(base) * dist, -230, 230);
+    return _edge;
+  }
+
+  /** World position of a limb contact if posed as `p` at the current root (temporary FK). */
+  private poseContact(p: Pose, limb: LimbId, out: THREE.Vector3): THREE.Vector3 {
+    this.skel.applyPose(p);
+    this.skel.place(this.root.x, this.root.y, this.root.z, this.yaw);
+    return this.skel.contact(limb, out);
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Posing and placement
+  // -------------------------------------------------------------------------------------------
+
+  private pose(dt: number): void {
+    this.mixer.update(dt);
+  }
+
+  /** Root motion from planted contacts (no foot skating). */
+  private walkRootMotion(dt: number): void {
+    const sk = this.skel;
+    sk.applyPose(this.mixer.out);
+    sk.place(0, 0, 0, 0);
+    for (let i = 0; i < 4; i++) {
+      this.prevLocalC[i].copy(this.localC[i]);
+      sk.contact(LIMBS[i], this.localC[i]);
+    }
+    if (!this.mixer.walk || this.mixer.fading && this.mixer.fadeT < this.mixer.fadeDur * 0.5) return;
+    let sw = 0, dz = 0;
+    for (let i = 0; i < 4; i++) {
+      const w = 1 - this.liftW[i];
+      if (w <= 0.05) continue;
+      sw += w;
+      dz += w * (this.localC[i].z - this.prevLocalC[i].z);
+    }
+    if (sw <= 0) return;
+    const adv = clamp(dz / sw, 0, 6 * dt);
+    this.root.x += -Math.sin(this.yaw) * adv;
+    this.root.z += -Math.cos(this.yaw) * adv;
+    this.log.maxRootStep = Math.max(this.log.maxRootStep, adv / Math.max(dt, 1e-4));
+    // Hard fail-safes: inside the zone, out of keep-outs.
+    this.root.x = clamp(this.root.x, -UZUR.bound, UZUR.bound);
+    this.root.z = clamp(this.root.z, -UZUR.bound, UZUR.bound);
+    for (const k of KEEP_OUTS) {
+      const ddx = this.root.x - k.x, ddz = this.root.z - k.z;
+      const d = Math.hypot(ddx, ddz);
+      if (d < k.r && d > 0.01) {
+        this.root.x = k.x + (ddx / d) * k.r;
+        this.root.z = k.z + (ddz / d) * k.r;
+      }
+    }
+  }
+
+  /** Root height from the planted contacts over the terrain. */
+  private ground(dt: number): void {
+    const tr = G.terrain;
+    if (!tr) return;
+    if (this.state === 'dormant' && Number.isFinite(this.rigDormantY)) {
+      this.root.y = this.rigDormantY;
+      return;
+    }
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    let sw = 0, sy = 0;
+    for (let i = 0; i < 4; i++) {
+      const L = this.localC[i];
+      const wx = this.root.x + L.x * c + L.z * s;
+      const wz = this.root.z - L.x * s + L.z * c;
+      const w = clamp01(1 - Math.abs(L.y) / 6);
+      if (w <= 0) continue;
+      sw += w;
+      sy += w * (tr.heightAt(wx, wz) - L.y);
+    }
+    const target = sw > 0.01 ? sy / sw : tr.heightAt(this.root.x, this.root.z);
+    if (!Number.isFinite(target)) return;
+    const k = this.state === 'waking' && this.stateT < 1 ? 1 : 1 - Math.exp(-3 * dt);
+    this.root.y += (target - this.root.y) * k;
+    if (!Number.isFinite(this.root.y)) this.root.y = tr.heightAt(this.root.x, this.root.z);
+  }
+
+  private place(): void {
+    if (!Number.isFinite(this.root.x) || !Number.isFinite(this.root.z)) this.root.set(SLEEPER.x, this.root.y, SLEEPER.z);
+    const sk = this.skel;
+    sk.place(this.root.x, this.root.y, this.root.z, this.yaw);
+    const tr = G.terrain;
+    for (let i = 0; i < 4; i++) {
+      sk.contact(LIMBS[i], this.contacts[i]);
+      const h = tr ? tr.heightAt(this.contacts[i].x, this.contacts[i].z) : this.root.y;
+      this.planted[i] = this.contacts[i].y - h < 3;
+    }
+    sk.point(CROWN.bone, CROWN.p[0], CROWN.p[1], CROWN.p[2], this.crown);
+    this.body.pos.set(this.root.x, this.root.y, this.root.z);
+    this.maybeReengage();
+  }
+
+  private syncCores(): void {
+    const sk = this.skel;
+    const tr = G.terrain;
+    const fight = this.state === 'fight';
+    const open = this.chestOpen();
+    const slumped = this.move === 'slump';
+    for (let i = 0; i < this.cores.length; i++) {
+      const c = this.cores[i];
+      const def = SLEEPER_CORES[i];
+      sk.point(def.bone, def.pos[0], def.pos[1], def.pos[2], c.center);
+      const r = c.radius;
+      const isLeg = c.def.limb !== null;
+      c.exposed = fight && !c.broken && (isLeg ? this.phase === 1 : open);
+      c.targetable = c.exposed;
+      c.zone.active = c.exposed;
+      // Column: a planted limb's core (or the slumped chest) can be hit from the ground below it.
+      const g = tr ? tr.heightAt(c.center.x, c.center.z) : this.root.y;
+      const limbIdx = isLeg ? LIMBS.indexOf(c.def.limb!) : -1;
+      const column = isLeg ? this.planted[limbIdx] : slumped;
+      if (column && c.center.y - r > g) {
+        c.pos.set(c.center.x, g, c.center.z);
+        c.height = c.center.y - g + r;
+      } else {
+        c.pos.set(c.center.x, c.center.y - r, c.center.z);
+        c.height = r * 2;
+      }
+      c.root.position.copy(c.center);
+    }
+  }
+
+  private syncGrapple(): void {
+    const bit = this.state === 'fight' ? 1 << (this.phase - 1) : 0;
+    for (const g of this.gps) {
+      this.skel.point(g.def.bone, g.def.p[0], g.def.p[1], g.def.p[2], g.gp.pos);
+      let on = (g.def.phases & bit) !== 0;
+      if (on && g.def.id.startsWith('core_')) on = !this.cores[LIMBS.indexOf(g.def.id.slice(5) as LimbId)].broken;
+      g.gp.enabled = on;
+    }
+  }
+
+  private syncRig(): void {
+    const rig = G.sleeperRig;
+    if (!rig) return;
+    try {
+      rig.applyPose(this.mixer.out);
+      rig.root.position.copy(this.root);
+      rig.root.rotation.set(0, this.yaw, 0);
+      if (this.state !== 'dormant' && this.state !== 'waking') rig.awake = this.state === 'dead' ? Math.max(0, rig.awake - 0.002) : 1;
+    } catch (err) {
+      console.warn('[uzur] rig sync failed', err);
+    }
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Kinematic colliders + carrying the player
+  // -------------------------------------------------------------------------------------------
+
+  private buildColliders(): void {
+    const R = G.RAPIER, W = G.physics;
+    for (const d of segDefs()) {
+      const len = Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1], d.b[2] - d.a[2]);
+      const seg: Seg = {
+        bone: d.bone, a: d.a, b: d.b, r: d.r, half: len / 2,
+        A: new THREE.Vector3(), B: new THREE.Vector3(), pA: new THREE.Vector3(), pB: new THREE.Vector3(),
+        body: null, col: null,
+      };
+      if (R && W) {
+        try {
+          seg.body = W.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(this.root.x, -500, this.root.z));
+          seg.col = W.createCollider(R.ColliderDesc.capsule(seg.half, seg.r).setCollisionGroups(GROUPS_STATIC), seg.body);
+          seg.col.setEnabled(false);
+        } catch (err) {
+          console.warn('[uzur] collider failed', err);
+          seg.body = seg.col = null;
+        }
+      }
+      this.segs.push(seg);
+    }
+  }
+
+  private syncColliders(dt: number): void {
+    const on = this.state !== 'dormant' && !(this.state === 'waking' && this.stateT < 6);
+    const sk = this.skel;
+    for (const s of this.segs) {
+      s.pA.copy(s.A); s.pB.copy(s.B);
+      sk.point(s.bone, s.a[0], s.a[1], s.a[2], s.A);
+      sk.point(s.bone, s.b[0], s.b[1], s.b[2], s.B);
+      if (!s.body) continue;
+      if (on !== this.collidersOn) s.col?.setEnabled(on);
+      _v.copy(s.B).sub(s.A);
+      const l = _v.length();
+      if (l > 1e-4) _q.setFromUnitVectors(_up, _v.multiplyScalar(1 / l));
+      _tr.x = (s.A.x + s.B.x) * 0.5; _tr.y = (s.A.y + s.B.y) * 0.5; _tr.z = (s.A.z + s.B.z) * 0.5;
+      if (on) {
+        s.body.setNextKinematicTranslation(_tr);
+        s.body.setNextKinematicRotation(_q);
+      }
+    }
+    this.collidersOn = on;
+    if (on) this.carryPlayer(dt);
+  }
+
+  /** Carry a player standing on a moving limb; push them out of a limb that swept into them. */
+  private carryPlayer(_dt: number): void {
+    const m = G.motor;
+    if (!m || !P.has || !P.alive) return;
+    _v.set(P.x, P.y + 0.9, P.z);
+    let best: Seg | null = null, bestGap = 1e9, bestT = 0;
+    for (const s of this.segs) {
+      const t = segParam(_v, s.A, s.B);
+      _v2.copy(s.A).lerp(s.B, t);
+      const gap = _v.distanceTo(_v2) - s.r - 0.9;
+      if (gap < bestGap) { bestGap = gap; best = s; bestT = t; }
+    }
+    if (!best) return;
+    if (bestGap < -0.3) {
+      // Swept into the player: push out along the normal.
+      _v2.copy(best.A).lerp(best.B, bestT);
+      _v3.copy(_v).sub(_v2);
+      const l = _v3.length() || 1;
+      m.pos.addScaledVector(_v3, (-bestGap) / l);
+    }
+    if (bestGap < 0.6 && m.grounded) {
+      // Standing on it: move with the bone (delta of the closest point).
+      _v2.copy(best.A).lerp(best.B, bestT);
+      _v3.copy(best.pA).lerp(best.pB, bestT);
+      _v2.sub(_v3);
+      const step = _v2.length();
+      if (step > 0 && step < 8) {
+        m.pos.add(_v2);
+        this.log.maxCarry = Math.max(this.log.maxCarry, step);
+      }
+    }
+  }
+}
+
+const _tgt = { x: 0, z: 0 };
+const _edge = { x: 0, z: 0 };
+
+function segParam(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): number {
+  const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z;
+  const l2 = abx * abx + aby * aby + abz * abz;
+  if (l2 < 1e-8) return 0;
+  return clamp01(((p.x - a.x) * abx + (p.y - a.y) * aby + (p.z - a.z) * abz) / l2);
+}
+
+function distToSeg(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3): number {
+  const t = segParam(p, a, b);
+  const x = a.x + (b.x - a.x) * t - p.x, y = a.y + (b.y - a.y) * t - p.y, z = a.z + (b.z - a.z) * t - p.z;
+  return Math.sqrt(x * x + y * y + z * z);
+}
+
+void rndRange;
