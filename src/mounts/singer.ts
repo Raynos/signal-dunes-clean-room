@@ -92,8 +92,8 @@ export const SINGER_TUNING = {
   surgeSpeed: 24,
   rideAccel: 3.2,
   surgeAccel: 6.5,
-  rideTurnDeg: 18,
-  rideTurnSlowDeg: 32,
+  rideTurnDeg: 27,
+  rideTurnSlowDeg: 46,
   staminaDrain: 0.2,
   staminaRegen: 0.11,
   staminaResume: 0.25,
@@ -696,6 +696,12 @@ export class Singer extends Actor {
       if (this.stamina <= 0) this.surgeHeld = false;
     } else this.stamina = Math.min(1, this.stamina + T.staminaRegen * dt);
     this.targetSpeed = this.surging ? T.surgeSpeed : T.rideSpeed;
+    // Asked to come about, it slows into the turn: at full speed its turning circle is wider than
+    // a quest marker, and a rider who misses one would orbit it forever.
+    if (this.hasDesire) {
+      const off = Math.abs(angleDelta(this.heading, this.desiredYaw));
+      this.targetSpeed *= lerp(1, 0.58, clamp01((off - 0.55) / 1.1));
+    }
 
     // Dive (slide): under for a moment, then launch out.
     if (this.diveCd > 0) this.diveCd -= dt;
@@ -800,9 +806,22 @@ export class Singer extends Actor {
       let endC = 0;
       // Turn-rate inertia: ramp from the current rate toward w.
       let rate = this.yawRate;
+      // Step at which this turn comes onto the wanted heading (it then holds it). Without this
+      // the plan picked whichever rate ended the horizon aligned, i.e. the slowest one, and a
+      // rider steering at a marker spiralled around it.
+      let aligned = this.hasDesire && Math.abs(angleDelta(yaw, want)) < 0.04 ? 0 : -1;
       for (let s = 1; s <= steps; s++) {
         rate += (w - rate) * Math.min(1, T.turnResponse * hStep);
-        yaw += rate * hStep;
+        if (aligned >= 0) {
+          yaw = want;
+          rate = 0;
+        } else if (this.hasDesire) {
+          const d0 = angleDelta(yaw, want), ny = yaw + rate * hStep;
+          if (d0 * angleDelta(ny, want) <= 0 && Math.abs(d0) < 1.6) {
+            yaw = want;
+            aligned = s;
+          } else yaw = ny;
+        } else yaw += rate * hStep;
         px += -Math.sin(yaw) * sp * hStep;
         pz += -Math.cos(yaw) * sp * hStep;
         const c = this.clearFor(mode, px, pz);
@@ -812,7 +831,8 @@ export class Singer extends Actor {
       const align = this.hasDesire ? Math.cos(angleDelta(yaw, want)) : 1 - Math.abs(k) * 0.25;
       const ok = returning ? minC > 0 : minC >= T.safeClear;
       if (ok) {
-        const score = align + Math.min(minC, 40) / 50 - Math.abs(k - this.planK) * 0.04;
+        const late = this.hasDesire ? (aligned < 0 ? 1 : aligned / steps) * 0.3 + Math.abs(k) * 0.05 : 0;
+        const score = align + Math.min(minC, 40) / 50 - Math.abs(k - this.planK) * 0.04 - late;
         if (score > bestScore) {
           bestScore = score;
           bestK = k;

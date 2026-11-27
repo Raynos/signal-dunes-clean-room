@@ -435,8 +435,9 @@ const ch5: QuestDef = {
         {
           type: 'ride', mount: 'singer', text: 'Ride the Singer to the Glass Flats',
           via: [
+            // The last marker is the shore: the Singer will not swim east of x = 36 (the pan is not sand).
             { x: -150, z: 72, r: 26 }, { x: -104, z: 150, r: 26 }, { x: -36, z: 196, r: 26 },
-            { x: 30, z: 170, r: 26 }, { x: 62, z: 164, r: 22 },
+            { x: 26, z: 170, r: 26 },
           ],
         },
       ],
