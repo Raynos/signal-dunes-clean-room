@@ -1,0 +1,1256 @@
+// Player motor: movement + physics for the player capsule. No visuals, no combat rules.
+//
+// A kinematic capsule moved by Rapier's KinematicCharacterController. The motor keeps its own
+// capsule-centre position, sub-steps at <= 1/60 s, and runs a small state machine:
+//   ground  analog walk/run/sprint, slope-aware on loose sand, snap-to-ground, auto-step
+//   air     asymmetric gravity, coyote time, jump buffer, variable jump height, air control
+//   dodge   eased roll with i-frames, then optional sprint
+//   slide   the dune surf: 3D tangent velocity, gravity along the slope, friction + drag,
+//           carving, tuck/brake, launches off crests when the ground falls away
+//   grapple whip pull along an arc, then a pop up onto the ledge
+//   stagger / dead / external
+//
+// Queries only see colliders after the first `world.step()` (Rapier 0.21 updates its BVH in
+// step), so the lead must step once after building the terrain before the first update.
+
+import * as THREE from 'three';
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { G } from '../core/g';
+import type { MoveState, PlayerMotorApi } from '../core/contracts';
+import type { GameEvents } from '../core/events';
+import type { SurfaceKind } from '../world/height';
+import { GROUPS_PLAYER, QUERY_WORLD, raycastWorld } from '../core/physics';
+import { PLAY_HALF, DUNGEON } from '../world/zone';
+import { angleDelta, clamp, clamp01, lerp } from '../core/math';
+import { PLAYER_MOTOR_TUNING, type PlayerMotorTuning } from './playerMotorTuning';
+
+const CAP_R = 0.38;
+const CAP_HH = 0.51; // capsule segment half-height: total height 2 * (0.51 + 0.38) = 1.78
+const OFFSET = 0.02; // character-controller skin
+/** Capsule centre to feet. */
+const FEET = CAP_HH + CAP_R + OFFSET;
+/** Bottom-sphere centre to ground on flat ground. */
+const REST = CAP_R + OFFSET;
+const PROBE_LEN = 2.5;
+const CONTACT_TOL = 0.06;
+const DEG = Math.PI / 180;
+const MAX_COLL = 16;
+
+const _mv = { x: 0, y: 0, z: 0 };
+const _moved = { x: 0, y: 0, z: 0 };
+const _vPre = new THREE.Vector3();
+const _tmp = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+
+const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
+const turnToward = (a: number, b: number, maxStep: number) => {
+  const d = angleDelta(a, b);
+  return Math.abs(d) <= maxStep ? b : a + Math.sign(d) * maxStep;
+};
+
+export class PlayerMotor implements PlayerMotorApi {
+  readonly pos = new THREE.Vector3();
+  readonly vel = new THREE.Vector3();
+  yaw = 0;
+  readonly groundNormal = new THREE.Vector3(0, 1, 0);
+  readonly intent = { x: 0, z: 0 };
+  moveScale = 1;
+  strafe = false;
+  aimYaw = 0;
+  tuning: PlayerMotorTuning = { ...PLAYER_MOTOR_TUNING };
+
+  // Extra read-outs for visuals / camera (beyond the contract).
+  /** True during a sprint-reversal skid. */
+  skidding = false;
+  /** Impact (m/s into the surface) of the most recent landing, and seconds since it. */
+  landImpact = 0;
+  sinceLand = 99;
+  /** True while the slide was entered automatically (steep loose sand). */
+  slideAuto = false;
+  /** 0..1 tuck / brake amounts while sliding. */
+  tuck = 0;
+  brake = 0;
+  /** Last grounded, standable, dry position: where we respawn if we fall out of the world. */
+  readonly lastSafe = new THREE.Vector3();
+
+  readonly body: RAPIER.RigidBody;
+  readonly collider: RAPIER.Collider;
+  private cc: RAPIER.KinematicCharacterController;
+
+  private _state: MoveState = 'air';
+  private _stateTime = 0;
+  private _grounded = false;
+  private _airTime = 0;
+  private _sprinting = false;
+  private _invulnerable = false;
+  private _carve = 0;
+  private _surface: SurfaceKind = 'sand';
+
+  /** Capsule centre (authoritative internally; `pos` is derived each update). */
+  private readonly center = new THREE.Vector3();
+  private readonly lastOut = new THREE.Vector3();
+
+  // input snapshot (per frame)
+  private im = 0; // stick magnitude 0..1
+  private idx = 0; // unit world intent direction
+  private idz = -1;
+  private jumpHeld = false;
+  private slideHeld = false;
+  private dashHeld = false;
+  private dashHoldTime = 0;
+
+  // timers / flags
+  private jumpBuf = 0;
+  private dashBuf = 0;
+  private dodgeCd = 0;
+  private noSnapT = 0;
+  private skidT = 0;
+  private blockedT = 0;
+  private slideSpent = false;
+  private sprintLatch = false;
+  private jumped = false; // left the ground on purpose (no coyote)
+  private jumpCutDone = false;
+  private launched = false;
+  private microPending = false; // launched, launch not announced yet
+  private launchSpeed = 0;
+  private slideVisual = false;
+  private airCap = 0;
+  private safeT = 0;
+  private buriedT = 0;
+  private stepDist = 0;
+  private foot: 0 | 1 = 0;
+
+  // dodge
+  private dodgeT = 0;
+  private dodgeX = 0;
+  private dodgeZ = -1;
+  private dodgeV0 = 0;
+
+  // stagger
+  private staggerT = 0;
+
+  // lunge
+  private lungeX = 0;
+  private lungeZ = 0;
+  private lungeDist = 0;
+  private lungeDur = 0;
+  private lungeT = 0;
+
+  // grapple
+  private readonly gTarget = new THREE.Vector3();
+  private gSpeed = 30;
+  private gPopUp = 1.6;
+  private gBest = Infinity;
+  private gStuck = 0;
+  private gDirX = 0;
+  private gDirZ = 0;
+
+  // ground probe
+  private gHit = false;
+  private gDist = 0;
+  private gRest = 0;
+  private gContact = false;
+  private gLoose = false;
+  private gStandable = false;
+  /** Contact comes from the controller only (capsule on an edge the centre ray misses). */
+  private gFallback = false;
+  private readonly gN = new THREE.Vector3(0, 1, 0);
+
+  // character controller results
+  private ccGrounded = false;
+  private collN = new THREE.Vector3();
+  private collBestNy = -1;
+  private coll: RAPIER.CharacterCollision | null = null;
+  private readonly collNs = new Float32Array(MAX_COLL * 3);
+  private collCount = 0;
+
+  // displacement extras for the current sub-step
+  private exX = 0;
+  private exZ = 0;
+
+  private readonly capsuleShape: RAPIER.Capsule;
+  private readonly identityRot = { x: 0, y: 0, z: 0, w: 1 };
+
+  constructor() {
+    const R = G.RAPIER;
+    const world = G.physics;
+    this.body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(0, FEET, 0));
+    this.collider = world.createCollider(
+      R.ColliderDesc.capsule(CAP_HH, CAP_R).setCollisionGroups(GROUPS_PLAYER).setFriction(0),
+      this.body,
+    );
+    const cc = world.createCharacterController(OFFSET);
+    cc.setUp({ x: 0, y: 1, z: 0 });
+    cc.setSlideEnabled(true);
+    cc.setMaxSlopeClimbAngle(this.tuning.maxWalkSlopeDeg * DEG);
+    cc.setMinSlopeSlideAngle(this.tuning.maxWalkSlopeDeg * DEG);
+    cc.enableAutostep(this.tuning.stepHeight, 0.2, false);
+    cc.disableSnapToGround(); // we snap ourselves so slides can launch off crests
+    cc.setApplyImpulsesToDynamicBodies(false);
+    this.cc = cc;
+    this.capsuleShape = new R.Capsule(CAP_HH * 0.8, CAP_R * 0.6);
+    this.center.set(0, FEET, 0);
+    this.writeOut();
+  }
+
+  // --- contract read-outs ----------------------------------------------------------------------
+
+  get state(): MoveState { return this._state; }
+  get grounded() { return this._grounded; }
+  get surface(): SurfaceKind { return this._surface; }
+  get speed() { return Math.hypot(this.vel.x, this.vel.z); }
+  get airTime() { return this._airTime; }
+  get stateTime() { return this._stateTime; }
+  get sprinting() { return this._sprinting; }
+  get invulnerable() { return this._invulnerable; }
+  /** Signed turn rate while sliding, rad/s. Positive = carving left (yaw increasing). */
+  get carve() { return this._carve; }
+
+  // --- main update -----------------------------------------------------------------------------
+
+  update(dt: number, camYaw: number): void {
+    if (!(dt > 0)) return;
+    dt = Math.min(dt, 0.1);
+
+    // Someone wrote `pos` directly (cutscene, debug): treat it as a teleport of the body.
+    if (this._state !== 'external' && this.pos.distanceToSquared(this.lastOut) > 1e-8) {
+      this.center.set(this.pos.x, this.pos.y + FEET, this.pos.z);
+      this.syncBody();
+    }
+
+    if (this._state === 'external') {
+      this.center.set(this.pos.x, this.pos.y + FEET, this.pos.z);
+      this.syncBody();
+      this._grounded = false;
+      this._stateTime += dt;
+      this.groundNormal.set(0, 1, 0);
+      this.lastOut.copy(this.pos);
+      return;
+    }
+
+    this.readInput(camYaw);
+
+    const n = Math.max(1, Math.ceil(dt / this.tuning.maxSubstep - 1e-6));
+    const h = dt / n;
+    for (let i = 0; i < n; i++) this.sim(h);
+
+    this.sinceLand += dt;
+    this.safetyNet(dt);
+    if (!Number.isFinite(this.center.x + this.center.y + this.center.z + this.vel.x + this.vel.y + this.vel.z)) {
+      // Never let a NaN escape into the rest of the game.
+      this.teleport(this.lastSafe.x, this.lastSafe.y, this.lastSafe.z);
+    }
+    this.writeOut();
+  }
+
+  private readInput(camYaw: number) {
+    const inp = G.input;
+    const T = this.tuning;
+    const live = this._state !== 'dead' && !!inp;
+    let mx = live ? inp.move.x : 0;
+    let my = live ? inp.move.y : 0;
+    let m = Math.hypot(mx, my);
+    if (m > 1) { mx /= m; my /= m; m = 1; }
+    // Camera-relative: forward = (-sin, -cos), right = (cos, -sin).
+    const s = Math.sin(camYaw), c = Math.cos(camYaw);
+    const wx = c * mx - s * my;
+    const wz = -s * mx - c * my;
+    if (m > T.deadzone) {
+      this.im = m;
+      this.idx = wx / m;
+      this.idz = wz / m;
+      this.intent.x = wx;
+      this.intent.z = wz;
+    } else {
+      this.im = 0;
+      this.intent.x = 0;
+      this.intent.z = 0;
+    }
+    if (!live) {
+      this.jumpHeld = this.slideHeld = this.dashHeld = false;
+      this.dashHoldTime = 0;
+      return;
+    }
+    if (inp.pressed('jump')) this.jumpBuf = T.jumpBuffer;
+    if (inp.pressed('dash')) this.dashBuf = T.dashBuffer;
+    this.jumpHeld = inp.held('jump');
+    this.slideHeld = inp.held('slide');
+    if (!this.slideHeld) this.slideSpent = false;
+    this.dashHeld = inp.held('dash');
+    this.dashHoldTime = inp.holdTime('dash');
+  }
+
+  private sim(h: number) {
+    this._stateTime += h;
+    this.jumpBuf -= h;
+    this.dashBuf -= h;
+    this.dodgeCd -= h;
+    this.noSnapT -= h;
+    if (this._grounded) this._airTime = 0;
+    else this._airTime += h;
+
+    this.actions();
+
+    switch (this._state) {
+      case 'ground': this.simGround(h); break;
+      case 'air': this.simAir(h); break;
+      case 'slide': this.simSlide(h); break;
+      case 'dodge': this.simDodge(h); break;
+      case 'grapple': this.simGrapple(h); break;
+      case 'stagger':
+      case 'dead': this.simLimp(h); break;
+      default: break;
+    }
+  }
+
+  // --- state changes -----------------------------------------------------------------------------
+
+  private setState(s: MoveState) {
+    if (s === this._state) return;
+    const prev = this._state;
+    this._state = s;
+    this._stateTime = 0;
+    if (prev === 'dodge') this._invulnerable = false;
+    if (s !== 'ground') { this.skidT = 0; this.skidding = false; }
+    if (s !== 'slide') { this._carve = 0; this.tuck = 0; this.brake = 0; }
+    if (s !== 'ground' && s !== 'dodge') this._sprinting = false;
+    this.updateSlideVisual();
+  }
+
+  private updateSlideVisual() {
+    const want = this._state === 'slide' || (this._state === 'air' && this.microPending);
+    if (want !== this.slideVisual) {
+      this.slideVisual = want;
+      this.emit('player:slide', { active: want });
+    }
+  }
+
+  private emit<K extends keyof GameEvents>(type: K, payload: GameEvents[K]) {
+    G.events?.emit(type, payload);
+  }
+
+  private coyoteOk() {
+    return this._state === 'air' && !this.jumped && this._airTime < this.tuning.coyoteTime;
+  }
+
+  private actions() {
+    const T = this.tuning;
+    const s = this._state;
+    if (s === 'ground' || this.coyoteOk()) {
+      if (this.jumpBuf > 0) {
+        if (this.launched) this.slideHop();
+        else this.doJump();
+        return;
+      }
+      if (this.dashBuf > 0 && this.dodgeCd <= 0 && !this.launched) { this.startDodge(); return; }
+    }
+    if (s === 'ground') {
+      const slopeDeg = Math.acos(clamp(this.gN.y, -1, 1)) / DEG;
+      const sp = this.speed;
+      if (this.slideHeld && !this.slideSpent && (slopeDeg > T.slideEnterSlopeDeg || sp > T.slideEnterSpeed)) this.startSlide(false);
+      else if (this.gLoose && slopeDeg > T.autoSlideDeg) this.startSlide(true);
+    } else if (s === 'slide') {
+      if (this.jumpBuf > 0) this.slideHop();
+    }
+  }
+
+  private doJump() {
+    const T = this.tuning;
+    this.jumpBuf = 0;
+    this.vel.y = Math.sqrt(2 * T.gravityUp * T.jumpHeight);
+    this.airCap = this.speed;
+    this.jumped = true;
+    this.jumpCutDone = false;
+    this.launched = false;
+    this.microPending = false;
+    this.noSnapT = 0.1;
+    this._grounded = false;
+    this.setState('air');
+    this.emit('player:jump', {});
+  }
+
+  /** Jump out of a slide (or just after a launch): keep the surf velocity, add a pop up. */
+  private slideHop() {
+    const T = this.tuning;
+    this.jumpBuf = 0;
+    if (this.microPending) this.announceLaunch();
+    this.vel.y = Math.max(this.vel.y, -2) + T.slideHopUp;
+    this.airCap = this.speed;
+    this.jumped = true;
+    this.jumpCutDone = true; // no variable height on a hop
+    this.launched = true; // keeps slide-landing behaviour + velocity-facing
+    this.noSnapT = 0.1;
+    this._grounded = false;
+    this.setState('air');
+    this.emit('player:jump', {});
+  }
+
+  private startDodge() {
+    const T = this.tuning;
+    this.dashBuf = 0;
+    if (this.im > T.deadzone) { this.dodgeX = this.idx; this.dodgeZ = this.idz; }
+    else { this.dodgeX = -Math.sin(this.yaw); this.dodgeZ = -Math.cos(this.yaw); }
+    const k = T.dodgeEase;
+    this.dodgeV0 = T.dodgeEndSpeed + (T.dodgeDist / T.dodgeTime - T.dodgeEndSpeed) * (k + 1);
+    this.dodgeT = 0;
+    this.sprintLatch = false;
+    this.jumped = true;
+    this.setState('dodge');
+    this.emit('player:dodge', { dirX: this.dodgeX, dirZ: this.dodgeZ });
+  }
+
+  private startSlide(auto: boolean) {
+    const T = this.tuning;
+    const n = this.gN;
+    const v = this.vel;
+    // Lift the ground velocity onto the slope tangent.
+    v.y = -(n.x * v.x + n.z * v.z) / Math.max(n.y, 0.2);
+    let sp = v.length();
+    if (sp < T.slideEnterMinSpeed) {
+      let dx: number, dy: number, dz: number;
+      if (sp > 0.5) { dx = v.x / sp; dy = v.y / sp; dz = v.z / sp; }
+      else {
+        // Downhill if there is a slope, else facing.
+        _tmp.set(0, -1, 0).addScaledVector(n, n.y); // = -(up - n*n.y): downhill tangent
+        if (_tmp.lengthSq() > 1e-4) { _tmp.normalize(); dx = _tmp.x; dy = _tmp.y; dz = _tmp.z; }
+        else { dx = -Math.sin(this.yaw); dy = 0; dz = -Math.cos(this.yaw); }
+      }
+      sp = T.slideEnterMinSpeed;
+      v.set(dx * sp, dy * sp, dz * sp);
+    }
+    this.slideAuto = auto && !this.slideHeld;
+    this.setState('slide');
+  }
+
+  private launch() {
+    this.launched = true;
+    this.jumped = false; // a jump within coyote time of a launch is a hop
+    this.microPending = true;
+    this.launchSpeed = this.vel.length();
+    this.airCap = this.speed;
+    this._grounded = false;
+    this.setState('air');
+  }
+
+  private announceLaunch() {
+    this.microPending = false;
+    this.emit('player:launch', { speed: this.launchSpeed });
+    this.updateSlideVisual();
+  }
+
+  // --- ground ------------------------------------------------------------------------------------
+
+  private simGround(h: number) {
+    const T = this.tuning;
+    const m = this.im;
+    const dx = this.idx, dz = this.idz;
+
+    if (!this.dashHeld || m < 0.25 || this.strafe) this.sprintLatch = false;
+    else if (this.dashHoldTime >= T.sprintHoldTime) this.sprintLatch = true;
+    this._sprinting = this.sprintLatch;
+
+    let ts = 0;
+    if (m > T.deadzone) {
+      if (this._sprinting) ts = T.sprintSpeed;
+      else if (m <= T.walkStick) ts = T.walkSpeed * (0.35 + 0.65 * clamp01((m - T.deadzone) / (T.walkStick - T.deadzone)));
+      else ts = lerp(T.walkSpeed, T.runSpeed, clamp01((m - T.walkStick) / (T.runStick - T.walkStick)));
+      ts *= this.moveScale * this.slopeFactor(dx, dz);
+      if (this._surface === 'water') ts *= T.waterScale;
+      if (this.strafe) {
+        const f = dx * -Math.sin(this.aimYaw) + dz * -Math.cos(this.aimYaw);
+        ts *= f >= 0 ? lerp(T.strafeSide, 1, f) : lerp(T.strafeSide, T.strafeBack, -f);
+      }
+    }
+
+    const v = this.vel;
+    const sp = Math.hypot(v.x, v.z);
+    if (this.skidT <= 0 && m > 0.5 && sp > T.skidMinSpeed && !this.strafe &&
+        (v.x * dx + v.z * dz) / sp < Math.cos(T.skidAngle)) {
+      this.skidT = T.skidTime;
+    }
+    this.skidding = this.skidT > 0;
+    if (this.skidT > 0) {
+      this.skidT -= h;
+      const ns = Math.max(0, sp - T.skidDecel * h);
+      if (sp > 1e-4) { v.x *= ns / sp; v.z *= ns / sp; }
+      if (ns < 1.5) this.skidT = 0;
+    } else if (sp > T.sprintSpeed + 0.5) {
+      // Carried momentum (off a surf, a knockback): re-aim slowly, bleed gently.
+      let hx = v.x / sp, hz = v.z / sp;
+      if (m > T.deadzone) {
+        const a = turnToward(yawOf(hx, hz), yawOf(dx, dz), T.overspeedTurn * h);
+        hx = -Math.sin(a); hz = -Math.cos(a);
+      }
+      const ns = Math.max(ts, sp - T.overspeedDecel * (m > T.deadzone ? 1 : 1.6) * h);
+      v.x = hx * ns; v.z = hz * ns;
+    } else {
+      const tx = dx * ts, tz = dz * ts;
+      const ex = tx - v.x, ez = tz - v.z;
+      const el = Math.hypot(ex, ez);
+      const step = (ts > 0.05 ? T.accel : T.decel) * h;
+      if (el <= step) { v.x = tx; v.z = tz; }
+      else { v.x += (ex / el) * step; v.z += (ez / el) * step; }
+    }
+
+    // Facing.
+    if (this.strafe) this.yaw = turnToward(this.yaw, this.aimYaw, T.turnRate * h);
+    else if (m > T.deadzone) {
+      const rate = this.skidT > 0 ? T.turnRate * 1.3 : this._sprinting ? T.sprintTurnRate : T.turnRate;
+      this.yaw = turnToward(this.yaw, yawOf(dx, dz), rate * h);
+    }
+
+    this.extras(h, true);
+    this.moveAlongGround(v.x * h + this.exX, v.z * h + this.exZ, h);
+    if (this._state !== 'ground') return;
+    this.footsteps();
+
+    if (this._grounded && this.gStandable && this._surface !== 'water') {
+      this.safeT -= h;
+      if (this.safeT <= 0) {
+        this.safeT = 0.3;
+        this.lastSafe.set(this.center.x, this.center.y - FEET, this.center.z);
+      }
+    }
+  }
+
+  /** Loose sand gives underfoot going uphill and helps a little going down. */
+  private slopeFactor(dx: number, dz: number): number {
+    if (!this.gLoose) return 1;
+    const T = this.tuning;
+    const n = this.gN;
+    const rise = -(n.x * dx + n.z * dz) / Math.max(n.y, 0.2); // + = uphill
+    const f = clamp(Math.atan(rise) / (T.sandRefSlopeDeg * DEG), -1, 1);
+    return f > 0 ? 1 - (1 - T.sandUphillMin) * f : 1 - T.sandDownhillBonus * f;
+  }
+
+  /**
+   * Move a grounded body by a horizontal displacement following the ground plane, then snap
+   * down. Leaves the ground (state 'air') if nothing standable is within snap distance.
+   */
+  private moveAlongGround(dx: number, dz: number, h: number) {
+    const n = this.gN;
+    const dy = -(n.x * dx + n.z * dz) / Math.max(n.y, 0.35) - 0.01;
+    const y0 = this.center.y;
+    this.moveCC(dx, dy, dz);
+    // Only kill velocity into a wall once we've been stuck on it for a moment: the first
+    // pushes are what lets the controller auto-step up kerbs and rocks.
+    const want = Math.hypot(dx, dz);
+    if (want > 1e-4 && Math.hypot(_moved.x, _moved.z) < 0.3 * want) this.blockedT += h;
+    else this.blockedT = 0;
+    if (this.blockedT > 0.12) this.wallFix();
+    if (!this.settle(this.tuning.snapDist)) {
+      this.vel.y = Math.min((this.center.y - y0) / h, 2);
+      this.toAirFromGround();
+      return;
+    }
+    // Informational on the ground (auto-step pops would otherwise read as huge spikes).
+    this.vel.y = clamp((this.center.y - y0) / h, -20, 4);
+    this._grounded = true;
+  }
+
+  private toAirFromGround() {
+    this._grounded = false;
+    this.jumped = false;
+    this.launched = false;
+    this.airCap = this.speed;
+    if (this._state === 'ground' || this._state === 'dodge') this.setState('air');
+  }
+
+  /** Probe; if the ground is just below, snap onto it. Returns whether we're in contact. */
+  private settle(snapDist: number): boolean {
+    this.probe();
+    if (this.gContact && this.gStandable) return true;
+    if (this.noSnapT <= 0 && this.gHit && this.gStandable && this.gDist <= snapDist + this.gRest) {
+      this.moveCC(0, -(this.gDist - this.gRest) - 0.01, 0);
+      this.probe();
+      return this.gContact && this.gStandable;
+    }
+    return false;
+  }
+
+  private footsteps() {
+    const T = this.tuning;
+    const sp = this.speed;
+    if (sp < 0.6) { this.stepDist = Math.min(this.stepDist, 0.4); return; }
+    this.stepDist += Math.hypot(_moved.x, _moved.z);
+    const stride = sp <= T.walkSpeed ? T.strideWalk
+      : sp <= T.runSpeed ? lerp(T.strideWalk, T.strideRun, (sp - T.walkSpeed) / (T.runSpeed - T.walkSpeed))
+      : lerp(T.strideRun, T.strideSprint, clamp01((sp - T.runSpeed) / (T.sprintSpeed - T.runSpeed)));
+    if (this.stepDist >= stride) {
+      this.stepDist -= stride;
+      if (this.stepDist > stride) this.stepDist = 0;
+      this.foot = this.foot === 0 ? 1 : 0;
+      this.emit('player:footstep', {
+        foot: this.foot, surface: this._surface, speed: sp,
+        x: this.center.x, y: this.center.y - FEET - (this.gHit ? this.gDist : 0), z: this.center.z,
+      });
+    }
+  }
+
+  // --- air ---------------------------------------------------------------------------------------
+
+  private simAir(h: number) {
+    const T = this.tuning;
+    const v = this.vel;
+    if (this.microPending && this._airTime >= T.microAirTime) this.announceLaunch();
+
+    if (this.jumped && !this.jumpCutDone && !this.jumpHeld && v.y > 0) {
+      v.y *= T.jumpCut;
+      this.jumpCutDone = true;
+    }
+    // Average of old/new vertical speed: exact for constant gravity, so the jump apex does not
+    // depend on the step size.
+    const vy0 = v.y;
+    v.y = Math.max(v.y - (v.y > 0 ? T.gravityUp : T.gravityDown) * h, -T.maxFall);
+    const dy = 0.5 * (vy0 + v.y) * h;
+
+    const m = this.im;
+    if (m > T.deadzone) {
+      const cap = Math.max(this.airCap, T.runSpeed * this.moveScale);
+      const before = Math.hypot(v.x, v.z);
+      v.x += this.idx * T.airAccel * m * h;
+      v.z += this.idz * T.airAccel * m * h;
+      const after = Math.hypot(v.x, v.z);
+      const lim = Math.max(cap, before);
+      if (after > lim && after > before) { v.x *= lim / after; v.z *= lim / after; }
+    }
+
+    if (this.strafe) this.yaw = turnToward(this.yaw, this.aimYaw, T.turnRate * h);
+    else if (this.launched && this.speed > 3) this.yaw = turnToward(this.yaw, yawOf(v.x, v.z), T.slideYawRate * h);
+    else if (m > T.deadzone) this.yaw = turnToward(this.yaw, yawOf(this.idx, this.idz), T.turnRate * 0.6 * h);
+
+    this.extras(h, true);
+    _vPre.copy(v);
+    this.moveCC(v.x * h + this.exX, dy, v.z * h + this.exZ);
+    this.velFix3D(false);
+    this.probe();
+    if (this.gContact && this.gStandable && this.approaching()) this.land();
+  }
+
+  /** Pre-move velocity is coming down onto (or skimming along) the ground just probed. */
+  private approaching(): boolean {
+    const vn = _vPre.dot(this.gN);
+    // An edge contact (normal unknown) only counts once we are coming down.
+    return vn <= 0.5 && (!this.gFallback || _vPre.y <= 0.5);
+  }
+
+  private land() {
+    const T = this.tuning;
+    const n = this.gN;
+    const vn = _vPre.dot(n);
+    const impact = Math.max(0, -vn);
+    const vtx = _vPre.x - n.x * vn, vty = _vPre.y - n.y * vn, vtz = _vPre.z - n.z * vn;
+    const vt = Math.hypot(vtx, vty, vtz);
+    const slopeDeg = Math.acos(clamp(n.y, -1, 1)) / DEG;
+    const micro = this.microPending;
+    const slideOk =
+      (this.slideHeld && (slopeDeg > T.slideEnterSlopeDeg || vt > T.slideEnterSpeed)) ||
+      (this.gLoose && slopeDeg > T.autoSlideDeg) ||
+      (micro && vt > T.launchMinSpeed * 0.5);
+
+    this._grounded = true;
+    this.jumped = false;
+    this.launched = false;
+    this.microPending = false;
+
+    if (slideOk) {
+      // A blip off a bump keeps all its speed; a real landing keeps only the tangential part.
+      const s = micro && vt > 1e-3 ? _vPre.length() / vt : 1;
+      this.vel.set(vtx * s, vty * s, vtz * s);
+      this.slideAuto = !this.slideHeld && this.gLoose && slopeDeg > T.autoSlideDeg;
+      this.setState('slide');
+      if (micro) return;
+    } else {
+      let keep = 1;
+      if (impact > T.hardLandImpact) keep = T.hardLandKeep;
+      this.vel.set(_vPre.x * keep, 0, _vPre.z * keep);
+      this.setState('ground');
+    }
+    this.landImpact = impact;
+    this.sinceLand = 0;
+    this.emit('player:land', { impact, surface: this._surface });
+  }
+
+  // --- slide -------------------------------------------------------------------------------------
+
+  private simSlide(h: number) {
+    const T = this.tuning;
+    const v = this.vel;
+    const n = this.gN;
+    const g = T.slideGravity;
+
+    this.reproject();
+
+    // Gravity along the slope: g * (n * n.y - up), magnitude g*sin(slope).
+    v.x += g * n.y * n.x * h;
+    v.y += g * (n.y * n.y - 1) * h;
+    v.z += g * n.y * n.z * h;
+
+    // Steering from the camera-relative stick, measured against the slide heading.
+    let sp = v.length();
+    const hs = Math.hypot(v.x, v.z);
+    let hx: number, hz: number;
+    if (hs > 0.3) { hx = v.x / hs; hz = v.z / hs; }
+    else { hx = -Math.sin(this.yaw); hz = -Math.cos(this.yaw); }
+    const ix = this.intent.x, iz = this.intent.z;
+    const lateral = ix * hz - iz * hx; // left of heading = (hz, -hx)
+    const along = ix * hx + iz * hz;
+    const steer = clamp(lateral / T.carveStick, -1, 1);
+    const rate = lerp(T.carveRateLow, T.carveRateHigh, clamp01(sp / T.carveTopSpeed));
+    const w = sp > 0.5 ? rate * steer : 0;
+    this._carve = w;
+    if (w !== 0) {
+      // Rotate v about the ground normal (keeps it tangent).
+      const a = w * h, c = Math.cos(a), s = Math.sin(a);
+      const cx = n.y * v.z - n.z * v.y, cy = n.z * v.x - n.x * v.z, cz = n.x * v.y - n.y * v.x;
+      v.set(v.x * c + cx * s, v.y * c + cy * s, v.z * c + cz * s);
+    }
+    this.tuck = clamp01((along - 0.3) / 0.5);
+    this.brake = clamp01((-along - 0.3) / 0.5);
+
+    const mu = this.surfaceMu() + this.brake * T.brakeMu;
+    // Drag sets the downhill terminal speed; riding up a face it is relaxed so momentum carries
+    // you up the next dune's back (gravity along the motion: <0 = climbing).
+    const climb = sp > 1e-3 ? -(n.y * (n.x * v.x + n.z * v.z) + (n.y * n.y - 1) * v.y) / sp : 0;
+    const carry = 1 - T.uphillCarry * clamp01(climb / 0.26);
+    const drag = (T.dragLin * sp + T.dragQuad * sp * sp) * (1 - (1 - T.tuckDrag) * this.tuck) * carry;
+    const dec = mu * g * Math.max(n.y, 0) + drag + T.carveBleed * Math.abs(w) * sp;
+    const ns = Math.max(0, sp - dec * h);
+    if (sp > 1e-6) v.multiplyScalar(ns / sp);
+    sp = ns;
+
+    if (hs > 0.5 && !this.strafe) this.yaw = turnToward(this.yaw, yawOf(v.x, v.z), T.slideYawRate * h);
+    else if (this.strafe) this.yaw = turnToward(this.yaw, this.aimYaw, T.turnRate * h);
+
+    this.extras(h, false);
+    _vPre.copy(v);
+    this.moveCC(v.x * h + this.exX - n.x * 0.005, v.y * h - n.y * 0.005, v.z * h + this.exZ - n.z * 0.005);
+    this.velFix3D(true);
+    this.probe();
+
+    if (this.gContact) {
+      if (this.stickOrLaunch(h)) return;
+    } else {
+      // The ground dropped away under a straight-line move: launch if it fell further than
+      // gravity would have pulled us down this step.
+      const gap = this.gHit ? this.gDist - this.gRest : Infinity;
+      if (sp >= T.launchMinSpeed && gap > 0.5 * h * h * T.launchAccel) {
+        this.launch();
+        return;
+      }
+      if (this.noSnapT <= 0 && this.gHit && gap <= T.slideSnapDist) {
+        this.moveCC(0, -gap - 0.01, 0);
+        this.probe();
+        if (this.gContact && this.stickOrLaunch(h)) return;
+      }
+      if (!this.gContact) {
+        this.launched = true; // slid off a lip slowly: still lands into a slide if eligible
+        this.jumped = true;
+        this.airCap = this.speed;
+        this._grounded = false;
+        this.setState('air');
+        return;
+      }
+    }
+    this._grounded = true;
+
+    const slopeDeg = Math.acos(clamp(this.gN.y, -1, 1)) / DEG;
+    const autoHold = this.slideAuto && this.gLoose &&
+      (slopeDeg > T.autoSlideDeg - T.autoSlideHystDeg || this._stateTime < T.autoSlideMinTime);
+    const stalled = sp < T.slideExitSpeed && slopeDeg < T.slideExitSlopeDeg;
+    if ((!this.slideHeld && !autoHold) || stalled) {
+      // A slide that ran out of speed needs a fresh press (no slide-run-slide loop on flats).
+      if (stalled) this.slideSpent = true;
+      this.vel.y = 0;
+      this.setState('ground');
+    }
+  }
+
+  /**
+   * The ground under us has a new normal. If it turns away from our velocity (a crest) faster
+   * than gravity can bend the path (v^2 * curvature > launchAccel * cos), we fly; otherwise
+   * follow the surface. Returns true if we launched.
+   */
+  private stickOrLaunch(h: number): boolean {
+    const T = this.tuning;
+    if (this.gFallback) return false; // edge contact: the normal is a guess, keep our velocity
+    const vn = this.vel.dot(this.gN);
+    if (vn > T.launchAccel * Math.max(this.gN.y, 0.2) * h && this.vel.length() >= T.launchMinSpeed) {
+      this.launch();
+      return true;
+    }
+    this.reproject();
+    return false;
+  }
+
+  /** Make the velocity tangent to the ground, keeping its magnitude for gentle normal changes. */
+  private reproject() {
+    if (this.gFallback) return; // edge contact: no trustworthy normal, keep the velocity
+    const v = this.vel, n = this.gN;
+    const sp = v.length();
+    if (sp < 1e-6) return;
+    const vn = v.dot(n);
+    v.addScaledVector(n, -vn);
+    const l = v.length();
+    // Only rescale for small corrections (curvature); a real impact loses its normal part.
+    if (l > 1e-6 && Math.abs(vn) < 0.5 * sp) v.multiplyScalar(sp / l);
+  }
+
+  private surfaceMu(): number {
+    const T = this.tuning;
+    switch (this._surface) {
+      case 'sand': return T.muSand;
+      case 'ash': return T.muAsh;
+      case 'salt': return T.muSalt;
+      case 'water': return T.muWater;
+      default: return T.muHard;
+    }
+  }
+
+  // --- dodge -------------------------------------------------------------------------------------
+
+  private simDodge(h: number) {
+    const T = this.tuning;
+    const u = clamp01((this.dodgeT + h * 0.5) / T.dodgeTime);
+    const vm = T.dodgeEndSpeed + (this.dodgeV0 - T.dodgeEndSpeed) * Math.pow(1 - u, T.dodgeEase);
+    this.vel.x = this.dodgeX * vm;
+    this.vel.z = this.dodgeZ * vm;
+    this._invulnerable = this.dodgeT >= T.iframeStart && this.dodgeT <= T.iframeEnd;
+    this.yaw = turnToward(this.yaw, this.strafe ? this.aimYaw : yawOf(this.dodgeX, this.dodgeZ), T.dodgeTurnRate * h);
+
+    this.extras(h, false);
+    this.moveAlongGround(this.vel.x * h + this.exX, this.vel.z * h + this.exZ, h);
+    this.dodgeT += h;
+    if (this._state !== 'dodge') return; // rolled off a ledge
+
+    if (this.dodgeT >= T.dodgeTime) {
+      this.dodgeCd = T.dodgeCooldown;
+      this._invulnerable = false;
+      if (this.dashHeld && this.im > 0.25 && !this.strafe) this.sprintLatch = true;
+      const keep = this.im > T.deadzone ? 1 : 0.4;
+      this.vel.x = this.dodgeX * T.dodgeEndSpeed * keep;
+      this.vel.z = this.dodgeZ * T.dodgeEndSpeed * keep;
+      this.setState('ground');
+    }
+  }
+
+  // --- grapple -----------------------------------------------------------------------------------
+
+  startGrapple(target: THREE.Vector3, opts?: { speed?: number; popUp?: number }): boolean {
+    if (this._state === 'dead' || this._state === 'external') return false;
+    if (!Number.isFinite(target.x + target.y + target.z)) return false;
+    this.gTarget.copy(target);
+    this.gSpeed = opts?.speed ?? this.tuning.grappleSpeed;
+    this.gPopUp = opts?.popUp ?? this.tuning.grapplePopUp;
+    this.gBest = Infinity;
+    this.gStuck = 0;
+    const dx = target.x - this.center.x, dz = target.z - this.center.z;
+    const dl = Math.hypot(dx, dz);
+    this.gDirX = dl > 1e-3 ? dx / dl : -Math.sin(this.yaw);
+    this.gDirZ = dl > 1e-3 ? dz / dl : -Math.cos(this.yaw);
+    this.microPending = false;
+    this.launched = false;
+    this.jumped = true;
+    this._grounded = false;
+    this.setState('grapple');
+    this.emit('player:grapple', { phase: 'pull', x: target.x, y: target.y, z: target.z });
+    return true;
+  }
+
+  cancelGrapple(): void {
+    if (this._state !== 'grapple') return;
+    this.vel.multiplyScalar(0.35);
+    this.endGrapple();
+  }
+
+  private endGrapple() {
+    this.airCap = this.speed;
+    this.setState('air');
+    const t = this.gTarget;
+    this.emit('player:grapple', { phase: 'release', x: t.x, y: t.y, z: t.z });
+  }
+
+  private simGrapple(h: number) {
+    const T = this.tuning;
+    const t = this.gTarget;
+    const fx = this.center.x, fy = this.center.y - FEET, fz = this.center.z;
+    const dx = t.x - fx, dy = t.y - fy, dz = t.z - fz;
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist <= T.grappleArrive) { this.grapplePop(); return; }
+
+    // Aim a little above the target, proportional to the remaining distance: a slight arc.
+    const ay = dy + Math.min(dist, 25) * T.grappleArc;
+    const al = Math.hypot(dx, ay, dz);
+    const ease = 0.2 + 0.8 * clamp01(this._stateTime / T.grappleEaseIn);
+    const s = this.gSpeed * ease;
+    this.vel.set((dx / al) * s, (ay / al) * s, (dz / al) * s);
+    const hd = Math.hypot(dx, dz);
+    if (hd > 0.3) this.yaw = turnToward(this.yaw, yawOf(dx, dz), T.turnRate * 1.5 * h);
+
+    this.moveCC(this.vel.x * h, this.vel.y * h, this.vel.z * h);
+    this.probe();
+
+    if (dist < this.gBest - 0.05) { this.gBest = dist; this.gStuck = 0; }
+    else this.gStuck += h;
+    if (this.gStuck > T.grappleStuckTime) {
+      if (dist <= T.grapplePopReach) this.grapplePop();
+      else { this.vel.multiplyScalar(0.25); this.endGrapple(); }
+      return;
+    }
+    if (this._stateTime > T.grappleMaxTime) { this.vel.multiplyScalar(0.25); this.endGrapple(); }
+  }
+
+  private grapplePop() {
+    const T = this.tuning;
+    const rise = Math.max(0.3, this.gTarget.y + this.gPopUp - (this.center.y - FEET));
+    this.vel.set(this.gDirX * T.grappleForward, Math.sqrt(2 * T.gravityUp * rise), this.gDirZ * T.grappleForward);
+    this.jumped = true;
+    this.jumpCutDone = true;
+    this.noSnapT = 0.15;
+    this.endGrapple();
+  }
+
+  // --- stagger / dead ----------------------------------------------------------------------------
+
+  private simLimp(h: number) {
+    const T = this.tuning;
+    const v = this.vel;
+    if (this._grounded && this.noSnapT <= 0) {
+      const sp = Math.hypot(v.x, v.z);
+      const ns = Math.max(0, sp - T.staggerFriction * h);
+      if (sp > 1e-6) { v.x *= ns / sp; v.z *= ns / sp; }
+      const y0 = this.center.y;
+      const n = this.gN;
+      this.moveCC(v.x * h, -(n.x * v.x + n.z * v.z) * h / Math.max(n.y, 0.35) - 0.01, v.z * h);
+      this.wallFix();
+      this._grounded = this.settle(this.tuning.snapDist);
+      v.y = this._grounded ? (this.center.y - y0) / h : Math.min((this.center.y - y0) / h, 2);
+    } else {
+      const vy0 = v.y;
+      v.y = Math.max(v.y - (v.y > 0 ? T.gravityUp : T.gravityDown) * h, -T.maxFall);
+      _vPre.copy(v);
+      this.moveCC(v.x * h, 0.5 * (vy0 + v.y) * h, v.z * h);
+      this.velFix3D(false);
+      this.probe();
+      if (this.gContact && this.gStandable && this.approaching()) {
+        this._grounded = true;
+        v.y = 0;
+      } else this._grounded = false;
+    }
+    if (this._state === 'stagger') {
+      this.staggerT -= h;
+      if (this.staggerT <= 0) {
+        this.jumped = true;
+        this.setState(this._grounded ? 'ground' : 'air');
+      }
+    }
+  }
+
+  // --- shared movement helpers -------------------------------------------------------------------
+
+  /** Lunge displacement and the soft zone boundary for this sub-step (into exX/exZ; may edit vel). */
+  private extras(h: number, lunge: boolean) {
+    const T = this.tuning;
+    this.exX = 0;
+    this.exZ = 0;
+    if (this.lungeT < this.lungeDur) {
+      const e0 = 1 - (1 - this.lungeT / this.lungeDur) ** 2;
+      this.lungeT = Math.min(this.lungeDur, this.lungeT + h);
+      const e1 = 1 - (1 - this.lungeT / this.lungeDur) ** 2;
+      if (lunge) {
+        this.exX += this.lungeX * this.lungeDist * (e1 - e0);
+        this.exZ += this.lungeZ * this.lungeDist * (e1 - e0);
+      }
+    }
+    // Soft boundary: outward velocity fades out and a gentle push in ramps up over the last metres.
+    const inner = PLAY_HALF - T.boundaryRamp;
+    const v = this.vel;
+    for (let axis = 0; axis < 2; axis++) {
+      const p = axis === 0 ? this.center.x : this.center.z;
+      const over = Math.abs(p) - inner;
+      if (over <= 0) continue;
+      const k = clamp01(over / T.boundaryRamp);
+      const sgn = Math.sign(p);
+      const out = (axis === 0 ? v.x : v.z) * sgn;
+      const damp = k >= 1 ? 0 : Math.exp(-30 * k * k * h);
+      const push = -sgn * k * k * T.boundaryPush * h;
+      if (axis === 0) {
+        if (out > 0) v.x = sgn * out * damp;
+        this.exX += push;
+      } else {
+        if (out > 0) v.z = sgn * out * damp;
+        this.exZ += push;
+      }
+    }
+  }
+
+  /** Move the capsule through the character controller and track the result. */
+  private moveCC(dx: number, dy: number, dz: number) {
+    _mv.x = dx; _mv.y = dy; _mv.z = dz;
+    const cc = this.cc;
+    cc.computeColliderMovement(this.collider, _mv, undefined, QUERY_WORLD);
+    const m = cc.computedMovement();
+    _moved.x = m.x; _moved.y = m.y; _moved.z = m.z;
+    this.center.x += m.x;
+    this.center.y += m.y;
+    this.center.z += m.z;
+    // Hard stop at the zone edge (the soft push normally keeps us well inside).
+    const lim = PLAY_HALF;
+    if (this.center.x > lim) this.center.x = lim; else if (this.center.x < -lim) this.center.x = -lim;
+    if (this.center.z > lim) this.center.z = lim; else if (this.center.z < -lim) this.center.z = -lim;
+    this.ccGrounded = cc.computedGrounded();
+    const count = Math.min(cc.numComputedCollisions(), MAX_COLL);
+    this.collCount = 0;
+    this.collBestNy = -1;
+    for (let i = 0; i < count; i++) {
+      const c = cc.computedCollision(i, this.coll ?? undefined);
+      if (!c) continue;
+      this.coll = c;
+      const n = c.normal1;
+      const k = this.collCount++ * 3;
+      this.collNs[k] = n.x; this.collNs[k + 1] = n.y; this.collNs[k + 2] = n.z;
+      if (n.y > this.collBestNy) { this.collBestNy = n.y; this.collN.set(n.x, n.y, n.z); }
+    }
+    this.syncBody();
+  }
+
+  /** Grounded movement: kill the horizontal velocity going into walls (not into the floor). */
+  private wallFix() {
+    const wallNy = Math.cos(this.tuning.maxWalkSlopeDeg * DEG);
+    const v = this.vel;
+    const N = this.collNs;
+    for (let i = 0; i < this.collCount; i++) {
+      const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
+      if (ny >= wallNy) continue;
+      const hl = Math.hypot(nx, nz);
+      if (hl < 1e-4) continue;
+      const ux = nx / hl, uz = nz / hl;
+      const d = v.x * ux + v.z * uz;
+      if (d < 0) { v.x -= ux * d; v.z -= uz * d; }
+    }
+  }
+
+  /**
+   * Airborne / sliding: remove the velocity going into whatever we hit. While sliding, ground
+   * contacts are skipped: the per-triangle contact normals are noisy (they inject outward
+   * velocity that reads as a launch) and `reproject` already follows the smooth ground.
+   */
+  private velFix3D(sliding: boolean) {
+    const v = this.vel;
+    const N = this.collNs;
+    const wallNy = Math.cos(this.tuning.maxWalkSlopeDeg * DEG);
+    for (let i = 0; i < this.collCount; i++) {
+      const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
+      if (sliding && ny >= wallNy) continue;
+      const d = v.x * nx + v.y * ny + v.z * nz;
+      if (d >= 0) continue;
+      v.x -= nx * d; v.y -= ny * d; v.z -= nz * d;
+    }
+  }
+
+  /** Downward probe from the bottom sphere: ground distance, normal, surface. */
+  private probe() {
+    const T = this.tuning;
+    const ox = this.center.x, oy = this.center.y - CAP_HH, oz = this.center.z;
+    let hit = raycastWorld(ox, oy, oz, 0, -1, 0, REST + PROBE_LEN);
+    // Rapier 0.21 heightfield bug: a vertical ray a hair below a grid line in z misses the
+    // terrain entirely. Retry once, nudged a couple of millimetres.
+    if (!hit.hit) hit = raycastWorld(ox + 0.0021, oy, oz + 0.0013, 0, -1, 0, REST + PROBE_LEN);
+    const terrain = G.terrain;
+    const standNy = Math.cos(T.maxWalkSlopeDeg * DEG);
+    this.gFallback = false;
+    if (hit.hit) {
+      this.gHit = true;
+      this.gDist = hit.t - REST;
+      const th = terrain.heightAt(ox, oz);
+      if (Math.abs(hit.y - th) < 0.35) {
+        // On the terrain: use the smooth analytic normal, not the heightfield facet.
+        terrain.normalAt(ox, oz, this.gN, 0.6);
+        this._surface = terrain.surfaceAt(ox, oz);
+        this.gLoose = this._surface === 'sand' || this._surface === 'ash';
+      } else {
+        this.gN.set(hit.nx, hit.ny, hit.nz);
+        if (this.gN.y < 0) this.gN.negate();
+        this._surface = 'rock';
+        this.gLoose = false;
+      }
+      const ny = Math.max(this.gN.y, 0.2);
+      this.gRest = REST * (1 / ny - 1);
+      this.gContact = this.gDist <= this.gRest + CONTACT_TOL;
+    } else {
+      this.gHit = false;
+      this.gDist = PROBE_LEN;
+      this.gRest = 0;
+      this.gContact = false;
+      this.gLoose = false;
+      this.gN.set(0, 1, 0);
+    }
+    // Capsule resting on an edge the centre ray misses: trust the controller.
+    if (!this.gContact && this.ccGrounded) {
+      if (this.collBestNy >= standNy) {
+        // Edge contact normals are tilted toward the edge; treat the edge as level ground and
+        // never as a sand face (it would trigger auto-slides on kerbs).
+        this.gContact = true;
+        this.gFallback = true;
+        this.gN.set(0, 1, 0);
+        this.gDist = 0;
+        this.gRest = 0;
+        this.gLoose = false;
+        if (!this.gHit) this._surface = 'rock';
+      }
+    }
+    this.gStandable = this.gN.y >= standNy || this.gLoose;
+  }
+
+  private syncBody() {
+    this.body.setTranslation(this.center, false);
+    G.physics.propagateModifiedBodyPositionsToColliders();
+  }
+
+  private writeOut() {
+    const c = this.center;
+    let y = c.y - FEET;
+    // On a slope the capsule's sphere rests uphill of its centre line: put the feet on the ground.
+    if (this._grounded && this.gHit && this.gDist > 0 && this.gDist < 0.6) y -= this.gDist;
+    this.pos.set(c.x, y, c.z);
+    this.lastOut.copy(this.pos);
+    if (this._grounded) this.groundNormal.copy(this.gN);
+    else this.groundNormal.set(0, 1, 0);
+  }
+
+  /** Fell out of the world or got stuck inside geometry: put the player back somewhere safe. */
+  private safetyNet(dt: number) {
+    const T = this.tuning;
+    const c = this.center;
+    const feetY = c.y - FEET;
+    if (feetY < T.killY) {
+      this.teleport(this.lastSafe.x, this.lastSafe.y, this.lastSafe.z);
+      return;
+    }
+    let buried = false;
+    const inDungeon =
+      c.x > DUNGEON.min.x - 2 && c.x < DUNGEON.max.x + 2 &&
+      c.z > DUNGEON.min.z - 2 && c.z < DUNGEON.max.z + 2 &&
+      feetY > DUNGEON.min.y - 4 && feetY < DUNGEON.max.y + 6;
+    if (!inDungeon && feetY < G.terrain.heightAt(c.x, c.z) - T.buriedDepth) buried = true;
+    if (!buried) {
+      // Deep overlap with solid statics (heightfields/trimeshes are hollow, boxes are solid).
+      G.physics.intersectionsWithShape(c, this.identityRot, this.capsuleShape, () => {
+        buried = true;
+        return false;
+      }, undefined, QUERY_WORLD);
+    }
+    this.buriedT = buried ? this.buriedT + dt : 0;
+    if (this.buriedT > T.buriedTime) {
+      this.buriedT = 0;
+      this.teleport(this.lastSafe.x, this.lastSafe.y, this.lastSafe.z);
+    }
+  }
+
+  // --- public commands ---------------------------------------------------------------------------
+
+  teleport(x: number, y: number, z: number, yaw?: number): void {
+    this.center.set(x, y + FEET, z);
+    this.vel.set(0, 0, 0);
+    if (yaw !== undefined) this.yaw = yaw;
+    this.syncBody();
+    this.ccGrounded = false;
+    this.collCount = 0;
+    this.collBestNy = -1;
+    this.lastSafe.set(x, y, z);
+    this.jumpBuf = this.dashBuf = 0;
+    this.lungeDur = this.lungeT = 0;
+    this.launched = this.microPending = false;
+    this.jumped = true;
+    this.buriedT = 0;
+    this._airTime = 0;
+    this.probe();
+    this._grounded = this.gContact && this.gStandable;
+    if (this._state !== 'dead' && this._state !== 'external') {
+      this.setState(this._grounded ? 'ground' : 'air');
+    }
+    this._stateTime = 0;
+    this.writeOut();
+  }
+
+  impulse(x: number, y: number, z: number): void {
+    this.vel.x += x;
+    this.vel.y += y;
+    this.vel.z += z;
+    if (y > 2 && this._state !== 'external' && this._state !== 'grapple') {
+      this.noSnapT = 0.12;
+      this._grounded = false;
+      this.jumped = true;
+      this.jumpCutDone = true;
+      this.launched = false;
+      this.airCap = this.speed;
+      if (this._state === 'ground' || this._state === 'slide' || this._state === 'dodge') this.setState('air');
+    }
+  }
+
+  lunge(yaw: number, distance: number, duration: number): void {
+    this.lungeX = -Math.sin(yaw);
+    this.lungeZ = -Math.cos(yaw);
+    this.lungeDist = distance;
+    this.lungeDur = Math.max(duration, 1e-3);
+    this.lungeT = 0;
+  }
+
+  stagger(dirX: number, dirZ: number, force: number, duration: number): void {
+    if (this._state === 'dead' || this._state === 'external') return;
+    if (this._state === 'grapple') this.endGrapple();
+    const l = Math.hypot(dirX, dirZ);
+    if (l > 1e-4) {
+      this.vel.x = (dirX / l) * force;
+      this.vel.z = (dirZ / l) * force;
+    }
+    this.microPending = false;
+    this.launched = false;
+    this.staggerT = duration;
+    this.setState('stagger');
+  }
+
+  setExternal(on: boolean): void {
+    if (on) {
+      if (this._state === 'external') return;
+      if (this._state === 'grapple') this.endGrapple();
+      this.microPending = false;
+      this.setState('external');
+      this._grounded = false;
+      this.writeOut();
+    } else if (this._state === 'external') {
+      this.center.set(this.pos.x, this.pos.y + FEET, this.pos.z);
+      this.syncBody();
+      this.ccGrounded = false;
+      this.collCount = 0;
+      this.collBestNy = -1;
+      this.jumped = true;
+      this.launched = false;
+      this.airCap = this.speed;
+      this.probe();
+      this._grounded = this.gContact && this.gStandable && this.vel.y <= 0.5;
+      this.setState(this._grounded ? 'ground' : 'air');
+      this.lastOut.copy(this.pos);
+    }
+  }
+
+  setDead(dead: boolean): void {
+    if (dead) {
+      if (this._state === 'dead') return;
+      if (this._state === 'grapple') this.endGrapple();
+      this.microPending = false;
+      this.launched = false;
+      this._sprinting = false;
+      this.setState('dead');
+    } else if (this._state === 'dead') {
+      this.jumped = true;
+      this.setState(this._grounded ? 'ground' : 'air');
+    }
+  }
+
+  /** Remove the body/collider/controller from the physics world. */
+  dispose(): void {
+    G.physics.removeCharacterController(this.cc);
+    G.physics.removeRigidBody(this.body);
+  }
+}
