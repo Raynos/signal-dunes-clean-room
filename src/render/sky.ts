@@ -23,14 +23,17 @@ uniform vec3 uMoon2Dir;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 float clouds(vec2 uv) {
-  // Stretched along the wind so they read as high combed cirrus.
+  // High cirrus: combed along the wind, but curled and gathered into fields so no streak runs straight.
   vec2 w = normalize(uWind.xz);
   vec2 p = vec2(dot(uv, w), dot(uv, vec2(-w.y, w.x)));
   p.x -= uTime * 0.004;
-  float n = texture2D(uNoiseTex, p * vec2(0.11, 0.5)).r * 0.6;
-  n += texture2D(uNoiseTex, p * vec2(0.27, 1.3) + 0.37).g * 0.3;
-  n += texture2D(uNoiseTex, p * vec2(0.7, 2.9) + 0.11).b * 0.1;
-  return n;
+  float field = texture2D(uNoiseTex, p * 0.045 + 0.13).r * 0.65 + texture2D(uNoiseTex, p * 0.11 + 0.7).g * 0.35;
+  vec2 warp = texture2D(uNoiseTex, p * 0.055 + 0.41).gb - 0.5;
+  vec2 q = p + warp * vec2(2.6, 1.1);
+  float streak = texture2D(uNoiseTex, q * vec2(0.09, 0.62)).r * 0.55;
+  streak += texture2D(uNoiseTex, q * vec2(0.21, 1.7) + 0.37).g * 0.3;
+  streak += texture2D(uNoiseTex, q * vec2(0.6, 4.3) + 0.11).b * 0.15;
+  return streak * (0.35 + 0.65 * smoothstep(0.38, 0.66, field));
 }
 
 vec3 moon(vec3 dir, vec3 md, float size, vec3 tint, float phase) {
@@ -77,10 +80,11 @@ void main() {
   if (dir.y > 0.02) {
     vec2 uv = dir.xz / (dir.y + 0.18);
     float c = clouds(uv);
-    float cov = smoothstep(0.52, 0.78, c) * smoothstep(0.02, 0.22, dir.y) * (1.0 - uWind.w);
+    float cov = smoothstep(0.3, 0.6, c) * smoothstep(0.02, 0.22, dir.y) * (1.0 - uWind.w);
+    cov *= cov;
     vec3 cc = mix(uSkyHorizon * 1.05, uSunColor * 0.5 + uSkyHorizon * 0.5, pow(sunD, 3.0));
     cc += uSunColor * pow(sunD, 24.0) * 0.5;
-    col = mix(col, cc, cov * 0.32);
+    col = mix(col, cc, cov * 0.5);
   }
 
   // Moons (faint by day, bright by night)
