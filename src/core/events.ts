@@ -109,6 +109,33 @@ export interface GameEvents {
   'boss:defeated': {};
 
   // --- ui ----------------------------------------------------------------------------------
+  // ---- effects requested by gameplay; drawn by render/vfx ----
+  /**
+   * One-shot effect. Kinds: 'sand_puff', 'sand_burst' (big), 'dust_ring', 'spark', 'blood',
+   * 'chitin', 'glass_shards', 'stone_chips', 'slash' (arc; needs yaw), 'muzzle', 'tracer'
+   * (needs tx,ty,tz), 'arrow_trail', 'heal', 'levelup', 'pickup', 'shock' (ground shockwave),
+   * 'signal' (blue-white signal energy), 'ember', 'breach' (the Singer surfacing), 'explosion'.
+   */
+  'fx:spawn': {
+    kind: string; x: number; y: number; z: number;
+    /** Direction (unit) for directional effects. */
+    dx?: number; dy?: number; dz?: number;
+    /** Target point for beams / tracers. */
+    tx?: number; ty?: number; tz?: number;
+    yaw?: number; scale?: number; color?: number;
+  };
+  /**
+   * Ground warning for an incoming attack; fills over `dur` seconds then vanishes.
+   * circle: r. cone: r + arc (radians, total) + yaw. line: r = length, w = width, + yaw.
+   */
+  'fx:telegraph': {
+    shape: 'circle' | 'cone' | 'line'; x: number; z: number; r: number; dur: number;
+    yaw?: number; arc?: number; w?: number; hostile?: boolean;
+  };
+  /** A projectile in flight (arrows, bolts, spines, glass shards). The renderer draws it until `fx:projectileEnd`. */
+  'fx:projectile': { id: number; kind: string; x: number; y: number; z: number; vx: number; vy: number; vz: number; gravity: number; hostile: boolean };
+  'fx:projectileEnd': { id: number; x: number; y: number; z: number; hit: 'actor' | 'world' | 'none' };
+
   'ui:toast': { text: string; kind?: 'info' | 'warn' | 'loot' | 'quest' | 'xp'; icon?: string };
   'ui:banner': { title: string; sub?: string; kind?: 'area' | 'quest' | 'level' | 'boss' | 'discover' };
   'ui:prompt': { text: string | null; action?: string };

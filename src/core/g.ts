@@ -4,7 +4,7 @@
 import type * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Events } from './events';
-import type { InputApi, AudioApi, PlayerMotorApi, CameraRigApi } from './contracts';
+import type { InputApi, AudioApi, PlayerMotorApi, CameraRigApi, VisualFactory, CombatApi } from './contracts';
 import type { TerrainData } from '../world/height';
 import type { ActorManager } from '../entities/actor';
 
@@ -56,6 +56,9 @@ export interface GameContext {
   motor: PlayerMotorApi;
   cam: CameraRigApi;
   actors: ActorManager;
+  /** Body factory for every creature (render side). */
+  visuals: VisualFactory;
+  combat: CombatApi;
   /** True while a modal UI panel / dialog / cutscene has taken gameplay input. */
   paused: boolean;
   /** Freeze gameplay for `seconds` of real time (impact frames). Stacks by max. */

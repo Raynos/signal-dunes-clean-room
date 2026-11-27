@@ -225,3 +225,116 @@ export interface CameraRigApi {
   /** Aim-down-sights blend target 0..1. */
   setAds(on: boolean, zoomFov?: number): void;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Visual contracts. Gameplay systems own state and rules; the render side owns every mesh,
+// material and particle. Gameplay never builds geometry: it asks `G.visuals` for a body and
+// then only writes that body's `pose`, and it asks for effects by emitting `fx:*` events.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Action vocabulary shared by every creature body. A body ignores names it cannot perform and
+ * falls back to the nearest thing it has. `actionT` runs 0..1 over the whole action.
+ *
+ *   idle, alert (noticed the player), taunt
+ *   windup  (telegraph: hold, readable from range)      attack / attack2 / attack3 (strikes)
+ *   charge  (running attack loop)   leap (pounce arc)   slam (heavy ground hit)
+ *   shoot   (ranged release)        aim (holding a ranged aim)   cast (channel)   block
+ *   burrow (going under) / emerge (bursting out)        swoop (flyer dive) / hover
+ *   hit (light flinch) / stagger (heavy, poise broken) / down (knocked over) / getup
+ *   die
+ */
+export type CreatureAction =
+  | 'idle' | 'alert' | 'taunt' | 'windup' | 'attack' | 'attack2' | 'attack3' | 'charge' | 'leap'
+  | 'slam' | 'shoot' | 'aim' | 'cast' | 'block' | 'burrow' | 'emerge' | 'swoop' | 'hover' | 'hit'
+  | 'stagger' | 'down' | 'getup' | 'die' | 'sit' | 'talk' | 'work' | 'ride';
+
+/** What a creature's body should be doing this frame. Gameplay writes it; the visual reads it. */
+export interface CreaturePose {
+  /** Horizontal speed, m/s. Drives the locomotion cycle and its rate. */
+  speed: number;
+  /** Local strafe: -1 moving left of facing .. +1 right (humanoids side-stepping). */
+  strafe: number;
+  action: CreatureAction;
+  /** 0..1 through `action`. Hold at 1 to hold the end pose. */
+  actionT: number;
+  /** 0 = on the surface, 1 = fully under the sand. */
+  buried: number;
+  /** Metres above the ground for flyers (the root stays at ground level; the body lifts). */
+  altitude: number;
+  /** Body roll / pitch in radians (flyers banking, chargers leaning, things on slopes). */
+  bank: number;
+  pitch: number;
+  /** Where the head / weapon points relative to body yaw (radians), for aiming and look-at. */
+  aimYaw: number;
+  aimPitch: number;
+  /** 0..1 white-hot hit flash. Gameplay sets it to 1 on a hit; the visual decays it. */
+  flash: number;
+  /** 0..1 danger glow while winding up an attack. */
+  telegraph: number;
+  /** Seconds since death began, or -1 while alive. The visual plays the death and fades itself. */
+  dead: number;
+  /** 0..1: how lit / awake / enraged (elite auras, boss phases, the Cantor's glow). */
+  power: number;
+  /** Rider visibility for mounted enemies (false once pulled off). */
+  mounted: boolean;
+}
+
+export interface CreatureVisual {
+  /** Gameplay sets `root.position` (feet) and `root.rotation.y` (yaw) every frame. */
+  readonly root: THREE.Object3D;
+  readonly pose: CreaturePose;
+  /** Approximate body size for cameras, nameplates and hit volumes. */
+  readonly radius: number;
+  readonly height: number;
+  update(dt: number): void;
+  /**
+   * World position of a named point: 'center', 'head', 'weak', 'muzzle', 'hand_r', 'hand_l',
+   * 'saddle', 'back'. Returns false (and writes `center`) if the body has no such point.
+   */
+  point(name: string, out: THREE.Vector3): boolean;
+  dispose(): void;
+}
+
+export interface VisualFactory {
+  /** `enemyId` is an id from world/cast.ts ENEMIES / ELITES / BOSSES. */
+  enemy(enemyId: string, opts?: { rare?: boolean; elite?: boolean; scale?: number }): CreatureVisual;
+  /** `npcId` from cast.ts NPCS; raiders, drovers and caravan guards use `kind` instead. */
+  npc(npcId: string): CreatureVisual;
+  humanoid(kind: 'raider' | 'drover' | 'guard' | 'pilgrim' | 'villager', seed: number): CreatureVisual;
+  camel(opts?: { seed?: number; saddled?: boolean; packs?: boolean }): CreatureVisual;
+}
+
+/** One vertebra of the great Singer, written by the mount system and skinned by the renderer. */
+export interface SingerSegment {
+  pos: THREE.Vector3;
+  /** Unit tangent pointing toward the head. */
+  dir: THREE.Vector3;
+  /** Body radius at this vertebra, metres. */
+  radius: number;
+}
+
+/** The player's fighting state, read by the animator, camera and HUD. Implemented by combat/. */
+export interface CombatApi {
+  /** What is in hand. Ranged in hand means first person. */
+  readonly stance: 'none' | 'melee' | 'whip' | 'ranged';
+  /** Weapon class in hand ('scimitar', 'spear', 'daggers', 'maul', 'whip', 'bow', 'rifle', 'repeater') or null. */
+  readonly weaponClass: string | null;
+  /** Current action for the animator; null means plain locomotion. `anim` is the clip name from rpg/moves.ts. */
+  readonly action: { id: string; anim: string; t: number; dur: number; phase: 'windup' | 'active' | 'recovery' } | null;
+  /** Aim-down-sights amount 0..1 (ranged). */
+  readonly ads: number;
+  /** Bow draw / charged shot 0..1. */
+  readonly charge: number;
+  /** Hard lock-on target, if any. */
+  readonly lockTarget: import('../entities/actor').Actor | null;
+  /** What the next attack will go for (lock target or best soft target). */
+  readonly softTarget: import('../entities/actor').Actor | null;
+  readonly inCombat: boolean;
+  /** Shots left before a reload (repeaters / rifles), or -1 when the weapon has no magazine. */
+  readonly ammo: number;
+  readonly reloading: number;
+  /** The whip while it is out: where the tip is and what it has hold of. */
+  readonly whip: { active: boolean; phase: 'throw' | 'latched' | 'recover'; tip: THREE.Vector3; t: number };
+  update(dt: number): void;
+}
