@@ -372,7 +372,7 @@ export class PlayerWeapons {
     rig.handL.add(this.offhand);
     // forearm running back along +z from the wrist, with a bracer and a closed hand at the origin
     const ap = new Parts();
-    ap.rod(0.03, 0.043, 0.07, 0.62, 0x9a8562, 9).rod(0.036, 0.04, 0.09, 0.2, 0x3f2a1e, 9).rod(0.038, 0.038, 0.2, 0.215, 0xc9a25a, 9).rod(0.037, 0.037, 0.075, 0.09, 0xc9a25a, 9)
+    ap.rod(0.043, 0.03, 0.07, 0.62, 0x9a8562, 9).rod(0.036, 0.04, 0.09, 0.2, 0x3f2a1e, 9).rod(0.038, 0.038, 0.2, 0.215, 0xc9a25a, 9).rod(0.037, 0.037, 0.075, 0.09, 0xc9a25a, 9)
       .box(0.075, 0.085, 0.1, 0x7a5236, 0, 0.005, 0.02).box(0.03, 0.05, 0.06, 0x7a5236, 0.04, 0.03, -0.01);
     const armGeo = ap.build();
     const armMat = atmo(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), { rim: 0.2 });

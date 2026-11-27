@@ -16,6 +16,7 @@ import { Fx } from './render/fx';
 import { installVisuals } from './render/visuals';
 import { Tracks } from './render/tracks';
 import { PlayerWeapons } from './render/humans';
+import { SingerVisual } from './render/singerVisual';
 import { buildTown } from './world/dressing/town';
 import { initWorldLogic, updateWorldLogic } from './worldlogic';
 import { initEnemies } from './enemies';
@@ -40,6 +41,7 @@ export async function startGame(stage: Stage) {
   const tracks = new Tracks();
   G.tracks = tracks;
   const weapons = new PlayerWeapons(playerRig);
+  const singerVis = new SingerVisual();
 
   const quests = initQuests();
   quests.registerSaves(registerSave);
@@ -77,6 +79,7 @@ export async function startGame(stage: Stage) {
     fx.update(dt);
     tracks.update(dt);
     weapons.update(rawDt);
+    singerVis.update(dt);
     directorUpdate(rawDt);
   });
   stage.end.push(() => G.input.endFrame());
