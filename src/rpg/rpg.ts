@@ -233,6 +233,11 @@ export class Rpg {
       this.emit('rpg:loot', { itemId, count: added, rarity: d.rarity, name: d.name });
       this.emit('rpg:inventory', {});
       this.requestSave();
+      // Gear for an empty slot goes straight on: the lash Nettle hands you is in your hand, not
+      // at the bottom of a pack you have not opened yet.
+      if (d.slot && !this.inventory.equipped[d.slot] && this.level >= d.reqLevel && this.equip(itemId)) {
+        this.emit('ui:toast', { text: `${d.name} equipped.`, kind: 'info' });
+      }
     }
     if (added < n) this.emit('ui:toast', { text: 'Your pack is full.', kind: 'warn' });
     return added === n;
