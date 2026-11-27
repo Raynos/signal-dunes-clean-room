@@ -54,12 +54,12 @@ export interface UzurCoreDef {
 
 /** Six cores in quest order. Total 56 000 hp, the same budget as rpg/enemyStats UZUR_TOR. */
 export const UZUR_CORES: UzurCoreDef[] = [
-  { id: 'leg_fl', name: 'Left Foreleg Core', hp: 8000, phase: 1, limb: 'fl' },
-  { id: 'leg_fr', name: 'Right Foreleg Core', hp: 8000, phase: 1, limb: 'fr' },
-  { id: 'leg_bl', name: 'Left Hind Core', hp: 8000, phase: 1, limb: 'bl' },
-  { id: 'leg_br', name: 'Right Hind Core', hp: 8000, phase: 1, limb: 'br' },
-  { id: 'chest_l', name: 'Left Heart Core', hp: 12000, phase: 2, limb: null },
-  { id: 'chest_r', name: 'Right Heart Core', hp: 12000, phase: 2, limb: null },
+  { id: 'leg_fl', name: 'Left Foreleg Core', hp: 26000, phase: 1, limb: 'fl' },
+  { id: 'leg_fr', name: 'Right Foreleg Core', hp: 26000, phase: 1, limb: 'fr' },
+  { id: 'leg_bl', name: 'Left Hind Core', hp: 26000, phase: 1, limb: 'bl' },
+  { id: 'leg_br', name: 'Right Hind Core', hp: 26000, phase: 1, limb: 'br' },
+  { id: 'chest_l', name: 'Left Heart Core', hp: 64000, phase: 2, limb: null },
+  { id: 'chest_r', name: 'Right Heart Core', hp: 64000, phase: 2, limb: null },
 ];
 
 /** Damage-kind multipliers on cores (it is stone: crush it, shoot it; whips barely scratch). */
@@ -75,6 +75,10 @@ export const UZUR = {
   exposeTime: UZUR_TOR.exposeTime,
   gaitPeriod: 6.4,
   turnWalk: 0.1,
+  /** Max root rise/fall speed (m/s). */
+  maxRise: 7,
+  /** Terrain this much higher than under the root is out of the hands' reach (blocked). */
+  reachUp: 26,
   turnStand: 0.06,
   /** Phase 1: stop walking when the player is this close to the root. */
   approach: 70,
@@ -117,7 +121,10 @@ export const UZUR_ATTACKS = {
 
 /** Loop route while roaming (never within UZUR.townKeep of Lastwater, clear of the mesas). */
 export const UZUR_ROUTE: readonly [number, number][] = [
-  [92, -112], [55, -118], [20, -115], [28, -150], [60, -170], [72, -135],
+  // Open sand west of its plateau, clear of the Farseer, the Pulpit and Kite Roost (its hands
+  // reach ~92 m ahead and ±40 m to the sides).
+  // A long east-west loop: legs run along x, so the reach ahead stays on open sand.
+  [15, -140], [-20, -136], [-60, -138], [-100, -145], [-60, -152], [-20, -150],
 ];
 
 const KEEP_OUTS: { x: number; z: number; r: number }[] = [{ x: TOWN.x, z: TOWN.z, r: UZUR.townKeep }];
@@ -276,6 +283,14 @@ const GRAPPLE_DEFS: { id: string; bone: BoneName; p: [number, number, number]; p
   { id: 'ledge_l', bone: 'chest', p: [-15 * S, DIM.chest * 0.42, -10 * S], phases: 2 },
   { id: 'ledge_r', bone: 'chest', p: [15 * S, DIM.chest * 0.42, -10 * S], phases: 2 },
   { id: 'back', bone: 'spine', p: [0, DIM.abdomen * 0.6, 11.5 * S], phases: 4 },
+  // Kneeling, the head hangs in front of the crown: jaw (~14 m) and brow (~26 m) are the way up.
+  // (On the flanks of the head capsule, so the cord has a clear line from the sand.)
+  { id: 'jaw_l', bone: 'head', p: [-9.5 * S, DIM.head * 0.75, -DIM.head * 0.38], phases: 4 },
+  { id: 'jaw_r', bone: 'head', p: [9.5 * S, DIM.head * 0.75, -DIM.head * 0.38], phases: 4 },
+  { id: 'brow_l', bone: 'head', p: [-9.5 * S, DIM.head * 0.2, -DIM.head * 0.1], phases: 4 },
+  { id: 'brow_r', bone: 'head', p: [9.5 * S, DIM.head * 0.2, -DIM.head * 0.1], phases: 4 },
+  { id: 'crown_l', bone: 'chest', p: [-9 * S, CROWN.p[1] + 2 * S, CROWN.p[2]], phases: 4 },
+  { id: 'crown_r', bone: 'chest', p: [9 * S, CROWN.p[1] + 2 * S, CROWN.p[2]], phases: 4 },
   { id: 'crown', bone: 'chest', p: [CROWN.p[0], CROWN.p[1] + 2 * S, CROWN.p[2] + 2.5 * S], phases: 4 },
 ];
 
@@ -341,6 +356,8 @@ export class UzurTor {
   private gait = 0;
   /** Seconds the hands have been blocked from walking on (phase 1 plants instead). */
   blockedT = 0;
+  private blockTurn = 1;
+  private wantYaw = 0;
   private routeIdx = 0;
   private walkT = 0;
   private restT = 0;
@@ -678,7 +695,12 @@ export class UzurTor {
     const wp = UZUR_ROUTE[this.routeIdx];
     if (Math.hypot(wp[0] - this.root.x, wp[1] - this.root.z) < 25) this.routeIdx = (this.routeIdx + 1) % UZUR_ROUTE.length;
     if (this.move !== 'walk') this.startMove('walk');
-    this.steer(wp[0], wp[1], UZUR.turnWalk, dt);
+    // Boxed in (hands would reach a mesa / Lastwater): give up on this waypoint.
+    if (this.blockedT > 4) {
+      this.blockedT = 0;
+      this.routeIdx = (this.routeIdx + 1) % UZUR_ROUTE.length;
+    }
+    if (this.blockedT === 0) this.steer(wp[0], wp[1], UZUR.turnWalk, dt);
     this.walkCycle(dt, 1);
     // Without a quest driving it, a player who walks up to it starts the fight.
     if (!G.quests && P.has && Math.hypot(P.x - this.root.x, P.z - this.root.z) < UZUR.reengage) this.startFight();
@@ -707,7 +729,7 @@ export class UzurTor {
       case 'walk': {
         this.walkT += dt;
         const t = this.safeTarget(P.x, P.z);
-        this.steer(t.x, t.z, UZUR.turnWalk, dt);
+        if (this.blockedT === 0) this.steer(t.x, t.z, UZUR.turnWalk, dt);
         this.walkCycle(dt, 1 - 0.12 * this.brokenLegs);
         if ((this.walkT > UZUR.walkMin && dP < UZUR.approach) || this.walkT > UZUR.walkMax || this.blockedT > 8) this.startMove('plant');
         break;
@@ -1024,10 +1046,15 @@ export class UzurTor {
   private updateP3(dt: number): void {
     const A = UZUR_ATTACKS.shrug;
     switch (this.move) {
-      case 'enter3':
+      case 'enter3': {
         if (this.moveStep === 0 && this.moveT > 2) { this.moveStep = 1; this.mixer.play(POSE_KNEEL, 4, 'kneel'); }
-        if (this.moveT > 6.5) this.startMove('kneel');
+        // It turns as it sinks so the bowed head (and the crown) lands on open, reachable sand.
+        const ok = this.kneelSpotOk();
+        if (!ok) this.yaw = Math.atan2(Math.sin(this.yaw + Math.sign(angleDelta(this.yaw, yawTo(-this.root.x, -this.root.z))) * 0.4 * dt), Math.cos(this.yaw + Math.sign(angleDelta(this.yaw, yawTo(-this.root.x, -this.root.z))) * 0.4 * dt));
+        // It roars before it bows its head for the first time.
+        if (this.moveT > 6.5 && (ok || this.moveT > 14)) this.startMove('roar');
         break;
+      }
       case 'kneel':
         this.rockT -= dt;
         if (this.rockT <= 0 && P.alive) {
@@ -1062,6 +1089,13 @@ export class UzurTor {
       default:
         this.startMove('kneel');
     }
+  }
+
+  /** Would the kneeling head (~90 m ahead) be inside the zone and off the keep-outs? */
+  private kneelSpotOk(): boolean {
+    const x = this.root.x - Math.sin(this.yaw) * 90, z = this.root.z - Math.cos(this.yaw) * 90;
+    if (Math.abs(x) > 215 || Math.abs(z) > 215) return false;
+    return !this.frontBlocked(x, z);
   }
 
   playerOnBoss(): boolean {
@@ -1115,7 +1149,8 @@ export class UzurTor {
 
   /** Within reach of the crown during phase 3. */
   crownReachable(): boolean {
-    return this.state === 'fight' && this.phase === 3 && P.has && P.alive &&
+    // Only while it kneels with its head bowed (not mid-roar / mid-heave).
+    return this.state === 'fight' && this.phase === 3 && this.move === 'kneel' && this.moveT > 1.2 && P.has && P.alive &&
       Math.hypot(P.x - this.crown.x, P.y + 1 - this.crown.y, P.z - this.crown.z) < UZUR.crownRange;
   }
 
@@ -1309,6 +1344,7 @@ export class UzurTor {
 
   private steer(tx: number, tz: number, rate: number, dt: number): void {
     const want = yawTo(tx - this.root.x, tz - this.root.z);
+    this.wantYaw = want;
     const da = angleDelta(this.yaw, want);
     const st = rate * dt;
     this.yaw += Math.abs(da) <= st ? da : Math.sign(da) * st;
@@ -1355,7 +1391,10 @@ export class UzurTor {
   private frontBlocked(x: number, z: number): boolean {
     if (Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 25) return true;
     if (Math.abs(x) > 236 || Math.abs(z) > 236) return true;
-    for (const m of MASSIFS) if (Math.hypot(x - m.x, z - m.z) < Math.max(m.rx, m.rz) + 12) return true;
+    for (const m of MASSIFS) if (Math.hypot(x - m.x, z - m.z) < Math.max(m.rx, m.rz) + (m.kind === 'pinnacle' ? 30 : 12)) return true;
+    // A rim far above where it stands (its own plateau from below): the hands cannot plant there.
+    const tr = G.terrain;
+    if (tr && tr.heightAt(x, z) - tr.heightAt(this.root.x, this.root.z) > UZUR.reachUp) return true;
     return false;
   }
 
@@ -1398,14 +1437,20 @@ export class UzurTor {
     if (sw <= 0) return;
     const adv = clamp(dz / sw, 0, 6 * dt);
     const fx_ = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
-    // The hands reach ~80 m ahead: never walk them into a mesa or onto Lastwater.
+    // The hands reach ~92 m ahead (±40 m): never walk them into a mesa or onto Lastwater.
     const rx_ = -fz * 40, rz_ = fx_ * 40;
-    const ax = this.root.x + fx_ * (80 + adv), az = this.root.z + fz * (80 + adv);
-    const bl = this.frontBlocked(ax - rx_, az - rz_), br = this.frontBlocked(ax + rx_, az + rz_);
+    const ax = this.root.x + fx_ * (92 + adv), az = this.root.z + fz * (92 + adv);
+    const bl = this.frontBlocked(ax - rx_, az - rz_) || this.frontBlocked(ax - rx_ * 0.5, az - rz_ * 0.5);
+    const br = this.frontBlocked(ax + rx_, az + rz_) || this.frontBlocked(ax + rx_ * 0.5, az + rz_ * 0.5);
     if (bl || br || this.frontBlocked(ax, az)) {
       // Turn away from the blocked side while walking on the spot.
+      // Pick the turn direction once per block (else it dithers left/right on the spot).
+      if (this.blockedT === 0) {
+        const da = angleDelta(this.yaw, this.wantYaw);
+        this.blockTurn = Math.abs(da) > 0.3 ? Math.sign(da) : br && !bl ? 1 : -1;
+      }
       this.blockedT += dt;
-      this.yaw += (br && !bl ? 1 : -1) * UZUR.turnWalk * 2.5 * dt;
+      this.yaw += this.blockTurn * UZUR.turnWalk * 2.5 * dt;
       return;
     }
     this.blockedT = 0;
@@ -1494,11 +1539,14 @@ export class UzurTor {
     const target = lo < Infinity ? Math.max(lo, hi - UZUR.liftMax) : tr.heightAt(this.root.x, this.root.z);
     if (!Number.isFinite(target)) return;
     const k = snap ? 1 : 1 - Math.exp(-3 * dt);
-    this.root.y += (target - this.root.y) * k;
+    // Rate-limited: no popping when the planted set changes (the lift fix covers the gap).
+    const dy = (target - this.root.y) * k;
+    this.root.y += snap ? dy : clamp(dy, -UZUR.maxRise * dt, UZUR.maxRise * dt);
     if (!Number.isFinite(this.root.y)) this.root.y = tr.heightAt(this.root.x, this.root.z);
     const kl = 1 - Math.exp(-5 * dt);
     for (let i = 0; i < 4; i++) {
-      const err = W[i] > 0.05 ? need[i] - this.root.y : 0;
+      // Every limb (also ones weighted out of the height solve) is lifted clear of the ground.
+      const err = need[i] - this.root.y;
       const want = clamp(err / LIFT_H[i], 0, 1.3);
       this.liftFix[i] += (want - this.liftFix[i]) * kl;
     }
@@ -1641,8 +1689,17 @@ export class UzurTor {
       // Swept into the player: push out along the normal.
       _v2.copy(best.A).lerp(best.B, bestT);
       _v3.copy(_v).sub(_v2);
-      const l = _v3.length() || 1;
-      m.pos.addScaledVector(_v3, (-bestGap) / l);
+      // Never into the ground: from under a limb, out sideways (horizontal part only).
+      if (_v3.y < 0) {
+        _v3.y = 0;
+        if (_v3.lengthSq() < 1e-4) _v3.set(P.x - this.root.x, 0, P.z - this.root.z);
+        const lh = _v3.length() || 1;
+        // Horizontal distance to clear the capsule at the player's height.
+        m.pos.addScaledVector(_v3, Math.min(12, best.r + 1.2 - Math.hypot(_v.x - _v2.x, _v.z - _v2.z)) / lh);
+      } else {
+        const l = _v3.length() || 1;
+        m.pos.addScaledVector(_v3, (-bestGap) / l);
+      }
     }
     if (bestGap < 0.6 && m.grounded) {
       // Standing on it: move with the bone (delta of the closest point).
@@ -1654,6 +1711,12 @@ export class UzurTor {
         m.pos.add(_v2);
         this.log.maxCarry = Math.max(this.log.maxCarry, step);
       }
+    }
+    // Only after we moved the player (never touches someone in the Undercroft).
+    const tr = G.terrain;
+    if (tr && bestGap < 0.6) {
+      const gy = tr.heightAt(m.pos.x, m.pos.z);
+      if (m.pos.y < gy) m.pos.y = gy + 0.05;
     }
   }
 }
