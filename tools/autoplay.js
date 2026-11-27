@@ -14,6 +14,7 @@ A.iv=setInterval(function(){A.tick++;var I=G.input,p=G.motor.pos;
  if(tr!==A.last){A.stall=0;A.last=tr;A.log.push('['+Math.round(G.time.real)+'s L'+G.rpg.level+'] '+tr.slice(0,110))}
  if(G.rpg.hp<G.rpg.maxHp*0.5)G.rpg.heal(9999);
  I.virtualPress('interact',false);
+ var xb=document.querySelector('[data-act="close"]');if(xb){xb.click();return}
  if(G.dialog&&G.dialog.isOpen){I.virtualMove(0,0);I.virtualPress('attack',false);var cs=document.querySelectorAll('.choice');if(cs.length>1){var seen=A.seen||(A.seen={});var pick=null;for(var i=0;i<cs.length;i++){var k=cs[i].textContent;if(!/Farewell|Goodbye|Leave|Not now|Later/i.test(k)&&!seen[k]){pick=cs[i];break}}if(!pick)pick=cs[cs.length-1];if(A.tick%3===0){seen[pick.textContent]=1;pick.click()}}else key('Space');return}
  var k=null,kq=false;G.quests.getTracker().forEach(function(t){(t.objectives||[]).forEach(function(o){if(/kite/.test(o.text)&&!o.done)kq=true})});
  if(kq)G.actors.list.forEach(function(a){if(a.name==='Paper Kite'&&a.targetable)k=a});
