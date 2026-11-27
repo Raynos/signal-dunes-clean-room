@@ -40,7 +40,6 @@ const _mv = { x: 0, y: 0, z: 0 };
 const _moved = { x: 0, y: 0, z: 0 };
 const _vPre = new THREE.Vector3();
 const _tmp = new THREE.Vector3();
-const _up = new THREE.Vector3(0, 1, 0);
 
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const turnToward = (a: number, b: number, maxStep: number) => {
@@ -1157,7 +1156,8 @@ export class PlayerMotor implements PlayerMotorApi {
     this.ccGrounded = false;
     this.collCount = 0;
     this.collBestNy = -1;
-    this.lastSafe.set(x, y, z);
+    // A deliberate teleport is a fine fallback spot, unless it is itself out of the world.
+    if (y > this.tuning.killY + 10) this.lastSafe.set(x, y, z);
     this.jumpBuf = this.dashBuf = 0;
     this.lungeDur = this.lungeT = 0;
     this.launched = this.microPending = false;
