@@ -3,19 +3,26 @@
 // It fights hostiles within 34 m, advances dialogue (new choices first, then farewell), taps prompts, fires the whip
 // at grapple candidates, whip-climbs stage to stage on 'Climb' steps, walks to a waypoint within 45 m and calls
 // G.cheat.toObjective() for anything farther.
-// It cannot do practice targets, slides or rides.
+// It shoots the paper kites with the bow (posts it hits like any hostile). It cannot do slides or rides.
 (()=>{var A=window.__auto={log:[],last:'',idle:0,tick:0,tp:0};if(window.__start)G.cheat.jump(window.__start);
 function key(c){dispatchEvent(new KeyboardEvent('keydown',{code:c}))}
 function near(){var p=G.motor.pos,b=null,bd=1e9;G.actors.list.forEach(function(a){if(a.faction==='hostile'&&!a.dead&&a.hp>0&&a.targetable!==false&&Math.abs(a.pos.y-p.y)<6){var d=Math.hypot(a.pos.x-p.x,a.pos.z-p.z);if(d<bd){bd=d;b=a}}});return bd<34?b:null}
 A.iv=setInterval(function(){A.tick++;var I=G.input,p=G.motor.pos;
- var tr=G.quests.getTracker().map(function(t){return t.title+':'+(t.lines||t.objectives||[]).map(function(o){return o.text||o}).join('/')}).join(' ; ');
+ var tr=G.quests.getTracker().map(function(t){return t.title+':'+(t.lines||t.objectives||[]).map(function(o){return (o.text||o)+(o.need>1?' '+o.have+'/'+o.need:'')}).join('/')}).join(' ; ');
  if(tr!==A.last){A.last=tr;A.log.push('['+Math.round(G.time.real)+'s L'+G.rpg.level+'] '+tr.slice(0,110))}
  if(G.rpg.hp<G.rpg.maxHp*0.5)G.rpg.heal(9999);
  I.virtualPress('interact',false);
  if(G.dialog&&G.dialog.isOpen){I.virtualMove(0,0);I.virtualPress('attack',false);var cs=document.querySelectorAll('.choice');if(cs.length>1){var seen=A.seen||(A.seen={});var pick=null;for(var i=0;i<cs.length;i++){var k=cs[i].textContent;if(!/Farewell|Goodbye|Leave|Not now|Later/i.test(k)&&!seen[k]){pick=cs[i];seen[k]=1;break}}if(!pick)pick=cs[cs.length-1];if(A.tick%3===0)pick.click()}else key('Space');return}
+ var k=null,kq=false;G.quests.getTracker().forEach(function(t){(t.objectives||[]).forEach(function(o){if(/kite/.test(o.text)&&!o.done)kq=true})});
+ if(kq)G.actors.list.forEach(function(a){if(a.name==='Paper Kite'&&a.targetable)k=a});
+ if(k){A.idle=0;var kx=k.pos.x-p.x,kz=k.pos.z-p.z,kd=Math.hypot(kx,kz);G.cam.yaw=Math.atan2(-kx,-kz);
+  if(kd>24){I.virtualMove(0,1);return}
+  I.virtualMove(0,0);if(G.combat.stance!=='ranged')G.combat.setStance('ranged');
+  G.cam.pitch=Math.atan2(k.pos.y+0.45-(p.y+1.6),kd);A.kt=(A.kt||0)+1;I.virtualPress('attack',A.kt%12<9);return}
+ if(A.kt){A.kt=0;G.combat.setStance('melee');G.cam.snap(G.cam.yaw,0.3)}
  var t=near();
  if(t){A.idle=0;var dx=t.pos.x-p.x,dz=t.pos.z-p.z,d=Math.hypot(dx,dz);G.cam.yaw=Math.atan2(-dx,-dz);
-  if(d>2.0+(t.radius||0.5)){I.virtualMove(0,1);I.virtualPress('attack',false)}else{I.virtualMove(0,0);I.virtualPress('attack',A.tick%3!==0)}return}
+  if(d>2.0+(t.radius||0.5)){I.virtualMove(0,1);I.virtualPress('attack',false);if((A.fs=(A.fs||0)+1)>80){A.fs=0;A.tp++;G.cheat.toObjective()}}else{A.fs=0;I.virtualMove(0,0);I.virtualPress('attack',A.tick%3!==0)}return}
  I.virtualMove(0,0);I.virtualPress('attack',false);
  var n=G.interact.nearest&&(typeof G.interact.nearest==='function'?G.interact.nearest():G.interact.nearest);
  A.idle++;I.virtualPress('alt',false);
