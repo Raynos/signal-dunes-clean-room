@@ -60,7 +60,8 @@ export const PLAYER_MOTOR_TUNING = {
   dodgeEndSpeed: 3.5,
   /** Ease-out exponent of the roll speed curve. */
   dodgeEase: 1.6,
-  iframeStart: 0.04,
+  /** From the first frame: on a touch screen the press is already late. */
+  iframeStart: 0,
   iframeEnd: 0.3,
   dodgeCooldown: 0.28,
   dodgeTurnRate: 30,

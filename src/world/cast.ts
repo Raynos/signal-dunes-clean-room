@@ -109,7 +109,7 @@ export const ELITES: EliteDef[] = [
     blurb: 'A golem grown around a whole lightning strike.' },
   { id: 'deadeye_vane', name: 'Deadeye Vane', title: 'the Rim-Watcher', base: 'marksman', level: 12, x: 214, z: 60,
     blurb: 'Has never missed twice.' },
-  { id: 'captain_rusk', name: 'Captain Rusk', title: 'Lance of the Hollow Banner', base: 'rider', level: 12, x: 190, z: -2,
+  { id: 'captain_rusk', name: 'Captain Rusk', title: 'Lance of the Hollow Banner', base: 'rider', level: 10, x: 190, z: -2,
     blurb: 'Holds the Red Gate and the key to the Pulpit.', hp: 0.55 },
   { id: 'heartstone', name: 'Heartstone', title: 'First of the Fallen', base: 'torspawn', level: 14, x: 62, z: -148,
     blurb: 'It stands in the ring of Listeners, listening too.' },

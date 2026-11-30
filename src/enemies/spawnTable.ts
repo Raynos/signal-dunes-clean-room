@@ -120,12 +120,13 @@ export const SPAWN_POINTS: SpawnPointDef[] = [
 
   // --- Redwall (L10-13) ----------------------------------------------------------------------
   P('rai_rw_1', 'raider', 3, 140, -14, 7, 10, 11),
-  P('mk_rw_1', 'marksman', 1, 167, -23, 3, 11, 11),
-  // (one sentry, not a pack: Captain Rusk and his two at the gate are the fight here)
-  P('rai_narrows', 'raider', 1, 176, 4, 4, 11, 12),
+  P('mk_rw_1', 'marksman', 1, 167, -23, 3, 10, 10),
+  // (one sentry, not a pack: Captain Rusk at the gate is the fight here, and the story reaches him
+  //  at level 8-9, so what stands within earshot of the gate is the low end of Redwall)
+  P('rai_narrows', 'raider', 1, 176, 4, 4, 10, 10),
   P('mk_narrows', 'marksman', 1, 170, 80, 3, 12, 12),
   P('rdr_rw_2', 'rider', 2, 232, 4, 6, 12, 13),
-  P('rai_pool', 'raider', 3, 217, -25, 6, 12, 13),
+  P('rai_pool', 'raider', 2, 220, -30, 6, 11, 12),
   P('mk_rw_3', 'marksman', 1, 176, -98, 3, 12, 13, true),
   P('rai_rw_4', 'raider', 2, 118, -86, 6, 11, 12),
   P('rdr_rw_3', 'rider', 1, 112, -18, 4, 10, 11),

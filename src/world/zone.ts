@@ -69,7 +69,10 @@ export const ROADS: RoadDef[] = [
   { id: 'south', name: 'The Salt Road', pts: [[0, 250], [4, 222], [14, 190], [22, 150], [12, 108], [2, 72], [-4, 50]] },
   { id: 'north', name: 'The Pilgrim Road', pts: [[0, -250], [-10, -215], [-28, -165], [-30, -115], [-18, -62], [-10, -22]] },
   { id: 'west', name: 'The Bone Road', pts: [[-250, 0], [-212, 6], [-165, 22], [-118, 20], [-74, 10], [-46, 12]] },
-  { id: 'east', name: 'The Red Road', pts: [[250, 0], [222, -3], [190, -2], [150, 6], [104, 16], [62, 14], [30, 16]] },
+  // West of the Red Gate the road takes the canyon between the Pulpit and the Narrows mesa. (It used
+  // to run straight on to [150, 6], which is under the Narrows mesa's north face: the paving walked
+  // into a cliff and anyone following it from Farseer stopped dead at x = 142.)
+  { id: 'east', name: 'The Red Road', pts: [[250, 0], [222, -3], [190, -2], [176, -4], [162, -10], [144, -10], [126, 3], [104, 16], [62, 14], [30, 16]] },
 ];
 export const ROAD_HALF_WIDTH = 3.2;
 
