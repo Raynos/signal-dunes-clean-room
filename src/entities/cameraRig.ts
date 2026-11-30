@@ -14,9 +14,9 @@ export const CAM_TUNING = {
   fovPortrait: 76,
   fovLandscape: 52,
   /** How far below screen centre the hero sits, as a fraction of the half-height. */
-  framePortrait: 0.34,
+  framePortrait: 0.27,
   frameLandscape: 0.16,
-  shoulderPortrait: 0.18,
+  shoulderPortrait: 0.44,
   shoulderLandscape: 0.55,
   pivotHeight: 1.42,
   pitchMin: -1.15,
