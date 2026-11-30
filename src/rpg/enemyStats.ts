@@ -178,9 +178,10 @@ export function enemyStats(id: string, level?: number, rank?: Rank): EnemyStats 
 export const CANTOR = {
   id: BOSSES.cantor.id,
   level: BOSSES.cantor.level,
-  /** hp = power(12) * 190: ~155 s for an L13 player with L12 gear at ~45% uptime, about five
-   *  minutes for someone who came down the story at L12 with a level-10 blade. */
-  hpUnits: 190,
+  /** hp = power(12) * 135: ~110 s for an L13 player with L12 gear at ~45% uptime, about four
+   *  minutes for someone who came down the story at L10 with a level-10 blade. Played without
+   *  cheat heals (tools/fightplay.js + survive.js) 190 and 160 could not be done on one waterskin. */
+  hpUnits: 135,
   defence: 0.15,
   poise: 6,
   /** Phase starts at this hp fraction. */
@@ -191,7 +192,7 @@ export const CANTOR = {
   ],
   /** Attack damage in trashHit(level) units (2.0 = a third of the player's bar). */
   attacks: {
-    baton_sweep: 1.4, quad_slash: 0.9, hymn_ring: 1.6, choir_beam: 0.5 /* per tick, 0.25 s ticks */, crescendo: 2.6,
+    baton_sweep: 1.4, quad_slash: 0.75, hymn_ring: 1.5, choir_beam: 0.4 /* per tick, 0.25 s ticks */, crescendo: 2.6,
   } as Record<string, number>,
   /** While singing in phase 3 its chest opens: weak point. */
   weakMult: 2.0,

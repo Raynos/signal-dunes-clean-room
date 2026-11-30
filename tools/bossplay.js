@@ -3,6 +3,7 @@
 // not the footwork, is what it measures); it heals itself below 35% and counts those in __boss.heals.
 // Inject after G.cheat.jump('legs'):  BP="$(grep -v '^//' tools/bossplay.js)"; ./shot.sh - "$BP" 55 ...
 // Read window.__boss.log for phase and core-break times.
+// Inject tools/survive.js first to play it without cheat heals (see __sv.stats for sips and deaths).
 (()=>{var B=window.__boss={ray:{origin:{x:0,y:0,z:0},dir:{x:0,y:0,z:0}},log:[],n:0,heals:0,t0:0,ph:0,rng:0,mel:0,done:null,broken:[]};
 var u=G.uzur,I=G.input;
 G.events.on('combat:hit',function(e){if(e.target&&/Core/.test(e.target.name||'')){if(e.kind==='melee'||e.kind==='whip')B.mel+=e.amount;else B.rng+=e.amount}});
@@ -11,7 +12,12 @@ B.iv=setInterval(function(){B.n++;var p=G.motor.pos;
  if(u.state!=='fight'&&u.state!=='heart'){I.virtualPress('attack',false);I.virtualPress('alt',false);I.virtualMove(0,0);if(B.t0&&!B.done&&(u.state==='collapse'||u.state==='dead')){B.done=Math.round(G.time.real-B.t0)+'s';B.log.push(B.done+' '+u.state)}return}
  if(!B.t0){B.t0=G.time.real}
  if(u.phase!==B.ph){B.ph=u.phase;B.log.push(Math.round(G.time.real-B.t0)+'s phase '+u.phase+' L'+G.rpg.level)}
- if(G.rpg.hp<G.rpg.maxHp*0.35){G.rpg.heal(9999);B.heals++}
+ if(!window.__sv&&G.rpg.hp<G.rpg.maxHp*0.35){G.rpg.heal(9999);B.heals++}
+ // with tools/survive.js injected first it plays to live: dodges, drinks, and cuts down the Torspawn that reach it
+ if(window.__sv&&u.phase<3){if(window.__sv.tick()){B.nav=Math.min(B.nav||0,10);return}
+  var ad=null,adD=7.5;G.actors.list.forEach(function(a){if(a.faction!=='hostile'||a.dead||a.hp<=0||a.targetable===false||/Core|Uzur/.test(a.name||''))return;var d=Math.hypot(a.pos.x-p.x,a.pos.z-p.z);if(d<adD&&Math.abs(a.pos.y-p.y)<5){adD=d;ad=a}});
+  if(ad){B.nav=Math.min(B.nav||0,10);if(G.combat.stance!=='melee')G.combat.setStance('melee');G.cam.yaw=Math.atan2(-(ad.pos.x-p.x),-(ad.pos.z-p.z));G.cam.pitch=-0.1;
+   if(adD>2.1+(ad.radius||0.6)){I.virtualMove(0,1);I.virtualPress('attack',false)}else{I.virtualMove(0,0);I.virtualPress('attack',B.n%3!==0)}return}}
  if(u.phase>=3){ // climb and drive the heart
   I.virtualPress('attack',false);if(G.combat.stance==='ranged')G.combat.setStance('melee');
   var cr=u.crown,reach=u.crownReachable(),dcx=cr.x-p.x,dcz=cr.z-p.z,dc=Math.hypot(dcx,dcz);
@@ -38,7 +44,11 @@ B.iv=setInterval(function(){B.n++;var p=G.motor.pos;
  if(melee){B.nav=0;if(G.combat.stance!=='melee')G.combat.setStance('melee');G.cam.yaw=Math.atan2(-bx,-bz);I.virtualMove(0,0);I.virtualPress('attack',B.n%3!==0);return}
  // a player runs round it until the core shows: stand in for the run (navigation is not what is measured)
  B.nav=(B.nav||0)+1;
- if(B.nav>60||(B.nav>20&&d2>60)||(B.nav>25&&!B.see)){B.nav=0;B.see=false;var best2=null;
+ if(window.__sv&&B.see&&B.n%10===0){var ey=p.y+1.6,vx=ctr.x-p.x,vy=ctr.y-ey,vz=ctr.z-p.z,vl=Math.hypot(vx,vy,vz);
+  B.ray.origin.x=p.x;B.ray.origin.y=ey;B.ray.origin.z=p.z;B.ray.dir.x=vx/vl;B.ray.dir.y=vy/vl;B.ray.dir.z=vz/vl;
+  var vh=G.physics.castRay(B.ray,vl,true,undefined,undefined,undefined,undefined,function(col){return u.plateOf.has(col.handle)});
+  B.blind=(vh&&vl-vh.timeOfImpact>=1.5)?(B.blind||0)+1:0;if(B.blind>=3){B.see=false;B.blind=0;B.nav=26}}
+ if((!window.__sv&&B.nav>60)||(B.nav>20&&d2>60)||(B.nav>25&&!B.see)){B.nav=0;B.see=false;var best2=null;
   for(var k2=0;k2<16&&!best2;k2++){var a2=k2/16*Math.PI*2+B.n,ox2=ctr.x+Math.cos(a2)*36,oz2=ctr.z+Math.sin(a2)*36;
    if(Math.abs(ox2)>240||Math.abs(oz2)>240)continue;var oy2=G.terrain.heightAt(ox2,oz2)+1.6;
    var ddx=ctr.x-ox2,ddy=ctr.y-oy2,ddz=ctr.z-oz2,ll=Math.hypot(ddx,ddy,ddz);

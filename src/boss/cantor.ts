@@ -57,7 +57,7 @@ interface CantorAttack {
 /** The Cantor's attack table (seconds, metres). Read by the HUD/tests as data. */
 export const CANTOR_ATTACKS: Record<AtkId, CantorAttack> = {
   baton_sweep: { id: 'baton_sweep', windup: 0.85, active: 0.22, recover: 0.95, minWindup: 0.7, units: CANTOR.attacks.baton_sweep, kind: 'blunt', minPhase: 1, near: 0, far: 6, weight: 3, cooldown: 3, windupAction: 'windup', action: 'attack' },
-  quad_slash: { id: 'quad_slash', windup: 0.65, active: 1.45, recover: 1.2, minWindup: 0.6, units: CANTOR.attacks.quad_slash, kind: 'slash', minPhase: 1, near: 0, far: 5, weight: 2.5, cooldown: 5, windupAction: 'windup', action: 'attack2' },
+  quad_slash: { id: 'quad_slash', windup: 0.8, active: 1.45, recover: 1.2, minWindup: 0.72, units: CANTOR.attacks.quad_slash, kind: 'slash', minPhase: 1, near: 0, far: 5, weight: 2.5, cooldown: 5, windupAction: 'windup', action: 'attack2' },
   hymn_ring: { id: 'hymn_ring', windup: 1.0, active: 0.3, recover: 1.0, minWindup: 0.8, units: CANTOR.attacks.hymn_ring, kind: 'shock', minPhase: 1, near: 0, far: 30, weight: 1.6, cooldown: 7, windupAction: 'cast', action: 'slam' },
   tempo_step: { id: 'tempo_step', windup: 0.75, active: 0.32, recover: 0.8, minWindup: 0.65, units: 1.0, kind: 'pierce', minPhase: 1, near: 7, far: 16, weight: 2.2, cooldown: 4, windupAction: 'windup', action: 'charge' },
   choir_beam: { id: 'choir_beam', windup: 1.05, active: 1.8, recover: 1.2, minWindup: 0.9, units: CANTOR.attacks.choir_beam, kind: 'shock', minPhase: 2, near: 4, far: 30, weight: 2, cooldown: 9, windupAction: 'aim', action: 'cast' },
@@ -89,7 +89,7 @@ export const CANTOR_TUNING = {
   hymnRingR: 22,
   hymnRingSpeed: 12,
   crescendoR: 9,
-  metronomeEvery: 6.5,
+  metronomeEvery: 8,
   metronomeRingR: 18,
   awakenTime: 2.8,
 };
@@ -125,6 +125,7 @@ export class Cantor extends Actor {
 
   private atk: CantorAttack | null = null;
   private atkPh: 0 | 1 | 2 | 3 = 0;
+  private teleDone = true;
   private atkT = 0;
   private atkYaw = 0;
   private atkStep = 0;
@@ -207,13 +208,14 @@ export class Cantor extends Actor {
     void a;
   }
 
-  /** Back to the start (player died or left): full hp, dormant, adds cleared. */
+  /** Back to dormant (player died or left), adds cleared. The movement already reached is kept:
+   *  it wakes at the health that movement began at, so a death costs a movement, not the fight. */
   reset(): void {
     if (this.state === 'dead') return;
     this.state = 'dormant';
     this.stateT = 0;
+    this.hp = Math.round(this.maxHp * (CANTOR.phases[Math.max(0, this.phase - 1)]?.at ?? 1));
     this.phase = 0;
-    this.hp = this.maxHp;
     this.atk = null;
     this.atkPh = 0;
     this.open = false;
@@ -362,18 +364,27 @@ export class Cantor extends Actor {
     this.cool[a.id] = a.cooldown;
     this.log.attacks[a.id] = (this.log.attacks[a.id] ?? 0) + 1;
     G.events?.emit('combat:swing', { attacker: this, weapon: a.id === 'choir_beam' ? 'beam' : a.id, combo: 0, heavy: a.units >= 1.4 });
-    const w = this.windup(a);
+    // Aimed attacks turn with the player for the first part of the wind-up: their ground warning
+    // is drawn when the aim locks, so the red on the floor is where the blow lands.
+    this.teleDone = false;
+    if (a.id === 'hymn_ring' || a.id === 'crescendo') this.warn(a, this.windup(a));
+  }
+
+  /** Draw the ground warning for `a`, to land in `left` seconds. */
+  private warn(a: CantorAttack, left: number): void {
+    this.teleDone = true;
     const fx_ = -Math.sin(this.atkYaw), fz = -Math.cos(this.atkYaw);
     switch (a.id) {
-      case 'baton_sweep': telegraph('cone', this.pos.x, this.pos.z, 5.8, w, this.atkYaw, { arc: 2.1 }); break;
-      case 'quad_slash': telegraph('cone', this.pos.x, this.pos.z, 4.4, w, this.atkYaw, { arc: 1.6 }); break;
+      case 'baton_sweep': telegraph('cone', this.pos.x, this.pos.z, 5.8, left, this.atkYaw, { arc: 2.1 }); break;
+      case 'quad_slash': telegraph('cone', this.pos.x, this.pos.z, 4.4, left, this.atkYaw, { arc: 1.6 }); break;
       case 'hymn_ring':
-        telegraph('circle', this.pos.x, this.pos.z, 3, w);
-        telegraph('circle', this.pos.x, this.pos.z, CANTOR_TUNING.hymnRingR, w + 0.4);
+        telegraph('circle', this.pos.x, this.pos.z, 3, left);
+        telegraph('circle', this.pos.x, this.pos.z, CANTOR_TUNING.hymnRingR, left + 0.4);
         break;
-      case 'tempo_step': telegraph('line', this.pos.x, this.pos.z, 13, w, this.atkYaw, { w: 2.6 }); break;
-      case 'choir_beam': telegraph('line', this.pos.x + fx_ * 0.8, this.pos.z + fz * 0.8, CANTOR_TUNING.beamLength, w, this.atkYaw, { w: CANTOR_TUNING.beamWidth }); break;
-      case 'crescendo': telegraph('circle', this.pos.x, this.pos.z, CANTOR_TUNING.crescendoR, w); break;
+      case 'tempo_step': telegraph('line', this.pos.x, this.pos.z, 13, left, this.atkYaw, { w: 4.4 }); break;
+      // the beam sweeps: the warning is the whole fan it will cross, not the line it starts on
+      case 'choir_beam': telegraph('cone', this.pos.x, this.pos.z, CANTOR_TUNING.beamLength, left, this.atkYaw, { arc: CANTOR_TUNING.beamArc + 0.2 }); break;
+      case 'crescendo': telegraph('circle', this.pos.x, this.pos.z, CANTOR_TUNING.crescendoR, left); break;
     }
   }
 
@@ -386,12 +397,12 @@ export class Cantor extends Actor {
       const w = this.windup(a);
       this.act = a.windupAction;
       this.actT = clamp01(this.atkT / w);
-      // Track only during the first half of the windup, then commit.
-      if (this.atkT < w * 0.45 && a.id !== 'hymn_ring' && a.id !== 'crescendo') {
+      // Track only during the first third of the windup, then commit and show where it will land.
+      if (this.atkT < w * 0.34 && a.id !== 'hymn_ring' && a.id !== 'crescendo') {
         const want = yawTo(P.x - this.pos.x, P.z - this.pos.z);
         const da = angleDelta(this.atkYaw, want);
         this.atkYaw += clamp(da, -2.5 * dt, 2.5 * dt);
-      }
+      } else if (!this.teleDone) this.warn(a, Math.max(0.05, w - this.atkT));
       this.yaw = this.atkYaw;
       if (this.atkT >= w) {
         this.atkPh = 2;
@@ -429,7 +440,7 @@ export class Cantor extends Actor {
     if (Math.abs(P.y - this.arena.y) > 3) return false;
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z;
     const d = Math.hypot(dx, dz);
-    if (d > r + P.radius + this.radius) return false;
+    if (d > r + P.radius * 0.5) return false;
     if (d < 0.5) return true;
     return Math.abs(angleDelta(yaw, yawTo(dx, dz))) < arc * 0.5 + Math.atan2(P.radius, d);
   }
@@ -467,6 +478,7 @@ export class Cantor extends Actor {
         break;
       case 'choir_beam':
         this.beamTickT = 0;
+        telegraph('cone', this.pos.x, this.pos.z, T.beamLength, a.active, this.atkYaw, { arc: T.beamArc + 0.2 });
         break;
       default:
         break;
@@ -497,7 +509,7 @@ export class Cantor extends Actor {
         const v = 13 / a.active;
         this.pos.x += -Math.sin(this.atkYaw) * v * dt;
         this.pos.z += -Math.cos(this.atkYaw) * v * dt;
-        if (!this.atkHit && Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < this.radius + P.radius + 0.9 && Math.abs(P.y - this.arena.y) < 3) {
+        if (!this.atkHit && Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < this.radius + P.radius + 0.55 && Math.abs(P.y - this.arena.y) < 3) {
           this.atkHit = true;
           this.strike(a.units, a.kind, 8, 1.0);
         }
@@ -548,7 +560,7 @@ export class Cantor extends Actor {
     telegraph('circle', p.x, p.z, 2.2, 1.2);
     this.hazards.add({
       shape: 'ring', x: p.x, z: p.z, floorY: this.arena.y, r: T.metronomeRingR, r0: 1.2, w: 0.6,
-      delay: 1.2, life: T.metronomeRingR / 10, src: this, dmg: this.dmg(0.8), kind: 'shock',
+      delay: 1.2, life: T.metronomeRingR / 10, src: this, dmg: this.dmg(0.6), kind: 'shock',
       knockback: 3, stagger: 0.3, fxKind: 'shock', jumpable: true,
     });
   }
