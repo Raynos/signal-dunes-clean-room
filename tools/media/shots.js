@@ -36,6 +36,32 @@ const MS = {
    * [kind, ahead, side, opts] in the hero's frame. The game's camera behind,
    * turned by o.turn.
    */
+  /** on Patience, the hero's camel, at (x, z) facing yaw (the 0.5 s hop runs on the frame clock) */
+  async camel(M, A, x, z, yaw, o = {}) {
+    A.clear(); A.g.cheat.mounts();
+    A.place(x, z, yaw);
+    const C = A.g.camels, c = C.owned;
+    c.placeAt(x + Math.cos(yaw) * 1.6, z - Math.sin(yaw) * 1.6, yaw);
+    await M.frames(2);
+    C.startMount(c);
+    await M.secs(o.secs ?? 1.2);
+    A.hideClutter();
+    return c;
+  },
+  /** hooked onto the great Singer and riding it: called to (x, z) on open erg sand, the hook thrown each 15 frames until it catches */
+  async singer(M, A, x, z, o = {}) {
+    A.clear(); A.g.cheat.mounts(); A.god(true);
+    const S = A.g.singer; S.rideable = true;
+    A.place(x, z, o.yaw ?? 0);
+    S.callTo(x, z);
+    let r = '';
+    for (let i = 0; i < 160 && r !== 'hooked'; i++) { await M.frames(15); r = S.tryHook(A.g.motor.pos); }
+    for (let i = 0; i < 60 && S.mode !== 'riding'; i++) await M.frames(15);
+    if (S.mode !== 'riding') M.note('the Singer was not ridden: ' + S.mode);
+    await M.secs(o.secs ?? 1.5);
+    A.hideClutter();
+    return S;
+  },
   async fight(M, A, x, z, tx, tz, foes = [], o = {}) {
     A.clear(); A.god(true);
     const yaw = A.face(x, z, tx, tz), fx0 = -Math.sin(yaw), fz0 = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
@@ -172,4 +198,57 @@ const MEDIA_SHOTS = [
   GF('dry-sister', 'The Dry Sister', { story: 'main_03_first_voice' }, async (M, A) => { await MS.lens(M, A, [-72, 3, 50], [-84, 2, 62], { fov: 55 }); }, ["The Dry Sister: a stone well and four palms in a hollow between the dunes, long palm shadows on the rippled sand.", "A lens on the rim of the hollow (-72, 50), the Great Erg; mood golden.", "A hidden oasis off the road (POI dry_sister in src/world/zone.ts)."]),
   GF('the-hull', 'The Hull', { story: 'main_04_bones' }, async (M, A) => { await MS.lens(M, A, [-34, 4, -94], [-52, 3, -112], { fov: 55 }); }, ["The Hull: great ribs shored into a shelter with a hide awning, a blue tent and a camel saddle under them, the Marrow Spire and a butte behind.", "A lens north-east of the Hull (-34, -94), the Wormgrave; mood golden.", "'A ribcage shored up into a shelter' (src/world/dressing/setpieces.ts; POI the_hull in src/world/zone.ts)."]),
   GF('undercroft-hall', 'The Hall of Wardens', { story: 'main_08_undercroft:hall' }, async (M, A) => { await MS.lens(M, A, [50, -35, 104], [76, -36, 120], { abs: true, fov: 60, hero: [64, 112], y: -37.9 }); }, ["The Hall of Wardens: a brick hall under the dunes, two glowing glass pillars, braziers and the hero small in a pool of light.", "A lens in the Hall of Wardens (50, -35, 104), the Undercroft; main quest The Undercroft, step Hall of Wardens.", "The dungeon's first room (src/dungeon/layout.ts; src/render/dungeonVisual.ts)."]),
+  // ================================================================ the HUD
+  H('exploring', 'Exploring: the base HUD', PLD, { story: 'main_04_bones' }, async (M, A) => { await MS.vista(M, A, -168, 134, -110, 190, { pitch: -0.12, zoom: 1.2 }); }, ["The base HUD on the Razor's crest: level badge, health and energy bars, waterskin drops and coin top left, the tracked quest under them, menu buttons and the minimap with the area name top right, a waymarker with its distance, and the thumb controls. Touch layouts carry a stick and thumb buttons; desktop moves everything to a hotbar with key labels and a log on the left.", "The Razor (-168, 134), the Great Erg; main quest What the Bones Know.", "One HUD for touch and desktop, laid out per device and window (src/ui/hud.ts; layouts in src/ui/index.ts)."]),
+  H('in-town', 'In Lastwater', PLD, { story: 'main_04_bones' }, async (M, A) => { await MS.vista(M, A, 16, 12, -6, 14, { pitch: -0.1 }); }, ["The HUD in Lastwater's plaza under the shade sails: the minimap shows the town ring and the NPC markers, the tracker the current step.", "Lastwater plaza (16, 12); main quest What the Bones Know.", "In town the minimap fills with the people you can talk to (src/ui/hud.ts, the minimap)."]),
+  H('in-the-undercroft', 'In the Undercroft', PLD, { story: 'main_08_undercroft:hall' }, async (M, A) => { await MS.vista(M, A, 64, 104, 64, 120, { pitch: -0.05, y: -37.9 }); }, ["The HUD in the dark of the Undercroft: the area reads 'The Undercroft', the tracker 'Defeat the Vault Wardens 0/3', and the hero stands in a shaft of light from the ceiling.", "The Hall of Wardens (64, -38, 104); main quest The Undercroft, step Hall of Wardens.", "The dungeon keeps the same HUD; the minimap switches to the dungeon's own plan (src/ui/hud.ts; src/dungeon/layout.ts)."]),
+  H('sandstorm', 'In a sandstorm', PLD, { story: 'main_04_bones', weather: 'storm' }, async (M, A) => { await MS.vista(M, A, 16, 12, -6, 14, { pitch: -0.1 }); }, ["The HUD in a sandstorm: the plaza browned out by blowing sand, the HUD unchanged on top.", "Lastwater plaza (16, 12), weather storm.", "The HUD stays readable in the zone's weather (MOODS.storm in src/render/atmosphere.ts)."]),
+  H('target-frame', 'Fighting: the target frame', PLD, { story: 'main_04_bones' }, async (M, A) => {
+    const [e] = await MS.fight(M, A, 60, 150, 60, 140, [['jackal', 5, 0.5, { level: 5 }]], { turn: 0.3 });
+    A.g.cam.lockTarget?.(e); await A.tap('lock', M); await M.secs(0.8); A.hideClutter();
+  }, ["Fighting: a Dust Jackal locked on, its name and level in the target frame at the top and a small bar over its head, the lock reticle on it, the red edge of a hit on the hero.", "Open sand (60, 150) east of Lastwater, a jackal spawned in front of the hero.", "Lock-on names the target and gives it a big bar (the target frame in src/ui/hud.ts; lock in src/combat/combat.ts)."]),
+  H('elite-target', 'A named elite', ['p'], { story: 'main_04_bones' }, async (M, A) => {
+    const [e] = await MS.fight(M, A, 60, 150, 60, 140, [['old_clatter', 7, 0]], { turn: 0.25, zoom: 1.3 });
+    await A.tap('lock', M); await M.secs(1); A.hideClutter();
+  }, ["A named elite: Old Clatter, the skitterer the size of a cart, his name and 'Elite' over his bar at the top, a -59 damage number popping.", "Open sand (60, 150), Old Clatter spawned there for the shot (his lair is in the Erg at -222, 128).", "Elites get a title line in the target frame (ELITES in src/world/cast.ts; src/ui/hud.ts)."]),
+  H('boss-bar', 'A boss fight: the boss bar', PLD, { story: 'main_08_undercroft:heart' }, async (M, A) => { A.god(true); await MS.vista(M, A, 66, 156, 66, 172, { pitch: 0.05, y: -85.9 }); }, ["The boss bar: 'The Cantor, Keeper of the Fifth Voice' across the top with its phase ticks and 'Phase I', the Cantor waiting in a shaft of light in his chamber.", "The Cantor's Chamber (66, -86, 172), the Undercroft; main quest The Undercroft, step 'Take the Signal Heart'.", "A boss takes the top of the screen (the boss bar in src/ui/hud.ts; src/boss/cantor.ts)."]),
+  H('talking', 'Talking to Rahe', PLD, { story: 'main_02_lastwater' }, async (M, A) => {
+    await MS.vista(M, A, -6, 9, -4, 4, { pitch: -0.1 }); A.g.npcs.talk('rahe'); await M.secs(2.5);
+  }, ["Talking to Tamsin Rahe: the camera turns over the hero's shoulder to her, her name and title 'Warden of Lastwater' in a tag, her line in a panel at the bottom with 'Tap to continue'.", "Lastwater plaza (-4, 4); main quest Lastwater.", "Dialogue takes the lower third so the speaker stays in view (src/quests/dialogue.ts; the dialog panel in src/ui/screens.ts; the turn in src/game.ts)."]),
+  H('prompt', 'An interaction prompt', ['p'], { story: 'main_04_bones' }, async (M, A) => { await MS.vista(M, A, 2, 14.3, 2, 12, { pitch: -0.15 }); await M.secs(0.8); }, ["An interaction prompt: 'Read the bounty board' as a button beside the hero at the board, its name tag 'Bounty Board, Lastwater' over it.", "Lastwater's bounty board (2, 12).", "Anything usable shows one prompt button near the thumb (the prompt in src/ui/hud.ts; src/worldlogic/interact.ts)."]),
+  H('pack', 'The pack and the hero', PLD, { story: 'main_06_third_voice' }, async (M, A) => { await MS.vista(M, A, 16, 12, -6, 14); A.openPanel('inventory'); await M.secs(0.6); }, ["The pack: equipped blade, whip, ranged, garb and charm slots at the top, the bag grid below with stack counts, the coin total in the header, and tabs for Pack, Journal, Map and Settings.", "Opened from the pack button; main quest The Third Voice.", "Five equip slots and one bag (EQUIP_SLOTS in src/rpg/items.ts; the pack in src/ui/screens.ts)."]),
+  H('journal', 'The quest journal', PLD, { story: 'main_06_third_voice' }, async (M, A) => { await MS.vista(M, A, 16, 12, -6, 14); A.openPanel('quests'); await M.secs(0.6); }, ["The journal: the active chapter (The Third Voice, tracked) and the finished ones ticked off with their level and biome, the chapter's story text and current step, 'Stop tracking', and the discoveries counters.", "Opened from the journal button; main quest The Third Voice.", "The main quest is ten chapters; the journal is where you read them (src/quests/content/mainQuest.ts; src/ui/screens.ts)."]),
+  H('map', 'The map', PLD, { story: 'main_06_third_voice' }, async (M, A) => { await MS.vista(M, A, 16, 12, -6, 14); A.openPanel('map'); await M.secs(0.6); }, ["The chart: the parchment map of the zone with Lastwater in the middle, the roads, the gates, the Sleeper's marker, the quest marker in the Glass Flats, the unexplored parts fogged, a legend and zoom buttons.", "Opened from the map button; main quest The Third Voice.", "The map is drawn from the zone data and revealed as you walk (src/ui/zoneMap.ts; fog in src/worldlogic/discovery.ts)."]),
+  H('settings', 'Settings', PLD, { story: 'main_04_bones' }, async (M, A) => { await MS.vista(M, A, 16, 12, -6, 14); A.openPanel('settings'); await M.secs(0.6); }, ["Settings: look sensitivity, invert vertical look, left-handed controls and gyro aiming; quality Low to Ultra; master, music and effects volume.", "Opened from the menu.", "Few, plain settings, with the touch options a phone player needs (src/ui/screens.ts)."]),
+  H('pause', 'The pause menu', PLD, { story: 'main_04_bones' }, async (M, A) => { await MS.vista(M, A, 16, 12, -6, 14); A.openPanel('pause'); await M.secs(0.6); }, ["The pause menu over the dimmed game: where you are and when it last saved ('Lastwater, Level 3, saved just now'), and Resume, Pack, Journal, Chart, Settings and Title.", "Opened from the menu button; the game is paused behind it.", "The game saves itself; the pause card says so (src/ui/screens.ts; src/rpg/save.ts)."]),
+  H('shop', "A shop: Brask's Arms & Edge", PLD, { story: 'main_04_bones' }, async (M, A) => {
+    await MS.vista(M, A, 9, 25, 8, 22); A.g.rpg.addGold(900); await M.frames(2); A.openPanel('shop', 'brask'); await M.secs(0.6);
+  }, ["Brask's shop, Arms & Edge: his greeting, weapons and garb with prices, and the Caravan Sabre's card with its damage, compared with the equipped scimitar, and a Buy button; tabs for Buy, Sell and Buy back.", "Brask's forge (8, 22), Lastwater.", "Weapons are bought, sold and bought back at the four Lastwater shops (SHOPS in src/rpg/shops.ts)."]),
+  H('bounty-board', 'The bounty board', PLD, { story: 'main_06_third_voice' }, async (M, A) => { await MS.vista(M, A, 2, 15, 2, 12); A.openPanel('bounties'); await M.secs(0.6); }, ["The bounty board: pinned notices ('Sand in the Stores', 'Clear Skies') and wanted posters ('Wanted: Old Clatter') with their level, coin and XP rewards and a Take the notice button.", "Lastwater's bounty board (2, 12); main quest The Third Voice.", "Bounties are repeatable hunts and the way to the elites (src/quests/bounties.ts; src/quests/content/bounties.ts)."]),
+  H('death', 'The death screen', PLD, { story: 'main_04_bones' }, async (M, A) => {
+    await MS.vista(M, A, 16, 12, -6, 14); A.god(false); A.g.rpg.damage(1e6); await M.secs(2.5);
+  }, ["The death screen: 'The Sand Takes You' over the dimmed game, 'The dunes keep what they take. They did not keep you.' and a Rise at the last camp button.", "Lastwater plaza, the hero killed by script.", "Death costs little: you get up at the last camp (the death panel in src/ui/screens.ts)."]),
+  H('title-card', 'The title card', PLD, { story: null, titleCard: true }, async (M, A) => { await M.secs(3); }, ["The title card: 'The Long Signal', 'Signal Dunes', 'Something under the sand is singing.', New game and Settings over the Broken Caravan at dawn, 'A desert, a whip, a very large secret' at the foot.", "The game's first screen, before a save exists.", "The pitch in one line, then straight into the game (the title panel in src/ui/screens.ts)."]),
+  H('level-up', 'Level up', ['p', 'l'], { story: 'main_04_bones', keep: true }, async (M, A) => {
+    await MS.vista(M, A, -168, 134, -110, 190, { pitch: -0.12, zoom: 1.2 }); A.g.cheat.level(A.g.rpg.level + 1); await M.secs(1.2);
+  }, ["Level up: the 'Level 4' banner with 'The desert makes room for you' across the middle of the screen, the level badge already reading 4.", "The Razor (-168, 134).", "Levels are announced, not hidden in a menu (rpg:levelup in src/ui/hud.ts; curves in src/rpg/curves.ts)."]),
+  H('discovered', 'Discovering a place', ['p', 'l'], { story: 'main_02_lastwater', level: 4, keep: true }, async (M, A) => {
+    await MS.vista(M, A, -30, -90, -52, -112, { pitch: -0.05 }); A.g.cheat.tp(-45, -103); A.g.discovery.found.delete('the_hull'); await M.secs(1.2);
+  }, ["Discovering a place: the 'Discovered: The Hull' banner with its line 'A ship that sailed on sand', the hero under the Hull's ribs.", "The Hull (-52, -112), the Wormgrave's east edge.", "Every named place pays out once and says something about itself (Discovery.discover in src/worldlogic/discovery.ts)."]),
+  H('quest-complete', 'A chapter complete', ['p', 'l'], { story: 'main_02_lastwater:archivist', keep: true }, async (M, A) => {
+    await MS.vista(M, A, 16, 12, -6, 14); A.g.cheat.complete(); await M.secs(1.2);
+  }, ["A chapter complete: 'The Long Signal: Chapter Complete, Lastwater' banner, the reward rows (First Voice Key, Marks +60) on the left, and the tracker already on the next chapter, The First Voice.", "Lastwater plaza; the last step of main quest Lastwater completed by script.", "Each chapter ends with a banner and its rewards, then the next one starts (quest:completed in src/ui/hud.ts; src/quests/content/mainQuest.ts)."]),
+  H('low-health', 'Low health', ['p', 'd'], { story: 'main_04_bones' }, async (M, A) => {
+    await MS.fight(M, A, 60, 150, 60, 140, [['jackal', 4, 0.6, { level: 5 }], ['jackal', 5, -1.4, { level: 5 }]]);
+    A.god(false); A.g.rpg.setHp(Math.round(A.g.rpg.maxHp * 0.12)); await M.secs(0.6);
+  }, ["Low health: the bar down to 23 of 190, the screen edges washed red, two Dust Jackals closing.", "Open sand (60, 150), the hero's health set low by script.", "Danger is shown on the whole screen, not just the bar (src/ui/hud.ts)."]),
+  H('riding-a-camel', 'Riding a camel', PLD, { story: 'main_04_bones' }, async (M, A) => {
+    await MS.camel(M, A, -70, 14, A.face(-70, 14, -120, 20)); M.cam({ yaw: A.face(-70, 14, -120, 20) + 0.4, pitch: -0.1 }); await M.secs(0.8);
+  }, ["Riding Patience, the hero's camel, along the Bone Road: the hero in the saddle, the same HUD with the mount's buttons.", "The Bone Road (-70, 14) west of Lastwater.", "'Rideable camels' (ZONE-DESCRIPTION.md); the first is given by Hask (src/mounts/camels.ts)."]),
+  H('riding-the-singer', 'Riding the Singer', PLD, { story: 'main_05_undertow:ride' }, async (M, A) => { await MS.singer(M, A, -150, 60); }, ["Riding the Singer: the hero on the great worm's spined back as it ploughs through the Erg, 'Hold Jump to leap off' prompt, the tracker 'Ride the Singer to the Glass Flats 1/4'.", "The Great Erg (-150, 60); main quest Ride the Undertow, step Ride the Undertow.", "The game's big set piece: you whip-hook the thing that lives in the sand and ride it (src/mounts/singer.ts)."]),
+  H('aiming', 'Aiming a rifle in first person', PLD, { story: 'main_07_hollow_banner' }, async (M, A) => {
+    const R = A.g.rpg; R.addItem('rifle_glasseye'); R.equip('rifle_glasseye');
+    await MS.fight(M, A, 60, 150, 60, 140, [['jackal', 14, 1, { level: 5, aggro: false }]]);
+    A.g.combat.setStance('ranged'); await M.secs(1.2); A.hideClutter();
+  }, ["Aiming a rifle in first person: the Glasseye rifle up in the hero's hands, the crosshair on a Dust Jackal, the ranged buttons (fire, reload, scope) on the right.", "Open sand (60, 150); main quest The Hollow Banner.", "Ranged weapons switch to first person (setStance in src/combat/combat.ts; the viewmodel in src/render/viewmodel.ts)."]),
 ];
