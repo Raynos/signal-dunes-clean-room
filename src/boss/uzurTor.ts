@@ -378,6 +378,8 @@ export class UzurTor {
   private wantYaw = 0;
   private routeIdx = 0;
   private walkT = 0;
+  /** Seconds after the kill until the zone's packs return. */
+  private calmT = 0;
   private restT = 0;
   private addsT = 20;
   private rockT = 0;
@@ -533,6 +535,8 @@ export class UzurTor {
   wake(): void {
     if (this.state !== 'dormant') return;
     this.enterState('waking');
+    // nothing that lives here stays to watch a mesa stand up: the zone's packs clear out under the wake shot
+    G.spawner?.setSuppressed?.(true);
     this.shellT = 0;
     this.wakeCues = 0;
     const rig = G.sleeperRig;
@@ -546,6 +550,7 @@ export class UzurTor {
     if (this.state === 'waking') { this.fightQueued = true; return; }
     if (this.state === 'fight') return;
     this.enterState('fight');
+    G.spawner?.setSuppressed?.(true);
     this.fightQueued = false;
     const ph = this.cores[5].broken && this.cores[4].broken ? 3 : this.brokenLegs >= 4 ? 2 : 1;
     this.phase = 0;
@@ -579,6 +584,7 @@ export class UzurTor {
     snapPlayer();
     this.stateT += dt;
     this.moveT += dt;
+    if (this.calmT > 0 && (this.calmT -= dt) <= 0) G.spawner?.setSuppressed?.(false);
     this.hazards.update(dt);
     if (this.state !== 'dormant') this.activeT += dt;
     if (this.shotTrack > 0) {
@@ -641,7 +647,7 @@ export class UzurTor {
     this.log.attacks[m] = (this.log.attacks[m] ?? 0) + 1;
     const mx = this.mixer;
     switch (m) {
-      case 'walk': mx.playWalk(1.4); this.walkT = 0; break;
+      case 'walk': mx.playWalk(1.4); this.walkT = 0; this.blockedT = 0; break; // a fresh walk tries its new facing: left over, a long block ended every later walk on its first frame
       case 'plant': mx.play(POSE_KNUCKLE, 1.3, 'knuckle'); this.restT = 0; break;
       case 'stagger': mx.play(POSE_STAGGER, 0.7, 'stagger'); break;
       case 'enter2': mx.play(POSE_STAGGER, 1.0, 'stagger'); break;
@@ -800,9 +806,13 @@ export class UzurTor {
     switch (this.move) {
       case 'walk': {
         this.walkT += dt;
-        const t = this.safeTarget(P.x, P.z);
+        // Woken and fought at once, it is still on its ledge, 40 m above the sand on every side. It comes
+        // down before it plants: knelt up there, its bowed head hangs 60 m in the air and the crown cannot be climbed to.
+        const ledge = Math.hypot(this.root.x - PLATEAU.x, this.root.z - PLATEAU.z) < PLATEAU.r && this.walkT < 120;
+        const t = ledge ? this.safeTarget(UZUR_ROUTE[0][0], UZUR_ROUTE[0][1]) : this.safeTarget(P.x, P.z);
         if (this.blockedT === 0) this.steer(t.x, t.z, UZUR.turnWalk, dt);
         this.walkCycle(dt, 1 - 0.12 * this.brokenLegs);
+        if (ledge) break;
         if ((this.walkT > UZUR.walkMin && dP < UZUR.approach) || this.walkT > UZUR.walkMax || this.blockedT > 8) this.startMove('plant');
         break;
       }
@@ -1306,6 +1316,8 @@ export class UzurTor {
     this.body.pos.copy(this.crown);
     G.events?.emit('actor:died', { actor: this.body, killer: G.player ?? null, xp });
     G.events?.emit('boss:defeated', {});
+    // the zone stays empty while it falls and the dust settles: nothing bites the victor during the collapse shot
+    this.calmT = 60;
     if (!G.quests) emitCue('sleeper_falls');
     this.restoreRespawn();
   }
@@ -1357,6 +1369,7 @@ export class UzurTor {
     this.hazards.clear();
     for (const c of this.cores) if (!c.broken) c.hp = c.maxHp;
     G.spawner?.despawnTag?.('uzur_adds');
+    G.spawner?.setSuppressed?.(false);
     this.restoreRespawn();
     this.phase = 0;
     this.enterState('roam');

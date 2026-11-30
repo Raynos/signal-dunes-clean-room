@@ -6,6 +6,7 @@
 // Inject tools/survive.js first to play it without cheat heals (see __sv.stats for sips and deaths).
 (()=>{var B=window.__boss={ray:{origin:{x:0,y:0,z:0},dir:{x:0,y:0,z:0}},log:[],n:0,heals:0,t0:0,ph:0,rng:0,mel:0,done:null,broken:[]};
 var u=G.uzur,I=G.input;
+import('/src/rpg/items.ts').then(function(m){var it=m.ITEMS[G.rpg.inventory.equipped.whip];B.R=(it&&it.weapon&&it.weapon.grappleRange)||14});
 G.events.on('combat:hit',function(e){if(e.target&&/Core/.test(e.target.name||'')){if(e.kind==='melee'||e.kind==='whip')B.mel+=e.amount;else B.rng+=e.amount}});
 G.events.on('boss:core',function(e){if(e.broken)B.log.push(Math.round(G.time.real-B.t0)+'s broke '+e.id)});
 B.iv=setInterval(function(){B.n++;var p=G.motor.pos;
@@ -19,15 +20,22 @@ B.iv=setInterval(function(){B.n++;var p=G.motor.pos;
   if(ad){B.nav=Math.min(B.nav||0,10);if(G.combat.stance!=='melee')G.combat.setStance('melee');G.cam.yaw=Math.atan2(-(ad.pos.x-p.x),-(ad.pos.z-p.z));G.cam.pitch=-0.1;
    if(adD>2.1+(ad.radius||0.6)){I.virtualMove(0,1);I.virtualPress('attack',false)}else{I.virtualMove(0,0);I.virtualPress('attack',B.n%3!==0)}return}}
  if(u.phase>=3){ // climb and drive the heart
+  // at its foot the rockfall still comes down: dodge and drink there, as below (not up on its back)
+  if(window.__sv&&G.motor.grounded&&p.y<G.terrain.heightAt(p.x,p.z)+1.5&&window.__sv.tick()){I.virtualPress('alt',false);I.virtualPress('interact',false);return}
   I.virtualPress('attack',false);if(G.combat.stance==='ranged')G.combat.setStance('melee');
   var cr=u.crown,reach=u.crownReachable(),dcx=cr.x-p.x,dcz=cr.z-p.z,dc=Math.hypot(dcx,dcz);
   if(reach){I.virtualPress('alt',false);I.virtualMove(0,0);I.virtualPress('interact',B.n%4<2);return}
   I.virtualPress('interact',false);
   if(p.y>cr.y-4&&dc<40&&G.motor.grounded){G.cam.yaw=Math.atan2(-dcx,-dcz);G.cam.pitch=-0.3;I.virtualPress('alt',false);I.virtualMove(0,1);return}
-  var best=null,bs=-1e9,lowest=null;
-  G.grapplePoints.list.forEach(function(g){if(g.kind!=='boss'||!g.enabled)return;if(!lowest||g.pos.y<lowest.pos.y)lowest=g;
-   var dy=g.pos.y-p.y;if(dy<1.5||dy>24)return;var d=Math.hypot(g.pos.x-p.x,g.pos.z-p.z);if(d>18)return;
-   var sc=dy-Math.hypot(g.pos.x-cr.x,g.pos.z-cr.z)*0.3;if(sc>bs){bs=sc;best=g}});
+  // route: shortest chain of whip points from here to the crown (what a player reads off the body)
+  var N=[],best=null,lowest=null,R=B.R||14;
+  G.grapplePoints.list.forEach(function(g){if(g.kind==='boss'&&g.enabled)N.push(g)});
+  var hop=function(ax,ay,az,g){var dy=g.pos.y-ay;return dy>=1.5&&dy<=30&&Math.hypot(g.pos.x-ax,g.pos.z-az)<=R-1};
+  var dist=N.map(function(g){return Math.hypot(g.pos.x-cr.x,g.pos.y-cr.y,g.pos.z-cr.z)<9?0:1e9});
+  for(var it=0;it<N.length;it++){var ch=false;for(var a=0;a<N.length;a++)for(var b=0;b<N.length;b++){if(dist[b]+1<dist[a]&&hop(N[a].pos.x,N[a].pos.y-1,N[a].pos.z,N[b])){dist[a]=dist[b]+1;ch=true}}if(!ch)break}
+  var bd=1e9;for(var a2=0;a2<N.length;a2++){if(dist[a2]<bd&&hop(p.x,p.y,p.z,N[a2])){bd=dist[a2];best=N[a2]}
+   var gy=G.terrain.heightAt(N[a2].pos.x,N[a2].pos.z);if(dist[a2]<1e9&&N[a2].pos.y-gy<26&&(!lowest||dist[a2]<lowest.d)){lowest={pos:N[a2].pos,d:dist[a2]}}}
+  B.route=bd<1e9?bd:(lowest?'foot '+lowest.d:'none');
   if(!best){I.virtualMove(0,0);B.idle=(B.idle||0)+1;
    // a player runs to the foot of it: stand in for the run (navigation is not what is measured)
    if(lowest&&B.idle>25&&G.motor.grounded&&u.move==='kneel'){B.idle=0;var ox=lowest.pos.x-u.root.x,oz=lowest.pos.z-u.root.z,ol=Math.hypot(ox,oz)||1;var tx=lowest.pos.x+ox/ol*9,tz=lowest.pos.z+oz/ol*9;G.motor.teleport(tx,G.terrain.heightAt(tx,tz),tz,0);B.log.push(Math.round(G.time.real-B.t0)+'s to foot')}
@@ -59,5 +67,5 @@ B.iv=setInterval(function(){B.n++;var p=G.motor.pos;
  // in bow range: shoot it; close in while drawing if far
  if(G.combat.stance!=='ranged')G.combat.setStance('ranged');
  G.cam.yaw=Math.atan2(-dx2,-dz2);G.cam.pitch=Math.atan2(ctr.y-(p.y+1.6),d2);
- I.virtualMove(0,0);I.virtualPress('attack',B.n%10<8);
+ I.virtualMove(0,d2>40?1:0);I.virtualPress('attack',B.n%10<8);
 },100);return 1})()
