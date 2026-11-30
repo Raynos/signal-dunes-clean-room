@@ -4,10 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5183",
+    "dev": "vite --host 127.0.0.1 --port 5460",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview --host 127.0.0.1 --port 5184"
+    "preview": "vite preview --host 127.0.0.1 --port 5461"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

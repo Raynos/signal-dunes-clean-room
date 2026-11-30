@@ -51,9 +51,12 @@ What has never been checked:
 
 ## How to pick the work back up
 
-- Look server: `npx vite --config vite.look.config.ts` (port 5190), then
+- Look server: `npx vite --config vite.look.config.ts` (port 5462), then
   `./shot.sh` from the repo root for phone-sized shots and in-page evals.
 - Bots and checks are in `tools/`; each file starts with how to run it.
-- `ZONE-DESCRIPTION.md` and `vite.config.ts` have local changes that are not
-  part of this work. They were left uncommitted on purpose.
+- Ports are this project's own: 5460 dev (`pnpm dev`), 5461 preview, 5462
+  look. Other projects in this folder restart their servers by killing
+  whatever listens on 5183 and 5184, which this project used to use.
+- `ZONE-DESCRIPTION.md` has a local change that is not part of this work. It
+  was left uncommitted on purpose.
 - The repo has no git remote, so nothing has been pushed anywhere.

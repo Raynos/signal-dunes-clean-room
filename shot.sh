@@ -11,7 +11,7 @@
 # Looks are serialised with a lock, so several agents can share the one browser session.
 export AGENT_BROWSER_SESSION=signal-dunes
 cd "$(dirname "$0")" || exit 1
-URL="http://127.0.0.1:5190/"
+URL="http://127.0.0.1:5462/"
 Q=""
 [ -n "$DEV" ] && Q="dev=$DEV"
 [ -n "$QUERY" ] && Q="${Q:+$Q&}$QUERY"
@@ -25,7 +25,7 @@ for i in $(seq 1 240); do
 done
 trap 'agent-browser close >/dev/null 2>&1; rmdir "$LOCK" 2>/dev/null' EXIT
 mkdir -p shots
-if ! curl -s -o /dev/null --max-time 3 "http://127.0.0.1:5190/"; then
+if ! curl -s -o /dev/null --max-time 3 "http://127.0.0.1:5462/"; then
   echo "look server is not running: start it with  npx vite --config vite.look.config.ts"
   exit 1
 fi
