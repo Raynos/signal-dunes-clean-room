@@ -61,7 +61,7 @@ export const CANTOR_ATTACKS: Record<AtkId, CantorAttack> = {
   hymn_ring: { id: 'hymn_ring', windup: 1.0, active: 0.3, recover: 1.0, minWindup: 0.8, units: CANTOR.attacks.hymn_ring, kind: 'shock', minPhase: 1, near: 0, far: 30, weight: 1.6, cooldown: 7, windupAction: 'cast', action: 'slam' },
   tempo_step: { id: 'tempo_step', windup: 0.75, active: 0.32, recover: 0.8, minWindup: 0.65, units: 1.0, kind: 'pierce', minPhase: 1, near: 7, far: 16, weight: 2.2, cooldown: 4, windupAction: 'windup', action: 'charge' },
   choir_beam: { id: 'choir_beam', windup: 1.05, active: 1.8, recover: 1.2, minWindup: 0.9, units: CANTOR.attacks.choir_beam, kind: 'shock', minPhase: 2, near: 4, far: 30, weight: 2, cooldown: 9, windupAction: 'aim', action: 'cast' },
-  crescendo: { id: 'crescendo', windup: 1.6, active: 0.3, recover: 2.0, minWindup: 1.4, units: CANTOR.attacks.crescendo, kind: 'shock', minPhase: 3, near: 0, far: 12, weight: 2, cooldown: 11, windupAction: 'cast', action: 'slam' },
+  crescendo: { id: 'crescendo', windup: 1.8, active: 0.3, recover: 2.0, minWindup: 1.55, units: CANTOR.attacks.crescendo, kind: 'shock', minPhase: 3, near: 0, far: 12, weight: 2, cooldown: 11, windupAction: 'cast', action: 'slam' },
 };
 
 export const CANTOR_TUNING = {
