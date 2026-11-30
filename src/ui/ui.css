@@ -856,4 +856,8 @@
 
 /* During a scripted shot the middle of the frame is the picture: notes sit low, like subtitles.
    (Last in the file: it has to beat the layout and boss-bar placements above.) */
+/* wide screens: a banner and a toast want the same strip, so toasts step down under it */
+.w-toasts { transition: top 0.25s; }
+.sd-ui.has-banner[data-layout="landscape"]:not([data-boss="1"]) .w-toasts { top: 52%; }
+.sd-ui.has-banner[data-layout="desktop"]:not([data-boss="1"]) .w-toasts { top: 42%; }
 .sd-ui[data-cine="1"][data-layout] .w-toasts { top: 76%; }

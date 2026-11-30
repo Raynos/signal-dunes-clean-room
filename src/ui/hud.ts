@@ -397,6 +397,8 @@ export class Hud {
   private stepBanner(dt: number) {
     if (this.bannerT > 0) {
       this.bannerT -= dt;
+      // the last half second is the fade: toasts may have their place back
+      this.rootF.set('has-banner', this.bannerT > 0.5);
       return;
     }
     // a scripted shot owns the screen: place names wait until it is over
@@ -409,6 +411,7 @@ export class Hud {
     this.cBh.set(m.title);
     this.cBs.set(m.sub ?? '');
     replay(this.banner, 'go');
+    this.rootF.set('has-banner', true);
     this.bannerT = this.bannerQ.length ? 3.2 : 4.3;
   }
 
