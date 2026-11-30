@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { angleDelta, damp, clamp } from '../core/math';
-import { buildHumanoid, OUTFITS, type HumanoidBody } from './humanoidBody';
+import { buildHumanoid, heroOutfit, humanoidGeometry, OUTFITS, type HumanoidBody } from './humanoidBody';
 import { HumanoidAnimator, makeDrive, driveFromCombat, type HumanoidDrive, type HumanoidMode } from './humanoidAnim';
 import { ClothSheet, type ClothSphere } from './cloth';
+import { ITEMS } from '../rpg/items';
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -60,6 +61,11 @@ export class PlayerRig {
     });
     G.events.on('player:respawn', () => {
       this.started = false;
+    });
+    // the garb worn shows on the body
+    G.events.on('rpg:equip', (e) => {
+      if (e.slot !== 'garb') return;
+      this.body.mesh.geometry = humanoidGeometry(heroOutfit((e.itemId && ITEMS[e.itemId]?.garb?.tier) || 1), true);
     });
   }
 

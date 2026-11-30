@@ -62,6 +62,8 @@ export interface Outfit {
   /** A short skinned shoulder cape (the player's long cloak is simulated cloth, built elsewhere). */
   mantle: boolean;
   bracers: boolean;
+  /** Body armour worn over the tunic: a quilted jack, rib plates on a jack, or scale. */
+  armour?: { kind: 'jack' | 'ribs' | 'scale'; col: number; plate?: number };
 }
 
 export const OUTFITS = {
@@ -337,6 +339,28 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
     r([0, 1.5, 0.004], 0.07, 0.07, C.scarf, B.chest, B.neck, 0.5),
   ], { radial: 20, cap0: 0.4, cap1: 0.2, shade: folds(3, 0.1) });
 
+  // ---- body armour over the tunic ----
+  const AR = o.armour;
+  if (AR) {
+    const scale = AR.kind === 'scale';
+    if (scale) m.finish.set(AR.col, 2);
+    const g = 1.075;
+    m.tube([
+      r([0, 1.06, 0.002], 0.139 * k * g, 0.1 * k * g, AR.col, B.spine, B.spine, 0, 2.3),
+      r([0, 1.1, 0], 0.136 * k * g, 0.098 * k * g, AR.col, B.spine, B.spine, 0, 2.2),
+      r([0, 1.2, -0.004], 0.154 * k * g, 0.11 * k * g, AR.col, B.spine, B.chest, 0.5, 2.3),
+      r([0, 1.3, -0.012], 0.176 * k * g, 0.124 * k * g, AR.col, B.chest, B.chest, 0, 2.3),
+      r([0, 1.4, -0.008], 0.182 * k * g, 0.118 * k * g, AR.col, B.chest, B.chest, 0, 2.3),
+      r([0, 1.452, -0.002], 0.158 * k * g, 0.104 * k * g, AR.col, B.chest, B.chest, 0, 2.2),
+    ], {
+      radial: 24, cap0: -1, cap1: -1,
+      // scale: rows of rounded plates, each row offset by half a plate; a jack: quilting lines
+      shade: scale
+        ? (ring, a) => 0.62 + 0.38 * Math.pow(Math.abs(Math.sin(a * 9 + ring * 1.5708)), 0.6)
+        : (ring, a) => 0.86 + 0.14 * Math.pow(Math.abs(Math.sin(a * 7)), 0.35),
+    });
+  }
+
   // ---- belt, buckle, pouches ----
   m.tube([
     r([0, 0.992, 0.004], 0.158 * k, 0.114 * k, C.leather, B.hips, B.spine, 0.35, 2.3),
@@ -388,6 +412,32 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
     });
   }
 
+  // ---- armour below the belt: a fauld over the skirt (quilted, bone slats or scale) ----
+  if (AR) {
+    const len = AR.kind === 'scale' ? 0.25 : 0.21, n = 5, top = 0.972, cut = AR.kind !== 'jack';
+    const face = AR.kind === 'ribs' ? AR.plate ?? AR.col : AR.col;
+    const rings: Ring[] = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, flare = 1.06 + t * 0.2;
+      const col = i === 0 ? AR.col : !cut && i === n ? C.trim : face;
+      rings.push(r([0, top - t * len, 0.004], 0.16 * k * flare, 0.116 * k * flare * (1 + t * 0.1), col, B.hips, B.hips, 0, 2.2));
+    }
+    m.tube(rings, {
+      radial: 56, cap0: -1, cap1: -1,
+      weight: (_ring, a, ring) => {
+        const wt = Math.min(0.7, ((top - ring.c[1]) / len) * 0.9);
+        const right = Math.max(0, Math.min(1, Math.cos(a) * 1.6 + 0.5));
+        return { b: [B.hips, B.thighR, B.thighL], w: [1 - wt, wt * right, wt * (1 - right)] };
+      },
+      // slats and scale end in a row of points; a quilted hem hangs straight
+      disp: (ring, a) => [0, cut && ring === n ? 0.045 * (1 - Math.abs(Math.sin(a * 7))) : 0, 0],
+      // plates: dark seams between the columns, and each row a shade off the last
+      shade: cut
+        ? (ring, a) => (ring === 0 ? 1 : (0.5 + 0.5 * Math.pow(Math.abs(Math.sin(a * 7)), 0.3)) * (ring % 2 ? 1 : 0.82))
+        : (ring, a) => (0.84 + 0.16 * Math.pow(Math.abs(Math.sin(a * 8)), 0.35)) * (ring % 2 ? 1 : 0.92),
+    });
+  }
+
   // ---- legs ----
   for (const s of [-1, 1]) {
     const th = s < 0 ? B.thighL : B.thighR;
@@ -412,6 +462,17 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
       // wrapped shins: diagonal bands
       shade: (ring, a) => (ring >= 6 && ring <= 8 ? 0.8 + 0.2 * Math.abs(Math.sin(ring * 2.4 + a * 1.5)) : ring <= 5 ? 0.9 + 0.1 * Math.abs(Math.sin(a * 2 + ring)) : 1),
     });
+    if (AR && AR.kind !== 'jack') {
+      // greave: a plate down the front of the shin, flared over the knee
+      const pc = AR.plate ?? AR.col;
+      m.tube([
+        r([x * 1.03, 0.46, -0.05 * k], 0.03, 0.016, pc, sh),
+        r([x * 1.03, 0.41, -0.052 * k], 0.046 * k, 0.026, pc, sh),
+        r([x * 1.03, 0.33, -0.046 * k], 0.044 * k, 0.03, pc, sh),
+        r([x * 1.03, 0.22, -0.034 * k], 0.036 * k, 0.028, pc, sh),
+        r([x * 1.03, 0.17, -0.032], 0.03, 0.024, pc, sh),
+      ], { radial: 10, cap0: 0.4, cap1: 0.5 });
+    }
     // Boot: heel to toe, with a slightly upturned toe
     m.tube([
       r([x * 1.03, 0.05, 0.075], 0.036, 0.044, C.leather, ft),
@@ -453,10 +514,31 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
     ], { radial: 9, cap0: 0.3, cap1: 0.9 });
     m.blob([x2 * 0.97 - s * 0.022, 0.86, -0.03], 0.013, 0.028, 0.015, C.leather, ha, 6, 4);
     if (o.pauldron === 'both' || (o.pauldron === 'left' && s < 0)) {
-      // Layered shoulder guard: leather cap, brass plate, rim
-      m.blob([x0 * 1.04, 1.48, 0], 0.088 * k, 0.05, 0.094 * k, C.leather, ar, 12, 6);
-      m.blob([x0 * 1.13, 1.43, 0], 0.074 * k, 0.05, 0.088 * k, C.metal, ar, 12, 6);
-      m.blob([x0 * 1.17, 1.37, 0], 0.062 * k, 0.04, 0.078 * k, C.leather, ar, 12, 6);
+      // Shoulder guard: three lames stepping down the arm, each a shallow dome with a rolled rim
+      const pc = AR?.plate ?? C.metal;
+      const lame = (cx: number, cy: number, rx: number, ry: number, rz: number, bone: number, w: number) => {
+        m.tube([
+          r([cx + s * 0.012, cy - ry, 0], rx * 1.02, rz * 1.02, C.trim, bone, ar, w),
+          r([cx + s * 0.012, cy - ry * 0.8, 0], rx * 1.05, rz * 1.05, C.trim, bone, ar, w),
+          r([cx + s * 0.01, cy - ry * 0.62, 0], rx, rz, pc, bone, ar, w),
+          r([cx + s * 0.004, cy - ry * 0.1, 0], rx * 0.95, rz * 0.96, pc, bone, ar, w),
+          r([cx - s * 0.004, cy + ry * 0.45, 0], rx * 0.78, rz * 0.82, pc, bone, ar, w),
+          r([cx - s * 0.012, cy + ry * 0.85, 0], rx * 0.46, rz * 0.5, pc, bone, ar, w),
+        ], { radial: 14, cap0: 0.05, cap1: 0.3 });
+      };
+      lame(x0 * 1.27, 1.352, 0.062 * k, 0.04, 0.08 * k, ar, 1);
+      lame(x0 * 1.2, 1.408, 0.074 * k, 0.044, 0.09 * k, ar, 1);
+      lame(x0 * 1.04, 1.468, 0.09 * k, 0.05, 0.1 * k, B.chest, 0.6);
+    }
+    if (AR && AR.kind !== 'jack') {
+      // a plate down the outside of the forearm
+      const pc = AR.plate ?? AR.col;
+      m.tube([
+        r([x1 + s * 0.03, 1.118, 0.002], 0.026, 0.04 * k, pc, fo),
+        r([x2 * 0.98 + s * 0.034, 1.07, 0], 0.03, 0.048 * k, pc, fo),
+        r([x2 + s * 0.026, 0.985, 0], 0.026, 0.042 * k, pc, fo),
+        r([x2 + s * 0.02, 0.945, 0], 0.022, 0.036 * k, pc, fo),
+      ], { radial: 10, cap0: 0.5, cap1: 0.5 });
     }
   }
 
@@ -717,6 +799,34 @@ export function makeClothMaterial(rim = 0.2): THREE.MeshStandardMaterial {
     matCache.set(key, mat);
   }
   return mat;
+}
+
+/** The skinned body mesh for an outfit (cached): every outfit shares the one skeleton, so a body can change clothes. */
+export function humanoidGeometry(outfit: Outfit, hero = false): THREE.BufferGeometry {
+  const key = JSON.stringify(outfit) + (hero ? ':hero' : '');
+  let geo = geoCache.get(key);
+  if (!geo) {
+    geo = buildHumanoidGeometry(outfit, hero);
+    geoCache.set(key, geo);
+  }
+  return geo;
+}
+
+/** What the hero wears for each garb tier (1-5): the same wanderer, better dressed. */
+export function heroOutfit(tier: number): Outfit {
+  const w = OUTFITS.wanderer;
+  switch (tier) {
+    case 2: // Saltcutter's Layers: salt-pale felt over the tunic, a longer hem
+      return { ...w, skirt: 0.44, armour: { kind: 'jack', col: 0xcbbf9f }, colors: { ...w.colors, tunic: 0xc4b89c, wraps: 0xb09c78 } };
+    case 3: // Bonepicker Harness: Singer-rib plates on a leather jack, one bone shoulder
+      return { ...w, pauldron: 'left', armour: { kind: 'ribs', col: 0x5a3c28, plate: 0xcbbd9a }, colors: { ...w.colors, tunic: 0xa8987a, wraps: 0x8a7658 } };
+    case 4: // Banner-Breaker's Mail: steel scale, both shoulders plated
+      return { ...w, pauldron: 'both', skirt: 0.4, armour: { kind: 'scale', col: 0x7d7b78 }, colors: { ...w.colors, tunic: 0x8c7f68, trousers: 0x322c28, metal: 0xa7a39c } };
+    case 5: // Signal-Keeper's Mantle: keeper's ivory, gold at the shoulders, a hem the colour of the signal
+      return { ...w, pauldron: 'both', skirt: 0.52, armour: { kind: 'jack', col: 0xece4cf }, colors: { ...w.colors, tunic: 0xe6dec8, trim: 0x52c8b4, wraps: 0xd8cdb0, metal: 0xe6bd58 } };
+    default:
+      return w;
+  }
 }
 
 export function buildHumanoid(outfit: Outfit, opts: { unique?: boolean; hero?: boolean } = {}): HumanoidBody {
