@@ -162,7 +162,7 @@ const ACT_CLIP: Partial<Record<CreatureAction, [string, 'unit' | 'phase' | 'loop
   talk: ['n_talk', 'loop'],
 };
 
-export interface HumanOpts { weapon?: string | null; scale?: number; idle?: string | null; offhand?: boolean }
+export interface HumanOpts { weapon?: string | null; scale?: number; idle?: string | null; offhand?: boolean; aura?: number }
 
 export class HumanVisual implements CreatureVisual {
   readonly root = new THREE.Group();
@@ -187,6 +187,28 @@ export class HumanVisual implements CreatureVisual {
     this.scale = o.scale ?? 1;
     this.body = buildHumanoid(outfit, { unique: true });
     this.anim = new HumanoidAnimator(this.body);
+    if (o.aura !== undefined) {
+      // A figure that carries its own light: its bright cloth glows, the dark of it is lifted and
+      // its edge is drawn, so in an unlit hall it is a person and not a hole in the picture.
+      const mat = this.body.material, prev = mat.onBeforeCompile, c = new THREE.Color(o.aura);
+      const rgb = `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`;
+      mat.onBeforeCompile = (shader, r) => {
+        prev?.call(mat, shader, r);
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <opaque_fragment>',
+          /* glsl */ `{
+            vec3 auN = normalize(normal), auV = normalize(vViewPosition);
+            vec3 auW = normalize((vec4(auN, 0.0) * viewMatrix).xyz);
+            float auEdge = pow(1.0 - max(dot(auN, auV), 0.0), 2.6);
+            float auLit = smoothstep(0.3, 0.75, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+            outgoingLight += diffuseColor.rgb * (auLit * 1.5 + 0.55 + 0.35 * (0.5 - 0.5 * auW.y)) * mix(vec3(1.0), ${rgb}, 0.5);
+            outgoingLight += ${rgb} * auEdge * 0.55;
+          }
+          #include <opaque_fragment>`,
+        );
+      };
+      mat.customProgramCacheKey = ((k) => () => (k ? k() : '') + ':aura' + o.aura)(mat.customProgramCacheKey?.bind(mat));
+    }
     this.inner.add(this.body.group);
     this.inner.scale.setScalar(this.scale);
     this.root.add(this.inner);
@@ -257,7 +279,7 @@ function outfit(base: Outfit, patch: OutfitPatch = {}): Outfit {
 }
 const O = OUTFITS as Record<string, Outfit>;
 
-const ENEMY: Record<string, { o: () => Outfit; w: string; scale?: number; offhand?: boolean }> = {
+const ENEMY: Record<string, { o: () => Outfit; w: string; scale?: number; offhand?: boolean; aura?: number }> = {
   raider: { o: () => O.raider, w: 'scimitar' },
   raider_duelist: { o: () => outfit(O.raider, { seed: 12, pauldron: 'left', colors: { tunic: 0x2a2224, trim: 0xc9a25a, scarf: 0xc9a25a, cloak: 0x7a1a16 } }), w: 'daggers', offhand: true, scale: 1.05 },
   marksman: { o: () => outfit(O.raider, { seed: 22, head: 'hood', goggles: true, pauldron: 'left', skirt: 0.4, build: 1.0, colors: { tunic: 0x4a3a2c, head: 0x5a2a22, cloak: 0x3a2a22 } }), w: 'rifle' },
@@ -268,7 +290,7 @@ const ENEMY: Record<string, { o: () => Outfit; w: string; scale?: number; offhan
   captain_rusk: { o: () => outfit(O.raider, { seed: 34, build: 1.18, colors: { tunic: 0x1c1512, metal: 0xc9a25a, head: 0xc9a25a, scarf: 0x8f1f1a, cloak: 0x8f1f1a, trim: 0xc9a25a } }), w: 'lance', scale: 1.22 },
   bonepicker: { o: () => outfit(O.pilgrim, { seed: 42, build: 1.0, head: 'wrap', goggles: true, pauldron: 'left', skirt: 0.3, bracers: true, colors: { tunic: 0x8a7a66, trim: 0xe6dcc4, trousers: 0x4a4038, wraps: 0xd8cdb4, leather: 0x3a2c22, scarf: 0x5a4a3c, head: 0xe6dcc4, metal: 0xe6dcc4, cloak: 0x5a4a3c } }), w: 'club' },
   bonepicker_elder: { o: () => outfit(O.pilgrim, { seed: 43, build: 1.1, head: 'helm', goggles: false, pauldron: 'both', skirt: 0.5, bracers: true, colors: { tunic: 0x5a4a44, trim: 0xf0e8d8, trousers: 0x3a302c, wraps: 0xe6dcc4, leather: 0x2a1e18, scarf: 0x7a2a22, head: 0xf0e8d8, metal: 0xf0e8d8, cloak: 0x3a2a26 } }), w: 'club', scale: 1.12 },
-  cantor: { o: () => outfit(O.pilgrim, { seed: 52, build: 1.12, head: 'hood', veil: true, goggles: false, skirt: 0.78, pauldron: 'both', bracers: true, colors: { tunic: 0x1e2a34, trim: 0x9af0e0, trousers: 0x141c22, wraps: 0x2a3a44, leather: 0x101418, scarf: 0x9af0e0, head: 0x141c22, metal: 0xc9a25a, cloak: 0x141c22 } }), w: 'staff', scale: 1.4 },
+  cantor: { o: () => outfit(O.pilgrim, { seed: 52, build: 1.12, head: 'hood', veil: true, goggles: false, skirt: 0.78, pauldron: 'both', bracers: true, colors: { tunic: 0x2c4250, trim: 0x9af0e0, trousers: 0x1c2830, wraps: 0x34485a, leather: 0x1a2026, scarf: 0x9af0e0, head: 0x22323e, metal: 0xc9a25a, cloak: 0x24343f } }), w: 'staff', scale: 1.4, aura: 0x9af0e0 },
 };
 
 const NPC_LOOK: Record<string, { o: () => Outfit; idle: string; w?: string }> = {
@@ -324,7 +346,7 @@ export function makeHumanEnemy(id: string, opts: { rare?: boolean; elite?: boole
     const r = id === 'raider' ? 'raider_duelist' : id === 'marksman' ? 'marksman_deadeye' : id === 'rider' ? 'rider_gilded' : id === 'bonepicker' ? 'bonepicker_elder' : id;
     e = ENEMY[r] ?? e;
   }
-  return new HumanVisual(e.o(), { weapon: e.w, scale: (e.scale ?? 1) * (opts.scale ?? 1), offhand: e.offhand });
+  return new HumanVisual(e.o(), { weapon: e.w, scale: (e.scale ?? 1) * (opts.scale ?? 1), offhand: e.offhand, aura: e.aura });
 }
 
 export function makeNpc(id: string): CreatureVisual | null {

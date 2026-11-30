@@ -29,6 +29,8 @@
 .sd-ui[data-hud="off"] .sd-hud, .sd-ui[data-hud="off"] .sd-touch, .sd-ui[data-hud="off"] .sd-world { opacity: 0; visibility: hidden; }
 .sd-hud, .sd-world { transition: opacity 0.25s; }
 .sd-ui[data-cine="1"] .sd-hud > :not(.w-banner):not(.w-toasts), .sd-ui[data-cine="1"] .sd-touch { opacity: 0; pointer-events: none !important; }
+/* a scripted shot is a picture: no pins, plates or numbers over it */
+.sd-ui[data-cine="1"] .sd-world { opacity: 0; }
 
 /* ------------------------------------------------------------------ touch zones */
 .sd-touch > div { position: absolute; pointer-events: auto; }

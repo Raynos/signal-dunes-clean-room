@@ -317,7 +317,9 @@ export class WorldUI {
     const W = this.ui.w, H = this.ui.h, rem = 10 * this.ui.scale;
     const portrait = this.ui.layout === 'portrait';
     // Keep clear of the vitals/minimap on top and the controls at the bottom.
-    const mx = 3.4 * rem, top = (portrait ? 16 : 8) * rem, bot = H - (portrait ? 43 : this.ui.layout === 'desktop' ? 16 : 9) * rem;
+    // ...and of the boss bar while one is up: a pin over the boss's name reads as part of it.
+    const boss = this.ui.root.dataset.boss === '1';
+    const mx = 3.4 * rem, top = (boss ? (portrait ? 30 : 15) : portrait ? 16 : 8) * rem, bot = H - (portrait ? 43 : this.ui.layout === 'desktop' ? 16 : 9) * rem;
     for (let i = 0; i < WP_MAX; i++) {
       const w = this.wps[i], q = ways[i];
       if (!q || !m) {

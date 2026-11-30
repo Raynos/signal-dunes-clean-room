@@ -202,7 +202,7 @@ export class Cantor extends Actor {
     const a = this.arena;
     G.events?.emit('boss:cine', {
       id: 'cantor_awakens', dur: CANTOR_TUNING.awakenTime, blend: 0.6,
-      x: this.pos.x + 7, y: this.pos.y + 3, z: this.pos.z - 9, tx: this.pos.x, ty: this.pos.y + 3, tz: this.pos.z, fov: 50,
+      x: this.pos.x + 3.6, y: this.pos.y + 1.7, z: this.pos.z - 6.2, tx: this.pos.x, ty: this.pos.y + 2.5, tz: this.pos.z, fov: 50,
     });
     void a;
   }
