@@ -584,7 +584,11 @@ export class UzurTor {
     snapPlayer();
     this.stateT += dt;
     this.moveT += dt;
-    if (this.calmT > 0 && (this.calmT -= dt) <= 0) G.spawner?.setSuppressed?.(false);
+    if (this.calmT > 0 && (this.calmT -= dt) <= 0) {
+      // the zone fills back in from a distance, not as a pack appearing at the victor's feet
+      if (P.has) G.spawner?.clearAround?.(P.x, P.z, 70, 180);
+      G.spawner?.setSuppressed?.(false);
+    }
     this.hazards.update(dt);
     if (this.state !== 'dormant') this.activeT += dt;
     if (this.shotTrack > 0) {
