@@ -1,0 +1,26 @@
+{
+  "about": "The trailer edits as data, read by trailer/cut.mjs and trailer/audio.ts. bpm is the soundtrack's tempo; every length is in beats. A shot takes `beats` beats of frames from recorded shot `shot` starting at frame `in`, in the landscape or portrait take; `pin` overrides `in` for the portrait take. `card: true` is the title card. `music` lists score states by the beat they start on; `cues` are the game's own sound effects by beat.",
+  "fps": 30,
+  "bpm": 150,
+  "name": "game",
+  "edits": {
+    "30": {
+      "beats": 75,
+      "shots": [
+        { "shot": "establish", "in": 0, "beats": 65 },
+        { "card": true, "beats": 10 }
+      ],
+      "music": [{ "at": 0, "state": "title" }],
+      "cues": []
+    },
+    "15": {
+      "beats": 37.5,
+      "shots": [
+        { "shot": "establish", "in": 0, "beats": 27.5 },
+        { "card": true, "beats": 10 }
+      ],
+      "music": [{ "at": 0, "state": "title" }],
+      "cues": []
+    }
+  }
+}
