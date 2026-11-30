@@ -6,6 +6,7 @@ import { PLAYER_START } from '../world/zone';
 import { makeJackal, makeStrider } from '../render/creatures/jackalStrider';
 import { makeCamel } from '../render/creatures/camel';
 import { makeBeast, BEAST_IDS } from '../render/creatures/beasts';
+import { makeHumanEnemy } from '../render/humans';
 
 export default function beasts(stage: Stage) {
   const list: { id: string; v: CreatureVisual; x: number; z: number }[] = [];
@@ -26,6 +27,18 @@ export default function beasts(stage: Stage) {
   put('strider_ironhorn', makeStrider({ rare: true }), 5);
   put('camel', makeCamel({ saddled: true, packs: true }), 5);
   for (const id of BEAST_IDS) put(id, makeBeast(id, {}), 4.5);
+  // people: a second row behind the beasts
+  let pc = 0;
+  for (const id of ['raider', 'raider_duelist', 'marksman', 'marksman_deadeye', 'rider', 'captain_rusk', 'bonepicker', 'bonepicker_elder', 'cantor']) {
+    const v = makeHumanEnemy(id);
+    if (!v) continue;
+    const x = x0 + pc, z = z0 - 9;
+    pc += 2.6;
+    v.root.position.set(x, stage.terrain.heightAt(x, z), z);
+    v.root.rotation.y = 2.4;
+    G.scene.add(v.root);
+    list.push({ id: 'h_' + id, v, x, z });
+  }
 
   let walk = 0;
   G.dev = {

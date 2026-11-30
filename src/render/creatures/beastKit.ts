@@ -452,6 +452,7 @@ export function makeBeastMaterial(o: BeastMatOpts): { material: THREE.MeshStanda
   const gBase = (o.glowBase ?? 0.5).toFixed(3), gPow = (o.glowPower ?? 0.9).toFixed(3);
   const glass = o.kind === 'glass';
   const sheen = o.kind === 'shell' || o.kind === 'metal';
+  const hide = o.kind === 'hide', shell = o.kind === 'shell';
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, fx);
     shader.vertexShader = shader.vertexShader
@@ -480,6 +481,15 @@ export function makeBeastMaterial(o: BeastMatOpts): { material: THREE.MeshStanda
           if (bnB.r * 0.7 + bnC.g * 0.3 < uFade * 1.05 - 0.02) discard;
         }
         diffuseColor.rgb *= 1.0 - ${detailAmt} + ${detailAmt} * 2.0 * (0.45 * bnA.r + 0.35 * bnB.g + 0.2 * bnC.b);
+        // close-up grain, shown only while a strand is wider than a pixel: a coat that lies back and
+        // down on hide, pitting and growth lines on shell
+        vec2 bgUv = vec2(vRest.x + vRest.y * 0.8 - vRest.z * 0.6, vRest.z * 0.8 + vRest.y * 0.6);
+        float bgK = 1.0 - smoothstep(0.012, 0.045, max(fwidth(bgUv.x), fwidth(bgUv.y)));
+        vec4 bgA = texture2D(uNoiseTex, bgUv * vec2(${hide ? '31.0, 2.6' : '17.0, 17.0'}));
+        vec4 bgB = texture2D(uNoiseTex, bgUv * vec2(${hide ? '74.0, 6.5' : '53.0, 53.0'}) + 0.37);
+        ${hide ? `diffuseColor.rgb *= 1.0 + bgK * (0.34 * (bgA.r - 0.5) + 0.26 * (bgB.g - 0.5));` : ''}
+        ${shell ? `float bgLine = smoothstep(0.42, 0.5, abs(fract(bgUv.y * 9.0 + bgA.b * 0.6) - 0.5));
+        diffuseColor.rgb *= 1.0 + bgK * (0.3 * (bgB.r - 0.5) - 0.3 * bgLine);` : ''}
         ${dustY > 0 ? `float bDust = smoothstep(${dustY.toFixed(3)}, 0.0, vRest.y) * (0.35 + 0.5 * bnB.r);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.44, 0.27), bDust * 0.55);` : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.46, 0.3), smoothstep(0.0, 1.0, uFade) * 0.8);
@@ -493,7 +503,10 @@ export function makeBeastMaterial(o: BeastMatOpts): { material: THREE.MeshStanda
       .replace(
         '#include <normal_fragment_maps>',
         /* glsl */ `#include <normal_fragment_maps>
-        ${K.bump > 0 ? `normal = normalize(normal + (vec3(bnC.r, bnC.g, bnC.a) - 0.5) * ${K.bump.toFixed(3)} + (vec3(bnB.b, bnB.a, bnA.g) - 0.5) * ${(K.bump * 0.6).toFixed(3)});` : ''}`,
+        ${K.bump > 0 ? `normal = normalize(normal + (vec3(bnC.r, bnC.g, bnC.a) - 0.5) * ${K.bump.toFixed(3)} + (vec3(bnB.b, bnB.a, bnA.g) - 0.5) * ${(K.bump * (hide ? 0.25 : 0.6)).toFixed(3)});` : ''}
+        ${hide ? `normal = normalize(normal + (vec3(bgA.g, bgB.r, bgB.b) - 0.5) * 0.3 * bgK);` : ''}
+        ${shell ? `normal = normalize(normal + (vec3(bgB.g, bgB.b, bgB.a) - 0.5) * 0.22 * bgK);
+        roughnessFactor = clamp(roughnessFactor - 0.12 + bgK * (bgB.r - 0.5) * 0.4, 0.2, 1.0);` : ''}`,
       )
       .replace(
         '#include <emissivemap_fragment>',

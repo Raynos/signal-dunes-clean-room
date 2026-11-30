@@ -72,7 +72,7 @@ export const OUTFITS = {
   },
   raider: {
     seed: 2, build: 1.08, head: 'helm', goggles: false, veil: true, pauldron: 'both', skirt: 0.22, pack: false, mantle: true, bracers: true,
-    colors: { tunic: 0x5a2a22, trim: 0x1c1512, trousers: 0x2a211d, wraps: 0x3a2c25, leather: 0x1f1512, scarf: 0x8f1f1a, head: 0x3b3531, skin: 0x8a5a3c, metal: 0x6d665e, cloak: 0x4a1a16 },
+    colors: { tunic: 0x5a2a22, trim: 0x1c1512, trousers: 0x3a2e28, wraps: 0x4a3a30, leather: 0x35271f, scarf: 0x8f1f1a, head: 0x3b3531, skin: 0x8a5a3c, metal: 0x6d665e, cloak: 0x4a1a16 },
   },
   villager: {
     seed: 3, build: 0.97, head: 'turban', goggles: false, veil: false, pauldron: 'none', skirt: 0.5, pack: false, mantle: true, bracers: false,
