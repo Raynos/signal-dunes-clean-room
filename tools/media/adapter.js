@@ -314,7 +314,8 @@ window.MEDIA_ADAPTER = {
     canvas() { return document.getElementById('game'); },
     hud(on) {
       const h = document.getElementById('ui');
-      if (h) h.style.visibility = on ? '' : 'hidden';
+      // opacity, not visibility: shown children (.on) override a hidden parent
+      if (h) { h.style.visibility = on ? '' : 'hidden'; h.style.opacity = on ? '' : '0'; }
     },
     reset() {
       const A = window.MEDIA_ADAPTER;
