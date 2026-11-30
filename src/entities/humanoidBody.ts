@@ -127,50 +127,59 @@ class MeshBuilder {
   col: number[] = [];
   si: number[] = [];
   sw: number[] = [];
+  fin: number[] = [];
   idx: number[] = [];
+  /** Rings added between each pair the caller gives (smooth silhouettes), and a radial multiplier. */
+  sub = 2;
+  radialK = 1;
+  /** Colour -> finish (0 cloth, 1 leather, 2 metal, 3 skin, 4 glass). */
+  finish = new Map<number, number>();
   private tmp = new THREE.Color();
 
-  vert(x: number, y: number, z: number, col: number, b: Ring['b'], w: Ring['w'], shade = 1): number {
+  /** `b` / `w`: up to four bone influences. `rgb` already shaded. */
+  private push(x: number, y: number, z: number, r: number, g: number, bl: number, fin: number, b: number[], w: number[]): number {
     const id = this.pos.length / 3;
     this.pos.push(x, y, z);
-    this.tmp.set(col);
-    this.col.push(this.tmp.r * shade, this.tmp.g * shade, this.tmp.b * shade);
-    this.si.push(b[0], b[1], b[2] ?? 0, 0);
-    const w2 = w[2] ?? 0;
-    const sum = w[0] + w[1] + w2 || 1;
-    this.sw.push(w[0] / sum, w[1] / sum, w2 / sum, 0);
+    this.col.push(r, g, bl);
+    this.fin.push(fin);
+    let sum = 0;
+    for (let i = 0; i < 4; i++) sum += w[i] ?? 0;
+    sum = sum || 1;
+    this.si.push(b[0] ?? 0, b[1] ?? 0, b[2] ?? 0, b[3] ?? 0);
+    this.sw.push((w[0] ?? 0) / sum, (w[1] ?? 0) / sum, (w[2] ?? 0) / sum, (w[3] ?? 0) / sum);
     return id;
+  }
+
+  vert(x: number, y: number, z: number, col: number, b: Ring['b'], w: Ring['w'], shade = 1): number {
+    this.tmp.set(col);
+    return this.push(x, y, z, this.tmp.r * shade, this.tmp.g * shade, this.tmp.b * shade, this.finish.get(col) ?? 0, b as number[], w as number[]);
   }
 
   /**
    * A closed tube through `rings`. `axis` is the direction the rings are stacked along; ring
    * radii rx / rz lie along the other two axes ('y': x,z   'z': x,y   'x': z,y).
    * Hooks get (ring index, angle): angle 0 = +u axis; for axis 'y' the FRONT (-z) is sin(a) = -1.
+   * The rings given are control rings: the surface is a spline through them, so a limb is a
+   * curve and not a stack of cones. Colour changes between rings stay crisp edges.
    */
-  tube(ringsIn: Ring[], o: TubeOpts = {}) {
-    // Where the colour changes between rings, double the ring so the edge is crisp, not a blend.
-    const rings: Ring[] = [];
-    const orig: number[] = [];
-    for (let i = 0; i < ringsIn.length; i++) {
-      if (i > 0 && ringsIn[i].col !== ringsIn[i - 1].col) {
-        rings.push({ ...ringsIn[i], col: ringsIn[i - 1].col });
-        orig.push(i);
-      }
-      rings.push(ringsIn[i]);
-      orig.push(i);
-    }
+  tube(rings: Ring[], o: TubeOpts = {}) {
     const axis = o.axis ?? 'y';
-    const radial = o.radial ?? 12;
+    const n = rings.length;
+    const radial = Math.max(6, Math.round((o.radial ?? 12) * this.radialK));
+    const sub = n > 1 ? Math.max(1, this.sub) : 1;
     const cap0 = o.cap0 ?? 0.5;
     const cap1 = o.cap1 ?? 0.5;
-    const base = this.pos.length / 3;
     const U: [number, number, number] = axis === 'x' ? [0, 0, 1] : [1, 0, 0];
     const V: [number, number, number] = axis === 'y' ? [0, 0, 1] : [0, 1, 0];
     const A: [number, number, number] = axis === 'x' ? [1, 0, 0] : axis === 'y' ? [0, 1, 0] : [0, 0, 1];
-    for (let ri = 0; ri < rings.length; ri++) {
-      const r = rings[ri];
-      const i = orig[ri];
+    // control data per (ring, angle)
+    interface CV { p: number[]; c0: number[]; c1: number[]; f0: number; f1: number; b: number[]; w: number[] }
+    const cv: CV[][] = [];
+    const rgb = (hex: number, sh: number) => { this.tmp.set(hex); return [this.tmp.r * sh, this.tmp.g * sh, this.tmp.b * sh]; };
+    for (let i = 0; i < n; i++) {
+      const r = rings[i];
       const e = r.e ?? 2;
+      const row: CV[] = [];
       for (let j = 0; j < radial; j++) {
         const a = (j / radial) * Math.PI * 2;
         const ca = Math.cos(a), sa = Math.sin(a);
@@ -179,35 +188,83 @@ class MeshBuilder {
         const u = ca * k * r.rx * sc, v = sa * k * r.rz * sc;
         const sk = o.weight?.(i, a, r);
         const d = o.disp?.(i, a);
-        this.vert(
-          r.c[0] + U[0] * u + V[0] * v + (d ? d[0] : 0), r.c[1] + U[1] * u + V[1] * v + (d ? d[1] : 0),
-          r.c[2] + U[2] * u + V[2] * v + (d ? d[2] : 0),
-          o.color?.(i, a) ?? r.col, sk ? sk.b : r.b, sk ? sk.w : r.w, o.shade ? o.shade(i, a) : 1,
-        );
+        const sh = o.shade ? o.shade(i, a) : 1;
+        const hook = o.color?.(i, a) ?? null;
+        // the stretch below this ring keeps the colour of the ring above it, up to a crisp edge here
+        const above = i > 0 ? rings[i - 1].col : r.col;
+        const hexIn = hook ?? above, hexOut = hook ?? r.col;
+        row.push({
+          p: [r.c[0] + U[0] * u + V[0] * v + (d ? d[0] : 0), r.c[1] + U[1] * u + V[1] * v + (d ? d[1] : 0), r.c[2] + U[2] * u + V[2] * v + (d ? d[2] : 0)],
+          c0: rgb(hexIn, sh), c1: rgb(hexOut, sh), f0: this.finish.get(hexIn) ?? 0, f1: this.finish.get(hexOut) ?? 0,
+          b: (sk ? sk.b : r.b) as number[], w: (sk ? sk.w : r.w) as number[],
+        });
       }
+      cv.push(row);
     }
+    const mixW = (a: CV, b: CV, t: number): { b: number[]; w: number[] } => {
+      if (t <= 0) return a;
+      const m = new Map<number, number>();
+      const add = (c: CV, k: number) => { let s = 0; for (const x of c.w) s += x ?? 0; s = s || 1; c.b.forEach((bn, q) => { const x = c.w[q] ?? 0; if (bn !== undefined && x > 0) m.set(bn, (m.get(bn) ?? 0) + (x / s) * k); }); };
+      add(a, 1 - t); add(b, t);
+      const top = [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4);
+      return { b: top.map((x) => x[0]), w: top.map((x) => x[1]) };
+    };
+    const base = this.pos.length / 3;
+    const rowStart: number[] = []; // first vertex of each emitted ring
     const tris: number[] = [];
-    for (let i = 0; i < rings.length - 1; i++) {
+    const emit = (i: number, t: number, edge: 0 | 1) => {
+      // ring at control i + t (0 <= t < 1), or exactly at control i with the incoming (0) / outgoing (1) colour
+      rowStart.push(this.pos.length / 3);
+      const i1 = Math.min(n - 1, i + 1);
       for (let j = 0; j < radial; j++) {
-        const j2 = (j + 1) % radial;
-        const a = base + i * radial + j, b = base + i * radial + j2;
-        const c = base + (i + 1) * radial + j, d = base + (i + 1) * radial + j2;
-        tris.push(a, c, b, b, c, d);
-      }
-    }
-    const capAt = (ri: number, dome: number, dir: number) => {
-      const r = rings[ri];
-      const d = Math.min(r.rx, r.rz) * dome * dir;
-      const cv = this.vert(r.c[0] + A[0] * d, r.c[1] + A[1] * d, r.c[2] + A[2] * d, r.col, r.b, r.w);
-      for (let j = 0; j < radial; j++) {
-        const j2 = (j + 1) % radial;
-        const a = base + ri * radial + j, b = base + ri * radial + j2;
-        if (dir < 0) tris.push(cv, a, b);
-        else tris.push(cv, b, a);
+        const a = cv[i][j], b = cv[i1][j];
+        let x = a.p[0], y = a.p[1], z = a.p[2];
+        if (t > 0) {
+          // chord-length Catmull-Rom between a and b
+          const pa = cv[Math.max(0, i - 1)][j].p, pb = cv[Math.min(n - 1, i1 + 1)][j].p;
+          const d0 = Math.hypot(a.p[0] - pa[0], a.p[1] - pa[1], a.p[2] - pa[2]);
+          const d1 = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]);
+          const d2 = Math.hypot(pb[0] - b.p[0], pb[1] - b.p[1], pb[2] - b.p[2]);
+          const ka = d1 / Math.max(1e-6, d0 + d1), kb = d1 / Math.max(1e-6, d1 + d2);
+          const t2 = t * t, t3 = t2 * t;
+          const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+          const q = [0, 0, 0];
+          for (let c = 0; c < 3; c++) q[c] = h00 * a.p[c] + h10 * (b.p[c] - pa[c]) * ka + h01 * b.p[c] + h11 * (pb[c] - a.p[c]) * kb;
+          x = q[0]; y = q[1]; z = q[2];
+        }
+        // colour along a stretch: from this ring's outgoing colour to the next ring's incoming one
+        const ca = edge === 0 && t === 0 ? a.c0 : a.c1, cb = b.c0;
+        const sk = mixW(a, b, t);
+        this.push(x, y, z, ca[0] + (cb[0] - ca[0]) * t, ca[1] + (cb[1] - ca[1]) * t, ca[2] + (cb[2] - ca[2]) * t,
+          t < 0.5 ? (edge === 0 && t === 0 ? a.f0 : a.f1) : b.f0, sk.b, sk.w);
       }
     };
-    if (cap0 >= 0) capAt(0, cap0, -1);
-    if (cap1 >= 0) capAt(rings.length - 1, cap1, 1);
+    const join = () => {
+      const r1 = rowStart[rowStart.length - 1], r0 = rowStart[rowStart.length - 2];
+      for (let j = 0; j < radial; j++) {
+        const j2 = (j + 1) % radial;
+        tris.push(r0 + j, r1 + j, r0 + j2, r0 + j2, r1 + j, r1 + j2);
+      }
+    };
+    emit(0, 0, 1);
+    for (let i = 0; i < n - 1; i++) {
+      for (let s = 1; s < sub; s++) { emit(i, s / sub, 1); join(); }
+      emit(i + 1, 0, 0); join();
+      // a colour change: the next stretch starts on its own ring, so the edge is not a blend
+      if (i + 1 < n - 1 && rings[i + 1].col !== rings[i].col) emit(i + 1, 0, 1);
+    }
+    const capAt = (start: number, ri: number, dome: number, dir: number) => {
+      const r = rings[ri];
+      const d = Math.min(r.rx, r.rz) * dome * dir;
+      const cvx = this.vert(r.c[0] + A[0] * d, r.c[1] + A[1] * d, r.c[2] + A[2] * d, dir < 0 ? r.col : (ri > 0 ? rings[ri - 1].col : r.col), r.b, r.w);
+      for (let j = 0; j < radial; j++) {
+        const j2 = (j + 1) % radial;
+        if (dir < 0) tris.push(cvx, start + j, start + j2);
+        else tris.push(cvx, start + j2, start + j);
+      }
+    };
+    if (cap0 >= 0) capAt(rowStart[0], 0, cap0, -1);
+    if (cap1 >= 0) capAt(rowStart[rowStart.length - 1], n - 1, cap1, 1);
     // Make sure the tube faces outward whatever the axis handedness and stacking direction.
     const p = this.pos;
     const ia = tris[0], ib = tris[1], ic = tris[2];
@@ -221,6 +278,7 @@ class MeshBuilder {
       if (flip) this.idx.push(tris[i], tris[i + 2], tris[i + 1]);
       else this.idx.push(tris[i], tris[i + 1], tris[i + 2]);
     }
+    void base;
   }
 
   /** An ellipsoid blob (pads, pouches, knuckles) bound to one bone. */
@@ -240,6 +298,7 @@ class MeshBuilder {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
+    g.setAttribute('aFin', new THREE.Float32BufferAttribute(this.fin, 1));
     g.setIndex(this.idx);
     g.computeVertexNormals();
     return g;
@@ -252,9 +311,13 @@ function r(
   return { c, rx, rz, col, b: [b0, b1], w: [1 - w1, w1], e };
 }
 
-export function buildHumanoidGeometry(o: Outfit): THREE.BufferGeometry {
+export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeometry {
   const m = new MeshBuilder();
   const C = o.colors;
+  // the hero is on screen all game, an arm's length from the lens in every scripted shot
+  m.sub = hero ? 3 : 2;
+  m.radialK = hero ? 1.34 : 1;
+  m.finish.set(C.skin, 3).set(C.leather, 1).set(C.metal, 2).set(0x10161e, 4);
   const k = o.build;
   const DARK = 0x0d0b0c;
   /** Soft cloth folds: a few shallow vertical pleats that shift with height. */
@@ -528,7 +591,7 @@ export function buildHumanoidGeometry(o: Outfit): THREE.BufferGeometry {
       // pointed front and back, like a poncho
       disp: (ring, a) => {
         const t = ring / n;
-        return [0, -t * t * (0.16 * Math.pow(Math.abs(Math.sin(a)), 3) + 0.01 * Math.sin(a * 9)), 0];
+        return [0, -t * t * (0.16 * Math.pow(Math.abs(Math.sin(a)), 3) + 0.008 * Math.sin(a * 5)), 0];
       },
       shade: (ring, a) => (0.76 + 0.24 * Math.abs(Math.sin(a * 4 + ring * 0.7))) * (1 - 0.1 * (ring / n)),
       scale: (ring, a) => 1 + 0.03 * Math.sin(a * 8 + ring * 0.7) * (ring / n),
@@ -590,26 +653,57 @@ const matCache = new Map<string, THREE.MeshStandardMaterial>();
 export function fabric<T extends THREE.Material>(mat: T): T {
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying float vFin;\nattribute float aFin;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\nvFin = aFin;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform sampler2D uNoiseTex;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying float vFin;\nuniform sampler2D uNoiseTex;')
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
+        // what this is made of: 0 cloth, 1 leather, 2 metal, 3 skin, 4 glass
+        float fCloth = 1.0 - smoothstep(0.3, 0.7, vFin);
+        float fLeather = smoothstep(0.3, 0.7, vFin) * (1.0 - smoothstep(1.3, 1.7, vFin));
+        float fMetal = smoothstep(1.3, 1.7, vFin) * (1.0 - smoothstep(2.3, 2.7, vFin));
+        float fSkin = smoothstep(2.3, 2.7, vFin) * (1.0 - smoothstep(3.3, 3.7, vFin));
+        float fGlass = smoothstep(3.3, 3.7, vFin);
+        vec2 fUv = vec2(vRest.x + vRest.z * 0.6, vRest.y);
         vec4 fbA = texture2D(uNoiseTex, vRest.xy * 2.3 + vRest.z * 1.7);
-        vec4 fbB = texture2D(uNoiseTex, vec2(vRest.x + vRest.z, vRest.y) * 11.0);
-        vec4 fbC = texture2D(uNoiseTex, vec2(vRest.x - vRest.z, vRest.y) * 37.0);
-        // sun-bleach and grime in broad patches, thread in fine ones
-        diffuseColor.rgb *= 0.88 + 0.08 * fbA.r + 0.1 * fbB.g + 0.1 * fbC.b;
+        vec4 fbS = texture2D(uNoiseTex, fUv * vec2(13.0, 1.1));  // slubs: long along the warp
+        vec4 fbT = texture2D(uNoiseTex, fUv * vec2(1.4, 19.0));  // weft streaks
+        vec4 fbG = texture2D(uNoiseTex, fUv * 46.0);             // grain
+        // threads, shown only while a thread is wider than a pixel
+        vec2 fTh = fUv * 2300.0;
+        float fThK = 1.0 - smoothstep(0.5, 1.6, max(fwidth(fTh.x), fwidth(fTh.y)));
+        float weave = sin(fTh.x) * sin(fTh.y) * fThK;
+        // cloth: sun-bleach in broad patches, slubs and thread in fine ones
+        diffuseColor.rgb *= 1.0 + fCloth * (-0.07 + 0.07 * fbA.r + 0.13 * (fbS.g - 0.5) + 0.1 * (fbT.b - 0.5) + 0.045 * weave);
+        // leather: scuffed pale along its grain, dark in the creases
+        diffuseColor.rgb *= 1.0 + fLeather * (0.16 * (fbG.r - 0.5) + 0.2 * (fbS.b - 0.5));
+        diffuseColor.rgb *= 1.0 + fSkin * 0.1 * (fbG.g - 0.5);
+        diffuseColor.rgb *= 1.0 + fMetal * 0.16 * (fbG.b - 0.5);
         // dust gathers low: boots and hems take on the colour of the sand
-        float dusty = (1.0 - smoothstep(0.0, 0.42, vRest.y)) * (0.3 + 0.4 * fbB.r);
+        float dusty = (1.0 - smoothstep(0.0, 0.42, vRest.y)) * (0.42 + 0.2 * fbS.r) * (1.0 - fMetal);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.4, 0.25), dusty * 0.5);`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         /* glsl */ `#include <normal_fragment_maps>
-        normal = normalize(normal + (vec3(fbB.r, fbB.g, fbC.a) - 0.5) * 0.42 + (vec3(fbA.g, fbA.b, fbA.a) - 0.5) * 0.25);`,
+        normal = normalize(normal
+          + fCloth * (vec3(fbS.r - 0.5, 0.0, fbS.a - 0.5) * 0.16 + vec3(cos(fTh.x) * sin(fTh.y), sin(fTh.x) * cos(fTh.y), 0.0) * 0.13 * fThK)
+          + (fLeather + fSkin * 0.4) * (vec3(fbG.r, fbG.g, fbG.a) - 0.5) * 0.14
+          + fMetal * (vec3(fbG.g, fbG.b, fbG.a) - 0.5) * 0.1);
+        roughnessFactor = mix(roughnessFactor, 0.5, fLeather);
+        roughnessFactor = mix(roughnessFactor, 0.62, fSkin);
+        roughnessFactor = mix(roughnessFactor, 0.3, fMetal);
+        roughnessFactor = mix(roughnessFactor, 0.12, fGlass);
+        metalnessFactor = mix(metalnessFactor, 0.9, fMetal);
+        {
+          // metal and glass show the sky: a horizon band, blue above, sand below
+          vec3 fRv = reflect(-normalize(vViewPosition), normal);
+          vec3 fRw = normalize((vec4(fRv, 0.0) * viewMatrix).xyz);
+          vec3 fEnv = fRw.y > 0.0 ? mix(uSkyHorizon * 1.25, uSkyZenith, pow(fRw.y, 0.45)) : mix(uSkyHorizon * 1.25, uAmbGround * 1.6, min(1.0, -fRw.y * 3.0));
+          totalEmissiveRadiance += (diffuseColor.rgb * fMetal * 0.8 + vec3(0.25) * fGlass) * fEnv * (1.0 - 0.85 * uUnderground);
+        }`,
       );
   };
   return mat;
@@ -625,11 +719,11 @@ export function makeClothMaterial(rim = 0.2): THREE.MeshStandardMaterial {
   return mat;
 }
 
-export function buildHumanoid(outfit: Outfit, opts: { unique?: boolean } = {}): HumanoidBody {
-  const key = JSON.stringify(outfit);
+export function buildHumanoid(outfit: Outfit, opts: { unique?: boolean; hero?: boolean } = {}): HumanoidBody {
+  const key = JSON.stringify(outfit) + (opts.hero ? ':hero' : '');
   let geo = geoCache.get(key);
   if (!geo) {
-    geo = buildHumanoidGeometry(outfit);
+    geo = buildHumanoidGeometry(outfit, !!opts.hero);
     geoCache.set(key, geo);
   }
   const material = opts.unique

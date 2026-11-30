@@ -31,12 +31,12 @@ export class PlayerRig {
 
   constructor() {
     const o = OUTFITS.wanderer;
-    this.body = buildHumanoid(o, { unique: true });
+    this.body = buildHumanoid(o, { unique: true, hero: true });
     this.anim = new HumanoidAnimator(this.body);
     this.group.add(this.body.group);
     G.scene.add(this.group);
 
-    this.cloak = new ClothSheet({ cols: 11, rows: 10, topWidth: 0.62, bottomWidth: 1.05, length: 0.86, color: o.colors.cloak, trim: o.colors.trim, restOrigin: [0, 1.45, 0.2] });
+    this.cloak = new ClothSheet({ cols: 11, rows: 10, topWidth: 0.62, bottomWidth: 1.05, length: 0.86, color: o.colors.cloak, trim: o.colors.trim, restOrigin: [0, 1.45, 0.2], worked: true });
     this.scarfA = new ClothSheet({ cols: 2, rows: 9, topWidth: 0.1, bottomWidth: 0.075, length: 0.86, color: o.colors.scarf, trim: 0xf1c15a, restOrigin: [0.4, 1.5, 0.3] });
     this.scarfB = new ClothSheet({ cols: 2, rows: 7, topWidth: 0.09, bottomWidth: 0.06, length: 0.6, color: o.colors.scarf, trim: 0xf1c15a, restOrigin: [0.6, 1.5, 0.3] });
     this.scarfA.gravity = 4.2; this.scarfA.windScale = 2.6; this.scarfA.drag = 1.6;

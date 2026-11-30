@@ -466,6 +466,220 @@ function buildBow(k: Kit) {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Held weapons: what is in a hand or slung on a back, seen from a few metres. Same finishes.
+// Weapon space: grip at the origin, long axis along -z, edge / underside along -y.
+// ---------------------------------------------------------------------------------------------
+
+interface Trim { steel: number; edge: number; fuller: number; trim: number; grip: number; gripDk: number }
+/** One look per rarity, so better steel is seen in the hand and not just in the numbers. */
+const TRIMS: Trim[] = [
+  { steel: 0xaeb4bd, edge: 0xeef1f5, fuller: 0x6c727c, trim: BRASS, grip: LEATHER, gripDk: 0x4a3120 },
+  { steel: 0x9fb0c4, edge: 0xf4f8fc, fuller: 0x5d6b7e, trim: 0xd9dde4, grip: 0x6a1f1a, gripDk: 0x8a2c22 },
+  { steel: 0x5e6472, edge: 0xf3e3b4, fuller: 0x2f333c, trim: GOLD, grip: INDIGO_DK, gripDk: INDIGO },
+  { steel: 0x3a3c46, edge: 0xffd98c, fuller: 0x8a2c1e, trim: GOLD, grip: 0x1c1a18, gripDk: 0x6a1f1a },
+];
+
+interface BladeOpts { len: number; depth: number; curve: number; z0: number; thick?: number; swell?: number; wave?: number; tip?: number; t: Trim }
+
+/**
+ * A single-edged blade from z0 toward -z: a flat spine up, a ground edge down and a fuller along
+ * each flat. Faceted on purpose, so every plane of the steel takes its own light as it turns.
+ */
+function blade(k: Kit, o: BladeOpts) {
+  const N = 24, th = (o.thick ?? 0.0072) / 2, tipAt = o.tip ?? 0.76, h0 = o.depth / 2;
+  const cSteel = new THREE.Color(o.t.steel), cEdge = new THREE.Color(o.t.edge), cFull = new THREE.Color(o.t.fuller);
+  const faceCol = [cSteel.clone().multiplyScalar(0.7), cSteel, cFull, cSteel.clone().lerp(cFull, 0.35), cEdge, cEdge, cSteel.clone().lerp(cFull, 0.35), cFull, cSteel];
+  const rings: number[][] = [];
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, z = z0of(t), dyc = 2 * o.curve * t, tl = Math.hypot(dyc, o.len) || 1;
+    const uy = o.len / tl, uz = dyc / tl; // the section's up, square to the curve
+    const wide = h0 * (1 + (o.swell ?? 0) * Math.exp(-Math.pow((t - 0.66) / 0.2, 2)));
+    const u = Math.max(0, (t - tipAt) / (1 - tipAt)), h = Math.max(0.0006, wide * Math.sqrt(1 - u * u));
+    const yc = o.curve * t * t + (o.wave ? Math.sin(t * Math.PI * 6) * o.wave * (1 - t * 0.6) : 0) + (wide - h) * 0.85;
+    const ts = th * (1 - 0.62 * t), groove = (1 - Math.min(1, Math.max(0, (t - 0.55) / 0.3))) * Math.min(1, t * 9);
+    const sec: [number, number][] = [
+      [-ts, h], [ts, h], [ts * 0.96, h * 0.56], [ts * (0.93 - 0.5 * groove), h * 0.24], [ts * 0.88, -h * 0.12], [0, -h],
+      [-ts * 0.88, -h * 0.12], [-ts * (0.93 - 0.5 * groove), h * 0.24], [-ts * 0.96, h * 0.56],
+    ];
+    const r: number[] = [];
+    for (const [x, v] of sec) r.push(x, yc + uy * v, z + uz * v);
+    rings.push(r);
+  }
+  function z0of(t: number) { return o.z0 - o.len * t; }
+  const pos: number[] = [], col: number[] = [];
+  const M = 9;
+  const tri = (a: number[], ai: number, b: number[], bi: number, c: number[], ci: number, cc: THREE.Color) => {
+    pos.push(a[ai * 3], a[ai * 3 + 1], a[ai * 3 + 2], b[bi * 3], b[bi * 3 + 1], b[bi * 3 + 2], c[ci * 3], c[ci * 3 + 1], c[ci * 3 + 2]);
+    for (let q = 0; q < 3; q++) col.push(cc.r, cc.g, cc.b);
+  };
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+    const j2 = (j + 1) % M, a = rings[i], b = rings[i + 1];
+    tri(a, j, b, j, a, j2, faceCol[j]);
+    tri(a, j2, b, j, b, j2, faceCol[j]);
+  }
+  for (let j = 1; j < M - 1; j++) tri(rings[0], 0, rings[0], j, rings[0], j + 1, faceCol[0]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  k.put(g, METAL);
+}
+
+/** A wound grip along z with a cap at the back; `hook` bends the pommel toward the edge. */
+function hilt(k: Kit, t: Trim, z0: number, z1: number, r: number, hook = 0) {
+  const n = Math.max(3, Math.round((z1 - z0) / 0.013));
+  for (let i = 0; i < n; i++) {
+    const z = z0 + ((i + 0.5) / n) * (z1 - z0), w = (z1 - z0) / n / 2, s = 1 + 0.1 * Math.sin((i / (n - 1)) * Math.PI);
+    k.sweep([[0, 0, z - w, r * 0.9 * s, r * 1.12 * s, t.grip], [0, 0, z, r * s, r * 1.24 * s, t.gripDk], [0, 0, z + w, r * 0.9 * s, r * 1.12 * s, t.grip]], 12, MATTE, { capA: false, capB: false });
+  }
+  k.sweep([
+    [0, 0, z1 - 0.002, r * 1.0, r * 1.24, t.trim], [0, -hook * 0.25, z1 + 0.012, r * 1.18, r * 1.42, t.trim],
+    [0, -hook * 0.7, z1 + 0.026, r * 1.12, r * 1.3, t.trim], [0, -hook * 1.2, z1 + 0.036, r * 0.6, r * 0.7, t.trim],
+  ], 12, METAL);
+}
+
+/** A cross-guard at z: quillons along y with swollen ends, and langets down the blade. */
+function guard(k: Kit, t: Trim, z: number, half: number, r: number) {
+  const pts: number[][] = [];
+  for (let i = 0; i <= 12; i++) {
+    const u = (i / 12) * 2 - 1, a = Math.abs(u);
+    pts.push([0, u * half, z + a * a * half * 0.22, r * (1.15 - 0.45 * a + (a > 0.86 ? 0.5 : 0)), r * (1.0 - 0.35 * a + (a > 0.86 ? 0.45 : 0)), t.trim]);
+  }
+  k.sweep(pts, 10, METAL, {}, [0, 0, 1]);
+  k.box(r * 1.5, half * 0.5, half * 0.62, METAL, t.trim, 0, 0, z - half * 0.3);
+}
+
+function buildScimitar(k: Kit, t: Trim) {
+  blade(k, { len: 0.76, depth: 0.056, curve: 0.2, z0: -0.085, swell: 0.26, t });
+  guard(k, t, -0.08, 0.07, 0.0085);
+  hilt(k, t, -0.072, 0.09, 0.0135, 0.02);
+}
+
+function buildDagger(k: Kit, t: Trim) {
+  blade(k, { len: 0.31, depth: 0.036, curve: 0.03, z0: -0.058, thick: 0.007, tip: 0.6, wave: t === TRIMS[0] ? 0 : 0.004, t });
+  guard(k, t, -0.054, 0.04, 0.006);
+  hilt(k, t, -0.048, 0.07, 0.012, 0.008);
+}
+
+const woodGrain = (i: number, a: number, base: number) =>
+  _c.set(base).lerp(new THREE.Color(WALNUT_DK), (0.5 + 0.5 * Math.sin(a * 5 + i * 0.6) * Math.sin(a * 2 + i * 0.23 + 1)) * 0.7).getHex();
+
+function buildPolearm(k: Kit, cls: string, t: Trim) {
+  const len = cls === 'lance' ? 2.9 : cls === 'javelin' ? 1.5 : 2.1, back = cls === 'lance' ? 1.0 : len * 0.36, tip = -(len - back);
+  const wood = cls === 'lance' ? LACQUER : 0x6a4428;
+  const shaft: number[][] = [];
+  for (let i = 0; i <= 12; i++) { const z = back + (tip - back) * (i / 12); shaft.push([0, 0, z, 0.0165 - 0.002 * (i / 12), 0.0165 - 0.002 * (i / 12), wood]); }
+  k.sweep(shaft, 10, GLOSS, { tint: woodGrain });
+  // the head: a leaf with a mid-rib, a socket and a collar
+  const hl = cls === 'lance' ? 0.44 : cls === 'javelin' ? 0.24 : 0.34, hw = cls === 'javelin' ? 0.026 : 0.04;
+  const head: number[][] = [];
+  for (let i = 0; i <= 10; i++) {
+    const u = i / 10, w = Math.sin(Math.min(1, u * 1.35) * Math.PI * 0.5) * Math.pow(1 - u, 0.75) * 1.6;
+    head.push([0, 0, tip - 0.05 - u * hl, 0.0035 + 0.006 * (1 - u), Math.max(0.0012, hw * Math.min(1, w)), t.steel]);
+  }
+  k.sweep(head, 4, METAL, { flat: true, tint: (_i, a) => (Math.abs(Math.cos(a)) > 0.5 ? t.edge : t.steel) });
+  k.sweep(alongZ([[tip + 0.07, 0.0185, t.trim], [tip + 0.06, 0.0215, t.trim], [tip + 0.045, 0.02, t.trim], [tip, 0.019, t.steel], [tip - 0.06, 0.012, t.steel]]), 12, METAL);
+  k.sweep(alongZ([[back, 0.017, t.trim], [back + 0.05, 0.015, t.trim], [back + 0.085, 0.004, t.steel]]), 10, METAL);
+  // hand wraps where it is carried
+  for (const z of [0.0, -0.3]) for (let i = 0; i < 6; i++) {
+    const zz = z + 0.035 - i * 0.014;
+    k.sweep(alongZ([[zz + 0.006, 0.0172, t.grip], [zz, 0.0186, t.gripDk], [zz - 0.006, 0.0172, t.grip]]), 10, MATTE, { capA: false, capB: false });
+  }
+  if (cls !== 'javelin') {
+    // a horsehair tassel and a pennon under the head
+    k.put(new THREE.ConeGeometry(0.03, 0.2, 9, 1, true), MATTE, RED, 0, -0.09, tip + 0.09, Math.PI, 0, 0);
+    k.box(0.003, 0.15, 0.085, MATTE, t.trim === GOLD ? INDIGO : GOLD, 0, -0.1, tip + 0.19, 0.12, 0, 0);
+  }
+  if (cls === 'lance') k.put(new THREE.ConeGeometry(0.07, 0.2, 14), METAL, t.trim, 0, 0, -0.16, Math.PI / 2, 0, 0);
+}
+
+function buildMaul(k: Kit, t: Trim) {
+  const haft: number[][] = [];
+  for (let i = 0; i <= 10; i++) { const z = 0.42 - 1.4 * (i / 10); haft.push([0, 0, z, 0.02 - 0.003 * Math.sin((i / 10) * Math.PI), 0.021 - 0.003 * Math.sin((i / 10) * Math.PI), 0x6a4428]); }
+  k.sweep(haft, 10, GLOSS, { tint: woodGrain });
+  const slab = (w: number, h: number, z0: number, z1: number, color: number, mat: number) =>
+    k.sweep(alongZ([[z0, w * Math.SQRT2 * 0.94, h * Math.SQRT2 * 0.94, color], [z0 - 0.012, w * Math.SQRT2, h * Math.SQRT2, color], [z1 + 0.012, w * Math.SQRT2, h * Math.SQRT2, color], [z1, w * Math.SQRT2 * 0.94, h * Math.SQRT2 * 0.94, color]]), 4, mat, { flat: true, phase: Math.PI / 4 });
+  slab(0.082, 0.1, -0.8, -1.1, 0x2c2d33, METAL);
+  slab(0.09, 0.108, -0.83, -0.87, t.trim, METAL);
+  slab(0.09, 0.108, -1.03, -1.07, t.trim, METAL);
+  k.put(new THREE.ConeGeometry(0.05, 0.17, 4), METAL, t.steel, 0, 0.18, -0.95);
+  for (const sx of [-1, 1]) for (const z of [-0.9, -1.0]) k.ball([sx * 0.084, 0.02, z], 0.014, METAL, t.trim);
+  k.sweep(alongZ([[0.42, 0.022, t.trim], [0.45, 0.027, t.trim], [0.47, 0.016, t.trim]]), 10, METAL);
+  for (let i = 0; i < 9; i++) { const z = 0.06 - i * 0.015; k.sweep(alongZ([[z + 0.0065, 0.0205, t.grip], [z, 0.022, t.gripDk], [z - 0.0065, 0.0205, t.grip]]), 10, MATTE, { capA: false, capB: false }); }
+}
+
+function buildClub(k: Kit) {
+  const pts: number[][] = [];
+  for (let i = 0; i <= 14; i++) {
+    const u = i / 14, z = 0.14 - 0.72 * u, r = 0.019 + 0.012 * u + 0.05 * Math.exp(-Math.pow((u - 0.9) / 0.12, 2)) + (u < 0.06 ? 0.008 : 0);
+    pts.push([0, 0, z, r, r * 0.92, BONE]);
+  }
+  k.sweep(pts, 12, GLOSS, { tint: (i, a, base) => _c.set(base).multiplyScalar(0.8 + 0.2 * Math.sin(a * 3 + i * 0.9)).getHex() });
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    k.put(new THREE.ConeGeometry(0.02, 0.1, 6), METAL, IRON, Math.sin(a) * 0.085, Math.cos(a) * 0.085, -0.5 - (i % 2) * 0.03, 0, 0, -a);
+  }
+  for (let i = 0; i < 5; i++) { const z = 0.08 - i * 0.016; k.sweep(alongZ([[z + 0.007, 0.0205, LEATHER], [z, 0.0225, 0x4a3120], [z - 0.007, 0.0205, LEATHER]]), 10, MATTE, { capA: false, capB: false }); }
+}
+
+function buildStaff(k: Kit) {
+  const pts: number[][] = [];
+  for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push([Math.sin(u * 7) * 0.006, 0, 0.75 - 1.7 * u, 0.02 - 0.004 * u, 0.02 - 0.004 * u, 0x2c2420]); }
+  k.sweep(pts, 10, GLOSS, { tint: woodGrain });
+  k.put(new THREE.TorusGeometry(0.11, 0.012, 8, 28), METAL, BRASS, 0, 0, -1.07, 0, Math.PI / 2, 0);
+  k.put(new THREE.OctahedronGeometry(0.05, 0), GLOSS, 0x9af0e0, 0, 0, -1.07);
+  k.sweep(alongZ([[-0.9, 0.026, BRASS], [-0.94, 0.03, BRASS], [-0.97, 0.018, BRASS]]), 10, METAL);
+}
+
+function buildWhipHandle(k: Kit, t: Trim) {
+  hilt(k, t, -0.15, 0.1, 0.0145, 0);
+  k.sweep(alongZ([[-0.15, 0.015, t.trim], [-0.165, 0.0125, t.trim], [-0.17, 0.011, 0x2a1c14], [-0.25, 0.008, 0x2a1c14]]), 10, METAL);
+  k.put(new THREE.TorusGeometry(0.02, 0.0028, 6, 14), MATTE, t.gripDk, 0, -0.018, 0.118, 0, Math.PI / 2, 0);
+}
+
+function buildWhipCoil(k: Kit) {
+  for (let i = 0; i < 4; i++) k.put(new THREE.TorusGeometry(0.086 - i * 0.01, 0.0095, 8, 28), MATTE, i % 2 ? 0x2a1c14 : LEATHER, (i - 1.5) * 0.004, -0.02 - i * 0.004, 0.011 * i, 0, Math.PI / 2, 0.1 * i);
+  hilt(k, TRIMS[0], -0.14, 0.02, 0.013, 0);
+  k.box(0.012, 0.05, 0.02, MATTE, 0x4a3120, 0, 0.06, 0.012);
+}
+
+const heldCache = new Map<string, THREE.Mesh | null>();
+
+/**
+ * A weapon for a hand or a back, or null for a class this file does not know. `rarity` (0 common
+ * .. 3 epic) picks the steel and the fittings.
+ */
+export function makeHeldWeapon(cls: string, rarity = 0): THREE.Mesh | null {
+  const key = `${cls}:${rarity}`;
+  if (!heldCache.has(key)) {
+    const k = new Kit(), t = TRIMS[Math.max(0, Math.min(TRIMS.length - 1, rarity | 0))];
+    let ok = true;
+    switch (cls) {
+      case 'scimitar': buildScimitar(k, t); break;
+      case 'daggers': buildDagger(k, t); break;
+      case 'spear': case 'lance': case 'javelin': buildPolearm(k, cls, t); break;
+      case 'maul': case 'hammer': buildMaul(k, t); break;
+      case 'club': buildClub(k); break;
+      case 'staff': buildStaff(k); break;
+      case 'whip': buildWhipHandle(k, t); break;
+      case 'whipcoil': buildWhipCoil(k); break;
+      case 'rifle': buildRifle(k); break;
+      case 'repeater': buildRepeater(k); break;
+      case 'bow':
+        buildBow(k);
+        for (const s of [-1, 1]) k.seg([0, BOW_STRING.y, 0], [0, BOW_STRING.y, s * BOW_STRING.z], 0.0017, MATTE, STRING, 5);
+        break;
+      default: ok = false;
+    }
+    const proto = ok ? k.mesh() : null;
+    proto?.traverse((m) => { m.castShadow = true; m.frustumCulled = false; });
+    heldCache.set(key, proto);
+  }
+  const proto = heldCache.get(key);
+  return proto ? proto.clone() : null;
+}
+
 /** A first-person weapon with the hand that steadies it (the trigger and drawing hands are their own meshes). */
 export function makeViewWeapon(cls: string): THREE.Mesh | null {
   const k = new Kit();

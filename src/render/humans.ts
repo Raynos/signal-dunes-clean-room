@@ -8,10 +8,10 @@ import type { CreatureAction, CreaturePose, CreatureVisual } from '../core/contr
 import { buildHumanoid, OUTFITS, type HumanoidBody, type Outfit } from '../entities/humanoidBody';
 import { HumanoidAnimator, makeDrive, type HumanoidMode } from '../entities/humanoidAnim';
 import { NPCS } from '../world/cast';
-import { ITEMS } from '../rpg/items';
+import { ITEMS, RARITY_RANK } from '../rpg/items';
 import { atmo } from './atmosphere';
 import { makePose } from './creatures/beastKit';
-import { makeViewWeapon, viewArm, viewArrow, viewDrawHand, viewForeHand, viewTrigHand, VIEW_ARMS, BOW_STRING } from './viewmodel';
+import { makeHeldWeapon, makeViewWeapon, viewArm, viewArrow, viewDrawHand, viewForeHand, viewTrigHand, VIEW_ARMS, BOW_STRING } from './viewmodel';
 
 // ---------------------------------------------------------------------------------------------
 // Weapons
@@ -135,9 +135,9 @@ function buildWeapon(cls: string): THREE.BufferGeometry {
   return p.build();
 }
 
-export function makeWeapon(cls: string): THREE.Mesh {
+export function makeWeapon(cls: string, rarity = 0): THREE.Mesh {
   // first-person weapons come with the hands that hold them
-  const fpw = cls.endsWith('fp') ? makeViewWeapon(cls) : null;
+  const fpw = cls.endsWith('fp') ? makeViewWeapon(cls) : makeHeldWeapon(cls, rarity);
   if (fpw) return fpw;
   let g = weaponGeo.get(cls);
   if (!g) { g = buildWeapon(cls); weaponGeo.set(cls, g); }
@@ -402,9 +402,11 @@ export class PlayerWeapons {
     G.scene.add(this.view);
   }
 
-  private get(cls: string): THREE.Mesh {
-    let m = this.meshes.get(cls);
-    if (!m) { m = makeWeapon(cls); this.meshes.set(cls, m); }
+  private get(cls: string, itemId?: string | null): THREE.Mesh {
+    const rarity = Math.min(3, RARITY_RANK[ITEMS[itemId ?? '']?.rarity ?? 'common'] ?? 0);
+    const key = `${cls}:${rarity}`;
+    let m = this.meshes.get(key);
+    if (!m) { m = makeWeapon(cls, rarity); this.meshes.set(key, m); }
     return m;
   }
   private put(m: THREE.Mesh, parent: THREE.Object3D) {
@@ -434,9 +436,9 @@ export class PlayerWeapons {
     const inHand: string | null = stance === 'none' ? (act && act.anim === 'holster' ? c.weaponClass : null) : stance === 'whip' ? 'whip' : c.weaponClass;
     for (const m of this.meshes.values()) m.visible = false;
     const firstPerson = fp > 0.6 && !!inHand && !!VIEW[inHand];
-    if (melee) { const m = this.get(melee); if (inHand === melee) this.put(m, this.rig.handR); else this.sling(m, melee); }
-    if (ranged) { if (inHand === ranged && firstPerson) this.put(this.get(ranged + 'fp'), this.viewHold); else { const m = this.get(ranged); if (inHand === ranged) this.put(m, this.rig.handR); else this.sling(m, ranged); } }
-    if (inHand === 'whip') this.put(this.get('whip'), this.rig.handR);
+    if (melee) { const m = this.get(melee, eq.melee); if (inHand === melee) this.put(m, this.rig.handR); else this.sling(m, melee); }
+    if (ranged) { if (inHand === ranged && firstPerson) this.put(this.get(ranged + 'fp'), this.viewHold); else { const m = this.get(ranged, eq.ranged); if (inHand === ranged) this.put(m, this.rig.handR); else this.sling(m, ranged); } }
+    if (inHand === 'whip') this.put(this.get('whip', eq.whip), this.rig.handR);
     this.coil.visible = !!eq.whip && inHand !== 'whip' && fp < 0.8;
     this.offhand.visible = inHand === 'daggers' && fp < 0.8;
     if (fp >= 0.82 && !firstPerson) for (const m of this.meshes.values()) m.visible = false;
