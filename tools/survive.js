@@ -23,7 +23,8 @@ S.tick=function(){S.n++;var m=G.motor,p=m.pos,now=G.time.now,rp=G.rpg;
  // drink: tap, then leave it alone for the length of a sip
  if(S.sipT>0)S.sipT--;
  if(S.sipT===8)I.virtualPress('heal',false);
- if(rp.hp<rp.maxHp*0.5&&rp.waterskin.charges>0&&S.sipT<=0){I.virtualPress('heal',true);S.sipT=10;S.stats.sips++}
+ if(S.ch!==undefined&&rp.waterskin.charges<S.ch)S.stats.sips+=S.ch-rp.waterskin.charges;S.ch=rp.waterskin.charges;
+ if(rp.hp<rp.maxHp*0.5&&rp.waterskin.charges>0&&S.sipT<=0){I.virtualPress('heal',true);S.sipT=10}
  // ground warnings
  var worst=null;
  for(var i=S.tele.length-1;i>=0;i--){var t=S.tele[i],rem=t.dur-(now-t.t0);if(rem<-0.15){S.tele.splice(i,1);continue}
