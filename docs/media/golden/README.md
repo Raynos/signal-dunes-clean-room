@@ -1,6 +1,6 @@
 # Golden frames
 
-Fixed lenses, HUD off, landscape 874x402: the frames every change to the look is measured against.
+Fixed lenses, HUD off, in portrait, landscape and desktop: the frames every change to the look is measured against. Each lens is framed for landscape; the portrait take opens it to a 72 degree field of view.
 
 Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions live in `tools/media/shots.js`; regenerate this file with `node tools/media/readme.mjs`.
 
@@ -34,9 +34,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## First Sight toward the Sleeper
 
-![First Sight toward the Sleeper](first-sight.jpg)
+<a href="first-sight-p.jpg"><img src="first-sight-p.jpg" height="180" alt="First Sight toward the Sleeper, portrait 402x874"></a> <a href="first-sight-l.jpg"><img src="first-sight-l.jpg" height="180" alt="First Sight toward the Sleeper, landscape 874x402"></a> <a href="first-sight-d.jpg"><img src="first-sight-d.jpg" height="180" alt="First Sight toward the Sleeper, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Sleeper's peaked mass behind the mesas of Redwall at dawn, Lastwater small at its foot on the left, a pale moon overhead.
 - **Where:** A fixed lens at First Sight (18, 192) on the Salt Road, looking north-east; mood dawn.
@@ -44,9 +44,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## Lastwater from the air
 
-![Lastwater from the air](lastwater-aerial.jpg)
+<a href="lastwater-aerial-p.jpg"><img src="lastwater-aerial-p.jpg" height="180" alt="Lastwater from the air, portrait 402x874"></a> <a href="lastwater-aerial-l.jpg"><img src="lastwater-aerial-l.jpg" height="180" alt="Lastwater from the air, landscape 874x402"></a> <a href="lastwater-aerial-d.jpg"><img src="lastwater-aerial-d.jpg" height="180" alt="Lastwater from the air, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Lastwater from the air: the round wall and its four gates, the blue Well-Pool in palms, striped sails over the plaza, and Lastwater Rock throwing its shadow across the town.
 - **Where:** A lens 60 m over the dunes south-east of Lastwater (55, 75), looking at the hub; mood golden.
@@ -54,9 +54,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Well-Pool
 
-![The Well-Pool](well-pool.jpg)
+<a href="well-pool-p.jpg"><img src="well-pool-p.jpg" height="180" alt="The Well-Pool, portrait 402x874"></a> <a href="well-pool-l.jpg"><img src="well-pool-l.jpg" height="180" alt="The Well-Pool, landscape 874x402"></a> <a href="well-pool-d.jpg"><img src="well-pool-d.jpg" height="180" alt="The Well-Pool, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Well-Pool at eye height: Dalia Fenn's water stall and pots on the bank, palms and bunting, mudbrick houses and Lastwater Rock behind.
 - **Where:** A lens on the east bank of the Well-Pool (-4, 34), Lastwater; mood golden.
@@ -64,9 +64,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Razor's slip face
 
-![The Razor's slip face](razor-slip-face.jpg)
+<a href="razor-slip-face-p.jpg"><img src="razor-slip-face-p.jpg" height="180" alt="The Razor's slip face, portrait 402x874"></a> <a href="razor-slip-face-l.jpg"><img src="razor-slip-face-l.jpg" height="180" alt="The Razor's slip face, landscape 874x402"></a> <a href="razor-slip-face-d.jpg"><img src="razor-slip-face-d.jpg" height="180" alt="The Razor's slip face, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Razor's slip face from below: a smooth sweep of sand up to a knife-edge crest, the sun low beyond it, the Erg rolling off to the right.
 - **Where:** A lens at the foot of the Razor (-128, 146), looking west up the face; mood golden.
@@ -74,9 +74,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Great Erg from above
 
-![The Great Erg from above](erg-from-above.jpg)
+<a href="erg-from-above-p.jpg"><img src="erg-from-above-p.jpg" height="180" alt="The Great Erg from above, portrait 402x874"></a> <a href="erg-from-above-l.jpg"><img src="erg-from-above-l.jpg" height="180" alt="The Great Erg from above, landscape 874x402"></a> <a href="erg-from-above-d.jpg"><img src="erg-from-above-d.jpg" height="180" alt="The Great Erg from above, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the Erg Spire is small in the frame. The Great Erg from 90 m up: crest after crest of dunes in warm light, the spire's needle on a ridge.
 - **Where:** A lens 90 m over the east Erg (-90, 90), looking south-west to the Erg Spire (-176, 196); mood golden.
@@ -84,9 +84,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## Threadneedle Arch
 
-![Threadneedle Arch](threadneedle.jpg)
+<a href="threadneedle-p.jpg"><img src="threadneedle-p.jpg" height="180" alt="Threadneedle Arch, portrait 402x874"></a> <a href="threadneedle-l.jpg"><img src="threadneedle-l.jpg" height="180" alt="Threadneedle Arch, landscape 874x402"></a> <a href="threadneedle-d.jpg"><img src="threadneedle-d.jpg" height="180" alt="Threadneedle Arch, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Threadneedle Arch: a banded stone arch standing out of a dune, the sand piled up behind its eye.
 - **Where:** A lens at the foot of the arch (-92, 92), looking up the Razor's slope; mood golden.
@@ -94,9 +94,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Skull
 
-![The Skull](the-skull.jpg)
+<a href="the-skull-p.jpg"><img src="the-skull-p.jpg" height="180" alt="The Skull, portrait 402x874"></a> <a href="the-skull-l.jpg"><img src="the-skull-l.jpg" height="180" alt="The Skull, landscape 874x402"></a> <a href="the-skull-d.jpg"><img src="the-skull-d.jpg" height="180" alt="The Skull, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Rib Walk's avenue of ribs leading to the Skull's jaw blades in the far middle, the sun low over the dunes, ash-dark sand between the bones.
 - **Where:** A lens on the Rib Walk (-150, -146), looking south-west to the Skull (-182, -172); mood golden.
@@ -104,9 +104,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Rib Walk
 
-![The Rib Walk](rib-walk.jpg)
+<a href="rib-walk-p.jpg"><img src="rib-walk-p.jpg" height="180" alt="The Rib Walk, portrait 402x874"></a> <a href="rib-walk-l.jpg"><img src="rib-walk-l.jpg" height="180" alt="The Rib Walk, landscape 874x402"></a> <a href="rib-walk-d.jpg"><img src="rib-walk-d.jpg" height="180" alt="The Rib Walk, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Rib Walk end on: two rows of ribs arching over a path of stepping stones and a rope line, the sun over the far bones.
 - **Where:** A lens at the north-east end of the Rib Walk (-128, -128); mood golden.
@@ -114,9 +114,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Fulgur Wood
 
-![The Fulgur Wood](fulgur-wood.jpg)
+<a href="fulgur-wood-p.jpg"><img src="fulgur-wood-p.jpg" height="180" alt="The Fulgur Wood, portrait 402x874"></a> <a href="fulgur-wood-l.jpg"><img src="fulgur-wood-l.jpg" height="180" alt="The Fulgur Wood, landscape 874x402"></a> <a href="fulgur-wood-d.jpg"><img src="fulgur-wood-d.jpg" height="180" alt="The Fulgur Wood, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Fulgur Wood: pale green glass trees forking out of the cracked white salt, the Glass Spire on the left edge.
 - **Where:** A lens on the north-west edge of the wood (98, 168), the Glass Flats; mood golden.
@@ -124,9 +124,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Mirror and the Glass Spire
 
-![The Mirror and the Glass Spire](the-mirror.jpg)
+<a href="the-mirror-p.jpg"><img src="the-mirror-p.jpg" height="180" alt="The Mirror and the Glass Spire, portrait 402x874"></a> <a href="the-mirror-l.jpg"><img src="the-mirror-l.jpg" height="180" alt="The Mirror and the Glass Spire, landscape 874x402"></a> <a href="the-mirror-d.jpg"><img src="the-mirror-d.jpg" height="180" alt="The Mirror and the Glass Spire, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Mirror at noon: a flat white salt pan with glass shards standing in it, the Glass Spire alone on the horizon.
 - **Where:** A lens on the Mirror (126, 120), looking north-east to the Glass Spire; mood noon.
@@ -134,9 +134,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Red Gate from the road
 
-![The Red Gate from the road](red-gate.jpg)
+<a href="red-gate-p.jpg"><img src="red-gate-p.jpg" height="180" alt="The Red Gate from the road, portrait 402x874"></a> <a href="red-gate-l.jpg"><img src="red-gate-l.jpg" height="180" alt="The Red Gate from the road, landscape 874x402"></a> <a href="red-gate-d.jpg"><img src="red-gate-d.jpg" height="180" alt="The Red Gate from the road, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Red Gate from the road: banded red canyon walls, the arch with the Hollow Banner's pennants high in the gap, a climb rope on the left wall.
 - **Where:** A lens on the Red Road west of the gate (130, -8); mood golden.
@@ -144,9 +144,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Narrows
 
-![The Narrows](the-narrows.jpg)
+<a href="the-narrows-p.jpg"><img src="the-narrows-p.jpg" height="180" alt="The Narrows, portrait 402x874"></a> <a href="the-narrows-l.jpg"><img src="the-narrows-l.jpg" height="180" alt="The Narrows, landscape 874x402"></a> <a href="the-narrows-d.jpg"><img src="the-narrows-d.jpg" height="180" alt="The Narrows, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the near wall is dark and soft. The Narrows: a slot canyon of red rock a few metres wide, a strip of sky above and sand on the floor.
 - **Where:** A lens inside the Narrows (172, 34), looking south; mood golden.
@@ -154,9 +154,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Pulpit from the plain
 
-![The Pulpit from the plain](the-pulpit.jpg)
+<a href="the-pulpit-p.jpg"><img src="the-pulpit-p.jpg" height="180" alt="The Pulpit from the plain, portrait 402x874"></a> <a href="the-pulpit-l.jpg"><img src="the-pulpit-l.jpg" height="180" alt="The Pulpit from the plain, landscape 874x402"></a> <a href="the-pulpit-d.jpg"><img src="the-pulpit-d.jpg" height="180" alt="The Pulpit from the plain, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the High Spire is hidden behind the rim. The Pulpit from the plain: a fluted red mesa against a deep blue sky, the dark Sleeper's flank on the left.
 - **Where:** A lens on the plain west of Redwall (80, 0), looking north-east to the Pulpit (142, -52); mood golden.
@@ -164,9 +164,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## Farseer Rock and the Sleeper
 
-![Farseer Rock and the Sleeper](farseer-and-the-sleeper.jpg)
+<a href="farseer-and-the-sleeper-p.jpg"><img src="farseer-and-the-sleeper-p.jpg" height="180" alt="Farseer Rock and the Sleeper, portrait 402x874"></a> <a href="farseer-and-the-sleeper-l.jpg"><img src="farseer-and-the-sleeper-l.jpg" height="180" alt="Farseer Rock and the Sleeper, landscape 874x402"></a> <a href="farseer-and-the-sleeper-d.jpg"><img src="farseer-and-the-sleeper-d.jpg" height="180" alt="Farseer Rock and the Sleeper, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Farseer Rock with its climb route of ladders and posts, a second mesa beside it and the Sleeper rising behind both.
 - **Where:** A lens west of Farseer Rock (10, -10), looking north-east; mood golden.
@@ -174,9 +174,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Listeners
 
-![The Listeners](the-listeners.jpg)
+<a href="the-listeners-p.jpg"><img src="the-listeners-p.jpg" height="180" alt="The Listeners, portrait 402x874"></a> <a href="the-listeners-l.jpg"><img src="the-listeners-l.jpg" height="180" alt="The Listeners, landscape 874x402"></a> <a href="the-listeners-d.jpg"><img src="the-listeners-d.jpg" height="180" alt="The Listeners, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Listeners: a ring of standing stones capped with green bells, all leaning one way, on a dune slope under a sandy haze.
 - **Where:** A lens east of the ring (84, -130), looking west; mood golden.
@@ -184,9 +184,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## Kite-Mother's Roost
 
-![Kite-Mother's Roost](kite-roost.jpg)
+<a href="kite-roost-p.jpg"><img src="kite-roost-p.jpg" height="180" alt="Kite-Mother's Roost, portrait 402x874"></a> <a href="kite-roost-l.jpg"><img src="kite-roost-l.jpg" height="180" alt="Kite-Mother's Roost, landscape 874x402"></a> <a href="kite-roost-d.jpg"><img src="kite-roost-d.jpg" height="180" alt="Kite-Mother's Roost, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: shot from below, the climb is a few small posts. Kite-Mother's Roost: a dark butte with a whip-climb route up its face, sunlight flaring behind.
 - **Where:** A lens north-east of the roost (-50, -150), looking south-west; mood golden.
@@ -194,9 +194,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## Lastwater at night
 
-![Lastwater at night](lastwater-night.jpg)
+<a href="lastwater-night-p.jpg"><img src="lastwater-night-p.jpg" height="180" alt="Lastwater at night, portrait 402x874"></a> <a href="lastwater-night-l.jpg"><img src="lastwater-night-l.jpg" height="180" alt="Lastwater at night, landscape 874x402"></a> <a href="lastwater-night-d.jpg"><img src="lastwater-night-d.jpg" height="180" alt="Lastwater at night, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Lastwater from the air in the night mood: the walled town in cold blue moonlight, the pool dark, lamps lit in the streets.
 - **Where:** The same lens as lastwater-aerial (55, 75); mood night.
@@ -204,9 +204,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## A sandstorm over Lastwater
 
-![A sandstorm over Lastwater](sandstorm-lastwater.jpg)
+<a href="sandstorm-lastwater-p.jpg"><img src="sandstorm-lastwater-p.jpg" height="180" alt="A sandstorm over Lastwater, portrait 402x874"></a> <a href="sandstorm-lastwater-l.jpg"><img src="sandstorm-lastwater-l.jpg" height="180" alt="A sandstorm over Lastwater, landscape 874x402"></a> <a href="sandstorm-lastwater-d.jpg"><img src="sandstorm-lastwater-d.jpg" height="180" alt="A sandstorm over Lastwater, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A sandstorm over Lastwater: the market stalls, palms and bunting in a brown haze, Lastwater Rock a ghost behind them.
 - **Where:** A lens in the plaza by the Well-Pool (-4, 38), Lastwater; weather storm.
@@ -214,9 +214,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Sleeper wakes, from Lastwater
 
-![The Sleeper wakes, from Lastwater](boss-dusk.jpg)
+<a href="boss-dusk-p.jpg"><img src="boss-dusk-p.jpg" height="180" alt="The Sleeper wakes, from Lastwater, portrait 402x874"></a> <a href="boss-dusk-l.jpg"><img src="boss-dusk-l.jpg" height="180" alt="The Sleeper wakes, from Lastwater, landscape 874x402"></a> <a href="boss-dusk-d.jpg"><img src="boss-dusk-d.jpg" height="180" alt="The Sleeper wakes, from Lastwater, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The boss sky: a blood-red dusk, the sun low, the Sleeper's peaks torn open, and the Erg Spire's signal beam firing into the sky.
 - **Where:** A lens 40 m over Lastwater Rock (-20, -10), looking north-east; main quest The Mountain Walks; mood boss.
@@ -224,9 +224,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Cantor's Chamber
 
-![The Cantor's Chamber](cantors-chamber.jpg)
+<a href="cantors-chamber-p.jpg"><img src="cantors-chamber-p.jpg" height="180" alt="The Cantor's Chamber, portrait 402x874"></a> <a href="cantors-chamber-l.jpg"><img src="cantors-chamber-l.jpg" height="180" alt="The Cantor's Chamber, landscape 874x402"></a> <a href="cantors-chamber-d.jpg"><img src="cantors-chamber-d.jpg" height="180" alt="The Cantor's Chamber, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Cantor's Chamber: two glowing glass pillars, a wall of blue singing figures, the Cantor in a shaft of light and the hero facing him across the glyph floor.
 - **Where:** A lens in the chamber (66, -84, 154), the Undercroft; main quest The Undercroft.
@@ -234,9 +234,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Erg Spire in the dunes
 
-![The Erg Spire in the dunes](erg-spire.jpg)
+<a href="erg-spire-p.jpg"><img src="erg-spire-p.jpg" height="180" alt="The Erg Spire in the dunes, portrait 402x874"></a> <a href="erg-spire-l.jpg"><img src="erg-spire-l.jpg" height="180" alt="The Erg Spire in the dunes, landscape 874x402"></a> <a href="erg-spire-d.jpg"><img src="erg-spire-d.jpg" height="180" alt="The Erg Spire in the dunes, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Erg Spire up close: the banded needle with three floating rings and its prayer flags, dunes rolling away behind.
 - **Where:** A lens north-east of the spire (-150, 170), the Great Erg; mood golden.
@@ -244,9 +244,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Glass Spire at dusk
 
-![The Glass Spire at dusk](glass-spire-dusk.jpg)
+<a href="glass-spire-dusk-p.jpg"><img src="glass-spire-dusk-p.jpg" height="180" alt="The Glass Spire at dusk, portrait 402x874"></a> <a href="glass-spire-dusk-l.jpg"><img src="glass-spire-dusk-l.jpg" height="180" alt="The Glass Spire at dusk, landscape 874x402"></a> <a href="glass-spire-dusk-d.jpg"><img src="glass-spire-dusk-d.jpg" height="180" alt="The Glass Spire at dusk, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Glass Spire in the dusk mood: the needle lit orange against a violet sky full of early stars.
 - **Where:** A lens on the Glass Flats (146, 140), looking north-east; mood dusk.
@@ -254,9 +254,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Dry Sister
 
-![The Dry Sister](dry-sister.jpg)
+<a href="dry-sister-p.jpg"><img src="dry-sister-p.jpg" height="180" alt="The Dry Sister, portrait 402x874"></a> <a href="dry-sister-l.jpg"><img src="dry-sister-l.jpg" height="180" alt="The Dry Sister, landscape 874x402"></a> <a href="dry-sister-d.jpg"><img src="dry-sister-d.jpg" height="180" alt="The Dry Sister, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Dry Sister: a stone well and four palms in a hollow between the dunes, long palm shadows on the rippled sand.
 - **Where:** A lens on the rim of the hollow (-72, 50), the Great Erg; mood golden.
@@ -264,9 +264,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Hull
 
-![The Hull](the-hull.jpg)
+<a href="the-hull-p.jpg"><img src="the-hull-p.jpg" height="180" alt="The Hull, portrait 402x874"></a> <a href="the-hull-l.jpg"><img src="the-hull-l.jpg" height="180" alt="The Hull, landscape 874x402"></a> <a href="the-hull-d.jpg"><img src="the-hull-d.jpg" height="180" alt="The Hull, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Hull: great ribs shored into a shelter with a hide awning, a blue tent and a camel saddle under them, the Marrow Spire and a butte behind.
 - **Where:** A lens north-east of the Hull (-34, -94), the Wormgrave; mood golden.
@@ -274,9 +274,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Hall of Wardens
 
-![The Hall of Wardens](undercroft-hall.jpg)
+<a href="undercroft-hall-p.jpg"><img src="undercroft-hall-p.jpg" height="180" alt="The Hall of Wardens, portrait 402x874"></a> <a href="undercroft-hall-l.jpg"><img src="undercroft-hall-l.jpg" height="180" alt="The Hall of Wardens, landscape 874x402"></a> <a href="undercroft-hall-d.jpg"><img src="undercroft-hall-d.jpg" height="180" alt="The Hall of Wardens, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Hall of Wardens: a brick hall under the dunes, two glowing glass pillars, braziers and the hero small in a pool of light.
 - **Where:** A lens in the Hall of Wardens (50, -35, 104), the Undercroft; main quest The Undercroft, step Hall of Wardens.
