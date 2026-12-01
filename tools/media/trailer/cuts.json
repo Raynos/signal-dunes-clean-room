@@ -1,26 +1,92 @@
 {
-  "about": "The trailer edits as data, read by trailer/cut.mjs and trailer/audio.ts. bpm is the soundtrack's tempo; every length is in beats. A shot takes `beats` beats of frames from recorded shot `shot` starting at frame `in`, in the landscape or portrait take; `pin` overrides `in` for the portrait take. `card: true` is the title card. `music` lists score states by the beat they start on; `cues` are the game's own sound effects by beat.",
+  "about": "The trailer edits as data, read by trailer/cut.mjs and trailer/audio.ts. bpm is the cut grid's tempo (120: a beat is 0.5 s, 15 frames); every length is in beats. A shot takes `beats` beats of frames from recorded shot `shot` starting at frame `in`. `card: true` is the title card. `music` lists score states by the beat they start on (MusicState in src/core/contracts.ts, arrangements in src/audio/music.ts); `cues` are the game's own sound effects by beat (src/audio/sfx.ts).",
   "fps": 30,
-  "bpm": 150,
-  "name": "game",
+  "bpm": 120,
+  "name": "signal-dunes",
   "edits": {
     "30": {
-      "beats": 75,
+      "beats": 60,
       "shots": [
-        { "shot": "establish", "in": 0, "beats": 65 },
+        { "shot": "first-sight", "in": 0, "beats": 6 },
+        { "shot": "lastwater", "in": 30, "beats": 4 },
+        { "shot": "camel", "in": 20, "beats": 4 },
+        { "shot": "slide", "in": 30, "beats": 4 },
+        { "shot": "singer", "in": 20, "beats": 5 },
+        { "shot": "grapple", "in": 15, "beats": 4 },
+        { "shot": "fight", "in": 0, "beats": 5 },
+        { "shot": "caravan", "in": 20, "beats": 4 },
+        { "shot": "sandstorm", "in": 60, "beats": 4 },
+        { "shot": "cantor", "in": 20, "beats": 4 },
+        { "shot": "uzur", "in": 10, "beats": 6 },
         { "card": true, "beats": 10 }
       ],
-      "music": [{ "at": 0, "state": "title" }],
-      "cues": []
+      "music": [
+        { "at": 0, "state": "explore" },
+        { "at": 27, "state": "combat" },
+        { "at": 44, "state": "boss" },
+        { "at": 50, "state": "title" }
+      ],
+      "cues": [
+        { "at": 0.5, "sfx": "sand_gust", "gain": 0.6 },
+        { "at": 10.3, "sfx": "camel_gallop" },
+        { "at": 11.3, "sfx": "camel_gallop" },
+        { "at": 14.4, "sfx": "slide_start" },
+        { "at": 18.2, "sfx": "singer_breach" },
+        { "at": 19.5, "sfx": "singer_rumble" },
+        { "at": 23.2, "sfx": "whip_throw" },
+        { "at": 23.5, "sfx": "whip_latch" },
+        { "at": 23.8, "sfx": "grapple_zip" },
+        { "at": 27.1, "sfx": "swing_light" },
+        { "at": 27.2, "sfx": "hit_flesh", "gain": 0.7 },
+        { "at": 28.0, "sfx": "swing_light" },
+        { "at": 28.1, "sfx": "hit_flesh", "gain": 0.7 },
+        { "at": 29.0, "sfx": "swing_heavy" },
+        { "at": 29.2, "sfx": "hit_crit", "gain": 0.8 },
+        { "at": 32.4, "sfx": "camel_bellow", "gain": 0.8 },
+        { "at": 34.0, "sfx": "camel_step", "gain": 0.6 },
+        { "at": 36.2, "sfx": "sand_gust" },
+        { "at": 40.3, "sfx": "swing_light" },
+        { "at": 40.4, "sfx": "hit_armor", "gain": 0.7 },
+        { "at": 41.2, "sfx": "swing_light" },
+        { "at": 41.3, "sfx": "hit_armor", "gain": 0.7 },
+        { "at": 44.3, "sfx": "boss_groan" },
+        { "at": 46.0, "sfx": "boss_step" },
+        { "at": 48.0, "sfx": "boss_step" },
+        { "at": 50.0, "sfx": "spire_ignite" }
+      ]
     },
     "15": {
-      "beats": 37.5,
+      "beats": 30,
       "shots": [
-        { "shot": "establish", "in": 0, "beats": 27.5 },
+        { "shot": "first-sight", "in": 0, "beats": 4 },
+        { "shot": "singer", "in": 30, "beats": 4 },
+        { "shot": "grapple", "in": 15, "beats": 3 },
+        { "shot": "fight", "in": 0, "beats": 3 },
+        { "shot": "caravan", "in": 20, "beats": 3 },
+        { "shot": "uzur", "in": 30, "beats": 3 },
         { "card": true, "beats": 10 }
       ],
-      "music": [{ "at": 0, "state": "title" }],
-      "cues": []
+      "music": [
+        { "at": 0, "state": "explore" },
+        { "at": 11, "state": "combat" },
+        { "at": 17, "state": "boss" },
+        { "at": 20, "state": "title" }
+      ],
+      "cues": [
+        { "at": 0.4, "sfx": "sand_gust", "gain": 0.6 },
+        { "at": 4.2, "sfx": "singer_breach" },
+        { "at": 8.2, "sfx": "whip_throw" },
+        { "at": 8.5, "sfx": "whip_latch" },
+        { "at": 8.8, "sfx": "grapple_zip" },
+        { "at": 11.1, "sfx": "swing_light" },
+        { "at": 11.2, "sfx": "hit_flesh", "gain": 0.7 },
+        { "at": 12.0, "sfx": "swing_light" },
+        { "at": 12.1, "sfx": "hit_flesh", "gain": 0.7 },
+        { "at": 14.4, "sfx": "camel_bellow", "gain": 0.8 },
+        { "at": 17.3, "sfx": "boss_groan" },
+        { "at": 19.0, "sfx": "boss_step" },
+        { "at": 20.0, "sfx": "spire_ignite" }
+      ]
     }
   }
 }

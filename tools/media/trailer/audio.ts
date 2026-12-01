@@ -1,19 +1,27 @@
 /**
  * The trailer soundtrack, rendered offline from the game's own audio code: its
  * score, its effect recipes and its mix, on an OfflineAudioContext. Nothing
- * recorded, nothing from outside the game. Copy to
- * tools/media/trailer/audio.ts and fill in buildSound() with the game's own
- * modules (FILL IN).
+ * recorded, nothing from outside the game: src/audio's AudioEngine (buses,
+ * reverb, compressor, limiter), its Music (the score's states and their
+ * arrangements) and its effect recipes (src/audio/sfx.ts), rendered by its own
+ * BufferBank.
  *
  * Served by a Vite dev server as /tools/media/trailer/audio.html;
  * trailer/render.mjs calls `renderEdit('30', postUrl)` and the page posts a
  * 48 kHz 16-bit stereo WAV to serve.mjs. The edit (tempo, score states and
  * effect cues by beat) is trailer/cuts.json.
  *
- * Wall-clock code in the game's audio (setTimeout, performance.now) does not
- * run offline: schedule everything on the context's clock.
+ * The engine builds its own AudioContext on unlock, ticks its score from a
+ * setInterval and renders its samples in a worker. All of that is wall-clock
+ * or asynchronous, so from this page only (nothing in src changes): the
+ * engine is handed a proxy of the offline context whose currentTime is wound
+ * by hand and whose state reads 'running'; the interval is not started; the
+ * worker is refused and every sample the bank lacks is rendered on the spot.
  */
-// import { ... } from '../../../src/audio/...'; // FILL IN: the game's audio modules
+import { AudioEngine } from '../../../src/audio/audio';
+import { BufferBank } from '../../../src/audio/bank';
+import { SFX } from '../../../src/audio/sfx';
+import type { MusicState } from '../../../src/core/contracts';
 
 const SR = 48000;
 /** a score state takes this long to start after it is set: switch this much early */
@@ -30,10 +38,61 @@ interface Sound {
   music(state: string, until: number): void;
 }
 
-/** FILL IN: build the game's mix (buses, limiter, score, effects) on `ctx` at trailer levels */
+// the bank renders on the main thread, at once: a sample asked for is a sample there
+const bankGet = BufferBank.prototype.get;
+BufferBank.prototype.get = function (this: BufferBank, key: string) {
+  const have = bankGet.call(this, key);
+  if (have) return have;
+  const [k, name, n] = key.split(':');
+  return this.renderNow(k === 's' ? 'sfx' : 'inst', name, Number(n));
+};
+BufferBank.prototype.request = function (this: BufferBank, kind: 'sfx' | 'inst', name: string, n: number, _prio: number, cb?: () => void) {
+  this.renderNow(kind, name, n);
+  if (cb) cb();
+};
+
+/**
+ * The game's own mix on `ctx`, at trailer levels: the score a little louder
+ * and the effects a little under it (in game the score sits under the world).
+ */
 function buildSound(ctx: OfflineAudioContext): Sound {
-  void ctx;
-  throw new Error('audio.ts: buildSound is not filled in');
+  let t = 0;
+  const clock = new Proxy(ctx, {
+    get(target, k) {
+      if (k === 'currentTime') return t;
+      if (k === 'state') return 'running';
+      if (k === 'resume' || k === 'suspend') return () => Promise.resolve();
+      const v = Reflect.get(target, k, target);
+      return typeof v === 'function' ? v.bind(target) : v;
+    },
+    set(target, k, v) {
+      if (k === 'onstatechange') return true;
+      return Reflect.set(target, k, v, target);
+    },
+  });
+  const w = window as unknown as Record<string, unknown>;
+  const saved = { AudioContext: w.AudioContext, Worker: w.Worker, setInterval: w.setInterval };
+  w.AudioContext = function () { return clock; };
+  w.Worker = function () { throw new Error('no worker offline'); };
+  w.setInterval = () => 0;
+  const eng = new AudioEngine();
+  try { eng.unlock(); } finally { Object.assign(w, saved); }
+  eng.volumes = { master: 0.95, music: 0.8, sfx: 0.7 };
+  eng.applyVolumes();
+  const score = (eng as unknown as { score: { tick(): void } }).score;
+  return {
+    cue(name, when, o) {
+      if (!(name in SFX)) return false;
+      t = when;
+      eng.play(name, { vol: o.gain, pitch: o.pm });
+      return true;
+    },
+    music(state, until) {
+      t = ctx.currentTime;
+      eng.setMusic(state as MusicState, 0.8);
+      for (; t < until; t += 0.05) score.tick();
+    },
+  };
 }
 
 async function renderEdit(id: string, post: string): Promise<string> {
