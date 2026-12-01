@@ -31,7 +31,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## A camel at the gallop
 
-![A camel at the gallop](camel-gallop.jpg)
+<a href="camel-gallop-p.jpg"><img src="camel-gallop-p.jpg" height="180" alt="A camel at the gallop, portrait 402x874"></a> <a href="camel-gallop-l.jpg"><img src="camel-gallop-l.jpg" height="180" alt="A camel at the gallop, landscape 874x402"></a> <a href="camel-gallop-d.jpg"><img src="camel-gallop-d.jpg" height="180" alt="A camel at the gallop, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The hero riding Patience, her camel, along the Bone Road at speed, Lastwater's palms on the left and the Erg Spire's signal beam on the skyline.
 - **Where:** The Bone Road (-60, 14) west of Lastwater.
@@ -39,7 +41,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## A caravan on the road
 
-![A caravan on the road](caravan.jpg)
+<a href="caravan-p.jpg"><img src="caravan-p.jpg" height="180" alt="A caravan on the road, portrait 402x874"></a> <a href="caravan-l.jpg"><img src="caravan-l.jpg" height="180" alt="A caravan on the road, landscape 874x402"></a> <a href="caravan-d.jpg"><img src="caravan-d.jpg" height="180" alt="A caravan on the road, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A caravan on the road: pack camels with saddle blankets walking in file, a drover beside them.
 - **Where:** On a caravan route near Lastwater; the first of the game's caravans (CARAVAN_DEFS in src/mounts/caravans.ts).
@@ -47,9 +51,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Riding the Singer
 
-![Riding the Singer](singer-ride.jpg)
+<a href="singer-ride-p.jpg"><img src="singer-ride-p.jpg" height="180" alt="Riding the Singer, portrait 402x874"></a> <a href="singer-ride-l.jpg"><img src="singer-ride-l.jpg" height="180" alt="Riding the Singer, landscape 874x402"></a> <a href="singer-ride-d.jpg"><img src="singer-ride-d.jpg" height="180" alt="Riding the Singer, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Riding the Singer, wide: the hero on the spined back of the great worm as it ploughs a trench through the Erg, ruins and the Erg Spire's beam ahead.
 - **Where:** The Great Erg (-150, 60); main quest Ride the Undertow.
@@ -57,7 +61,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Sliding down the Razor
 
-![Sliding down the Razor](dune-slide.jpg)
+<a href="dune-slide-p.jpg"><img src="dune-slide-p.jpg" height="180" alt="Sliding down the Razor, portrait 402x874"></a> <a href="dune-slide-l.jpg"><img src="dune-slide-l.jpg" height="180" alt="Sliding down the Razor, landscape 874x402"></a> <a href="dune-slide-d.jpg"><img src="dune-slide-d.jpg" height="180" alt="Sliding down the Razor, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the slide is hard to read in a still. The hero sliding down the Razor's slip face toward Threadneedle Arch.
 - **Where:** The Razor's slip face (-162, 136), the Great Erg.
@@ -65,15 +71,19 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## The whip grapple
 
-![The whip grapple](whip-grapple.jpg)
+<a href="whip-grapple-p.jpg"><img src="whip-grapple-p.jpg" height="180" alt="The whip grapple, portrait 402x874"></a> <a href="whip-grapple-l.jpg"><img src="whip-grapple-l.jpg" height="180" alt="The whip grapple, landscape 874x402"></a> <a href="whip-grapple-d.jpg"><img src="whip-grapple-d.jpg" height="180" alt="The whip grapple, desktop 1440x900"></a>
 
-- **What:** The whip grapple: the cord stretched from the hero's hand up Farseer Rock's banded face to a hold on the rim.
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** Weak: the hero is under the frame's bottom edge (behind the HUD in the wide takes); only the cord shows. The whip grapple: the cord stretched from the hero's hand up Farseer Rock's banded face to a hold on the rim.
 - **Where:** The foot of Farseer Rock (56, -50).
 - **Why:** 'Crack one at a rock lip to pull yourself up' (ZONE-DESCRIPTION.md, Weapons); rims and arch crowns carry grapple points (src/combat/grapplePoints.ts).
 
 ## A lit signal spire
 
-![A lit signal spire](spire-lit.jpg)
+<a href="spire-lit-p.jpg"><img src="spire-lit-p.jpg" height="180" alt="A lit signal spire, portrait 402x874"></a> <a href="spire-lit-l.jpg"><img src="spire-lit-l.jpg" height="180" alt="A lit signal spire, landscape 874x402"></a> <a href="spire-lit-d.jpg"><img src="spire-lit-d.jpg" height="180" alt="A lit signal spire, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A lit signal spire at dusk: the Erg Spire's rings and flags, and its cyan beam shooting straight up into the sky.
 - **Where:** The Erg Spire (-176, 196); after main quest The First Voice; mood dusk.
@@ -81,7 +91,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## The four voices lit
 
-![The four voices lit](four-voices.jpg)
+<a href="four-voices-p.jpg"><img src="four-voices-p.jpg" height="180" alt="The four voices lit, portrait 402x874"></a> <a href="four-voices-l.jpg"><img src="four-voices-l.jpg" height="180" alt="The four voices lit, landscape 874x402"></a> <a href="four-voices-d.jpg"><img src="four-voices-d.jpg" height="180" alt="The four voices lit, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: only one beam is in the frame. Night over Lastwater Rock with a spire's beam standing on the horizon.
 - **Where:** A lens over Lastwater Rock (-34, -14); all four spires lit by script; mood night.
@@ -89,7 +101,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## An Echo Tablet
 
-![An Echo Tablet](echo-tablet.jpg)
+<a href="echo-tablet-p.jpg"><img src="echo-tablet-p.jpg" height="180" alt="An Echo Tablet, portrait 402x874"></a> <a href="echo-tablet-l.jpg"><img src="echo-tablet-l.jpg" height="180" alt="An Echo Tablet, landscape 874x402"></a> <a href="echo-tablet-d.jpg"><img src="echo-tablet-d.jpg" height="180" alt="An Echo Tablet, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Finding an Echo Tablet: the 'Discovered: Older Than Us, Echo Tablet 3 of 12' banner and an 'Echo Tablet 1/12' toast, the ruin among the dunes.
 - **Where:** An Echo Tablet's ruin at Threadneedle (-114, 116), the Great Erg.
@@ -97,7 +111,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## A cache
 
-![A cache](cache.jpg)
+<a href="cache-p.jpg"><img src="cache-p.jpg" height="180" alt="A cache, portrait 402x874"></a> <a href="cache-l.jpg"><img src="cache-l.jpg" height="180" alt="A cache, landscape 874x402"></a> <a href="cache-d.jpg"><img src="cache-d.jpg" height="180" alt="A cache, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the cache is a small mark among the ruin stones. A cache site between the dunes: a broken gate, standing stones and pots.
 - **Where:** A cache (-160, 100), the Great Erg.
@@ -105,7 +121,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Happening: a caravan under attack
 
-![Happening: a caravan under attack](caravan-attack.jpg)
+<a href="caravan-attack-p.jpg"><img src="caravan-attack-p.jpg" height="180" alt="Happening: a caravan under attack, portrait 402x874"></a> <a href="caravan-attack-l.jpg"><img src="caravan-attack-l.jpg" height="180" alt="Happening: a caravan under attack, landscape 874x402"></a> <a href="caravan-attack-d.jpg"><img src="caravan-attack-d.jpg" height="180" alt="Happening: a caravan under attack, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Happening: Caravan Under Attack: the tracker 'Defend the caravan', a jackal at a caravan's camp, a 'Ride camel' prompt by the hero.
 - **Where:** On the road near the hero, the site picked by the happening.
@@ -113,7 +131,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Happening: a sandstorm front
 
-![Happening: a sandstorm front](sandstorm-front.jpg)
+<a href="sandstorm-front-p.jpg"><img src="sandstorm-front-p.jpg" height="180" alt="Happening: a sandstorm front, portrait 402x874"></a> <a href="sandstorm-front-l.jpg"><img src="sandstorm-front-l.jpg" height="180" alt="Happening: a sandstorm front, landscape 874x402"></a> <a href="sandstorm-front-d.jpg"><img src="sandstorm-front-d.jpg" height="180" alt="Happening: a sandstorm front, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the storm's wall is not in the frame yet. Happening: Sandstorm Front, 'The wall arrives', 'Brace for the storm 5/15', the dunes starting to haze over.
 - **Where:** The Great Erg (-120, 60).
@@ -121,7 +141,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Happening: a kite migration
 
-![Happening: a kite migration](kite-migration.jpg)
+<a href="kite-migration-p.jpg"><img src="kite-migration-p.jpg" height="180" alt="Happening: a kite migration, portrait 402x874"></a> <a href="kite-migration-l.jpg"><img src="kite-migration-l.jpg" height="180" alt="Happening: a kite migration, landscape 874x402"></a> <a href="kite-migration-d.jpg"><img src="kite-migration-d.jpg" height="180" alt="Happening: a kite migration, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Happening: Kite Migration: a Carrion Kite wheeling over the Rib Walk, the tracker 'Bring down Carrion Kites 0/10' and the dive target red on the sand.
 - **Where:** The Rib Walk (-140, -120), the Wormgrave.
@@ -129,7 +151,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Happening: glassfall
 
-![Happening: glassfall](glassfall.jpg)
+<a href="glassfall-p.jpg"><img src="glassfall-p.jpg" height="180" alt="Happening: glassfall, portrait 402x874"></a> <a href="glassfall-l.jpg"><img src="glassfall-l.jpg" height="180" alt="Happening: glassfall, landscape 874x402"></a> <a href="glassfall-d.jpg"><img src="glassfall-d.jpg" height="180" alt="Happening: glassfall, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: no strike is in the frame. Happening: Glassfall at the Glass Spire, tracker 'Harvest fresh lightning-glass 0/5' with its timer.
 - **Where:** The Glass Flats (140, 150); main quest The Third Voice.
@@ -137,7 +161,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Happening: a raider toll
 
-![Happening: a raider toll](raider-toll.jpg)
+<a href="raider-toll-p.jpg"><img src="raider-toll-p.jpg" height="180" alt="Happening: a raider toll, portrait 402x874"></a> <a href="raider-toll-l.jpg"><img src="raider-toll-l.jpg" height="180" alt="Happening: a raider toll, landscape 874x402"></a> <a href="raider-toll-d.jpg"><img src="raider-toll-d.jpg" height="180" alt="Happening: a raider toll, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Happening: Raider Toll: a line of Hollow Banner toll-takers across the Red Road, the tracker 'Break the toll-takers 0/6, Kill the toll-captain'.
 - **Where:** The Red Road (about 110, -5) under Redwall.
@@ -145,7 +171,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Drinking from the waterskin
 
-![Drinking from the waterskin](waterskin.jpg)
+<a href="waterskin-p.jpg"><img src="waterskin-p.jpg" height="180" alt="Drinking from the waterskin, portrait 402x874"></a> <a href="waterskin-l.jpg"><img src="waterskin-l.jpg" height="180" alt="Drinking from the waterskin, landscape 874x402"></a> <a href="waterskin-d.jpg"><img src="waterskin-d.jpg" height="180" alt="Drinking from the waterskin, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Drinking from the waterskin: the health bar turning green as it fills, one drop of water used from the three by the coin count.
 - **Where:** The Razor (-168, 134), the hero's health set to 40% by script.
@@ -153,7 +181,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Dalia Fenn's waterskin upgrades
 
-![Dalia Fenn's waterskin upgrades](waterseller.jpg)
+<a href="waterseller-p.jpg"><img src="waterseller-p.jpg" height="180" alt="Dalia Fenn's waterskin upgrades, portrait 402x874"></a> <a href="waterseller-l.jpg"><img src="waterseller-l.jpg" height="180" alt="Dalia Fenn's waterskin upgrades, landscape 874x402"></a> <a href="waterseller-d.jpg"><img src="waterseller-d.jpg" height="180" alt="Dalia Fenn's waterskin upgrades, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Dalia Fenn's shop, Water & Salt: 'Water first. Everything else is a luxury, and I sell those too.', food and drinks with their effects, and the Goat-Hide Waterskin upgrade.
 - **Where:** The Well-Pool (-12, 30), Lastwater.
@@ -161,7 +191,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Old Nettle's whips
 
-![Old Nettle's whips](whip-upgrades.jpg)
+<a href="whip-upgrades-p.jpg"><img src="whip-upgrades-p.jpg" height="180" alt="Old Nettle's whips, portrait 402x874"></a> <a href="whip-upgrades-l.jpg"><img src="whip-upgrades-l.jpg" height="180" alt="Old Nettle's whips, landscape 874x402"></a> <a href="whip-upgrades-d.jpg"><img src="whip-upgrades-d.jpg" height="180" alt="Old Nettle's whips, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Old Nettle's shop, Nettle's Lashes: whips and whip upgrades in order (Braided Popper, Weighted Fall), later ones greyed until earned, the Drover's Lash card with its 14 m grapple.
 - **Where:** Nettle's workshop (-24, 2), Lastwater.
@@ -169,7 +201,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Hask's camel gear
 
-![Hask's camel gear](camel-trader.jpg)
+<a href="camel-trader-p.jpg"><img src="camel-trader-p.jpg" height="180" alt="Hask's camel gear, portrait 402x874"></a> <a href="camel-trader-l.jpg"><img src="camel-trader-l.jpg" height="180" alt="Hask's camel gear, landscape 874x402"></a> <a href="camel-trader-d.jpg"><img src="camel-trader-d.jpg" height="180" alt="Hask's camel gear, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Hask's shop, Hask's Stable: 'They bite. They are worth it.', Hire Writ, Camel Feed, Camel Whistle and a Racing Saddle held for level 8.
 - **Where:** Hask's pen (16, 6), Lastwater.
@@ -177,7 +211,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## The first chord in the Undercroft
 
-![The first chord in the Undercroft](chord-stones.jpg)
+<a href="chord-stones-p.jpg"><img src="chord-stones-p.jpg" height="180" alt="The first chord in the Undercroft, portrait 402x874"></a> <a href="chord-stones-l.jpg"><img src="chord-stones-l.jpg" height="180" alt="The first chord in the Undercroft, landscape 874x402"></a> <a href="chord-stones-d.jpg"><img src="chord-stones-d.jpg" height="180" alt="The first chord in the Undercroft, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the chimes are not in the frame. The first chord in the Undercroft: the tracker 'Strike the Erg chime, Strike the Marrow chime', the hero in a dark brick passage.
 - **Where:** The Undercroft; main quest The Undercroft, step The First Chord.
@@ -185,7 +221,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Tracks in the sand
 
-![Tracks in the sand](tracks.jpg)
+<a href="tracks-p.jpg"><img src="tracks-p.jpg" height="180" alt="Tracks in the sand, portrait 402x874"></a> <a href="tracks-l.jpg"><img src="tracks-l.jpg" height="180" alt="Tracks in the sand, landscape 874x402"></a> <a href="tracks-d.jpg"><img src="tracks-d.jpg" height="180" alt="Tracks in the sand, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Tracks in the sand: the hero's footprints running back along the dune in a curving line behind him.
 - **Where:** Open erg (-150, 60), after a walk.
@@ -193,7 +231,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Lastwater market life
 
-![Lastwater market life](market-life.jpg)
+<a href="market-life-p.jpg"><img src="market-life-p.jpg" height="180" alt="Lastwater market life, portrait 402x874"></a> <a href="market-life-l.jpg"><img src="market-life-l.jpg" height="180" alt="Lastwater market life, landscape 874x402"></a> <a href="market-life-d.jpg"><img src="market-life-d.jpg" height="180" alt="Lastwater market life, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Lastwater's market from inside a stall: bunting, lanterns and goods, the town's people at the stalls beyond, the hero in front.
 - **Where:** Lastwater plaza (10, 22).
@@ -201,7 +241,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 ## Imra Voss, the first quest-giver
 
-![Imra Voss, the first quest-giver](imra.jpg)
+<a href="imra-p.jpg"><img src="imra-p.jpg" height="180" alt="Imra Voss, the first quest-giver, portrait 402x874"></a> <a href="imra-l.jpg"><img src="imra-l.jpg" height="180" alt="Imra Voss, the first quest-giver, landscape 874x402"></a> <a href="imra-d.jpg"><img src="imra-d.jpg" height="180" alt="Imra Voss, the first quest-giver, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Talking to Imra Voss, caravan master, at the Broken Caravan at dawn: 'Easy. They are done. So are we, nearly.'
 - **Where:** The Broken Caravan (10, 213); main quest Dead Air, step Imra Voss.
