@@ -344,4 +344,74 @@ const MEDIA_SHOTS = [
     A.god(true); A.place(hx, hz, yaw);
     M.cam({ pos: [hx + Math.sin(yaw) * 14, A.g.motor.pos.y + 4, hz + Math.cos(yaw) * 14], at: [x, 40, z], fov: 60 }); await M.secs(1.2); A.hideClutter();
   }, ["Uzur-Tor, the mountain that walks: a mass of red rock veined with lava, a blue core glowing in its flank, the boss bar with six core diamonds and 'Break the cores in its legs 0/4'; the hero small at the bottom.", "The Sleeper's ground (about 18, -58), under the boss sky; main quest The Long Signal, step 'Break its stride'.", "The final boss is the mountain on every skyline; you break its cores leg by leg (src/boss/uzurTor.ts; ZONE-DESCRIPTION.md, Main quest)."]),
+  // ================================================================ features
+  F('camel-gallop', 'A camel at the gallop', { story: 'main_04_bones' }, async (M, A) => {
+    const yaw = A.face(-60, 14, -120, 20); await MS.camel(M, A, -60, 14, yaw);
+    A.stick({ x: 0, y: 1 }); A.hold('dash', true); await M.secs(2); M.cam({ yaw: yaw + 0.9, pitch: -0.08, zoom: 1.2 }); await M.secs(0.6); A.hideClutter();
+  }, ["The hero riding Patience, her camel, along the Bone Road at speed, Lastwater's palms on the left and the Erg Spire's signal beam on the skyline.", "The Bone Road (-60, 14) west of Lastwater.", "Camels are the everyday mount: called with a whistle, ridden at a walk, trot or gallop (src/mounts/camels.ts)."]),
+  F('caravan', 'A caravan on the road', { story: 'main_04_bones', natural: true }, async (M, A) => {
+    A.g.happenings.enabled = false;
+    const c = A.g.caravans.list[0], m = c.members[0];
+    const sx = m.x + Math.cos(m.yaw) * 10, sz = m.z - Math.sin(m.yaw) * 10;
+    await MS.vista(M, A, sx, sz, m.x, m.z, { pitch: -0.05, zoom: 1.2 }); await M.secs(0.5);
+  }, ["A caravan on the road: pack camels with saddle blankets walking in file, a drover beside them.", "On a caravan route near Lastwater; the first of the game's caravans (CARAVAN_DEFS in src/mounts/caravans.ts).", "Caravans travel the roads on loops between stops, and happenings attack them (src/mounts/caravans.ts)."]),
+  F('singer-ride', 'Riding the Singer', { story: 'main_05_undertow:ride', views: ['l'] }, async (M, A) => {
+    await MS.singer(M, A, -150, 60); M.cam({ yaw: A.g.cam.yaw + 1.2, pitch: -0.2, zoom: 2.4 }); await M.secs(1); A.hideClutter();
+  }, ["Riding the Singer, wide: the hero on the spined back of the great worm as it ploughs a trench through the Erg, ruins and the Erg Spire's beam ahead.", "The Great Erg (-150, 60); main quest Ride the Undertow.", "The signature mechanic: hook the thing that lives in the sand and ride it (src/mounts/singer.ts; ZONE-DESCRIPTION.md)."]),
+  F('dune-slide', "Sliding down the Razor", { story: 'main_04_bones' }, async (M, A) => {
+    const yaw = A.face(-162, 136, -128, 146); await MS.vista(M, A, -162, 136, -128, 146, { pitch: -0.25 });
+    A.stick({ x: 0, y: 1 }); A.hold('slide', true); await M.secs(1.4); M.cam({ yaw: yaw + 0.5, pitch: -0.18 }); await M.secs(0.4); A.hideClutter();
+  }, ["Weak: the slide is hard to read in a still. The hero sliding down the Razor's slip face toward Threadneedle Arch.", "The Razor's slip face (-162, 136), the Great Erg.", "'Every big dune face is a slide' (ZONE-DESCRIPTION.md); sliding is its own move on the slide button (src/core/contracts.ts actions)."]),
+  F('whip-grapple', 'The whip grapple', { story: 'main_04_bones' }, async (M, A) => {
+    const yaw = A.face(56, -50, 56, -66); await MS.vista(M, A, 56, -50, 56, -66, { pitch: 0.55 });
+    M.cam({ yaw: yaw + 0.6, pitch: 0.45, zoom: 1.6 }); await M.frames(4); await A.tap('alt', M, 2); await M.frames(5); A.hideClutter();
+  }, ["The whip grapple: the cord stretched from the hero's hand up Farseer Rock's banded face to a hold on the rim.", "The foot of Farseer Rock (56, -50).", "'Crack one at a rock lip to pull yourself up' (ZONE-DESCRIPTION.md, Weapons); rims and arch crowns carry grapple points (src/combat/grapplePoints.ts)."]),
+  F('spire-lit', 'A lit signal spire', { story: 'main_04_bones', hour: 'dusk' }, async (M, A) => { await MS.vista(M, A, -150, 168, -176, 196, { pitch: 0.35, zoom: 1.3 }); }, ["A lit signal spire at dusk: the Erg Spire's rings and flags, and its cyan beam shooting straight up into the sky.", "The Erg Spire (-176, 196); after main quest The First Voice; mood dusk.", "Each Voice you wake is a beam you can see from anywhere in the zone (spire actions in src/worldlogic/world.ts)."]),
+  F('four-voices', 'The four voices lit', { story: 'main_08_undercroft:tremor', hour: 'night' }, async (M, A) => {
+    A.g.cheat.spires(); await MS.lens(M, A, [-34, 22, -14], [60, 40, 60], { fov: 70, hero: [-36, -14] });
+  }, ["Weak: only one beam is in the frame. Night over Lastwater Rock with a spire's beam standing on the horizon.", "A lens over Lastwater Rock (-34, -14); all four spires lit by script; mood night.", "Four Voices lit open the Sink and the Undercroft (four_voices cue in src/worldlogic/world.ts)."]),
+  F('echo-tablet', 'An Echo Tablet', { story: 'main_04_bones', keep: true }, async (M, A) => {
+    const d = A.g.collectibles.list('tablet')[2]; await MS.vista(M, A, d.x + 5, d.z + 5, d.x, d.z, { pitch: -0.15 });
+    A.g.collectibles.collect(d.id); await M.secs(1.2);
+  }, ["Finding an Echo Tablet: the 'Discovered: Older Than Us, Echo Tablet 3 of 12' banner and an 'Echo Tablet 1/12' toast, the ruin among the dunes.", "An Echo Tablet's ruin at Threadneedle (-114, 116), the Great Erg.", "Twelve tablets tell the old story, one line each (TABLETS in src/quests/content/lore.ts; src/quests/collectibles.ts)."]),
+  F('cache', 'A cache', { story: 'main_04_bones' }, async (M, A) => {
+    const d = A.g.collectibles.list('cache')[1]; await MS.vista(M, A, d.x + 3, d.z + 3, d.x, d.z, { pitch: -0.25 }); await M.secs(0.4);
+  }, ["Weak: the cache is a small mark among the ruin stones. A cache site between the dunes: a broken gate, standing stones and pots.", "A cache (-160, 100), the Great Erg.", "Caches pay out coin and loot by tier (CACHE_LOOT in src/quests/content/collectibles.ts)."]),
+  F('caravan-attack', 'Happening: a caravan under attack', { story: 'main_04_bones' }, async (M, A) => {
+    A.god(true); await MS.vista(M, A, -60, 14, -100, 20); A.g.happenings.trigger('caravan_attack'); await M.secs(4);
+    const st = A.g.happenings.active && A.g.happenings.active.site; if (st) { const x = A.g.motor.pos.x, z = A.g.motor.pos.z; A.place(st.x + 12, st.z + 12, A.face(st.x + 12, st.z + 12, st.x, st.z)); M.cam({ yaw: A.face(st.x + 12, st.z + 12, st.x, st.z), pitch: -0.08, zoom: 1.3 }); }
+    await M.secs(1.5);
+  }, ["Happening: Caravan Under Attack: the tracker 'Defend the caravan', a jackal at a caravan's camp, a 'Ride camel' prompt by the hero.", "On the road near the hero, the site picked by the happening.", "Happenings are dynamic events that pick a site near the player (caravan_attack in src/quests/content/happenings.ts)."]),
+  F('sandstorm-front', 'Happening: a sandstorm front', { story: 'main_04_bones', keep: true }, async (M, A) => {
+    A.g.happenings.enabled = true; await MS.vista(M, A, -120, 60, -170, 60, { pitch: 0.02, zoom: 1.2 }); A.g.happenings.trigger('sandstorm_front'); A._weather = null; await M.secs(5);
+  }, ["Weak: the storm's wall is not in the frame yet. Happening: Sandstorm Front, 'The wall arrives', 'Brace for the storm 5/15', the dunes starting to haze over.", "The Great Erg (-120, 60).", "'A brown wall is crossing the zone. Find cover, or hunt what walks in it' (sandstorm_front in src/quests/content/happenings.ts)."]),
+  F('kite-migration', 'Happening: a kite migration', { story: 'main_04_bones', keep: true }, async (M, A) => {
+    A.god(true); await MS.vista(M, A, -140, -120, -160, -140, { pitch: 0.3, zoom: 1.3 }); A.g.happenings.trigger('kite_migration'); await M.secs(5);
+  }, ["Happening: Kite Migration: a Carrion Kite wheeling over the Rib Walk, the tracker 'Bring down Carrion Kites 0/10' and the dive target red on the sand.", "The Rib Walk (-140, -120), the Wormgrave.", "A flock passes through and the Stormwing leads it (kite_migration in src/quests/content/happenings.ts)."]),
+  F('glassfall', 'Happening: glassfall', { story: 'main_06_third_voice', keep: true }, async (M, A) => {
+    await MS.vista(M, A, 140, 150, 170, 170, { pitch: 0.1, zoom: 1.3 }); A.g.happenings.trigger('glassfall'); A._weather = null; await M.secs(6);
+  }, ["Weak: no strike is in the frame. Happening: Glassfall at the Glass Spire, tracker 'Harvest fresh lightning-glass 0/5' with its timer.", "The Glass Flats (140, 150); main quest The Third Voice.", "'Lightning is walking across the Flats, and glass is growing where it lands' (glassfall in src/quests/content/happenings.ts)."]),
+  F('raider-toll', 'Happening: a raider toll', { story: 'main_07_hollow_banner', keep: true }, async (M, A) => {
+    A.god(true); await MS.vista(M, A, 100, 0, 130, -5, { zoom: 1.2 }); A.g.happenings.trigger('raider_toll'); await M.secs(4);
+    const st = A.g.happenings.active && A.g.happenings.active.site; if (st) { A.place(st.x - 10, st.z + 6, A.face(st.x - 10, st.z + 6, st.x, st.z)); M.cam({ yaw: A.face(st.x - 10, st.z + 6, st.x, st.z), pitch: -0.08, zoom: 1.2 }); }
+    await M.secs(1.5);
+  }, ["Happening: Raider Toll: a line of Hollow Banner toll-takers across the Red Road, the tracker 'Break the toll-takers 0/6, Kill the toll-captain'.", "The Red Road (about 110, -5) under Redwall.", "The Banner taxes the road and you can break the toll (raider_toll in src/quests/content/happenings.ts)."]),
+  F('waterskin', 'Drinking from the waterskin', { story: 'main_04_bones' }, async (M, A) => {
+    await MS.vista(M, A, -168, 134, -110, 190, { pitch: -0.12, zoom: 0.9, turn: 0.6 }); A.g.rpg.setHp(Math.round(A.g.rpg.maxHp * 0.4)); await A.tap('heal', M); await M.frames(20);
+  }, ["Drinking from the waterskin: the health bar turning green as it fills, one drop of water used from the three by the coin count.", "The Razor (-168, 134), the hero's health set to 40% by script.", "The waterskin is the heal: a few drops, refilled at wells and upgraded by the waterseller (drink in src/rpg/rpg.ts)."]),
+  F('waterseller', "Dalia Fenn's waterskin upgrades", { story: 'main_06_third_voice' }, async (M, A) => { await MS.vista(M, A, -10, 30, -12, 30); A.g.rpg.addGold(900); A.openPanel('shop', 'fenn'); await M.secs(0.6); }, ["Dalia Fenn's shop, Water & Salt: 'Water first. Everything else is a luxury, and I sell those too.', food and drinks with their effects, and the Goat-Hide Waterskin upgrade.", "The Well-Pool (-12, 30), Lastwater.", "Provisions and the waterskin's upgrade track (SHOPS fenn in src/rpg/shops.ts)."]),
+  F('whip-upgrades', "Old Nettle's whips", { story: 'main_06_third_voice' }, async (M, A) => { await MS.vista(M, A, -22, 4, -24, 2); A.g.rpg.addGold(900); A.openPanel('shop', 'nettle'); await M.secs(0.6); }, ["Old Nettle's shop, Nettle's Lashes: whips and whip upgrades in order (Braided Popper, Weighted Fall), later ones greyed until earned, the Drover's Lash card with its 14 m grapple.", "Nettle's workshop (-24, 2), Lastwater.", "The whip has its own upgrade track (UPGRADES and SHOPS nettle in src/rpg/shops.ts)."]),
+  F('camel-trader', "Hask's camel gear", { story: 'main_06_third_voice' }, async (M, A) => { await MS.vista(M, A, 16, 8, 16, 6); A.g.rpg.addGold(900); A.openPanel('shop', 'hask'); await M.secs(0.6); }, ["Hask's shop, Hask's Stable: 'They bite. They are worth it.', Hire Writ, Camel Feed, Camel Whistle and a Racing Saddle held for level 8.", "Hask's pen (16, 6), Lastwater.", "Mount gear (SHOPS hask in src/rpg/shops.ts)."]),
+  F('chord-stones', 'The first chord in the Undercroft', { story: 'main_08_undercroft:chord1' }, async (M, A) => {
+    A.g.cheat.toObjective(); await M.frames(5); const p = A.g.motor.pos; A.place(p.x, p.z + 4, 0, p.y); M.cam({ yaw: 0, pitch: -0.15, zoom: 1.3 }); await M.secs(1.2); A.hideClutter();
+  }, ["Weak: the chimes are not in the frame. The first chord in the Undercroft: the tracker 'Strike the Erg chime, Strike the Marrow chime', the hero in a dark brick passage.", "The Undercroft; main quest The Undercroft, step The First Chord.", "'Four chimes, one for each Voice. Strike them in the order you woke the spires' (chord1 in src/quests/content/mainQuest.ts)."]),
+  F('tracks', 'Tracks in the sand', { story: 'main_04_bones' }, async (M, A) => {
+    const yaw = A.face(-120, 60, -150, 60); await MS.vista(M, A, -120, 60, -150, 60);
+    A.stick({ x: 0, y: 1 }); await M.secs(2.5); A.stick({ x: 0.6, y: 0.8 }); await M.secs(1.5); A.stick(null); await M.secs(0.4);
+    M.cam({ yaw: A.g.motor.yaw + Math.PI, pitch: -0.45, zoom: 1.4 }); await M.secs(0.6); A.hideClutter();
+  }, ["Tracks in the sand: the hero's footprints running back along the dune in a curving line behind him.", "Open erg (-150, 60), after a walk.", "Feet, slides, hooves and the Singer press into the sand and the wind fills them in (src/render/tracks.ts)."]),
+  F('market-life', 'Lastwater market life', { story: 'main_04_bones' }, async (M, A) => { await MS.lens(M, A, [10, 3, 22], [-10, 1, 6], { fov: 55, hero: [4, 16] }); }, ["Lastwater's market from inside a stall: bunting, lanterns and goods, the town's people at the stalls beyond, the hero in front.", "Lastwater plaza (10, 22).", "The hub is a lived-in town: traders, stalls and walkers (src/world/dressing/town.ts; NPCS in src/world/cast.ts)."]),
+  F('imra', 'Imra Voss, the first quest-giver', { story: 'main_01_dead_air:imra', hour: 'dawn' }, async (M, A) => {
+    await MS.vista(M, A, 12, 218, 10, 213, { pitch: -0.1 }); A.g.npcs.talk('imra'); await M.secs(2.5);
+  }, ["Talking to Imra Voss, caravan master, at the Broken Caravan at dawn: 'Easy. They are done. So are we, nearly.'", "The Broken Caravan (10, 213); main quest Dead Air, step Imra Voss.", "The first person you meet sends you up the road to Lastwater (main_01_dead_air in src/quests/content/mainQuest.ts; src/quests/content/npcDialogue.ts)."]),
 ];
