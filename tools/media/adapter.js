@@ -165,6 +165,8 @@ window.MEDIA_ADAPTER = {
         cam.shotT = 0;
         if (snap) c.blend = 1;
       } else {
+        // a held lens wins over a cutscene the story or a boss started (the cutscene hides the HUD)
+        if (cam.cine.active && !hold.keepCine) { cam.cine.active = false; cam.cine.blend = 0; cam.shotT = 0; }
         // the stage's free camera (src/stage.ts G.look): the HUD stays as it is
         const v = g.view, dx = at[0] - pos[0], dy = at[1] - pos[1], dz = at[2] - pos[2];
         v.on = true;

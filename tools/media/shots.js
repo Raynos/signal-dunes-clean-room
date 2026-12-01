@@ -251,4 +251,97 @@ const MEDIA_SHOTS = [
     await MS.fight(M, A, 60, 150, 60, 140, [['jackal', 14, 1, { level: 5, aggro: false }]]);
     A.g.combat.setStance('ranged'); await M.secs(1.2); A.hideClutter();
   }, ["Aiming a rifle in first person: the Glasseye rifle up in the hero's hands, the crosshair on a Dust Jackal, the ranged buttons (fire, reload, scope) on the right.", "Open sand (60, 150); main quest The Hollow Banner.", "Ranged weapons switch to first person (setStance in src/combat/combat.ts; the viewmodel in src/render/viewmodel.ts)."]),
+  // ================================================================ combat
+  C('scimitar', 'The scimitar: a flowing combo', { level: 10 }, async (M, A) => {
+    await MS.fight(M, A, -130, 60, -130, 50, [['jackal', 2.6, 0.3, { level: 9 }], ['jackal', 4.5, -1.6, { level: 9 }]]);
+    await A.tap('attack', M); await M.frames(10); await A.tap('attack', M); await M.frames(8);
+  }, ["The scimitar mid-combo: the hero cutting into a pack of Dust Jackals, damage numbers popping, the target frame on the nearest.", "Open erg (-130, 60) west of Lastwater, jackals spawned for the shot.", "The scimitar is the balanced blade: Rising Cut, Return Cut, Crescent (SCIMITAR in src/rpg/moves.ts)."]),
+  C('spear', 'The spear: a long thrust', { level: 13, story: 'main_07_hollow_banner' }, async (M, A) => {
+    A.g.rpg.addItem('spear_partisan'); A.g.rpg.equip('spear_partisan');
+    await MS.fight(M, A, 120, -8, 130, -8, [['raider', 3.2, 0.2, { level: 12 }], ['raider', 5, 2, { level: 12 }]]);
+    await A.tap('attack', M); await M.frames(9);
+  }, ["The spear: the Banner Partisan thrust into a Hollow Banner Raider, a 146 damage number, a second raider behind.", "The Red Road (120, -8) under Redwall.", "Reach: thrusts that keep foes at a distance (SPEAR in src/rpg/moves.ts; spear_partisan in src/rpg/items.ts)."]),
+  C('daggers', 'Paired daggers', { level: 12 }, async (M, A) => {
+    A.g.rpg.addItem('daggers_kris'); A.g.rpg.equip('daggers_kris');
+    await MS.fight(M, A, -130, 60, -130, 50, [['skitter', 2.2, 0.2, { level: 10 }], ['skitter', 3, -1.4, { level: 10 }], ['skitter', 3.4, 1.6, { level: 10 }]]);
+    await A.tap('attack', M); await M.frames(5); await A.tap('attack', M); await M.frames(5);
+  }, ["Paired daggers: the Rimrunner Kris in a fast rake through three Sand Skitterers, several hit numbers at once.", "Open erg (-130, 60).", "Daggers trade reach for speed: five quick steps, Flick to Twin Rend (DAGGERS in src/rpg/moves.ts)."]),
+  C('maul', 'The maul: a ground slam', { level: 10 }, async (M, A) => {
+    A.g.rpg.addItem('maul_dunebreaker'); A.g.rpg.equip('maul_dunebreaker');
+    await MS.fight(M, A, -140, -120, -150, -130, [['bonepicker', 2.8, 0.3, { level: 9 }], ['bonepicker', 3.4, -1.8, { level: 9 }]]);
+    await A.tap('attack', M); await M.frames(14);
+  }, ["The maul: Dunebreaker raised against two Bonepickers in the dark sand of the Wormgrave.", "The Rib Walk (-140, -120), the Wormgrave.", "Heavy, slow blows and a ground slam (MAUL in src/rpg/moves.ts); Dunebreaker is Old Longhorn's drop (src/rpg/items.ts)."]),
+  C('whip', 'The whip: a crack at range', { level: 10 }, async (M, A) => {
+    await MS.fight(M, A, -130, 60, -130, 50, [['strider', 6, 0.4, { level: 9 }]], { turn: 0.45 });
+    await A.tap('alt', M); await M.frames(8);
+  }, ["The whip cracked at range: the lash stretched out to a Horned Strider six metres away, a 69 damage number on it.", "Open erg (-130, 60).", "The whip is its own slot: it hits at range, pulls, and grapples rock lips ('Whips also move you', ZONE-DESCRIPTION.md, Weapons; WHIP in src/rpg/moves.ts)."]),
+  C('bow', 'The bow in first person', { level: 10, story: 'main_07_hollow_banner' }, async (M, A) => {
+    A.g.rpg.addItem('bow_banner'); A.g.rpg.equip('bow_banner');
+    await MS.fight(M, A, -140, -120, -150, -130, [['kite', 16, 1, { level: 9, aggro: false }]]);
+    A.g.combat.setStance('ranged'); await M.secs(0.8); A.hold('attack', true); await M.secs(0.6); A.hideClutter();
+  }, ["The bow in first person: the Banner Longbow drawn, the reticle up on a Carrion Kite over the Wormgrave's dunes.", "The Rib Walk (-140, -120).", "Ranged weapons go first person, drawn and held (setStance in src/combat/combat.ts; BOW in src/rpg/moves.ts)."]),
+  C('repeater', 'The repeater', { level: 12, story: 'main_07_hollow_banner' }, async (M, A) => {
+    A.g.rpg.addItem('repeater_hornet'); A.g.rpg.equip('repeater_hornet');
+    await MS.fight(M, A, 140, 150, 150, 160, [['glassling', 9, 0.6, { level: 10 }], ['glassling', 11, -2, { level: 10 }]]);
+    A.g.combat.setStance('ranged'); await M.secs(0.8); await A.tap('attack', M, 2); await M.frames(3); A.hideClutter();
+  }, ["The repeater in first person: the Hornet's drum firing at a Glassling, a 17 damage number, the Glass Spire behind.", "The Glass Flats (140, 150).", "Repeaters fire bolts from a drum, 18 on the Hornet (repeater_hornet in src/rpg/items.ts)."]),
+  C('rifle', 'The rifle', { level: 12, story: 'main_07_hollow_banner' }, async (M, A) => {
+    A.g.rpg.addItem('rifle_glasseye'); A.g.rpg.equip('rifle_glasseye');
+    await MS.fight(M, A, 120, -8, 140, -8, [['marksman', 18, 0.4, { level: 11, aggro: false }]]);
+    A.g.combat.setStance('ranged'); await M.secs(0.8); await A.tap('attack', M, 2); await M.frames(2); A.hideClutter();
+  }, ["Weak: the marksman is a speck at the right edge. The Glasseye rifle just fired, the 'Reloading' counter by the reticle, the canyon walls of Redwall ahead.", "The Red Road (120, -8).", "The rifle is one slow, hard shot with a ground lens (rifle_glasseye in src/rpg/items.ts; RIFLE in src/rpg/moves.ts)."]),
+  C('skill', 'A blade skill', { level: 10 }, async (M, A) => {
+    await MS.fight(M, A, -130, 60, -130, 50, [['jackal', 2.4, 0.3, { level: 9 }], ['jackal', 3, -1.4, { level: 9 }], ['jackal', 3.2, 1.6, { level: 9 }]]);
+    await A.tap('skill1', M); await M.frames(10);
+  }, ["A blade skill: the hero spinning through three Dust Jackals, the slash arc around them, damage numbers and the skill's cooldown on its button.", "Open erg (-130, 60).", "Each weapon class carries two skills on cooldowns; the scimitar's first is Whirling Dervish (skills in src/rpg/moves.ts)."]),
+  C('skill-two', 'A second skill', { level: 10 }, async (M, A) => {
+    await MS.fight(M, A, -130, 60, -130, 50, [['skitter', 2.4, 0.3, { level: 9 }], ['skitter', 3, -1.4, { level: 9 }], ['skitter', 3.2, 1.6, { level: 9 }]]);
+    await A.tap('skill2', M); await M.frames(12);
+  }, ["A second blade skill: a red ring of force on the sand round the hero, a Sand Skitterer thrown, a 289 hit and XP for the kill.", "Open erg (-130, 60).", "The second skill slot, on its own cooldown (skillsFor in src/rpg/rpg.ts; src/rpg/moves.ts)."]),
+  C('skitterers', 'Sand Skitterers and a Gilded rare', { level: 6 }, async (M, A) => {
+    await MS.fight(M, A, -130, 60, -130, 50, [['skitter', 2.6, 0.5, { level: 5 }], ['skitter_gilded', 3.2, -1.3, { level: 6 }], ['skitter', 3.8, 1.6, { level: 5 }]], { zoom: 0.8, pitch: -0.2 });
+  }, ["Sand Skitterers, small sand-coloured crabs, closing on the hero, with the Gilded Skitterer rare among them.", "Open erg (-130, 60).", "The Erg's swarm enemy, with a gilded rare to hunt (ENEMIES skitter in src/world/cast.ts)."]),
+  C('dune-rays', 'Dune Rays', { level: 6 }, async (M, A) => {
+    await MS.fight(M, A, -130, 60, -130, 50, [['duneray', 9, 0.5, { level: 5, aggro: false }], ['duneray', 12, -3, { level: 5, aggro: false }]], { pitch: 0.05 }); await M.secs(1);
+  }, ["Dune Rays: two flat, winged rays gliding over the sand toward the hero.", "Open erg (-130, 60), the rays spawned unengaged.", "They swoop riders off the crests (ENEMIES duneray in src/world/cast.ts; the 'Clear Skies' notice in src/quests/content/bounties.ts)."]),
+  C('striders', 'Horned Striders', { level: 7 }, async (M, A) => {
+    await MS.fight(M, A, -130, 60, -130, 50, [['strider', 7, 0.5, { level: 6 }], ['strider_ironhorn', 10, -3, { level: 7 }]]); await M.secs(0.6);
+  }, ["Horned Striders: long-legged horned grazers, the Ironhorn rare behind the first.", "Open erg (-130, 60).", "The Erg's big game (ENEMIES strider in src/world/cast.ts)."]),
+  C('finback', 'A Finback in the sand', { level: 7 }, async (M, A) => {
+    await MS.fight(M, A, -130, 60, -130, 50, [['burrower', 6, 0.5, { level: 6 }]]); await M.secs(1.5);
+  }, ["Weak: the hero fades as the camera crowds him. A Finback's fin cutting through the sand toward him.", "Open erg (-130, 60).", "A burrower that hunts under the sand and breaks the surface to bite (ENEMIES burrower in src/world/cast.ts)."]),
+  C('carrion-kites', 'Carrion Kites', { level: 8 }, async (M, A) => {
+    await MS.fight(M, A, -140, -120, -150, -130, [['kite', 10, 0.5, { level: 7, aggro: false }], ['kite', 13, -3, { level: 7, aggro: false }]], { pitch: 0.4, zoom: 1.4 }); await M.secs(0.6);
+  }, ["Carrion Kites: one wheeling over the Rib Walk's bones, the red patch on the sand marking where its dive lands.", "The Rib Walk (-140, -120), the Wormgrave.", "The dive is telegraphed on the ground so you can step out of it (ENEMIES kite in src/world/cast.ts)."]),
+  C('glass-golem', 'A Fulgurite Golem and Glasslings', { level: 10, story: 'main_06_third_voice' }, async (M, A) => {
+    await MS.fight(M, A, 140, 150, 150, 160, [['golem', 7, 0.5, { level: 9 }], ['glassling', 4, -2, { level: 9 }], ['glassling_prism', 5, 2.2, { level: 10 }]], { zoom: 1.2, pitch: 0 }); await M.secs(0.4);
+  }, ["A Fulgurite Golem, crystal-studded and glowing, with Glasslings and a Prism Glassling round the hero, the Glass Spire behind.", "The Glass Flats (140, 150); main quest The Third Voice.", "The Glass Flats' heavy and its swarm (ENEMIES golem and glassling in src/world/cast.ts)."]),
+  C('hollow-banner', 'Hollow Banner raiders', { level: 11, story: 'main_07_hollow_banner' }, async (M, A) => {
+    await MS.fight(M, A, 120, -8, 140, -8, [['raider', 4, 0.5, { level: 10 }], ['raider_duelist', 5, -2, { level: 11 }], ['marksman', 10, 2, { level: 10 }], ['rider', 12, -4, { level: 10 }]], { zoom: 1.2 }); await M.secs(0.4);
+  }, ["The Hollow Banner: raiders, a Banner Duelist rare, a marksman and a lancer on a camel coming down the Red Road at the hero.", "The Red Road (120, -8) under Redwall; main quest The Hollow Banner.", "Redwall's people are a raider band with melee, ranged and mounted troops (ENEMIES raider, marksman, rider in src/world/cast.ts)."]),
+  C('vault-wardens', 'Vault Wardens', { level: 12, story: 'main_08_undercroft:hall' }, async (M, A) => {
+    await MS.fight(M, A, 64, 104, 64, 120, [['warden', 5, 0.5, { level: 11, y: -38 }], ['warden', 7, -2.5, { level: 11, y: -38 }]], { y: -37.9, pitch: -0.02 }); await M.secs(0.4);
+  }, ["Two Vault Wardens, armoured guardians with glowing crosses on their chests, in the torchlit Hall of Wardens.", "The Hall of Wardens (64, -38, 104), the Undercroft; main quest The Undercroft, step Hall of Wardens.", "The dungeon's own enemies (ENEMIES warden in src/world/cast.ts; src/dungeon/dungeon.ts)."]),
+  C('echoes', 'Echoes', { level: 12, story: 'main_08_undercroft:stair' }, async (M, A) => {
+    await MS.fight(M, A, 64, 104, 64, 120, [['echo', 4, 0.5, { level: 11, y: -38 }], ['echo_discord', 6, -2, { level: 12, y: -38 }]], { y: -37.9, pitch: -0.02 }); await M.secs(0.4);
+  }, ["Echoes: a ghostly blue singer and a pink, spiked Discord rare, in the dark of the Undercroft.", "The Hall of Wardens (64, -38, 104); main quest The Undercroft, step The Echoing Stair.", "Sound made into enemies, in a dungeon built on the singing (ENEMIES echo in src/world/cast.ts)."]),
+  C('torspawn', 'Torspawn under the Sleeper', { level: 13, story: 'main_09_mountain_walks' }, async (M, A) => {
+    await MS.fight(M, A, 70, -120, 80, -135, [['torspawn', 5, 0.5, { level: 12 }], ['torspawn', 6.5, -2.5, { level: 12 }]], { zoom: 1.2 }); await M.secs(0.4);
+  }, ["Torspawn: black, glowing rock-crawlers shed by the mountain, on the sand under the Sleeper.", "The foot of the Sleeper (70, -120); main quest The Mountain Walks.", "The Sleeper's own spawn (ENEMIES torspawn, biome sleeper, in src/world/cast.ts)."]),
+  C('greyfin', 'Greyfin, an elite Finback', { level: 8 }, async (M, A) => { await MS.fight(M, A, -64, 186, -64, 196, [['greyfin', 7, 0.3]], { zoom: 1.3, pitch: 0 }); await M.secs(1.2); }, ["Greyfin, the elite Finback, breaching out of a dune face above the hero.", "Greyfin's lair (-64, 196), the Great Erg.", "Nine named elites hold lairs and are wanted on the bounty board (ELITES in src/world/cast.ts)."]),
+  C('marrowjaw', 'Marrowjaw', { level: 9 }, async (M, A) => { await MS.fight(M, A, -196, -196, -206, -206, [['marrowjaw', 4, 0.3]], { zoom: 1.1, pitch: -0.05, turn: 0.15 }); await M.secs(0.6); }, ["Weak: Marrowjaw is small in the frame. The elite jackal facing the hero on the ash-dark sand, 'Elite' in the target frame.", "Marrowjaw's lair (-206, -206), the Wormgrave.", "An elite of the Wormgrave (ELITES in src/world/cast.ts)."]),
+  C('old-longhorn', 'Old Longhorn', { level: 10 }, async (M, A) => { await MS.fight(M, A, 110, 76, 118, 84, [['old_longhorn', 7, 0.3]], { zoom: 1.3, pitch: 0 }); await M.secs(0.6); }, ["Old Longhorn, the elite strider, stalking out from a mesa's shadow.", "Old Longhorn's lair (118, 84).", "His horn becomes the Dunebreaker maul (ELITES in src/world/cast.ts; maul_dunebreaker in src/rpg/items.ts)."]),
+  C('prism-tyrant', 'The Prism Tyrant', { level: 12, story: 'main_06_third_voice' }, async (M, A) => { await MS.fight(M, A, 200, 200, 208, 210, [['prism_tyrant', 7, 0.3]], { zoom: 1.4, pitch: 0.05 }); await M.secs(0.6); }, ["The Prism Tyrant, a golem of pink crystal, towering over the hero on the white salt.", "The Prism Tyrant's lair (208, 210), the Glass Flats.", "The Glass Flats' elite (ELITES in src/world/cast.ts)."]),
+  C('deadeye-vane', 'Deadeye Vane', { level: 12, story: 'main_07_hollow_banner' }, async (M, A) => { await MS.fight(M, A, 210, 70, 214, 60, [['deadeye_vane', 4.5, 0.3]], { zoom: 1.0, pitch: -0.05, turn: 0.1 }); await M.secs(0.6); }, ["Deadeye Vane, the Banner's sharpshooter, in her camp under a watchtower hung with red banners.", "Deadeye Vane's camp (214, 60), Redwall; main quest The Hollow Banner, step 'Silence Deadeye Vane'.", "A named elite tied into the main quest (ELITES in src/world/cast.ts; main_07_hollow_banner in src/quests/content/mainQuest.ts)."]),
+  C('captain-rusk', 'Captain Rusk at the Red Gate', { level: 13, story: 'main_07_hollow_banner' }, async (M, A) => { await MS.fight(M, A, 180, -2, 190, -2, [['captain_rusk', 4.5, 0.3]], { zoom: 1.0, pitch: -0.05, turn: 0.1 }); await M.secs(0.6); }, ["Captain Rusk on his camel, lance up, riding at the hero in the canyon under the Red Gate.", "The Red Gate (190, -2); main quest The Hollow Banner.", "The Hollow Banner's leader is fought mounted (ELITES captain_rusk in src/world/cast.ts)."]),
+  C('heartstone', 'Heartstone at the Listeners', { level: 14, story: 'main_09_mountain_walks' }, async (M, A) => { await MS.fight(M, A, 72, -138, 62, -148, [['heartstone', 6, 0.3]], { zoom: 1.3, pitch: 0 }); await M.secs(0.6); }, ["Heartstone, a black rock creature lit from inside, among the Listeners' standing stones.", "The Listeners (62, -148); main quest The Mountain Walks.", "The elite of the Sleeper's foot (ELITES heartstone in src/world/cast.ts)."]),
+  C('the-cantor', 'The Cantor', { level: 12, story: 'main_08_undercroft:heart' }, async (M, A) => {
+    A.god(true); await MS.vista(M, A, 66, 160, 66, 172, { pitch: 0.05, y: -85.9, zoom: 1.2 }); A.stick({ x: 0, y: 1 }); await M.secs(2.5); A.stick(null); await A.tap('attack', M); await M.frames(8); A.hideClutter();
+  }, ["The Cantor fight: the hero swinging at the Cantor in his chamber of blue singing figures, the boss bar 'The Cantor, Keeper of the Fifth Voice, Phase I' across the top.", "The Cantor's Chamber (66, -86, 172), the Undercroft; main quest The Undercroft, step 'Take the Signal Heart'.", "The dungeon's boss (BOSSES.cantor in src/world/cast.ts; src/boss/cantor.ts)."]),
+  C('uzur-tor', 'Uzur-Tor, the mountain that walks', { level: 15, story: 'main_10_long_signal:legs', hour: 'boss' }, async (M, A) => {
+    const U = A.g.uzur; U.startFight(); await M.until(() => U.state === 'fight', 60 * 40); await M.secs(1);
+    const x = U.root.x, z = U.root.z, hx = x - 120, hz = z + 120, yaw = A.face(hx, hz, x, z);
+    A.god(true); A.place(hx, hz, yaw);
+    M.cam({ pos: [hx + Math.sin(yaw) * 14, A.g.motor.pos.y + 4, hz + Math.cos(yaw) * 14], at: [x, 40, z], fov: 60 }); await M.secs(1.2); A.hideClutter();
+  }, ["Uzur-Tor, the mountain that walks: a mass of red rock veined with lava, a blue core glowing in its flank, the boss bar with six core diamonds and 'Break the cores in its legs 0/4'; the hero small at the bottom.", "The Sleeper's ground (about 18, -58), under the boss sky; main quest The Long Signal, step 'Break its stride'.", "The final boss is the mountain on every skyline; you break its cores leg by leg (src/boss/uzurTor.ts; ZONE-DESCRIPTION.md, Main quest)."]),
 ];
