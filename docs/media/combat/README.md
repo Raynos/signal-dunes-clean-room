@@ -38,7 +38,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The scimitar: a flowing combo
 
-![The scimitar: a flowing combo](scimitar.jpg)
+<a href="scimitar-p.jpg"><img src="scimitar-p.jpg" height="180" alt="The scimitar: a flowing combo, portrait 402x874"></a> <a href="scimitar-l.jpg"><img src="scimitar-l.jpg" height="180" alt="The scimitar: a flowing combo, landscape 874x402"></a> <a href="scimitar-d.jpg"><img src="scimitar-d.jpg" height="180" alt="The scimitar: a flowing combo, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The scimitar mid-combo: the hero cutting into a pack of Dust Jackals, damage numbers popping, the target frame on the nearest.
 - **Where:** Open erg (-130, 60) west of Lastwater, jackals spawned for the shot.
@@ -46,7 +48,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The spear: a long thrust
 
-![The spear: a long thrust](spear.jpg)
+<a href="spear-p.jpg"><img src="spear-p.jpg" height="180" alt="The spear: a long thrust, portrait 402x874"></a> <a href="spear-l.jpg"><img src="spear-l.jpg" height="180" alt="The spear: a long thrust, landscape 874x402"></a> <a href="spear-d.jpg"><img src="spear-d.jpg" height="180" alt="The spear: a long thrust, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The spear: the Banner Partisan thrust into a Hollow Banner Raider, a 146 damage number, a second raider behind.
 - **Where:** The Red Road (120, -8) under Redwall.
@@ -54,7 +58,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Paired daggers
 
-![Paired daggers](daggers.jpg)
+<a href="daggers-p.jpg"><img src="daggers-p.jpg" height="180" alt="Paired daggers, portrait 402x874"></a> <a href="daggers-l.jpg"><img src="daggers-l.jpg" height="180" alt="Paired daggers, landscape 874x402"></a> <a href="daggers-d.jpg"><img src="daggers-d.jpg" height="180" alt="Paired daggers, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Paired daggers: the Rimrunner Kris in a fast rake through three Sand Skitterers, several hit numbers at once.
 - **Where:** Open erg (-130, 60).
@@ -62,7 +68,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The maul: a ground slam
 
-![The maul: a ground slam](maul.jpg)
+<a href="maul-p.jpg"><img src="maul-p.jpg" height="180" alt="The maul: a ground slam, portrait 402x874"></a> <a href="maul-l.jpg"><img src="maul-l.jpg" height="180" alt="The maul: a ground slam, landscape 874x402"></a> <a href="maul-d.jpg"><img src="maul-d.jpg" height="180" alt="The maul: a ground slam, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The maul: Dunebreaker raised against two Bonepickers in the dark sand of the Wormgrave.
 - **Where:** The Rib Walk (-140, -120), the Wormgrave.
@@ -70,7 +78,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The whip: a crack at range
 
-![The whip: a crack at range](whip.jpg)
+<a href="whip-p.jpg"><img src="whip-p.jpg" height="180" alt="The whip: a crack at range, portrait 402x874"></a> <a href="whip-l.jpg"><img src="whip-l.jpg" height="180" alt="The whip: a crack at range, landscape 874x402"></a> <a href="whip-d.jpg"><img src="whip-d.jpg" height="180" alt="The whip: a crack at range, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The whip cracked at range: the lash stretched out to a Horned Strider six metres away, a 69 damage number on it.
 - **Where:** Open erg (-130, 60).
@@ -78,7 +88,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The bow in first person
 
-![The bow in first person](bow.jpg)
+<a href="bow-p.jpg"><img src="bow-p.jpg" height="180" alt="The bow in first person, portrait 402x874"></a> <a href="bow-l.jpg"><img src="bow-l.jpg" height="180" alt="The bow in first person, landscape 874x402"></a> <a href="bow-d.jpg"><img src="bow-d.jpg" height="180" alt="The bow in first person, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The bow in first person: the Banner Longbow drawn, the reticle up on a Carrion Kite over the Wormgrave's dunes.
 - **Where:** The Rib Walk (-140, -120).
@@ -86,7 +98,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The repeater
 
-![The repeater](repeater.jpg)
+<a href="repeater-p.jpg"><img src="repeater-p.jpg" height="180" alt="The repeater, portrait 402x874"></a> <a href="repeater-l.jpg"><img src="repeater-l.jpg" height="180" alt="The repeater, landscape 874x402"></a> <a href="repeater-d.jpg"><img src="repeater-d.jpg" height="180" alt="The repeater, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The repeater in first person: the Hornet's drum firing at a Glassling, a 17 damage number, the Glass Spire behind.
 - **Where:** The Glass Flats (140, 150).
@@ -94,7 +108,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The rifle
 
-![The rifle](rifle.jpg)
+<a href="rifle-p.jpg"><img src="rifle-p.jpg" height="180" alt="The rifle, portrait 402x874"></a> <a href="rifle-l.jpg"><img src="rifle-l.jpg" height="180" alt="The rifle, landscape 874x402"></a> <a href="rifle-d.jpg"><img src="rifle-d.jpg" height="180" alt="The rifle, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the marksman is a speck at the right edge. The Glasseye rifle just fired, the 'Reloading' counter by the reticle, the canyon walls of Redwall ahead.
 - **Where:** The Red Road (120, -8).
@@ -102,7 +118,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## A blade skill
 
-![A blade skill](skill.jpg)
+<a href="skill-p.jpg"><img src="skill-p.jpg" height="180" alt="A blade skill, portrait 402x874"></a> <a href="skill-l.jpg"><img src="skill-l.jpg" height="180" alt="A blade skill, landscape 874x402"></a> <a href="skill-d.jpg"><img src="skill-d.jpg" height="180" alt="A blade skill, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A blade skill: the hero spinning through three Dust Jackals, the slash arc around them, damage numbers and the skill's cooldown on its button.
 - **Where:** Open erg (-130, 60).
@@ -110,7 +128,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## A second skill
 
-![A second skill](skill-two.jpg)
+<a href="skill-two-p.jpg"><img src="skill-two-p.jpg" height="180" alt="A second skill, portrait 402x874"></a> <a href="skill-two-l.jpg"><img src="skill-two-l.jpg" height="180" alt="A second skill, landscape 874x402"></a> <a href="skill-two-d.jpg"><img src="skill-two-d.jpg" height="180" alt="A second skill, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A second blade skill: a red ring of force on the sand round the hero, a Sand Skitterer thrown, a 289 hit and XP for the kill.
 - **Where:** Open erg (-130, 60).
@@ -118,7 +138,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Sand Skitterers and a Gilded rare
 
-![Sand Skitterers and a Gilded rare](skitterers.jpg)
+<a href="skitterers-p.jpg"><img src="skitterers-p.jpg" height="180" alt="Sand Skitterers and a Gilded rare, portrait 402x874"></a> <a href="skitterers-l.jpg"><img src="skitterers-l.jpg" height="180" alt="Sand Skitterers and a Gilded rare, landscape 874x402"></a> <a href="skitterers-d.jpg"><img src="skitterers-d.jpg" height="180" alt="Sand Skitterers and a Gilded rare, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Sand Skitterers, small sand-coloured crabs, closing on the hero, with the Gilded Skitterer rare among them.
 - **Where:** Open erg (-130, 60).
@@ -126,7 +148,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Dune Rays
 
-![Dune Rays](dune-rays.jpg)
+<a href="dune-rays-p.jpg"><img src="dune-rays-p.jpg" height="180" alt="Dune Rays, portrait 402x874"></a> <a href="dune-rays-l.jpg"><img src="dune-rays-l.jpg" height="180" alt="Dune Rays, landscape 874x402"></a> <a href="dune-rays-d.jpg"><img src="dune-rays-d.jpg" height="180" alt="Dune Rays, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Dune Rays: two flat, winged rays gliding over the sand toward the hero.
 - **Where:** Open erg (-130, 60), the rays spawned unengaged.
@@ -134,7 +158,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Horned Striders
 
-![Horned Striders](striders.jpg)
+<a href="striders-p.jpg"><img src="striders-p.jpg" height="180" alt="Horned Striders, portrait 402x874"></a> <a href="striders-l.jpg"><img src="striders-l.jpg" height="180" alt="Horned Striders, landscape 874x402"></a> <a href="striders-d.jpg"><img src="striders-d.jpg" height="180" alt="Horned Striders, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Horned Striders: long-legged horned grazers, the Ironhorn rare behind the first.
 - **Where:** Open erg (-130, 60).
@@ -142,7 +168,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## A Finback in the sand
 
-![A Finback in the sand](finback.jpg)
+<a href="finback-p.jpg"><img src="finback-p.jpg" height="180" alt="A Finback in the sand, portrait 402x874"></a> <a href="finback-l.jpg"><img src="finback-l.jpg" height="180" alt="A Finback in the sand, landscape 874x402"></a> <a href="finback-d.jpg"><img src="finback-d.jpg" height="180" alt="A Finback in the sand, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the hero fades as the camera crowds him. A Finback's fin cutting through the sand toward him.
 - **Where:** Open erg (-130, 60).
@@ -150,7 +178,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Carrion Kites
 
-![Carrion Kites](carrion-kites.jpg)
+<a href="carrion-kites-p.jpg"><img src="carrion-kites-p.jpg" height="180" alt="Carrion Kites, portrait 402x874"></a> <a href="carrion-kites-l.jpg"><img src="carrion-kites-l.jpg" height="180" alt="Carrion Kites, landscape 874x402"></a> <a href="carrion-kites-d.jpg"><img src="carrion-kites-d.jpg" height="180" alt="Carrion Kites, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Carrion Kites: one wheeling over the Rib Walk's bones, the red patch on the sand marking where its dive lands.
 - **Where:** The Rib Walk (-140, -120), the Wormgrave.
@@ -158,7 +188,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## A Fulgurite Golem and Glasslings
 
-![A Fulgurite Golem and Glasslings](glass-golem.jpg)
+<a href="glass-golem-p.jpg"><img src="glass-golem-p.jpg" height="180" alt="A Fulgurite Golem and Glasslings, portrait 402x874"></a> <a href="glass-golem-l.jpg"><img src="glass-golem-l.jpg" height="180" alt="A Fulgurite Golem and Glasslings, landscape 874x402"></a> <a href="glass-golem-d.jpg"><img src="glass-golem-d.jpg" height="180" alt="A Fulgurite Golem and Glasslings, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A Fulgurite Golem, crystal-studded and glowing, with Glasslings and a Prism Glassling round the hero, the Glass Spire behind.
 - **Where:** The Glass Flats (140, 150); main quest The Third Voice.
@@ -166,7 +198,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Hollow Banner raiders
 
-![Hollow Banner raiders](hollow-banner.jpg)
+<a href="hollow-banner-p.jpg"><img src="hollow-banner-p.jpg" height="180" alt="Hollow Banner raiders, portrait 402x874"></a> <a href="hollow-banner-l.jpg"><img src="hollow-banner-l.jpg" height="180" alt="Hollow Banner raiders, landscape 874x402"></a> <a href="hollow-banner-d.jpg"><img src="hollow-banner-d.jpg" height="180" alt="Hollow Banner raiders, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Hollow Banner: raiders, a Banner Duelist rare, a marksman and a lancer on a camel coming down the Red Road at the hero.
 - **Where:** The Red Road (120, -8) under Redwall; main quest The Hollow Banner.
@@ -174,7 +208,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Vault Wardens
 
-![Vault Wardens](vault-wardens.jpg)
+<a href="vault-wardens-p.jpg"><img src="vault-wardens-p.jpg" height="180" alt="Vault Wardens, portrait 402x874"></a> <a href="vault-wardens-l.jpg"><img src="vault-wardens-l.jpg" height="180" alt="Vault Wardens, landscape 874x402"></a> <a href="vault-wardens-d.jpg"><img src="vault-wardens-d.jpg" height="180" alt="Vault Wardens, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Two Vault Wardens, armoured guardians with glowing crosses on their chests, in the torchlit Hall of Wardens.
 - **Where:** The Hall of Wardens (64, -38, 104), the Undercroft; main quest The Undercroft, step Hall of Wardens.
@@ -182,7 +218,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Echoes
 
-![Echoes](echoes.jpg)
+<a href="echoes-p.jpg"><img src="echoes-p.jpg" height="180" alt="Echoes, portrait 402x874"></a> <a href="echoes-l.jpg"><img src="echoes-l.jpg" height="180" alt="Echoes, landscape 874x402"></a> <a href="echoes-d.jpg"><img src="echoes-d.jpg" height="180" alt="Echoes, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Echoes: a ghostly blue singer and a pink, spiked Discord rare, in the dark of the Undercroft.
 - **Where:** The Hall of Wardens (64, -38, 104); main quest The Undercroft, step The Echoing Stair.
@@ -190,7 +228,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Torspawn under the Sleeper
 
-![Torspawn under the Sleeper](torspawn.jpg)
+<a href="torspawn-p.jpg"><img src="torspawn-p.jpg" height="180" alt="Torspawn under the Sleeper, portrait 402x874"></a> <a href="torspawn-l.jpg"><img src="torspawn-l.jpg" height="180" alt="Torspawn under the Sleeper, landscape 874x402"></a> <a href="torspawn-d.jpg"><img src="torspawn-d.jpg" height="180" alt="Torspawn under the Sleeper, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Torspawn: black, glowing rock-crawlers shed by the mountain, on the sand under the Sleeper.
 - **Where:** The foot of the Sleeper (70, -120); main quest The Mountain Walks.
@@ -198,7 +238,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Greyfin, an elite Finback
 
-![Greyfin, an elite Finback](greyfin.jpg)
+<a href="greyfin-p.jpg"><img src="greyfin-p.jpg" height="180" alt="Greyfin, an elite Finback, portrait 402x874"></a> <a href="greyfin-l.jpg"><img src="greyfin-l.jpg" height="180" alt="Greyfin, an elite Finback, landscape 874x402"></a> <a href="greyfin-d.jpg"><img src="greyfin-d.jpg" height="180" alt="Greyfin, an elite Finback, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Greyfin, the elite Finback, breaching out of a dune face above the hero.
 - **Where:** Greyfin's lair (-64, 196), the Great Erg.
@@ -206,7 +248,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Marrowjaw
 
-![Marrowjaw](marrowjaw.jpg)
+<a href="marrowjaw-p.jpg"><img src="marrowjaw-p.jpg" height="180" alt="Marrowjaw, portrait 402x874"></a> <a href="marrowjaw-l.jpg"><img src="marrowjaw-l.jpg" height="180" alt="Marrowjaw, landscape 874x402"></a> <a href="marrowjaw-d.jpg"><img src="marrowjaw-d.jpg" height="180" alt="Marrowjaw, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: Marrowjaw is small in the frame. The elite jackal facing the hero on the ash-dark sand, 'Elite' in the target frame.
 - **Where:** Marrowjaw's lair (-206, -206), the Wormgrave.
@@ -214,7 +258,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Old Longhorn
 
-![Old Longhorn](old-longhorn.jpg)
+<a href="old-longhorn-p.jpg"><img src="old-longhorn-p.jpg" height="180" alt="Old Longhorn, portrait 402x874"></a> <a href="old-longhorn-l.jpg"><img src="old-longhorn-l.jpg" height="180" alt="Old Longhorn, landscape 874x402"></a> <a href="old-longhorn-d.jpg"><img src="old-longhorn-d.jpg" height="180" alt="Old Longhorn, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Old Longhorn, the elite strider, stalking out from a mesa's shadow.
 - **Where:** Old Longhorn's lair (118, 84).
@@ -222,7 +268,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The Prism Tyrant
 
-![The Prism Tyrant](prism-tyrant.jpg)
+<a href="prism-tyrant-p.jpg"><img src="prism-tyrant-p.jpg" height="180" alt="The Prism Tyrant, portrait 402x874"></a> <a href="prism-tyrant-l.jpg"><img src="prism-tyrant-l.jpg" height="180" alt="The Prism Tyrant, landscape 874x402"></a> <a href="prism-tyrant-d.jpg"><img src="prism-tyrant-d.jpg" height="180" alt="The Prism Tyrant, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Prism Tyrant, a golem of pink crystal, towering over the hero on the white salt.
 - **Where:** The Prism Tyrant's lair (208, 210), the Glass Flats.
@@ -230,7 +278,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Deadeye Vane
 
-![Deadeye Vane](deadeye-vane.jpg)
+<a href="deadeye-vane-p.jpg"><img src="deadeye-vane-p.jpg" height="180" alt="Deadeye Vane, portrait 402x874"></a> <a href="deadeye-vane-l.jpg"><img src="deadeye-vane-l.jpg" height="180" alt="Deadeye Vane, landscape 874x402"></a> <a href="deadeye-vane-d.jpg"><img src="deadeye-vane-d.jpg" height="180" alt="Deadeye Vane, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Deadeye Vane, the Banner's sharpshooter, in her camp under a watchtower hung with red banners.
 - **Where:** Deadeye Vane's camp (214, 60), Redwall; main quest The Hollow Banner, step 'Silence Deadeye Vane'.
@@ -238,7 +288,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Captain Rusk at the Red Gate
 
-![Captain Rusk at the Red Gate](captain-rusk.jpg)
+<a href="captain-rusk-p.jpg"><img src="captain-rusk-p.jpg" height="180" alt="Captain Rusk at the Red Gate, portrait 402x874"></a> <a href="captain-rusk-l.jpg"><img src="captain-rusk-l.jpg" height="180" alt="Captain Rusk at the Red Gate, landscape 874x402"></a> <a href="captain-rusk-d.jpg"><img src="captain-rusk-d.jpg" height="180" alt="Captain Rusk at the Red Gate, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Captain Rusk on his camel, lance up, riding at the hero in the canyon under the Red Gate.
 - **Where:** The Red Gate (190, -2); main quest The Hollow Banner.
@@ -246,7 +298,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Heartstone at the Listeners
 
-![Heartstone at the Listeners](heartstone.jpg)
+<a href="heartstone-p.jpg"><img src="heartstone-p.jpg" height="180" alt="Heartstone at the Listeners, portrait 402x874"></a> <a href="heartstone-l.jpg"><img src="heartstone-l.jpg" height="180" alt="Heartstone at the Listeners, landscape 874x402"></a> <a href="heartstone-d.jpg"><img src="heartstone-d.jpg" height="180" alt="Heartstone at the Listeners, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Heartstone, a black rock creature lit from inside, among the Listeners' standing stones.
 - **Where:** The Listeners (62, -148); main quest The Mountain Walks.
@@ -254,7 +308,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The Cantor
 
-![The Cantor](the-cantor.jpg)
+<a href="the-cantor-p.jpg"><img src="the-cantor-p.jpg" height="180" alt="The Cantor, portrait 402x874"></a> <a href="the-cantor-l.jpg"><img src="the-cantor-l.jpg" height="180" alt="The Cantor, landscape 874x402"></a> <a href="the-cantor-d.jpg"><img src="the-cantor-d.jpg" height="180" alt="The Cantor, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Cantor fight: the hero swinging at the Cantor in his chamber of blue singing figures, the boss bar 'The Cantor, Keeper of the Fifth Voice, Phase I' across the top.
 - **Where:** The Cantor's Chamber (66, -86, 172), the Undercroft; main quest The Undercroft, step 'Take the Signal Heart'.
@@ -262,7 +318,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Uzur-Tor, the mountain that walks
 
-![Uzur-Tor, the mountain that walks](uzur-tor.jpg)
+<a href="uzur-tor-p.jpg"><img src="uzur-tor-p.jpg" height="180" alt="Uzur-Tor, the mountain that walks, portrait 402x874"></a> <a href="uzur-tor-l.jpg"><img src="uzur-tor-l.jpg" height="180" alt="Uzur-Tor, the mountain that walks, landscape 874x402"></a> <a href="uzur-tor-d.jpg"><img src="uzur-tor-d.jpg" height="180" alt="Uzur-Tor, the mountain that walks, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Uzur-Tor, the mountain that walks: a mass of red rock veined with lava, a blue core glowing in its flank, the boss bar with six core diamonds and 'Break the cores in its legs 0/4'; the hero small at the bottom.
 - **Where:** The Sleeper's ground (about 18, -58), under the boss sky; main quest The Long Signal, step 'Break its stride'.
