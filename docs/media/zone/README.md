@@ -61,7 +61,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Broken Caravan
 
-![The Broken Caravan](broken-caravan.jpg)
+<a href="broken-caravan-p.jpg"><img src="broken-caravan-p.jpg" height="180" alt="The Broken Caravan, portrait 402x874"></a> <a href="broken-caravan-l.jpg"><img src="broken-caravan-l.jpg" height="180" alt="The Broken Caravan, landscape 874x402"></a> <a href="broken-caravan-d.jpg"><img src="broken-caravan-d.jpg" height="180" alt="The Broken Caravan, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The hero at the Broken Caravan at dawn: tents, a smashed wagon and its spilled cargo, Imra Voss's caravan by the road, and the Sleeper's peaks on the skyline far to the north.
 - **Where:** The Broken Caravan (9, 212) on the Salt Road, where a new game starts; main quest Dead Air, step Imra Voss.
@@ -69,7 +71,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## First Sight: the Sleeper on the skyline
 
-![First Sight: the Sleeper on the skyline](first-sight.jpg)
+<a href="first-sight-p.jpg"><img src="first-sight-p.jpg" height="180" alt="First Sight: the Sleeper on the skyline, portrait 402x874"></a> <a href="first-sight-l.jpg"><img src="first-sight-l.jpg" height="180" alt="First Sight: the Sleeper on the skyline, landscape 874x402"></a> <a href="first-sight-d.jpg"><img src="first-sight-d.jpg" height="180" alt="First Sight: the Sleeper on the skyline, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** First Sight at dawn: the Salt Road crests a saddle and the whole zone opens up, the Sleeper's peaked mass filling the skyline ahead with the mesas of Redwall in front of it.
 - **Where:** First Sight (15, 186), the saddle on the Salt Road; main quest Dead Air, step First Sight.
@@ -77,7 +81,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Lastwater from the Salt Road gate
 
-![Lastwater from the Salt Road gate](lastwater-south-gate.jpg)
+<a href="lastwater-south-gate-p.jpg"><img src="lastwater-south-gate-p.jpg" height="180" alt="Lastwater from the Salt Road gate, portrait 402x874"></a> <a href="lastwater-south-gate-l.jpg"><img src="lastwater-south-gate-l.jpg" height="180" alt="Lastwater from the Salt Road gate, landscape 874x402"></a> <a href="lastwater-south-gate-d.jpg"><img src="lastwater-south-gate-d.jpg" height="180" alt="Lastwater from the Salt Road gate, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Lastwater from outside its south gate: a mudbrick gate tower, the town's banners and market awnings through the gap, and red rock behind.
 - **Where:** The Salt Road at Lastwater's south gate (-3, 70).
@@ -85,7 +91,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Lastwater from above
 
-![Lastwater from above](lastwater-from-above.jpg)
+<a href="lastwater-from-above-p.jpg"><img src="lastwater-from-above-p.jpg" height="180" alt="Lastwater from above, portrait 402x874"></a> <a href="lastwater-from-above-l.jpg"><img src="lastwater-from-above-l.jpg" height="180" alt="Lastwater from above, landscape 874x402"></a> <a href="lastwater-from-above-d.jpg"><img src="lastwater-from-above-d.jpg" height="180" alt="Lastwater from above, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Lastwater from above: the Well-Pool ringed with palms, striped shade sails over the plaza, flat-roofed mudbrick houses and the town wall, with Lastwater Rock and its watch-post standing over the town.
 - **Where:** A lens about 80 m over the south-east of Lastwater (-8, 14).
@@ -93,7 +101,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The plaza under the shade sails
 
-![The plaza under the shade sails](lastwater-plaza.jpg)
+<a href="lastwater-plaza-p.jpg"><img src="lastwater-plaza-p.jpg" height="180" alt="The plaza under the shade sails, portrait 402x874"></a> <a href="lastwater-plaza-l.jpg"><img src="lastwater-plaza-l.jpg" height="180" alt="The plaza under the shade sails, landscape 874x402"></a> <a href="lastwater-plaza-d.jpg"><img src="lastwater-plaza-d.jpg" height="180" alt="The plaza under the shade sails, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The plaza under its shade sails: striped canopies on masts, market stalls and bunting, mudbrick houses, the hero in the street.
 - **Where:** Lastwater's plaza (2, 14), looking west from the east side.
@@ -101,7 +111,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Well-Pool
 
-![The Well-Pool](well-pool.jpg)
+<a href="well-pool-p.jpg"><img src="well-pool-p.jpg" height="180" alt="The Well-Pool, portrait 402x874"></a> <a href="well-pool-l.jpg"><img src="well-pool-l.jpg" height="180" alt="The Well-Pool, landscape 874x402"></a> <a href="well-pool-d.jpg"><img src="well-pool-d.jpg" height="180" alt="The Well-Pool, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Well-Pool: clear blue water under date palms, Dalia Fenn the waterseller's stall on the bank, the mesa beyond.
 - **Where:** The Well-Pool (-22, 20) on the west side of Lastwater.
@@ -109,7 +121,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Old Nettle's whip workshop
 
-![Old Nettle's whip workshop](whip-maker.jpg)
+<a href="whip-maker-p.jpg"><img src="whip-maker-p.jpg" height="180" alt="Old Nettle's whip workshop, portrait 402x874"></a> <a href="whip-maker-l.jpg"><img src="whip-maker-l.jpg" height="180" alt="Old Nettle's whip workshop, landscape 874x402"></a> <a href="whip-maker-d.jpg"><img src="whip-maker-d.jpg" height="180" alt="Old Nettle's whip workshop, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Old Nettle's whip workshop: the open-fronted shop with its striped awning and racks, Nettle at her counter, the hero in front.
 - **Where:** Old Nettle's workshop (-24, 2), west Lastwater; she sells and upgrades whips.
@@ -117,7 +131,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Brask's forge, Arms & Edge
 
-![Brask's forge, Arms & Edge](weapon-shop.jpg)
+<a href="weapon-shop-p.jpg"><img src="weapon-shop-p.jpg" height="180" alt="Brask's forge, Arms &amp; Edge, portrait 402x874"></a> <a href="weapon-shop-l.jpg"><img src="weapon-shop-l.jpg" height="180" alt="Brask's forge, Arms &amp; Edge, landscape 874x402"></a> <a href="weapon-shop-d.jpg"><img src="weapon-shop-d.jpg" height="180" alt="Brask's forge, Arms &amp; Edge, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Brask Irontongue's forge, Arms & Edge: a weapon rack in front, the awning over his counter and the forge behind, Brask under the sign.
 - **Where:** Brask's forge (8, 22), east Lastwater.
@@ -125,7 +141,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Hask's camel pen
 
-![Hask's camel pen](camel-pen.jpg)
+<a href="camel-pen-p.jpg"><img src="camel-pen-p.jpg" height="180" alt="Hask's camel pen, portrait 402x874"></a> <a href="camel-pen-l.jpg"><img src="camel-pen-l.jpg" height="180" alt="Hask's camel pen, landscape 874x402"></a> <a href="camel-pen-d.jpg"><img src="camel-pen-d.jpg" height="180" alt="Hask's camel pen, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Hask's camel pen: saddled camels behind a rail fence, troughs and packs, the 'Talk to Hask' prompt as the hero comes close.
 - **Where:** Hask's pen (19 to 30, -3 to 10), east Lastwater; main quest The First Voice, step A Camel from Hask.
@@ -133,7 +151,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The watch-post on Lastwater Rock
 
-![The watch-post on Lastwater Rock](lastwater-rock.jpg)
+<a href="lastwater-rock-p.jpg"><img src="lastwater-rock-p.jpg" height="180" alt="The watch-post on Lastwater Rock, portrait 402x874"></a> <a href="lastwater-rock-l.jpg"><img src="lastwater-rock-l.jpg" height="180" alt="The watch-post on Lastwater Rock, landscape 874x402"></a> <a href="lastwater-rock-d.jpg"><img src="lastwater-rock-d.jpg" height="180" alt="The watch-post on Lastwater Rock, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The hero on the rim of Lastwater Rock with the town spread out below: the shade sails, the market, the wall and the caravan ring road.
 - **Where:** Lastwater Rock (-36, -14), 14 m up; the main quest sends you up with the whip in Lastwater, step Lastwater Rock.
@@ -141,7 +161,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Razor's Edge
 
-![The Razor's Edge](razor-crest.jpg)
+<a href="razor-crest-p.jpg"><img src="razor-crest-p.jpg" height="180" alt="The Razor's Edge, portrait 402x874"></a> <a href="razor-crest-l.jpg"><img src="razor-crest-l.jpg" height="180" alt="The Razor's Edge, landscape 874x402"></a> <a href="razor-crest-d.jpg"><img src="razor-crest-d.jpg" height="180" alt="The Razor's Edge, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The hero on the crest of the Razor, the tallest dune in the zone, with Threadneedle Arch below on the slip face and the red mesas of Redwall far to the east.
 - **Where:** The Razor's Edge (-168, 134), about 49 m up; main quest The First Voice, step The Razor.
@@ -149,7 +171,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Threadneedle Arch
 
-![Threadneedle Arch](threadneedle.jpg)
+<a href="threadneedle-p.jpg"><img src="threadneedle-p.jpg" height="180" alt="Threadneedle Arch, portrait 402x874"></a> <a href="threadneedle-l.jpg"><img src="threadneedle-l.jpg" height="180" alt="Threadneedle Arch, landscape 874x402"></a> <a href="threadneedle-d.jpg"><img src="threadneedle-d.jpg" height="180" alt="Threadneedle Arch, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Threadneedle Arch: a stone eye standing in the dune sea, the hero below it looking up through the hole.
 - **Where:** Threadneedle Arch (-112, 110), at the foot of the Razor.
@@ -157,7 +181,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Dry Sister, a hidden oasis
 
-![The Dry Sister, a hidden oasis](dry-sister.jpg)
+<a href="dry-sister-p.jpg"><img src="dry-sister-p.jpg" height="180" alt="The Dry Sister, a hidden oasis, portrait 402x874"></a> <a href="dry-sister-l.jpg"><img src="dry-sister-l.jpg" height="180" alt="The Dry Sister, a hidden oasis, landscape 874x402"></a> <a href="dry-sister-d.jpg"><img src="dry-sister-d.jpg" height="180" alt="The Dry Sister, a hidden oasis, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Dry Sister: a small oasis between the dunes, a stone well and a leaning date palm, the dune behind it.
 - **Where:** The Dry Sister (-84, 62), between the dunes of the Great Erg.
@@ -165,7 +191,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Singer's Cradle
 
-![Singer's Cradle](singers-cradle.jpg)
+<a href="singers-cradle-p.jpg"><img src="singers-cradle-p.jpg" height="180" alt="Singer's Cradle, portrait 402x874"></a> <a href="singers-cradle-l.jpg"><img src="singers-cradle-l.jpg" height="180" alt="Singer's Cradle, landscape 874x402"></a> <a href="singers-cradle-d.jpg"><img src="singers-cradle-d.jpg" height="180" alt="Singer's Cradle, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Singer's Cradle: a bowl of fine sand ringed with broken stones, a ruined gate on its rim, the sun low behind.
 - **Where:** Singer's Cradle (-196, 30) in the west of the Great Erg; main quest Ride the Undertow, step Singer's Cradle.
@@ -173,7 +201,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Erg Spire, half drowned
 
-![The Erg Spire, half drowned](erg-spire.jpg)
+<a href="erg-spire-p.jpg"><img src="erg-spire-p.jpg" height="180" alt="The Erg Spire, half drowned, portrait 402x874"></a> <a href="erg-spire-l.jpg"><img src="erg-spire-l.jpg" height="180" alt="The Erg Spire, half drowned, landscape 874x402"></a> <a href="erg-spire-d.jpg"><img src="erg-spire-d.jpg" height="180" alt="The Erg Spire, half drowned, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Erg Spire: a banded signal needle with floating resonator rings and prayer flags, rising out of the dunes.
 - **Where:** The Erg Spire (-176, 196); main quest The First Voice, step The Erg Spire.
@@ -181,7 +211,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Skull
 
-![The Skull](the-skull.jpg)
+<a href="the-skull-p.jpg"><img src="the-skull-p.jpg" height="180" alt="The Skull, portrait 402x874"></a> <a href="the-skull-l.jpg"><img src="the-skull-l.jpg" height="180" alt="The Skull, landscape 874x402"></a> <a href="the-skull-d.jpg"><img src="the-skull-d.jpg" height="180" alt="The Skull, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Skull: four great curved jaw blades of a dead Singer arch out of the ash-dark sand, the sun low behind them.
 - **Where:** The Skull (-182, -172), the Wormgrave.
@@ -189,7 +221,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Rib Walk
 
-![The Rib Walk](rib-walk.jpg)
+<a href="rib-walk-p.jpg"><img src="rib-walk-p.jpg" height="180" alt="The Rib Walk, portrait 402x874"></a> <a href="rib-walk-l.jpg"><img src="rib-walk-l.jpg" height="180" alt="The Rib Walk, landscape 874x402"></a> <a href="rib-walk-d.jpg"><img src="rib-walk-d.jpg" height="180" alt="The Rib Walk, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Rib Walk: a long avenue of giant ribs over the sand, a carrion kite in the sky, the hero walking between them.
 - **Where:** The Rib Walk (-150, -150), the Wormgrave; main quest What the Bones Know, step Barbs on the Rib Walk.
@@ -197,7 +231,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Marrow Spire
 
-![The Marrow Spire](marrow-spire.jpg)
+<a href="marrow-spire-p.jpg"><img src="marrow-spire-p.jpg" height="180" alt="The Marrow Spire, portrait 402x874"></a> <a href="marrow-spire-l.jpg"><img src="marrow-spire-l.jpg" height="180" alt="The Marrow Spire, landscape 874x402"></a> <a href="marrow-spire-d.jpg"><img src="marrow-spire-d.jpg" height="180" alt="The Marrow Spire, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Marrow Spire, the second signal needle, beyond a fan of ribs on the slope, the hero climbing toward it.
 - **Where:** The Marrow Spire (-128, -118), the Wormgrave; main quest What the Bones Know, step The Marrow Spire.
@@ -205,7 +241,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Kite-Mother's Roost
 
-![Kite-Mother's Roost](kite-roost.jpg)
+<a href="kite-roost-p.jpg"><img src="kite-roost-p.jpg" height="180" alt="Kite-Mother's Roost, portrait 402x874"></a> <a href="kite-roost-l.jpg"><img src="kite-roost-l.jpg" height="180" alt="Kite-Mother's Roost, landscape 874x402"></a> <a href="kite-roost-d.jpg"><img src="kite-roost-d.jpg" height="180" alt="Kite-Mother's Roost, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Kite-Mother's Roost: a tall layered butte with a whip-climb route of ropes and platforms up its face, the hero at the foot.
 - **Where:** Kite-Mother's Roost (-92, -198), the Wormgrave; main quest What the Bones Know, step Kite-Mother's Roost.
@@ -213,7 +251,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Hull
 
-![The Hull](the-hull.jpg)
+<a href="the-hull-p.jpg"><img src="the-hull-p.jpg" height="180" alt="The Hull, portrait 402x874"></a> <a href="the-hull-l.jpg"><img src="the-hull-l.jpg" height="180" alt="The Hull, landscape 874x402"></a> <a href="the-hull-d.jpg"><img src="the-hull-d.jpg" height="180" alt="The Hull, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Hull: giant ribs shored up into a shelter with a hide roof, the Wormgrave's dunes and a butte behind.
 - **Where:** The Hull (-52, -112), the Wormgrave's east edge.
@@ -221,7 +261,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Fulgur Wood
 
-![The Fulgur Wood](fulgur-wood.jpg)
+<a href="fulgur-wood-p.jpg"><img src="fulgur-wood-p.jpg" height="180" alt="The Fulgur Wood, portrait 402x874"></a> <a href="fulgur-wood-l.jpg"><img src="fulgur-wood-l.jpg" height="180" alt="The Fulgur Wood, landscape 874x402"></a> <a href="fulgur-wood-d.jpg"><img src="fulgur-wood-d.jpg" height="180" alt="The Fulgur Wood, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Fulgur Wood: a forest of pale green lightning-glass trees growing out of the white salt pan.
 - **Where:** The Fulgur Wood (118, 188), the Glass Flats.
@@ -229,7 +271,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Mirror
 
-![The Mirror](the-mirror.jpg)
+<a href="the-mirror-p.jpg"><img src="the-mirror-p.jpg" height="180" alt="The Mirror, portrait 402x874"></a> <a href="the-mirror-l.jpg"><img src="the-mirror-l.jpg" height="180" alt="The Mirror, landscape 874x402"></a> <a href="the-mirror-d.jpg"><img src="the-mirror-d.jpg" height="180" alt="The Mirror, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Mirror at noon: a dead-flat white salt pan with glass shards standing in it and the Glass Spire on the horizon.
 - **Where:** The Mirror (150, 132), the Glass Flats, in the noon mood.
@@ -237,7 +281,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Saltcutter Camp
 
-![Saltcutter Camp](saltcutter-camp.jpg)
+<a href="saltcutter-camp-p.jpg"><img src="saltcutter-camp-p.jpg" height="180" alt="Saltcutter Camp, portrait 402x874"></a> <a href="saltcutter-camp-l.jpg"><img src="saltcutter-camp-l.jpg" height="180" alt="Saltcutter Camp, landscape 874x402"></a> <a href="saltcutter-camp-d.jpg"><img src="saltcutter-camp-d.jpg" height="180" alt="Saltcutter Camp, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Saltcutter Camp: an orange tent and salt-cutting gear on the white pan, the Glass Spire beyond.
 - **Where:** Saltcutter Camp (104, 128), the Glass Flats; Jun Marrow, the foreman, gives the chapter's quests here.
@@ -245,7 +291,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Glass Spire
 
-![The Glass Spire](glass-spire.jpg)
+<a href="glass-spire-p.jpg"><img src="glass-spire-p.jpg" height="180" alt="The Glass Spire, portrait 402x874"></a> <a href="glass-spire-l.jpg"><img src="glass-spire-l.jpg" height="180" alt="The Glass Spire, landscape 874x402"></a> <a href="glass-spire-d.jpg"><img src="glass-spire-d.jpg" height="180" alt="The Glass Spire, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Glass Spire up close: the needle, its floating rings and flags, conductors standing round its base.
 - **Where:** The Glass Spire (176, 172), the Glass Flats; main quest The Third Voice, step The Conductors.
@@ -253,15 +301,19 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Red Gate
 
-![The Red Gate](red-gate.jpg)
+<a href="red-gate-p.jpg"><img src="red-gate-p.jpg" height="180" alt="The Red Gate, portrait 402x874"></a> <a href="red-gate-l.jpg"><img src="red-gate-l.jpg" height="180" alt="The Red Gate, landscape 874x402"></a> <a href="red-gate-d.jpg"><img src="red-gate-d.jpg" height="180" alt="The Red Gate, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the hero is cut off at the bottom of the frame. The Red Gate: a natural stone arch spanning the canyon high overhead, Hollow Banner pennants strung across it, red walls on both sides.
-- **Where:** The Red Gate (190, -2) on the Red Road through Redwall; main quest The Hollow Banner.
+- **Where:** The Red Gate (190, -2) on the Red Road through Redwall; main quest The Hollow Banner. Landscape and desktop stand the hero 16 m further back, at (134, -6), so the arch is in the wide frame.
 - **Why:** 'The road passes under a natural arch the size of a cathedral' (POI red_gate and ARCHES red_gate in src/world/zone.ts).
 
 ## The Narrows, a slot canyon
 
-![The Narrows, a slot canyon](the-narrows.jpg)
+<a href="the-narrows-p.jpg"><img src="the-narrows-p.jpg" height="180" alt="The Narrows, a slot canyon, portrait 402x874"></a> <a href="the-narrows-l.jpg"><img src="the-narrows-l.jpg" height="180" alt="The Narrows, a slot canyon, landscape 874x402"></a> <a href="the-narrows-d.jpg"><img src="the-narrows-d.jpg" height="180" alt="The Narrows, a slot canyon, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Narrows: a slot canyon of banded red rock barely wider than the hero, a quest beam of light rising beyond.
 - **Where:** The Narrows (172, 34), Redwall.
@@ -269,7 +321,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Kestrel Hold
 
-![Kestrel Hold](kestrel-hold.jpg)
+<a href="kestrel-hold-p.jpg"><img src="kestrel-hold-p.jpg" height="180" alt="Kestrel Hold, portrait 402x874"></a> <a href="kestrel-hold-l.jpg"><img src="kestrel-hold-l.jpg" height="180" alt="Kestrel Hold, landscape 874x402"></a> <a href="kestrel-hold-d.jpg"><img src="kestrel-hold-d.jpg" height="180" alt="Kestrel Hold, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Kestrel Hold's mesa face from below: banded red cliffs with a whip-climb route of ropes and timber platforms.
 - **Where:** Kestrel Hold (208, 46), Redwall, seen from the south.
@@ -277,7 +331,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Hidden Pool on the mesa
 
-![The Hidden Pool on the mesa](hidden-pool.jpg)
+<a href="hidden-pool-p.jpg"><img src="hidden-pool-p.jpg" height="180" alt="The Hidden Pool on the mesa, portrait 402x874"></a> <a href="hidden-pool-l.jpg"><img src="hidden-pool-l.jpg" height="180" alt="The Hidden Pool on the mesa, landscape 874x402"></a> <a href="hidden-pool-d.jpg"><img src="hidden-pool-d.jpg" height="180" alt="The Hidden Pool on the mesa, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Hidden Pool: a small blue pool with palms and a campfire on a mesa top, the hero at the water.
 - **Where:** The Hidden Pool (212, -54), on top of the north mesa, about 45 m up; a whip climb from the Red Road.
@@ -285,7 +341,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Pulpit and the High Spire
 
-![The Pulpit and the High Spire](the-pulpit.jpg)
+<a href="the-pulpit-p.jpg"><img src="the-pulpit-p.jpg" height="180" alt="The Pulpit and the High Spire, portrait 402x874"></a> <a href="the-pulpit-l.jpg"><img src="the-pulpit-l.jpg" height="180" alt="The Pulpit and the High Spire, landscape 874x402"></a> <a href="the-pulpit-d.jpg"><img src="the-pulpit-d.jpg" height="180" alt="The Pulpit and the High Spire, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The High Spire on the Pulpit, close below: the banded needle, its rings and flags, the hero at its foot on the mesa top.
 - **Where:** The Pulpit (142, -52), 58 m up the mesa; main quest The Hollow Banner, step Up the Pulpit.
@@ -293,7 +351,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Farseer Rock
 
-![Farseer Rock](farseer-rock.jpg)
+<a href="farseer-rock-p.jpg"><img src="farseer-rock-p.jpg" height="180" alt="Farseer Rock, portrait 402x874"></a> <a href="farseer-rock-l.jpg"><img src="farseer-rock-l.jpg" height="180" alt="Farseer Rock, landscape 874x402"></a> <a href="farseer-rock-d.jpg"><img src="farseer-rock-d.jpg" height="180" alt="Farseer Rock, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Farseer Rock: a lone banded pinnacle with timber watch-posts and ropes up its face, the hero at its foot.
 - **Where:** Farseer Rock (56, -66), in the middle of the zone.
@@ -301,7 +361,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## From the top of Farseer Rock
 
-![From the top of Farseer Rock](farseer-top.jpg)
+<a href="farseer-top-p.jpg"><img src="farseer-top-p.jpg" height="180" alt="From the top of Farseer Rock, portrait 402x874"></a> <a href="farseer-top-l.jpg"><img src="farseer-top-l.jpg" height="180" alt="From the top of Farseer Rock, landscape 874x402"></a> <a href="farseer-top-d.jpg"><img src="farseer-top-d.jpg" height="180" alt="From the top of Farseer Rock, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The top of Farseer Rock: a signpost and cairn with a blue pennant, and filling the view beyond, the dark flank of the Sleeper.
 - **Where:** The top of Farseer Rock (56, -66), about 44 m up.
@@ -309,7 +371,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Sink opens
 
-![The Sink opens](the-sink.jpg)
+<a href="the-sink-p.jpg"><img src="the-sink-p.jpg" height="180" alt="The Sink opens, portrait 402x874"></a> <a href="the-sink-l.jpg"><img src="the-sink-l.jpg" height="180" alt="The Sink opens, landscape 874x402"></a> <a href="the-sink-d.jpg"><img src="the-sink-d.jpg" height="180" alt="The Sink opens, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the Sink from above, a pit of draining sand ringed with broken pillars; sand blows across the lens and the hero is small at its edge.
 - **Where:** The Sink (64, 96); it opens in main quest The Undercroft, step The Ground Gives.
@@ -317,7 +381,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Listeners
 
-![The Listeners](the-listeners.jpg)
+<a href="the-listeners-p.jpg"><img src="the-listeners-p.jpg" height="180" alt="The Listeners, portrait 402x874"></a> <a href="the-listeners-l.jpg"><img src="the-listeners-l.jpg" height="180" alt="The Listeners, landscape 874x402"></a> <a href="the-listeners-d.jpg"><img src="the-listeners-d.jpg" height="180" alt="The Listeners, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Listeners: a ring of tall standing stones hung with green caps, all leaning toward the mountain, the Sleeper's slope behind.
 - **Where:** The Listeners (62, -148), at the foot of the Sleeper.
@@ -325,7 +391,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Sleeper, the mountain on every map
 
-![The Sleeper, the mountain on every map](the-sleeper.jpg)
+<a href="the-sleeper-p.jpg"><img src="the-sleeper-p.jpg" height="180" alt="The Sleeper, the mountain on every map, portrait 402x874"></a> <a href="the-sleeper-l.jpg"><img src="the-sleeper-l.jpg" height="180" alt="The Sleeper, the mountain on every map, landscape 874x402"></a> <a href="the-sleeper-d.jpg"><img src="the-sleeper-d.jpg" height="180" alt="The Sleeper, the mountain on every map, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Sleeper from Lastwater Rock: a vast peaked massif in the north-east, layered like the mesas but bigger than all of them.
 - **Where:** From Lastwater Rock (-34, -15), looking north-east to the Sleeper (138, -178).
@@ -333,7 +401,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Pilgrim Road gate, north
 
-![The Pilgrim Road gate, north](pilgrim-road-gate.jpg)
+<a href="pilgrim-road-gate-p.jpg"><img src="pilgrim-road-gate-p.jpg" height="180" alt="The Pilgrim Road gate, north, portrait 402x874"></a> <a href="pilgrim-road-gate-l.jpg"><img src="pilgrim-road-gate-l.jpg" height="180" alt="The Pilgrim Road gate, north, landscape 874x402"></a> <a href="pilgrim-road-gate-d.jpg"><img src="pilgrim-road-gate-d.jpg" height="180" alt="The Pilgrim Road gate, north, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Pilgrim Road gate: two stone towers with a lintel hung with pale banners, the road running out north into the dunes.
 - **Where:** The Pilgrim Road gate (0, -246), the zone's north edge.
@@ -341,7 +411,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Bone Road gate, west
 
-![The Bone Road gate, west](bone-road-gate.jpg)
+<a href="bone-road-gate-p.jpg"><img src="bone-road-gate-p.jpg" height="180" alt="The Bone Road gate, west, portrait 402x874"></a> <a href="bone-road-gate-l.jpg"><img src="bone-road-gate-l.jpg" height="180" alt="The Bone Road gate, west, landscape 874x402"></a> <a href="bone-road-gate-d.jpg"><img src="bone-road-gate-d.jpg" height="180" alt="The Bone Road gate, west, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Bone Road gate: the same twin towers and banners on the west edge, the road leading off into the dunes.
 - **Where:** The Bone Road gate (-246, 0), the zone's west edge.
@@ -349,7 +421,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Red Road gate, east
 
-![The Red Road gate, east](red-road-gate.jpg)
+<a href="red-road-gate-p.jpg"><img src="red-road-gate-p.jpg" height="180" alt="The Red Road gate, east, portrait 402x874"></a> <a href="red-road-gate-l.jpg"><img src="red-road-gate-l.jpg" height="180" alt="The Red Road gate, east, landscape 874x402"></a> <a href="red-road-gate-d.jpg"><img src="red-road-gate-d.jpg" height="180" alt="The Red Road gate, east, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Red Road gate: the twin towers hung with the Hollow Banner's red pennants, a red cliff beside the road.
 - **Where:** The Red Road gate (246, 0), the zone's east edge, past Redwall.
@@ -357,7 +431,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Salt Road gate, south
 
-![The Salt Road gate, south](salt-road-gate.jpg)
+<a href="salt-road-gate-p.jpg"><img src="salt-road-gate-p.jpg" height="180" alt="The Salt Road gate, south, portrait 402x874"></a> <a href="salt-road-gate-l.jpg"><img src="salt-road-gate-l.jpg" height="180" alt="The Salt Road gate, south, landscape 874x402"></a> <a href="salt-road-gate-d.jpg"><img src="salt-road-gate-d.jpg" height="180" alt="The Salt Road gate, south, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Salt Road gate: the twin towers with blue and white banners, the Salt Road leading south out of the zone.
 - **Where:** The Salt Road gate (0, 246), the zone's south edge, behind the start.
@@ -365,7 +441,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Lastwater at night (the Vigil mood)
 
-![Lastwater at night (the Vigil mood)](lastwater-night.jpg)
+<a href="lastwater-night-p.jpg"><img src="lastwater-night-p.jpg" height="180" alt="Lastwater at night (the Vigil mood), portrait 402x874"></a> <a href="lastwater-night-l.jpg"><img src="lastwater-night-l.jpg" height="180" alt="Lastwater at night (the Vigil mood), landscape 874x402"></a> <a href="lastwater-night-d.jpg"><img src="lastwater-night-d.jpg" height="180" alt="Lastwater at night (the Vigil mood), desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Lastwater by the Well-Pool in the night mood: a deep blue sky full of stars, lamps glowing in the town, palms in silhouette.
 - **Where:** The Well-Pool, Lastwater (-6, 32), mood night.
@@ -373,7 +451,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Great Erg at dusk
 
-![The Great Erg at dusk](erg-dusk.jpg)
+<a href="erg-dusk-p.jpg"><img src="erg-dusk-p.jpg" height="180" alt="The Great Erg at dusk, portrait 402x874"></a> <a href="erg-dusk-l.jpg"><img src="erg-dusk-l.jpg" height="180" alt="The Great Erg at dusk, landscape 874x402"></a> <a href="erg-dusk-d.jpg"><img src="erg-dusk-d.jpg" height="180" alt="The Great Erg at dusk, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Great Erg from the Razor's crest in the dusk mood: orange sand under a violet sky, the sun almost down.
 - **Where:** The Razor (-168, 134); mood dusk (chapter VII).
@@ -381,7 +461,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Great Erg at noon
 
-![The Great Erg at noon](erg-noon.jpg)
+<a href="erg-noon-p.jpg"><img src="erg-noon-p.jpg" height="180" alt="The Great Erg at noon, portrait 402x874"></a> <a href="erg-noon-l.jpg"><img src="erg-noon-l.jpg" height="180" alt="The Great Erg at noon, landscape 874x402"></a> <a href="erg-noon-d.jpg"><img src="erg-noon-d.jpg" height="180" alt="The Great Erg at noon, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Great Erg from the Razor's crest in the noon mood: high sun, pale bleached sand, short shadows and a hazy blue sky.
 - **Where:** The Razor (-168, 134); mood noon (chapters II and III).
@@ -389,7 +471,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Great Erg at dawn
 
-![The Great Erg at dawn](erg-dawn.jpg)
+<a href="erg-dawn-p.jpg"><img src="erg-dawn-p.jpg" height="180" alt="The Great Erg at dawn, portrait 402x874"></a> <a href="erg-dawn-l.jpg"><img src="erg-dawn-l.jpg" height="180" alt="The Great Erg at dawn, landscape 874x402"></a> <a href="erg-dawn-d.jpg"><img src="erg-dawn-d.jpg" height="180" alt="The Great Erg at dawn, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Great Erg from the Razor's crest in the dawn mood: soft pink-gold light, long blue shadows in the dune hollows.
 - **Where:** The Razor (-168, 134), looking south-east; mood dawn (chapter I).
@@ -397,7 +481,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Great Erg in the golden afternoon
 
-![The Great Erg in the golden afternoon](erg-golden.jpg)
+<a href="erg-golden-p.jpg"><img src="erg-golden-p.jpg" height="180" alt="The Great Erg in the golden afternoon, portrait 402x874"></a> <a href="erg-golden-l.jpg"><img src="erg-golden-l.jpg" height="180" alt="The Great Erg in the golden afternoon, landscape 874x402"></a> <a href="erg-golden-d.jpg"><img src="erg-golden-d.jpg" height="180" alt="The Great Erg in the golden afternoon, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Great Erg from the Razor's crest in the golden mood: warm late light, the dune crests rimmed, a figure on the ridge behind.
 - **Where:** The Razor (-168, 134); mood golden (chapters IV to VI and VIII, and after the end).
@@ -405,7 +491,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Great Erg at night
 
-![The Great Erg at night](erg-night.jpg)
+<a href="erg-night-p.jpg"><img src="erg-night-p.jpg" height="180" alt="The Great Erg at night, portrait 402x874"></a> <a href="erg-night-l.jpg"><img src="erg-night-l.jpg" height="180" alt="The Great Erg at night, landscape 874x402"></a> <a href="erg-night-d.jpg"><img src="erg-night-d.jpg" height="180" alt="The Great Erg at night, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Great Erg from the Razor's crest in the night mood: moonlit blue-grey dunes under a starry sky.
 - **Where:** The Razor (-168, 134); mood night (the Vigil).
@@ -413,7 +501,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Great Erg in a sandstorm
 
-![The Great Erg in a sandstorm](erg-sandstorm.jpg)
+<a href="erg-sandstorm-p.jpg"><img src="erg-sandstorm-p.jpg" height="180" alt="The Great Erg in a sandstorm, portrait 402x874"></a> <a href="erg-sandstorm-l.jpg"><img src="erg-sandstorm-l.jpg" height="180" alt="The Great Erg in a sandstorm, landscape 874x402"></a> <a href="erg-sandstorm-d.jpg"><img src="erg-sandstorm-d.jpg" height="180" alt="The Great Erg in a sandstorm, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Great Erg from the Razor's crest in a sandstorm: a brown haze swallows the far dunes and the sun, only the near crest stays sharp.
 - **Where:** The Razor (-168, 134), weather storm at full strength.
@@ -421,7 +511,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Lightning on the Glass Flats
 
-![Lightning on the Glass Flats](glass-lightning.jpg)
+<a href="glass-lightning-p.jpg"><img src="glass-lightning-p.jpg" height="180" alt="Lightning on the Glass Flats, portrait 402x874"></a> <a href="glass-lightning-l.jpg"><img src="glass-lightning-l.jpg" height="180" alt="Lightning on the Glass Flats, landscape 874x402"></a> <a href="glass-lightning-d.jpg"><img src="glass-lightning-d.jpg" height="180" alt="Lightning on the Glass Flats, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Weak: the Glass Flats under the lightning weather, the sky tinted pink and hazy behind the Glass Spire; strikes are brief flashes and none is in this frame.
 - **Where:** The Glass Flats (140, 150), weather lightning.
@@ -429,7 +521,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Wormgrave at night
 
-![The Wormgrave at night](wormgrave-night.jpg)
+<a href="wormgrave-night-p.jpg"><img src="wormgrave-night-p.jpg" height="180" alt="The Wormgrave at night, portrait 402x874"></a> <a href="wormgrave-night-l.jpg"><img src="wormgrave-night-l.jpg" height="180" alt="The Wormgrave at night, landscape 874x402"></a> <a href="wormgrave-night-d.jpg"><img src="wormgrave-night-d.jpg" height="180" alt="The Wormgrave at night, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Wormgrave at night: the arching ribs in cold blue moonlight, stars overhead, the hero among them.
 - **Where:** The Skull (-158, -150), the Wormgrave; mood night.
@@ -437,7 +531,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Lastwater under the boss dusk
 
-![Lastwater under the boss dusk](boss-dusk.jpg)
+<a href="boss-dusk-p.jpg"><img src="boss-dusk-p.jpg" height="180" alt="Lastwater under the boss dusk, portrait 402x874"></a> <a href="boss-dusk-l.jpg"><img src="boss-dusk-l.jpg" height="180" alt="Lastwater under the boss dusk, landscape 874x402"></a> <a href="boss-dusk-d.jpg"><img src="boss-dusk-d.jpg" height="180" alt="Lastwater under the boss dusk, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Lastwater Rock under the boss sky: a blood-red dusk, and the Sleeper's peaks torn open as the mountain wakes, the tracker reading 'Watch the Sleeper rise'.
 - **Where:** Lastwater Rock (-34, -15); main quest The Mountain Walks, step The Mountain Walks; mood boss.
@@ -445,7 +541,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Undercroft: Hall of Wardens
 
-![The Undercroft: Hall of Wardens](undercroft-hall.jpg)
+<a href="undercroft-hall-p.jpg"><img src="undercroft-hall-p.jpg" height="180" alt="The Undercroft: Hall of Wardens, portrait 402x874"></a> <a href="undercroft-hall-l.jpg"><img src="undercroft-hall-l.jpg" height="180" alt="The Undercroft: Hall of Wardens, landscape 874x402"></a> <a href="undercroft-hall-d.jpg"><img src="undercroft-hall-d.jpg" height="180" alt="The Undercroft: Hall of Wardens, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Hall of Wardens: a dark stone hall under the dunes, a beam of light falling through, the hero on the tiled floor; the tracker asks for the Vault Wardens.
 - **Where:** The Undercroft (64, -38, 104), under the Sink; main quest The Undercroft, step Hall of Wardens.
@@ -453,7 +551,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Undercroft: the Echoing Stair
 
-![The Undercroft: the Echoing Stair](undercroft-stair.jpg)
+<a href="undercroft-stair-p.jpg"><img src="undercroft-stair-p.jpg" height="180" alt="The Undercroft: the Echoing Stair, portrait 402x874"></a> <a href="undercroft-stair-l.jpg"><img src="undercroft-stair-l.jpg" height="180" alt="The Undercroft: the Echoing Stair, landscape 874x402"></a> <a href="undercroft-stair-d.jpg"><img src="undercroft-stair-d.jpg" height="180" alt="The Undercroft: the Echoing Stair, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Echoing Stair: a long gallery of stone floor tiles under a coffered ceiling, lit by a single brazier, the hero at the top.
 - **Where:** The Undercroft (84, -38, 130); main quest The Undercroft, step The Echoing Stair.
@@ -461,7 +561,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Undercroft: the Choir Loft
 
-![The Undercroft: the Choir Loft](undercroft-loft.jpg)
+<a href="undercroft-loft-p.jpg"><img src="undercroft-loft-p.jpg" height="180" alt="The Undercroft: the Choir Loft, portrait 402x874"></a> <a href="undercroft-loft-l.jpg"><img src="undercroft-loft-l.jpg" height="180" alt="The Undercroft: the Choir Loft, landscape 874x402"></a> <a href="undercroft-loft-d.jpg"><img src="undercroft-loft-d.jpg" height="180" alt="The Undercroft: the Choir Loft, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Choir Loft: a brick hall with glowing cyan glyphs in the floor, a lamp on the far wall.
 - **Where:** The Undercroft (74, -68, 156); main quest The Undercroft, step The Choir Loft.
@@ -469,7 +571,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Undercroft: the Cantor's Chamber
 
-![The Undercroft: the Cantor's Chamber](cantors-chamber.jpg)
+<a href="cantors-chamber-p.jpg"><img src="cantors-chamber-p.jpg" height="180" alt="The Undercroft: the Cantor's Chamber, portrait 402x874"></a> <a href="cantors-chamber-l.jpg"><img src="cantors-chamber-l.jpg" height="180" alt="The Undercroft: the Cantor's Chamber, landscape 874x402"></a> <a href="cantors-chamber-d.jpg"><img src="cantors-chamber-d.jpg" height="180" alt="The Undercroft: the Cantor's Chamber, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Cantor's Chamber: a tall hall with blue singing-figure murals and glowing floor glyphs, the Cantor standing ahead in a shaft of light, his boss bar 'The Cantor, Keeper of the Fifth Voice' at the top.
 - **Where:** The Undercroft (66, -86, 172); main quest The Undercroft.
