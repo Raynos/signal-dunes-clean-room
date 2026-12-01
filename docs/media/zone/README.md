@@ -255,7 +255,7 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ![The Red Gate](red-gate.jpg)
 
-- **What:** The Red Gate: a natural stone arch spanning the canyon high overhead, Hollow Banner pennants strung across it, red walls on both sides; the hero is cut off at the bottom of the frame.
+- **What:** Weak: the hero is cut off at the bottom of the frame. The Red Gate: a natural stone arch spanning the canyon high overhead, Hollow Banner pennants strung across it, red walls on both sides.
 - **Where:** The Red Gate (190, -2) on the Red Road through Redwall; main quest The Hollow Banner.
 - **Why:** 'The road passes under a natural arch the size of a cathedral' (POI red_gate and ARCHES red_gate in src/world/zone.ts).
 
