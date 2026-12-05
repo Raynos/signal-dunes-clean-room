@@ -53,6 +53,14 @@ window.MEDIA_ADAPTER = {
 
   init: { touch: true, virtualNow: true },
 
+  // staging frames pumped back to back (the kit README, "Faster takes"):
+  // checked 2026-12-05 on 33 stills from every section, three views, against
+  // two plain runs: mean pixel difference max 4.86 (plain against plain 4.81,
+  // both combat/dune-rays), the worst takes the same picture by eye (a
+  // banner's slide-in a few pixels behind, on the game clock); staging 5.9 s
+  // to 0.8 s a take
+  fastPump: true,
+
   inject: [],
 
   // ====================================================== page side (verbs)
