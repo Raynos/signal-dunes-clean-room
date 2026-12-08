@@ -134,7 +134,11 @@ export const PLAYER_MOTOR_TUNING = {
   killY: -240,
   /** Below the terrain by more than this (outside the dungeon) counts as buried. */
   buriedDepth: 2,
-  buriedTime: 1,
+  /** Seconds overlapping a solid (or under the terrain) before the safety net steps in. */
+  buriedTime: 0.5,
+  /** In the air or a slide, not grounded, moving slower than this (m/s) for wedgedTime: wedged. */
+  wedgedSpeed: 0.25,
+  wedgedTime: 0.6,
   maxSubstep: 1 / 60,
 };
 

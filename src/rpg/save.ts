@@ -1,22 +1,40 @@
 // Versioned localStorage save. Systems register a section; the whole game saves as one blob.
 // Never throws: storage may be missing (private mode, node), full, or hold corrupt/old data.
+//
+// The envelope (docs/SAVES.md): { v: SAVE_VERSION, world: <world stamp>, savedAt, sections }.
+// `world` is the fingerprint of the solid world the save was written in (core/worldStamp.ts),
+// set once at boot by setWorldStamp() before loadGame(). A section that stores a place in the
+// world (the owned camel, the Sleeper's stride) only trusts it when the stamp matches; any other
+// stamp and it starts from its designed home. A file with another `v` is dropped, never half-loaded.
+// Keys this room wrote before the envelope are removed on first storage access (LEGACY_KEYS).
 
 import { G } from '../core/g';
 
+export interface LoadContext {
+  /** The save was written in the world that was just built (same world stamp): saved places may be
+   *  used (still checked for open ground). False: progress loads, saved places are dropped. */
+  sameWorld: boolean;
+}
+
 export interface SaveHandler {
   save(): unknown;
-  load(data: unknown): void;
+  load(data: unknown, ctx: LoadContext): void;
   /** Called by newGame() (and when a section is missing from a loaded save, if provided). */
   reset?(): void;
 }
 
-export const SAVE_KEY = 'signal-dunes.save';
-export const SAVE_VERSION = 1;
+export const SAVE_KEY = 'signal-dunes.save.v2';
+/** Bump when the shape of `sections` changes; add a step to migrate() or older files are dropped. */
+export const SAVE_VERSION = 2;
+/** Keys older builds wrote that hold progress or places, removed once before anything reads a save.
+ *  (`signal-dunes.settings` is pure preferences and stays.) */
+export const LEGACY_KEYS = ['signal-dunes.save'];
 /** Autosave at most this often. */
 export const AUTOSAVE_INTERVAL = 5;
 
 interface SaveFile {
-  version: number;
+  v: number;
+  world: string;
   savedAt: number;
   sections: Record<string, unknown>;
 }
@@ -24,19 +42,44 @@ interface SaveFile {
 const handlers = new Map<string, SaveHandler>();
 /** Sections from the last load whose handler had not registered yet (applied on register). */
 let pending: Record<string, unknown> | null = null;
+/** The context those pending sections load with. */
+let pendingCtx: LoadContext = { sameWorld: false };
 let lastSave = -Infinity;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let hooked = false;
 /** Set by requestSave(); page-hide only saves when something changed, so a title screen
  *  sitting on default state never overwrites a real save. */
 let dirty = false;
+let worldStampNow = '';
+let nuked = false;
+
+/** Boot: the stamp of the world just built. Call before loadGame(). */
+export function setWorldStamp(stamp: string): void {
+  worldStampNow = stamp;
+}
+
+export function currentWorldStamp(): string {
+  return worldStampNow;
+}
 
 function storage(): Storage | null {
   try {
     const s = (globalThis as any).localStorage as Storage | undefined;
+    if (s && !nuked) {
+      nuked = true;
+      nukeLegacySaves(s);
+    }
     return s ?? null;
   } catch {
     return null;
+  }
+}
+
+/** Remove the keys earlier builds wrote. Runs by itself on the first storage access. */
+export function nukeLegacySaves(st: Storage | null = storage()): void {
+  if (!st) return;
+  for (const k of LEGACY_KEYS) {
+    try { st.removeItem(k); } catch { /* ignore */ }
   }
 }
 
@@ -49,7 +92,7 @@ export function registerSave(key: string, handler: SaveHandler): void {
   if (pending && key in pending) {
     const data = pending[key];
     delete pending[key];
-    safeLoad(key, handler, data);
+    safeLoad(key, handler, data, pendingCtx);
   }
 }
 
@@ -57,9 +100,9 @@ export function unregisterSave(key: string): void {
   handlers.delete(key);
 }
 
-function safeLoad(key: string, h: SaveHandler, data: unknown) {
+function safeLoad(key: string, h: SaveHandler, data: unknown, ctx: LoadContext) {
   try {
-    h.load(data);
+    h.load(data, ctx);
   } catch (err) {
     console.warn(`[save] section "${key}" failed to load; resetting it`, err);
     try { h.reset?.(); } catch { /* ignore */ }
@@ -80,7 +123,7 @@ export function saveGame(): boolean {
       console.warn(`[save] section "${key}" failed to save`, err);
     }
   }
-  const file: SaveFile = { version: SAVE_VERSION, savedAt: Date.now(), sections };
+  const file: SaveFile = { v: SAVE_VERSION, world: worldStampNow, savedAt: Date.now(), sections };
   try {
     st.setItem(SAVE_KEY, JSON.stringify(file));
     lastSave = nowSec();
@@ -93,37 +136,55 @@ export function saveGame(): boolean {
   }
 }
 
+/** The stored file, or null. A file that is not a valid envelope of this version is removed. */
 function readFile(): SaveFile | null {
   const st = storage();
   if (!st) return null;
+  let raw: string | null = null;
   try {
-    const raw = st.getItem(SAVE_KEY);
-    if (!raw) return null;
-    const f = JSON.parse(raw);
-    if (!f || typeof f !== 'object' || typeof f.version !== 'number' || !f.sections || typeof f.sections !== 'object') return null;
-    return migrate(f);
+    raw = st.getItem(SAVE_KEY);
   } catch {
     return null;
   }
+  if (!raw) return null;
+  let f: SaveFile | null = null;
+  try {
+    f = migrate(JSON.parse(raw));
+  } catch {
+    f = null;
+  }
+  if (!f) {
+    // Corrupt, another version, or no migration for it: drop it rather than half-load it.
+    console.warn('[save] dropping an unreadable or out-of-version save');
+    try { st.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  }
+  return f;
 }
 
-/** Upgrade older save files in place. Newer-than-us files are refused rather than mangled. */
-function migrate(f: SaveFile): SaveFile | null {
-  if (f.version > SAVE_VERSION) return null;
-  // v1 is the first version; future migrations go here: if (f.version === 1) { ...; f.version = 2; }
-  return f;
+/** Bring an envelope up to SAVE_VERSION, or null (dropped). v2 is the first envelope; future
+ *  steps go here: if (f.v === 2) { ...; f.v = 3; } */
+function migrate(f: any): SaveFile | null {
+  if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+  if (f.v !== SAVE_VERSION) return null;
+  if (typeof f.world !== 'string') return null;
+  if (!f.sections || typeof f.sections !== 'object' || Array.isArray(f.sections)) return null;
+  const savedAt = Number(f.savedAt);
+  return { v: f.v, world: f.world, savedAt: Number.isFinite(savedAt) ? savedAt : 0, sections: f.sections };
 }
 
 /** Load the save into every registered section. Returns false if there is no usable save. */
 export function loadGame(): boolean {
   const f = readFile();
   if (!f) return false;
+  const ctx: LoadContext = { sameWorld: worldStampNow !== '' && f.world === worldStampNow };
+  if (!ctx.sameWorld) console.info('[save] the world changed since this save: progress loads, saved places do not');
+  pendingCtx = ctx;
   pending = { ...f.sections };
   for (const [key, h] of handlers) {
     if (key in pending) {
       const data = pending[key];
       delete pending[key];
-      safeLoad(key, h, data);
+      safeLoad(key, h, data, ctx);
     }
   }
   return true;

@@ -46,7 +46,7 @@ export function initBosses(): UzurTor {
   try {
     registerSave('uzur', {
       save: () => uzur!.serialize(),
-      load: (d: any) => uzur!.restore(d),
+      load: (d: any, ctx) => uzur!.restore(d, ctx.sameWorld),
       reset: () => { /* a fresh game keeps the dormant mountain */ },
     });
   } catch (err) {

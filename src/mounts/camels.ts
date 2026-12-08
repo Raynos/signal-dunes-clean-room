@@ -12,6 +12,7 @@ import { CAMEL_HERDS, CAMP_CAMELS, LOST_CAMELS, PEN, ROAD_CAMPS } from './data';
 import { haptic } from '../core/input';
 import { angleDelta, clamp, clamp01, dampAngle, easeInOutCubic, hashString } from '../core/math';
 import { PLAY_HALF } from '../world/zone';
+import { findOpenGround, isOpenGround, onTerrain } from '../core/openGround';
 
 export const CAMELS_TUNING = {
   /** Hold interact this long with nothing in reach to whistle for your camel. */
@@ -664,17 +665,33 @@ export class Camels {
 
   // --- save ------------------------------------------------------------------------------------------
 
+  /** Where Patience stands, or null (she goes home on load) when that is not open ground. */
   saveState(): { x: number; z: number; yaw: number } | null {
     const c = this.owned;
     if (!c) return null;
+    if (!Number.isFinite(c.pos.x + c.pos.z + c.yaw)) return null;
+    if (G.physics && !isOpenGround(c.pos.x, G.terrain ? G.terrain.heightAt(c.pos.x, c.pos.z) : c.pos.y, c.pos.z)) return null;
     return { x: +c.pos.x.toFixed(2), z: +c.pos.z.toFixed(2), yaw: +c.yaw.toFixed(3) };
   }
 
-  loadState(d: { x?: number; z?: number; yaw?: number } | null | undefined) {
+  /**
+   * Put Patience back where the save left her. `sameWorld` false (the world changed since the save):
+   * she stays at her pen. Otherwise the spot must be open ground on the terrain (the nearest such
+   * spot within 10 m), else the pen.
+   */
+  loadState(d: { x?: number; z?: number; yaw?: number } | null | undefined, sameWorld = true) {
     const c = this.owned;
     if (!c || !d || typeof d.x !== 'number' || typeof d.z !== 'number' || !Number.isFinite(d.x + d.z)) return;
+    if (!sameWorld) return;
+    const lim = PLAY_HALF - 2;
+    let x = clamp(d.x, -lim, lim), z = clamp(d.z, -lim, lim);
+    if (G.physics && G.terrain) {
+      const s = findOpenGround(x, G.terrain.heightAt(x, z), z, 10, 0, onTerrain);
+      if (!s) return;
+      x = s.x; z = s.z;
+    }
     if (this.phase !== 'none') this.dismount('none');
-    c.placeAt(d.x, d.z, typeof d.yaw === 'number' && Number.isFinite(d.yaw) ? d.yaw : c.yaw);
+    c.placeAt(x, z, typeof d.yaw === 'number' && Number.isFinite(d.yaw) ? d.yaw : c.yaw);
     c.stay(false);
   }
 

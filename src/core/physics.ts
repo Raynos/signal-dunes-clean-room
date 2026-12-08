@@ -12,6 +12,7 @@ import type * as THREE from 'three';
 import { G } from './g';
 import { GRID_N, type TerrainData } from '../world/height';
 import { ZONE_SIZE } from '../world/zone';
+import { worldStamp } from './worldStamp';
 
 export const GROUP = {
   TERRAIN: 0x0001,
@@ -142,4 +143,14 @@ export function raycastWorld(
 export function groundYBelow(x: number, z: number, fromY: number): number {
   const h = raycastWorld(x, fromY, z, 0, -1, 0, 600);
   return h.hit ? h.y : G.terrain.heightAt(x, z);
+}
+
+/**
+ * The stamp of the solid world now built (core/worldStamp.ts, docs/SAVES.md): every enabled
+ * fixed collider that is world geometry (a TERRAIN or STATIC member: heightfield, mesas, arches,
+ * dressing, the Undercroft), never the hero's capsule, actors or triggers. Boot takes it once,
+ * after the world is built and before a save loads.
+ */
+export function stampOfWorld(world: RAPIER.World = G.physics): string {
+  return worldStamp(world, { skip: (c) => ((c.collisionGroups() >>> 16) & WORLD_MASK) === 0 });
 }

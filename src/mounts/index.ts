@@ -29,10 +29,10 @@ export function initMounts(): { camels: Camels; caravans: Caravans; singer: Sing
   G.singer = singer;
   registerSave('mounts', {
     save: (): MountsSave => ({ v: 1, camel: camels.saveState(), singer: singer.saveState() }),
-    load: (d: unknown) => {
+    load: (d: unknown, ctx) => {
       const s = d as Partial<MountsSave> | null;
       if (!s || typeof s !== 'object') return;
-      camels.loadState(s.camel ?? null);
+      camels.loadState(s.camel ?? null, ctx.sameWorld);
       singer.loadState(s.singer ?? null);
     },
     reset: () => {

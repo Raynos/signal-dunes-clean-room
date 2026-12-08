@@ -30,7 +30,7 @@ import {
   type BoneName, type Pose,
 } from '../entities/sleeperRig';
 import { BOSSES } from '../world/cast';
-import { MASSIFS, SLEEPER, TOWN } from '../world/zone';
+import { MASSIFS, PLAY_HALF, SLEEPER, TOWN } from '../world/zone';
 import { UZUR_TOR } from '../rpg/enemyStats';
 import { GROUPS_STATIC, QUERY_WORLD, groundYBelow } from '../core/physics';
 import { BONE_NAMES, BossSkeleton, CONTACT, CROWN, LIMBS, type LimbId } from './skeleton';
@@ -496,10 +496,13 @@ export class UzurTor {
     return { broken: this.cores.filter((c) => c.broken).map((c) => c.def.id), state: st, x: this.root.x, z: this.root.z, yaw: this.yaw };
   }
 
-  restore(d: { broken?: string[]; state?: string; x?: number; z?: number; yaw?: number } | null): void {
-    if (!d) return;
+  /** `sameWorld` false (the world changed since the save): where it stood is dropped and it wakes
+   *  on its own ledge; what is broken and whether it is up or down still load. */
+  restore(d: { broken?: string[]; state?: string; x?: number; z?: number; yaw?: number } | null, sameWorld = true): void {
+    if (!d || typeof d !== 'object') return;
+    const broken = Array.isArray(d.broken) ? d.broken : [];
     for (const c of this.cores) {
-      const b = !!d.broken?.includes(c.def.id);
+      const b = broken.includes(c.def.id);
       c.broken = b;
       c.alive = !b;
       c.hp = b ? 0 : c.maxHp;
@@ -507,9 +510,13 @@ export class UzurTor {
       if (rig?.cores?.[c.index]) rig.cores[c.index].alive = !b;
     }
     for (let i = 0; i < 4; i++) this.limbWeak[i] = this.cores[i].broken;
-    if (d.state === 'dormant' || !d.state) return;
-    if (Number.isFinite(d.x) && Number.isFinite(d.z)) { this.root.x = d.x!; this.root.z = d.z!; }
-    if (Number.isFinite(d.yaw)) this.yaw = d.yaw!;
+    if (d.state !== 'awake' && d.state !== 'dead') return; // 'dormant', missing or unknown
+    const lim = PLAY_HALF - 6;
+    if (sameWorld && Number.isFinite(d.x) && Number.isFinite(d.z)) {
+      this.root.x = Math.max(-lim, Math.min(lim, d.x!));
+      this.root.z = Math.max(-lim, Math.min(lim, d.z!));
+    }
+    if (sameWorld && Number.isFinite(d.yaw)) this.yaw = d.yaw!;
     const rig = G.sleeperRig;
     try {
       rig?.setShellIntact?.(false);

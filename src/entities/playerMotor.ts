@@ -20,13 +20,15 @@ import type { MoveState, PlayerMotorApi } from '../core/contracts';
 import type { GameEvents } from '../core/events';
 import type { SurfaceKind } from '../world/height';
 import { GROUPS_PLAYER, QUERY_WORLD, raycastWorld } from '../core/physics';
-import { PLAY_HALF, DUNGEON } from '../world/zone';
+import { PLAY_HALF } from '../world/zone';
+import { HERO, findOpenGround, inUndercroft, isOpenGround, type Spot } from '../core/openGround';
+import { respawnSpot } from './unstuck';
 import { angleDelta, clamp, clamp01, lerp } from '../core/math';
 import { PLAYER_MOTOR_TUNING, type PlayerMotorTuning } from './playerMotorTuning';
 
-const CAP_R = 0.38;
-const CAP_HH = 0.51; // capsule segment half-height: total height 2 * (0.51 + 0.38) = 1.78
-const OFFSET = 0.02; // character-controller skin
+const CAP_R = HERO.radius;
+const CAP_HH = HERO.halfHeight; // capsule segment half-height: total height 2 * (0.51 + 0.38) = 1.78
+const OFFSET = HERO.skin; // character-controller skin
 /** Capsule centre to feet. */
 const FEET = CAP_HH + CAP_R + OFFSET;
 /** Bottom-sphere centre to ground on flat ground. */
@@ -40,6 +42,8 @@ const _mv = { x: 0, y: 0, z: 0 };
 const _moved = { x: 0, y: 0, z: 0 };
 const _vPre = new THREE.Vector3();
 const _tmp = new THREE.Vector3();
+
+export type RescueKind = 'fell' | 'bounds' | 'buried' | 'wedged' | 'nan';
 
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const turnToward = (a: number, b: number, maxStep: number) => {
@@ -69,8 +73,12 @@ export class PlayerMotor implements PlayerMotorApi {
   /** 0..1 tuck / brake amounts while sliding. */
   tuck = 0;
   brake = 0;
-  /** Last grounded, standable, dry position: where we respawn if we fall out of the world. */
+  /** Last grounded, standable, dry position that was open ground (core/openGround.ts): where we
+   *  go back to if we fall out of the world. Never recorded while buried, wedged or in water. */
   readonly lastSafe = new THREE.Vector3();
+  /** The safety net's rescues so far, and the last one's reason (tests, telemetry). */
+  rescues = 0;
+  lastRescue: RescueKind | null = null;
 
   readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider;
@@ -116,6 +124,8 @@ export class PlayerMotor implements PlayerMotorApi {
   private airCap = 0;
   private safeT = 0;
   private buriedT = 0;
+  private wedgedT = 0;
+  private readonly prevCenter = new THREE.Vector3();
   private stepDist = 0;
   private foot: 0 | 1 = 0;
 
@@ -232,16 +242,19 @@ export class PlayerMotor implements PlayerMotorApi {
 
     this.readInput(camYaw);
 
+    // Outside the play area (a teleport, a shove past the storm wall): back before moving, since
+    // the controller's edge clamp would otherwise pin us to the edge wherever we landed.
+    if (Math.abs(this.center.x) > PLAY_HALF + 1 || Math.abs(this.center.z) > PLAY_HALF + 1) this.rescue('bounds');
+
     const n = Math.max(1, Math.ceil(dt / this.tuning.maxSubstep - 1e-6));
     const h = dt / n;
     for (let i = 0; i < n; i++) this.sim(h);
 
     this.sinceLand += dt;
-    this.safetyNet(dt);
     if (!Number.isFinite(this.center.x + this.center.y + this.center.z + this.vel.x + this.vel.y + this.vel.z)) {
       // Never let a NaN escape into the rest of the game.
-      this.teleport(this.lastSafe.x, this.lastSafe.y, this.lastSafe.z);
-    }
+      this.rescue('nan');
+    } else this.safetyNet(dt);
     this.writeOut();
   }
 
@@ -510,7 +523,8 @@ export class PlayerMotor implements PlayerMotorApi {
       this.safeT -= h;
       if (this.safeT <= 0) {
         this.safeT = 0.3;
-        this.lastSafe.set(this.center.x, this.center.y - FEET, this.center.z);
+        const fx = this.center.x, fy = this.center.y - FEET, fz = this.center.z;
+        if (isOpenGround(fx, fy, fz)) this.lastSafe.set(fx, fy, fz);
       }
     }
   }
@@ -1136,33 +1150,58 @@ export class PlayerMotor implements PlayerMotorApi {
     else this.groundNormal.set(0, 1, 0);
   }
 
-  /** Fell out of the world or got stuck inside geometry: put the player back somewhere safe. */
+  /**
+   * The safety net, every frame (docs/SAVES.md). Each stuck state ends in rescue():
+   *   fell     below the kill floor, or under the terrain outside the Undercroft
+   *   bounds   outside the play area (a teleport, a shove past the storm wall)
+   *   buried   the body overlaps a solid for buriedTime
+   *   wedged   not grounded, in the air or a slide, and not moving for wedgedTime (a crease, a
+   *            V-notch between rocks, pushing into a wall the stick cannot get out of)
+   */
   private safetyNet(dt: number) {
     const T = this.tuning;
     const c = this.center;
     const feetY = c.y - FEET;
-    if (feetY < T.killY) {
-      this.teleport(this.lastSafe.x, this.lastSafe.y, this.lastSafe.z);
+    const moved = c.distanceTo(this.prevCenter);
+    this.prevCenter.copy(c);
+    if (feetY < T.killY) { this.rescue('fell'); return; }
+    if (!inUndercroft(c.x, feetY, c.z) && feetY < G.terrain.heightAt(c.x, c.z) - T.buriedDepth) {
+      this.buriedT += dt;
+      if (this.buriedT > T.buriedTime) this.rescue('fell');
       return;
     }
+    // Deep overlap with solid statics (heightfields/trimeshes are hollow, boxes are solid).
     let buried = false;
-    const inDungeon =
-      c.x > DUNGEON.min.x - 2 && c.x < DUNGEON.max.x + 2 &&
-      c.z > DUNGEON.min.z - 2 && c.z < DUNGEON.max.z + 2 &&
-      feetY > DUNGEON.min.y - 4 && feetY < DUNGEON.max.y + 6;
-    if (!inDungeon && feetY < G.terrain.heightAt(c.x, c.z) - T.buriedDepth) buried = true;
-    if (!buried) {
-      // Deep overlap with solid statics (heightfields/trimeshes are hollow, boxes are solid).
-      G.physics.intersectionsWithShape(c, this.identityRot, this.capsuleShape, () => {
-        buried = true;
-        return false;
-      }, undefined, QUERY_WORLD);
-    }
+    G.physics.intersectionsWithShape(c, this.identityRot, this.capsuleShape, () => {
+      buried = true;
+      return false;
+    }, undefined, QUERY_WORLD);
     this.buriedT = buried ? this.buriedT + dt : 0;
-    if (this.buriedT > T.buriedTime) {
-      this.buriedT = 0;
-      this.teleport(this.lastSafe.x, this.lastSafe.y, this.lastSafe.z);
+    if (this.buriedT > T.buriedTime) { this.rescue('buried'); return; }
+    const loose = (this._state === 'air' || this._state === 'slide') && !this._grounded;
+    if (loose && moved < T.wedgedSpeed * dt) this.wedgedT += dt;
+    else this.wedgedT = 0;
+    if (this.wedgedT > T.wedgedTime) this.rescue('wedged');
+  }
+
+  /** Put the hero on open ground: the nearest (buried / wedged), else the last safe spot, else the
+   *  designed respawn (always for a NaN). */
+  private rescue(kind: RescueKind) {
+    const c = this.center;
+    const feetY = c.y - FEET;
+    let s: Spot | null = null;
+    let yaw: number | undefined;
+    if (kind === 'buried' || kind === 'wedged') s = findOpenGround(c.x, feetY, c.z, 10);
+    const ls = this.lastSafe;
+    if (!s && kind !== 'nan' && isOpenGround(ls.x, ls.y, ls.z)) s = { x: ls.x, y: ls.y, z: ls.z };
+    if (!s) {
+      const r = respawnSpot();
+      s = r;
+      yaw = r.yaw;
     }
+    this.rescues++;
+    this.lastRescue = kind;
+    this.teleport(s.x, s.y + 0.02, s.z, yaw);
   }
 
   // --- public commands ---------------------------------------------------------------------------
@@ -1175,13 +1214,15 @@ export class PlayerMotor implements PlayerMotorApi {
     this.ccGrounded = false;
     this.collCount = 0;
     this.collBestNy = -1;
-    // A deliberate teleport is a fine fallback spot, unless it is itself out of the world.
-    if (y > this.tuning.killY + 10) this.lastSafe.set(x, y, z);
+    // A deliberate teleport is a fine fallback spot, if it is open ground.
+    if (Number.isFinite(x + y + z) && isOpenGround(x, y, z)) this.lastSafe.set(x, y, z);
     this.jumpBuf = this.dashBuf = 0;
     this.lungeDur = this.lungeT = 0;
     this.launched = this.microPending = false;
     this.jumped = true;
     this.buriedT = 0;
+    this.wedgedT = 0;
+    this.prevCenter.copy(this.center);
     this._airTime = 0;
     this.probe();
     this._grounded = this.gContact && this.gStandable;

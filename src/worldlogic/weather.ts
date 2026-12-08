@@ -168,7 +168,7 @@ export class Weather {
   deserialize(d: any): void {
     const k = d?.kind;
     this.kind = k === 'wind' || k === 'storm' || k === 'lightning' ? k : 'clear';
-    this.intensity = Number(d?.intensity) || 0;
+    this.intensity = Math.max(0, Math.min(1, Number(d?.intensity) || 0));
     const ov = typeof d?.override === 'string' ? d.override : null;
     this.override = ov && MOODS[ov] ? ov : null;
     this.sig = '';

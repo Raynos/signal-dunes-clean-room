@@ -10,6 +10,7 @@ import { haptic } from '../core/input';
 import { EQUIP_SLOTS, ITEMS, RARITY_COLOR, RARITY_NAME, type EquipSlot, type ItemDef, type Rarity } from '../rpg/items';
 import { SHOPS, type ShopId } from '../rpg/shops';
 import { hasSave, newGame, saveInfo } from '../rpg/save';
+import { startSpot, unstuck } from '../entities/unstuck';
 import { PLAYER_START, ZONE_SIZE, biomeNameAt, type PoiDef } from '../world/zone';
 import { icon } from './icons';
 import { POI_COLOR, drawIcon } from './zoneMap';
@@ -476,7 +477,7 @@ export class Screens {
     const info = saveInfo();
     const ago = info ? Math.max(0, Math.round((Date.now() - info.savedAt) / 60000)) : -1;
     const hub = (act: string, arg: string, ic: string, name: string) => `<div class="hubb" data-act="${act}" data-arg="${arg}">${icon(ic)}${name}</div>`;
-    this.show('small', `<div class="dim" data-act="close"></div><div class="win small paper">${this.head('Paused', '', false)}<div class="body"><div class="col main"><div class="h1">${esc(G.discovery?.areaName || (m ? biomeNameAt(m.pos.x, m.pos.z) : 'Signal Dunes'))}</div><div class="muted">Level ${r?.level ?? 1}${ago >= 0 ? ` &middot; saved ${ago < 1 ? 'just now' : ago + ' min ago'}` : ''}</div><div class="hub">${hub('close', '', 'next', 'Resume')}${hub('tab', 'inventory', 'bag', 'Pack')}${hub('tab', 'quests', 'journal', 'Journal')}${hub('tab', 'map', 'map', 'Chart')}${hub('tab', 'settings', 'settings', 'Settings')}${hub('title', '', 'back', 'Title')}</div></div></div></div>`);
+    this.show('small', `<div class="dim" data-act="close"></div><div class="win small paper">${this.head('Paused', '', false)}<div class="body"><div class="col main"><div class="h1">${esc(G.discovery?.areaName || (m ? biomeNameAt(m.pos.x, m.pos.z) : 'Signal Dunes'))}</div><div class="muted">Level ${r?.level ?? 1}${ago >= 0 ? ` &middot; saved ${ago < 1 ? 'just now' : ago + ' min ago'}` : ''}</div><div class="hub">${hub('close', '', 'next', 'Resume')}${hub('tab', 'inventory', 'bag', 'Pack')}${hub('tab', 'quests', 'journal', 'Journal')}${hub('tab', 'map', 'map', 'Chart')}${hub('tab', 'settings', 'settings', 'Settings')}${hub('title', '', 'back', 'Title')}</div><div class="unstuck"><div class="bt sm ghost" data-act="unstuck">Unstuck</div><small>Caught in the rocks? Press again to go back to your last rest.</small></div></div></div></div>`);
   }
 
   // ---- shop -----------------------------------------------------------------------------------
@@ -670,6 +671,13 @@ export class Screens {
         }
         this.startNew();
         return;
+      case 'unstuck': {
+        const res = unstuck();
+        if (res === 'busy') { this.ui.toast(G.motor?.state === 'external' ? 'Get down from your mount first.' : 'Not right now.', 'warn'); return; }
+        this.hide();
+        this.ui.toast(res === 'moved' ? 'You find your footing.' : 'You make your way back to your last rest.', 'info');
+        return;
+      }
       case 'rise': if ((G.player?.deadTimer ?? 0) > 0) G.player.respawn(); else this.hide(); return;
       case 'shop-tab': this.shopTab = arg as 'buy' | 'sell' | 'back'; this.shopSel = null; break;
       case 'shop-sel': this.shopSel = arg; break;
@@ -703,8 +711,9 @@ export class Screens {
     newGame();
     const m = G.motor;
     if (m && G.terrain) {
-      m.teleport(PLAYER_START.x, G.terrain.heightAt(PLAYER_START.x, PLAYER_START.z), PLAYER_START.z, PLAYER_START.yaw);
-      (G.cam as any)?.snap?.(PLAYER_START.yaw, -0.06);
+      const s = startSpot();
+      m.teleport(s.x, s.y, s.z, s.yaw);
+      (G.cam as any)?.snap?.(s.yaw, -0.06);
     }
     this.ui.zoneMap.reset();
     this.sel = this.selQuest = null;

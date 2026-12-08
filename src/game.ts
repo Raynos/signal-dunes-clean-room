@@ -8,7 +8,9 @@ import { PlayerMotor } from './entities/playerMotor';
 import { PlayerRig } from './entities/playerRig';
 import { CameraRig } from './entities/cameraRig';
 import { Rpg } from './rpg/rpg';
-import { registerSave, loadGame } from './rpg/save';
+import { registerSave, loadGame, setWorldStamp } from './rpg/save';
+import { stampOfWorld } from './core/physics';
+import { startSpot } from './entities/unstuck';
 import { initQuests } from './quests';
 import { bootCombat } from './combat';
 import { installAudioDirector, directorUpdate } from './audio/director';
@@ -64,6 +66,15 @@ export async function startGame(stage: Stage) {
   const sites = buildSites(G.scene);
   buildSetPieces(G.scene);
   installAudioDirector();
+
+  // The world is built: every static collider is in place (terrain, mesas, town, sites, set pieces,
+  // the Undercroft with its doors as a new game has them). Stamp it now, before a save is applied,
+  // so the stamp never depends on the save or on where the hero stands (docs/SAVES.md).
+  setWorldStamp(stampOfWorld());
+  // The gate, as open ground in this world (a remaster may have dropped a rock on it).
+  const start = startSpot();
+  motor.teleport(start.x, start.y, start.z, start.yaw);
+  stage.focus.copy(motor.pos);
 
   // A save from an earlier session continues where it left off (the title screen offers New Game).
   const q = new URLSearchParams(location.search);
