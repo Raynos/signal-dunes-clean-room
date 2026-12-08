@@ -45,6 +45,7 @@ pen and the Sleeper wakes on its own ledge.
 - Change the world: nothing to do, the stamp changes by itself.
 - Change the shape of a section: bump `SAVE_VERSION` and add a step to
   `migrate()`, or older files are dropped (key removed, fresh game).
+  Newer files are left alone (see Newer saves).
   A file is never half-loaded.
 - Every key an older build wrote with progress or places goes in
   `LEGACY_KEYS`; they are removed on the first storage access, before
@@ -54,42 +55,90 @@ pen and the Sleeper wakes on its own ledge.
 ## Open ground
 
 `src/core/openGround.ts`. A spot is open ground when it is finite, inside
-the play area, the hero's body overlaps no solid (boxes by overlap, closed
-rock meshes by ray parity), there is walkable ground within 1.2 m under the
-feet, it is not under the terrain (outside the Undercroft) and not deep in
-the Lastwater pool. `findOpenGround` searches rings out to 10 m.
+the play area, the hero's body overlaps no solid, there is walkable ground
+within 1.2 m under the feet, it is not under the terrain (outside the
+Undercroft) and not deep in the Lastwater pool. `findOpenGround` searches
+rings out to 10 m; `reachFrom(spot)` keeps only spots a hero standing there
+can walk to: no wall, gate, door or shell on the line at the knees or the
+chest (the solids the hero stands in, and the terrain, do not count).
 
-Used by: the camel's load (nearest open terrain, else the pen) and save
-(a camel in a solid saves as "at home"), the start gate and New Game
-(`startSpot`), respawns (`respawnSpot`), the motor's last safe spot and
-its rescues, and the Unstuck button.
+"Overlaps no solid" sees through Rapier 0.21's two blind spots:
+
+- A body inside a closed trimesh touches nothing (Rapier sees its skin).
+  `meshAround` counts ray crossings, per closed piece of a mesh (a run of
+  triangles whose every edge has two faces): four of five rays odd means
+  inside. Open pieces (a rock with no bottom, a single-sided wall, cloth)
+  are passed through, so a roofless room never reads as inside.
+- A capsule never touches the heightfield, even half sunk. "Under the
+  terrain" is a height test against the collider's own surface (`landAt`,
+  a ray: the bilinear `heightAt` is off by up to 0.22 m on walkable sand),
+  0.3 m deep; props are probed with capsules and balls, which do see them.
+- Feet sunk in a prop with the chest clear: a feet ball (r 0.2, 0.3 m over
+  the feet) inside the hero's capsule.
+
+Used by: every teleport, the camel's load (nearest open terrain, else the
+pen) and save (a camel in a solid saves as "at home"), the start gate and
+New Game (`startSpot`), respawns (`respawnSpot`, also the death respawn),
+the camel's step-off (`stepOffSpot`), the motor's last safe spot and its
+rescues, and the Unstuck button.
+
+## Every teleport goes through open ground
+
+`PlayerMotor.teleport` settles: a spot in a solid or under the land moves
+to the nearest open ground reachable from it. Leaving a mount or a scripted
+move (`setExternal(false)`) does the same. The last safe spot becomes the
+new spot if it is open ground, else there is none until the hero walks.
+Only tests and tools put a body somewhere unchecked (`placeUnchecked`).
+
+Every designed spot (the gate, each rest site's respawn, the Undercroft's
+checkpoints and entry, every camel home's step-off) is tested as open
+ground at the exact height the hero is put, and the hero stands there.
 
 ## The unstuck facility
 
 The motor's safety net (`src/entities/playerMotor.ts`, every frame):
 
-| State                              | Goes to                         |
-| ---------------------------------- | ------------------------------- |
-| buried: body in a solid for 0.5 s  | nearest open ground, else below |
-| wedged / crease: airborne or       | nearest open ground, else below |
-| sliding, not moving, 0.6 s         |                                 |
-| outside the play area              | last safe spot, else respawn    |
-| under the terrain / below kill y   | last safe spot, else respawn    |
-| NaN position or velocity           | the designed respawn            |
+| State                                    | Goes to                    |
+| ---------------------------------------- | -------------------------- |
+| buried 0.5 s: feet 0.3 m under the land, | nearest reachable open     |
+| knee and chest balls in a solid, or      | ground, else last safe     |
+| inside a closed mesh                     | spot, else the respawn     |
+| a prop 6 cm into the body, or the feet   | same                       |
+| ball, and going nowhere 0.5 s            |                            |
+| wedged: air or slide, still 0.6 s        | same, or ground just left  |
+| no progress (see below)                  | reachable open ground at   |
+|                                          | least 1.5 m off, else same |
+| outside the play area                    | last safe spot, else       |
+| 2 m under the land / below kill y        | the respawn                |
+| NaN position or velocity                 | the designed respawn       |
 
-The last safe spot is only recorded on open ground, never by a teleport
-into a solid. The designed respawn is the Undercroft checkpoint while
-inside it, else the rest point, else the gate, each resolved to open
-ground in the current world.
+The no-progress watch (`src/core/unstuck.ts`, the same file in every
+room) looks at no geometry: pushed 1.5 s within 0.2 m, moving under 5 cm,
+and either two dead pushes 135 degrees or more apart (one way, then back),
+a dead jump, or a prop in the body. A wall, a fence or a corner lets the
+hero go back or along it, so pushing into one never fires (tested: 10 s
+into a wall, a corner both ways, jumping at it).
+
+The last safe spot is open ground the hero stood on and then walked 0.5 m
+off (a trap no test sees is never left, so never kept), never taken while
+going nowhere, buried or sunk; every teleport resets it.
 
 The player's escape: Pause, then Unstuck. The first press moves the hero to
-the nearest open ground (at least a step away if they already stand on
-some). A second press within 8 s, or nothing open nearby, goes to the
-respawn. Not while riding or dead (the death screen has Rise).
+the nearest reachable open ground (at least a step away if they already
+stand on some). A second press within 8 s, or nothing reachable nearby,
+goes to the respawn. Not while riding or dead (the death screen has Rise).
 
 There is no swimming or drowning here: the pool is wading depth at its
 edge, so "under water with no exit" does not apply; deep pool spots are
 simply not open ground.
+
+## Newer saves
+
+A save written by a newer build (a higher `v`) is left alone: not loaded,
+not removed (by load, New Game or a wipe) and never written over
+(`saveGame` returns false), and the title screen offers no Continue. Only
+older versions are dropped. An older cached build on the same origin can
+no longer destroy a newer game.
 
 ## Audit (2026-12-08)
 
@@ -102,4 +151,5 @@ bed or the Narrows mesa, 3 in a solid, 4 too steep, 1 no ground). The hero
 was never saved, so no player could load into them; the camel could.
 
 Tests: `test/stamp.test.ts`, `test/save.test.ts`,
-`test/openGround.test.ts`, `test/unstuck.test.ts` (`pnpm test`).
+`test/openGround.test.ts`, `test/unstuck.test.ts`,
+`test/neverStuck.test.ts` (`pnpm test`).

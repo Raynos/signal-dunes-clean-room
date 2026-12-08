@@ -113,6 +113,8 @@ function safeLoad(key: string, h: SaveHandler, data: unknown, ctx: LoadContext) 
 export function saveGame(): boolean {
   const st = storage();
   if (!st) return false;
+  // Never write over a newer build's save.
+  if (newerSaveStored()) return false;
   const sections: Record<string, unknown> = {};
   // Keep sections from a loaded save whose system has not registered (yet), so they survive.
   if (pending) Object.assign(sections, pending);
@@ -136,7 +138,27 @@ export function saveGame(): boolean {
   }
 }
 
-/** The stored file, or null. A file that is not a valid envelope of this version is removed. */
+/** The stored file's version if a NEWER build wrote it (left alone: not loaded, removed nor
+ *  written over, so an older cached build cannot destroy it), else 0. */
+function newerVersion(raw: string | null): number {
+  if (!raw) return 0;
+  try {
+    const v = Number(JSON.parse(raw)?.v);
+    return Number.isFinite(v) && v > SAVE_VERSION ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** A newer build's save is in storage: this build leaves it alone. */
+export function newerSaveStored(): boolean {
+  const st = storage();
+  if (!st) return false;
+  try { return newerVersion(st.getItem(SAVE_KEY)) > 0; } catch { return false; }
+}
+
+/** The stored file, or null. A file that is not a valid envelope of this version is removed,
+ *  unless a newer build wrote it. */
 function readFile(): SaveFile | null {
   const st = storage();
   if (!st) return null;
@@ -147,6 +169,7 @@ function readFile(): SaveFile | null {
     return null;
   }
   if (!raw) return null;
+  if (newerVersion(raw)) return null;
   let f: SaveFile | null = null;
   try {
     f = migrate(JSON.parse(raw));
@@ -154,8 +177,8 @@ function readFile(): SaveFile | null {
     f = null;
   }
   if (!f) {
-    // Corrupt, another version, or no migration for it: drop it rather than half-load it.
-    console.warn('[save] dropping an unreadable or out-of-version save');
+    // Corrupt, an older version, or no migration for it: drop it rather than half-load it.
+    console.warn('[save] dropping an unreadable or older save');
     try { st.removeItem(SAVE_KEY); } catch { /* ignore */ }
   }
   return f;
@@ -205,6 +228,7 @@ export function wipeSave(): void {
   pending = null;
   dirty = false;
   if (timer) { clearTimeout(timer); timer = null; }
+  if (newerSaveStored()) return;
   try { storage()?.removeItem(SAVE_KEY); } catch { /* ignore */ }
 }
 

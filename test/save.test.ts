@@ -93,9 +93,26 @@ describe('the envelope', () => {
     expect(seen).toEqual([{ level: 9 }, { sameWorld: true }]);
   });
 
-  test('a bad schema version is dropped and its key removed', async () => {
+  test('a NEWER build\'s save is left alone: not loaded, not removed, never written over', async () => {
+    // An older cached build opened on the same origin must not destroy a newer one's game.
+    const newer = JSON.stringify({ v: 99, world: stamp, savedAt: 1, sections: { rpg: { level: 40 } } });
+    ls.setItem('signal-dunes.save.v2', newer);
+    const s = await freshSave();
+    const load = vi.fn();
+    s.registerSave('rpg', { save: () => ({ level: 1 }), load });
+    expect(s.loadGame()).toBe(false);
+    expect(load).not.toHaveBeenCalled();
+    expect(s.hasSave()).toBe(false);
+    expect(s.saveInfo()).toBeNull();
+    expect(s.newerSaveStored()).toBe(true);
+    expect(s.saveGame()).toBe(false);
+    s.wipeSave();
+    s.newGame();
+    expect(ls.getItem('signal-dunes.save.v2')).toBe(newer);
+  });
+
+  test('an older or bad schema version is dropped and its key removed', async () => {
     for (const bad of [
-      { v: 99, world: stamp, savedAt: 1, sections: { rpg: {} } },
       { v: 1, world: stamp, savedAt: 1, sections: { rpg: {} } },
       { v: 2, world: 42, savedAt: 1, sections: { rpg: {} } },
       { v: 2, world: stamp, savedAt: 1, sections: [] },

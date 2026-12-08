@@ -12,7 +12,7 @@ import { CAMEL_HERDS, CAMP_CAMELS, LOST_CAMELS, PEN, ROAD_CAMPS } from './data';
 import { haptic } from '../core/input';
 import { angleDelta, clamp, clamp01, dampAngle, easeInOutCubic, hashString } from '../core/math';
 import { PLAY_HALF } from '../world/zone';
-import { findOpenGround, isOpenGround, onTerrain } from '../core/openGround';
+import { findOpenGround, groundNear, isOpenGround, onTerrain, reachFrom, type Spot } from '../core/openGround';
 
 export const CAMELS_TUNING = {
   /** Hold interact this long with nothing in reach to whistle for your camel. */
@@ -44,6 +44,26 @@ type Phase = 'none' | 'mounting' | 'riding';
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _vel = new THREE.Vector3();
+
+/**
+ * Where a rider steps down (docs/SAVES.md: every teleport goes through open ground): 1.5 m to the
+ * camel's left, else her right, when that is open ground reachable from her (no rock, wall or
+ * shell between); else the nearest such ground round her; null if there is none.
+ */
+export function stepOffSpot(c: { pos: THREE.Vector3; yaw: number }): Spot | null {
+  const from = { x: c.pos.x, y: c.pos.y, z: c.pos.z };
+  const reach = reachFrom(from);
+  // Open both on the ground and at the height the rider is put (2 cm up).
+  const ok = (s: Spot) => isOpenGround(s.x, s.y, s.z) && isOpenGround(s.x, s.y + 0.02, s.z) && reach(s);
+  for (const side of [1, -1]) {
+    const lx = c.pos.x - Math.cos(c.yaw) * 1.5 * side;
+    const lz = c.pos.z + Math.sin(c.yaw) * 1.5 * side;
+    if (massifAt(lx, lz, 0.4)) continue;
+    const gy = groundNear(lx, lz, c.pos.y);
+    if (gy !== null && ok({ x: lx, y: gy, z: lz })) return { x: lx, y: gy + 0.02, z: lz };
+  }
+  return findOpenGround(from.x, from.y, from.z, 8, 1.2, ok);
+}
 
 export class Camels {
   readonly list: Camel[] = [];
@@ -359,21 +379,13 @@ export class Camels {
       if (c) c.velocity(_vel);
       else _vel.set(0, 0, 0);
       if (mode === 'step' && c) {
-        // Down on the left side (or the right if the left is rock).
-        const T = CAMEL_TUNING;
-        let placed = false;
-        for (const side of [1, -1]) {
-          const lx = c.pos.x - Math.cos(c.yaw) * 1.5 * side;
-          const lz = c.pos.z + Math.sin(c.yaw) * 1.5 * side;
-          if (massifAt(lx, lz, 0.4)) continue;
-          const gy = G.terrain ? G.terrain.heightAt(lx, lz) : c.pos.y;
-          m.pos.set(lx, gy + 0.05, lz);
-          placed = true;
-          break;
-        }
-        if (!placed) m.pos.copy(_a);
+        // Down on the left side (or the right if the left is rock), on open ground the hero can
+        // reach from the camel; else the nearest such ground round her; else the saddle (the
+        // motor's settle and safety net take it from there).
+        const spot = stepOffSpot(c);
+        if (spot) m.pos.set(spot.x, spot.y, spot.z);
+        else m.pos.copy(_a);
         m.vel.set(_vel.x * 0.3, 0, _vel.z * 0.3);
-        void T;
       } else if (mode === 'leap') {
         const T = CAMEL_TUNING;
         m.pos.copy(_a);

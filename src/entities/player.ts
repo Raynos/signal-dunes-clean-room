@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from './actor';
 import { PLAYER_START, TOWN } from '../world/zone';
-import { groundYBelow } from '../core/physics';
+import { respawnSpot } from './unstuck';
 import { COMBAT_TUNING as T } from '../combat/tuning';
 import { emit, haptic, hitStop, shake, slowMo } from '../combat/util';
 
@@ -190,15 +190,12 @@ export class Player extends Actor {
 
   /** Bring the player back at the rest point (also usable by scripts). */
   respawn(): void {
-    const rp = this.respawnPoint;
-    let y = G.terrain ? G.terrain.heightAt(rp.x, rp.z) : 0;
-    if (G.physics) {
-      try { y = groundYBelow(rp.x, rp.z, y + 60); } catch { /* terrain only */ }
-    }
     const m = G.motor;
     if (m) {
+      // The designed respawn on open ground (the ground at the fire, not the roof of a rock over it).
+      const s = respawnSpot();
       m.setDead(false);
-      m.teleport(rp.x, y + 0.05, rp.z, this.respawnYaw);
+      m.teleport(s.x, s.y, s.z, s.yaw);
     }
     this.alive = true;
     this.deadTimer = 0;

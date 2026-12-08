@@ -74,9 +74,12 @@ describe('the safety net', () => {
     const sx = X + 15;
     const sy = groundNear(sx, Z, G.terrain.heightAt(sx, Z))!;
     addBox(sx, sy + 1.2, Z, 4, 2, 4);
+    // A teleport goes through open ground: it never leaves the hero in the box.
     motor.teleport(sx, sy, Z);
-    // A teleport into a solid is never a safe spot.
-    expect(Math.hypot(motor.lastSafe.x - sx, motor.lastSafe.z - Z)).toBeGreaterThan(1);
+    expect(atOpen()).toBe(true);
+    expect(Math.hypot(motor.pos.x - sx, motor.pos.z - Z)).toBeGreaterThan(3.5);
+    // A solid grown round the hero (placed as is): that spot never becomes the safe spot.
+    motor.placeUnchecked(sx, sy, Z);
     stick.y = push;
     run(1.5);
     if (push === 0) {
@@ -86,6 +89,7 @@ describe('the safety net', () => {
     // Pushing, the controller may also walk it out of the box by itself; either way it ends free.
     expect(atOpen()).toBe(true);
     expect(Math.hypot(motor.pos.x - sx, motor.pos.z - Z)).toBeLessThan(10);
+    expect(motor.safeOk).toBe(true);
     expect(isOpenGround(motor.lastSafe.x, motor.lastSafe.y, motor.lastSafe.z)).toBe(true);
   });
 
@@ -109,7 +113,7 @@ describe('the safety net', () => {
   test('out of the play area: back to the last safe spot', () => {
     run(0.5);
     const safe = motor.lastSafe.clone();
-    motor.teleport(PLAY_HALF + 30, 0, Z);
+    motor.placeUnchecked(PLAY_HALF + 30, 0, Z);
     run(0.1);
     expect(motor.lastRescue).toBe('bounds');
     expect(Math.hypot(motor.pos.x - safe.x, motor.pos.z - safe.z)).toBeLessThan(0.5);
@@ -119,7 +123,7 @@ describe('the safety net', () => {
   test('fallen through the ground: back to the last safe spot', () => {
     run(0.5);
     const safe = motor.lastSafe.clone();
-    motor.teleport(X + 30, G.terrain.heightAt(X + 30, Z) - 8, Z);
+    motor.placeUnchecked(X + 30, G.terrain.heightAt(X + 30, Z) - 8, Z);
     run(1.5);
     expect(motor.lastRescue).toBe('fell');
     expect(Math.hypot(motor.pos.x - safe.x, motor.pos.z - safe.z)).toBeLessThan(0.5);
@@ -127,7 +131,7 @@ describe('the safety net', () => {
   });
 
   test('below the kill floor', () => {
-    motor.teleport(X, -300, Z);
+    motor.placeUnchecked(X, -300, Z);
     run(0.1);
     expect(motor.lastRescue).toBe('fell');
     expect(atOpen()).toBe(true);
@@ -148,7 +152,7 @@ describe('the Unstuck button', () => {
     const sx = X + 15;
     const sy = groundNear(sx, Z, G.terrain.heightAt(sx, Z))!;
     addBox(sx, sy + 1.2, Z, 4, 2, 4);
-    motor.teleport(sx, sy, Z);
+    motor.placeUnchecked(sx, sy, Z);
     expect(unstuck(100)).toBe('moved');
     expect(atOpen()).toBe(true);
     const d = Math.hypot(motor.pos.x - sx, motor.pos.z - Z);

@@ -20,8 +20,12 @@ import type { MoveState, PlayerMotorApi } from '../core/contracts';
 import type { GameEvents } from '../core/events';
 import type { SurfaceKind } from '../world/height';
 import { GROUPS_PLAYER, QUERY_WORLD, raycastWorld } from '../core/physics';
+import { NO_PROGRESS, NoProgressWatch } from '../core/unstuck';
 import { PLAY_HALF } from '../world/zone';
-import { HERO, findOpenGround, inUndercroft, isOpenGround, type Spot } from '../core/openGround';
+import {
+  HERO, UNDER_LAND, bodyPenetrated, embeddedAt, findOpenGround, inUndercroft, isOpenGround, landAt, meshAround,
+  reachFrom, type Spot,
+} from '../core/openGround';
 import { respawnSpot } from './unstuck';
 import { angleDelta, clamp, clamp01, lerp } from '../core/math';
 import { PLAYER_MOTOR_TUNING, type PlayerMotorTuning } from './playerMotorTuning';
@@ -43,7 +47,14 @@ const _moved = { x: 0, y: 0, z: 0 };
 const _vPre = new THREE.Vector3();
 const _tmp = new THREE.Vector3();
 
-export type RescueKind = 'fell' | 'bounds' | 'buried' | 'wedged' | 'nan';
+export type RescueKind = 'fell' | 'bounds' | 'buried' | 'wedged' | 'trapped' | 'nan';
+
+/** The knee and chest balls of the buried test (both in a solid = buried; balls see the heightfield). */
+const BODY_R = CAP_R - 0.1;
+const KNEE_UP = CAP_R + 0.08;
+const CHEST_UP = 1.4;
+/** A spot becomes the last safe spot once the hero has walked this far off it (a trap is never left). */
+const SAFE_LEAVE = 0.5;
 
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const turnToward = (a: number, b: number, maxStep: number) => {
@@ -73,9 +84,12 @@ export class PlayerMotor implements PlayerMotorApi {
   /** 0..1 tuck / brake amounts while sliding. */
   tuck = 0;
   brake = 0;
-  /** Last grounded, standable, dry position that was open ground (core/openGround.ts): where we
-   *  go back to if we fall out of the world. Never recorded while buried, wedged or in water. */
+  /** Last grounded, standable, dry position that was open ground (core/openGround.ts) and that the
+   *  hero walked off (or was put on by a teleport): where we go back to if we fall out of the world.
+   *  Never recorded while buried, wedged, going nowhere or in water. Valid only while `safeOk`. */
   readonly lastSafe = new THREE.Vector3();
+  /** lastSafe holds a spot since the last teleport (else there is none). */
+  safeOk = false;
   /** The safety net's rescues so far, and the last one's reason (tests, telemetry). */
   rescues = 0;
   lastRescue: RescueKind | null = null;
@@ -125,6 +139,14 @@ export class PlayerMotor implements PlayerMotorApi {
   private safeT = 0;
   private buriedT = 0;
   private wedgedT = 0;
+  /** Seconds with the feet ball in a solid prop. */
+  private sunkT = 0;
+  /** Going nowhere while pushed (core/unstuck.ts): frees a trap no geometric test sees. */
+  private readonly watch = new NoProgressWatch();
+  private jumpNow = false;
+  /** Open ground stood on: becomes lastSafe once the hero walks SAFE_LEAVE m off it. */
+  private readonly pending = new THREE.Vector3();
+  private pendingOk = false;
   private readonly prevCenter = new THREE.Vector3();
   private stepDist = 0;
   private foot: 0 | 1 = 0;
@@ -180,7 +202,7 @@ export class PlayerMotor implements PlayerMotorApi {
   private exX = 0;
   private exZ = 0;
 
-  private readonly capsuleShape: RAPIER.Capsule;
+  private readonly ball: RAPIER.Ball;
   private readonly identityRot = { x: 0, y: 0, z: 0, w: 1 };
 
   constructor() {
@@ -200,7 +222,7 @@ export class PlayerMotor implements PlayerMotorApi {
     cc.disableSnapToGround(); // we snap ourselves so slides can launch off crests
     cc.setApplyImpulsesToDynamicBodies(false);
     this.cc = cc;
-    this.capsuleShape = new R.Capsule(CAP_HH * 0.8, CAP_R * 0.6);
+    this.ball = new R.Ball(BODY_R);
     this.center.set(0, FEET, 0);
     this.writeOut();
   }
@@ -286,7 +308,7 @@ export class PlayerMotor implements PlayerMotorApi {
       this.dashHoldTime = 0;
       return;
     }
-    if (inp.pressed('jump')) this.jumpBuf = T.jumpBuffer;
+    if (inp.pressed('jump')) { this.jumpBuf = T.jumpBuffer; this.jumpNow = true; }
     if (inp.pressed('dash')) this.dashBuf = T.dashBuffer;
     this.jumpHeld = inp.held('jump');
     this.slideHeld = inp.held('slide');
@@ -521,10 +543,9 @@ export class PlayerMotor implements PlayerMotorApi {
 
     if (this._grounded && this.gStandable && this._surface !== 'water') {
       this.safeT -= h;
-      if (this.safeT <= 0) {
+      if (this.safeT <= 0 && !this.suspect) {
         this.safeT = 0.3;
-        const fx = this.center.x, fy = this.center.y - FEET, fz = this.center.z;
-        if (isOpenGround(fx, fy, fz)) this.lastSafe.set(fx, fy, fz);
+        this.markSafe();
       }
     }
   }
@@ -1152,48 +1173,85 @@ export class PlayerMotor implements PlayerMotorApi {
 
   /**
    * The safety net, every frame (docs/SAVES.md). Each stuck state ends in rescue():
-   *   fell     below the kill floor, or under the terrain outside the Undercroft
+   *   fell     below the kill floor, or more than buriedDepth under the terrain
    *   bounds   outside the play area (a teleport, a shove past the storm wall)
-   *   buried   the body overlaps a solid for buriedTime
+   *   buried   for buriedTime: under the terrain by UNDER_LAND (the collider's own height), or the
+   *            knee and chest balls both in a solid (balls see the heightfield, a capsule never does),
+   *            or inside a closed mesh (its winding and ray parity: Rapier sees only a trimesh's
+   *            skin), or, going nowhere, a prop 6 cm into the body or the feet ball
    *   wedged   not grounded, in the air or a slide, and not moving for wedgedTime (a crease, a
-   *            V-notch between rocks, pushing into a wall the stick cannot get out of)
+   *            V-notch between rocks)
+   *   trapped  the no-progress watch: pushed NO_PROGRESS.hold s going nowhere, and pushed two ways
+   *            far apart (or a dead jump), or in a prop. A push into a wall never is.
    */
   private safetyNet(dt: number) {
     const T = this.tuning;
     const c = this.center;
-    const feetY = c.y - FEET;
+    const fx = c.x, fy = c.y - FEET, fz = c.z;
     const moved = c.distanceTo(this.prevCenter);
     this.prevCenter.copy(c);
-    if (feetY < T.killY) { this.rescue('fell'); return; }
-    if (!inUndercroft(c.x, feetY, c.z) && feetY < G.terrain.heightAt(c.x, c.z) - T.buriedDepth) {
-      this.buriedT += dt;
-      if (this.buriedT > T.buriedTime) this.rescue('fell');
-      return;
-    }
-    // Deep overlap with solid statics (heightfields/trimeshes are hollow, boxes are solid).
-    let buried = false;
-    G.physics.intersectionsWithShape(c, this.identityRot, this.capsuleShape, () => {
-      buried = true;
-      return false;
-    }, undefined, QUERY_WORLD);
+    if (fy < T.killY) { this.rescue('fell'); return; }
+    const st = this._state;
+    const free = st === 'ground' || st === 'air' || st === 'slide' || st === 'stagger' || st === 'dodge';
+    const feet = { x: fx, y: fy, z: fz };
+    this.watch.step(dt, feet, free, this.intent.x, this.intent.z, this.jumpNow, st === 'air' && this.vel.y <= 0);
+    this.jumpNow = false;
+    const depth = inUndercroft(fx, fy, fz) ? 0 : landAt(fx, fz) - fy;
+    const buried = depth > UNDER_LAND || this.bodyIn(fx, fy, fz) || meshAround(fx, fy + 0.9, fz) !== null;
     this.buriedT = buried ? this.buriedT + dt : 0;
-    if (this.buriedT > T.buriedTime) { this.rescue('buried'); return; }
-    const loose = (this._state === 'air' || this._state === 'slide') && !this._grounded;
+    if (this.buriedT > T.buriedTime) { this.rescue(depth > T.buriedDepth ? 'fell' : 'buried'); return; }
+    // In a prop, the chest maybe clear (the feet in a step, a slab grown round the body), going nowhere.
+    this.sunkT = bodyPenetrated(fx, c.y, fz) ? this.sunkT + dt : 0;
+    if (this.sunkT > T.buriedTime && this.watch.still >= T.buriedTime) { this.rescue('buried'); return; }
+    const loose = (st === 'air' || st === 'slide') && !this._grounded;
     if (loose && moved < T.wedgedSpeed * dt) this.wedgedT += dt;
     else this.wedgedT = 0;
-    if (this.wedgedT > T.wedgedTime) this.rescue('wedged');
+    if (this.wedgedT > T.wedgedTime) { this.rescue('wedged'); return; }
+    if (this.watch.held >= NO_PROGRESS.hold && this.watch.trapped(this.sunkT > 0)) this.rescue('trapped');
   }
 
-  /** Put the hero on open ground: the nearest (buried / wedged), else the last safe spot, else the
-   *  designed respawn (always for a NaN). */
+  /** The knee and chest balls both overlap the world (terrain included): no room in the body. */
+  private bodyIn(x: number, y: number, z: number): boolean {
+    const W = G.physics, R = this.identityRot;
+    return W.intersectionWithShape({ x, y: y + KNEE_UP, z }, R, this.ball, undefined, QUERY_WORLD) !== null &&
+      W.intersectionWithShape({ x, y: y + CHEST_UP, z }, R, this.ball, undefined, QUERY_WORLD) !== null;
+  }
+
+  /** Going nowhere, buried or the feet in a solid: this spot is not kept as safe. */
+  get suspect(): boolean { return this.watch.suspect || this.buriedT > 0 || this.sunkT > 0; }
+
+  /** The last safe spot, or null (none since the last teleport). */
+  get safeSpot(): Spot | null { return this.safeOk ? { x: this.lastSafe.x, y: this.lastSafe.y, z: this.lastSafe.z } : null; }
+
+  /** On open ground: the spot stood on last time becomes the safe spot once the hero walks off it. */
+  private markSafe() {
+    const fx = this.center.x, fy = this.center.y - FEET, fz = this.center.z;
+    const q = this.pending;
+    if (this.pendingOk && Math.hypot(fx - q.x, fz - q.z) > SAFE_LEAVE) {
+      this.lastSafe.copy(q);
+      this.safeOk = true;
+      this.pendingOk = false;
+    }
+    if (isOpenGround(fx, fy, fz)) { q.set(fx, fy, fz); this.pendingOk = true; }
+  }
+
+  /** Put the hero on open ground it can reach: the nearest (buried / wedged / trapped), else the last
+   *  safe spot, else the designed respawn (always for a NaN). */
   private rescue(kind: RescueKind) {
     const c = this.center;
-    const feetY = c.y - FEET;
+    const from = { x: c.x, y: c.y - FEET, z: c.z };
     let s: Spot | null = null;
     let yaw: number | undefined;
-    if (kind === 'buried' || kind === 'wedged') s = findOpenGround(c.x, feetY, c.z, 10);
+    if (kind === 'buried' || kind === 'wedged' || kind === 'trapped') {
+      // A trap the open-ground check cannot see reads as open: step at least a body-width away.
+      s = findOpenGround(from.x, from.y, from.z, 10, kind === 'trapped' ? 1.5 : 0, reachFrom(from));
+      // Wedged in the air off steep faces: the open ground stood on last, even if not walked off yet.
+      const q = this.pending;
+      if (!s && kind === 'wedged' && this.pendingOk && isOpenGround(q.x, q.y, q.z)) s = { x: q.x, y: q.y, z: q.z };
+    }
     const ls = this.lastSafe;
-    if (!s && kind !== 'nan' && isOpenGround(ls.x, ls.y, ls.z)) s = { x: ls.x, y: ls.y, z: ls.z };
+    if (!s && kind !== 'nan' && this.safeOk && Math.hypot(ls.x - from.x, ls.y - from.y, ls.z - from.z) > 0.5 &&
+      isOpenGround(ls.x, ls.y, ls.z)) s = { x: ls.x, y: ls.y, z: ls.z };
     if (!s) {
       const r = respawnSpot();
       s = r;
@@ -1206,7 +1264,32 @@ export class PlayerMotor implements PlayerMotorApi {
 
   // --- public commands ---------------------------------------------------------------------------
 
+  /**
+   * Put the hero here. Every teleport goes through open ground (docs/SAVES.md): a spot in a solid or
+   * under the land moves to the nearest open ground reachable from it. The last safe spot becomes
+   * this spot if it is open ground, else there is none.
+   */
   teleport(x: number, y: number, z: number, yaw?: number): void {
+    const s = this.settled(x, y, z);
+    this.place(s.x, s.y, s.z, yaw);
+    this.safeOk = isOpenGround(s.x, s.y, s.z);
+    if (this.safeOk) this.lastSafe.set(s.x, s.y, s.z);
+  }
+
+  /** Put the body here as it is, with no open-ground check: what a solid growing round the hero or a
+   *  shove does (the last safe spot stays). Tests and tools; the game teleports. */
+  placeUnchecked(x: number, y: number, z: number): void {
+    this.place(x, y, z);
+  }
+
+  /** (x, y, z) if a body there is not held in a solid, else the nearest open ground it can reach. */
+  private settled(x: number, y: number, z: number): Spot {
+    if (!Number.isFinite(x + y + z) || !embeddedAt(x, y, z)) return { x, y, z };
+    const from = { x, y, z };
+    return findOpenGround(x, y, z, 10, 0, reachFrom(from)) ?? findOpenGround(x, y, z, 20) ?? from;
+  }
+
+  private place(x: number, y: number, z: number, yaw?: number): void {
     this.center.set(x, y + FEET, z);
     this.vel.set(0, 0, 0);
     if (yaw !== undefined) this.yaw = yaw;
@@ -1214,8 +1297,9 @@ export class PlayerMotor implements PlayerMotorApi {
     this.ccGrounded = false;
     this.collCount = 0;
     this.collBestNy = -1;
-    // A deliberate teleport is a fine fallback spot, if it is open ground.
-    if (Number.isFinite(x + y + z) && isOpenGround(x, y, z)) this.lastSafe.set(x, y, z);
+    this.pendingOk = false;
+    this.watch.reset({ x, y, z });
+    this.sunkT = 0;
     this.jumpBuf = this.dashBuf = 0;
     this.lungeDur = this.lungeT = 0;
     this.launched = this.microPending = false;
@@ -1279,8 +1363,18 @@ export class PlayerMotor implements PlayerMotorApi {
       this._grounded = false;
       this.writeOut();
     } else if (this._state === 'external') {
-      this.center.set(this.pos.x, this.pos.y + FEET, this.pos.z);
+      // Off a mount or out of a scripted move: through open ground, like a teleport.
+      const s = this.settled(this.pos.x, this.pos.y, this.pos.z);
+      if (s.x !== this.pos.x || s.y !== this.pos.y || s.z !== this.pos.z) this.vel.set(0, 0, 0);
+      this.pos.set(s.x, s.y, s.z);
+      this.center.set(s.x, s.y + FEET, s.z);
       this.syncBody();
+      this.safeOk = isOpenGround(s.x, s.y, s.z);
+      if (this.safeOk) this.lastSafe.set(s.x, s.y, s.z);
+      this.pendingOk = false;
+      this.watch.reset(s);
+      this.buriedT = this.sunkT = this.wedgedT = 0;
+      this.prevCenter.copy(this.center);
       this.ccGrounded = false;
       this.collCount = 0;
       this.collBestNy = -1;

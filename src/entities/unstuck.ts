@@ -8,7 +8,7 @@
 // press within a few seconds (or nothing open nearby) goes to the respawn point.
 
 import { G } from '../core/g';
-import { findOpenGround, isOpenGround, type Spot } from '../core/openGround';
+import { findOpenGround, isOpenGround, reachFrom, type Spot } from '../core/openGround';
 import { PLAYER_START } from '../world/zone';
 
 export type Placed = Spot & { yaw: number };
@@ -60,7 +60,8 @@ export function unstuck(now: number = G.time?.real ?? 0): UnstuckResult {
     const p = m.pos;
     // Standing on open ground and still pressing it: step at least a body-width away.
     const open = isOpenGround(p.x, p.y, p.z);
-    const s = findOpenGround(p.x, p.y, p.z, 10, open ? 1.5 : 0);
+    // Only ground the hero can get to from here: never through a wall, a gate or a shell.
+    const s = findOpenGround(p.x, p.y, p.z, 10, open ? 1.5 : 0, reachFrom(p));
     if (s) {
       m.teleport(s.x, s.y, s.z);
       return 'moved';
