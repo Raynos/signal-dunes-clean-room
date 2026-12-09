@@ -1,50 +1,56 @@
 # Round 1: Signal Dunes
 
-Scored 5.9/10 as an MMO zone (evidence in `docs/REVIEW-R1.md`). Aim for
-7 in every category; animation, UI and polish (5.5 each) are weakest.
-Keep the main quest, the whip, camel and Singer, and Lastwater.
+Signal Dunes scores 5.9 of 10 as an MMO zone (evidence in
+`docs/REVIEW-R1.md`). The aim: 7 in every category. Weakest: animation
+5.5 and HUD 5.5. Keep the waking mountain, the whip, camel and Singer
+rides, and biomes that read at a glance.
 
 ## Fix first (confirm each is still broken)
 
-1. The wreck: foes wait until the hero steps out.
-2. Salt Road: level 1-2 foes, packs of two.
-3. No attacks in the Singer ride; Old Clatter resets; Rusk stays put.
-4. Patience: no stalls or throws, trot 8 m/s, gallop 12 m/s.
-5. The Dry Run: offered after the first ride; retries start mounted.
-6. Waypoints route round walls; talk beats shop at Old Nettle's.
-7. Desktop aim toggles; Stop tracking works; banners clear the
-   crosshair.
-8. Boss roar plays; rear cores and whip holds read from the ground.
-9. No scripted shot inside geometry; speakers face the hero.
-10. Whip climb: feet land; the high edge warns.
-11. A loading screen: art, tips, four named stages.
+1. Loading screen: still, lore, tip, toy, named steps.
+2. Idle level-1 hero survives 120 s; no level-3 pack on the first road.
+3. Nothing attacks the Singer rider.
+4. Rusk stays bounded; Old Clatter winds up, returns after a kill.
+5. Uzur-Tor punishes a standing archer; its roar plays.
+6. Finale and saddle shots stay outside meshes.
+7. Pins route round walls; Talk beats Shop; whole board front works.
+8. Patience trots 7.5 m/s, never stalls or throws.
+9. Dry Run opens after a ride; retries start mounted.
+10. Desktop right-click aim toggles.
+11. Stop tracking works; one distance label; Chart unclipped.
+12. Speakers face the hero.
+13. Feet plant, cape clears the body, 25 m drops hurt.
 
-## Five borrows, in order
+## 1. Fair fights, taught once
 
-1. **Never more than two at once.** Two attackers at most, one until
-   level 4; the rest circle at 6-10 m. Teach the controls at the first
-   Skitterer. Off-screen wind-ups warn 0.6 s ahead.
-2. **A camera that never hides the hero.** It pulls in before walls and
-   bodies, eases out over 0.3 s; thin things fade. 360° orbits at eight
-   spots: no frame inside a mesh.
-3. **Travellers and a word with them.** Six to eight named, levelled
-   travellers. Chat is a badge: a line per 45-90 s about real
-   happenings, six quick replies, no repeat within 15 minutes.
-4. **Lastwater keeps its hours.** Each named NPC works a loop and walks
-   a 40 s errand every 2-4 minutes; 8-12 townsfolk with jobs; a gesture
-   per talk line.
-5. **A HUD that comes and goes.** At rest: minimap, one quest line,
-   waypoint, controls. At most seven 44 pt buttons in fixed seats, no
-   padlocks, one notice at a time.
+At most two attackers outside bosses, one at the wreck; the rest circle
+at 6 to 8 m. Attacks tell 0.6 s, elites 1 s. Five one-line
+tips once each: move, attack, dodge, drink, lock on.
+Check: a level-1 bot reaching Lastwater never meets three attackers.
 
-## Not this round
+## 2. A camera that never hides the hero
 
-A zone-complete card, a day-night clock, new Glass Flats art.
+Fade anything between camera and hero in 0.15 s; pull the arm in
+smoothly, never entering rock. Keep hero and target in the middle
+70 % of the frame.
+Check: orbits at Nettle's awning and the wreck cart never clip.
 
-## Done means
+## 3. A HUD that rests
 
-Each item checked in a real browser, phone portrait and desktop, from a
-fresh save, with a shot in `docs/media/`; then a fresh run to the ending
-card (or the last main-quest step if there is no ending card). Write
-`docs/ROUND-1.md`: each item done, partial or skipped, with its commit
-and shot.
+At rest: menu, compass, one next-step line, thumbs. Health
+only in fights; seven fight buttons at most; one 2.5 s toast; banners
+at the top edge.
+Check: a still at rest shows four things.
+
+## 4. Desert-folk and zone chat
+
+Eight to ten named wanderers travel, fight and drink at the Well-Pool.
+A badged chat speaks every 45 to 90 s about real events; six quick
+replies get named answers.
+Check: in 15 minutes, meet three wanderers and four real-event lines.
+
+## 5. Lastwater at work
+
+Fenn pours, Hask brushes camels, Nettle plaits lash; four to six porters
+loop and queue. Speakers turn within 0.5 s and react at hand-ins.
+Check: four people move 5 m in 60 s.
