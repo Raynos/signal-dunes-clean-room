@@ -31,7 +31,7 @@ const X = 20, Z = 196;
 let y0 = 0;
 let motor: PlayerMotor;
 const stick = { x: 0, y: 0 };
-let jumpNow = false;
+let jumpNow = false, dashNow = false;
 const extra: any[] = [];
 
 /** Run the motor for `s` seconds at 60 fps (motor, then a world step, as game.ts does). */
@@ -40,7 +40,7 @@ function run(s: number, each?: (i: number) => void) {
     each?.(i);
     motor.update(1 / 60, 0);
     G.physics.step();
-    jumpNow = false;
+    jumpNow = dashNow = false;
   }
 }
 function addBox(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, rotY = 0) {
@@ -80,7 +80,7 @@ const atOpen = () => isOpenGround(motor.pos.x, motor.pos.y, motor.pos.z);
 
 beforeAll(async () => {
   await buildWorld();
-  G.input = { move: stick, pressed: (k: string) => k === 'jump' && jumpNow, held: () => false, holdTime: () => 0 } as any;
+  G.input = { move: stick, pressed: (k: string) => (k === 'jump' && jumpNow) || (k === 'dash' && dashNow), held: () => false, holdTime: () => 0 } as any;
   motor = new PlayerMotor();
   G.motor = motor;
   y0 = ground(X, Z);
@@ -88,7 +88,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   stick.x = stick.y = 0;
-  jumpNow = false;
+  jumpNow = dashNow = false;
   resetUnstuck();
   motor.teleport(X, y0 + 0.02, Z, 0);
   run(0.3);
@@ -200,7 +200,7 @@ describe('the no-progress watch', () => {
     if (motor.safeOk) expect(Math.hypot(motor.lastSafe.x - sx, motor.lastSafe.z - Z)).toBeGreaterThan(0.8);
   });
 
-  test('a dead jump under a lid, in the same cage, also frees it', () => {
+  test('a lid over the same cage, jumped at: freed by the opposite dead pushes, not by the dead jump', () => {
     const sx = X + 15, gy = ground(sx, Z);
     cage(sx, Z, gy);
     addBox(sx, gy + 1.9, Z, 1, 0.05, 1); // a lid just over the head: a jump rises 2 cm
@@ -208,8 +208,42 @@ describe('the no-progress watch', () => {
     run(0.3);
     stick.x = 1;
     run(2.5, (i) => { if (i % 30 === 0) jumpNow = true; });
+    expect(motor.rescues).toBe(0); // dead jumps one way: a wall, not a trap
+    stick.x = -1;
+    run(1.5, (i) => { if (i % 30 === 0) jumpNow = true; });
     expect(motor.rescues).toBeGreaterThanOrEqual(1);
     expect(Math.hypot(motor.pos.x - sx, motor.pos.z - Z)).toBeGreaterThan(0.8);
+  });
+
+  // Break-it round three (lane C): a hero who is not stuck was teleported. The stick is in world
+  // space here (stick.y is -z at camera yaw 0). Each pushes 6 s into real rock: no rescue, and he
+  // still walks away.
+  const S = Math.SQRT1_2;
+  const lean = (d: number, x: number, z: number) => {
+    const a = (d * Math.PI) / 180;
+    return [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)] as const;
+  };
+  test.each([
+    ['dodge, then jump in the dodge (refused)', -104.97, 10.74, -214.52, -S, -S, true],
+    ['dodge, then jump in the dodge (refused)', -98.18, -5.77, -182.28, 0, -1, true],
+    ['dodge, then jump in the dodge (refused)', -22.15, -12.96, 1.54, 0.9239, -0.3827, true],
+    ['one jump at a leaning rock, 20 degrees off', 45.06, -11.8, -74.05, ...lean(20, -S, -S), false],
+  ] as const)('%s at (%s, %s, %s): never moved, and he walks away', (_n, x, y, z, dx, dz, dodge) => {
+    motor.teleport(x, y, z, 0);
+    run(0.5);
+    motor.rescues = 0;
+    const at = motor.pos.clone();
+    stick.x = dx; stick.y = -dz;
+    run(6, (i) => {
+      if (dodge && i === 18) dashNow = true;
+      if (i === (dodge ? 22 : 18)) jumpNow = true;
+    });
+    expect(motor.rescues).toBe(0);
+    expect(Math.hypot(motor.pos.x - at.x, motor.pos.z - at.z)).toBeLessThan(0.5);
+    stick.x = -dx; stick.y = dz;
+    run(1);
+    expect(motor.rescues).toBe(0);
+    expect(Math.hypot(motor.pos.x - at.x, motor.pos.z - at.z)).toBeGreaterThan(3);
   });
 
   test('10 s pushing into a wall never moves the hero', () => {

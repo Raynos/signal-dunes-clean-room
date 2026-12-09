@@ -83,16 +83,17 @@ export function lineClear(R: Rapier, world: World, a: P3, b: P3, groups: number 
  *
  * A wall stops a body too, so going nowhere is not enough. What tells a trap from a wall: a wall lets the
  * body go some other way. A push is dead when the stick held one way for NO_PROGRESS.dead s moves the body
- * less than NO_PROGRESS.move m; a jump is dead when the body rises less than that. The watch judges while
- * the body stays within NO_PROGRESS.region m of where it began (leaving that is progress: it starts over).
- * Dead pushes at least NO_PROGRESS.spread apart (one way, then back), or a dead jump, with the stick held
- * NO_PROGRESS.hold s in all: a trap. A player walking into a wall, a fence or a corner has dead pushes
- * within 90 degrees at most and is never moved; the way back or along is open and walks out of the region.
+ * less than NO_PROGRESS.move m. The watch judges while the body stays within NO_PROGRESS.region m of where
+ * it began (leaving that is progress: it starts over). Dead pushes at least NO_PROGRESS.spread apart (one
+ * way, then back), with the stick held NO_PROGRESS.hold s in all: a trap. A player walking into a wall, a
+ * fence or a corner has dead pushes within 90 degrees at most and is never moved; the way back or along is
+ * open and walks out of the region. A jump that goes nowhere is never a trap by itself: jumping into a
+ * wall, or under a leaning rock, rises nothing and the way back is open (break-it round three).
  */
 export const NO_PROGRESS = {
   /** seconds pushed in the region before the watch judges */
   hold: 1.5,
-  /** a push or a jump that moves the body less than this (m) is dead */
+  /** a push that moves the body less than this (m) is dead */
   move: 0.05,
   /** seconds one push must last to be judged */
   dead: 0.25,
@@ -118,13 +119,12 @@ export class NoProgressWatch {
   private readonly at = { x: NaN, y: NaN, z: NaN };
   /** the push being judged: its sector, where it began, how long it has lasted */
   private readonly push = { k: -1, x: 0, y: 0, z: 0, t: 0 };
-  private readonly jump = { wait: 0, y: 0, top: 0 };
   private deadWays = 0;
-  private deadJump = false;
 
   /**
    * One tick. `free`: the body moves by itself now (on foot, in the air or swimming; not scripted, mounted,
-   * rooted, rolling or carried). (pushX, pushZ): the stick in world space. `jump`: a jump pressed this tick.
+   * rooted, rolling or carried). (pushX, pushZ): the stick in world space. `jump`: a jump that really started
+   * this tick (the controller gave it jump speed; never a press it refused).
    * `falling`: off the ground and wanting down.
    */
   step(dt: number, p: P3, free: boolean, pushX: number, pushZ: number, jump: boolean, falling: boolean): void {
@@ -138,10 +138,6 @@ export class NoProgressWatch {
       if (k !== P.k || Math.hypot(p.x - P.x, p.y - P.y, p.z - P.z) > N.move) { P.k = k; P.x = p.x; P.y = p.y; P.z = p.z; P.t = 0; }
       if ((P.t += dt) >= N.dead) this.deadWays |= 1 << k;
     } else P.k = -1;
-    // a jump: dead when the body rises less than NO_PROGRESS.move in the next NO_PROGRESS.dead s
-    const J = this.jump;
-    if (jump && J.wait <= 0) { J.wait = N.dead; J.y = J.top = p.y; }
-    if (J.wait > 0) { J.top = Math.max(J.top, p.y); if ((J.wait -= dt) <= 0 && J.top - J.y < N.move) this.deadJump = true; }
     if (pushing || jump || falling) this.held += dt;
   }
 
@@ -149,13 +145,12 @@ export class NoProgressWatch {
   reset(p: P3): void {
     const R = this.region, A = this.at;
     R.x = A.x = p.x; R.y = A.y = p.y; R.z = A.z = p.z;
-    this.held = 0; this.still = 0; this.deadWays = 0; this.deadJump = false;
-    this.push.k = -1; this.jump.wait = 0;
+    this.held = 0; this.still = 0; this.deadWays = 0;
+    this.push.k = -1;
   }
 
-  /** dead pushes at least NO_PROGRESS.spread apart, or a dead jump: a trap, not a wall */
+  /** dead pushes at least NO_PROGRESS.spread apart: a trap, not a wall (a dead jump alone never is) */
   get tried(): boolean {
-    if (this.deadJump) return true;
     const w = this.deadWays, need = Math.ceil((NO_PROGRESS.spread / (2 * Math.PI)) * SECTORS);
     for (let i = 0; i < SECTORS; i++) {
       if (!(w & (1 << i))) continue;

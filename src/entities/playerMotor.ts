@@ -308,7 +308,7 @@ export class PlayerMotor implements PlayerMotorApi {
       this.dashHoldTime = 0;
       return;
     }
-    if (inp.pressed('jump')) { this.jumpBuf = T.jumpBuffer; this.jumpNow = true; }
+    if (inp.pressed('jump')) this.jumpBuf = T.jumpBuffer;
     if (inp.pressed('dash')) this.dashBuf = T.dashBuffer;
     this.jumpHeld = inp.held('jump');
     this.slideHeld = inp.held('slide');
@@ -395,6 +395,7 @@ export class PlayerMotor implements PlayerMotorApi {
     const T = this.tuning;
     this.jumpBuf = 0;
     this.vel.y = Math.sqrt(2 * T.gravityUp * T.jumpHeight);
+    this.jumpNow = true; // the watch sees only jumps that really started, never a refused press
     this.airCap = this.speed;
     this.jumped = true;
     this.jumpCutDone = false;
@@ -412,6 +413,7 @@ export class PlayerMotor implements PlayerMotorApi {
     this.jumpBuf = 0;
     if (this.microPending) this.announceLaunch();
     this.vel.y = Math.max(this.vel.y, -2) + T.slideHopUp;
+    this.jumpNow = true;
     this.airCap = this.speed;
     this.jumped = true;
     this.jumpCutDone = true; // no variable height on a hop
@@ -1182,7 +1184,7 @@ export class PlayerMotor implements PlayerMotorApi {
    *   wedged   not grounded, in the air or a slide, and not moving for wedgedTime (a crease, a
    *            V-notch between rocks)
    *   trapped  the no-progress watch: pushed NO_PROGRESS.hold s going nowhere, and pushed two ways
-   *            far apart (or a dead jump), or in a prop. A push into a wall never is.
+   *            far apart, or in a prop. A push into a wall, or a jump at one, never is.
    */
   private safetyNet(dt: number) {
     const T = this.tuning;

@@ -115,9 +115,12 @@ The motor's safety net (`src/entities/playerMotor.ts`, every frame):
 The no-progress watch (`src/core/unstuck.ts`, the same file in every
 room) looks at no geometry: pushed 1.5 s within 0.2 m, moving under 5 cm,
 and either two dead pushes 135 degrees or more apart (one way, then back),
-a dead jump, or a prop in the body. A wall, a fence or a corner lets the
-hero go back or along it, so pushing into one never fires (tested: 10 s
-into a wall, a corner both ways, jumping at it).
+or a prop in the body. A wall, a fence or a corner lets the hero go back
+or along it, so pushing into one never fires (tested: 10 s into a wall, a
+corner both ways, jumping at it). A jump that goes nowhere is never a trap
+by itself (a dodge plus jump into a rock, a jump at a leaning rock), and
+the watch is fed only jumps the motor really started, never a refused
+press.
 
 The last safe spot is open ground the hero stood on and then walked 0.5 m
 off (a trap no test sees is never left, so never kept), never taken while
