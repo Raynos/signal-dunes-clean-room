@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { G, type Quality } from '../core/g';
 import { snapLight } from './sunDepth';
+import { crowdDetail } from './crowd';
 import { U, patchShaderChunks, mood } from './atmosphere';
 import { Post } from './post';
 import { Sky } from './sky';
@@ -145,6 +146,7 @@ export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
       sun.target.position.copy(_v);
       sun.position.copy(_v).addScaledVector(sd, 130);
       sun.target.updateMatrixWorld();
+      crowdDetail(scene,camera,post.sceneTarget.height);
       post.render(scene, camera, dt, G.time.now);
     },
   };
