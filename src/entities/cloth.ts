@@ -86,6 +86,12 @@ export class ClothSheet {
   private back = new THREE.Vector3();
   private wind = new THREE.Vector3();
   private inverse = new THREE.Matrix4();
+  private previousSurface=new THREE.Matrix4();
+  private transfer=new THREE.Matrix4();
+  private onSurface=false;
+  private up=new THREE.Vector3(0,1,0);
+  private flank=new THREE.Vector3();
+  private plane=0;
   /** Extra outward push from the wearer's speed etc. */
   /** Air drag, 1/s: how hard the cloth is held back by the air it moves through. */
   drag = 1.0;
@@ -178,6 +184,8 @@ export class ClothSheet {
     this.wind.set(w.x,0,w.z).transformDirection(this.inverse);
     this.back.set(0,0,1).transformDirection(frame);
     const gust=Math.sin(time*2.36)+.55*Math.sin(time*4.6);
+    const bow=Math.max(0,Math.min(1,(this.back.dot(this.up)-.47)*2.25));
+    this.flank.set(1,0,0).transformDirection(frame);
     const run = Math.min(1,speed/7);
     for(let j=0;j<rows;j++) {
       const v=j/(rows-1), t=j*this.restV;
@@ -205,7 +213,16 @@ export class ClothSheet {
             (left?.139:.147) + .048*Math.sin(Math.PI*v) + lift*fly +
               .023*Math.sin(v*7.1-time*4)*v + chord*Math.sin(roll)*.49 + .006*(1-u*u));
         }
-        _a.applyMatrix4(frame).toArray(guide,k);
+        _a.applyMatrix4(frame);
+        if(bow>0&&cut!=='skirt'&&j>0) {
+          // At a deep bow the collar points up. Let the tail slide off
+          // the shoulder and hang behind the flank under gravity.
+          const d=_b.subVectors(_a,this.pins[i]).dot(this.up);
+          const fall=Math.max(0,d-.046+.36*v*v);
+          _a.addScaledVector(this.up,-bow*fall);
+          _a.addScaledVector(this.flank,(cut==='left'?-1:1)*bow*.19*v);
+        }
+        _a.toArray(guide,k);
         if(!j) this.pins[i].copy(_a);
       }
     }
@@ -218,7 +235,21 @@ export class ClothSheet {
     this.started = true;
   }
 
-  update(dt: number, spheres: ClothSphere[], time: number, frame: THREE.Matrix4, speed: number) {
+  update(dt: number, spheres: ClothSphere[], time: number, frame: THREE.Matrix4, speed: number, surface?:THREE.Matrix4) {
+    if(surface) {
+      // Integrate relative to the heaving deck. Transport both Verlet
+      // samples, including the old seam, without adding spurious velocity.
+      if(this.onSurface){
+        this.transfer.multiplyMatrices(surface,this.previousSurface);
+        for(const set of [this.p,this.prev,this.oldGuide]){
+          for(let k=0;k<set.length;k+=3)_a.fromArray(set,k).applyMatrix4(this.transfer).toArray(set,k);
+        }
+      }
+      this.up.set(0,1,0).transformDirection(surface);
+      this.plane=_a.setFromMatrixPosition(surface).dot(this.up);
+      this.previousSurface.copy(surface).invert();
+    } else this.up.set(0,1,0);
+    this.onSurface=!!surface;
     this.fit(frame,time,speed);
     _a.fromArray(this.oldGuide);
     if (!this.started || _a.distanceToSquared(this.pins[0])>.95) this.reset();
@@ -351,7 +382,12 @@ export class ClothSheet {
       }
     }
     // ground
-    if (terrain) {
+    if (this.onSurface) {
+      for(let k=cols*3;k<p.length;k+=3) {
+        const height=_a.fromArray(p,k).dot(this.up)-this.plane;
+        if(height<.017)_a.addScaledVector(this.up,.017-height).toArray(p,k);
+      }
+    } else if (terrain) {
       for (let k = (rows - 3) * cols * 3; k < p.length; k += 3) {
         const gy = terrain.heightAt(p[k], p[k + 2]) + 0.03;
         if (p[k + 1] < gy && p[k + 1] > gy - 3) { // far below the sand means we are in the Undercroft

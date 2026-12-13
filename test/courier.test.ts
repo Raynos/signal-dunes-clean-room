@@ -93,3 +93,82 @@ describe('the face and clothing share the moving body', () => {
     } finally { U.uWind.value.copy(wind); }
   });
 });
+
+describe('the fifth note',()=>{
+  test('grasp closes all three articulations independently and the support hand releases',()=>{
+    const h=buildHumanoid(OUTFITS.wanderer,{hero:true}), b=h.bones;
+    const a=new HumanoidAnimator(h),d=makeDrive();
+    for(const [equipment,L,R] of [['maul',1,1],['bow',1,0],['scimitar',0,1],[null,0,0]] as const) {
+      d.weapon=equipment;
+      for(let i=0;i<45;i++)a.update(1/60,d);
+      for (const [k,m,end,s,t] of [[b.knuckleL,b.middleL,b.tipL,1,L],[b.knuckleR,b.middleR,b.tipR,-1,R]] as const) {
+        const motion=s*(k.rotation.z+m.rotation.z+end.rotation.z);
+        if(t)expect(motion).toBeGreaterThan(2.9);
+        else expect(motion).toBeLessThan(.74);
+      }
+    }
+    h.dispose();
+  });
+
+  test.each([30,60,120])('moving crown carries sole, knee, Heart and hand at %i Hz',hz=>{
+    G.scene=new Scene();G.events=new Events();
+    const rig=new PlayerRig(), body=rig.body, b=body.bones;
+    const v=new Vector3(), ground=new Vector3(), up=new Vector3(), socket=new Vector3();
+    const actor=G.motor={pos:ground,vel:new Vector3(),yaw:0,speed:0,state:'ground',stateTime:0,grounded:true,groundNormal:up,carve:0} as any;
+    const u=G.uzur={state:'heart',stateT:0,ritual:{feet:ground,palm:socket,yaw:0},onBoard:true,supportNormal:up};
+    const inv=new Matrix4(), basis=new Matrix4(), spin=new Matrix4();
+    const a=body.mesh.geometry.attributes;
+    const soles:number[][]=[[],[]];
+    for(let i=0;i<a.position.count;i++){
+      if(a.position.getY(i)>.11)continue;
+      if(a.skinIndex.getX(i)===B.footL)soles[0].push(i);
+      if(a.skinIndex.getX(i)===B.footR)soles[1].push(i);
+    }
+    let drift=0, knee=0, finite=true, high=-1, hem=2, maxBoot=[0,0], minBoot=[1,1];
+    for(let frame=0;frame<=4*hz;frame++){
+      const t=u.stateT=frame/hz;
+      G.time={now:t} as any;
+      const yaw=u.ritual.yaw=actor.yaw=2.5*Math.sin(t);
+      ground.set(38+Math.cos(2*t),76+6*Math.sin(t*2.3),-124+Math.sin(t));
+      basis.makeRotationY(yaw).multiply(spin.makeRotationX(-.19*Math.sin(t*4.1)));
+      up.set(0,1,0).applyMatrix4(basis);
+      socket.set(.23,.32,-.62).applyMatrix4(basis).add(ground);
+      rig.update(1/hz);
+      if(t<1.26)continue;
+      const tip=rig.group.getObjectByName('Fifth Voice • Heart')!;
+      drift=Math.max(drift,rig.handR.getWorldPosition(v).distanceTo(socket),tip.getWorldPosition(v).distanceTo(socket));
+      knee=Math.max(knee,Math.abs(b.shinR.getWorldPosition(v).sub(ground).dot(up)-.074));
+      inv.copy(rig.group.matrixWorld).invert();
+      if(frame%3===0) {
+        for(let side=0;side<2;side++){
+          let height=2;
+          for(const i of soles[side]) {
+            body.mesh.applyBoneTransform(i,v.fromBufferAttribute(a.position,i));
+            height=Math.min(height,v.y);
+          }
+          minBoot[side]=Math.min(minBoot[side],height);
+          maxBoot[side]=Math.max(maxBoot[side],height);
+        }
+        for(const cloth of [rig.scarfA,rig.scarfB,rig.cloak]){
+          const p=cloth.mesh.geometry.attributes.position;
+          const anchor=v.fromBufferAttribute(p,0).applyMatrix4(inv).y;
+          for(let i=0;i<p.count;i++) {
+            const y=v.fromBufferAttribute(p,i).applyMatrix4(inv).y;
+            hem=Math.min(hem,y);
+            if(cloth!==rig.cloak)high=Math.max(high,y-anchor);
+          }
+        }
+        for(const part of Object.values(b))if(!part.matrixWorld.elements.every(Number.isFinite))finite=false;
+      }
+    }
+    expect(finite).toBe(true);
+    expect(drift).toBeLessThan(.001);
+    expect(knee).toBeLessThan(.012);
+    expect.soft(Math.min(...minBoot)).toBeGreaterThan(-.009);
+    expect.soft(Math.max(...maxBoot)).toBeLessThan(.01);
+    expect.soft(hem).toBeGreaterThan(-.006);
+    expect(high).toBeLessThan(.16);
+    body.dispose();
+    delete G.uzur;
+  });
+});

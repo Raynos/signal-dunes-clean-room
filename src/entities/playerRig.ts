@@ -6,10 +6,13 @@ import { angleDelta, damp, clamp } from '../core/math';
 import { buildHumanoid, heroOutfit, humanoidGeometry, OUTFITS, type HumanoidBody } from './humanoidBody';
 import { HumanoidAnimator, makeDrive, driveFromCombat, type HumanoidDrive, type HumanoidMode } from './humanoidAnim';
 import { ClothSheet, type ClothSphere } from './cloth';
+import { HeartStone } from './heartStone';
 import { ITEMS } from '../rpg/items';
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
+const _axis = new THREE.Vector3(), _side = new THREE.Vector3();
+const _basis = new THREE.Matrix4();
 
 export class PlayerRig {
   readonly group = new THREE.Group();
@@ -27,6 +30,7 @@ export class PlayerRig {
   readonly tipR = new THREE.Object3D();
   readonly back = new THREE.Group();
   readonly hip = new THREE.Group();
+  private heart?:HeartStone;
   private spheres: ClothSphere[] = [];
   private lastYaw = 0;
   private visY = 0;
@@ -88,7 +92,7 @@ export class PlayerRig {
   update(dt: number) {
     const m = G.motor;
     const d = this.drive;
-    const b = this.body.bones;
+    const heart = G.uzur?.state==='heart' ? G.uzur : null;
     if (!this.started) {
       this.visY = m.pos.y;
       this.lastYaw = m.yaw;
@@ -98,7 +102,18 @@ export class PlayerRig {
     const dy = m.pos.y - this.visY;
     this.visY = !m.grounded || Math.abs(dy) > 0.7 ? m.pos.y : damp(this.visY, m.pos.y, 26, dt);
     this.group.position.set(m.pos.x, this.visY, m.pos.z);
-    this.group.rotation.y = m.yaw;
+    this.group.rotation.set(0, m.yaw, 0);
+    if(heart) {
+      // The last step happens on moving stone. Take the full rigid frame,
+      // without the terrain step filter that would leave the rider behind.
+      this.visY=m.pos.y;
+      this.group.position.copy(heart.ritual.feet);
+      const up=heart.supportNormal, yaw=heart.ritual.yaw;
+      _side.set(Math.cos(yaw),0,-Math.sin(yaw));
+      _axis.crossVectors(_side,up).normalize();
+      _side.crossVectors(up,_axis).normalize();
+      this.group.quaternion.setFromRotationMatrix(_basis.makeBasis(_side,up,_axis));
+    }
 
     // ---- drive ----
     const sy = Math.sin(m.yaw), cy = Math.cos(m.yaw);
@@ -134,13 +149,22 @@ export class PlayerRig {
     }
     d.sprint = m.sprinting ? 1 : 0;
     const combat = G.combat;
-    driveFromCombat(d, combat as any);
+    driveFromCombat(d, heart ? null : combat as any);
+    if(heart)d.support=undefined;
     const stance = combat?.stance ?? 'none';
     d.aimPitch = G.cam && (m.strafe || stance === 'ranged') ? G.cam.pitch : 0;
 
     this.anim.update(dt, d);
+    if (heart) this.anim.offerHeart(heart.stateT, this.group.worldToLocal(_v.copy(heart.ritual.palm)));
 
-    this.dress(dt, G.time.now, (G.cam?.fpBlend ?? 0) < 0.82);
+    this.dress(dt, G.time.now, !!heart || (G.cam?.fpBlend ?? 0) < 0.82);
+    if(heart) {
+      if(!this.heart) {
+        this.heart=new HeartStone();
+        this.group.add(this.heart.mesh);
+      }
+      this.heart.update(heart.stateT,this.handR,heart.ritual.palm);
+    } else if(this.heart?.mesh.visible)this.heart.hide();
   }
 
   private dress(dt: number, now: number, show: boolean) {
@@ -169,8 +193,9 @@ export class PlayerRig {
     b.head.getWorldPosition(S[8].c); S[8].c.y += 0.1; S[8].r = 0.15;
 
     const speed = G.titleActive ? 0 : this.drive.speed;
-    this.cloak.update(dt, S, now, b.hips.matrixWorld, speed);
-    this.scarfA.update(dt, S, now + 1.7, b.neck.matrixWorld, speed);
-    this.scarfB.update(dt, S, now + 4.1, b.neck.matrixWorld, speed);
+    const deck=G.uzur?.state==='heart'?this.group.matrixWorld:undefined;
+    this.cloak.update(dt, S, now, b.hips.matrixWorld, speed,deck);
+    this.scarfA.update(dt, S, now + 1.7, b.neck.matrixWorld, speed,deck);
+    this.scarfB.update(dt, S, now + 4.1, b.neck.matrixWorld, speed,deck);
   }
 }

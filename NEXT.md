@@ -12,6 +12,8 @@ The next integrated build includes [the shared wind surface and contact comparis
 
 The [courier rebuild](docs/LOOK.md#the-face-under-the-hood) at `581b265` changes the head, expression, cloth and sleeves’ attachment area. The next pass needs tailored shoulders, gloves that visibly grip, boots and garments all the way to the camera. The [moving shell test](docs/LOOK.md#clearing-the-jumper) now checks the deformed vertices. A touch pass reached the west road with an actual camp save. Continue now recognizes named stops in the same world and migrates old discoveries. The two input-driven mountain victories exercise the fight in isolation. Keep the integrated finale, camera, missed intercept, reward, full revisit and both first journeys in scope. The current build passes 285 tests and still reports a large physics chunk.
 
+The first [hand and Heart pass](docs/LOOK.md#the-fifth-note) follows a moving socket and includes a staged ending checkpoint. [Five progress photographs](docs/media/v2/first-pass/README.md) are available separately. 301 tests, type check and build passed. Finish the courier's full silhouette, clothing, kit and first-person inserts. Verify the fall after the adaptive framing and continue through the real final quest, both rescue states and the revisit.
+
 ## Bible: what was wrong or missing
 
 - §1.6 and §11.4. The bridge in `d8f3ed4` initialized both new backends on this Mac. ShaderMaterial and compile hooks fail to carry this game's actual lighting, displaced terrain and post. The device supports WebGPU. This material stack is the constraint. Continue testing WebGLRenderer. Keep the V1 build separate. The interim `?look=old` compares the light and sky only, and can go after an on-device comparison.
