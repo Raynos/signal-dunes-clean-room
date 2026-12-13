@@ -407,6 +407,10 @@ export class UzurTor {
   private readonly liftW: number[] = [0, 0, 0, 0];
   readonly limbWeak: boolean[] = [false, false, false, false];
   readonly crown = new THREE.Vector3();
+  readonly ritual={feet:new THREE.Vector3(),palm:new THREE.Vector3(),yaw:0};
+  private struck=false;
+  private readonly ritualEye=new THREE.Vector3();
+  private readonly ritualLook=new THREE.Vector3();
   readonly mouth = new THREE.Vector3();
   readonly beamHit = new THREE.Vector3();
 
@@ -586,6 +590,7 @@ export class UzurTor {
     if (!d || typeof d !== 'object') return;
     this.clearFooting?.();
     this.rewardIn=this.calmT=0;
+    this.struck=false;
     this.resume=null;
     this.onApproach=d.state==='awake' && Number.isFinite(d.passage) && d.passage!<65;
     this.approachT=this.onApproach?clamp(d.passage!,0,65):0;
@@ -785,6 +790,7 @@ export class UzurTor {
     this.sweep.update(dt);
     this.syncColliders(dt);
     this.perchCrown(dt);
+    if(this.phase===3 && this.shoulder.enabled)this.placeRitual();
     this.syncGrapple();
     this.syncRig();
     this.loose?.update(this);
@@ -1418,7 +1424,7 @@ export class UzurTor {
   /** Within reach of the crown during phase 3. */
   crownReachable(): boolean {
     // Only while it kneels with its head bowed (not mid-roar / mid-heave).
-    return this.state === 'fight' && this.phase === 3 && this.move === 'kneel' && this.moveT > 1.2 && P.has && P.alive &&
+    return this.state === 'fight' && this.phase === 3 && this.move === 'kneel' && this.moveT > 1.2 && this.supportId==='gap' && P.has && P.alive &&
       Math.hypot(P.x - this.crown.x, P.y + 1 - this.crown.y, P.z - this.crown.z) < UZUR.crownRange;
   }
 
@@ -1450,6 +1456,7 @@ export class UzurTor {
   driveHeart(): void {
     if (this.state !== 'fight' || this.phase !== 3) return;
     this.enterState('heart');
+    this.struck=false;
     this.moveStep = 0;
     this.beamOff();
     this.hazards.clear();
@@ -1459,19 +1466,49 @@ export class UzurTor {
     this.heartShot();
   }
 
+  private placeRitual() {
+    const r=this.ritual,b=this.shoulder.matrix;
+    r.feet.set(-1.03,35.03,29).applyMatrix4(b);
+    r.palm.set(-1.26,34.41,29.32).applyMatrix4(b);
+    _v.set(0,-1,0).transformDirection(b);
+    r.yaw=yawTo(_v.x,_v.z);
+    if(this.state!=='heart')return;
+    const m=G.motor as PlayerMotor;
+    if(m && G.player?.alive){
+      this.shoulder.support=this.shoulder.find('gap');
+      this.shoulder.feet.set(-1.03,35.03,29);
+      m.plantHeart(r.feet,this.shoulder.normal,r.yaw);
+    }
+    if(!this.struck && this.stateT>=1.26){
+      this.struck=true;
+      fx('uzur_heart',r.palm.x,r.palm.y,r.palm.z,UZUR.heartTime-this.stateT);
+    }
+    const k=smooth(this.stateT/3.95),narrow=(G.camera?.aspect??1)<.8;
+    const distance=narrow?1.42:1;
+    this.ritualEye.set(-1.03-(3.25+.55*k)*distance,35-(2.53-k)*distance,31.04+k*.74).applyMatrix4(b);
+    this.ritualLook.set(-.95,narrow?34.85:34.72,29.71+.17*k).applyMatrix4(b);
+    const shot=(G.cam as any)?.cine;
+    if(shot?.active) {
+      shot.pos.copy(this.ritualEye);
+      shot.look.copy(this.ritualLook);
+    }
+  }
+
   private heartShot() {
     const dur=Math.max(.3,UZUR.heartTime-this.stateT);
+    this.placeRitual();
+    const p=this.ritualEye,f=this.ritualLook;
     G.events?.emit('boss:cine', {
-      id: 'heart_driven', dur, blend: 0.5, x: this.crown.x + 14, y: this.crown.y + 8, z: this.crown.z + 14,
-      tx: this.crown.x, ty: this.crown.y, tz: this.crown.z, fov: 45,
+      id:'heart_driven',dur,blend:.5,x:p.x,y:p.y,z:p.z,tx:f.x,ty:f.y,tz:f.z,fov:38,
     });
-    fx('signal', this.crown.x, this.crown.y, this.crown.z, 8);
-    fx('uzur_heart',this.crown.x,this.crown.y,this.crown.z,dur);
+    // CameraRig normally lifts a shot over the monster. This one is
+    // anchored to the already open top, on the hand side of the lip.
+    this.placeRitual();
   }
 
   private updateHeart(_dt: number): void {
     const t = this.stateT;
-    if (this.moveStep === 0 && t > 1.2) { this.moveStep = 1; this.mixer.play(POSE_KNEEL, 1.5, 'kneel'); fx('signal', this.crown.x, this.crown.y, this.crown.z, 12); }
+    if (this.moveStep === 0 && t > 1.2) { this.moveStep = 1; this.mixer.play(POSE_KNEEL, 1.5, 'kneel'); }
     if (this.moveStep === 1 && t > UZUR.heartTime - 1) { this.moveStep = 2; G.events?.emit('ui:fade', { to: 1, dur: 0.6 }); }
     if (this.moveStep === 2 && t > UZUR.heartTime - 0.2) {
       this.moveStep = 3;
@@ -1505,8 +1542,6 @@ export class UzurTor {
     if(beat==='quiet') {
       this.calmT=this.rewardIn+52;
     }else if(beat==='heart') {
-      const gap=this.shoulder.find('gap');
-      G.motor?.teleport?.(gap.centre.x,gap.centre.y+.025,gap.centre.z,this.yaw);
       this.heartShot();
     }else {
       this.landAtEdge(TOWN.x,TOWN.z);
@@ -1763,7 +1798,7 @@ export class UzurTor {
   get canResumeAtEdge(): boolean {
     const p=G.motor?.pos;
     if(!p || !G.player?.alive || G.dungeon?.inside || G.trials?.current ||
-       G.camels?.riding || G.singer?.hasPlayer || G.cam?.mode==='cinematic' ||
+       G.camels?.riding || G.singer?.hasPlayer || G.cam?.mode==='cinematic' || (G.cam as any)?.cine?.active ||
        G.threats?.count || this.onApproach || this.sweep.active ||
        (this.state!=='roam' && this.state!=='fight'))return false;
     if(Math.hypot(this.root.x-p.x,this.root.z-p.z)<115 || this.nearThreat(p))return false;

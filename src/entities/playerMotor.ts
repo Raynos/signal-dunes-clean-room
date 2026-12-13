@@ -272,6 +272,13 @@ export class PlayerMotor implements PlayerMotorApi {
       return;
     }
 
+    if(this._state!=='dead' && (G.uzur?.state==='heart' || G.uzur?.state==='collapse')){
+      // The hand is in the socket, or the camera is outside watching the
+      // mountain fall. Don't let stale movement walk the player off camera.
+      this.vel.set(0,0,0);
+      this._stateTime+=dt;
+      return;
+    }
     this.readInput(camYaw);
 
     // Outside the play area (a teleport, a shove past the storm wall): back before moving, since
@@ -1438,6 +1445,14 @@ export class PlayerMotor implements PlayerMotorApi {
     this.groundNormal.copy(normal);
     this.gN.copy(normal);
     this.gDist = 0;
+  }
+
+  plantHeart(feet:THREE.Vector3,normal:THREE.Vector3,yaw:number) {
+    this.carryByRock(feet,normal);
+    this._grounded=true;
+    this.yaw=yaw;
+    this.vel.set(0,0,0);
+    this.setState('ground');
   }
 
   impulse(x: number, y: number, z: number): void {
