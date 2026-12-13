@@ -342,6 +342,10 @@ async function step(s) {
     }
     return;
   }
+  if (s.step === 'tremor' && options.until === 'rest_pulpit_delivery' && s.y < 48) {
+    await returnToWindlass(s);
+    return;
+  }
   if (s.pin?.label.startsWith('Find Rahe’s scout')) {
     if (!await useNearby(s, 'uzur_scout_line')) await drive(s, s.route?.next ?? s.pin);
     return;
@@ -516,6 +520,18 @@ async function climbStages(s, stage, massif) {
     return;
   }
   await drive(s, s.route?.next ?? s.pin, 485);
+}
+
+async function returnToWindlass(s) {
+  const approach = await phone.page.eval(`(() => {
+    const dock = G.interact.get('pulpit_windlass');
+    if (!dock) return null;
+    const pin = { x: dock.x, y: dock.gy, z: dock.z, name: dock.prompt };
+    const route = G.routes.routeTo(pin);
+    return { pin, route: { next: route.next } };
+  })()`);
+  if (!approach) throw new Error('The proven Pulpit windlass stage has no public dock to approach.');
+  await climbStages({ ...s, ...approach }, 'pulpit', 'mesa_pulpit');
 }
 
 async function harvestBarb(s) {

@@ -100,3 +100,9 @@ The native run exposed a missing optional objective credit after the Lash dismou
 ### The Pulpit on touch
 
 Portrait Continue restored Kesh with the earned key and gate objective. The run reached the gate during an attack and opened it with the visible interact pad. Two actual Lash connections pulled the player from the foothill to the second timber deck and then over the rim. The compass preserves the staged climb as a route. Above the lantern stairs the same run seated Kesh’s Voice-Key through the prompt while a marksman still contested the summit. The fourth Voice opened Chapter VIII at level 13. [High Spire](ui-proof/touch-pulpit-high.jpg)
+
+The first attempt at the Banner windlass received the occupied-landing warning. After the patrol route moved off the dock, actual title Continue restored the earned fourth Voice at Kesh. The portrait run climbed back up, tapped the windlass, rode down at normal game speed and reached the saved lower stop at (167.33, −15.74). The native save now carries `rest_pulpit_delivery` and Chapter VIII. [Boarding the windlass](ui-proof/touch-pulpit-windlass.jpg)
+
+### Phone warning and caption lanes
+
+The warning and the descriptive caption now sit together above the action in portrait. Landscape keeps them in the lane between controls and moves them above an actionable prompt when one appears. The grapple caption retains its high portrait placement. A browser layout fixture at 402 × 874 and 874 × 402 combined a long German directional warning and caption with the largest shipped text and controls. The cue rectangles remained in bounds and clear of the visible controls, event card and interaction prompt. The fixture uses sample translations and leaves the campaign save alone. [Portrait](ui-proof/touch-cues-portrait.jpg), [Landscape](ui-proof/touch-cues-landscape.jpg)
