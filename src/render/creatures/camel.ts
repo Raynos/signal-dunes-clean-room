@@ -1,7 +1,8 @@
 // The camel: riding dromedary with a desert saddle, pack camel with a caravan load, and the
 // raiders' armoured war camel. Same rig and gait as the other quadrupeds (it paces, then gallops).
 
-import { MountSkin, folds, hollowBanner } from './bridle';
+import { head, lidBone } from './dromedary';
+import { MountSkin, barding, folds, hollowBanner, ridingHalter } from './bridle';
 import { R, cachedModel, hash, lerp, mixc, shadec, type BeastModel, type Ring, type Skin, type V3 } from './beastKit';
 import { QB, Quad, quadLeg, quadRig, spineSkin, type QuadSpec } from './quad';
 
@@ -93,33 +94,11 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     R([0, 2.02, -1.245], 0.082, 0.092, C.back, QB.neck3),
     R([0, 2.2, -1.225], 0.078, 0.082, C.back, [QB.neck3, QB.head, 0.6]),
   ];
-  g.tube(neck, { radial: 10, under: C.belly, underAmt: 0.5, cap0: -1, cap1: -1 });
+  g.tube(neck, { radial: 16, under: C.belly, underAmt: 0.65, cap0: -1, cap1: .78 });
   // throat fringe
   g.limb([[0, 1.36, -1.02], [0, 1.24, -1.0], [0, 1.16, -0.96]], 0.05, 0.008, C.dark, QB.neck1, { radial: 5, squash: 0.5 });
-  // head
-  g.tube([
-    R([0, 2.26, -1.13], 0.066, 0.07, C.back, QB.head),
-    R([0, 2.275, -1.24], 0.088, 0.082, C.back, QB.head),
-    R([0, 2.245, -1.36], 0.074, 0.068, C.back, QB.head),
-    R([0, 2.205, -1.48], 0.06, 0.056, mixc(C.back, C.dark, 0.25), QB.head),
-    R([0, 2.17, -1.58], 0.063, 0.054, mixc(C.back, C.dark, 0.4), QB.head),
-    R([0, 2.15, -1.635], 0.046, 0.04, C.foot, QB.head),
-  ], { radial: 10, under: C.belly, underAmt: 0.5, cap0: 0.6, cap1: 0.6 });
-  g.tube([
-    R([0, 2.2, -1.25], 0.052, 0.03, C.belly, QB.jaw),
-    R([0, 2.155, -1.42], 0.044, 0.026, C.belly, QB.jaw),
-    R([0, 2.115, -1.57], 0.046, 0.03, mixc(C.back, C.dark, 0.4), QB.jaw),
-    R([0, 2.1, -1.615], 0.034, 0.022, C.foot, QB.jaw),
-  ], { radial: 7, cap0: 0.4, cap1: 0.7 });
-  g.blob([0, 2.335, -1.2], 0.05, 0.035, 0.06, C.dark, QB.head, 7, 4);
-  for (const s of [-1, 1]) {
-    // heavy-lidded eyes under a brow ridge
-    g.use('glass').blob([s * 0.078, 2.275, -1.3], 0.02, 0.02, 0.026, 0x0c0908, QB.head, 6, 4);
-    g.use('coat').blob([s * 0.074, 2.3, -1.3], 0.026, 0.014, 0.036, C.back, QB.head, 6, 4);
-    g.limb([[s * 0.065, 2.31, -1.17], [s * 0.09, 2.36, -1.155], [s * 0.115, 2.4, -1.14]], 0.03, 0.006, C.back, QB.earL + (s > 0 ? 1 : 0), { radial: 5, squash: 0.45, col1: C.dark });
-    // nostril slits
-    g.blob([s * 0.03, 2.175, -1.635], 0.012, 0.007, 0.012, 0x0c0908, QB.head, 5, 3);
-  }
+  head(g,C,rig,mode==='armoured');
+  g.use('coat');
   // tail
   g.tube([
     R(S.tail[0], 0.04, 0.04, C.back, [QB.hips, QB.tail1, 0.6]),
@@ -145,19 +124,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     }
     g.tube(rings, { radial: 14, cap0: -1, cap1: -1 });
   };
-  const halter = () => {
-    g.use('leather');
-    g.tube([R([0, 2.19, -1.5], 0.07, 0.066, LEATHER, QB.head), R([0, 2.18, -1.54], 0.071, 0.064, LEATHER, QB.head)], { radial: 8, cap0: -1, cap1: -1 });
-    for (const s of [-1, 1]) {
-      g.limb([[s * 0.066, 2.19, -1.52], [s * 0.09, 2.25, -1.36], [s * 0.085, 2.3, -1.2]], 0.01, 0.01, LEATHER, QB.head, { radial: 4 });
-      // rein back to the pommel
-      const P: V3[] = [[s * 0.07, 2.17, -1.52], [s * 0.16, 1.98, -1.25], [s * 0.2, 1.86, -0.95], [s * 0.14, 1.94, -0.62], [s * 0.03, 2.14, -0.47]];
-      const sk: Skin[] = [QB.head, [QB.head, QB.neck3, 0.6], [QB.neck2, QB.body, 0.5], [QB.neck1, QB.body, 0.8], QB.body];
-      g.limb(P, 0.008, 0.008, LEATHER, (i) => sk[i], { radial: 4 });
-    }
-    // nose tassel
-    g.limb([[0, 2.14, -1.56], [0, 2.06, -1.55], [0, 1.98, -1.53]], 0.022, 0.004, T.tassel, QB.jaw, { radial: 5 });
-  };
+  const halter=()=>ridingHalter(g,T,LEATHER,mode==='armoured');
   const blanket = (z0: number, z1: number, drop: number) => {
     g.use('weave');
     const rows = 8, cols = 13;
@@ -257,29 +224,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     g.blob([0.02, 2.56, 0.78], 0.045, 0.06, 0.045, 0xffc060, QB.body, 6, 4, { glow: () => 1 });
   }
   if (mode === 'armoured') {
-    g.use('brass');
-    // chamfron: an iron face with a brow spike
-    g.tube([
-      R([0, 2.3, -1.2], 0.08, 0.04, IRON, QB.head),
-      R([0, 2.3, -1.3], 0.094, 0.05, 0x5c5a60, QB.head),
-      R([0, 2.255, -1.44], 0.075, 0.045, IRON, QB.head),
-      R([0, 2.215, -1.56], 0.066, 0.04, 0x3a393e, QB.head),
-    ], { radial: 8, cap0: 0.3, cap1: 0.4, flat: true });
-    g.shard([0, 2.33, -1.3], [0, 2.46, -1.5], 0.03, 0x5c5a60, QB.head, { sides: 4, col1: 0x1b1a1e });
-    // lamellar collar down the neck
-    for (let i = 0; i < 4; i++) {
-      const k = i / 3;
-      const p: V3 = [0, lerp(1.46, 2.0, k), lerp(-0.98, -1.24, Math.sqrt(k))];
-      const rr = lerp(0.15, 0.1, k);
-      g.tube([R([p[0], p[1] - 0.07, p[2] + 0.02], rr + 0.012, rr * 1.25 + 0.012, IRON, i < 2 ? QB.neck1 : QB.neck2), R([p[0], p[1] + 0.07, p[2] - 0.03], rr + 0.004, rr * 1.2 + 0.004, 0x38373c, i < 2 ? QB.neck2 : QB.neck3)], { radial: 8, cap0: -1, cap1: -1, flat: true });
-    }
-    // peytral: a studded chest plate
-    g.tube([
-      R([0, 1.42, -0.6], 0.3, 0.36, 0x3a393e, QB.chest),
-      R([0, 1.4, -0.74], 0.24, 0.31, IRON, QB.chest),
-      R([0, 1.38, -0.86], 0.14, 0.2, 0x5c5a60, QB.chest),
-    ], { radial: 10, cap0: -1, cap1: 0.6, flat: true });
-    for (const s of [-1, 1]) g.shard([s * 0.2, 1.36, -0.8], [s * 0.3, 1.34, -0.98], 0.035, 0x5c5a60, QB.chest, { sides: 4, col1: 0x1b1a1e });
+    barding(g,captain);
     if(captain)hollowBanner(g,rig);
   }
   const tall = mode === 'pack' || mode === 'armoured';
@@ -293,7 +238,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
       across: [QB.body, [1, mode==='bare'?.596:.65, .082]],
       upright: [QB.body, [0, mode==='bare'?1.596:1.65, .082]],
       back: [QB.body, [0, 0.66, -0.17]], muzzle: [QB.head, [0, -0.08, -0.4]],
-      halter: [QB.head, [0, -.112, -.303]],
+      halter: [QB.head, [0, -.123, -.208]],
     },
     radius: 1.0, height: tall ? 2.6 : 2.45,
   };
@@ -303,9 +248,18 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
 // reaches the first fold. At speed the long edge pulls out behind the seat.
 class Dromedary extends Quad {
   private breeze=0;
+  override point(name:string,out:import('three').Vector3){
+    // Old Salt's lead is sampled after the actor moves, before the draw.
+    // Include the new world transform and neck pose on that same step.
+    if(name==='halter')this.bones[QB.head].updateWorldMatrix(true,false);
+    return super.point(name,out);
+  }
   protected override animate(dt:number) {
     super.animate(dt);
-    const first=QB.bagR+1;
+    const beat=this.t%7.38;
+    const blink=(t:number)=>Math.max(0,Math.min(1,t/.076,(.213-t)/.124));
+    this.bones[lidBone].position.y-=.028*Math.max(blink(beat-1.32),blink(beat-4.12),blink(beat-4.47)*.63,this.pose.dead>=0?1:0);
+    const first=lidBone+1;
     if(this.bones.length<first+folds)return;
     const run=Math.min(1,this.spd/11.5);
     this.breeze+=dt*(4.1+run*2.5);

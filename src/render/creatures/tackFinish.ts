@@ -55,7 +55,7 @@ export function tackFinish(shader:{vertexShader:string;fragmentShader:string}) {
       skyT=mix(skyT,uSkyZenith,smoothstep(.06,1.,reflT.y))*(1.-.96*uUnderground);
       float grazing=edgeT*edgeT;
       vec3 tintT=mix(vec3(.48),normalize(diffuseColor.rgb+vec3(.001)),.65);
-      outgoingLight+=skyT*(alloy*tintT*(.16+.37*grazing)*rub+eye*(.087+.56*grazing));
+      outgoingLight+=skyT*(alloy*tintT*(.088+.346*grazing)*rub+eye*(.018+.156*grazing));
       outgoingLight+=uSkyHorizon*(1.-uUnderground)*grazing*(.043*coat+.019*wool)*(.37+diffuseColor.rgb);
     #endif
     #include <opaque_fragment>`);

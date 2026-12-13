@@ -18,6 +18,7 @@ import {
   palm, pot, potCluster, rack, reeds, rug, sack, signpost, stall, trough,
 } from './furniture';
 import { makeWater } from './water';
+import { fennMarket } from './lastwaterMarket';
 
 const WALL_R = 46.5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -25,7 +26,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 export function buildTown(parent: THREE.Object3D): Area {
   const A = new Area('lastwater', 101, DUST.sand, 'tan');
   const b = A.props, r = A.rng;
-  const E = Math.PI / 2, W = -Math.PI / 2, N = Math.PI, SO = 0;
+  const E = Math.PI / 2, W = -Math.PI / 2, SO = 0;
 
   // ---- the civic buildings ---------------------------------------------------------------------
   // Warden's hall (Rahe stands in front of it)
@@ -121,9 +122,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   house(A, -8, -24, 4.5, 4, 3.0, E + 0.2, { windows: 1 });
 
   // ---- the market street (south) -----------------------------------------------------------------
-  stall(A, -12, 29.9, N, [PAL.teal, PAL.cream], 'water');
-  potCluster(A, -14.6, 31.4, 7, 0.9);
-  potCluster(A, -9.6, 31.2, 4, 0.6);
+  fennMarket(A, parent);
   stall(A, -11.2, 35.6, E, [PAL.madder, PAL.saffron], 'cloth');
   stall(A, -11.2, 40.4, E, [PAL.saffron, PAL.cream], 'fruit');
   stall(A, 1.6, 36, W, [PAL.indigo, PAL.cream], 'tools');

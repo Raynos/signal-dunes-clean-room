@@ -5,7 +5,7 @@
 // specific acceleration, turn rate and stride; a "gather" before the gallop surge, skids on hard
 // stops, slows on climbs, leaves the ground where the dune falls away faster than gravity (crest
 // launches and bounds down slip faces), a small jump, stamina for the gallop, walls (massif
-// footprints, steep rock, static colliders) that can throw the rider.
+// footprints, steep rock, static colliders) that deflect the mount. Combat hits can throw the rider.
 //
 // No meshes here: the body comes from `G.visuals.camel()`; we only write its pose.
 
@@ -17,12 +17,15 @@ import type { SurfaceKind } from '../world/height';
 import { massifD } from '../world/height';
 import { MASSIFS, PLAY_HALF } from '../world/zone';
 import { angleDelta, clamp, clamp01, damp, dampAngle, lerp } from '../core/math';
-import { raycastWorld } from '../core/physics';
+import type { Ball } from '@dimforge/rapier3d-compat';
+import { raycastWorld, GROUP, groups } from '../core/physics';
 
 export const CAMEL_TUNING = {
   // --- gaits (m/s) ---------------------------------------------------------------------------
   walkSpeed: 2.4,
-  trotSpeed: 5.5,
+  trotSpeed: 7.5,
+  /** Preserve road patrol, recall and charge cadence outside the player's saddle. */
+  roadTrot: 5.5,
   gallopSpeed: 11.5,
   /** Stick deflection below which the camel walks (above: trot; dash: gallop). */
   walkStick: 0.55,
@@ -94,8 +97,8 @@ export const CAMEL_TUNING = {
   leapUp: 7.5,
   leapSide: 2.2,
   leapKeep: 0.95,
-  /** Wall impact speed (m/s into the wall) that throws the rider. */
-  throwImpact: 6.5,
+  /** Wall impact speed (m/s into the wall) that braces the animal. */
+  hardImpact: 6.5,
   /** A hit on the camel worth this fraction of its max hp (or stagger >= 1) throws the rider. */
   throwHitFrac: 0.25,
   throwUp: 6,
@@ -125,6 +128,9 @@ const FOOT_PHASES: readonly (readonly number[])[] = [
 
 const _v = new THREE.Vector3();
 const _n = { x: 0, y: 0, z: 0 };
+const shoulder = new THREE.Vector3(), tangent = new THREE.Vector3();
+const rotation={x:0,y:0,z:0,w:1};
+const RAILS=groups(0xffff,GROUP.STATIC);
 
 export interface CamelOpts {
   x: number;
@@ -217,6 +223,7 @@ export class Camel extends Actor {
   private vy = 0;
   private stuckT = 0;
   private prevStride = 0;
+  private girth?: Ball;
   private flash = 0;
   private deadT = -1;
   private distToPlayer = 0;
@@ -272,6 +279,7 @@ export class Camel extends Actor {
     } else if (this.alive && this.state === 'enemy') {
       // Riderless: bolt, then stay out in the sand as a stray anyone can take.
       this.role = 'stray';
+      this.state = 'idle'; // release enemy control before asking the herd AI to flee
       this.flee(this.pos.x + Math.sin(this.yaw) * 5, this.pos.z + Math.cos(this.yaw) * 5, 5);
     }
   }
@@ -574,6 +582,7 @@ export class Camel extends Actor {
   /** The motor. */
   step(dt: number) {
     const T = CAMEL_TUNING;
+    const trot=this.playerRiding?T.trotSpeed:T.roadTrot;
     const ter = G.terrain;
     const c = this.ctl;
 
@@ -589,7 +598,7 @@ export class Camel extends Actor {
     if (gait === 3 && this.exhausted) gait = 2;
 
     // gather -> surge when a gallop is asked for from below a trot
-    if (gait === 3 && this.prevGaitCtl < 3 && this.speed < T.trotSpeed + 1 && this.grounded) {
+    if (gait === 3 && this.prevGaitCtl < 3 && this.speed < trot + 1 && this.grounded) {
       this.gatherT = T.gatherTime;
       this.surgeT = 0;
       if (this.playerRiding) G.camels?.onGallopStart?.(this);
@@ -597,7 +606,7 @@ export class Camel extends Actor {
     this.prevGaitCtl = gait;
 
     // --- stamina ---
-    const galloping = gait === 3 && this.speed > T.trotSpeed;
+    const galloping = gait === 3 && this.speed > trot;
     if (galloping) {
       this.stamina -= T.staminaDrain * dt;
       if (this.stamina <= 0) {
@@ -615,8 +624,8 @@ export class Camel extends Actor {
     if (c.mag > T.deadzone) err = angleDelta(this.yaw, Math.atan2(-c.x, -c.z));
     let maxTurn: number;
     if (sp <= T.walkSpeed) maxTurn = lerp(T.turnStand, T.turnWalk, sp / T.walkSpeed);
-    else if (sp <= T.trotSpeed) maxTurn = lerp(T.turnWalk, T.turnTrot, (sp - T.walkSpeed) / (T.trotSpeed - T.walkSpeed));
-    else maxTurn = lerp(T.turnTrot, T.turnGallop, clamp01((sp - T.trotSpeed) / (T.gallopSpeed - T.trotSpeed)));
+    else if (sp <= trot) maxTurn = lerp(T.turnWalk, T.turnTrot, (sp - T.walkSpeed) / (trot - T.walkSpeed));
+    else maxTurn = lerp(T.turnTrot, T.turnGallop, clamp01((sp - trot) / (T.gallopSpeed - trot)));
     if (!this.grounded) maxTurn *= T.airTurnScale;
     if (busy) maxTurn *= 0.3;
     const wantRate = clamp(err * 3, -maxTurn, maxTurn);
@@ -629,7 +638,7 @@ export class Camel extends Actor {
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const fx = -sy, fz = -cy;
     let target = gait === 0 ? 0 : gait === 1 ? T.walkSpeed * clamp(c.mag / T.walkStick, 0.45, 1)
-      : gait === 2 ? T.trotSpeed : T.gallopSpeed;
+      : gait === 2 ? trot : T.gallopSpeed;
     if (this.role === 'owned' && G.story?.has?.('camel_saddle_racing')) target *= 1.08;
     const ae = Math.abs(err);
     if (ae > 1.1) target *= clamp(1.55 - ae * 0.45, 0.2, 1); // too far round: slow and pivot
@@ -680,7 +689,7 @@ export class Camel extends Actor {
     this.skidding = this.skidT > 0 && this.speed > 2;
 
     // velocity heading drifts behind the body at speed
-    const grip = this.skidding ? T.skidGrip : lerp(16, T.gallopGrip, clamp01((sp - T.trotSpeed) / (T.gallopSpeed - T.trotSpeed)));
+    const grip = this.skidding ? T.skidGrip : lerp(16, T.gallopGrip, clamp01((sp - trot) / (T.gallopSpeed - trot)));
     this.moveYaw = this.grounded ? dampAngle(this.moveYaw, this.yaw, grip, dt) : this.moveYaw;
     let vx = -Math.sin(this.moveYaw) * this.speed;
     let vz = -Math.cos(this.moveYaw) * this.speed;
@@ -704,7 +713,14 @@ export class Camel extends Actor {
         vz += _n.z * into;
       }
       const impact = Math.max(0, into);
-      this.speed *= into > 0 ? clamp(1 - impact / (Math.abs(this.speed) + 1e-3), 0.05, 1) * 0.6 : 1;
+      if (this.playerRiding && into>0) {
+        // Keep the tangent that survived contact. A grazing brush with a
+        // rail used to divide forward speed on every frame of overlap.
+        this.speed = Math.sign(this.speed)*Math.hypot(vx,vz);
+        if(this.speed>.1)this.moveYaw=Math.atan2(-vx,-vz);
+      } else if(into>0) {
+        this.speed *= clamp(1 - impact / (Math.abs(this.speed) + 1e-3), 0.05, 1) * 0.6;
+      }
       nx = x + vx * dt + _n.x * 0.02;
       nz = z + vz * dt + _n.z * 0.02;
       if (this.wallHitQuick(nx, nz)) {
@@ -714,7 +730,8 @@ export class Camel extends Actor {
       if (impact > 2 && this.sinceImpact > 0.4) {
         this.sinceImpact = 0;
         this.lastImpact = impact;
-        this.playAction(impact > T.throwImpact ? 'stagger' : 'hit', impact > T.throwImpact ? 0.7 : 0.3);
+        const stagger=!this.playerRiding && impact>T.hardImpact;
+        this.playAction(stagger?'stagger':'hit',stagger?.7:.3);
         G.camels?.onImpact?.(this, impact, _n.x, _n.z);
       }
     }
@@ -736,7 +753,7 @@ export class Camel extends Actor {
         this.airTime = 0;
         this.playAction('leap', 0.9);
         if (this.playerRiding) G.camels?.onCamelJump?.(this);
-      } else if (followVy < this.vy - T.gravity * T.launchSlack * dt && sp > T.trotSpeed * 0.7) {
+      } else if (followVy < this.vy - T.gravity * T.launchSlack * dt && sp > trot * 0.7) {
         // The ground fell away faster than we can fall: leave it (crest launch / bound).
         this.grounded = false;
         this.airTime = 0;
@@ -776,8 +793,9 @@ export class Camel extends Actor {
 
   private strideTick(dt: number) {
     const T = CAMEL_TUNING;
+    const trot=this.playerRiding?T.trotSpeed:T.roadTrot;
     const sp = Math.abs(this.speed);
-    this.gait = sp < 0.25 ? 0 : sp < (T.walkSpeed + T.trotSpeed) * 0.5 ? 1 : sp < (T.trotSpeed + T.gallopSpeed) * 0.5 ? 2 : 3;
+    this.gait = sp < 0.25 ? 0 : sp < (T.walkSpeed + trot) * 0.5 ? 1 : sp < (trot + T.gallopSpeed) * 0.5 ? 2 : 3;
     const len = this.gait <= 1 ? T.strideWalk : this.gait === 2 ? T.strideTrot : T.strideGallop;
     this.prevStride = this.stride;
     if (this.grounded && sp > 0.1) this.stride = (this.stride + (sp * dt) / len) % 1;
@@ -824,8 +842,22 @@ export class Camel extends Actor {
       }
     }
     // Static colliders (ruins, buildings, rock meshes): only for camels that matter.
-    if (G.physics && (this.playerRiding || this.state === 'enemy' || this.state === 'goto') && sp > 0.5 && this.distToPlayer < 120) {
+    if (G.physics && (this.playerRiding || this.state === 'enemy' || this.state === 'goto') && sp > (this.playerRiding?.05:.5) && this.distToPlayer < 120) {
       const ux = vx / sp, uz = vz / sp;
+      if(this.playerRiding && G.RAPIER) {
+        // A centre ray only sees the gate head-on. Carry both bags around
+        // the corner. Leave the heightfield to the grade/crest motor.
+        this.girth??=new G.RAPIER.Ball(.56);
+        shoulder.set(x,this.pos.y+1.15,z);
+        tangent.set(ux,0,uz);
+        const hit=G.physics.castShape(shoulder,rotation,tangent,this.girth,.018,sp*dt+.61,false,undefined,RAILS);
+        if(!hit)return false;
+        const n=hit.normal1,l=Math.hypot(n.x,n.z);
+        if(l<.65||n.x*ux+n.z*uz>=-.0001)return false;
+        _n.x=n.x/l;
+        _n.z=n.z/l;
+        return true;
+      }
       const reach = sp * dt + this.radius + 0.35;
       const h = raycastWorld(x, this.pos.y + 1.15, z, ux, 0, uz, reach);
       if (h.hit && h.ny < 0.55) {
@@ -907,7 +939,8 @@ export class Camel extends Actor {
   }
 
   private gallopPower(): number {
-    return clamp01((Math.abs(this.speed) - CAMEL_TUNING.trotSpeed) / (CAMEL_TUNING.gallopSpeed - CAMEL_TUNING.trotSpeed));
+    const trot=this.playerRiding?CAMEL_TUNING.trotSpeed:CAMEL_TUNING.roadTrot;
+    return clamp01((Math.abs(this.speed) - trot) / (CAMEL_TUNING.gallopSpeed - trot));
   }
 
   syncRoot() {

@@ -462,7 +462,7 @@ export class Camels {
     }
   }
 
-  /** Fling the rider off (hard hits, walls at speed, lancer charges). */
+  /** Fling the rider off on a combat hit or a lost mount. */
   throwRider(c?: Camel | null, dirX?: number, dirZ?: number, force = CAMEL_TUNING.throwForce): void {
     const cc = c ?? this.mounted;
     if (!cc || cc !== this.mounted || this.phase === 'none') return;
@@ -497,8 +497,7 @@ export class Camels {
   onImpact(c: Camel, impact: number, nx: number, nz: number) {
     G.events?.emit('fx:spawn', { kind: 'stone_chips', x: c.pos.x - nx * c.radius, y: c.pos.y + 1.2, z: c.pos.z - nz * c.radius, dx: nx, dy: 0, dz: nz });
     if (c !== this.mounted) return;
-    if (impact > CAMEL_TUNING.throwImpact) this.throwRider(c, -Math.sin(c.yaw), -Math.cos(c.yaw), impact);
-    else G.cam?.shake(0.2, 0.2);
+    G.cam?.shake(impact>CAMEL_TUNING.hardImpact?.33:.2,.2);
   }
 
   private onHit(p: { target: { id: number; kind: string }; amount: number; x: number; z: number; attacker: { id: number } | null }) {

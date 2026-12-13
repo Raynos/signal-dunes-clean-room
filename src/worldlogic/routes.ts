@@ -218,7 +218,9 @@ export class Routes {
       (!mounted && looseRazorToe(from) ? '/razor-toe' : '') +
       (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
-    const cacheRange = c?.route.next.name === 'Dismount and climb the windward shoulder' ? .55 : from.floor === 'surface' ? 4 : 1.75;
+    const direct = c?.route.next;
+    const preciseTurn = direct?.id === 'cradle_draw' || direct?.name === 'Dismount and climb the windward shoulder';
+    const cacheRange = preciseTurn ? .55 : from.floor === 'surface' ? 4 : 1.75;
     if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && final.near === c.final.near && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < cacheRange && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
       return c.route;
     }
@@ -462,7 +464,8 @@ export class Routes {
     for (const edge of CRADLE_DRAW) {
       // Both narrow bends must be passed before stepping out below the slip face.
       if (from.z > edge.z + .3 || dist2(from, edge) < .75) continue;
-      const name = edge.z > 6 ? 'Enter the Cradle from the east' : 'Follow the shallow draw toward the Cradle';
+      const name = edge.z > 19 ? 'Enter the Cradle from the east'
+        : edge.z >= 10 ? 'Round the north edge of the slip face' : 'Follow the shallow draw toward the Cradle';
       const turn = { ...point(edge.x, edge.z, name), id: 'cradle_draw' };
       const leg = this.surfacePath(last, turn, mounted);
       if (!leg) return null;
