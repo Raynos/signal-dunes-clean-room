@@ -299,7 +299,7 @@ export function makeCamel(o: CamelOpts = {}): Quad {
   const mode = o.armoured ? 'armoured' : o.packs ? 'pack' : o.saddled === false ? 'bare' : 'saddle';
   const coat = o.armoured ? 3 : Math.floor(hash(seed * 1.37) * COATS.length) % COATS.length;
   const tack = Math.floor(hash(seed * 2.91 + 4) * TACKS.length) % TACKS.length;
-  const model = cachedModel(`camel:${coat}:${mode === 'bare' ? 0 : tack}:${mode}`, () => buildCamel(coat, tack, mode));
-  const sc = (o.scale ?? 1) * (0.97 + 0.06 * hash(seed * 5.3)) * (o.armoured ? 1.06 : 1);
+  const model = cachedModel(`camel:${coat}:${mode === 'bare' || mode === 'armoured' ? 0 : tack}:${mode}`, () => buildCamel(coat, tack, mode));
+  const sc = (o.scale ?? 1) * (0.97 + 0.06 * hash(seed * 5.3));
   return new Quad(model, CAMEL, sc, seed);
 }

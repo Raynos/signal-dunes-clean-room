@@ -10,6 +10,7 @@ import { CantorPose, gesture, RuskPose } from '../src/combat/duelPose';
 import type { CreaturePose } from '../src/core/contracts';
 import { Story } from '../src/quests/story';
 import { Camels } from '../src/mounts/camels';
+import { makeCamel } from '../src/render/creatures/camel';
 import { TerrainData } from '../src/world/height';
 import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
 import { enemies } from '../src/enemies/util';
@@ -57,6 +58,34 @@ function choir(phase:1|2|3,x=a.x+2,z=a.z-3,hz=30) {
 }
 
 describe('Gate and choir support targets',()=>{
+  it('keeps the two armoured mounts distinct across a stream out and a lost saddle',()=>{
+    const captain=gate(181,-2);
+    const gold=d.spawn({id:'rider_gilded',x:180,z:2});
+    const banner=d.spawn({id:'rider',x:181,z:3});
+    const visuals=G.visuals;
+    G.visuals={...visuals,camel:makeCamel};
+    try{
+      for(const knight of [captain,gold,banner]){
+        const c=knight.bs.camel;
+        expect(c.armoured).toBe(knight!==banner);
+        c.streamBody(2);
+        const mesh=c.body.mesh;
+        const bounds=mesh.geometry;
+        bounds.computeBoundingBox();
+        expect(bounds.boundingBox.max.y>3).toBe(knight!==banner);
+        c.setRider(null);
+        c.streamBody(231);
+        expect(c.body).toBeNull();
+        c.streamBody(4);
+        expect(c.body.mesh).not.toBe(mesh);
+        expect(c.body.mesh.geometry).toBe(bounds);
+        const ordinary=makeCamel({seed:c.seed});
+        expect(c.body.body.scale.x).toBe(ordinary.body.scale.x);
+        ordinary.dispose();
+      }
+    } finally { G.visuals=visuals; }
+  });
+
   it('holds focus on the rider when a retreating Banner crosses in front',()=>{
     const r=gate(181,-2);
     d.combat.lockOn(null);
