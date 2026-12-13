@@ -9,7 +9,7 @@ import { G } from '../../core/g';
 import { SALT_PILLARS } from '../huntSites';
 import type { AttackDef, Brain, Enemy } from '../enemy';
 import { ctx, fx, inTownKeepOut, rnd, shake, telegraph, yawTo } from '../util';
-import { attack, engage, reachOf } from './common';
+import { leadMarrowCircuit, attack, engage, reachOf } from './common';
 
 const CHARGE = attack({
   id: 'charge', windup: 1.0, active: 8, recover: 0.8, windupAction: 'windup', action: 'charge', recoverAction: 'idle',
@@ -109,8 +109,8 @@ export const chargerBrain: Brain = {
         fx('sand_puff', e.pos.x + e.fwdX, e.groundY, e.pos.z + e.fwdZ, 0.7);
       }
       if (ev === 'commit') {
-        // The line runs through where you stand and well beyond: it will overrun.
-        const dx = ctx.px - e.pos.x, dz = ctx.pz - e.pos.z;
+        leadMarrowCircuit(e, e.windupDur(a) - e.atkT, e.stats.charge?.speed ?? 13);
+        const dx = e.atkX - e.pos.x, dz = e.atkZ - e.pos.z;
         s.hitDist = Math.hypot(dx, dz);
         s.len = s.hitDist + (e.isElite ? 6.2 : 10);
         s.trav = 0;
