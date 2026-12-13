@@ -292,6 +292,48 @@ MEDIA_SHOTS.push({
   }
 });
 
+// Equal camera and body. Compare the ground and the hands with one and
+// four lit spires, including the exact hit and the fade after it.
+for(const count of [1,4]) MEDIA_SHOTS.push({
+  id:count===1?'play/chord':'play/refrain',hour:'golden',shake:true,keep:true,
+  sequence:[16,25,36,45,51,53,55,58,62,68,74,85,105,130],
+  async setup(M,A){
+    const g=A.g,i=g.input;
+    const flags=new URLSearchParams(location.search);
+    if(flags.has('plainSignal')){
+      g.render.post.bloomEnabled=false;
+      g.ui.settings.flash=0;
+    }
+    duelKit(A,12);
+    for(const id of ['spire_erg','spire_wormgrave','spire_glass','spire_redwall'].slice(0,count)){
+      g.events.emit('world:spire',{id,lit:true});
+    }
+    g.rpg.unlockUltimate();
+    const x=-222,z=139;
+    A.place(x,z,0,g.terrain.heightAt(x,z)+.08);
+    g.cam.snap(0,-.34);
+    this.source=A.spawn('bonepicker',x+2,z-6,{yaw:Math.PI,level:12,rank:'rare'});
+    this.start=g.time.frame;
+    this.hits=[];
+    g.events.on('combat:hit',e=>{if(e.attacker===g.player)this.hits.push([g.time.frame-this.start,e.amount]);});
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const n=g.time.frame-this.start;
+      if(flags.has('bowSignal'))i.virtualPress('swap',n===2||n===12);
+      i.virtualPress('skill3',n===18);
+    });
+    await M.frames(4);
+  },
+  async take(f,M,A){
+    const g=A.g,n=f-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    const mesh=g.fx.chord.mesh;
+    return {voice:g.rpg.spiresLit,stance:g.combat.stance,action:g.combat.action,player:g.motor.pos,hits:this.hits,
+      hp:this.source.hp,visible:mesh.visible,tris:mesh.visible?mesh.geometry.drawRange.count/3:0,
+      bloom:g.render.post.bloomEnabled,flash:g.ui.settings.flash};
+  }
+});
+
 // Keep a whole reversing ring in frame by hopping away from the source at
 // release. The dive fixture steps out of the pass before crossing the burn.
 for(const indoors of [true,false]) MEDIA_SHOTS.push({
