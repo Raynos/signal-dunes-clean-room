@@ -436,6 +436,7 @@ export class UzurTor {
 
   private gait = 0;
   private headingClock=0;
+  private clearing:number|null=null;
   private heading=0;
   /** Seconds the hands have been blocked from walking on (phase 1 plants instead). */
   blockedT = 0;
@@ -748,6 +749,7 @@ export class UzurTor {
     if (ph === this.phase) return;
     this.phase = ph;
     this.headingClock=0;
+    this.clearing=null;
     this.anchorX=NaN;
     this.stillT=0;
     this.rainCd=3.7;
@@ -861,6 +863,7 @@ export class UzurTor {
   }
 
   private startMove(m: Move): void {
+    this.clearing=null;
     this.move = m;
     this.moveT = 0;
     this.moveStep = 0;
@@ -1092,6 +1095,22 @@ export class UzurTor {
         // down before it plants: knelt up there, its bowed head hangs 60 m in the air and the crown cannot be climbed to.
         const ledge = Math.hypot(this.root.x - PLATEAU.x, this.root.z - PLATEAU.z) < PLATEAU.r && this.walkT < 120;
         const t = ledge ? this.safeTarget(UZUR_ROUTE[0][0], UZUR_ROUTE[0][1]) : this.safeTarget(P.x, P.z);
+        if(!ledge && this.brokenLegs===3 && this.blockedT>=2.5 && this.clearing===null && this.strandedWrist())
+          this.clearing=this.turnFromWall(t.x,t.z);
+        if(this.clearing!==null) {
+          const a=this.clearing;
+          // Finish the turn even if the player is still standing inside
+          // the same blocked approach. Resume pursuit after the plant.
+          this.steer(this.root.x-Math.sin(a)*120,this.root.z-Math.cos(a)*120,.157,dt);
+          this.walkCycle(dt,.69);
+          if(Math.abs(angleDelta(this.yaw,a))<.029) {
+            this.clearing=null;
+            this.heading=this.yaw;
+            this.headingClock=5.5;
+            this.startMove('plant');
+          }
+          return;
+        }
         if(ledge && this.blockedT===0)this.steer(t.x,t.z,UZUR.turnWalk,dt);
         else if(!ledge)this.fightHeading(t.x,t.z,UZUR.turnWalk,dt);
         this.walkCycle(dt, 1 - 0.12 * this.brokenLegs);
@@ -1874,6 +1893,47 @@ export class UzurTor {
     this.steer(this.root.x-Math.sin(this.heading)*120,this.root.z-Math.cos(this.heading)*120,rate,dt);
   }
 
+  private strandedWrist() {
+    // A blocked stride alone is a useful opening. Only take it away
+    // when the remaining forearm would plant on top of a steep rim.
+    const t=G.terrain;
+    const floor=t.heightAt(this.root.x,this.root.z);
+    for(let i=0;i<2;i++){
+      if(this.cores[i].broken)continue;
+      const {x,z}=this.contacts[i];
+      if(t.heightAt(x,z)>floor+14 || t.slopeAt(x,z)>.72)return true;
+    }
+    return false;
+  }
+
+  /** A pillar can trap the near wrist while every heading in the forward
+   * arc still puts a hand on the plateau. At a sustained block, look all
+   * the way round for a plant where the elbow and both contacts fit. */
+  private turnFromWall(tx:number,tz:number) {
+    const {x,z}=this.root,t=G.terrain;
+    const target=yawTo(tx-x,tz-z),h=t.heightAt(x,z);
+    let best=Infinity,heading:number|null=null;
+    for(let j=-32;j<32;j++){
+      const turn=j*Math.PI/32;
+      if(Math.abs(turn)<.38)continue;
+      const a=this.yaw+turn,dx=-Math.sin(a),dz=-Math.cos(a);
+      let cost=Math.abs(turn)*.58+Math.abs(angleDelta(a,target))*.33;
+      if(cost>=best)continue;
+      for(const side of [-1,1]){
+        const hx=x+dx*92-dz*side*40,hz=z+dz*92+dx*side*40;
+        if(this.frontBlocked(hx,hz))cost+=18;
+        if(this.frontBlocked(hx+dx*32,hz+dz*32))cost+=5;
+        if(this.frontBlocked(hx+dz*side*20,hz-dx*side*20))cost+=8;
+        const dy=Math.abs(t.heightAt(hx,hz)-h);
+        cost+=Math.max(0,dy-6)*.47+t.slopeAt(hx,hz)*2;
+        if(!t.isLooseSand(hx,hz))cost+=2.5;
+      }
+      if(this.frontBlocked(x+dx*92,z+dz*92))cost+=8;
+      if(cost<best){best=cost;heading=a;}
+    }
+    return heading;
+  }
+
   private steer(tx: number, tz: number, rate: number, dt: number): void {
     const want = yawTo(tx - this.root.x, tz - this.root.z);
     this.wantYaw = want;
@@ -2086,7 +2146,7 @@ export class UzurTor {
       this.prevLocalC[i].copy(this.localC[i]);
       sk.contact(LIMBS[i], this.localC[i]);
     }
-    if (!this.mixer.walk || this.mixer.fading && this.mixer.fadeT < this.mixer.fadeDur * 0.5) return;
+    if (this.clearing!==null || !this.mixer.walk || this.mixer.fading && this.mixer.fadeT < this.mixer.fadeDur * 0.5) return;
     let sw = 0, dz = 0;
     for (let i = 0; i < 4; i++) {
       const w = 1 - this.liftW[i];
