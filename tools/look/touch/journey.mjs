@@ -66,6 +66,9 @@ try {
   if (options.reload) await phone.page.open(options.url);
   await phone.open(options.url);
   await enter();
+  if (options.reload && options.until === 'ending' && await phone.page.eval('!!G.journey.completed && G.story.has("game_complete")')) {
+    await openJourneyRecord();
+  }
   if (options.equip?.length) await equipOwned(options.equip);
   if (options.verifyMenus) await menus();
   const begin = Date.now();
@@ -251,6 +254,10 @@ async function equipOwned(ids) {
 }
 
 async function endCredits() {
+  const snapshot = 'G.story.has("game_complete") ? G.journey.completed : null';
+  const record = await phone.page.eval(snapshot);
+  if (!record) throw new Error('The ending appeared without a completed journey record.');
+  phone.log('journey-record', { record, layout: (await read()).layout });
   if (!await tapScrolling('.scr.on [data-act="end-credits"]', '.scr.on .end-inner')) throw new Error('The earned journey record cannot open Credits.');
   await phone.waitFor('G.ui.panel === "credits"');
   await delay(650);
@@ -258,6 +265,22 @@ async function endCredits() {
   if (!await phone.act('close', 'Return to Lastwater')) throw new Error('Credits cannot return to the settlement.');
   await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled');
   phone.log('credits-return', { state: await read() });
+  await openJourneyRecord();
+  const revisited = await phone.page.eval(snapshot);
+  if (JSON.stringify(record) !== JSON.stringify(revisited)) throw new Error('Reopening the ledger changed the recorded journey.');
+  await phone.screenshot('record-reopened');
+  if (!await phone.act('close', 'Return to Lastwater')) throw new Error('The reopened record cannot return to the settlement.');
+  await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled');
+  phone.log('journey-record-revisited', { record: revisited });
+}
+
+async function openJourneyRecord() {
+  if (!await phone.pad('pause')) throw new Error('The postgame menu is unavailable.');
+  await phone.waitFor('G.ui.panel === "pause"');
+  if (!await tapScrolling('.scr.on [data-act="tab"][data-arg="ending"]', '.scr.on .pause-window .body')) {
+    throw new Error('The postgame menu cannot open the journey record.');
+  }
+  await phone.waitFor('G.ui.panel === "ending"');
 }
 
 async function modal(s) {

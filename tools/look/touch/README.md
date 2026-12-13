@@ -22,6 +22,8 @@ Select portrait or landscape with `--orientation`. `--verifyMenus` checks the ac
 
 `--until rest_pulpit_delivery` follows the real compass to the windlass, presses its offered interaction, and waits for the lower landing checkpoint to appear in the native save. It records boarding only after the player enters the carriage. The safety check can refuse an occupied landing.
 
+`--until ending` follows the final storyline through its completion record, opens the credits and returns to Lastwater. The pilot opens the record again from Pause and checks the same completed summary. After a natural finish, `--reload --until ending` verifies that the existing title Continue restores that saved record and repeats the same checks.
+
 The pilot can also be driven by individual touches. Run one command at a time while the automated route is stopped. `state` reads the live trace and `tap close Resume` continues from a pause. `look` takes yaw and pitch radians. `walk` takes horizontal and forward stick axes and a duration in milliseconds. An optional fourth argument is a pad to hold alongside the stick. `press` uses visible screen coordinates and a duration. `shot` saves the complete frame.
 
 ```sh
