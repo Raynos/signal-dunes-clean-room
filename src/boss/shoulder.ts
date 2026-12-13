@@ -13,6 +13,7 @@ import type { UzurTor } from './uzurTor';
 
 // Anchored in a neighbouring mass, never a floating platform. Steps around the
 // front of the neck stay out of the air corridor from the previous grip.
+export const LIP_RANGE=27;
 const ROOTS:Record<string,number[]>={
   rib:[24,18,-13],cleft:[34,33,-9],cheek:[10,44,-2],
   brow:[21,29,11],elbow:[39,29,-8],band:[37,24,2],
@@ -166,7 +167,7 @@ export class Shoulder {
       }
       bed.remove=combat?.addAnchor?.({
         id:'uzur_'+bed.id,label:bed.def[1],pos:bed.grip,landing:bed.landing,
-        radius:1.27,range:27,popUp:0.61,
+        radius:1.27,range:LIP_RANGE,popUp:0.61,
         available:()=>bed.active && this.support!==bed && this.owner.state==='fight',
         visible:()=>bed.visible(),
         catch:()=>{

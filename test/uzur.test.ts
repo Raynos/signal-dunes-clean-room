@@ -454,3 +454,28 @@ describe('Loose plates',()=>{
     }finally{G.camera=undefined as any;}
   },20000);
 });
+
+describe('Survey',()=>{
+  it('marks the released face as reachable and leaves actual casts unchanged',()=>{
+    start(ids.slice(0,5));
+    d.until(()=>u.move==='vent' && u.moveT>.8);
+    const b=u.shoulder.find('rib_l');
+    const p=u.skel.point('chest',-19,42,-29.5,new Vector3());
+    d.motor.teleport(p.x,G.terrain.heightAt(p.x,p.z)+.15,p.z);
+    const n=G.scene.children.length;
+    const view=u.survey()!;
+    d.aim.copy(b.grip);
+    d.frame(6);
+    trace('surveyBefore',view.clear,view.blocked,view.visible);
+    expect(view.clear).toEqual(['rib_l']);
+    expect(view.blocked).toEqual([]);
+    expect(d.combat.lashHint).toBe('Loose rib');
+    d.tap('alt');
+    d.until(()=>{d.aim.copy(b.grip);return u.onBoard;},4);
+    trace('surveyAfter',view.clear,view.blocked,view.visible);
+    expect(view.clear).toEqual([]);
+    expect(view.visible).toContain('chest_r/core');
+    u.survey(false);
+    expect(G.scene.children.length).toBe(n);
+  });
+});

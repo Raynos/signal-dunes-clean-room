@@ -42,6 +42,7 @@ import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, copyPose, lerpPose, n
 import { StrideStone, crownSeat } from '../render/strideStone';
 import { Bearing } from './bearing';
 import { SignalSweep } from './signalSweep';
+import { MountainSurvey } from './survey';
 import { Shoulder } from './shoulder';
 import { Settling } from './settling';
 import { BrokenStride } from './brokenStride';
@@ -372,6 +373,18 @@ export class UzurTor {
   readonly shoulder = new Shoulder(this);
   readonly sweep = new SignalSweep(this);
   readonly bearing = new Bearing(this);
+  private surveyView?:MountainSurvey;
+
+  /** Inspect reach and physical support on the live development rig. */
+  survey(on=true){
+    if(import.meta.env.DEV){
+      this.surveyView?.dispose();
+      this.surveyView=on && G.scene ? new MountainSurvey(G.scene) : undefined;
+      this.surveyView?.update(this);
+      return this.surveyView;
+    }
+  }
+
   private loose?:StrideStone;
   get onBoard() { return !!this.shoulder.support; }
   get supportBone() { return this.onBoard?'chest':null; }
@@ -520,6 +533,7 @@ export class UzurTor {
     this.snapToRock();
     this.shoulder.init();
     this.bearing.init();
+    if(import.meta.env.DEV && typeof location!=='undefined' && new URLSearchParams(location.search).get('survey')==='tor')this.survey();
     if(this.seat && G.sleeperRig?.root?.parent)this.loose=new StrideStone(G.sleeperRig,this.seat);
     const ev = G.events;
     if (!ev) return;
@@ -538,6 +552,7 @@ export class UzurTor {
   dispose(): void {
     for (const u of this.unsub) u();
     this.unsub.length = 0;
+    if(import.meta.env.DEV)this.survey(false);
     this.loose?.dispose();
     this.seat?.removeFromParent();
     for(const root of this.seat?.children??[])(root as THREE.Mesh).geometry.dispose();
@@ -801,6 +816,7 @@ export class UzurTor {
     this.syncRig();
     this.settling.update(this,dt);
     this.loose?.update(this);
+    if(import.meta.env.DEV)this.surveyView?.update(this);
     this.crownInteract();
     if(this.resume)this.continueEnding();
     else if(this.state==='dead' && this.stateT===0)this.settle();
