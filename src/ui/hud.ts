@@ -754,11 +754,13 @@ export class Hud {
     const singerFight = !!(ride === 'singer' && G.singer?.riding && boss?.active && boss.id === 'sleeper' && (boss.phase === 1 || boss.phase === 2));
     const desktop = this.ui.layout === 'desktop';
     const essential = this.prompt.classList.contains('actionable');
-    const key = [desktop, ranged, ride, singerFight, this.combatOn, this.lashReady, this.rangeReady, this.skillTrayKey, !!ws.max,
+    const teach = !desktop && !ride && this.ui.settings.hints && r.level <= 2;
+    const key = [desktop, teach, ranged, ride, singerFight, this.combatOn, this.lashReady, this.rangeReady, this.skillTrayKey, !!ws.max,
       !!G.camels?.unlocked, essential, !!this.promptText, inp?.device].join(',');
     if (key !== this.padKey) {
       this.padKey = key;
       this.root.dataset.ride = ride ?? '';
+      this.rootF.set('learning-pads', !!teach);
       const pads = touchPads({ danger: this.combatOn, ride, singerFight, whip: this.lashReady, bow: this.rangeReady, ranged,
         skill: this.skillIds.slice(0, 2).some(Boolean) || !!r.ultimateUnlocked, water: !!ws.max,
         call: !!G.camels?.unlocked && !this.promptText, context: essential });
@@ -1192,9 +1194,9 @@ export class Hud {
     const starter = r.level <= 2;
     const candidates: [string, boolean][] = [
       ['move', starter && this.activeTime > 0.25],
+      ['lock', starter && !!c?.softTarget],
       ['attack', starter && (this.activeTime > 5 || this.combatOn)],
       ['dodge', starter && (this.combatOn || !!G.threats?.warnings?.length)],
-      ['lock', starter && !!c?.softTarget],
       ['drink', r.hp < r.maxHp * 0.76 && r.waterskin.charges > 0],
       ['lash', this.lashReady && !!(c as any)?.grappleCandidate],
     ];
@@ -1210,10 +1212,10 @@ export class Hud {
     const lines: Record<string, string> = {
       move: touch || pad ? 'Move with the left stick.' : 'Move with W A S D.',
       attack: touch ? 'Tap Strike. Hold to charge.' : `${key('attack')} strikes. Hold it for a heavy attack.`,
-      dodge: touch ? 'Tap Dodge as the attack comes.' : `${key('dash')} dodges as the attack comes.`,
+      dodge: touch ? 'Tap Dodge to evade. Hold to sprint.' : `${key('dash')} dodges as the attack comes.`,
       lock: touch ? 'Tap a foe to lock on. Tap again to release.' : `${key('lock')} locks on. Press again to release.`,
       drink: touch ? 'Tap the flask to drink.' : `${key('heal')} drinks from the flask.`,
-      lash: touch ? 'Drag Lash to choose a lip, then release.' : `Frame a lip with the lash marker, then release ${key('alt')}.`,
+      lash: touch ? 'Look at the catch marker. Tap Lash.' : `Frame a lip with the lash marker, then release ${key('alt')}.`,
       draw: touch ? 'Tap Swap. Hold Draw, drag to aim, then release.' : `${key('swap')} draws. Hold ${key('attack')}, aim, and release.`,
       holster: touch ? 'Hold Swap to put the weapons away.' : `Hold ${key('swap')} to put the weapons away.`,
     };

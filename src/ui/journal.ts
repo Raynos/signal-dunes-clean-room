@@ -160,7 +160,7 @@ export function controlGuide() {
   return `<dl class="control-guide">${[
     line('Move and look', touch ? 'Left stick, drag the open field' : pad ? 'Left stick, right stick' : 'W A S D, mouse'),
     line('Strike / draw', touch ? 'Strike. Hold to charge, drag to aim, release.' : key('attack') + '. Hold to charge, release to fire.'),
-    line('Lash / aim', touch ? 'Lash. Drag to choose a catch. Tap Aim when drawn.' : key('alt') + '. Release the lash, tap to toggle aim.'),
+    line('Lash / aim', touch ? 'Face the catch marker and tap Lash. Hold and drag to adjust your view. Tap Aim when drawn.' : key('alt') + '. Release the lash, tap to toggle aim.'),
     line('Dodge / slide', touch ? 'Tap Dodge, hold to sprint, flick down to slide.' : `${key('dash')} dodge or hold to sprint. ${key('slide')} to slide.`),
     line('Jump / leap', touch ? 'Jump. Hold to leap from a ride.' : `${key('jump')} or hold to leap from a ride.`),
     line('Lock on', touch ? 'Tap a foe. Swipe its lock brackets to change.' : key('lock') + (pad ? ' to toggle.' : ' to toggle. [ or ] changes target.')),
