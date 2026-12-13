@@ -98,7 +98,7 @@ export class HazardField {
       const was = h.t;
       h.t += dt;
       if (h.t < h.delay) continue;
-      if (was < h.delay) {
+      if (was <= h.delay && !h.active) {
         h.active = true;
         if (h.fxKind) fx(h.fxKind, h.x, h.floorY + 0.2, h.z, h.fxScale, h.yaw);
       }

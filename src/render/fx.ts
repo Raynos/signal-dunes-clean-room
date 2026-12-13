@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { U, ATMO_PARS } from './atmosphere';
+import { CantorFloor } from './cantorFloor';
 import { StrikeLines } from './strikeLines';
 import { DiveShadows } from './diveShadow';
 import { WakeMesh } from './wakeMesh';
@@ -451,6 +452,7 @@ export class Fx {
   private arcs: Timed[] = [];
   private rings: Timed[] = [];
   private tgs: Timed[] = [];
+  readonly cantorFloor = new CantorFloor(G.scene);
   readonly strikeLines = new StrikeLines(G.scene);
   readonly diveShadows = new DiveShadows(G.scene);
   readonly wakeMesh = new WakeMesh(G.scene);
@@ -668,6 +670,24 @@ export class Fx {
         if (e.tx !== undefined && e.ty !== undefined && e.tz !== undefined) {
           this.strikeLines.add(kind==='echo_cord', x,y,z,e.tx,e.ty,e.tz);
         }
+        break;
+      case 'cantor_hymn':
+        for(let j=0;j<29;j++){
+          const a=j*2.4, r=rnd(1.8,4.8), k=1/rnd(0.84,1.5);
+          const u=Math.sin(a)*r, v=Math.cos(a)*r;
+          this.dust.add(x+u,y+0.2,z+v,-u*k,0.7,-v*k,1/k,0.71,0.15,0.73,0.49,0.26,0.32,PUFF,0.1,0);
+        }
+        break;
+      case 'cantor_silence':
+        this.puffs(x,y,z,7,0.7,0.2,0.68,0.44);
+        break;
+      case 'cantor_shift':
+      case 'cantor_erg':
+      case 'cantor_marrow':
+      case 'cantor_glass':
+      case 'cantor_high':
+        this.ring(x,y,z,1.8,0.6,_c.r*1.4,_c.g*1.4,_c.b*1.4);
+        this.sparks(x,y,z,8,_c.r*2,_c.g*2,_c.b*2,3,0,1,0);
         break;
       case 'rusk_fall':
         this.sparks(x,y,z,5,2.4,1.55,0.71,2.8,dx,0.2,dz);
@@ -999,6 +1019,7 @@ export class Fx {
       this.wakeMesh.update(G.wakes);
       this.diveShadows.update();
       this.strikeLines.update(dt);
+      this.cantorFloor.update(G.dungeon?.cantor);
     }
     this.playerSand(dt);
     this.dust.update(dt);
