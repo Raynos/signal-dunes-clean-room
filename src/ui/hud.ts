@@ -54,8 +54,9 @@ export class Hud {
   private hp = -1; private maxHp = -1; private skinKey = ''; private buffKey = ''; private buffT = 0;
 
   // target / boss
-  private tgt!: HTMLElement; private tgtF!: Flags; private tgtBar!: HTMLElement;
+  private tgt!: HTMLButtonElement; private tgtF!: Flags; private tgtBar!: HTMLElement;
   private cTn!: Cell; private cTlv!: Cell; private tlvF!: Flags; private cTsub!: Cell; private cTrank!: Cell;
+  private cTlocked!: Cell;
   private tgtId = -1; private tgtHp = -1;
   private boss!: HTMLElement; private bossF!: Flags; private bossBar!: HTMLElement; private bossCores!: HTMLElement;
   private cBn!: Cell; private cBt!: Cell; private cBph!: Cell; private bossHp = -1; private coreKey = '';
@@ -229,8 +230,17 @@ export class Hud {
 
   private buildFrames() {
     const h = this.ui.hudLayer;
-    const t = (this.tgt = el('w-target', `<div class="tname"><span class="lk">${icon('lock')}</span><span class="tlv">1</span><span class="tn"></span></div><div class="sub"></div><div class="bar"><i class="ghost"></i><i class="fill"></i></div><div class="cast"><i></i></div>`));
+    const t = (this.tgt = el('w-target', `<span class="tname"><span class="lk">${icon('lock')}</span><span class="tlv">1</span><span class="tn"></span></span><span class="sub"></span><span class="bar"><i class="ghost"></i><i class="fill"></i></span><span class="cast"><i></i></span>`, 'button') as HTMLButtonElement);
+    t.type = 'button';
+    t.disabled = true;
     t.dataset.action = 'lock';
+    t.addEventListener('click', (event) => {
+      if (event.detail === 0 && G.input?.gameplayEnabled) {
+        G.input.virtualPress('lock', true);
+        G.input.virtualPress('lock', false);
+      }
+    });
+    t.addEventListener('keydown', (event) => { if (event.code === 'Space') event.stopPropagation(); });
     this.tgtF = new Flags(t);
     this.tgtBar = t.querySelector('.bar')!;
     this.cTn = new Cell(t.querySelector('.tn')!);
@@ -238,6 +248,7 @@ export class Hud {
     this.tlvF = new Flags(t.querySelector('.tlv')!);
     this.cTsub = new Cell(t.querySelector('.sub')!);
     this.cTrank = new Cell(t, 'data-rank');
+    this.cTlocked = new Cell(t, 'aria-pressed');
 
     const b = (this.boss = el('w-boss', '<div class="bn"></div><div class="btl"></div><div class="frame"><div class="bar"><i class="ghost"></i><i class="fill"></i><div class="ticks"><i></i><i></i><i></i><i></i></div></div></div><div class="cores"></div><div class="ph"></div>'));
     this.bossF = new Flags(b);
@@ -804,6 +815,8 @@ export class Hud {
     let t = c ? c.lockTarget ?? (c.inCombat || this.stance === 'ranged' ? c.softTarget : null) : null;
     if (t && (!t.alive || (G.boss?.active && (t.rank === 'boss' || G.boss?.name === t.name)))) t = null;
     this.tgtF.set('on', !!t);
+    const unavailable = !t || this.stance === 'ranged' || this.cine;
+    if (this.tgt.disabled !== unavailable) this.tgt.disabled = unavailable;
     if (!t) {
       this.tgtId = -1;
       return;
@@ -818,7 +831,9 @@ export class Hud {
       this.cTrank.set(t.rank);
       this.cTsub.set(t.rank === 'elite' ? 'Elite' : t.rank === 'rare' ? 'Rare' : '');
     }
-    this.tgtF.set('locked', c!.lockTarget === t);
+    const locked = c?.lockTarget === t;
+    this.tgtF.set('locked', locked);
+    this.cTlocked.set(String(locked));
     const f = Math.round(clamp01(t.hp / Math.max(1, t.maxHp)) * 200) / 200;
     if (f !== this.tgtHp) {
       this.tgtHp = f;
@@ -932,11 +947,13 @@ export class Hud {
     const cart = roadVisible ? G.happenings?.caravan : undefined;
     const eventTitle = event?.title ?? (cart ? 'Caravan Under Attack' : '');
     const participants = Array.isArray(cart?.participants) ? cart.participants.length : Number(cart?.participants ?? 0);
-    const detail = cart?.flank ?? event?.objectives?.find((o: any) => !o.done)?.text ?? '';
+    const objective = event?.objectives?.find((o: any) => !o.done);
+    const detail = cart?.flank ?? objective?.text ?? '';
+    const countdown = event?.timeLeft ?? (cart?.stage === 'defend' && objective ? objective.need - objective.have : undefined);
     const condition = Number(cart?.condition);
     const wagon = Number.isFinite(condition) ? `<small>Wagon ${Math.round(condition)}%</small><meter aria-label="Wagon condition" min="0" max="100" value="${Math.max(0, Math.min(100, condition))}"></meter>` : '';
     const defending = participants > 0 ? `<small>${participants} defending${this.ui.layout === 'desktop' && Array.isArray(cart?.participants) ? ` · ${cart.participants.slice(0, 2).map((p: { name: string }) => esc(p.name)).join(', ')}` : ''}</small>` : '';
-    const eventHtml = eventTitle ? `<strong>${esc(eventTitle)}</strong>${event?.timeLeft !== undefined ? `<time>${this.clock(event.timeLeft)}</time>` : ''}${detail ? `<div>${esc(detail)}</div>` : ''}${wagon}${defending}` : '';
+    const eventHtml = eventTitle ? `<strong>${esc(eventTitle)}</strong>${countdown !== undefined ? `<time aria-label="Time remaining">${this.clock(Math.max(0, Math.ceil(countdown)))}</time>` : ''}${detail ? `<div>${esc(detail)}</div>` : ''}${wagon}${defending}` : '';
     if (eventHtml !== this.eventKey) {
       this.eventKey = eventHtml;
       this.eventCard.innerHTML = eventHtml;
