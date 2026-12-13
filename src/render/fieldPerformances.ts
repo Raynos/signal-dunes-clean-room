@@ -190,6 +190,8 @@ export class FieldHandProp {
       mesh.rotation.set(.62,-.17,.3);
       mesh.castShadow = false;
     }
+    // Batch meshes keep their local matrix fixed. Compose the palm offset once.
+    mesh.updateMatrix();
     mesh.visible = false;
     hand.add(mesh);
     return new FieldHandProp(mesh, bell ? 'offer_bell' : 'give_voice_key', scribe);
