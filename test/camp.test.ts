@@ -52,12 +52,16 @@ it('a committed charge loses its attack lease when the courier enters the fire c
   const e=d.spawn({id:'strider',x:78,z:132,yaw:-Math.PI/2,level:8,pointId:'str_e1'});
   d.until(()=>e.atkPh===2 && e.atk?.id==='charge' && e.pos.x>81);
   expect(G.threats.count).toBe(1);
+  expect(G.threats.pressing).toBe(true);
   d.motor.teleport(98.75,.1,132.84);
   d.frame();
   expect(e.mode).toBe('return');
   expect(G.threats.count).toBe(0);
   expect(e.hitPlayer(1,'crush',1,1)).toBe(false);
   expect(d.received).toBe(0);
+  expect(G.threats.pressing).toBe(false);
+  d.frame(210);
+  expect(d.combat.inCombat).toBe(false);
   const [quest]=d.spawner.spawnGroup('strider',1,89,132,0,{level:8,tag:'defend',aggro:true});
   expect(quest.mode).toBe('combat');
   expect(G.threats.eligible(e)).toBe(false);
