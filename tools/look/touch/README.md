@@ -53,3 +53,15 @@ Use a copy of a completed save. The tool loads it into a separate profile, choos
 Each sample records HUD rectangles, intersections, painted controls below 48 CSS pixels and five real hit-test points per action. The browser also holds actions with the movement stick, uses the target lock and leaves through the pause menu. The report and screenshots live under the ignored `shots/touch-hud-audit/` directory by default. Ship room for the target handset’s safe insets and check physical reach and response on that device.
 
 To verify the three combat skills, add `--exercise-skills --fights rusk --sizes 360x740,640x360`. With `--skill-tray`, the pilot opens the named choices and taps each one. The regular mode uses tap, up and in, and up and out. The trace checks each activation against the live skill and its resulting cooldown. Add `--record-burst` to capture the output of the browser’s actual mix during the final gesture.
+
+## Wardrobe and trader check
+
+```sh
+node tools/look/touch/wardrobe.mjs --url http://127.0.0.1:5474/ --save /path/to/completed-journey.json
+```
+
+Use the completed route with Banner-Breaker's Mail, Bonepicker Harness, and both earned bows. This audit imports the supplied file into a disposable Chromium profile, selects Continue and uses native touch. It verifies the actual coat and bow fittings, rotation, Equip and restore, terrain rubbings and observed creatures. It walks to Brask, opens the racks through dialogue and buys, sells and buys back the Caravan Sabre. The JSON records live equipment, marks, bag counts, size checks and the untouched input file's hash. The title must load zero item atlases. The first Pack must load one.
+
+The four phone sizes match the HUD pressure check. Reading size is set to 130% through the actual Settings panel for the fittings, Journal and vendor. The matching 1440 × 900 captures show the desktop layout. The control checks measure rendered gear and trade targets at each phone size. Scroll both panes during manual review to see the complete bag, descriptions and all item measures.
+
+Regenerate the original illustrated inventory atlas with `node tools/look/item-art/bake.mjs`. The local bake uses Vite's item registry, `rsvg-convert` and `cwebp`. It fails if a registered item has no profile or shares identical drawing markup.
