@@ -1,0 +1,49 @@
+// Read-only telemetry. This is a pilot with route knowledge, not a blind screen-reading test.
+export function observe() {
+  const g = globalThis.G;
+  if (!g?.motor || !g?.ui) return null;
+  const player = g.motor.pos;
+  const point = (p) => p ? { x: p.x, y: p.y, z: p.z } : null;
+  const screen = (pos, up = 0) => {
+    const projected = g.motor.pos.clone().set(pos.x, pos.y + up, pos.z).project(g.camera);
+    return { x: (projected.x + 1) * innerWidth / 2, y: (1 - projected.y) * innerHeight / 2,
+      visible: projected.z >= -1 && projected.z <= 1 && Math.abs(projected.x) < .94 && Math.abs(projected.y) < .91 };
+  };
+  const distance = (p) => Math.hypot(p.x - player.x, p.z - player.z);
+  const main = g.quests.getTracker().find((row) => row.kind === 'main');
+  const pin = g.quests.getWaypoints().find((way) => way.kind === 'main');
+  const step = main && g.quests.currentStep(main.questId)?.id;
+  const route = pin ? g.routes?.routeTo({ ...pin, name: pin.label }) : null;
+  const enemy = g.actors.list.filter((a) => a.faction === 'hostile' && a.alive && a.targetable !== false
+    && Math.abs(a.pos.y - player.y) < 9 && distance(a.pos) <= 90).map((a) => ({
+    ...point(a.pos), d: distance(a.pos), id: a.id, hp: a.hp, name: a.name, tag: a.tag, rank: a.rank,
+    phase: a.atkPh, beat: a.atk?.id, draw: screen(a.pos, (a.height || 1) * .59),
+  })).sort((a, b) => a.d - b.d);
+  const nearby = g.interact?.alternatives?.() ?? [];
+  const pads = Object.fromEntries(Array.from(document.querySelectorAll('.sd-ui [data-action]')).flatMap((pad) => {
+    const r = pad.getBoundingClientRect();
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    if (!pad.contains(document.elementFromPoint(x, y)) || getComputedStyle(pad).visibility !== 'visible') return [];
+    return [[pad.dataset.action, pad.getAttribute('aria-label') || pad.innerText]];
+  }));
+  const choices = Array.from(document.querySelectorAll('.scr.on [data-act="dlg-choice"]')).map((n) => ({ arg: Number(n.dataset.arg), label: n.textContent.trim() }));
+  const target = g.combat.grappleCandidate;
+  const warnings = (g.threats?.warnings ?? []).map((w) => ({ kind: w.kind, source: w.source, remaining: w.remaining, d: distance(w) }));
+  return {
+    x: player.x, y: player.y, z: player.z, cam: g.cam.yaw, pitch: g.cam.pitch,
+    touch: g.input.settings.touchSensitivity * g.input.lookScale, mode: g.motor.state, grounded: g.motor.grounded,
+    hp: g.rpg.hp, maxHp: g.rpg.maxHp, level: g.rpg.level, water: g.rpg.waterskin.charges,
+    panel: g.ui.panel, title: g.titleActive, layout: g.ui.root.dataset.layout, pads, choices,
+    device: g.input.device, audio: g.audio.unlocked, paused: g.paused, time: g.time.real,
+    heading: g.motor.yaw, checkpoint: point(g.player.respawnPoint),
+    area: g.discovery.areaName, quest: main?.questId, step, objective: main?.objectives?.find((o) => !o.done && !o.optional)?.text,
+    pin, route: route ? { next: route.next, final: route.final, distance: route.distance, blocked: route.blocked } : null,
+    nearby, prompt: g.interact?.nearest ? { id: g.interact.nearest.id, text: g.interact.nearest.prompt } : null,
+    enemy, lock: g.combat.lockTarget?.id, inCombat: g.combat.inCombat, action: g.combat.action?.anim,
+    stance: g.combat.stance, lash: target ? screen(target) : null, lashHint: g.combat.lashHint, warnings,
+    rider: g.camels.mounted?.id || g.singer?.hasPlayer || false, singer: g.singer?.mode,
+    boss: g.boss?.active ? { id: g.boss.id, phase: g.boss.phase, name: g.boss.name, hp: g.boss.hpFrac } : null,
+  };
+}
+
+export const observeScript = `(${observe.toString()})()`;
