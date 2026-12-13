@@ -6,6 +6,7 @@ import { type Area, Batch, makePropMaterial, M, S } from './kit';
 import { loomPanel } from './shelter';
 
 type Point = [number, number];
+const pi = Math.PI;
 export type HouseStyle = 'warden' | 'archive' | 'nettle' | 'forge' | 'kettle' | 'shore';
 
 const STYLE = {
@@ -135,8 +136,9 @@ function tradeMark(b: Batch, w: number, d: number, h: number, style: Exclude<Hou
     b.beam(cx + ax * markSize, cy + ay * markSize, z + .033, cx + bx * markSize, cy + by * markSize,
       z + .033, r, { ...sandrock, color: oxide(look.stone, 1.29), round: true });
   if (style === 'forge') {
-    draw([[-.34,.15],[.33,.15],[.241,.036], [.102,.015], [.069,-.081],[.194,-.135],
-      [.191,-.176],[-.177,-.176],[-.181,-.134],[-.097,-.078],[-.154,.015],[-.298,.053]]);
+    draw([[-.34,.15],[.33,.15],[.241,.036],[.102,.015],[-.154,.015],[-.298,.053]]);
+    draw([[-.154,.025],[.102,.025],[.069,-.091],[-.097,-.091]]);
+    draw([[-.097,-.08],[.069,-.08],[.194,-.135],[.191,-.176],[-.177,-.176],[-.181,-.134]]);
   } else if (style === 'archive') {
     draw([[-.266,-.164], [.249,-.164], [.249,.199], [-.203,.199], [-.266,.118]]);
     for (let i = 0; i < 3; i++) b.beam(cx - .15 * markSize, cy + (.092 - i * .088) * markSize, z + .043,
@@ -264,13 +266,141 @@ export function tradeCanopy(A: Area, x: number, y: number, z: number, yaw: numbe
   });
 }
 
-export function finishMasons(A: Area, batch: Batch, parent: THREE.Object3D) {
-  const mesh = batch.build(makePropMaterial(A.dust), 'lastwater:masonry');
+export function finishTownDetail(
+  A: Area, batch: Batch, parent: THREE.Object3D,
+  name = 'masonry', center: { x: number; y: number; z: number } = TOWN, range = 65,
+) {
+  const mesh = batch.build(makePropMaterial(A.dust), `lastwater:${name}`);
   mesh.userData.sunCaster = true;
   parent.add(mesh);
   G.stage?.late.push(() => {
     const eye = G.camera.position;
-    const limit = mesh.visible ? 67 : 63;
-    mesh.visible = (eye.x - TOWN.x) ** 2 + (eye.y - TOWN.y) ** 2 + (eye.z - TOWN.z) ** 2 < limit ** 2;
+    const limit = range + (mesh.visible ? 2 : -2);
+    mesh.visible = (eye.x - center.x) ** 2 + (eye.y - center.y) ** 2 + (eye.z - center.z) ** 2 < limit ** 2;
   });
+}
+
+/** Layers on the two existing mudbrick towers. The front faces recede
+ * at the same pitch as the original wall they belong to. */
+export function gatePier(b: Batch, side: number, dye: number, seed: number) {
+  const r = mulberry32(seed);
+  const radius = (h: number) => 1.8 * (1 - .18 * ((h + .8) / 6.6));
+  for (const az of [0, Math.PI / 2, Math.PI, 1.5 * Math.PI]) b.frame(0, 0, 0, az, () => {
+    const front = Math.abs(Math.sin(az)) < .01;
+    const edge = (h: number) => radius(h) * (front ? 1 : 3.4 / 3.6);
+    for (let course = 0; course < 4; course++) {
+      const y = -.279 + .327 * course;
+      let left = -1.552 + .126 * (course % 2);
+      while (left < 1.45 - .035 * course) {
+        const w = Math.min(1.579 - left, .412 + .43 * r());
+        const x = left + w * .5;
+        left += w + .015 + .014 * r();
+        block(b, x, y + .026 * r(), edge(y) + .04 + .024 * r(), w, .289 + .013 * r(), .154,
+          oxide(0xaa865f, .84 + r() * .22 + course * .021), r);
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = -1.11 + i * .554;
+      const cap = 5.79 + .015 * Math.cos(i * 2.1);
+      block(b, x, cap - .131, edge(5.61) + .064, .527, .173, .155,
+        oxide(0xb89b76, .916 + .16 * r()), r);
+    }
+    b.box(0, 6.303, 1.46, 2.92, .066, .36, { ...sandrock, color: 0xbba17f, rz: .009 * (r() - .5) });
+    for (const x of [-.413,.419]) {
+      const y = 6.301;
+      b.box(x, y, 1.334, .593, .36 + .055 * r(), .581,
+        { ...sandrock, color: oxide(0xc49a70, .95 + r() * .11), taper: .137, rz: .019 * (r() - .5) });
+    }
+    if (!front) return;
+    const recess = edge(3.63);
+    b.box(0, 3.39, recess - .025, .469, .909, .088,
+      { surf: S.VOID, color: 0x1b1714, ground: null });
+    b.box(0, 3.323, recess + .057, .706, .097, .296,
+      { ...sandrock, color: 0xbe9a73, taper: .091 });
+    b.box(0, 4.28, edge(4.283) + .04, .741, .166, .216,
+      { ...sandrock, color: 0xc9a47a, taper: .044 });
+    for (const s of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        const y = 3.415 + j * .291;
+        block(b, s * (.294 - .018 * j), y, edge(y) + .095, .171 + .046 * r(), .266, .13,
+          oxide(0xb8916b, .92 + r() * .152), r);
+      }
+    }
+    b.beam(0, 3.44, recess + .022, 0, 4.27, recess - .021, .045,
+      { ...timber, color: 0x574232, round: true });
+    // Sun and road stamp painted on a small stone below the slit.
+    const sz = edge(2.8) + .031;
+    b.box(0, 2.635, sz - .028, .53, .413, .089,
+      { ...sandrock, color: 0xb79772, taper: .029 });
+    facing(b, [[-.164,2.819],[0,2.976],[.164,2.819],[0,2.701]], sz + .026, .024, oxide(dye, .7));
+    b.beam(-.103, 2.819, sz + .034, .103, 2.819, sz + .034, .023,
+      { ...sandrock, color: 0xdab681, round: true });
+    for (let i = 0; i < 3; i++) {
+      const x = -.9 + i * .9;
+      b.cyl(x, 5.3, 2.193, .083, .074, .042,
+        { ...timber, color: oxide(0xa37f57, .93 + .132 * r()), seg: 6, rx: pi / 2 });
+    }
+    for (const corner of [-1, 1]) {
+      for (const course of [0, 1, 2, 4, 6, 9]) {
+        const yy = 1.01 + .387 * course;
+        const x = corner * (1.548 - .049 * yy - .056 * (course % 2));
+        block(b, x, yy, edge(yy) + .039, .162 + (course % 2) * .10, .344 - .039 * r(), .091,
+          oxide(0xb68f65, .8 + r() * .31), r);
+      }
+    }
+    for (const yy of [1.091,1.242,1.407]) {
+      const x = (side * .727 + (r() - .5) * .253) * (az > 2 ? 1 : -1);
+      block(b, x, yy, edge(yy) + .027, .25 + r() * .176, .11, .061, oxide(0x9d754f, .94 + .14 * r()), r);
+    }
+  });
+}
+
+export function gateTextile(b: Batch, dye: number) {
+  const dyedWood = { ...timber, color: 0x644934, color2: 0x99714a, round: true };
+  b.beam(-4.075, 5.497, -0.038, 4.08, 5.507, .012, .161, { ...dyedWood, t2: .144 });
+  b.beam(-4.025, 4.908, -0.021, 4.05, 4.895, .015, .092, { ...dyedWood, t2: .106 });
+  for (const s of [-1, 1]) {
+    b.beam(s * 4.01, 4.47, .034, s * 3.305, 4.913, -.007, .118, { ...dyedWood, t2: .089 });
+    for (let i = 0; i < 3; i++) {
+      b.beam(s * (3.879 + .051 * i), 5.526, -.022, s * (3.921 + .051 * i), 5.526, -.022, .172,
+        { ...dyedWood, color: 0x9b754e, round: true });
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = (i - 2) * 1.234, broad = i === 2;
+    const w = broad ? 1.031 : .804 + .065 * (i % 2);
+    const l = broad ? 1.82 : 1.534 - Math.abs(2 - i) * .081;
+    const at = (u: number, v: number): [number, number, number] => [
+      x + (u - .5) * w + .035 * v * Math.sin(i),
+      4.876 - v * l + Math.max(0, v - .76) * (.36 - Math.abs(u - .5) * .72),
+      .015 + .091 * Math.sin(pi * v) * (.5 + Math.sin(pi * u) * .5),
+    ];
+    b.add(loomPanel(4, 6, at), null, {
+      surf: S.FLY, color: i % 2 ? 0xc6ac77 : dye, dye: i % 2 ? dye : 0x8d744f,
+      ground: null, double: true, sway: (_x,y) => Math.pow(Math.max(0, (4.876 - y) / l), 1.3) * .53,
+    });
+    for (const s of [-1, 1]) {
+      b.beam(x + s * w * .363, 4.94, -.091, x + s * w * .379, 4.802, .071, .019,
+        { ...dyedWood, color: 0xbf9860, close: true });
+    }
+  }
+}
+
+export function approachBands(A: Area, detail: Batch, x: number, z: number, yaw: number) {
+  const r = mulberry32(0xd0a2c ^ Math.round(x * 74));
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 19; j++) {
+      const v = (j - 10) * .619;
+      const u = side * (2.333 + (.064 * Math.cos(j * .63) + .066 * r()) + .045 * Math.pow(j * .212 - 2, 2));
+      const px = x + c * u + s * v, pz = z + c * v - s * u;
+      const y = A.h(px,pz), w = .457 + .261 * r(), d = .565 + .029 * r();
+      if (j > 1 && r() < .127) continue;
+      const h0 = A.h(px - s * .34,pz - c * .34), h1 = A.h(px + s * .34,pz + c * .34);
+      const sx = A.h(px + c * .35,pz - s * .35) - A.h(px - c * .35,pz + s * .35);
+      detail.box(px, y - .025 - .025 * Math.pow(Math.abs(j - 10) / 10, 1.8), pz, w, .055, d,
+        { ...sandrock, color: oxide(0xad8c67, .95 + .2 * r()), taper: .082, ry: yaw + .084 * (r() - .5),
+          rx: -.5 * (h1 - h0) / .34, rz: .5 * sx / .35 });
+    }
+  }
 }
