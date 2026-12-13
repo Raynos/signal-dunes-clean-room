@@ -514,7 +514,10 @@ export class TerrainData {
         this.splatA[i * 4 + 2] = bw.red * 255;
         this.splatA[i * 4 + 3] = bw.soil * 255;
         this.splatB[i * 4] = road * 255;
-        const windRock = 1 - smoothstep(1.1, RAZOR_TRAIL_HALF_WIDTH, razorTrailDistance(x, z));
+        // The first two turns have room to step around a stopped camel. The shoulder narrows above them.
+        const switchback = 1 - smoothstep(79, 86, z);
+        const windRock = 1 - smoothstep(1.1 + switchback * 0.32,
+          RAZOR_TRAIL_HALF_WIDTH + switchback * 1.2, razorTrailDistance(x, z));
         this.splatB[i * 4 + 1] = Math.max(bw.rock, windRock * 0.88) * 255;
         this.splatB[i * 4 + 2] = bw.scree * 255;
         this.splatB[i * 4 + 3] = 255;

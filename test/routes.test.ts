@@ -101,6 +101,11 @@ describe('route service', () => {
       }
     }
     expect(G.terrain.isLooseSand(-168, 134)).toBe(true);
+    place(-152.9, 76.5);
+    expect(routes.routeTo(crest)?.next).toMatchObject({ x: -152, z: 78 });
+    for (const [x, z] of [[-152.9, 76.5], [-151.3, 77], [-150.4, 80]]) {
+      expect(G.terrain.isLooseSand(x, z)).toBe(false);
+    }
     G.camels = null;
   });
 
