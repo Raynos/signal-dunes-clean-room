@@ -538,3 +538,7 @@ At each of thirteen beats the lens counts the skinned courier's pixels at twice 
 | 363 visible area | 91.13% | 91.38% | 91.11% |
 
 The paired plumes originate on either side of the segment that actually crosses the ground. That leaves the rider visible between them at 363. Three takes, zero capture errors. Desktop uses the high tier at pixel ratio 1. The phones are emulated on the middle tier at pixel ratio 2.
+
+### Rematch and the six targets
+
+The [first rematch](combat-proof/rematch.md) on a27afd0 ended at full health with seven confirmed support transfers. It also exposed three view defects in the flight to the rib, the chest sight and the first sight line from the memory arrival.

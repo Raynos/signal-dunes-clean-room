@@ -8,13 +8,17 @@ const {values:o}=parseArgs({options:{
   session:{type:'string',default:'signal-dunes-desktop'},
   until:{type:'string',default:'warden'},
   seconds:{type:'string',default:'300'},
-  opening:{type:'boolean'},fresh:{type:'boolean'},reload:{type:'boolean'},
+  memory:{type:'string'},opening:{type:'boolean'},fresh:{type:'boolean'},reload:{type:'boolean'},
 }});
+if(o.memory){
+  if(o.fresh||o.opening||!['rusk','cantor','uzur','relay'].includes(o.memory))throw Error('A memory needs an earned completion and rusk, cantor, uzur or relay.');
+  o.reload=true;
+}
 let d=await Desktop.open(o);
 if(o.opening)d=await opening(d,o);
 const firstCheck=o.opening?firstRoad(d).then(()=>null,e=>e):null;
 const finale=new Finale(d);
-let stopping=false;
+let stopping=false,entered=false,mounted=false,uzurStart;
 process.on('SIGINT',()=>{stopping=true;});
 const waypoints=raw=>raw.map(([x,z])=>({x,z}));
 const shoulder=waypoints([[-156,78],[-154,76],[-152,78],[-152,83],[-152,90],[-152,96],[-154,98],[-154,106],[-154,115],[-154,124],[-160,130]]);
@@ -41,6 +45,20 @@ try{
     await delay(71);
     const s=await d.read();
     if(!s||s.title)continue;
+    if(o.memory){
+      if(!s.memory)throw Error('Continue from an earned completion before attempting a memory.');
+      const {run,last}=s.memory;
+      if(!run&&entered){
+        await d.release();
+        d.log('result',{last,records:s.memory.records},true);
+        await delay(1450);
+        break;
+      }
+      if(run?.id&&run.id!==o.memory)throw Error('A different memory began');
+      if(run)entered=true;
+      s.step=!run?'wall':run.stage==='handoff'?run.fight+'-handoff':
+        run.fight==='uzur'?(s.finale?.state==='collapse'?'fall':(['pass','legs','chest','crown'][s.memory.phase]??'heart')):run.fight;
+    }
     const progressKey=s.step==='hold'?Math.floor(s.objectiveProgress/10)*10:s.objectiveProgress;
     const thisLabel=[s.quest,s.step,s.objective,progressKey].join('/');
     if(label!==thisLabel){
@@ -51,6 +69,9 @@ try{
       await d.checkpoint(s.step??s.panel??'between');
       d.mark('shot');
     }
+    if(s.finale?.rings.length&&s.singer==='riding')d.log('band',{
+      sim:s.now,hp:s.hp,safe:s.finale.safe,duck:s.singerDiving,hits:s.finale.hits,rings:s.finale.rings,
+    });
     if(d.ready('record',.4)){d.log('frame',s);d.mark('record');}
     if(d.ready('shot',16)){await d.shot(s.step??'road');d.mark('shot');}
     if(s.step==='fall'){
@@ -66,7 +87,7 @@ try{
       break;
     }
     if(s.step===o.until||s.panel===o.until)break;
-    if(s.complete===true&&!s.quest){
+    if(s.complete===true&&!s.quest&&!o.memory){
       if(s.panel==='dialog'){
         const exit=s.choices.findIndex(c=>c.tag==='leave');
         await d.tap(exit<0?'Space':'Digit'+(1+exit));
@@ -95,7 +116,7 @@ try{
       continue;
     }
     if(d.wall-progress>90){d.log('stall',{s},true);await d.shot('stall-'+s.step);break;}
-    if(!s.water&&s.hp<s.maxHp*(s.mountain ? (s.mountain.support ? .4 : .65) : .46)&&s.bag.includes('date_bread')&&d.ready('food',2)&&(s.singer==='riding'||!s.rider&&s.grounded)){
+    if(!o.memory&&!s.water&&s.hp<s.maxHp*(s.mountain ? (s.mountain.support ? .4 : .65) : .46)&&s.bag.includes('date_bread')&&d.ready('food',2)&&(s.singer==='riding'||!s.rider&&s.grounded)){
       await eat(s,'date_bread');
       continue;
     }
@@ -104,7 +125,7 @@ try{
       await d.move('KeyW');
       continue;
     }
-    if(!s.inCombat&&!s.rider&&s.grounded&&s.bag.length&&await upgrade(s))continue;
+    if(!o.memory&&!s.inCombat&&!s.rider&&s.grounded&&s.bag.length&&await upgrade(s))continue;
     if(last&&distance(s,last)<.038&&d.held.has('KeyW')&&s.mode==='ground')blocked++;
     else blocked=Math.max(0,blocked-2);
     last=s;
@@ -112,7 +133,8 @@ try{
       d.log('stuck',{x:s.x,y:s.y,z:s.z,step:s.step,next:s.route?.next},true);
       await d.tap('Space');blocked=0;
     }
-    await road(s);
+    if(o.memory)await memory(s);
+    else await road(s);
   }
   if(firstCheck){
     const fault=await firstCheck;
@@ -171,7 +193,8 @@ async function modal(s){
     if(s.choices.length){
       const i=s.choices.findIndex(c=>c.tag==='quest');
       const j=s.choices.findIndex(c=>c.tag==='leave');
-      const choice=i>=0?i:j>=0?j:0;
+      const choice=o.memory?s.choices.findIndex(v=>v.label===s.memory.names[o.memory]):i>=0?i:j>=0?j:0;
+      if(choice<0)throw Error('Memory option unavailable '+JSON.stringify(s.choices));
       d.log('choice',{all:s.choices,choice});
       await d.tap('Digit'+(1+choice));
     }else await d.tap('Space');
@@ -797,6 +820,24 @@ async function callFinale(s){
   }
   return steer(s,bank,.31);
 }
+async function memory(s){
+  const {run,wall,next}=s.memory;
+  if(!run){
+    if(s.prompt?.id===wall.id)return use();
+    const side=s.prompt?.id==='npc_onnoway'&&distance(s,wall)<2.65;
+    const goal=side?{x:wall.x+.7,z:wall.z-.85}:next||wall;
+    return steer(s,goal,.47);
+  }
+  if(run.stage==='handoff')return d.release();
+  if(run.fight==='rusk')return redwall(s);
+  if(run.fight==='cantor')return s.cantor?cantor(s):d.release();
+  if(s.singer==='riding')mounted=true;
+  uzurStart??=run.elapsed;
+  if(!mounted&&run.elapsed-uzurStart<21)return hook(s);
+  if(!s.mountain)return d.release();
+  if(await finale.update(s))progress=d.wall;
+}
+
 async function road(s){
   if(s.quest==='main_10_long_signal'&&s.mountain){
     if(await finale.update(s))progress=d.wall;
