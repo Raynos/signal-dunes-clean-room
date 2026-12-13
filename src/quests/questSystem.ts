@@ -77,6 +77,8 @@ interface QState {
   xprog: number[];
   /** Distinct interact ids per objective key, for wildcard interacts. */
   seen: Record<string, string[]>;
+  /** Scripted members defeated in this step, keyed by spawn tag and species. */
+  fallen: Record<string, number>;
   stepTime: number;
   defendOut: number;
   waves: Record<number, number>;
@@ -233,7 +235,7 @@ export class QuestSystem {
     if (!opts.force && !this.canStart(id)) return false;
     const prev = this.states.get(id);
     const st: QState = {
-      id, status: 'active', step: 0, prog: [], xprog: (d.extras ?? []).map(() => 0), seen: {}, stepTime: 0,
+      id, status: 'active', step: 0, prog: [], xprog: (d.extras ?? []).map(() => 0), seen: {}, fallen: {}, stepTime: 0,
       defendOut: 0, waves: {}, bonus: {}, runs: prev?.runs ?? 0, misses: {}, pending: [], stepTags: new Set(),
       tags: new Set(), lastSecond: -1,
     };
@@ -308,6 +310,7 @@ export class QuestSystem {
     st.step = idx;
     st.prog = step.objectives.map(() => 0);
     st.stepTime = 0;
+    st.fallen = {};
     st.defendOut = 0;
     st.waves = {};
     st.pending = [];
@@ -601,6 +604,14 @@ export class QuestSystem {
     for (const st of this.states.values()) {
       if (st.status !== 'active') continue;
       const step = this.defs.get(st.id)!.steps[st.step];
+      if (typeof actor.tag === 'string' && st.stepTags.has(actor.tag) &&
+        !step.timeLimit && !step.objectives.some((o) => o.type === 'defend')) {
+        const source = step.onStart?.find((a) => a.do === 'spawn' && a.tag === actor.tag && actorIs(actor, a.enemy));
+        if (source?.do === 'spawn') {
+          const key = `${source.tag}:${source.enemy}`;
+          st.fallen[key] = (st.fallen[key] ?? 0) + 1;
+        }
+      }
       for (const dr of step.drops ?? []) {
         const arch = actorArchetype(actor);
         if (!dr.from.some((f) => actorIs(actor, f) || f === arch)) continue;
@@ -1052,7 +1063,7 @@ export class QuestSystem {
       if (!d || d.transient) continue;
       quests.push({
         id: st.id, status: st.status, step: st.step, stepId: d.steps[st.step]?.id, prog: st.prog, xprog: st.xprog, seen: st.seen,
-        stepTime: st.stepTime, bonus: st.bonus, runs: st.runs, misses: st.misses,
+        stepTime: st.stepTime, bonus: st.bonus, runs: st.runs, misses: st.misses, fallen: st.fallen,
       });
     }
     // Deep copy: callers may hold on to the snapshot while play continues.
@@ -1076,9 +1087,14 @@ export class QuestSystem {
       if (dd.v === 1 && d.id === 'main_02_lastwater' && legacyIndex >= 2) legacyIndex++;
       const step = named >= 0 ? named : Math.max(0, Math.min(d.steps.length - 1, legacyIndex));
       const nObj = d.steps[step].objectives.length;
+      const fallen: Record<string, number> = {};
+      for (const [key, count] of Object.entries(q.fallen ?? {})) {
+        if (typeof count === 'number' && Number.isSafeInteger(count) && count > 0) fallen[key] = count;
+      }
       const st: QState = {
         id: d.id, status: q.status === 'done' || q.status === 'failed' ? q.status : 'active', step,
         prog: fit(q.prog, nObj), xprog: fit(q.xprog, (d.extras ?? []).length), seen: q.seen && typeof q.seen === 'object' ? q.seen : {},
+        fallen,
         stepTime: Number(q.stepTime) || 0, defendOut: 0, waves: {}, bonus: q.bonus ?? {}, runs: Number(q.runs) || 0,
         misses: q.misses ?? {}, pending: [], stepTags: new Set(), tags: new Set(), lastSecond: -1,
       };
@@ -1095,8 +1111,7 @@ export class QuestSystem {
       }
       if (st.status === 'active') {
         // Re-apply the persistent parts of the current step's setup (enemies, weather, mood).
-        const persistent = (s.onStart ?? []).filter((a) => a.do === 'spawn' || a.do === 'weather' || a.do === 'mood' || a.do === 'music');
-        runActions(persistent, this.ctx(st));
+        this.restoreStep(st, s);
       }
     }
     grantXp(earnedBeforeRetune, 'campaign:earned_milestones');
@@ -1104,6 +1119,22 @@ export class QuestSystem {
     this.dirty = true;
     this.schedule('*');
     this.flush();
+  }
+
+  private restoreStep(st: QState, step: Step): void {
+    const outstanding = { ...st.fallen };
+    const kills = step.objectives.flatMap((o, i) => o.type === 'kill' && !o.optional ? [i] : []);
+    const cleared = kills.length > 0 && kills.every((i) => this.objDone(st, 's', i)) &&
+      step.objectives.every((o, i) => o.type !== 'collect' || !!o.optional || this.objDone(st, 's', i));
+    for (const action of step.onStart ?? []) {
+      if (action.do === 'spawn') {
+        const key = `${action.tag}:${action.enemy}`;
+        const credited = Math.min(action.count, outstanding[key] ?? 0);
+        outstanding[key] = (outstanding[key] ?? 0) - credited;
+        const count = action.count - credited;
+        if (!cleared && count > 0) runActions([{ ...action, count }], this.ctx(st));
+      } else if (action.do === 'weather' || action.do === 'mood' || action.do === 'music') runActions([action], this.ctx(st));
+    }
   }
 
   reset(): void {

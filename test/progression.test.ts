@@ -28,6 +28,7 @@ beforeEach(() => {
   G.quests = new QuestSystem();
   G.motor = { pos: new THREE.Vector3(20, 0, 4), speed: 0 } as typeof G.motor;
   G.camels = null;
+  G.spawner = null;
 });
 
 test('workshop recipes resolve to registered materials and charge only on a committed craft', () => {
@@ -212,4 +213,32 @@ test('the Mural can be closed or reread and only advances the story once', () =>
   expect(G.quests.currentStep(quest)?.id).toBe('heart');
   world.dispose();
   gate.dispose();
+});
+
+test('reloading an unfinished Erg fight restores only the guards still alive', () => {
+  const quest = 'main_03_first_voice';
+  const spawn = vi.fn(() => []);
+  G.spawner = { spawnGroup: spawn };
+  G.motor.pos.set(-176, 33, 196);
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'spire_fight', status: 'active' }] });
+  G.quests.update(0.5);
+  const types = () => spawn.mock.calls.filter((args: unknown[]) => (args[5] as { tag?: string })?.tag === 'ms03_guard')
+    .map((args: unknown[]) => [args[0], args[1]]);
+  expect(types()).toContainEqual(['skitter', 4]);
+  const skitter = { id: 77, kind: 'enemy', name: 'Sand Skitterer', pos: G.motor.pos, level: 4, enemyId: 'skitter', tag: 'ms03_guard' };
+  G.events.emit('actor:died', { actor: skitter, killer: null, xp: 0 });
+  const saved = G.quests.serialize();
+  spawn.mockClear();
+  G.quests.deserialize(saved);
+  G.quests.update(0.5);
+  expect(types()).toEqual([['skitter', 3], ['jackal', 3], ['burrower', 1]]);
+  for (let i = 0; i < 5; i++) G.events.emit('actor:died', { actor: { ...skitter, id: 78 + i }, killer: null, xp: 0 });
+  expect(G.quests.objectiveDone(quest, 1)).toBe(true);
+  const cleared = G.quests.serialize();
+  spawn.mockClear();
+  G.quests.deserialize(cleared);
+  G.quests.update(0.5);
+  expect(types()).toEqual([]);
+  expect(G.quests.currentStep(quest)?.id).toBe('spire_fight');
 });
