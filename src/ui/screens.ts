@@ -18,7 +18,7 @@ import { icon } from './icons';
 import { Chart } from './chart';
 import { HeroPreview } from './heroPreview';
 import { controlGuide, formatDuration, journalBody, type JournalTab } from './journal';
-import { creditsBody, deathBody, endingBody, seal } from './presentation';
+import { creditsBody, deathBody, endingBody, preloadEndingArt, seal } from './presentation';
 import { witnessDrawing } from './witness';
 import { el, esc } from './dom';
 import { optionsBody, settingValue, type BindingKind, type OptionPage, type PendingBind } from './options';
@@ -153,6 +153,7 @@ export class Screens {
     ev.on('quest:tracker', inv);
     ev.on('world:collect', inv);
     ev.on('story:cue', (cue) => {
+      if (cue.id === 'epilogue') preloadEndingArt();
       if (cue.id === 'journey_completed') this.awaitingEnding = true;
       if (cue.id === 'uc_wrong_note') {
         const id = G.quests?.currentStep?.('main_08_undercroft')?.id;
@@ -181,6 +182,7 @@ export class Screens {
 
   open(p: Panel, arg?: string) {
     if (p === null) return this.close();
+    if (p === 'pause' && G.journey?.completed) preloadEndingArt();
     if (this.cur === null) this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (p !== 'settings') this.bindPending = null;
     if (p !== 'quests') this.stopReplay();
