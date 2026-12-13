@@ -153,3 +153,25 @@ it('restores the original Singer and its exact course after the memory Singer is
     G.singer = previous;
   }
 });
+
+// Actual scout landings surveyed from four saved mountain positions.
+const scoutArrivals = [  [50.7, -150, 74.67, -18.16],
+  [133, -175, 94.44, -46.67],
+  [69, -156, 82.15, -22.65],
+  [-39, -144, -164, -95.76],
+];
+it.each(scoutArrivals)('preserves a verified landing through a summon with the Sleeper at (%f,%f)', (x, z, lx, lz) => {
+  const landing = { x: lx, z: lz };
+  const previous = G.singer;
+  const d = new Duel(lx, lz, 15), s = G.singer = new Singer();
+  try {
+    expect(s.canCallAt(lx, lz)).toBe(true);
+    s.summonForBoss(x, z, landing);
+    expect(s.canCallAt(lx, lz)).toBe(true);
+    expect(s.callerSpot).toEqual(landing);
+  } finally {
+    s.dispose();
+    d.close();
+    G.singer = previous;
+  }
+});

@@ -30,6 +30,8 @@ const FINALE_RUNOUT = 52;
 const FINALE_CLEARANCE = 8;
 const FINALE_SAND_CLEARANCE = 7;
 const FINALE_OFFSETS = [15, 13.5, 16.5];
+const DEFAULT_BOSS_LEASH = 170;
+const FINALE_LEASH_ROOM = 80;
 
 export const SINGER_TUNING = {
   // --- body ------------------------------------------------------------------------------------
@@ -547,9 +549,10 @@ export class Singer extends Actor {
     const leash = this.leash;
     const room = leash ? leash.r - Math.max(Math.hypot(x - leash.x, z - leash.z),
       rider ? Math.hypot(rider.x - leash.x, rider.z - leash.z) : 0) : -Infinity;
-    if (room < 50) {
-      if (rider && distance > 140) this.setLeash({ x: (x + rider.x) * 0.5, z: (z + rider.z) * 0.5 }, distance * 0.5 + 95);
-      else this.setLeash({ x, z }, 170);
+    if (room < FINALE_LEASH_ROOM) {
+      if (rider && distance > DEFAULT_BOSS_LEASH - FINALE_LEASH_ROOM) {
+        this.setLeash({ x: (x + rider.x) * 0.5, z: (z + rider.z) * 0.5 }, distance * 0.5 + 95);
+      } else this.setLeash({ x, z }, DEFAULT_BOSS_LEASH);
     }
     if (this.hasPlayer) return;
     const point = this.callerSpot;
