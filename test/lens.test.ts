@@ -327,3 +327,31 @@ test.each([.41,402/874,.62,.81,1,1.6,2.16])('keep the answering hands in the cha
     G.dungeon=old;
   }
 });
+
+test.each([.46,1.6,2.16])('keeps the feet in frame through a mounted draw and return at aspect %f',aspect=>{
+  const {rig,combat}=stage(aspect);
+  const old=G.camels;
+  combat.lockTarget=null;
+  try {
+    G.camels={riding:true,saddleProgress:1};
+    G.motor.setExternal(true);
+    G.motor.pos.set(0,2,0);
+    rig.snap(0,-.12);
+    for(const mode of ['mount','first','mount'] as const) {
+      rig.setMode(mode);
+      for(let i=0;i<80;i++)rig.update(1/60);
+      const cam=G.camera;
+      if(mode==='first') {
+        expect(cam.position.y).toBeCloseTo(3.01,2);
+        expect(cam.position.distanceTo(rig.aimOrigin)).toBeLessThan(.001);
+        continue;
+      }
+      const head=new THREE.Vector3(0,2.93,0).project(cam);
+      const feet=new THREE.Vector3(0,0,.65).project(cam);
+      expect(feet.y).toBeGreaterThan(-.93);
+      expect(feet.y).toBeLessThan(-.49);
+      expect(head.y).toBeGreaterThan(-.07);
+      expect(head.y).toBeLessThan(.25);
+    }
+  }finally{G.camels=old;}
+});

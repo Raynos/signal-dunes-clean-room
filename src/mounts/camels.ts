@@ -134,6 +134,11 @@ export class Camels {
     return this.phase !== 'none';
   }
 
+  /** Visual transfer onto the cushion. During the jump the motor carries the arc. */
+  get saddleProgress(): number {
+    return this.phase==='riding' ? 1 : this.phase==='mounting' ? clamp01(this.hopT/CAMEL_TUNING.mountTime) : 0;
+  }
+
   /** Is the player allowed camels yet (Hask's quest step or a purchase)? */
   get unlocked(): boolean {
     const s = G.story;
@@ -297,7 +302,7 @@ export class Camels {
     if (c.role !== 'owned') c.role = 'stray';
     c.strayT = 0;
     this.setPrompt(null);
-    G.cam?.setMode('mount');
+    G.cam?.setMode(G.combat?.stance==='ranged'?'first':'mount');
     return true;
   }
 
@@ -449,7 +454,7 @@ export class Camels {
       m.setExternal(false);
     }
     this.setPrompt(null);
-    G.cam?.setMode('third');
+    G.cam?.setMode(G.combat?.stance==='ranged'?'first':'third');
     const cam = G.cam as any;
     if (cam && 'roll' in cam) cam.roll = 0;
     if (c && (wasRiding || mode !== 'none')) {

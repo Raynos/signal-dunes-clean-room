@@ -1452,3 +1452,48 @@ MEDIA_SHOTS.push({
     return info;
   }
 });
+
+// Mount, draw, aim, put away, turn onto the road, step off, turn
+// back into the saddle, then jump clear. Only the loadout and opening
+// position are staged. Keep the real chase and first person transitions.
+MEDIA_SHOTS.push({
+  id:'play/post',hour:'golden',story:'main_04_bones',keep:true,
+  sequence:[28,45,73,103,142,181,224,258,288,351,376,392,408,428,458,524,548,553,570,602,651,693,741],
+  async setup(M,A){
+    const g=A.g,i=g.input;
+    A.clear();
+    duelKit(A,10);
+    g.cheat.mounts();
+    const a=A.face(-67,13,-127,26);
+    const c=this.c=g.camels.owned;
+    A.place(-67,13,a);
+    c.placeAt(-67+Math.cos(a)*1.5,13-Math.sin(a)*1.5,a);
+    g.cam.snap(a,-.125);
+    this.start=g.time.frame;
+    this.events=[];
+    for(const name of ['mount:on','mount:off','combat:shoot','camera:mode'])
+      g.events.on(name,ev=>this.events.push([g.time.frame-this.start,name,ev.mode]));
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const n=g.time.frame-this.start;
+      i.virtualPress('interact',n===10||n===355||n===381||n===662||n===711);
+      i.virtualPress('swap',n===77||n===110||(n>=172&&n<217)||n===608||n===637);
+      i.virtualPress('attack',n>137&&n<162);
+      A.stick(n>=198&&n<284?{x:n<248?-.39:.61,y:1}:n>422&&n<510?{x:0,y:1}:null);
+      i.virtualPress('dash',n>=220&&n<267);
+      i.virtualPress('jump',n>=522&&n<553);
+    });
+    await M.frames(21);
+  },
+  async take(frame,M,A){
+    const g=A.g,c=this.c,rig=g.playerRig;
+    const dn=frame-(g.time.frame-this.start);
+    if(dn>0)await M.step(dn);
+    const v=c.pos.clone(),head=rig.body.bones.head.localToWorld(v.set(0,.083,-.079));
+    const low=c.pos.clone().project(g.camera);
+    const eye=head.distanceTo(g.camera.position),crown=head.project(g.camera).toArray();
+    return {time:g.time.frame-this.start,mounted:g.camels.phase,motor:g.motor.state,speed:c.speed,
+      mode:g.cam.mode,stance:g.combat.stance,fp:g.cam.fpBlend,head:crown,step:low.y,eye,
+      loops:rig.reins?.mesh.visible,events:this.events.splice(0),pos:g.motor.pos.toArray()};
+  }
+});
