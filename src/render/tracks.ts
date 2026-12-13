@@ -25,8 +25,6 @@ export class Tracks {
   private lastX = 0;
   private lastZ = 0;
   private hasLast = false;
-  private hoofT = 0;
-  private hoofSide = 1;
 
   constructor() {
     const t = new THREE.DataTexture(this.data, N, N, THREE.RedFormat, THREE.UnsignedByteType);
@@ -52,6 +50,16 @@ export class Tracks {
       this.stamp(x,z,.042,d*.76);
       this.stamp(x+dx*.066,z+dz*.066,.071,d*.94);
       this.stamp(x+dx*.113,z+dz*.113,.058,d*.81);
+    });
+    ev.on('camel:step', ({x,z,yaw,foot,surface,strength,skid}) => {
+      if (surface==='water' || surface==='rock' || G.dungeon?.inside) return;
+      const deep=surface==='sand'||surface==='ash';
+      const force=Math.min(.93,.37+.36*strength)*(deep ? 1 : .4);
+      const a=yaw+(foot%2?-.052:.052), dx=-Math.sin(a), dz=-Math.cos(a);
+      // Two small toes spread in front of a broad oval pad.
+      this.stamp(x-.033*dx,z-.033*dz,.105,force);
+      for(const side of [-1,1]) this.stamp(x+.064*dx-side*.044*dz,z+.064*dz+side*.044*dx,.056,force*.87);
+      if(skid && deep)this.line(x,z,x+dx*.36,z+dz*.36,.106,force*.85);
     });
     ev.on('player:land', (e) => {
       const mm = G.motor;
@@ -137,7 +145,7 @@ export class Tracks {
     const px = m.pos.x, pz = m.pos.z;
     if (Math.abs(px - this.cx) > RECENTER || Math.abs(pz - this.cz) > RECENTER) this.recenter(px, pz);
 
-    // Continuous marks: the surf groove, a dodge roll, a mount's hooves.
+    // Continuous marks from a surf groove or dodge. Hooves stamp at contact.
     const moved = this.hasLast ? Math.hypot(px - this.lastX, pz - this.lastZ) : 0;
     if (this.hasLast && moved > .02 && moved < 4 && m.grounded && !G.dungeon?.inside
         && !G.uzur?.onBoard && m.surface !== 'water' && m.surface !== 'rock') {
@@ -145,16 +153,6 @@ export class Tracks {
         this.line(this.lastX, this.lastZ, px, pz, 0.26 + Math.min(0.2, Math.abs(m.carve) * 0.12), 0.85);
       } else if (m.state === 'dodge') {
         this.line(this.lastX, this.lastZ, px, pz, 0.3, 0.55);
-      }
-    }
-    if (m.state === 'external' && G.camels?.riding && moved > 0.01) {
-      this.hoofT += moved;
-      if (this.hoofT > 0.75) {
-        this.hoofT = 0;
-        this.hoofSide = -this.hoofSide;
-        const rx = Math.cos(m.yaw) * 0.28 * this.hoofSide, rz = -Math.sin(m.yaw) * 0.28 * this.hoofSide;
-        this.stamp(px + rx, pz + rz, 0.17, 0.7);
-        this.stamp(px + rx + Math.sin(m.yaw) * 1.3, pz + rz + Math.cos(m.yaw) * 1.3, 0.17, 0.7);
       }
     }
     this.lastX = px; this.lastZ = pz; this.hasLast = true;

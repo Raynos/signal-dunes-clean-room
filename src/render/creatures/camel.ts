@@ -2,6 +2,7 @@
 // raiders' armoured war camel. Same rig and gait as the other quadrupeds (it paces, then gallops).
 
 import { head, lidBone } from './dromedary';
+import { softPad } from './pads';
 import { MountSkin, barding, folds, hollowBanner, ridingHalter } from './bridle';
 import { R, cachedModel, hash, lerp, mixc, shadec, type BeastModel, type Ring, type Skin, type V3 } from './beastKit';
 import { QB, Quad, quadLeg, quadRig, spineSkin, type QuadSpec } from './quad';
@@ -108,8 +109,8 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     R(S.tail[3], 0.008, 0.008, C.dark, QB.tail3),
   ], { radial: 6, cap0: -1, cap1: 0.5 });
   for (const s of [-1, 1]) {
-    quadLeg(g, S.front, s, QB.chest, s < 0 ? [QB.flU, QB.flL, QB.flF] : [QB.frU, QB.frL, QB.frF], C.back, mixc(C.back, C.dark, 0.5), { radial: 8, knob: 1.3, footCol: C.foot, footR: 0.09 });
-    quadLeg(g, S.hind, s, QB.hips, s < 0 ? [QB.hlU, QB.hlL, QB.hlF] : [QB.hrU, QB.hrL, QB.hrF], C.back, mixc(C.back, C.dark, 0.5), { radial: 8, knob: 1.3, footCol: C.foot, footR: 0.09 });
+    quadLeg(g, S.front, s, QB.chest, s < 0 ? [QB.flU, QB.flL, QB.flF] : [QB.frU, QB.frL, QB.frF], C.back, mixc(C.back, C.dark, 0.5), { radial: 8, knob: 1.3, separatePad:true });
+    quadLeg(g, S.hind, s, QB.hips, s < 0 ? [QB.hlU, QB.hlL, QB.hlF] : [QB.hrU, QB.hrL, QB.hrF], C.back, mixc(C.back, C.dark, 0.5), { radial: 8, knob: 1.3, separatePad:true });
     // knee callus
     g.blob([s * 0.185, 0.57, -0.585], 0.045, 0.05, 0.03, C.dark, s < 0 ? QB.flL : QB.frL, 6, 4);
   }
@@ -226,6 +227,14 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
   if (mode === 'armoured') {
     barding(g,captain);
     if(captain)hollowBanner(g,rig);
+  }
+  for(const s of [-1,1]){
+    const left=s<0;
+    for(const front of [true,false]){
+      const [x,y,z]=(front?S.front:S.hind).toe;
+      softPad(g,rig,[x*s,y,z],front?(left?QB.flF:QB.frF):(left?QB.hlF:QB.hrF),
+        (front?'fore':'hind')+(left?' left':' right'),mixc(C.back,C.dark,.5),C.foot);
+    }
   }
   const tall = mode === 'pack' || mode === 'armoured';
   return {

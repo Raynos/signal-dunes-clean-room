@@ -1458,6 +1458,59 @@ MEDIA_SHOTS.push({
   }
 });
 
+// Regular steer, dash and brake under an independent camera. Re-measure
+// the actual pad pivots after skinning as well as the marks from the road.
+MEDIA_SHOTS.push({
+  id:'proof/pads',hour:'golden',story:'main_04_bones',
+  sequence:['stance','start','walk','pace','run','load','brace','dust','print','settle'],
+  async setup(M,A){
+    const g=A.g, heading=A.face(-60,14,-120,20);
+    this.c=await MS.camel(M,A,-60,14,heading);
+    this.time=0;
+    this.drive=false;
+    this.stamps=[];
+    this.samples=[];
+    const c=this.c;
+    M.cam({yaw:heading,pitch:-.185});await M.frames(2);
+    // The actor updates before this script's input callback.
+    g.events.on('camel:step',p=>{if(this.drive)this.stamps.push({t:this.time+1,...p});});
+    g.stage.update.push(dt=>{
+      if(dt<=0 || !this.drive)return;
+      this.time++;
+      const turn=g.cam.yaw-heading;
+      A.stick(this.time<173?{x:Math.sin(turn),y:Math.cos(turn)}:null);
+      if(this.time===84)g.input.virtualPress('dash',true);
+      if(this.time===173)g.input.virtualPress('dash',false);
+    });
+    const v=c.pos.clone();
+    g.stage.late.push(()=>{
+      const p=c.body?.pose.steps;
+      if(!this.drive || !p)return;
+      const toes=['fore left','fore right','hind left','hind right'].map((name,i)=>{
+        const b=c.body.root.getObjectByName(name),f=p.pads[i];
+        b.localToWorld(v.set(0,-.069,0));
+        return [v.x,v.y,v.z,f.wx,f.wy,f.wz,+f.contact,+f.landed,f.lift];
+      });
+      this.samples.push([this.time,c.speed,c.yaw,c.pitch,+c.skidding,toes]);
+    });
+  },
+  async take(key,M,A){
+    const c=this.c,p=c.pos;
+    const lens=(x,y,z)=>()=>[p.x+Math.cos(c.yaw)*x+Math.sin(c.yaw)*z,p.y+y,p.z-Math.sin(c.yaw)*x+Math.cos(c.yaw)*z];
+    const side=key==='run'||key==='brace';
+    const print=key==='print',near=key==='stance';
+    const fov=A.g.camera.aspect<.8?68:42;
+    M.cam(near?{pos:lens(.96,.21,-1.13),at:lens(.07,.19,-.53),fov}
+      :print?{pos:lens(-1.7,3.05,5.7),at:lens(0,.05,2.74),fov}
+      :side?{pos:lens(5.89,.94,.11),at:lens(0,1.44,-.04),fov}
+      :{pos:lens(2.81,.59,-.48),at:lens(0,.825,.0),fov});
+    if(!near)this.drive=true;
+    const times={stance:0,start:29,walk:48,pace:83,run:151,load:169,brace:181,dust:199,print:244,settle:292};
+    await M.step(Math.max(4,times[key]-this.time));
+    return {t:this.time,speed:c.speed,position:p.toArray(),yaw:c.yaw,footsteps:this.stamps.splice(0),feet:this.samples.splice(0)};
+  }
+});
+
 // A real under-sand patrol moves in from the rider's left. The test camera
 // holds on both ears. No pose setters or direct motion of the source.
 MEDIA_SHOTS.push({
