@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CameraArm } from './cameraArm';
 import { DuelFrame } from './duelFrame';
+import { LowMelee } from './lowMelee';
 import { G } from '../core/g';
 import type { CameraRigApi, CameraMode } from '../core/contracts';
 import { groundYBelow, raycastWorld } from '../core/physics';
@@ -68,6 +69,7 @@ export class CameraRig implements CameraRigApi {
   private dist = 5;
   private arm = new CameraArm();
   private duel = new DuelFrame();
+  private low = new LowMelee();
   get boom() { return this.arm.reach; }
   private adsT = 0;
   private adsOn = false;
@@ -176,6 +178,7 @@ export class CameraRig implements CameraRigApi {
     this.landingY = -Infinity;
     this.arm.reset();
     this.duel.reset();
+    this.low.reset();
   }
 
   update(dt: number) {
@@ -209,6 +212,7 @@ export class CameraRig implements CameraRigApi {
     const reduced = !!settings?.reduceMotion;
     const followLock = !G.paused && !cine.active && this.mode === 'third' && !this.follow && !this.adsOn;
     this.duel.update(this,dt,followLock,Math.abs(look.yaw)+Math.abs(look.pitch),reduced);
+    this.low.update(this,dt,followLock,Math.abs(look.yaw)+Math.abs(look.pitch),reduced);
     if (Number.isFinite(this.landingY)) {
       // Roll over the lip on a high cast. Preserve the heading and yield
       // immediately to a new look, lock, cast or first-person aim.
@@ -276,8 +280,8 @@ export class CameraRig implements CameraRigApi {
     const shY = noise2(tn, 7.7, 92) * sh * 0.045;
     const shR = noise2(tn, 13.1, 93) * sh * 0.07;
 
-    const yaw = this.yaw + this.kickY + shY;
-    const pitch = clamp(this.pitch + this.kickP + shP, -1.5, 1.5);
+    const yaw = this.yaw + this.low.yaw + this.kickY + shY;
+    const pitch = clamp(this.pitch + this.low.pitch + this.kickP + shP, -1.5, 1.5);
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     _f.set(-Math.sin(yaw) * cp, sp, -Math.cos(yaw) * cp);
     _r.set(Math.cos(yaw), 0, -Math.sin(yaw));
