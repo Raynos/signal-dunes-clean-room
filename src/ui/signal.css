@@ -177,6 +177,7 @@
 .memory-meta time { margin-inline-start: auto; min-width: 3ch; font-variant-numeric: tabular-nums; }
 .memory-name { font-size: clamp(13px, calc(13px * var(--text-scale, 1)), 18px); font-weight: 650; }
 .memory-water { color: #c8d8d2; }
+.sd-ui[data-memory] .w-map .zone { visibility: hidden; }
 .sd-ui[data-layout="portrait"][data-memory] .w-target { top: calc(145px + var(--sat)); }
 
 .sd-ui .w-vitals, .sd-ui .w-orb, .sd-ui .w-xp { opacity: 0; transition: opacity .28s ease; }
