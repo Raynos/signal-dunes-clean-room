@@ -83,3 +83,51 @@ it('keeps the wood, hanging fruit and frond on their own surfaces in a single ca
   expect(mesh.castShadow).toBe(true);
   geometry.dispose();
 });
+
+it('exchanges a near frond once for individual, rolled blades and keeps the sun proxy',()=>{
+  const tree={x:0,y:0,z:0,h:7.8,yaw:.38,lean:.17,seed:14};
+  const mesh=buildGrove([tree],'near');
+  const eye=new THREE.Vector3(0,7.83,.63);
+  const far=new THREE.Vector3(-13,1.6,19);
+  mesh.closeFronds.select(far);
+  expect(mesh.children.length).toBe(0);
+  mesh.closeFronds.select(eye);
+  const near=mesh.children[0] as THREE.Mesh;
+  expect(near.visible).toBe(true);
+  expect(near.castShadow).toBe(false);
+  expect(near.receiveShadow).toBe(true);
+  expect(near.material).toBe(mesh.material);
+  const {position:p,aPalm:mode,normal}=near.geometry.attributes;
+  const count=near.geometry.drawRange.count;
+  const idx=near.geometry.index!;
+  expect(count/3).toBeGreaterThan(20000);
+  expect(count/3).toBeLessThanOrEqual(42*(136*18+48));
+  const v=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),n=new THREE.Vector3();
+  let wrong=0,degenerate=0,flip=0;
+  for(let i=0;i<count;i+=3){
+    const start=idx.getX(i),mid=idx.getX(i+1),end=idx.getX(i+2);
+    if(Math.max(start,mid,end)>=p.count || mode.getX(start)!==4)wrong++;
+    v.fromBufferAttribute(p,start);
+    a.fromBufferAttribute(p,mid).sub(v);
+    b.fromBufferAttribute(p,end).sub(v);
+    n.fromBufferAttribute(normal,start);
+    if(!(Math.abs(n.length()-1)<.00001) || !Number.isFinite(v.length()))wrong++;
+    v.crossVectors(a,b);
+    if(v.lengthSq()<1e-17)degenerate++;
+    if(v.dot(n)<0)flip++;
+  }
+  expect(wrong).toBe(0);
+  expect(degenerate).toBe(0);
+  expect(flip/count*3).toBeLessThan(.05);
+  const version=idx.version;
+  mesh.closeFronds.select(eye);
+  expect(idx.version).toBe(version);
+  mesh.closeFronds.select(far);
+  expect(near.visible).toBe(false);
+  expect(near.geometry.drawRange.count).toBe(0);
+  mesh.closeFronds.select(eye);
+  expect(mesh.children).toHaveLength(1);
+  expect(near.geometry.drawRange.count).toBe(count);
+  near.geometry.dispose();
+  mesh.geometry.dispose();
+});

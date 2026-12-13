@@ -94,6 +94,19 @@ const pigment=/* glsl */`
   } else if(vKind<4.5) {
     // Each exposed side of the leaflet sees the same warm sun through
     // the back. A folded edge reflects a thin cool line from the sky.
+    if(vKind>3.5) {
+      // Long fibres run down the exposed fold, with a hard waxy rim
+      // and an intermittent bronze line along one drying edge.
+      vec2 axis=vec2(vLeaf.x*.52,vLeaf.y);
+      vec4 grain=texture2D(uNoiseTex,axis*vec2(.35,.057));
+      vec4 hairs=texture2D(uNoiseTex,axis*vec2(1.09,.22)+grain.ra*.36);
+      float screen=1.-smoothstep(.06,.35,fwidth(axis.x));
+      float rim=smoothstep(.74,.99,abs(vLeaf.x));
+      float vein=1.-smoothstep(.012,.11,abs(vLeaf.x));
+      c*=1.+(hairs.a-.5)*.48+(.66*vein+.25*rim)*screen+.52*(grain.g-.5);
+      c=mix(c,c*vec3(1.6,1.05,.65),rim*smoothstep(.39,.63,grain.r));
+      fibre=vec3(.574,0.,.5);
+    }
     float fold=fibre.b-.5;
     normal=normalize(normal+vec3(.37,.16,.2)*fold);
     c=mix(c,c*vec3(1.46,1.05,.61),clamp(fibre.g,0.,1.));

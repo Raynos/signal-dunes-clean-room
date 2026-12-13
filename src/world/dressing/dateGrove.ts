@@ -5,6 +5,8 @@ import { mulberry32, type Rng } from '../../core/math';
 import { SunReach, VisibleTiles, type Table } from '../../render/visibility';
 import { canopyLight, canopyShade } from './groveLight';
 import { frondCharts } from './pinnae';
+import { G } from '../../core/g';
+import { CloseFronds, type Frond } from './closeFronds';
 import type { Area } from './kit';
 
 const pi=Math.PI,tau=2*pi;
@@ -49,6 +51,7 @@ class Grove {
   private visible:Table['tiles']=[];
   private casters:Table['tiles']=[];
   private bounds=new THREE.Box3();
+  readonly sprays:Frond[]=[];
 
   vertex(p:THREE.Vector3,n:THREE.Vector3,col:number,value:number,u:number,w:number,kind:number,flex:number,delay=0,ripple=0) {
     const i=this.pos.length/3;
@@ -71,6 +74,7 @@ class Grove {
     this.casters.push({bounds,start:this.light.length,end:this.light.length+cuts[shadow].length});
     this.detail.push(...full);
     this.light.push(...cuts[shadow]);
+    return this.visible[this.visible.length-1];
   }
 
   build(name:string) {
@@ -115,7 +119,8 @@ class Grove {
       geometry.setIndex(original);
       geometry.setDrawRange(0,Infinity);
     };
-    return mesh;
+    const near=new CloseFronds(mesh,this.sprays,G.quality?.isMobile?24:42);
+    return Object.assign(mesh,{closeFronds:near});
   }
 }
 
@@ -254,7 +259,8 @@ function crown(g:Grove,base:THREE.Vector3,r:Rng,size:number) {
         }else band(group[layer],a,a+2,b,b+2);
       }
     }
-    g.part(group);
+    const tile=g.part(group);
+    g.sprays.push({root,chart,tile,distance:Infinity});
   }
 }
 
@@ -318,6 +324,8 @@ export function buildGrove(trees:readonly Palm[],name:string) {
 export function finishGrove(A:Area,group:THREE.Object3D) {
   const trees=groups.get(A);
   if(!trees?.length)return;
-  group.add(buildGrove(trees,A.name));
+  const grove=buildGrove(trees,A.name);
+  group.add(grove);
+  G.stage?.late.push(()=>grove.closeFronds.select(G.camera.position));
   groups.delete(A);
 }
