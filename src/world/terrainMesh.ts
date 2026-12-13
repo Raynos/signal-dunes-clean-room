@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { sandCombs, sandMinerals } from '../render/sandBed';
+import { saltPlates } from '../render/halite';
 import { skipCut, tilesFor, VisibleTiles } from '../render/visibility';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { GRID_N, rawHeight, type TerrainData } from './height';
@@ -259,6 +260,7 @@ ${ATMO_PARS}
 uniform sampler2D uNormalTex;
 uniform sampler2D uComb;
 uniform sampler2D uMinerals;
+uniform sampler2D uHalite;
 uniform sampler2D uSplatA;
 uniform sampler2D uSplatB;
 uniform sampler2D uNoiseTex;
@@ -297,7 +299,8 @@ void main() {
   N = normalize(mix(N, vFarN, vOutside));
   float crest = (nt.b * 2.0 - 1.0) * inside;
   float ao = mix(1.0, nt.a, inside);
-  vec4 sA = texture2D(uSplatA, uvZ) * inside;
+  vec4 bank = texture2D(uSplatA, uvZ);
+  vec4 sA = bank * inside;
   vec4 sB = texture2D(uSplatB, uvZ) * inside;
   float ash = sA.r, salt = sA.g, red = sA.b, soil = sA.a;
   float rock = sB.g, scree = sB.b;
@@ -312,6 +315,15 @@ void main() {
   vec4 n1 = texture2D(uNoiseTex, wp.xz * 0.011);
   vec4 n2 = texture2D(uNoiseTex, wp.xz * 0.053 + 0.31);
   vec4 n3 = texture2D(uNoiseTex, wp.xz * 0.37 + 0.67);
+
+  // The high-res survey ends halfway across this lake. Continue the
+  // salt across the join, then wrap it around the actual far contours.
+  // The clamped bank excludes low valleys on the other side of the map.
+  float waterline = (n1.r-.5)*3.8 + (n2.g-.5)*1.46 + (n3.b-.5)*.37;
+  float basin = 1. - smoothstep(-14.34,-9.65,wp.y + waterline);
+  float outer = smoothstep(251.,279.,max(wp.x,wp.z));
+  salt = mix(bank.g, bank.g*basin, outer);
+  salt *= 1.-smoothstep(307.,371.,max(wp.x,wp.z));
 
   // Settled stone combs and presses the bed. Keep this on world sand at every clipmap level.
   // WakeMesh shares these uniforms and the same fragment shader, even as its surface rises.
@@ -414,26 +426,33 @@ void main() {
     alb = mix(alb, rc, rock);
   }
 
-  // salt pan: polygonal crust cracks
+  // Dry, raised plates. The Mirror still holds a film over their low
+  // centres. At the shore, last season's brine stains lie in long bands.
   float gloss = 0.0;
+  vec2 saltUV = wp.xz/14.32 + (n1.rg-.5)*.14 + (n2.gr-.5)*.018;
+  vec2 saltDx = dFdx(saltUV), saltDy = dFdy(saltUV);
   if (salt > 0.01) {
-    vec2 sp = wp.xz * 0.19 + (n2.rg - 0.5) * 0.5;
-    vec2 ip = floor(sp);
-    vec2 fp = fract(sp);
-    float f1 = 8.0, f2 = 8.0;
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-      vec2 o = vec2(float(i), float(j));
-      vec2 h2 = fract(sin(vec2(dot(ip + o, vec2(127.1, 311.7)), dot(ip + o, vec2(269.5, 183.3)))) * 43758.5453);
-      float dd = length(o + h2 - fp);
-      if (dd < f1) { f2 = f1; f1 = dd; } else if (dd < f2) { f2 = dd; }
-    }
-    float crack = 1.0 - smoothstep(0.0, 0.07, f2 - f1);
-    float ridge = smoothstep(0.07, 0.2, f2 - f1) * (1.0 - smoothstep(0.2, 0.42, f2 - f1));
-    float cfade = 1.0 - smoothstep(60.0, 190.0, dist);
-    vec3 sc = uColSalt * (0.9 + tone * 0.16) * (1.0 - crack * 0.42 * cfade) + ridge * 0.035 * cfade;
+    vec4 halite = textureGrad(uHalite,saltUV,saltDx,saltDy);
+    float seam = 1.-smoothstep(.021,.37,halite.a);
+    float precip = smoothstep(.47,.82,halite.a);
+    float panY = wp.y + 15. + waterline*.58 + (n1.g-.5)*2.35;
+    float bath = length((wp.xz-vec2(150.,132.))*vec2(.92,1.17));
+    float mirror = 1.-smoothstep(11.,24.,bath + 4.8*waterline);
+    float flood = max(.55*smoothstep(.48,.74,n1.g-.21*panY),mirror);
+    float fill = (1.-smoothstep(.46,.74,halite.a))*flood;
+    float ledge = smoothstep(.34,1.42,panY) + .28*smoothstep(-.65,.2,panY);
+    float brine = smoothstep(.79,1.16,ledge+.43*n2.g);
+    float rim = 1.-smoothstep(.12,.86,abs(panY-.76));
+    vec3 sc = uColSalt*(.81+.17*tone+.28*(halite.a-.41));
+    sc *= mix(vec3(1.),vec3(.61,.74,.80),fill);
+    sc *= mix(vec3(1.),vec3(.58,.46,.39),brine*.75+rim*.26);
+    sc += precip*vec3(.24,.24,.21) + .036*rim;
+    sc *= mix(vec3(1.),vec3(.29,.21,.17),seam)*mix(.16,1.,halite.b);
     alb = mix(alb, sc, salt);
-    Nd = normalize(mix(Nd, normalize(N + vec3(n3.r - 0.5, 0.0, n3.g - 0.5) * 0.05), salt));
-    gloss = salt * (0.5 + 0.5 * smoothstep(0.35, 0.7, n1.g)) * (1.0 - crack * cfade);
+    vec2 saltSlope = (halite.rg-.5)*4.2 + (quartz.rg-.5)*.58 + (grains.rg-.5)*.49;
+    vec3 beds = normalize(N - vec3(saltSlope.x,0.,saltSlope.y)*(1.-.87*fill));
+    Nd = normalize(mix(Nd,beds,salt));
+    gloss = salt * (.16 + .78*fill) * (1.-seam*.91);
   }
 
   // road: packed bed, half-buried flagstones, wheel ruts
@@ -563,6 +582,7 @@ export class TerrainMesh {
       uTrackDepth: { value: .008 },
       uTracks: { value: null },
       uComb: { value: sandCombs() },
+      uHalite: { value: saltPlates() },
       uMinerals: { value: sandMinerals() },
       uTrackRect: { value: this.trackRect },
       uSleeperScour: { value: null },

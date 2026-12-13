@@ -6,6 +6,7 @@ import { G } from '../core/g';
 import { addStaticGeometry } from '../core/physics';
 import { MASSIFS, ARCHES } from './zone';
 import { northRange } from './northRange';
+import { saltRange } from './saltRange';
 import { buildMassifGeometry, buildArchGeometry, makeRockMaterial, ROCK_PALETTES } from './rocks';
 
 const IDENT = new THREE.Matrix4();
@@ -46,7 +47,7 @@ export function buildLandforms(): Landforms {
     addStaticGeometry(geo, IDENT);
   }
   for (const mesh of group.children) mesh.userData.sunCaster = true;
-  group.add(northRange());
+  group.add(northRange(), saltRange());
   G.scene.add(group);
   return { group, mats };
 }

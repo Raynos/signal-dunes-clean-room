@@ -11,7 +11,7 @@ import { mulberry32, type Rng } from '../../core/math';
 import { addStaticBox, addStaticCylinder, addStaticTrimesh } from '../../core/physics';
 import { makeRockMaterial, buildBoulderGeometry, ROCK_PALETTES, type RockPalette } from '../rocks';
 
-export const S = { PLASTER: 0, WOOD: 1, STONE: 2, BONE: 3, CLOTH: 4, METAL: 5, GLASS: 6, LEAF: 7, VOID: 8 } as const;
+export const S = { PLASTER: 0, WOOD: 1, STONE: 2, BONE: 3, CLOTH: 4, METAL: 5, GLASS: 6, LEAF: 7, VOID: 8, FULGURITE: 9 } as const;
 
 export interface AddOpts {
   color?: number;
@@ -534,6 +534,32 @@ uniform vec4 uSightline;`)
     float thru = max(dot(-wN, uSunDir), 0.0);
     totalEmissiveRadiance += c * uSunColor * thru * 0.4 * vec3(1.0, 1.05, 0.6);
     dustK = 0.0;
+  } else if (st > 8.5) {
+    // The glass has a dark passage down its centre. Use the facet's own
+    // thickness and trapped inclusions to break up the sky and sand seen
+    // inside it. Frost collects on the cut edges of the exposed prism.
+    float facing=clamp(dot(wN,Vw),0.,1.);
+    float edge=abs(vPUv.x*2.-1.);
+    float rim=smoothstep(.81,.99,edge);
+    float flute=wp.y*.76+nB.b*.42+nA.r*.62+wp.z*.072-wp.x*.18;
+    float split=(1.-smoothstep(.009,.041,abs(fract(flute)-.5)))*smoothstep(.38,.66,nB.g);
+    float bubble=smoothstep(.68,.775,nB.r*nA.g+.32*nB.b);
+    vec3 rd=reflect(-Vw,wN);
+    vec3 sky=mix(uSkyHorizon,uSkyZenith,smoothstep(.06,.95,rd.y));
+    vec3 env=mix(uDustCol*(uAmbSky+.21*uSunColor),sky,smoothstep(-.16,.12,rd.y));
+    float fr=.035+.81*pow(1.-facing,4.);
+    float path=mix(.38,1.,smoothstep(.22,.84,nA.b*.39+nB.g*.61));
+    float clear=smoothstep(.035,.32,c.g);
+    float thru=pow(max(0.,dot(-Vw,uSunDir)),4.);
+    float glint=pow(max(0.,dot(rd,uSunDir)),157.);
+    float day=clamp(uSunColor.g*.37+.12,0.,1.);
+    float frost=clear*(.31*split + .73*bubble + .73*rim);
+    c *= .18 + path*(.28+.42*edge);
+    c = mix(c,vec3(.75,.91,.83),clamp(frost,0.,.84));
+    totalEmissiveRadiance += env * (fr + clear*.06) + uSunColor * glint*.85
+      + vec3(.16,.8,.76)*clear*day*(.04+.13*path+.36*thru)
+      + vec3(.6,.95,1.)*clear*rim*(.06+.17*day);
+    dustK=.36;
   } else {
     c = vec3(0.012, 0.01, 0.009);
     dustK = 0.0;
