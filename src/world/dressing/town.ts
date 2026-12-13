@@ -27,6 +27,7 @@ import { approachBands, finishTownDetail, gateTextile, tradeCanopy, type HouseSt
 import { braskForge, wellHead } from './lastwaterTrades';
 import { nettleWorkshop, nettleBench } from './lastwaterNettle';
 import { dressWardenHall, wardenVessels } from './wardenHall';
+import { archiveInkStocks, dressArchive } from './onnowayArchive';
 import { loomPanel } from './shelter';
 import { oilLantern, streetLamp } from './lastwaterFixtures';
 import { perimeterButtress, perimeterGateTower, perimeterWall } from './lastwaterPerimeter';
@@ -50,14 +51,11 @@ export function buildTown(parent: THREE.Object3D): Area {
   });
   dressWardenHall(A, masonry, parent, hy);
 
-  // Archive (Onnoway): domed, with stone tablets stacked outside
-  const ay = house(A, -17, -12.5, 7, 6, 3.6, SO, { color: 0xe3caa3, dome: true, awning: [PAL.cream, PAL.teal], windows: 2, facade: finish('archive') });
-  for (let i = 0; i < 5; i++) {
-    b.box(-19.6 + i * 0.5, ay, -8.9 + (i % 2) * 0.12, 0.42, 0.9 + r() * 0.3, 0.1, { color: PAL.stone, surf: S.STONE, rx: -0.22, tint: 0.1 });
-  }
-  b.box(-13.9, ay, -8.4, 1.5, 0.75, 0.8, { color: PAL.wood, surf: S.WOOD, ao: 0.3 });
-  b.box(-13.9, ay + 0.77, -8.4, 0.5, 0.05, 0.7, { color: PAL.cream, surf: S.CLOTH, ground: null, ry: 0.2 });
-  A.solid(-13.9, ay + 0.4, -8.4, 0.75, 0.4, 0.4);
+  // Onnoway’s fragments, working desk and public rubbings
+  const ay = house(A, -17, -12.5, 7, 6, 3.6, SO, {
+    color: 0xe3caa3, wallSurface: S.RAMMED, dome: true, lantern: false, windows: 2, facade: finish('archive'),
+  });
+  dressArchive(A, masonry, parent, ay);
 
   // Nettle's sheltered bench, dyed samples and stretched pelts
   const ny = house(A, -19.5, 1, 6, 4.5, 3.1, W, {
@@ -370,7 +368,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   potCluster(A, 5.9, 18.6, 4, 0.5);
   goods(A, 11.5, -6.2, 4, 0.9);
   goods(A, -14.2, -8.6, 3, 0.7);
-  potCluster(A, -21.2, -8.2, 4, 0.6);
+  archiveInkStocks(A);
   rug(A, -22.9, 2.0, 1.6, 2.2, W, [0x885541, 0xb69361]);
   campfire(A, 14.2, 10.6, true);
   for (let i = 0; i < 3; i++) sack(b, 13.2 + Math.cos(i * 2.1) * 1.4, A.h(13.2, 10.6), 10.6 + Math.sin(i * 2.1) * 1.4, 1, i);

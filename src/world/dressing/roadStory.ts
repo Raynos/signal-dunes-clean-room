@@ -144,8 +144,8 @@ function landmark(kind: string): THREE.Mesh {
     } else if (kind === 'full_cistern') {
       b.cyl(0, 0.68, 0, 1.17, 1.17, 0.045, { color: 0x3e7777, color2: 0x83a49b, surf: S.GLASS, seg: 22, ground: null });
       pot(b, 1.64, 0.01, 0.12, 0, 0.78, 0x9f6d53, 0.18);
-    } else if (kind === 'rubbing_wall' || kind === 'survey_rubbing' || kind === 'courier_ledger') {
-      const hi = kind === 'rubbing_wall' ? 1.8 : 0.52;
+    } else if (kind === 'survey_rubbing' || kind === 'courier_ledger') {
+      const hi = 0.52;
       for (const x of [-0.59, 0.57]) b.beam(x, -0.06, -0.24, x * 0.94, hi, -0.07, 0.045, wood);
       b.box(0, hi * 0.66, -0.1, 1.17, 0.59, 0.075, { ...wood, rx: -0.17 });
       for (let i = 0; i < 3; i++) rag(b, (i - 1) * 0.34, hi * 0.72 + 0.52, -0.009, 0.31, 0.46, i % 2 ? 0xb79464 : 0xc8b38c, 0.06 * i);
@@ -246,7 +246,7 @@ export function buildRoadStory(parent: THREE.Object3D, events: Happenings | null
   });
   const repairs = A.finish(parent);
   repairs.visible = false;
-  const landmarks = scenes.markers.map((mark) => {
+  const landmarks = scenes.markers.filter(mark => mark.model !== 'rubbing_wall').map((mark) => {
     const model = landmark(mark.model);
     model.position.set(mark.x, A.h(mark.x, mark.z) + 0.061, mark.z);
     model.rotation.y = 0.74;
