@@ -745,6 +745,7 @@ export function directorUpdate(dt: number): void {
     if (!(dt > 0) || !Number.isFinite(dt)) dt = 0;
     if (dt > 0.25) dt = 0.25;
     S.t += dt;
+    engine()?.setSilence(!!G.dungeon?.silence);
     const m = G.motor;
 
     // Listener: at the player's head when we have one, facing the camera's view yaw.
