@@ -419,7 +419,7 @@ const ch5: QuestDef = {
       journal: 'Set the hook behind the crest plates, where the skin is soft. If the Singer passes you, hold Interact on loose sand to plant the Caller again.',
       objectives: [
         { type: 'event', on: { event: 'singer:hook', match: { phase: 'hooked' } }, text: 'Hook the Singer as it breaches', marker: { poi: 'singers_cradle' } },
-        { type: 'ride', mount: 'singer', text: 'Climb onto its back', at: { x: -196, z: 30 } },
+        { type: 'ride', mount: 'singer', text: 'Climb onto its back' },
       ],
       onComplete: [{ do: 'toast', text: 'Lean to steer. Do not let go.', kind: 'info' }],
     },
