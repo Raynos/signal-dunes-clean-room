@@ -8,6 +8,7 @@ import { avoid, openSight } from './sightline';
 export { markSightline } from './sightline';
 import { finishGrove } from './dateGrove';
 import { pavingSurface } from './pavingSurface';
+import type { MarketShade } from './marketShade';
 import { ceramicSurface } from './ceramicSurface';
 import { rammedEarthSurface } from './rammedEarthSurface';
 import { G } from '../../core/g';
@@ -442,12 +443,16 @@ export function panelGrid(stride: number, cols: readonly number[], rows: readonl
 const propMats = new Map<number, THREE.MeshLambertMaterial>();
 
 /** The one material every prop batch uses. `dust` is the colour of the local sand. */
-export function makePropMaterial(dust = 0xcfa06a): THREE.MeshLambertMaterial {
-  let mat = propMats.get(dust);
+export function makePropMaterial(dust = 0xcfa06a, market?: MarketShade): THREE.MeshLambertMaterial {
+  let mat = market ? undefined : propMats.get(dust);
   if (mat) return mat;
   mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const uDust = { value: new THREE.Color(dust) };
   mat.onBeforeCompile = (shader) => {
+    if (market) {
+      shader.uniforms.uMarket = { value: market.texture };
+      shader.uniforms.uMarketBase = { value: market.y };
+    }
     shader.uniforms.uDustCol = uDust;
     shader.uniforms.uWeaving = { value: weaving() };
     shader.uniforms.uSightline = avoid;
@@ -480,7 +485,8 @@ varying vec2 vPUv;
 uniform sampler2D uNoiseTex;
 uniform vec3 uDustCol;
 uniform sampler2D uWeaving;
-uniform vec4 uSightline;`)
+uniform vec4 uSightline;
+${market ? 'uniform sampler2D uMarket; uniform float uMarketBase;' : ''}`)
       .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
 {
   vec3 wN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
@@ -647,6 +653,7 @@ uniform vec4 uSightline;`)
   float ledge = smoothstep(0.75, 0.97, wN.y) * smoothstep(0.35, 0.7, nA.g + nB.r * 0.3) * 0.55;
   c = mix(c, uDustCol * (0.82 + 0.3 * nB.g), clamp(max(foot * 0.9, ledge) * dustK, 0.0, 0.92));
   diffuseColor.rgb = c;
+  ${market?.surface ?? ''}
   float gl = yarn ? 0. : vSurf.y / 32.0;
   if (gl > 0.0) {
     float fl = 0.86 + 0.14 * sin(uTime * 9.0 + wp.x * 3.1 + wp.z * 4.7) * sin(uTime * 5.3 + wp.y * 2.0);
@@ -655,9 +662,10 @@ uniform vec4 uSightline;`)
   }
 }`);
   };
-  mat.customProgramCacheKey = () => 'prop';
+  mat.customProgramCacheKey = () => market ? 'prop-market' : 'prop';
   atmo(mat, { rim: 0.12, groundContact: true });
-  propMats.set(dust, mat);
+  if (market) mat.addEventListener('dispose', () => market.texture.dispose());
+  else propMats.set(dust, mat);
   return mat;
 }
 
