@@ -20,3 +20,21 @@ The in-game record returned one attempt, one clear, 195.84 s and zero water spen
 Three ring origins appeared in the 68 mounted samples. For the first, the nearest sample at 39.72 s was 0.17 m from the front, inside the 1.30 m horizontal band. The rider was 14.92 m above the ground, outside its 4 m vertical reach. For the second the closest sample was 11.05 m behind it and 5.39 m up. For the third it was 5.64 m ahead and 5.73 m up before release. All three had zero recorded hits. Only the first proves an observed horizontal overlap. None establishes a live grounded invulnerable crossing. The controlled mounted dive tests in uzur.test.ts cover that case separately.
 
 The third ram and cross-body shot lose the edges of the target in a large blue pool. On release the Singer passes through the upper right view and over the sight. The grip remained selectable. These frames are also the baseline for the material and camera follow-ups.
+
+## Relay
+
+Run the same pilot with `--memory relay --seconds 850`. The [second campaign profile](journey.md) had the single Uzur clear above when I clicked Continue. On 8b0c415, including the revised arrival and crystal surface, the first relay attempt ended with the actual record of 3/3 in 254.39 s and no drinks spent. Same level 15 equipment. All 651 observed frames showed 535 HP. No deaths or automatic movement rescues. Again the pilot is assisted by read-only information about the encounter. The landing described below would have been harder to target by eye.
+
+| Simulation seconds | Inputs and result |
+| --- | --- |
+| 7.63–21.79 | Enter beside the gate. Lock, [pull Rusk off the pass](relay-unseat.jpg) from (181.04, −6.43), then fight at close range. Dust obscures the fall. |
+| 24.75–61.74 | Jump the first ring, then [swing from the raised hand](relay-arm.jpg) at 43.02. Signal Burst at 61.03 during the first Silence. This saved the charge for the last required opening. |
+| 64.76–115.20 | The first view now faces the incoming pass. Hook and haul to board by 71.18. Steer, draw and [hit the forearm](relay-ram.jpg). Two confirmed rams. |
+| 115.20–194.54 | Circle across the shuttered phase. Use both open targets. The left rib released first, right core at 2,270 HP. |
+| 228.95–236.93 | After a wide loop, release toward the left rib, [cast at 230.60](relay-cast.jpg), land at 233.12 and finish the right core. |
+| 237.60–247.57 | Cleft, cheek, brow, shoulder, saddle, gap. Wait through the roar. |
+| 260.66–267.70 | Drive the Heart and allow the fall. The pilot detected little forward movement at the gap before the prompt and tapped Jump once. No position reset. |
+
+A second observer collected camera and body samples from the last part of the ride onward. At 194.81–194.99 four foot positions lay inside the arm collision envelope. The corresponding eye positions were outside. The straight release at 229.57 initially cleared the saddle, then fell back through it. At 230.47 the nearest segment's radius reached 2.79 m past the footpoint and 0.05 m past the eye. The aim marker remained active through the passing plate. A repeat needs both physical body separation and an unobstructed direction to cast.
+
+Two observed bands reached horizontal overlap at +107.40 and +182.06 s. The rider was at 6.87 and 7.09 m above the ground respectively. The first crossing used the dive safety window. Both were higher than the four-metre band, so the absence of damage is compatible with height alone. The live trial does not establish protection inside the vertical band.

@@ -72,6 +72,10 @@ try{
     if(s.finale?.rings.length&&s.singer==='riding')d.log('band',{
       sim:s.now,hp:s.hp,safe:s.finale.safe,duck:s.singerDiving,hits:s.finale.hits,rings:s.finale.rings,
     });
+    if(s.finale?.flight){
+      d.log('flight',{sim:s.now,x:s.x,y:s.y,z:s.z,cam:s.cam,pitch:s.pitch,mode:s.mode,
+        grip:s.grip?.id,arm:s.mountain.support,...s.finale.flight});
+    }
     if(d.ready('record',.4)){d.log('frame',s);d.mark('record');}
     if(d.ready('shot',16)){await d.shot(s.step??'road');d.mark('shot');}
     if(s.step==='fall'){
