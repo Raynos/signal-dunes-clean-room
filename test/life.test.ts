@@ -12,6 +12,9 @@ import { Routes } from '../src/worldlogic/routes';
 import { RoadAftermaths, EVACUATION_WRECK } from '../src/quests/aftermath';
 import { Story } from '../src/quests/story';
 import { standNear } from '../src/worldlogic/walkers';
+import { BRASK_ANVIL, BRASK_FURNACE, BRASK_STANCE } from '../src/world/townTrades';
+import { SmithingContact } from '../src/worldlogic/smithingContact';
+import type { Npc } from '../src/worldlogic/npcs';
 
 beforeAll(async () => { await buildWorld(); }, 120_000);
 
@@ -75,6 +78,82 @@ test('Bayu meets Rahe and guides toward Nettle, and a continued conversation rec
   } finally {
     weather.dispose();
     Object.assign(G, previous);
+  }
+});
+
+test('Brask teaches from his counter and physically returns there from the anvil', () => {
+  const previous = { actors: G.actors, motor: G.motor, story: G.story };
+  const weather = new Weather();
+  G.actors = new ActorManager();
+  G.story = new Story();
+  G.motor = { pos: new THREE.Vector3(15, -13, 32) } as typeof G.motor;
+  const npcs = new Npcs(new Interactables());
+  const life = new LastwaterLife(new Routes(), npcs, weather);
+  const smith = npcs.get('brask')!;
+  const tick = (seconds: number) => {
+    for (let i = 0; i < seconds * 20; i++) {
+      life.update(.05);
+      npcs.update(.05);
+      G.actors.update(.05);
+    }
+  };
+  try {
+    tick(6);
+    expect(smith.pos.distanceTo(smith.home)).toBeLessThan(.05);
+    expect(smith.workTarget).toBeNull();
+    G.story.set('met_onnoway');
+    tick(10);
+    expect(smith.workTarget).toBe(BRASK_ANVIL);
+    expect(smith.path.moving).toBe(false);
+    expect(smith.task).toBe('tend_forge');
+    expect(Math.hypot(smith.pos.x - BRASK_STANCE.x, smith.pos.z - BRASK_STANCE.z)).toBeLessThan(.3);
+    tick(15);
+    expect(smith.workTarget).toBeNull();
+    expect(smith.pos.distanceTo(smith.home)).toBeLessThan(.2);
+  } finally {
+    weather.dispose();
+    Object.assign(G, previous);
+  }
+});
+
+test('only a descending hammer face over the raised billet emits an anvil strike', () => {
+  const floor = G.terrain.heightAt(BRASK_FURNACE.x, BRASK_FURNACE.z) + BRASK_ANVIL.surface;
+  const hand = new THREE.Vector3(BRASK_ANVIL.strikeX, floor + .21, BRASK_ANVIL.strikeZ);
+  const actor = {
+    task: 'tend_forge', path: { moving: false }, def: { id: 'brask' },
+    body: { point: (_name: string, out: THREE.Vector3) => { out.copy(hand); return true; } },
+  } as unknown as Npc;
+  const forge = new SmithingContact();
+  let strokes = 0;
+  const unsubscribe = G.events.on('story:cue', ({ id }) => { if (id === 'brask_strike') strokes++; });
+  const move = (above: number) => {
+    hand.y = floor + above;
+    forge.update(actor);
+  };
+  try {
+    move(.21);
+    move(.025);
+    move(.012);
+    move(.053);
+    move(.014);
+    expect(strokes).toBe(1);
+
+    hand.x += .45;
+    move(.22);
+    move(.013);
+    expect(strokes).toBe(1);
+
+    hand.x = BRASK_ANVIL.strikeX;
+    move(.24);
+    move(.016);
+    expect(strokes).toBe(2);
+
+    actor.task = 'hold_flank';
+    move(.27);
+    move(.004);
+    expect(strokes).toBe(2);
+  } finally {
+    unsubscribe();
   }
 });
 

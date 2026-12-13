@@ -1458,6 +1458,32 @@ MEDIA_SHOTS.push({
   }
 });
 
+// A real under-sand patrol moves in from the rider's left. The test camera
+// holds on both ears. No pose setters or direct motion of the source.
+MEDIA_SHOTS.push({
+  id:'proof/listen',hour:'golden',story:'main_04_bones',sequence:['quiet','flick','listen','release','wide'],
+  async setup(M,A){
+    this.c=await MS.camel(M,A,-60,14,0);
+    const {x,y,z}=this.c.pos;
+    const target=this.c.pos.clone();
+    this.c.body.point('head',target);
+    this.focus=target.toArray();
+    M.cam({pos:[x+.08,target.y+.236,target.z+.69],at:[target.x,target.y+.052,target.z+.16],fov:A.g.camera.aspect<.8?64:38});
+    await M.frames(4);
+  },
+  async take(key,M,A){
+    const c=this.c,{x,y,z}=c.pos;
+    if(key==='flick') this.fin=A.spawn('burrower',x-16,z-6,{level:5,yaw:-Math.PI/2,aggro:false});
+    if(key==='wide')M.cam({pos:[x-2,y+4.18,z+2],at:[x-8,y+1,z-4],fov:71});
+    let n=0;
+    if(key==='flick')while(n<40 && Math.abs(c.body.pose.listening)<.68){await M.step(1); n++;}
+    else await M.step(key==='quiet'?2:key==='listen'?10:key==='release'?23:5);
+    const e=this.fin;
+    return {cue:c.body.pose.listening,focus:this.focus,pitch:c.pitch,yaw:c.yaw,frames:n,eye:A.g.camera.position.toArray(),at:c.pos.toArray(),
+      mounted:c.playerRiding,source:e&&{id:e.id,position:e.pos.toArray(),buried:e.buried,speed:e.vel.length()}};
+  }
+});
+
 // Mount, draw, aim, put away, turn onto the road, step off, turn
 // back into the saddle, then jump clear. Only the loadout and opening
 // position are staged. Keep the real chase and first person transitions.

@@ -96,10 +96,20 @@ it('carries Kesh’s authored caution and actual Voice-Key into the speaking pos
     quests.deserialize({ v:2, quests:[{ id:quest, status:'active', stepId:'kesh', prog:[0] }] });
     expect(dialog.start('kesh')).toBe(true);
     expect(dialog.current).toMatchObject({ speaker:'Kesh', gesture:'check_hands' });
-    set(human, { action:'talk', gesture:dialog.current?.gesture, taskTime:.71 });
+    // The gesture must read above the breastplate at both ends of the breathing
+    // and weight-shift cycles. A single random idle offset hid the lowest dip.
     const wrist = new THREE.Vector3();
-    human.point('hand_r',wrist);
-    expect(wrist.y).toBeGreaterThan(1.30);
+    let lowest = Infinity, highest = -Infinity;
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 12; i++) {
+      human.anim.idleSeed = j * Math.PI / 4;
+      human.anim.time = i * .8;
+      set(human, { action:'talk', gesture:dialog.current?.gesture, taskTime:.71 });
+      human.point('hand_r',wrist);
+      lowest = Math.min(lowest,wrist.y);
+      highest = Math.max(highest,wrist.y);
+    }
+    expect(lowest).toBeGreaterThan(1.30);
+    expect(highest).toBeLessThan(1.45);
     const key = human.root.getObjectByName('Voice-Key · high')!;
     expect(key.visible).toBe(false);
     for (let i = 0; i < 4; i++) dialog.advance();

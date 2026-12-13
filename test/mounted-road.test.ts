@@ -1,5 +1,7 @@
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { Scene } from 'three';
+import { Scene, Vector3 } from 'three';
+import { makeCamel } from '../src/render/creatures/camel';
+import { QB } from '../src/render/creatures/quad';
 import { G } from '../src/core/g';
 import { Events } from '../src/core/events';
 import { addStaticBox, initPhysics } from '../src/core/physics';
@@ -83,4 +85,36 @@ it.each([30,60,120])('braces at a wall, turns away and reserves the unseat for a
   expect(G.camels.throwRider).not.toHaveBeenCalled();
   c.takeDamage({attacker:null,amount:41,kind:'blunt'});
   expect(G.camels.throwRider).toHaveBeenCalledTimes(1);
+});
+
+it.each([30,60,120])('lowers the neck before the rear brace and releases both at %i Hz',hz=>{
+  const c=ride(35,38);
+  const v=makeCamel({seed:7001});
+  c.body=v;
+  c.root.add(v.root);
+  try {
+    c.speed=11.5;
+    c.steer(0,-1,3);
+    for(let i=0;i<hz;i++)c.update(1/hz);
+    c.steer(0,0,0);
+    const muzzle=new Vector3();
+    const neck=()=>v.bones[QB.neck1].rotation.x+v.bones[QB.neck2].rotation.x+v.bones[QB.neck3].rotation.x;
+    let low=0,early=0,late=0;
+    for(let i=0;i<hz*2;i++){
+      c.update(1/hz);
+      v.root.updateWorldMatrix(true,true);
+      v.point('muzzle',muzzle);
+      if(i/hz<.13){
+        early=Math.max(c.pitch,early);
+        low=Math.min(neck(),low);
+      } else late=Math.max(late,c.pitch);
+    }
+    expect(low).toBeLessThan(-.15);
+    expect(early).toBeLessThan(.055);
+    expect(late).toBeGreaterThan(.1);
+    expect(c.speed).toBe(0);
+    expect(c.body.pose.brake).toBe(0);
+    expect(Math.abs(neck())).toBeLessThan(.03);
+    expect(muzzle.y-c.pos.y).toBeGreaterThan(1.96);
+  } finally {c.dispose();}
 });

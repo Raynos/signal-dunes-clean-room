@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { opening, firstRoad } from './opening.mjs';
 import { Finale } from './finale.mjs';
 import { Desktop, delay, distance, bearing, angle } from './desktop.mjs';
 const {values:o}=parseArgs({options:{
@@ -7,9 +8,12 @@ const {values:o}=parseArgs({options:{
   session:{type:'string',default:'signal-dunes-desktop'},
   until:{type:'string',default:'warden'},
   seconds:{type:'string',default:'300'},
-  fresh:{type:'boolean'},reload:{type:'boolean'},
+  opening:{type:'boolean'},fresh:{type:'boolean'},reload:{type:'boolean'},
 }});
-const d=await Desktop.open(o),finale=new Finale(d);
+let d=await Desktop.open(o);
+if(o.opening)d=await opening(d,o);
+const firstCheck=o.opening?firstRoad(d).then(()=>null,e=>e):null;
+const finale=new Finale(d);
 let stopping=false;
 process.on('SIGINT',()=>{stopping=true;});
 const waypoints=raw=>raw.map(([x,z])=>({x,z}));
@@ -109,6 +113,10 @@ try{
       await d.tap('Space');blocked=0;
     }
     await road(s);
+  }
+  if(firstCheck){
+    const fault=await firstCheck;
+    if(fault)throw fault;
   }
   const state=await d.read();
   d.log('stop',state,true);
@@ -488,7 +496,12 @@ async function ride(s){
     return d.tap('Space',880);
   }
   if(!s.pin)return d.release();
-  // The west side of the first crossing skirts the rock below Razor.
+  // The channel guide already offsets its bearing from saddle to head.
+  if(s.route?.next&&s.route.next.name!==s.pin.label&&!s.route.blocked){
+    await head(s,s.route.next,false,-.28);
+    return d.move('KeyW');
+  }
+  // Older crossings had only a pin at the edge of the rock below Razor.
   const first=s.pin.x===-150;
   const post=first?{x:-168,z:72}:s.pin;
   const r=distance(s,post);

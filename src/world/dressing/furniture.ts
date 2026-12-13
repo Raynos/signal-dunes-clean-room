@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { carpet, pitch } from './shelter';
 import { Area, Batch, M, S, boxGeo, curve, cylGeo, latheGeo, panelGrid, sheetGeo, tubeGeo, rnd } from './kit';
 import type { Rng } from '../../core/math';
+import { closedDoor, houseTrim, portal, stonestairs, windowJamb, type HouseStyle } from './lastwaterArchitecture';
 
 export const PAL = {
   plaster: [0xd9bb8f, 0xc9a67c, 0xe3caa3, 0xbf9566, 0xd2ae84],
@@ -38,6 +39,7 @@ export interface HouseOpts {
   windows?: number;
   lantern?: boolean;
   collide?: boolean;
+  facade?: { style: HouseStyle; details: Batch };
 }
 
 /** A mudbrick house. Local +z is the front (door side). Returns the ground y it stands on. */
@@ -51,6 +53,11 @@ export function house(A: Area, x: number, z: number, w: number, d: number, h: nu
   }
   y -= 0.15;
   const col = o.color ?? PAL.plaster[Math.floor(r() * PAL.plaster.length)];
+  const facade = o.facade;
+  const detail = (fn: (detailBatch: Batch, style: HouseStyle) => void) => {
+    if (facade) facade.details.frame(x, y, z, yaw, () => fn(facade.details, facade.style));
+  };
+  const seed = (Math.round(x * 100) | 0) ^ Math.imul(Math.round(z * 100), 731);
   const prevG = b.ground;
   b.ground = y + 0.15;
   b.frame(x, y, z, yaw, () => {
@@ -73,8 +80,12 @@ export function house(A: Area, x: number, z: number, w: number, d: number, h: nu
         b.add(cylGeo(0.075, 0.075, d + 0.9, 6), M(bx, h - 0.42, -d / 2 - 0.45, 0, Math.PI / 2), { color: PAL.woodDark, surf: S.WOOD, tint: 0.2 });
       }
     }
-    // door
-    if (!o.blind) {
+    // The service façades have closed, inset doors. Their closed hulls already match the house.
+    if (!o.blind && facade) {
+      closedDoor(b, d, facade.style);
+      r(); r(); // legacy hinge and paint rolls keep the adjacent homes on their existing stream
+      detail((bits, style) => portal(bits, d, style, seed));
+    } else if (!o.blind) {
       const dw = 1.05, dh = 2.05;
       b.box(0, 0.12, d / 2 - 0.04, dw, dh, 0.12, { color: 0x1a1410, surf: S.VOID });
       b.box(0, dh + 0.1, d / 2 + 0.02, dw + 0.5, 0.2, 0.2, { color: PAL.wood, surf: S.WOOD });
@@ -93,7 +104,9 @@ export function house(A: Area, x: number, z: number, w: number, d: number, h: nu
       b.box(wx, wy, d / 2 - 0.05, 0.46, 0.7, 0.12, { color: 0x1a1410, surf: S.VOID });
       b.box(wx, wy - 0.09, d / 2 + 0.03, 0.66, 0.09, 0.2, { color: PAL.wood, surf: S.WOOD });
       for (let k = -1; k <= 1; k++) b.box(wx + k * 0.13, wy, d / 2 + 0.015, 0.035, 0.7, 0.035, { color: PAL.woodDark, surf: S.WOOD });
+      detail((bits, style) => windowJamb(bits, wx, wy, d, style));
     }
+    detail((bits, style) => houseTrim(bits, w, d, h, style, seed));
     // side and back slits
     for (const sx of [-1, 1]) {
       if (r() < 0.75) b.add(boxGeo(0.12, 0.6, 0.36), M(sx * (w / 2 - 0.05), Math.min(h - 1.2, 1.9), rnd(r, -d * 0.25, d * 0.25)), { color: 0x1a1410, surf: S.VOID });
@@ -116,6 +129,7 @@ export function house(A: Area, x: number, z: number, w: number, d: number, h: nu
       b.box(ux + uw * 0.2, h + 0.1, uz + ud / 2 - 0.04, 0.85, 1.8, 0.12, { color: 0x1a1410, surf: S.VOID });
     }
     if (o.stairs) {
+      detail((bits, style) => stonestairs(bits, w, d, h, style, seed));
       // stair up the right-hand side to the roof
       const steps = Math.ceil(h / 0.3);
       for (let i = 0; i < steps; i++) {

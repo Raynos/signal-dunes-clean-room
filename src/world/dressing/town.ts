@@ -12,13 +12,15 @@ import { catmullRom2, noise2 } from '../../core/math';
 import { WELL_RADIUS } from '../waterLevel';
 import { LASTWATER_REST, MASSIFS, POOL, ROADS, TOWN } from '../zone';
 import { massifD } from '../height';
-import { Area, M, S, DUST, boxGeo, curve, cylGeo, latheGeo, sheetGeo, tubeGeo } from './kit';
+import { Area, Batch, M, S, DUST, boxGeo, curve, cylGeo, latheGeo, sheetGeo, tubeGeo } from './kit';
 import {
   PAL, awning, banner, barrel, bunting, campfire, cart, crate, fence, goods, house, ladder, lampPost, lanternBody,
   palm, pot, potCluster, rack, reeds, rug, sack, signpost, stall, trough,
 } from './furniture';
 import { makeWater } from './water';
 import { fennMarket } from './lastwaterMarket';
+import { finishMasons, tradeCanopy, type HouseStyle } from './lastwaterArchitecture';
+import { braskForge, nettleBench } from './lastwaterTrades';
 
 const WALL_R = 46.5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -26,11 +28,13 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 export function buildTown(parent: THREE.Object3D): Area {
   const A = new Area('lastwater', 101, DUST.sand, 'tan');
   const b = A.props, r = A.rng;
+  const masonry = new Batch(0x1a57c);
+  const finish = (style: HouseStyle) => ({ style, details: masonry });
   const E = Math.PI / 2, W = -Math.PI / 2, SO = 0;
 
   // ---- the civic buildings ---------------------------------------------------------------------
   // Warden's hall (Rahe stands in front of it)
-  const hy = house(A, -1, -4.5, 9, 7, 4.4, SO, { color: 0xdcc199, upper: 0.5, stairs: true, awning: [PAL.indigo, PAL.cream], windows: 4 });
+  const hy = house(A, -1, -4.5, 9, 7, 4.4, SO, { color: 0xdcc199, upper: 0.5, stairs: true, awning: [PAL.indigo, PAL.cream], windows: 4, facade: finish('warden') });
   banner(A, -4.6, 0.2, 5.2, PAL.indigo, { accent: PAL.saffron, yaw: 0, len: 2.6 });
   banner(A, 2.6, 0.2, 5.2, PAL.indigo, { accent: PAL.saffron, yaw: Math.PI, len: 2.6 });
   // roof: watch fire bowl and a signal horn frame
@@ -38,7 +42,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   b.cyl(1.2, hy + 4.4 + 2.86, -6.2, 0.3, 0.42, 0.06, { color: PAL.ember, surf: S.STONE, glow: 4, seg: 8, ground: null });
 
   // Archive (Onnoway): domed, with stone tablets stacked outside
-  const ay = house(A, -17, -12.5, 7, 6, 3.6, SO, { color: 0xe3caa3, dome: true, awning: [PAL.cream, PAL.teal], windows: 2 });
+  const ay = house(A, -17, -12.5, 7, 6, 3.6, SO, { color: 0xe3caa3, dome: true, awning: [PAL.cream, PAL.teal], windows: 2, facade: finish('archive') });
   for (let i = 0; i < 5; i++) {
     b.box(-19.6 + i * 0.5, ay, -8.9 + (i % 2) * 0.12, 0.42, 0.9 + r() * 0.3, 0.1, { color: PAL.stone, surf: S.STONE, rx: -0.22, tint: 0.1 });
   }
@@ -47,16 +51,11 @@ export function buildTown(parent: THREE.Object3D): Area {
   A.solid(-13.9, ay + 0.4, -8.4, 0.75, 0.4, 0.4);
 
   // Nettle's whip workshop: open to the west, hides and lashes everywhere
-  const ny = house(A, -19.5, 1, 6, 4.5, 3.1, W, { color: 0xc9a67c, lantern: true, windows: 0 });
-  b.frame(-19.5, ny, 1, W, () => awning(b, 0, 2.75, 2.25, 5.4, 3.3, [PAL.madder, PAL.cream], r));
+  const ny = house(A, -19.5, 1, 6, 4.5, 3.1, W, { color: 0xc9a67c, lantern: true, windows: 0, facade: finish('nettle') });
+  tradeCanopy(A, -19.5, ny, 1, W, 5.4, 2.25, 2.75, 3.3, 'nettle');
   rack(A, -23.4, -2.6, W, 'whips');
   rack(A, -23.6, 4.9, W + 0.25, 'hides');
-  // braiding bench with coils
-  b.frame(-22.6, A.h(-22.6, 0.2), 0.2, W, () => {
-    b.box(0, 0, 0, 1.9, 0.78, 0.7, { color: PAL.wood, surf: S.WOOD, ao: 0.35 });
-    for (let i = 0; i < 3; i++) b.add(new THREE.TorusGeometry(0.16, 0.03, 5, 12), M(-0.6 + i * 0.6, 0.82, 0, 0, Math.PI / 2), { color: [0x5a3a22, 0x2c2420, 0x8a2a1e][i], surf: S.WOOD, ground: null });
-  });
-  A.solid(-22.6, A.h(-22.6, 0.2) + 0.4, 0.2, 0.35, 0.4, 0.95);
+  nettleBench(A, masonry);
   // a long hide stretched to dry on a frame
   b.frame(-26.4, A.h(-26.4, -3.5), -3.5, 0.5, () => {
     for (const sx of [-1, 1]) b.beam(sx * 1.1, -0.2, 0, sx * 1.0, 2.3, 0.3, 0.04, { color: PAL.woodDark, surf: S.WOOD, round: true });
@@ -66,31 +65,11 @@ export function buildTown(parent: THREE.Object3D): Area {
   });
 
   // Brask's forge: house and an open smithy with furnace, anvil and racks
-  const fy = house(A, 3.6, 22, 6, 4.2, 3.5, E, { color: 0xbf9566, windows: 0 });
-  b.frame(3.6, fy, 22, E, () => awning(b, 0, 2.9, 2.1, 5.2, 3.2, [0x3a3632, PAL.madder], r));
+  const fy = house(A, 3.6, 22, 6, 4.2, 3.5, E, { color: 0xbf9566, windows: 0, facade: finish('forge') });
+  tradeCanopy(A, 3.6, fy, 22, E, 5.2, 2.1, 2.9, 3.2, 'forge');
   rack(A, 7.6, 18.4, E, 'weapons');
   rack(A, 6.4, 25.9, E - 0.2, 'weapons');
-  b.frame(4.4, A.h(4.4, 27.6), 27.6, 0, () => {
-    // furnace: battered stone block, glowing mouth, leaning chimney
-    b.box(0, -0.2, 0, 1.9, 1.6, 1.7, { color: PAL.stoneDark, surf: S.STONE, taper: 0.12, ao: 0.3 });
-    b.box(0, 0.45, 0.82, 0.8, 0.55, 0.12, { color: 0x140f0c, surf: S.VOID });
-    b.box(0, 0.48, 0.8, 0.62, 0.3, 0.1, { color: PAL.ember, surf: S.STONE, glow: 6, ground: null });
-    b.cyl(0, 1.4, -0.2, 0.3, 0.42, 2.6, { color: PAL.stoneDark, surf: S.STONE, seg: 7, rz: 0.04, ground: null });
-    b.cyl(0, 3.95, -0.3, 0.34, 0.3, 0.14, { color: 0x1c1816, surf: S.STONE, seg: 7, ground: null });
-    // bellows
-    b.box(-1.5, 0.1, 0.5, 0.9, 0.3, 0.5, { color: PAL.hide, surf: S.CLOTH, rz: 0.2 });
-    // anvil on a stump
-    b.cyl(1.9, 0, 1.3, 0.3, 0.34, 0.55, { color: PAL.woodDark, surf: S.WOOD, seg: 8 });
-    b.box(1.9, 0.55, 1.3, 0.2, 0.2, 0.36, { color: PAL.iron, surf: S.METAL, ground: null });
-    b.box(1.9, 0.75, 1.3, 0.26, 0.12, 0.75, { color: PAL.iron, surf: S.METAL, ground: null });
-    b.add(cylGeo(0.0, 0.09, 0.3, 5), M(1.9, 0.81, 1.68, 0, Math.PI / 2), { color: PAL.iron, surf: S.METAL, ground: null });
-    // coal heap, quench barrel, bar stock
-    b.add(new THREE.SphereGeometry(0.6, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), M(-1.7, 0, -0.9, 0, 0, 0, [1, 0.6, 1]), { color: 0x1a1614, surf: S.STONE });
-    barrel(b, 2.9, 0, 0.2, 1.05);
-    for (let i = 0; i < 5; i++) b.beam(2.2 + i * 0.07, 0.05, -1.2, 2.3 + i * 0.07, 1.6, -0.8, 0.018, { color: PAL.iron, surf: S.METAL });
-  });
-  A.solid(4.4, A.h(4.4, 27.6) + 0.8, 27.6, 0.95, 0.9, 0.85);
-  A.solid(6.3, A.h(6.3, 28.9) + 0.4, 28.9, 0.35, 0.45, 0.4);
+  braskForge(A, masonry);
   // lean-to roof over the smithy on four posts
   {
     const y0 = A.h(4.6, 28);
@@ -100,7 +79,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   }
 
   // Inn / tea house, and the drover's hut by the pen
-  const iy = house(A, 8.5, -9.5, 6, 5, 3.8, SO, { color: 0xd2ae84, awning: [PAL.saffron, PAL.cream], upper: 0.55 });
+  const iy = house(A, 8.5, -9.5, 6, 5, 3.8, SO, { color: 0xd2ae84, awning: [PAL.saffron, PAL.cream], upper: 0.55, facade: finish('kettle') });
   A.interact('rest_lastwater', 'rest', LASTWATER_REST.x, LASTWATER_REST.z, LASTWATER_REST.prompt, { y: iy });
   rug(A, 6.2, -5.0, 1.6, 2.4, 0.2, [PAL.madder, PAL.indigo]);
   b.frame(10.4, iy, -5.3, 0, () => {
@@ -114,11 +93,11 @@ export function buildTown(parent: THREE.Object3D): Area {
   house(A, -3, -14.5, 5, 4.5, 3.3, W, { awning: [PAL.teal, PAL.cream] });
   house(A, -18, -21.5, 5, 4.5, 3.2, 0.2, { dome: true });
   house(A, -27, -26, 4.5, 4.5, 3.0, 0.5, {});
-  house(A, -19, 36.5, 5, 5, 3.4, E, { awning: [PAL.plum, PAL.cream], stairs: true });
+  house(A, -19, 36.5, 5, 5, 3.4, E, { awning: [PAL.plum, PAL.cream], stairs: true, facade: finish('shore') });
   house(A, -17, 42.2, 5, 4.5, 3.0, E, {});
-  house(A, -27, 33.5, 5, 4.5, 3.5, 0.5, { dome: true, awning: [PAL.cream, PAL.madder] });
+  house(A, -27, 33.5, 5, 4.5, 3.5, 0.5, { dome: true, awning: [PAL.cream, PAL.madder], facade: finish('shore') });
   house(A, -34, 28.5, 4.5, 4.5, 3.2, 1.25, {});
-  house(A, 8.5, 33.5, 5, 5, 3.6, W, { upper: 0.6, awning: [PAL.indigo, PAL.saffron] });
+  house(A, 8.5, 33.5, 5, 5, 3.6, W, { upper: 0.6, awning: [PAL.indigo, PAL.saffron], facade: finish('shore') });
   house(A, -8, -24, 4.5, 4, 3.0, E + 0.2, { windows: 1 });
 
   // ---- the market street (south) -----------------------------------------------------------------
@@ -382,6 +361,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   crate(b, -7.2, A.h(-7.2, 23.4), 23.4, 0.6, 0.3);
 
   A.finish(parent);
+  finishMasons(A, masonry, parent);
   void curve; void tubeGeo; void latheGeo; void G;
   return A;
 }

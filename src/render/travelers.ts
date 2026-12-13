@@ -270,6 +270,7 @@ export class TravelerGear {
   private readonly source = new THREE.Vector3();
   private readonly destination = new THREE.Vector3();
   private readonly wearer = new THREE.Vector3();
+  private readonly strikingFace = new THREE.Vector3();
   private readonly sourceRotation = new THREE.Quaternion();
   private readonly destinationRotation = new THREE.Quaternion();
 
@@ -339,6 +340,14 @@ export class TravelerGear {
       this.prop.position.copy(this.source).lerp(this.destination, s);
       this.prop.quaternion.copy(this.sourceRotation).slerp(this.destinationRotation, s);
     }
+  }
+
+  workTip(out: THREE.Vector3): boolean {
+    if (this.look.gear !== 'hammer' || !this.prop || this.placement !== 'right' || this.handoff < 1) return false;
+    this.prop.localToWorld(out.set(-.079, .305, .013));
+    this.prop.localToWorld(this.strikingFace.set(.089, .3, .013));
+    if (this.strikingFace.y < out.y) out.copy(this.strikingFace);
+    return true;
   }
 
   dispose(): void {

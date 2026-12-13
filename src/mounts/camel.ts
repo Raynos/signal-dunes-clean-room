@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { G } from '../core/g';
+import { Listening } from './listening';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import type { CreatureAction, CreatureVisual } from '../core/contracts';
 import type { SurfaceKind } from '../world/height';
@@ -216,6 +217,7 @@ export class Camel extends Actor {
   private action: CreatureAction = 'idle';
   private actionT = 0;
   private actionDur = 0;
+  private readonly ears = new Listening();
   private skidT = 0;
   private gatherT = 0;
   private surgeT = 0;
@@ -259,6 +261,7 @@ export class Camel extends Actor {
     x = clamp(x, -lim, lim);
     z = clamp(z, -lim, lim);
     this.pos.set(x, G.terrain ? G.terrain.heightAt(x, z) : 0, z);
+    this.ears.quiet();
     this.yaw = this.moveYaw = yaw;
     this.speed = 0;
     this.vy = 0;
@@ -892,7 +895,9 @@ export class Camel extends Actor {
     }
     if (this.gatherT > 0) pitchT -= 0.12; // haunches down, nose low
     if (this.surgeT > 0) pitchT += 0.06;
-    if (this.skidding) pitchT += 0.16; // sitting back on the brakes
+    // Stretch the neck down first. Sit back on the haunches once the forefeet have braced.
+    const skidAge = T.skidTime - this.skidT;
+    if (this.skidding) pitchT += .15 * clamp01((skidAge-.068)/.15);
     this.pitch = damp(this.pitch, pitchT, 10, dt);
 
     this.syncRoot();
@@ -930,6 +935,13 @@ export class Camel extends Actor {
     p.pitch = this.pitch;
     p.aimYaw = clamp(this.yawRate * 0.35, -0.6, 0.6);
     p.aimPitch = this.gatherT > 0 ? -0.2 : 0;
+    p.brake = this.skidding ? clamp01(skidAge/.061)*clamp01((.47-skidAge)/.255) : 0;
+    if (this.playerRiding && this.grounded && this.alive && G.actors?.list) {
+      p.listening = this.ears.update(dt, this.pos, this.yaw, G.actors.list);
+    } else {
+      this.ears.quiet();
+      p.listening = 0;
+    }
     if (this.flash > p.flash) p.flash = this.flash;
     p.telegraph = 0;
     p.dead = this.alive ? -1 : this.deadT;

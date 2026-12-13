@@ -256,6 +256,15 @@ class Dromedary extends Quad {
   }
   protected override animate(dt:number) {
     super.animate(dt);
+    const signal=this.pose.listening ?? 0;
+    if(signal && this.pose.dead<0 && this.pose.action==='idle'){
+      const side=signal<0?-1:1;
+      const ear=this.bones[side<0?QB.earL:QB.earR];
+      ear.rotation.y-=signal*.91;
+      ear.rotation.z+=signal*.36;
+      ear.rotation.x-=Math.abs(signal)*.44;
+      this.bones[QB.head].rotation.z-=signal*.071;
+    }
     const beat=this.t%7.38;
     const blink=(t:number)=>Math.max(0,Math.min(1,t/.076,(.213-t)/.124));
     this.bones[lidBone].position.y-=.028*Math.max(blink(beat-1.32),blink(beat-4.12),blink(beat-4.47)*.63,this.pose.dead>=0?1:0);
