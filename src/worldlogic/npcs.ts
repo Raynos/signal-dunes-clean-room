@@ -123,6 +123,7 @@ export class Npc extends Actor {
       }
       this.actT += dt;
       p.actionT = (this.actT % 4) / 4;
+      p.taskTime = this.actT;
     }
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;

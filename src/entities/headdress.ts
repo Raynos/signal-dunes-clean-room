@@ -1,5 +1,6 @@
 import { B, MeshBuilder, type Outfit, r } from './humanoidKit';
 import { bead, panel, cord, ink, mix, type Pin, type V } from './tailor';
+import { hairUnderCap, residentCollar, residentHat } from './residentHats';
 
 const { cos, sin, PI, pow, max, min } = Math;
 const clamp = (x: number) => max(0,min(1,x));
@@ -131,7 +132,7 @@ function headband(m: MeshBuilder,o: Outfit) {
 }
 
 export function headdress(m: MeshBuilder,o: Outfit,hero:boolean) {
-  const c=o.colors, hair=hero ? 0x26171b : o.seed%5===0 ? 0x514338 : 0x241918;
+  const c=o.colors, hair=o.resident?.face.hair ?? (hero ? 0x26171b : o.seed%5===0 ? 0x514338 : 0x241918);
   const mixNeck=(y:number):Pin => y<1530?[B.chest,B.neck,clamp((y-1460)/70)]:[B.neck,B.head,clamp((y-1530)/70)];
   // Neck meets under the ear and leaves the throat visible.
   m.tube([
@@ -140,30 +141,38 @@ export function headdress(m: MeshBuilder,o: Outfit,hero:boolean) {
     r([0,1.56,.012],.051,.055,c.skin,B.neck,B.head,.42),
     r([0,1.62,.014],.054,.056,c.skin,B.head),
   ],{radial:16,cap0:-1,shade:(i,a)=>.63+.15*cos(3*a)});
-  // Hairline with a swept off-centre part. Both sides turn under the ear.
-  m.tube([
-    r([0,1.586,.047],.059,.042,hair,B.head),
-    r([0,1.623,.04],.068,.07,hair,B.head),
-    r([0,1.67,.022],.075,.09,hair,B.head),
-    r([0,1.709,.009],.077,.096,hair,B.head),
-    r([0,1.741,.002],.078,.101,hair,B.head),
-    r([0,1.769,.003],.068,.083,hair,B.head),
-    r([0,1.783,.005],.039,.047,hair,B.head),
-  ],{radial:hero?38:20,cap0:-1,cap1:.13,
-    disp:(i,a)=>[0,(i<4 ? [131,106,68,43][i]:0)*.001*clamp(-sin(a)*1.49)+.006*cos(2*a),0],
-    shade:(i,a)=>.85+.24*sin(17*a+i*.65)});
-  for(const s of [-1,1]){
-    for(let i=0;i<(hero?5:2);i++){
-      const d=i*4;
-      cord(m,[[s*4+9,1742+d,-97+d,7,5],[s*25,1726+d,-93+d,10,7],[s*48,1716+d,-81+d,10,7],
-        [s*60,1699+d,-65+d,9,6],[s*71,1673+d,-45+d,6,4],[s*70,1643+d,-35+d,1,.4]],
-      ink(hair,0xa37650,(i%3)*.07),B.head,6);
+  if (o.resident && o.head !== 'hood') hairUnderCap(m,hair);
+  else {
+    // Hairline with a swept off-centre part. Both sides turn under the ear.
+    m.tube([
+      r([0,1.586,.047],.059,.042,hair,B.head),
+      r([0,1.623,.04],.068,.07,hair,B.head),
+      r([0,1.67,.022],.075,.09,hair,B.head),
+      r([0,1.709,.009],.077,.096,hair,B.head),
+      r([0,1.741,.002],.078,.101,hair,B.head),
+      r([0,1.769,.003],.068,.083,hair,B.head),
+      r([0,1.783,.005],.039,.047,hair,B.head),
+    ],{radial:hero?38:20,cap0:-1,cap1:.13,
+      disp:(i,a)=>[0,(i<4 ? [131,106,68,43][i]:0)*.001*clamp(-sin(a)*1.49)+.006*cos(2*a),0],
+      shade:(i,a)=>.85+.24*sin(17*a+i*.65)});
+    for(const s of [-1,1]){
+      for(let i=0;i<(hero?5:2);i++){
+        const d=i*4;
+        cord(m,[[s*4+9,1742+d,-97+d,7,5],[s*25,1726+d,-93+d,10,7],[s*48,1716+d,-81+d,10,7],
+          [s*60,1699+d,-65+d,9,6],[s*71,1673+d,-45+d,6,4],[s*70,1643+d,-35+d,1,.4]],
+        ink(hair,0xa37650,(i%3)*.07),B.head,6);
+      }
     }
   }
 
   if (o.head==='hood') hood(m,o,hero);
+  else if (o.resident) residentHat(m,o);
   else headband(m,o);
   if(o.goggles) goggles(m,o,hero);
+  if(o.resident) {
+    residentCollar(m,o);
+    return;
+  }
   // Folded bias wraps. Offsetting the load from the knot makes the cowl
   // deeper behind than under the chin, even as the head rolls downward.
   const lo=ink(c.scarf,0x672712,.33), hi=ink(c.scarf,0xffda99,.22);

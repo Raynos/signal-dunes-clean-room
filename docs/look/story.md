@@ -20,12 +20,25 @@ The work scene drew 35 scene calls and 26 shadow calls on desktop, and 27 and 26
 
 The matched 480 × 850 road view submitted 64 calls and 188,858 triangles across the scene, shadows and post, compared with 64 and 230,072 with crowd reduction disabled. The eight landscape and portrait phone-tier production lenses compiled and rendered without console errors. The heaviest Narrows frame took 177 calls and 655,840 triangles. Ten Supply rope samples peaked at 180 calls and 652,280 triangles, within the 184 / 671,000 guard. Lens tests used a desktop browser at phone settings.
 
+### People the courier comes back to
+
+Rahe wears an open watch cap and the copper of the gate. Nettle keeps undyed linen, sun-grey hair and thin knots that show up beside her hands. Fenn’s collar has clean well-blue with a copper seal. Brask’s leather brow and scorched forearms are broad shapes under the forge shade. Hask keeps his field lenses above his eyes. Onnoway has a flat, pale roll above a dark archive coat. Imra goes from a road-stained hood at the wreck to the same worn clothing at Lastwater. Local light should still describe the lids, brows and bridge of the nose. Carry the characteristic garments through speech, real paths to the counter or gate, and the final return.
+
+Matched character close-ups show the previous rig on the left and the current one on the right. [Rahe](story-proof/residents/rahe.jpg) · [Nettle](story-proof/residents/nettle.jpg) · [Fenn](story-proof/residents/fenn.jpg) · [Brask](story-proof/residents/brask.jpg) · [Hask](story-proof/residents/hask.jpg) · [Onnoway](story-proof/residents/onnoway.jpg) · [Imra](story-proof/residents/imra.jpg).
+
+The first fittings let generic temple hair cut through the lower folds and made trimmed beards look like solid strips. Fitted crowns now have wider curves across the temples and short strands under their edges. Beards use shaded skin and individual short hairs weighted to the moving chin. Hair, lid and jaw bones retain their original hinge. A narrower collar seats above the shoulder as the head turns. [Tall phone viewport](story-proof/residents/hask-phone.jpg).
+
+Each character’s work animation reads the same scheduled task as the actual town. The tally, spool, jug, hammer, brush, ledger and traces ride the relevant hand and return to the belt for speech. The small separate tools and waist pieces stop drawing beyond 25 m. [Rahe with the tally](story-proof/residents/rahe-tally.jpg) and [Fenn at her stall](story-proof/residents/fenn-counter.jpg) use staged cameras and their live work poses. The eight phone-tier lens checks drew up to 178 calls and 657,026 triangles at the Narrows, and up to 177 calls and 650,779 triangles through the Supply ascent. All eight compiled and rendered without console errors.
+
+Normal desktop input from the earned native epilogue save walked through all seven conversations in one run at 535 health and three drinks. [Approaching Rahe](story-proof/residents/rahe-approach.jpg), [speaking to Nettle from the workshop side](story-proof/residents/nettle-greeting.jpg), and [speaking to Imra beside Hask’s loan](story-proof/residents/imra-greeting.jpg) show the actual player camera. A palm partly hid Fenn in one live composition. The individual face views use the fixed comparison cameras.
+
 ## Read receipts
 
 | Entry | API | Starting values and traps |
 |---|---|---|
 | §7.1–7.3 Shared cast and silhouette | Keep the existing skinned body and vary the worker’s headwrap, robe, trim and tool from the live definition | The new profiles use the same weights as the model’s existing gear. Check the jaw and shoulder seams close enough to see cloth intersections. |
 | §7.9 Character light | Existing skin and cloth shading and the prop kit’s existing material | Saturated complementary fill blacks out skin and dark cloth. Keep the same neutral environment while judging the new dyes. |
+| §7.5–7.8 and §7.12 Named faces | Fit the existing weighted orbital ridge, lids, brow, jaw and skin shading from optional resident profiles, then build the hats over those landmarks | Preserve the current eye and jaw hinge. Check the fit in sun and shade from near profile and three-quarter views. Give the opening and hat brim enough breathing room to turn during speech. |
 | §7.10 Bone-sphere culling | `SkinnedMesh.boundingSphere` via bones | 30-frame rescan, grow by max(1 m, 35%) plus 0.5 m. Avoid full CPU skinning. Character rigs and draw budgets are owned by integration. |
 | §8.1 Gaze | Body yaw and `CreaturePose.aimYaw` | Head takes 86% within ±0.8 rad, deadband for casual look, facing blend around 0.3 s. Evaluate current pose. |
 | §8.2 Planted feet | `CreaturePose.speed` and terrain height | Work routes report actual metres per second after starts and stops. Flat-plane gait requires separate slope handling. |

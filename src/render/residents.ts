@@ -1,0 +1,142 @@
+import type { CreaturePose, WalkerAppearance } from '../core/contracts';
+import type { HumanoidDrive } from '../entities/humanoidAnim';
+import type { Outfit } from '../entities/humanoidKit';
+import { defineCarry, defineClip } from '../entities/humanoidClips';
+import { poseTraveler } from './travelerGestures';
+
+type Fitting = Partial<Omit<Outfit, 'colors' | 'resident'>> & {
+  colors: Partial<Outfit['colors']>;
+  resident: NonNullable<Outfit['resident']>;
+};
+
+interface ResidentLook {
+  fitting: Fitting;
+  kit: readonly [WalkerAppearance['garment'], WalkerAppearance['gear']];
+  idle: string;
+  /** Time between gestures, in seconds. */
+  rhythm: number;
+  listen: number;
+}
+
+const RESIDENTS: Record<string, ResidentLook | undefined> = {
+  rahe: {
+    kit: ['jacket','slate'], idle: 'pose:warden-watch', rhythm: 4.8, listen: .035,
+    fitting: { seed: 621, build: 1.035, head: 'wrap', pauldron: 'left', skirt: .37,
+      colors: { tunic: 0x29524f, cloak: 0x284341, scarf: 0x773b37, head: 0x344441, skin: 0x915735,
+        trim: 0xaa8758, metal: 0x917045, trousers: 0x413d3a, leather: 0x3c2924 },
+      resident: { headwear: 'watch-cap', face: { jaw: .08, cheeks: .08, nose: 1.10, mouth: .92,
+        brow: -3, eyes: .82, weathering: .53, hair: 0x292325, iris: 0x553425, scar: 1 } } },
+  },
+  nettle: {
+    kit: ['sash','reel'], idle: 'pose:maker-rest', rhythm: 4.2, listen: -.024,
+    fitting: { seed: 633, build: .94, head: 'wrap', skirt: .55,
+      colors: { tunic: 0x866348, cloak: 0x614d3c, scarf: 0x796545, head: 0xa58966, skin: 0xaa755d,
+        trim: 0x594b39, leather: 0x3d2920, metal: 0x8b7658 },
+      resident: { headwear: 'knot-wrap', face: { jaw: -.12, cheeks: .15, nose: 1.18, mouth: .82,
+        brow: 1, eyes: .78, weathering: .88, hair: 0x77736a, iris: 0x5b5442, jewelry: 'left' } } },
+  },
+  fenn: {
+    kit: ['sash','jug'], idle: 'pose:water-stall', rhythm: 2.8, listen: -.038,
+    fitting: { seed: 654, build: .965, head: 'wrap', skirt: .59,
+      colors: { tunic: 0x387883, cloak: 0x2c6272, scarf: 0xb7a181, head: 0x415870, skin: 0xb47b56,
+        trim: 0xa48a63, metal: 0xa4764a, trousers: 0x4b4744, leather: 0x553d30 },
+      resident: { headwear: 'veil-band', face: { jaw: -.05, cheeks: .11, nose: .86, mouth: 1.14,
+        brow: 2.5, eyes: 1.02, weathering: .19, hair: 0x33201b, iris: 0x513d22, jewelry: 'both' } } },
+  },
+  brask: {
+    kit: ['apron','hammer'], idle: 'pose:crossed', rhythm: 3.6, listen: .042,
+    fitting: { seed: 644, build: 1.19, head: 'wrap', skirt: .29,
+      colors: { tunic: 0x6a5749, cloak: 0x4b443a, scarf: 0x5c3e35, head: 0x49352d, skin: 0x9c6148,
+        trim: 0x796048, leather: 0x4a3126, metal: 0x70635b, trousers: 0x373733 },
+      resident: { headwear: 'forge-band', face: { jaw: .18, cheeks: .06, nose: 1.03, mouth: 1.10,
+        brow: -2.2, eyes: .83, weathering: .67, hair: 0x302521, iris: 0x473128, beard: 'trimmed', scar: -1 } } },
+  },
+  hask: {
+    kit: ['jacket','brush'], idle: 'pose:lead-rail', rhythm: 3.7, listen: .026,
+    fitting: { seed: 665, build: 1.05, head: 'wrap', goggles: false, veil: false, pack: false,
+      colors: { tunic: 0x9b794d, cloak: 0x675240, scarf: 0x8a553e, head: 0x847775, skin: 0xa66945,
+        trim: 0xa47f55, leather: 0x4d3c32, metal: 0x98754e },
+      resident: { headwear: 'lens-wrap', face: { jaw: .03, cheeks: -.04, nose: 1.13, mouth: .97,
+        brow: 0, eyes: .90, weathering: .65, hair: 0x4b3d34, iris: 0x4b4933, beard: 'stubble' } } },
+  },
+  onnoway: {
+    kit: ['jacket','slate'], idle: 'pose:archive-stand', rhythm: 5.1, listen: -.014,
+    fitting: { seed: 676, build: .97, head: 'turban', skirt: .61,
+      colors: { tunic: 0x353b54, cloak: 0x3d4057, scarf: 0xaa8961, head: 0xc5b59a, skin: 0xa47157,
+        trim: 0x896a4a, leather: 0x43352b, metal: 0xad8752, trousers: 0x383941 },
+      resident: { headwear: 'archive-roll', face: { jaw: -.07, cheeks: -.03, nose: 1.26, mouth: .86,
+        brow: .8, eyes: .85, weathering: .77, hair: 0x746b62, iris: 0x57443b, beard: 'trimmed' } } },
+  },
+  imra: {
+    kit: ['sash','trace'], idle: 'pose:caravan-rest', rhythm: 3.3, listen: -.032,
+    fitting: { seed: 617, build: .994, head: 'hood', skirt: .37,
+      colors: { tunic: 0x3d6265, cloak: 0x2b4653, scarf: 0x956037, head: 0x3d5266, skin: 0x9e5f43,
+        trim: 0xad8554, leather: 0x3e2d25, metal: 0x9a7b58, trousers: 0x363a40 },
+      resident: { headwear: 'road-hood', face: { jaw: .04, cheeks: .16, nose: 1.09, mouth: 1.08,
+        brow: -.6, eyes: .87, weathering: .66, hair: 0x342420, iris: 0x58372a, jewelry: 'right' } } },
+  },
+};
+
+export function residentLook(id: string, base: Outfit) {
+  const person = RESIDENTS[id];
+  if (!person) return undefined;
+  const { fitting, idle, kit: [garment, gear] } = person;
+  const outfit = { ...base, ...fitting, colors: { ...base.colors, ...fitting.colors } };
+  const tools: WalkerAppearance = { color: outfit.colors.leather, trim: outfit.colors.trim, garment, gear,
+    head: outfit.head === 'helm' ? 'wrap' : outfit.head };
+  return { outfit, idle, tools };
+}
+
+defineCarry('pose:warden-watch', { spineX: .035, chestY: -.055, headX: -.035, hL: [-.21,-.40,-.15], dL: [.6,-.6,-.5] }, .16);
+defineCarry('pose:maker-rest', { chestX: -.08, headX: -.075, hipsX: -.023, hR: [.11,-.31,-.25], hL: [-.13,-.35,-.23], dR: [-.75,-.4,-.4], dL: [.7,-.42,-.45] }, .37);
+defineCarry('pose:water-stall', { spineY: .07, chestX: .04, hR: [.25,-.46,-.11], hL: [-.15,-.29,-.25], dL: [.5,.15,-.8] }, .46);
+defineCarry('pose:lead-rail', { hipsX: .038, spineY: -.10, chestX: .045, hR: [.16,-.47,-.08], dR: [-.5,-.9,-.26] }, .64);
+defineCarry('pose:archive-stand', { headX: -.055, chestX: -.045, hR: [.08,-.40,-.17], hL: [-.1,-.43,-.14], dR: [-.7,-.7,-.2], dL: [.8,-.6,-.4] }, .14);
+defineCarry('pose:caravan-rest', { hipsX: -.035, spineY: -.09, hL: [-.27,-.41,.012], dL: [.25,-.9,-.25], hR: [.15,-.43,-.14], dR: [-.5,-.75,-.4] }, .69);
+
+const INSPECT = defineClip('resident:brush', [
+  [0, { hR: [.19,-.15,-.32], dR: [.4,-.45,-.85], hL: [-.21,-.19,-.38], dL: [.04,-.65,-.8], chestX: -.09, headX: -.12 }],
+  [.25, { hR: [.23,-.2,-.42], dR: [.45,-.67,-.63], chestX: -.18 }],
+  [.58, { hR: [.22,-.32,-.41], dR: [.34,-.8,-.4], headX: -.22 }],
+  [1, { hR: [.19,-.15,-.32], dR: [.4,-.45,-.85], hL: [-.21,-.19,-.38], dL: [.04,-.65,-.8], chestX: -.09, headX: -.12 }],
+]);
+const RECEIVE = defineClip('resident:receive', [
+  [0, { hL: [-.18,-.35,-.18], dL: [.11,-.8,-.58] }],
+  [.35, { hL: [-.10,-.22,-.46], dL: [.04,-.85,-.54], headX: -.075, chestX: -.055 }],
+  [.68, { hL: [-.07,-.22,-.40], dL: [.55,-.32,-.76], headX: -.14 }],
+  [1, { hL: [-.12,-.32,-.25], dL: [.3,-.75,-.56], headX: -.03 }],
+]);
+
+const TASKS: Record<string, string | undefined> = {
+  check_names: 'n_work@write', scratch_name: 'n_work@write', count_evacuation: 'n_work@write',
+  copy_wall: 'n_work@write', carry_ledger: 'n_work@write',
+  braid_lash: 'n_work@braid', test_knot: 'n_work@braid',
+  tend_forge: 'n_work@hammer', hold_flank: 'pose:crossed',
+  brush_camel: INSPECT.name, calm_camel: INSPECT.name,
+};
+
+export function poseResident(id: string, drive: HumanoidDrive, pose: CreaturePose, seed: number): void {
+  const look = RESIDENTS[id];
+  if (!look || pose.dead >= 0) return;
+  if (pose.action === 'talk') {
+    drive.actionT = ((pose.taskTime ?? 0) / look.rhythm + (seed % 5) * .13) % 1;
+    drive.lookPitch = look.listen;
+    if (pose.gesture?.startsWith('receive_')) {
+      drive.action = RECEIVE.name;
+      drive.actionT = pose.progress ?? 0;
+    }
+    return;
+  }
+  if (pose.speed > .24) return;
+  const job = pose.gesture || pose.task || '';
+  const clip = TASKS[job];
+  if (!clip) {
+    poseTraveler(drive, pose, seed, false);
+    return;
+  }
+  if (clip.startsWith('pose:')) drive.weapon = clip;
+  else {
+    drive.action = clip;
+    drive.actionT = (((pose.taskTime ?? 0) / look.rhythm) + (seed % 7) * .097) % 1;
+  }
+}
