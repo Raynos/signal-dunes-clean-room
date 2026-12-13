@@ -2,23 +2,14 @@
 // Swing the view over the back without changing the bearing used to steer.
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import type { Singer } from '../mounts/singer';
-import { singerCrest, singerFooting, singerFrame } from '../mounts/singerFrame';
+import { singerComb, singerFooting, singerFrame, topOfSection } from '../mounts/singerFrame';
 import { clamp, damp, smoothstep } from '../core/math';
-
-function makeComb(s:Singer) {
-  const t=s.tuning;
-  return s.segments.map(({radius},i)=>[-1,1].map(side=>{
-    const {rootAt,third,tip}=singerCrest(i,side,t.riderSeg,radius,t.length/(t.segments-1));
-    return [.49,.79,1].map(u=>rootAt.clone().multiplyScalar((1-u)**2)
-      .addScaledVector(third,2*u*(1-u)).addScaledVector(tip,u*u));
-  }).flat());
-}
 
 const pose=new Matrix4(),point=new Vector3(),future=new Vector3();
 export class SingerView {
   private clearance=-1.5;
   private release=0;
-  private comb?:ReturnType<typeof makeComb>;
+  private comb?:ReturnType<typeof singerComb>;
   private sx=0;
   private sz=1;
   private arm=0;
@@ -31,17 +22,12 @@ export class SingerView {
   // Project a section into the plane of the arm. The upper tangent
   // gives the minimum safe elevation of the ray to the rider's trunk.
   private angle(p:Vector3,feet:Vector3,radius:number) {
-    const x=p.x-feet.x,y=p.y-feet.y-1.3,z=p.z-feet.z;
-    const along=x*this.sx+z*this.sz,lateral=x*this.sz-z*this.sx;
-    const cut=radius*radius-lateral*lateral;
-    if(cut<=0||along<=0)return -1.5;
-    const r=Math.sqrt(cut),d=Math.sqrt(along*along+y*y);
-    if(d-r>this.arm)return -1.5;
-    return Math.atan2(y,along)+Math.asin(Math.min(1,r/d));
+    return topOfSection(p.x-feet.x,p.y-feet.y-1.3,p.z-feet.z,this.sx,this.sz,radius,this.arm);
   }
 
-  pitch(p:number,yaw:number,feet:Vector3,s:Singer|undefined,reach:number,dt:number) {
+  pitch(p:number,yaw:number,feet:Vector3,s:Singer|undefined,reach:number,dt:number,crossing?:Vector3) {
     if(s?.riding)this.release=.72;
+    else if(crossing)this.release=.72;
     else this.release=Math.max(0,this.release-dt);
     const neck=s?.segments;
     if(!s||!neck?.length||!s.tuning){this.clearance=-1.5;return p;}
@@ -52,11 +38,15 @@ export class SingerView {
     this.sx=Math.sin(yaw);
     this.sz=Math.cos(yaw);
     this.arm=reach+2;
-    const comb=this.comb??=makeComb(s);
+    const comb=this.comb??=singerComb(s);
     const seat=s.tuning.riderSeg;
-    const anticipate=s.riding;
-    if(anticipate)singerFooting(neck[seat-1],s.bank,future);
-    let clearance=-1.5;
+    const anticipate=s.riding||!!crossing;
+    // A descending rider can clear the fins before the boom does. Ease
+    // over the far side using the endpoint of the actual moving rope.
+    const lead=crossing ? crossing.distanceTo(feet)*.032 : .24;
+    if(crossing)future.copy(crossing);
+    else if(s.riding)singerFooting(neck[seat-1],s.bank,future);
+    let clearance=-1.5,forecast=-1.5;
     for(let i=0;i<neck.length;i++){
       const seg=neck[i];
       if(seg.pos.distanceToSquared(feet)>(reach+16)**2)continue;
@@ -64,17 +54,20 @@ export class SingerView {
       clearance=Math.max(clearance,this.angle(seg.pos,feet,radius));
       // The next scale will pass under the saddle within a fraction
       // of a second. Start easing into the slope before it arrives.
-      if(anticipate)clearance=Math.max(clearance,this.angle(seg.pos,future,radius)-.24);
+      if(anticipate)forecast=Math.max(forecast,this.angle(seg.pos,future,radius+(crossing ? .61 : 0))-lead);
       const roll=s.bank*Math.max(0,1-Math.max(i-seat,0)/(neck.length*.61));
       singerFrame(seg,roll,pose);
       for(const p of comb[i]){
         point.copy(p).applyMatrix4(pose);
         clearance=Math.max(clearance,this.angle(point,feet,.84));
+        if(crossing)forecast=Math.max(forecast,this.angle(point,future,1.08)-lead);
       }
     }
     // Keep the slope independent of manual pitch, including the handoff
     // to a leap. A player looking down cannot flip the camera upside down.
-    const target=clamp(clearance,-1.5,1.445);
+    // Limit anticipation only. The present frame still has to clear.
+    if(crossing)forecast=Math.min(forecast,Math.max(-p,this.clearance)+2.18*dt);
+    const target=clamp(Math.max(clearance,forecast),-1.5,1.445);
     this.clearance=Math.max(target,damp(this.clearance,target,3.1,dt));
     return Math.min(p,-this.clearance);
   }
@@ -89,12 +82,12 @@ const direction=new Vector3(),to=new Vector3();
  * of the body. Leave the world, rider's hands and aim origin untouched.
  */
 export class SaddleSight {
-  private comb?:ReturnType<typeof makeComb>;
+  private comb?:ReturnType<typeof singerComb>;
   private hold=0;
   private blend=0;
 
   private blocks(s:Singer,cam:PerspectiveCamera) {
-    const comb=this.comb??=makeComb(s),eye=cam.position,seat=s.tuning.riderSeg;
+    const comb=this.comb??=singerComb(s),eye=cam.position,seat=s.tuning.riderSeg;
     cam.getWorldDirection(direction);
     const hit=(p:Vector3,r:number)=>{
       to.subVectors(p,eye);

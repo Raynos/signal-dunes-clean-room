@@ -2,7 +2,7 @@ import type { GrapplePoint } from '../combat/grapplePoints';
 import { G } from '../core/g';
 import { catmullRom2 } from '../core/math';
 import { raycastWorld } from '../core/physics';
-import { groundBelow } from '../core/openGround';
+import { groundBelow, isOpenGround, reachFrom } from '../core/openGround';
 import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
 import { CLIMBS, climbFoot, PULPIT_GATE } from '../world/climbs';
 import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
@@ -10,7 +10,7 @@ import type { Waypoint } from '../quests/questSystem';
 import type { CaravanIntercept } from '../quests/happenings';
 import { DUNGEON_SITES } from './sites';
 import { watchChuteSpine } from '../world/dressing/watchChute';
-import { ERG_RUNOUT, RAZOR_TRAIL, THREADNEEDLE_TRAVERSE, razorTrailDistance, threadneedleTraverseDistance } from '../world/razorTrail';
+import { ERG_RUNOUT, RAZOR_RIDE_STOP, RAZOR_TRAIL, RAZOR_WAYMARKS, THREADNEEDLE_TRAVERSE, razorTrailDistance, threadneedleTraverseDistance } from '../world/razorTrail';
 import { PULPIT_HOIST } from '../world/pulpitHoist';
 import {
   MARROW_ACCESS, MARROW_BONE_LINE, SPIRE_ACCESSES, SPIRE_PLATFORM_RISE, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess,
@@ -44,6 +44,8 @@ const GRID_LIMIT = Math.ceil(PLAY_HALF / GRID);
 const GRID_SIDE = GRID_LIMIT * 2 + 1;
 const DIRECTIONS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const;
 const NODES = UNDERCROFT_LAYOUT;
+const WATCH_ROCK = MASSIFS.find((m) => m.id === 'lastwater_rock')!;
+const WATCH_THRESHOLD = WATCH_ROCK.top - 6;
 const SINK = NODES.surface;
 const SINK_CALL_SAND = { x: 30.3, z: 110.3 };
 const SINGER_WAGON_TURNS = [
@@ -73,14 +75,17 @@ const RAZOR_APPROACH = RAZOR_TRAIL.flatMap(([x, z], i) => {
     return { x: ax + (x - ax) * t, z: az + (z - az) * t };
   });
 });
-// The far edge of the ride is a shallow run just below the first rock switchback.
-const RAZOR_RIDE_STOP = { x: -157.08, z: 75.1 };
 const RAZOR_FOOT_RECOVERY = [{ x: -149, z: 70 }, { x: -157.08, z: 75.1 }];
 const surfaceY = (x: number, z: number) => G.terrain?.heightAt?.(x, z) ?? 0;
 const dist2 = (a: Pick<Place, 'x' | 'z'>, b: Pick<Place, 'x' | 'z'>) => Math.hypot(a.x - b.x, a.z - b.z);
 const dist3 = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const isWatchPost = (p: Place) => p.y >= WATCH_THRESHOLD && dist2(p,WATCH_ROCK) < .9;
 const looseRazorToe = ({x,y,z}: Place) => x > -152.1 && x < -142 && z > 67 && z < 80 && y < -4.5
   && razorTrailDistance(x,z) > 2.5 && !!G.terrain?.isLooseSand(x,z);
+const onRazorFace = ({x,y,z}: Place, mounted: boolean): boolean =>
+  x >= -190 && x <= -144 && z >= 73 && z <= 96 && y <= 14 &&
+  (mounted || razorTrailDistance(x,z) >= 2.4) && !!G.terrain?.isLooseSand(x,z) &&
+  (G.terrain.slopeAt(x,z) >= .58 || (z > 78 && x < -158 && G.terrain.slopeAt(x,z+1.25) >= .78));
 
 export function floorAt(y: number): RouteFloor {
   if (y > -24) return 'surface';
@@ -210,17 +215,19 @@ export class Routes {
       if (riding) return riding;
     }
     const mounted = !!G.camels?.riding;
-    const from = locate({ x: m.x, y: mounted ? surfaceY(m.x, m.z) : m.y, z: m.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
+    const origin = mounted ? G.camels?.mounted?.pos ?? m : m;
+    const from = locate({ x: origin.x, y: mounted ? surfaceY(origin.x, origin.z) : origin.y, z: origin.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
     const final = locate(pin);
     const returnFloor = from.floor === 'surface' && final.floor !== 'surface' ? G.dungeon?.resumePoint?.()?.y : undefined;
     const revision = ['door1', 'door2', 'door3', 'secret'].map((door) => Number(doorOpen(door))).join('') +
       Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('spire_lit:spire_redwall')) + Number(!!G.story?.has?.('sink_open')) + Number(mounted) +
       (returnFloor === undefined ? '' : `/${returnFloor}`) +
       (!mounted && looseRazorToe(from) ? '/razor-toe' : '') +
+      (onRazorFace(from,mounted) ? '/razor-face' : '') +
       (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
     const direct = c?.route.next;
-    const preciseTurn = direct?.id === 'cradle_draw' || direct?.name === 'Dismount and climb the windward shoulder';
+    const preciseTurn = direct?.id === 'cradle_draw' || direct?.id === 'razor_downhill' || direct?.name === 'Dismount and climb the windward shoulder';
     const cacheRange = preciseTurn ? .55 : from.floor === 'surface' ? 4 : 1.75;
     if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && final.near === c.final.near && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < cacheRange && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
       return c.route;
@@ -396,6 +403,8 @@ export class Routes {
     } else if (dist2(final, POI.razor_crest) < 2) {
       ({ path, blocked, action } = this.razorRoute(from, mounted));
     } else {
+      const watch = this.watchApproach(from, final, mounted);
+      if (watch) return this.finishRoute(from, final, watch, false);
       const climb = this.climbApproach(from, final, mounted);
       if (climb && !climb.walkTo) {
         return this.finishRoute(from, final, climb.path, false);
@@ -408,7 +417,7 @@ export class Routes {
       const ride = mounted && !descent.length;
       const approach: { path: RoutePoint[]; action?: RoutePoint } | null =
         this.ergApproach(entry, surfaceTarget, ride) ?? this.cradleApproach(entry, surfaceTarget, ride)
-        ?? this.spireApproach(entry, surfaceTarget, ride);
+        ?? this.spireApproach(entry, surfaceTarget, ride) ?? this.razorReturn(entry, surfaceTarget, ride);
       const turns = approach?.path ?? this.destinationPath(entry, surfaceTarget, ride);
       action = hoist && dist2(from, hoist.board) < PULPIT_HOIST.board.radius && Math.abs(from.y - hoist.board.y) < 2.6 ? hoist.board : approach?.action;
       path = [...descent, ...(turns ?? this.partialSurface(entry, surfaceTarget))];
@@ -421,6 +430,7 @@ export class Routes {
   private finishRoute(from: RoutePoint, final: RoutePoint, path: RoutePoint[], blocked: boolean, action?: RoutePoint): RouteView {
     const close = (p: RoutePoint) => p.name === 'Line up with Hask’s gate' ? dist2(from,p) < .65
       : p.id === 'cradle_draw' ? dist2(from, p) < .75
+      : p.id === 'razor_waymark' || p.id === 'razor_downhill' ? dist2(from,p) < 2.25
       : p.id === 'threadneedle_traverse' ? dist2(from,p) < .9
       : p.name === 'Climb the windward shoulder' && p.z < 86
       ? dist2(from, p) < 1.15 && Math.abs(from.y - p.y) < 1.5
@@ -584,6 +594,75 @@ export class Routes {
     return approach ? { path: [...path, ...approach, top, socket] } : null;
   }
 
+  private razorRoadPath(from: RoutePoint, mounted: boolean, returning = false, endIndex = 0): RoutePoint[] | null {
+    const marks = RAZOR_WAYMARKS.map(({x,z,out,back}, i) => ({
+      ...point(x,z,returning ? back : !mounted && i === RAZOR_WAYMARKS.length - 1 ? 'Reach the windward shoulder' : out, surfaceY(x,z), 'surface'),
+      id: 'razor_waymark',
+    }));
+    const dir = returning ? -1 : 1;
+    let turn = returning ? marks.length - 1 : 0;
+    let gap = Infinity;
+    for (let i = 1; i < marks.length; i++) {
+      const a = marks[i - 1], b = marks[i];
+      const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx,dz);
+      const t = Math.max(0, Math.min(1, ((from.x-a.x)*dx + (from.z-a.z)*dz) / (l*l)));
+      const d = Math.hypot(from.x-a.x-dx*t, from.z-a.z-dz*t);
+      if (d >= gap) continue;
+      gap = d;
+      turn = returning ? i - 1 : i;
+      // Well off the road, join it at the closer end of the leg.
+      if (d > 8) turn = t < .5 ? i - 1 : i;
+    }
+    if (!returning && from.x > marks[0].x + 1.6) turn = 0;
+    if (returning && turn < endIndex) turn = endIndex;
+    const lastMark = returning ? endIndex : marks.length - 1;
+    if (turn !== lastMark && dist2(from,marks[turn]) < 2.5) turn += dir;
+    const approach = this.surfacePath(from, marks[turn], mounted);
+    if (!approach) return null;
+    // The auxiliary grid nodes are only used to join the surveyed line around walls, not as its signs.
+    const joined = approach.map(q => q.id ? q : { ...q, name: 'Join the marked Bone Road' });
+    const remaining = returning ? marks.slice(endIndex, turn).reverse() : marks.slice(turn + 1);
+    return [...joined, ...remaining];
+  }
+
+  private razorDownhill(from: RoutePoint, mounted: boolean): RoutePoint | null {
+    // The northern face is thin enough for a coarse grid edge to miss its steepest sand.
+    // Find a one-way descent before asking the usual bidirectional grid for a road to the shoulder.
+    if (!onRazorFace(from,mounted)) return null;
+    for (const offset of [0, -4, 4, -8, 8]) {
+      const x = from.x + offset, z = Math.min(74, from.z - 5.5);
+      const y = surfaceY(x,z);
+      if (Math.abs(y - from.y) > 15 || G.terrain.slopeAt(x,z) > .37) continue;
+      const travel = Math.hypot(offset,z-from.z), count = Math.ceil(travel / .55);
+      let px = from.x, pz = from.z, py = surfaceY(px,pz);
+      let pass = true;
+      for (let i = 1; i <= count; i++) {
+        const t = i / count;
+        const nx = from.x+offset*t, nz = from.z+(z-from.z)*t, ny = surfaceY(nx,nz);
+        const climb = (ny-py)*count/travel;
+        const span = Math.hypot(nx-px,ny-py,nz-pz);
+        if (climb > .42 || climb < -3.25 || (G.physics && raycastWorld(px,py+.85,pz,(nx-px)/span,(ny-py)/span,(nz-pz)/span,span).hit)) {
+          pass = false;
+          break;
+        }
+        px=nx; py=ny; pz=nz;
+      }
+      if (pass) return { ...point(x,z,'Turn downhill to the low sand',y,'surface'), id:'razor_downhill' };
+    }
+    return null;
+  }
+
+  private razorReturn(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[] } | null {
+    if (from.x > -131 || from.x < -190 || from.z < 37 || from.z > 96 || from.y > 12 ||
+      final.x < -129 || final.z > 40 || final.z < -18) return null;
+    const escape = this.razorDownhill(from,mounted);
+    const returnIndex = final.x < -91 ? 2 : 0;
+    const trail = this.razorRoadPath(escape ?? from,mounted,true,returnIndex);
+    if (!trail) return null;
+    const arrival = this.destinationPath(trail.at(-1)!, final, mounted);
+    return arrival ? { path:[...(escape ? [escape] : []),...trail,...arrival] } : null;
+  }
+
   private razorRoute(from: RoutePoint, mounted: boolean): { path: RoutePoint[]; blocked: boolean; action?: RoutePoint } {
     const stages = RAZOR_APPROACH.map(({ x, z }, i) =>
       point(x, z, i === 0 ? (mounted ? 'Ride to the windward shoulder' : 'Reach the windward shoulder') : 'Climb the windward shoulder', surfaceY(x, z), 'surface'));
@@ -603,8 +682,12 @@ export class Routes {
       const safe = atToe || (dist2(from, stop) < 3.25 && slope < 0.53);
       if (safe) action = { ...from, name: 'Dismount and climb the windward shoulder' };
       else {
-        const arrival = this.surfacePath(path.at(-1) ?? from, stop, true);
-        if (!arrival) return { path:[...path,...this.partialSurface(path.at(-1) ?? from, stop)], blocked:true };
+        const escape = this.razorDownhill(from, true);
+        if (escape) path.push(escape);
+        const start = path.at(-1) ?? from;
+        const marked = start.z < 96 && start.z > -18 && start.x > -190 ? this.razorRoadPath(start,true) : null;
+        const arrival = marked ?? this.surfacePath(start, stop, true);
+        if (!arrival) return { path:[...path,...this.partialSurface(start, stop)], blocked:true };
         path.push(...arrival);
       }
       path.push(foot);
@@ -620,9 +703,14 @@ export class Routes {
       }
       path.push(foot);
     } else if (razorTrailDistance(from.x, from.z) > 6 && from.y < 12) {
-      const arrival = this.surfacePath(from, foot);
-      if (!arrival) return { path: this.partialSurface(from, foot), blocked: true };
+      const escape = this.razorDownhill(from,false);
+      if (escape) path.push(escape);
+      const start = escape ?? from;
+      const marked = start.z < 96 && start.z > -18 && start.x > -190 ? this.razorRoadPath(start,false) : null;
+      const arrival = marked ?? this.surfacePath(start, foot);
+      if (!arrival) return { path:[...path,...this.partialSurface(start, foot)], blocked: true };
       path.push(...arrival);
+      if (marked) path.push(foot);
     } else {
       let best = Infinity;
       for (let i = 1; i < stages.length; i++) {
@@ -645,11 +733,32 @@ export class Routes {
     return { path, blocked: false, action };
   }
 
+  private watchApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): RoutePoint[] | null {
+    if (mounted || !isWatchPost(final) || from.y < WATCH_THRESHOLD) return null;
+    const gap = dist2(from, final);
+    const radius = final.near ?? 9;
+    if (gap <= radius) return [final];
+    if (gap > radius + 5) return null;
+    const reachable = reachFrom(from);
+    // The outer ledge belongs to the massif mesh. Look down onto that ledge at
+    // the first usable edge of the reach disk, above the terrain's buried seam.
+    const heading = Math.atan2(from.z - final.z, from.x - final.x);
+    for (const sweep of [0, -.25, .25]) {
+      const angle = heading + sweep;
+      const x = final.x + Math.cos(angle) * radius * .86;
+      const z = final.z + Math.sin(angle) * radius * .86;
+      const ground = groundBelow(x, Math.max(from.y,final.y) + 2.5, z, 8);
+      if (!ground || ground.y < WATCH_THRESHOLD || !isOpenGround(x,ground.y,z)) continue;
+      const edge = point(x,z,final.name,ground.y,'surface');
+      if (reachable(edge)) return [edge];
+    }
+    return null;
+  }
+
   private watchDescent(from: RoutePoint, final: RoutePoint): RoutePoint[] {
-    if (final.y > 8 || from.y < -11) return [];
+    if (from.y < -11 || final.y > WATCH_THRESHOLD || isWatchPost(final)) return [];
     const spine = watchChuteSpine();
-    const plateau = MASSIFS.find((m) => m.id === 'lastwater_rock')!;
-    const onWatch = from.y > 9 && dist2(from, plateau) < plateau.rx + 4;
+    const onWatch = from.y > 9 && dist2(from, WATCH_ROCK) < WATCH_ROCK.rx + 4;
     let section = 0;
     let best = Infinity;
     for (let i = 1; i < spine.length; i++) {

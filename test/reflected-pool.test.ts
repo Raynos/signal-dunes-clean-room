@@ -4,6 +4,7 @@ import { reflectionMatrix,ShoreCopy } from '../src/world/dressing/poolReflection
 import { buildGrove } from '../src/world/dressing/dateGrove';
 import { Batch,S } from '../src/world/dressing/kit';
 import { POOL } from '../src/world/zone';
+import { buildHumanoid,OUTFITS } from '../src/entities/humanoidBody';
 import { WELL_RADIUS } from '../src/world/waterLevel';
 
 describe('the reflected bank',()=>{
@@ -68,4 +69,33 @@ describe('the reflected bank',()=>{
     geom.dispose();
     grove.geometry.dispose();
   });
+});
+
+it('follows a real moving skeleton and discards the entire figure on the following empty frame',()=>{
+  const lake=new ShoreCopy(0,0,0,10);
+  const {geom,figures:fig}=lake.build(900);
+  const lens=new THREE.PerspectiveCamera(60,2,.12,100),matrix=reflectionMatrix(0);
+  const hero=buildHumanoid(OUTFITS.wanderer,{unique:true,hero:true});
+  lens.position.set(0,2,4);
+  lens.lookAt(0,0,0);
+  lens.updateMatrixWorld();
+  const p=geom.getAttribute('position');
+  function draw(x:number){
+    hero.group.position.set(x,-.8,-1);
+    fig!.begin(lens,matrix,0);
+    if(fig!.near(hero.group.position,1.64))fig!.include(hero.mesh);
+    return fig!.end(0);
+  }
+  const n=draw(0);
+  expect(n).toBeGreaterThan(140);
+  expect(n).toBeLessThan(2800);
+  const x=p.getX(0);
+  expect(draw(1)).toEqual(n);
+  expect(p.getX(0)-x).toBeCloseTo(1,4);
+  expect(draw(100)).toBe(0);
+  expect(fig!.bodies).toBe(0);
+  expect(draw(0)).toEqual(n);
+  expect(p.getX(0)).toBeCloseTo(x,4);
+  hero.dispose();
+  geom.dispose();
 });

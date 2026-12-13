@@ -443,3 +443,9 @@ The first two cuts retained identical JPEGs for both reverse views through `a405
 ## The back of the gate
 
 [The two reflected pools, the lamp and the inclined view](look/critic/r19/README.md) compare the first two resolutions. The sun is a sharper glint at the moving normal. The guard band accepts reflected objects outside the edges of the main scene. The hands and the camel still need to leave a wake. Follow the same raised camera through an entry, a step, a landing and a pause. A dry step at the top of the stair should do nothing. The low view from 'rim' is particularly hard on the foot of the bank. Keep the existing water levels, Echo Tablet route and gates.
+
+## Above the pen · §§4.2, 5.4–5.8 and 9.5b
+
+[Slab, lip, gate and slide](look/critic/r20/README.md). Carry the slide's actual upper surface into the physics body, including the revised slot on the outside of the original mesa. Check each metre between grip points. In the camera pass, holding the standard orbit by hand every tick initially obscured a problem that only occurred on a free boom. Treat a shot from `M.cam` as a held view. A free orbit uses a single `g.cam.snap` at the start and normal input afterward.
+
+The [second water pass](look/critic/r19/README.md#through-the-well) covers immersion, sound, hand, hoof and foot waves, and reduced moving figures. The [uncoached route](look/critic/r18/README.md#beyond-the-market) reached the Great Erg twice. Keep the daylight, storm and night [route receipts](look/story.md) separate from that visit.

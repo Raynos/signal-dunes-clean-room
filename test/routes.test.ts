@@ -17,6 +17,9 @@ import { climbFoot, PULPIT_GATE } from '../src/world/climbs';
 import { ERG_KEYWAY, LASTWATER_REST, POI } from '../src/world/zone';
 import { RAZOR_TRAIL } from '../src/world/razorTrail';
 import { waterLevel } from '../src/world/waterLevel';
+import { IMRA_WRECK_APPROACH } from '../src/world/wreckOpening';
+import { NPC_SCRIPTS } from '../src/quests/content/npcDialogue';
+import { evalCond } from '../src/quests/runtime';
 import { buildWorld } from './world';
 import { Undercroft } from '../src/dungeon/dungeon';
 import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
@@ -53,17 +56,26 @@ describe('route service', () => {
       expect(outrider.pos.toArray()).toEqual(lookout.toArray());
       expect(outrider.actor.path.moving).toBe(false);
 
+      const barks = () => NPC_SCRIPTS.find(script => script.npc === 'imra')!.barks.filter(v => evalCond(v.when)).flatMap(v => v.lines);
+      expect(barks()).toContain('Mind the claws.');
+      expect(barks()).not.toContain('I will follow.');
       quests.deserialize({v:2, quests:[{id,status:'active',stepId:'imra'}]});
+      expect(barks()).not.toContain('I will follow.');
       const prompt = registry.get('npc_imra')!;
-      const result = routes.routeTo({x: prompt.x, y: prompt.gy, z: prompt.z, near: 2.3, name: prompt.prompt})!;
+      const pin = quests.getWaypoints().find(w => w.label === 'Speak with Imra Voss')!;
+      expect(pin).toMatchObject(IMRA_WRECK_APPROACH);
+      const result = routes.routeTo({...pin,name:pin.label})!;
       expect(result.blocked).toBe(false);
       const end = result.path.at(-1)!;
       const d = Math.hypot(imra.pos.x - end.x, imra.pos.z - end.z);
+      expect(d).toBeGreaterThan(1.2);
       expect(d).toBeLessThan(2.8);
       expect(registry.score(prompt, end.x, end.y, end.z, (imra.pos.x-end.x)/d, (imra.pos.z-end.z)/d)).toBeGreaterThanOrEqual(0);
       for (let i = 0; i < 5; i++) social.update(.34);
       expect(outrider.actor.path.moving).toBe(true);
       expect(outrider.pos.x).toBeLessThan(0);
+      quests.deserialize({v:2, quests:[{id,status:'active',stepId:'first_sight'}]});
+      expect(barks()).toContain('I will follow.');
     } finally {
       quests.dispose();
       Object.assign(G, previous);
@@ -192,6 +204,41 @@ describe('route service', () => {
     const view = routes.routeTo({ x: -36, z: -14, y: 14, name: 'West lookout' })!;
     expect(view.path.length).toBeGreaterThan(1);
     expect(view.path[0]).not.toEqual(view.final);
+  });
+
+  test('keeps the watch-post uphill until reached and then guides the courier down to Brask', () => {
+    const previous = { quests: G.quests, motor: G.motor, camels: G.camels };
+    const id = 'main_02_lastwater';
+    const quests = G.quests = new QuestSystem(MAIN_QUEST.filter(q => q.id === id));
+    G.camels = null;
+    const routes = new Routes();
+    try {
+      quests.deserialize({ v: 2, quests: [{ id, status: 'active', stepId: 'rock', prog: [1, 0] }] });
+      const watch = quests.getWaypoints().find(p => p.questId === id)!;
+      expect(watch.y).toBeGreaterThan(12);
+      expect(watch.near).toBe(9);
+      const final = { ...watch, name: watch.label, id };
+      place(-34, 4);
+      expect(routes.routeTo(final)?.path.map(p => p.name)).toContain('Reach the Lastwater Rock lash ledges');
+      place(-29, -8.7, 13.6);
+      const onRock = routes.routeTo(final)!;
+      expect(onRock.blocked).toBe(false);
+      expect(onRock.distance).toBeLessThan(12);
+      expect(onRock.path.map(p => p.name).join(' ')).not.toContain('chute');
+      const olderPin = routes.routeTo({ ...final, y: 8 })!;
+      expect(olderPin.path.map(p => p.name).join(' ')).not.toContain('chute');
+      place(-27.7, -9.8, 13.6);
+      const lips = routes.routeTo(final)!;
+      expect(lips.blocked).toBe(false);
+      expect(lips.next.y).toBeGreaterThan(12);
+      expect(lips.distance).toBeLessThan(6);
+      place(-29, -8.7, 13.6);
+      const brask = routes.routeTo({ ...NPC.brask, name: 'Speak with Brask', near: 2.65 });
+      expect(brask?.path.map(p => p.name)).toContain('Take the sand chute down to Lastwater');
+    } finally {
+      quests.dispose();
+      Object.assign(G, previous);
+    }
   });
 
   test.each([['roost', 'kite_roost'], ['pulpit', 'spire_redwall']] as const)(
@@ -620,6 +667,32 @@ test('the watch-post has a supported gentle-enough descent and a path to Brask',
   }
   const end = spine.at(-1)!;
   expect(findOpenGround(end.x, end.y + 0.3, end.z, 2)).not.toBeNull();
+});
+
+test('the whole sand run stays open between the weathered sandstone shoulders', async () => {
+  const { watchChuteSpine } = await import('../src/world/dressing/watchChute');
+  const { groundBelow } = await import('../src/core/openGround');
+  const rock = G.scene.getObjectByName('lastwater-sand-chute:rocks') as import('three').Mesh;
+  const pos = rock.geometry.getAttribute('position'), dust = rock.geometry.getAttribute('aDust');
+  const hollows = rock.geometry.getAttribute('aHollow');
+  expect(dust.count).toBe(pos.count);
+  expect(hollows.count).toBe(pos.count);
+  const path = watchChuteSpine();
+  for (let j = 0; j < path.length-1; j++) {
+    const a = path[j], b = path[j+1];
+    const length = Math.hypot(b.x-a.x,b.z-a.z);
+    for (let step=0; step<8; step++) for (const offset of [-.88,0,.88]) {
+      const x=a.x+(b.x-a.x)*step/8+offset*(b.z-a.z)/length;
+      const z=a.z+(b.z-a.z)*step/8-offset*(b.x-a.x)/length;
+      const y=a.y+(b.y-a.y)*step/8;
+      const hit=groundBelow(x,y+1.6,z,2.2);
+      expect(hit, 'blocked ascent at '+[x,z]).toBeTruthy();
+      const key = `span ${j}, sample ${step}, offset ${offset} m at (${x.toFixed(2)}, ${z.toFixed(2)})`;
+      expect.soft(Math.abs(hit!.y-y),key).toBeLessThan(.44);
+      expect.soft(hit!.ny,key).toBeGreaterThan(.61);
+      if (step>0 && offset===0) expect.soft(raycastWorld(x,y+1.6,z,0,-1,0,2.2).surface,key).toBe('sand');
+    }
+  }
 });
 
 test('an Undercroft return uses reached stone and preserves the Cantor’s unfinished movement', async () => {

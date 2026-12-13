@@ -8,6 +8,7 @@ import { onTop } from '../runtime';
 import { PULPIT_GATE } from '../../world/climbs';
 import { ERG_ACCESS, MARROW_ACCESS } from '../../world/spireAccess';
 import { UNDERTOW_MARKS } from '../../world/undertow';
+import { WRECK_WATER_CART } from '../../world/wreckOpening';
 import type { Area, Objective, Page, QuestDef, ScriptChoice, TalkObj } from '../types';
 
 // ---------------------------------------------------------------------------------------------
@@ -41,6 +42,7 @@ export const SLEEPER_CORES = ['leg_fl', 'leg_fr', 'leg_bl', 'leg_br', 'chest_l',
 export const SLEEPER_PHASES = { stride: 1, heart: 2, kneel: 3 } as const;
 
 const PULPIT_TOP = onTop('mesa_pulpit', 0);
+const WATCH_POST = { x: -36, y: onTop('lastwater_rock', 0), z: -14, r: 9 };
 
 const SPIRE = {
   erg: { x: -176, z: 196 },
@@ -76,10 +78,10 @@ const ch1: QuestDef = {
       journal: 'The caravan master is alive. The water-cart is on its side, but a skin might have survived.',
       objectives: [
         talk('imra', [
-          ['Easy. They are done. So are we, nearly. Imra Voss. That was my string. Forty camels at dawn.'],
-          ['Something came up under the lead camel. Take a skin from the cart. Lastwater is north, past the saddle.'],
+          { s: 'imra', t: ['Easy. They are done. So are we, nearly. Imra Voss. That was my string. Forty camels at dawn.'], gesture: 'steady_wreck' },
+          { s: 'imra', t: ['Something came up under the lead camel. Take a skin from the cart. Lastwater is north, past the saddle.'], gesture: 'show_wreck_cart' },
         ]),
-        interact('wreck_watercart', 'Take a waterskin from the water-cart', 13, 208),
+        interact('wreck_watercart', 'Take a waterskin from the water-cart', WRECK_WATER_CART.x, WRECK_WATER_CART.z),
       ],
       onComplete: [
         { do: 'give', item: 'waterskin', once: true },
@@ -148,7 +150,7 @@ const ch2: QuestDef = {
       journal: 'The watch-post on Lastwater Rock looks out over every road. The only way up is the lash.',
       objectives: [
         { type: 'event', on: { event: 'player:grapple', match: { phase: 'latch' } }, text: 'Crack the lash at a rock lip' },
-        { type: 'reach', at: { x: -36, z: -14, r: 9 }, minY: onTop('lastwater_rock'), text: 'Climb to the watch-post on Lastwater Rock' },
+        { type: 'reach', at: WATCH_POST, minY: onTop('lastwater_rock'), text: 'Climb to the watch-post on Lastwater Rock' },
       ],
       onComplete: [
         { do: 'cue', id: 'watchpost_view' },
@@ -239,7 +241,7 @@ const ch3: QuestDef = {
     },
     {
       id: 'razor', title: 'The Razor',
-      journal: 'The tallest crest in the zone stands between Lastwater and the Erg Spire. Climb it.',
+      journal: 'Follow the Bone Road past the camp, then take the pale pennants around the low end of the dune. Dismount at the paired lamps and take the stone switchback up to the Razor’s Edge.',
       onStart: [
         { do: 'spawn', enemy: 'duneray', count: 3, x: -184, z: 123, r: 10, level: 3, tag: 'ms03_rays', near: 80, aggro: false },
       ],

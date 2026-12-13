@@ -1,6 +1,7 @@
 // The cast as Actors (`G.npcs`): one friendly, untargetable body per NPC from world/cast.ts,
 // standing where the story says (NPC_MOVES), idling, turning to face a player who comes close,
 // talking through G.dialog, and serving HUD quest markers.
+import { WRECK_WATER_CART } from '../world/wreckOpening';
 
 import * as THREE from 'three';
 import { G } from '../core/g';
@@ -147,6 +148,12 @@ export class Npc extends Actor {
       p.strafe = 0;
       p.aimYaw = near || talking || attention ? clamp(angleDelta(this.yaw, want) * 0.86, -0.8, 0.8) : 0;
       p.aimPitch = !near && !talking && lookout ? habit?.elevation ?? 0 : 0;
+      if (page?.gesture === 'show_wreck_cart') {
+        const dx = this.pos.x - WRECK_WATER_CART.x, dz = this.pos.z - WRECK_WATER_CART.z;
+        const level = G.terrain.heightAt(WRECK_WATER_CART.x, WRECK_WATER_CART.z) + .81;
+        p.aimYaw = clamp(angleDelta(this.yaw, Math.atan2(dx,dz)), -.89, .89);
+        p.aimPitch = clamp(Math.atan2(level - this.pos.y - 1.56, Math.hypot(dx,dz)), -.34, .18);
+      }
       p.task = walking ? (this.def.id === 'fenn' ? 'carry_jug' : 'moving') : job;
       p.progress = this.reaction ? 1 - this.reactT / 2 : 0;
       const act: CreatureAction = talking ? 'talk' : walking ? 'idle' : this.def.id === 'pilgrim' ? 'sit' : job ? 'work' : (IDLE[this.def.id] ?? 'idle');

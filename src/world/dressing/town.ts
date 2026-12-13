@@ -19,6 +19,7 @@ import {
 } from './furniture';
 import { makeWater } from './water';
 import { fennMarket } from './lastwaterMarket';
+import { dressChute } from './watchChute';
 import { approachBands, finishTownDetail, gatePier, gateTextile, tradeCanopy, type HouseStyle } from './lastwaterArchitecture';
 import { braskForge, nettleBench, wellHead } from './lastwaterTrades';
 import { loomPanel } from './shelter';
@@ -358,6 +359,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   for (let i = 0; i < 3; i++) sack(b, 13.2 + Math.cos(i * 2.1) * 1.4, A.h(13.2, 10.6), 10.6 + Math.sin(i * 2.1) * 1.4, 1, i);
   crate(b, -7.2, A.h(-7.2, 23.4), 23.4, 0.6, 0.3);
 
+  dressChute(A.props);
   water.reflect(A.finish(parent), market);
   finishTownDetail(A, masonry, parent);
   finishTownDetail(A, leatherwork, parent, 'braiding bench', { x: -22.6, y: A.h(-22.6, .2), z: .2 }, 25);

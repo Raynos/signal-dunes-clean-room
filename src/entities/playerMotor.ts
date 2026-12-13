@@ -29,6 +29,7 @@ import {
 import { respawnSpot } from './unstuck';
 import { angleDelta, clamp, clamp01, lerp } from '../core/math';
 import { wakeSample, type WakeField } from '../combat/wakes';
+import { pullOverSinger } from '../mounts/singerLeap';
 import { PLAYER_MOTOR_TUNING, type PlayerMotorTuning } from './playerMotorTuning';
 
 const CAP_R = HERO.radius;
@@ -173,6 +174,7 @@ export class PlayerMotor implements PlayerMotorApi {
   private lowering=0;
   private climbExtension=0;
   private spring=false;
+  private fromSinger=false;
   private movingGrip: THREE.Vector3 | null = null;
   private gTangent = 0;
   private gSpeed = 30;
@@ -940,6 +942,8 @@ export class PlayerMotor implements PlayerMotorApi {
     this.lowering=0;
     this.climbExtension=0;
     this.spring=G.uzur?.shoulder?.transfer?.landing===target && this.grounded && target.y<this.pos.y+.5;
+    this.fromSinger=!!this.movingGrip && !this.grounded && G.singer?.mode==='boss' &&
+      G.uzur?.shoulder?.transfer?.landing===target;
     this.gSpeed = opts?.speed ?? this.tuning.grappleSpeed;
     this.gPopUp = opts?.popUp ?? this.tuning.grapplePopUp;
     this.gBest = Infinity;
@@ -1033,6 +1037,7 @@ export class PlayerMotor implements PlayerMotorApi {
       const launch=Math.hypot(dx,dz)*.21;
       ay+=Math.max(0,launch-ay)*clamp01((.32-this._stateTime)/.12);
     }
+    if(this.fromSinger && G.singer)ay=pullOverSinger(G.singer,fx,fy,fz,dx,ay,dz);
     const al = Math.hypot(dx, ay, dz);
     const ease = 0.2 + 0.8 * clamp01(this._stateTime / T.grappleEaseIn);
     const s = this.gSpeed * ease;
@@ -1255,7 +1260,7 @@ export class PlayerMotor implements PlayerMotorApi {
       this.gHit = true;
       this.gDist = hit.t - REST;
       const th = terrain.heightAt(ox, oz);
-      if (Math.abs(hit.y - th) < 0.35) {
+      if (hit.surface === 'heightfield' && Math.abs(hit.y - th) < 0.35) {
         // On the terrain: use the smooth analytic normal, not the heightfield facet.
         terrain.normalAt(ox, oz, this.gN, 0.6);
         this._surface = terrain.surfaceAt(ox, oz);
@@ -1263,7 +1268,11 @@ export class PlayerMotor implements PlayerMotorApi {
       } else {
         this.gN.set(hit.nx, hit.ny, hit.nz);
         if (this.gN.y < 0) this.gN.negate();
-        this._surface = 'rock';
+        // A ledge or road can carry the local deposit. Keep its friction
+        // and sound while reading the actual supporting triangle. Only a
+        // loose dune can start a slide without the player's input.
+        this._surface = hit.surface === 'sand' ? 'sand' :
+          Math.abs(hit.y - th) < .35 ? terrain.surfaceAt(ox, oz) : 'rock';
         this.gLoose = false;
       }
       const ny = Math.max(this.gN.y, 0.2);

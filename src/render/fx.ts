@@ -119,7 +119,8 @@ class ParticleBatch {
           vUv = position.xy;
           vCol = aCol;
           // dust right on the lens would white out the view: let it thin as it passes
-          if (aMisc.y < 0.5) vCol.a *= smoothstep(0.5, 2.6, -mv.z);
+          if (aMisc.y < 0.5) vCol.a *= smoothstep(0.72, 2.88, -mv.z);
+          if (aMisc.y > 1.5 && aMisc.y < 2.5) vCol.a *= smoothstep(.56,1.7,-mv.z);
           // A fast glance can swing the edge spray back through the
           // sight. Keep an open centre in every aspect ratio.
           if(aMisc.y > 3.5){
@@ -1173,6 +1174,9 @@ export class Fx {
       this.slideAcc += rate * dt;
       const ux = m.vel.x / sp, uz = m.vel.z / sp;
       const side = m.carve > 0 ? 1 : -1;
+      // On a steep run the old dust hung exactly between lens and rider.
+      // The heavier part of the plume keeps some downhill velocity.
+      const fall = Math.max(0,Math.min(1,-m.vel.y/sp));
       // right of travel
       const rx = -uz, rz = ux;
       while (this.slideAcc >= 1) {
@@ -1180,8 +1184,8 @@ export class Fx {
         const lat = side * carve * rnd(1.5, 4.5) + rnd(-0.8, 0.8);
         const back = rnd(0.05, 0.4) * sp;
         this.dust.add(m.pos.x + rx * rnd(-0.25, 0.25) - ux * 0.2, m.pos.y + 0.08, m.pos.z + rz * rnd(-0.25, 0.25) - uz * 0.2,
-          ux * back + rx * lat, rnd(0.8, 2.4) + sp * 0.06 + carve * 1.6, uz * back + rz * lat,
-          rnd(0.7, 1.4), 0.22, rnd(0.9, 1.8) + sp * 0.03, s.r, s.g, s.b, rnd(0.2, 0.4), PUFF, 1.6, 1.3);
+          ux * back + rx * lat, rnd(0.8, 2.4) + sp * 0.06 + carve * 1.6 - fall * back * .62, uz * back + rz * lat,
+          rnd(0.7, 1.4), 0.22, rnd(0.9, 1.8) + sp * 0.03, s.r, s.g, s.b, rnd(0.2, 0.4)*(1-.49*fall), PUFF, 1.6, 1.3);
         if (Math.random() < 0.55) {
           this.dust.add(m.pos.x + rx * rnd(-0.2, 0.2), m.pos.y + 0.06, m.pos.z + rz * rnd(-0.2, 0.2),
             ux * sp * rnd(0.2, 0.6) + rx * lat * 1.5, rnd(1.5, 4.5) + carve * 2, uz * sp * rnd(0.2, 0.6) + rz * lat * 1.5,

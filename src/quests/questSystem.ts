@@ -5,6 +5,7 @@ import { G } from '../core/g';
 import type { GameEvents } from '../core/events';
 import { ELITES } from '../world/cast';
 import { POI, BIOMES, TOWN } from '../world/zone';
+import { IMRA_WRECK, IMRA_WRECK_APPROACH } from '../world/wreckOpening';
 import type {
   EventMatch, MountKind, Objective, QuestDef, QuestKind, QuestStatus, SpawnAction, Step, TalkObj,
 } from './types';
@@ -988,6 +989,10 @@ export class QuestSystem {
     switch (o.type) {
       case 'talk': {
         const npc = npcHome(o.npc);
+        if (o.npc === 'imra' && st.id === 'main_01_dead_air' && npc &&
+            Math.hypot(npc.x-IMRA_WRECK.x,npc.z-IMRA_WRECK.z) < .8) {
+          return { ...IMRA_WRECK_APPROACH, near: .64 };
+        }
         return npc && { ...npc, near: 2.65 };
       }
       case 'flag': {
@@ -1014,7 +1019,7 @@ export class QuestSystem {
       case 'reach': {
         if (o.away) return null;
         const s = spotOf(o.at);
-        return s ? { x: s.x, y: o.minY ?? s.y, z: s.z, near: s.r } : null;
+        return s ? { x: s.x, y: s.y ?? o.minY, z: s.z, near: s.r } : null;
       }
       case 'discover': {
         const p = POI[o.poi];

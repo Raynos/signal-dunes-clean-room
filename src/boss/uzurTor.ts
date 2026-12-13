@@ -455,6 +455,7 @@ export class UzurTor {
   private restT = 0;
   private addsT = 20;
   private rockT = 0;
+  private bowYaw = 0;
   private anchorX=NaN;
   private anchorZ=NaN;
   private stillT=0;
@@ -885,7 +886,7 @@ export class UzurTor {
       case 'beam_end': mx.play(POSE_HEART, UZUR_ATTACKS.beam.end, 'heart'); break;
       case 'vent': mx.play(POSE_HEART, 0.8, 'heart'); break;
       case 'slump': mx.play(POSE_HEART_SLUMP, 0.8, 'heart_slump'); break;
-      case 'enter3': mx.play(POSE_HEART_SLUMP, 1.5, 'heart_slump'); break;
+      case 'enter3': this.bowYaw=this.planBow(); mx.play(POSE_HEART_SLUMP, 1.5, 'heart_slump'); break;
       case 'kneel': mx.play(POSE_KNEEL, 1.6, 'kneel'); break;
       case 'shrug': mx.play(POSE_KNEEL_SHRUG, UZUR_ATTACKS.shrug.windup, 'kneel_shrug'); break;
       case 'roar': mx.play(this.phase >= 3 ? POSE_KNEEL_SHRUG : POSE_HEART, 1.2, 'roar'); break;
@@ -1433,8 +1434,9 @@ export class UzurTor {
       case 'enter3': {
         if (this.moveStep === 0 && this.moveT > 2) { this.moveStep = 1; this.mixer.play(POSE_KNEEL, 4, 'kneel'); }
         // It turns as it sinks so the bowed head (and the crown) lands on open, reachable sand.
-        const ok = this.kneelSpotOk();
-        if (!ok) this.yaw = Math.atan2(Math.sin(this.yaw + Math.sign(angleDelta(this.yaw, yawTo(-this.root.x, -this.root.z))) * 0.1 * dt), Math.cos(this.yaw + Math.sign(angleDelta(this.yaw, yawTo(-this.root.x, -this.root.z))) * 0.1 * dt));
+        const delta=angleDelta(this.yaw,this.bowYaw);
+        this.yaw=angleDelta(0,this.yaw+clamp(delta,-.1*dt,.1*dt));
+        const ok=Math.abs(delta)<.001 && this.kneelSpotOk(this.yaw);
         // It roars before it bows its head for the first time.
         if (this.moveT > 6.5 && (ok || this.moveT > 14)) this.startMove('roar');
         break;
@@ -1476,15 +1478,61 @@ export class UzurTor {
     }
   }
 
+  /** Choose the turn before the weight comes off the wrists. The usual
+   * inward turn can carry a climber through a cliff even if both ends
+   * look clear. Sweep the released ledges, too. At .01 radians each step
+   * advances the outermost foothold about a metre. */
+  private planBow():number {
+    if(this.kneelSpotOk(this.yaw))return this.yaw;
+    const centre=angleDelta(this.yaw,yawTo(-this.root.x,-this.root.z));
+    const inward=Math.sign(centre)||1;
+    const tr=G.terrain;
+    const floor=tr?.heightAt(this.root.x,this.root.z)??this.root.y;
+    const rocks=MASSIFS.filter(m=>m.top>floor+6 &&
+      Math.hypot(m.x-this.root.x,m.z-this.root.z)<120+Math.max(m.rx,m.rz));
+    // The chest tilt changes during the sink. Project the lower pose,
+    // with room at each landing for pitch and the last running stride.
+    const sk=new BossSkeleton();
+    sk.applyPose(POSE_KNEEL);
+    sk.place(0,0,0,0);
+    const steps=this.shoulder.beds.map(b=>b.base.clone().applyMatrix4(sk.bones.chest.matrixWorld));
+    const blocked=(a:number)=>{
+      const s=Math.sin(a),c=Math.cos(a);
+      return rocks.some(r=>{
+        const dx=r.x-this.root.x,dz=r.z-this.root.z;
+        const x=dx*c-dz*s,z=dx*s+dz*c,radius=Math.max(r.rx,r.rz)+6;
+        return steps.some(p=>p.y+floor<r.top+6 && (p.x-x)**2+(p.z-z)**2<radius*radius);
+      });
+    };
+    let fallback=this.yaw;
+    for(const side of [inward,-inward]){
+      const arc=side===inward?Math.min(1.38,Math.abs(centre)):1.38;
+      // The raised arm can already be over a rim, especially by the
+      // Roost. Let it swing away before planting. Never re-enter it.
+      let clear=!blocked(this.yaw);
+      for(let i=1;i<=Math.ceil(arc*100);i++) {
+        const a=this.yaw+side*Math.min(arc,i*.01);
+        if(blocked(a)){
+          if(clear)break;
+          continue;
+        }
+        clear=true;
+        if(this.kneelSpotOk(a))return a;
+        if(side===inward)fallback=a;
+      }
+    }
+    return fallback;
+  }
+
   /** Would the kneeling head (~90 m ahead) be inside the zone and off the keep-outs? */
-  private kneelSpotOk(): boolean {
-    const x = this.root.x - Math.sin(this.yaw) * 90, z = this.root.z - Math.cos(this.yaw) * 90;
+  private kneelSpotOk(yaw:number): boolean {
+    const x = this.root.x - Math.sin(yaw) * 90, z = this.root.z - Math.cos(yaw) * 90;
     if (Math.abs(x) > 215 || Math.abs(z) > 215 || this.frontBlocked(x,z))return false;
     for(const side of [-1,1])for(const reach of [58,78]) {
       // A clear head does not guarantee clear elbows. The northern shoulder
       // can otherwise sink into the side of Kite-Mother's Roost.
-      const ex=this.root.x-Math.sin(this.yaw)*reach+Math.cos(this.yaw)*side*55;
-      const ez=this.root.z-Math.cos(this.yaw)*reach-Math.sin(this.yaw)*side*55;
+      const ex=this.root.x-Math.sin(yaw)*reach+Math.cos(yaw)*side*55;
+      const ez=this.root.z-Math.cos(yaw)*reach-Math.sin(yaw)*side*55;
       if(this.frontBlocked(ex,ez))return false;
     }
     return true;

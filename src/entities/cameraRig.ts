@@ -53,6 +53,18 @@ export function groundTravelFollow(move: { x: number; y: number }, travelAngle: 
   return (1 - smoothstep(.10, .28, stickAngle)) * (1 - smoothstep(.22, .62, Math.abs(travelAngle)));
 }
 
+/** Tip only as far as the fall line in the travel direction. A flat
+ * traverse across a steep face still needs to see the horizon. */
+export function sandRunPitch(pitch:number,velocity:THREE.Vector3,dt:number,reduced:boolean) {
+  const speed=Math.hypot(velocity.x,velocity.z);
+  const fall=Math.atan2(-velocity.y,Math.max(2,speed));
+  const down=smoothstep(.09,.71,fall)*smoothstep(2.4,5.8,speed);
+  const aim=-.2-(reduced?.39:.59)*down;
+  const rate=aim<pitch ? lerp(1.2,4.6,down) : 1.86;
+  const limit=(reduced?.99:1.75)*dt;
+  return pitch+clamp(damp(pitch,aim,rate,dt)-pitch,-limit,limit);
+}
+
 const _f = new THREE.Vector3();
 const _r = new THREE.Vector3();
 const _p = new THREE.Vector3();
@@ -82,6 +94,7 @@ export class CameraRig implements CameraRigApi {
   private singerView = new SingerView();
   private duel = new DuelFrame();
   private low = new LowMelee();
+  private slideRest?: number;
   get boom() { return this.arm.reach; }
   private adsT = 0;
   private adsOn = false;
@@ -188,6 +201,7 @@ export class CameraRig implements CameraRigApi {
     this.pitch = pitch;
     this.started = false;
     this.landingY = -Infinity;
+    this.slideRest = undefined;
     this.arm.reset();
     this.duel.reset();
     this.low.reset();
@@ -251,6 +265,15 @@ export class CameraRig implements CameraRigApi {
     }
     const speed = m.speed;
     const sliding = m.state === 'slide';
+    const surfView=this.sinceLook>.35 && this.mode==='third' && !cine.active && !m.strafe &&
+      !this.follow && !this.adsOn && !G.combat?.lockTarget && !(G.combat as {aimingLash?:boolean})?.aimingLash;
+    if (!surfView || m.state==='grapple') this.slideRest=undefined;
+    else if (this.slideRest!==undefined && !sliding && m.grounded) {
+      // Bring the first choice of view back on flat ground. Hold through a
+      // brief hop over the lip. The next thumb or mouse move takes priority.
+      this.pitch=damp(this.pitch,this.slideRest,reduced?2.2:3.5,dt);
+      if(Math.abs(this.pitch-this.slideRest)<.004)this.slideRest=undefined;
+    }
     // Pull around the outside of the animal, then look ahead from
     // the same shoulder. A deliberate look or a raised bow wins.
     const tow=this.follow?.tow??0;
@@ -269,7 +292,10 @@ export class CameraRig implements CameraRigApi {
         const dy = angleDelta(this.yaw, vy);
         const weight = sliding || this.mode === 'mount' || G.camels?.riding ? 1 : m.grounded ? groundTravelFollow(input.move, dy) : 0;
         if (Math.abs(dy) < 2.5) this.yaw += dy * (1 - Math.exp(-want * weight * dt)) * smoothstep(1.2, 4, speed);
-        if (sliding) this.pitch = damp(this.pitch, -0.2, 1.2, dt);
+        if (sliding && surfView) {
+          this.slideRest ??= clamp(this.pitch,-.38,-.1);
+          this.pitch = sandRunPitch(this.pitch,m.vel,dt,reduced);
+        }
       }
     }
 
@@ -296,7 +322,8 @@ export class CameraRig implements CameraRigApi {
 
     const yaw = this.yaw + this.low.yaw + this.kickY + shY;
     const requested = clamp(this.pitch + this.low.pitch + this.kickP + shP, -1.5, 1.5);
-    const pitch = this.singerView.pitch(requested,yaw,m.pos,G.singer,this.dist,dt);
+    const crossing = m.state==='grapple' && G.singer?.mode==='boss' ? G.uzur?.shoulder?.transfer?.landing : undefined;
+    const pitch = this.singerView.pitch(requested,yaw,m.pos,G.singer,this.dist,dt,crossing);
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     _f.set(-Math.sin(yaw) * cp, sp, -Math.cos(yaw) * cp);
     _r.set(Math.cos(yaw), 0, -Math.sin(yaw));
