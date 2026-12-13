@@ -11,6 +11,7 @@ import { raycastWorld } from '../../core/physics';
 import { Area, M, S, DUST, curve, cylGeo, sheetGeo, tubeGeo } from './kit';
 import { PAL, banner, cairn, campfire, fence, goods, lanternBody, palm, rack, reeds, signpost, tent } from './furniture';
 import { buildRoostDescent } from './roostDescent';
+import { buildPulpitHoist } from './pulpitHoist';
 import { makeWater } from './water';
 import { crown, outcrop } from './fulgurite';
 
@@ -309,6 +310,7 @@ export function buildSetPieces(parent: THREE.Object3D): void {
   climbStages(red, 'kestrel');
   climbStages(red, 'pool');
   red.finish(parent);
+  buildPulpitHoist(parent);
   const wild = new Area('wilds', 306, DUST.sand, 'tan');
   listeners(wild);
   climbStages(wild, 'farseer');

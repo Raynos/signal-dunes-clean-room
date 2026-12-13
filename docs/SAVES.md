@@ -32,6 +32,9 @@ One localStorage key, `signal-dunes.save.v2`, holds one envelope:
   leaves the start at the wreck.
 - An interrupted postgame memory has a separate checked return on the ground
   by the rubbing. It takes precedence on arrival and preserves the rest stop.
+- The Banner windlass saves its summit stop on boarding. It records the
+  lower stop after the courier reaches supported ground. Continue during an
+  interrupted descent therefore returns to the summit.
 - Envelope 2 migrates on read. Only a recorded Lastwater discovery establishes
   an old stop. The file stays untouched until the next save. The storage key
   stays the same so cached builds recognize and protect a newer envelope.

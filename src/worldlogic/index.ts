@@ -25,6 +25,7 @@ import { DesertSocial } from './social';
 import { Memories } from '../rpg/trials';
 import { SideScenes } from './sideScenes';
 import { buildPracticeDressing } from '../world/dressing/practice';
+import { buildKiteMigration } from '../world/dressing/kiteMigration';
 import { buildStoryWork } from '../world/dressing/storyWork';
 import { buildRoadStory } from '../world/dressing/roadStory';
 import { buildSleeperScar } from '../world/dressing/sleeperScar';
@@ -62,6 +63,7 @@ let callerHeld = 0;
 let dressPractice: ((dt: number) => void) | null = null;
 let dressStoryWork: ((dt: number) => void) | null = null;
 let dressRoadStory: ((dt: number) => void) | null = null;
+let dressKiteMigration: (() => void) | null = null;
 let dressSleeperScar: ((dt: number) => void) | null = null;
 
 export function initWorldLogic(): WorldLogic {
@@ -80,6 +82,7 @@ export function initWorldLogic(): WorldLogic {
   if (G.scene && G.terrain) {
     dressPractice = buildPracticeDressing(G.scene, targets, life);
     dressStoryWork = buildStoryWork(G.scene, life, world);
+    dressKiteMigration = buildKiteMigration(G.scene);
   }
   if (G.terrainMesh) dressSleeperScar = buildSleeperScar(G.terrainMesh);
   const social = new DesertSocial(interact, routes);
@@ -204,6 +207,7 @@ export function updateWorldLogic(dt: number): void {
   dressPractice?.(dt);
   dressStoryWork?.(dt);
   dressRoadStory?.(dt);
+  dressKiteMigration?.();
 }
 
 /** Alias for stage code that prefers the short name. */

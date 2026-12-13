@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from './actor';
 import { PLAYER_START, TOWN } from '../world/zone';
+import { isPulpitHoistStop, onPulpitDock, PULPIT_HOIST } from '../world/pulpitHoist';
 import { huntApproach, huntHints } from '../enemies/director';
 import { respawnSpot } from './unstuck';
 import { findOpenGround, HERO, onTerrain, reachFrom, type Spot } from '../core/openGround';
@@ -129,16 +130,18 @@ export class Player extends Actor {
         const site = REST_SITES.find(s => s.id === stop);
         if (stop !== 'lastwater' && !site) return;
         if (stop === ERG_REST.id && !G.worldState?.ergRestReached) return;
+        if (isPulpitHoistStop(stop) && !G.story?.has('spire_lit:spire_redwall')) return;
         const entry = site && G.interact?.get?.(site.id);
         if (site && G.interact && (!entry || entry.kind !== site.kind || entry.removed)) return;
         if (!sameWorld && (!reachedRest(stop) || (site && !entry))) return;
         // Camps are settled onto walkable terrain by the live site registry. Coordinates in
         // the file cannot move a stop, even after the position of its fixed site changes.
         const { x, z } = entry ?? site ?? TOWN;
-        const origin = { x, y: G.terrain.heightAt(x, z), z };
+        const origin = { x, y: entry?.gy ?? site?.y ?? G.terrain.heightAt(x, z), z };
         const fromSite = !sameWorld && entry ? reachFrom(origin) : null;
         const radius = !sameWorld && entry ? Math.min(6, entry.radius) : 6;
-        const safe = (p: Spot) => onTerrain(p) && (!fromSite || fromSite(p)) && !G.actors?.list?.some(a => {
+        const surface = stop === PULPIT_HOIST.upperStop ? onPulpitDock : onTerrain;
+        const safe = (p: Spot) => surface(p) && (!fromSite || fromSite(p)) && !G.actors?.list?.some(a => {
           if (a === this || !a.alive || a.pos.y > p.y + this.height || a.pos.y + a.height < p.y) return false;
           const r = a.faction === 'hostile' ? 12 : a.radius + HERO.radius + 0.25;
           return (a.pos.x - p.x) ** 2 + (a.pos.z - p.z) ** 2 < r * r;

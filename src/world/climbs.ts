@@ -39,12 +39,17 @@ export function climbFoot(id: string): ClimbFoot {
   let dx = c.toward[0] - m.x, dz = c.toward[1] - m.z;
   const l = Math.hypot(dx, dz);
   dx /= l; dz /= l;
+  const r = climbRimRadius(m, dx, dz);
+  return { m, dx, dz, r, x: m.x + dx * (r + 12), z: m.z + dz * (r + 12) };
+}
+
+export function climbRimRadius(m: MassifDef, dx: number, dz: number): number {
   let lo = 0, hi = (m.rx + m.rz) * 1.6;
   for (let i = 0; i < 24; i++) {
     const mid = (lo + hi) / 2;
     if (massifD(m, m.x + dx * mid, m.z + dz * mid) < 1) lo = mid; else hi = mid;
   }
-  return { m, dx, dz, r: lo, x: m.x + dx * (lo + 12), z: m.z + dz * (lo + 12) };
+  return lo;
 }
 
 const PF = climbFoot('pulpit');

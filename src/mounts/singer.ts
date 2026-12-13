@@ -300,6 +300,10 @@ export class Singer extends Actor {
     return this.riding?1:this.mode==='climb'?clamp01(this.modeT/SINGER_TUNING.climbTime):0;
   }
 
+  get callerSpot(): Readonly<{ x: number; z: number }> | null {
+    return this.mode === 'called' || this.mode === 'boss' ? this.callPt : null;
+  }
+
   /** Call it to a point in loose sand (the Caller). It arrives in ~12-20 s and passes alongside. */
   callTo(x: number, z: number, opts?: { boss?: boolean }): boolean {
     if (this.hasPlayer) return false;
@@ -368,13 +372,18 @@ export class Singer extends Actor {
   callerUsableHere(): boolean {
     const m = G.motor;
     if (!m || this.hasPlayer || this.mode === 'called' || this.mode === 'boss' || G.dungeon?.inside) return false;
-    if (!SINGER_TUNING.callerOnHold && !G.story?.has?.('sleeper_awake')) return false;
+    if (!SINGER_TUNING.callerOnHold && !G.story?.has?.('sleeper_awake') && !this.undertowRecall) return false;
     return this.callerAllowed() && !!G.terrain?.isLooseSand(m.pos.x, m.pos.z);
+  }
+
+  private get undertowRecall(): boolean {
+    const step = G.quests?.currentStep?.('main_05_undertow')?.id;
+    return step === 'hook' || step === 'ride';
   }
 
   private callerAllowed(): boolean {
     const s = G.story;
-    const unlocked = !s || s.has('unlock:singer_call') || s.has('sleeper_awake');
+    const unlocked = !s || s.has('unlock:singer_call') || s.has('sleeper_awake') || this.undertowRecall;
     return unlocked && this.hasItem('singer_caller');
   }
 

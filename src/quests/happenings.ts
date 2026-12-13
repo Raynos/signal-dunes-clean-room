@@ -89,6 +89,7 @@ export class Happenings {
     if (this.active) return 'busy';
     if (G.trials?.current) return 'memory';
     if (this.quests.inSetPiece()) return 'set piece';
+    if (G.worldState?.pulpitHoist?.inTransit) return 'windlass';
     if (this.finale()) return 'boss';
     if (inDungeon()) return 'dungeon';
     if (G.dialog?.isOpen) return 'dialog';
@@ -99,7 +100,7 @@ export class Happenings {
   }
 
   private protectedPlay(): boolean {
-    return this.quests.inSetPiece() || inDungeon() || !!G.dialog?.isOpen ||
+    return this.quests.inSetPiece() || !!G.worldState?.pulpitHoist?.inTransit || inDungeon() || !!G.dialog?.isOpen ||
       (this.quests.mountedKind === 'singer' && this.active?.id !== 'singer_surfaces') ||
       G.quests?.currentStep('main_02_lastwater')?.id === 'load';
   }
