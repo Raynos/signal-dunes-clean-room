@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import { atmo } from './atmosphere';
 import { COLUMNS,LINES,roll,Spindrift } from './rollingLip';
+import { WASH_COLS,WASH_SIZE,plough } from './thrownSand';
 import type { WakeField } from '../combat/wakes';
 
 // Four banks with at most 266 x 17 vertices each and a 57 x 17 cutting edge.
-const CAPACITY = 22500;
+const CAPACITY = 22500 + WASH_SIZE;
 const sand = new THREE.Color(0xd4a872);
 const ash = new THREE.Color(0x928578);
 
@@ -109,10 +110,10 @@ export class WakeMesh {
     this.spindrift.update(wakes);
     let base = 0, n = 0;
     this.mesh.visible = false;
-    if (!wakes?.list.length) return;
+    if (!wakes?.list.length && !G.singer?.riding) return;
     const fallback = this.mesh.material instanceof THREE.MeshLambertMaterial;
     const idx = this.indices.array;
-    for (const w of wakes.list) {
+    for (const w of wakes?.list??[]) {
       if(w.throwing && w.tip>0 && w.tip<w.length && base+COLUMNS*LINES<CAPACITY){
         roll(w,this.position,this.crestData,base);
         for(let j=0;j<LINES;j++)for(let c=0;c<COLUMNS;c++){
@@ -152,6 +153,17 @@ export class WakeMesh {
       }
       this.normals(base,cols,count);
       base += count;
+    }
+    if (G.singer?.riding && G.terrain && plough(G.singer,G.terrain,G.time.now,this.position,this.crestData,base)) {
+      for(let i=base;i<base+WASH_SIZE;i++){
+        if(fallback)this.color.setXYZ(i,sand.r,sand.g,sand.b);
+        if((i-base+1)%WASH_COLS===0 || i+WASH_COLS>=base+WASH_SIZE)continue;
+        const b=i+WASH_COLS;
+        idx[n++]=i;idx[n++]=i+1;idx[n++]=b;
+        idx[n++]=b;idx[n++]=i+1;idx[n++]=b+1;
+      }
+      this.normals(base,WASH_COLS,WASH_SIZE);
+      base+=WASH_SIZE;
     }
     if (!n) return;
     this.geometry.setDrawRange(0, n);

@@ -6,6 +6,7 @@ import type { Wake,WakeField } from '../combat/wakes';
 import { clamp,clamp01,mulberry32,smoothstep } from '../core/math';
 import { G } from '../core/g';
 import { U,ATMO_PARS } from './atmosphere';
+import { ThrownSand } from './thrownSand';
 
 export const COLUMNS=57;
 const profile=[
@@ -75,6 +76,7 @@ export class Spindrift {
   private readonly pos=new THREE.BufferAttribute(new Float32Array(limit*3),3).setUsage(THREE.DynamicDrawUsage);
   private readonly grain=new THREE.BufferAttribute(new Float32Array(limit*3),3).setUsage(THREE.DynamicDrawUsage);
   private readonly height={value:720};
+  private readonly spray=new ThrownSand();
   constructor(scene:THREE.Scene){
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',this.pos);
@@ -118,13 +120,12 @@ export class Spindrift {
 
   update(wakes?:WakeField){
     this.mesh.visible=false;
-    if(!wakes?.list.length)return;
     const wind=U.uWind.value;
     const density=G.quality?.isMobile ? .62 : 1;
     const n=Math.round(N*density);
     this.height.value=G.canvas?.height??720;
     let used=0;
-    for(const w of wakes.list){
+    for(const w of wakes?.list??[]){
       if(!w.throwing || w.age>w.length/w.speed+.42)continue;
       const width=half(w);
       for(let i=0;i<n && used<limit;i++){
@@ -152,6 +153,10 @@ export class Spindrift {
         used++;
       }
     }
+    // Give attack fronts first claim on the buffer. On foot and in the
+    // saddle the loose grains persist after the last bank has dispersed.
+    this.spray.update(G.time?.dt??0,G.singer,G.motor,G.terrain,density*(G.ui?.settings?.reduceMotion ? .25 : 1));
+    used=this.spray.write(this.pos,this.grain,used,wind);
     if(!used)return;
     for(const a of [this.pos,this.grain]){
       a.clearUpdateRanges();
