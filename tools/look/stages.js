@@ -1275,7 +1275,9 @@ MEDIA_SHOTS.push({
   }
 });
 
-// Eastern retry. These are the yaw, sand and timing of a played attempt.
+// Eastern retry, original save. The cliff-safe bow turns the other
+// way. Rotate the launch point with the elbow and keep the same 1.28 s
+// lead on its first rise.
 // Let the first roar lift the landing by a further twenty metres. Record
 // how close the camera came even on frames between the exposures.
 MEDIA_SHOTS.push({
@@ -1288,9 +1290,9 @@ MEDIA_SHOTS.push({
     u.restore({state:'awake',broken:u.cores.map(c=>c.def.id),
       x:16.759464,z:-131.916284,yaw:2.042179});
     u.startFight();
-    if(!await M.until(()=>u.move==='enter3' && u.moveT>=12.72,1260))throw Error('no rise');
+    if(!await M.until(()=>u.move==='enter3' && u.moveT>=5.22,1260))throw Error('no rise');
     const b=this.b=u.shoulder.find('elbow_r');
-    m.teleport(-66.75,g.terrain.heightAt(-66.75,-64)+.08,-64);
+    m.teleport(-83.97,g.terrain.heightAt(-83.97,-169.86)+.08,-169.86);
     let aiming=true;
     g.stage.update.push(()=>{
       if(!aiming)return;
@@ -2029,5 +2031,119 @@ MEDIA_SHOTS.push({
     const u=this.pool.material.uniforms;
     const rt=u.uReflection.value;
     return {level,pos:h(p),at:h(a),reach:u.uReach.value,now:g.time.now,tex:rt?[rt.image.width,rt.image.height]:null};
+  }
+});
+
+// Contacts come from the motor after the starting drop. Keep the same
+// held eye for a clean comparison with the water at rest.
+MEDIA_SHOTS.push({
+  id:'proof/wade',hour:'golden',story:'main_02_lastwater',
+  sequence:['air','entry','crest','spread','still','walk','heels','leave'],
+  async setup(M,A){
+    const g=A.g;
+    const pools=[];
+    g.scene.traverse(m=>{if(m.waves)pools.push(m);});
+    this.pool=pools.find(m=>m.waves.x===-22);
+    this.waves=this.pool.waves;
+    this.evt=[];
+    this.mark=g.time.frame;
+    g.events.on('fx:spawn',e=>{
+      if(e.kind==='pool_entry')this.evt.push([g.time.frame-this.mark,e.kind,e.y,e.scale,...g.motor.pos.toArray()]);
+    });
+    for(const id of ['player:footstep','player:land'])g.events.on(id,e=>{
+      this.evt.push([g.time.frame-this.mark,id,e.surface,e.speed??e.impact,...g.motor.pos.toArray()]);
+    });
+    await MS.lens(M,A,[-4,3,34],[-28,1,16],{fov:50});
+    this.evt.length=0;
+  },
+  async take(key,M,A){
+    const g=A.g,m=g.motor,w=this.waves,p=m.pos,y=w.level;
+    if(key==='air'){
+      A.place(-14.76,22.55,Math.PI/2,y+2.6);
+      M.cam({pos:[-13.92,y+1.98,17.35],at:[-14.76,y+.2,22.55],fov:41});
+      await M.step(2);
+    }
+    if(key==='entry'){
+      for(let i=0;i<84&&!w.hits;i++)await M.step(1);
+      await M.step(1);
+    }
+    if(key==='crest')await M.step(7);
+    if(key==='spread')await M.step(20);
+    if(key==='still')await M.step(225);
+    if(key==='walk'){
+      A.stick({x:0,y:1});
+      await M.step(28);
+    }
+    if(key==='heels'){
+      await M.step(32);
+      A.stick(null);
+      M.cam({pos:[p.x+1.3,y+1.95,p.z-3],at:[p.x,y+.1,p.z],fov:55});
+      await M.step(3);
+    }
+    if(key==='leave')await M.step(81);
+    return {steps:this.evt.splice(0),player:p.toArray(),ground:g.terrain.heightAt(p.x,p.z),
+      bodies:this.pool.userData.reflectedBodies,active:w.active,hits:w.hits,brushes:w.brushes,version:w.map.version,level:y,state:m.state,surface:m.surface};
+  }
+});
+
+// Lastwater's sand run. The first two angles retrace the walk from
+// Patience to Brask. Include the crest, the way down and the way out.
+MEDIA_SHOTS.push({
+  id:'proof/chute',hour:'noon',story:'main_02_lastwater:brask',
+  sequence:['pen','yard','south','foot','crest','lip','track','toe','north','dawn'],
+  async setup(M,A){
+    await MS.lens(M,A,[18,3,4],[-28,6,-14],{fov:54});
+  },
+  async take(key,M,A){
+    const pen=[[25.3,-10.68,10.9],[-22,1.8,-15],49];
+    const marks={
+      pen,yard:[[17.7,-10.82,4.35],[-23,1,-15],56],
+      south:[[-6,-10.72,-4.5],[-16,4.5,-17],64],
+      foot:[[10.5,-11.31,-14.28],[-9,-2.72,-19],66],
+      crest:[[-35.2,16,-10.1],[-26,14.7,-16],62],
+      lip:[[-30.64,16.45,-13.18],[-24.1,13.6,-16.9],62],
+      track:[[-23,14.5,-17],[-9,1.34,-19],67],
+      toe:[[-3.1,-3.9,-19.51],[9,-12.36,-14.7],64],
+      north:[[-7,3,-39.3],[-17,3,-21],61],
+      dawn:pen,
+    };
+    if(key==='dawn')await A.hour('dawn');
+    const [pos,at,f]=marks[key],fov=f*(M.v==='p'?1.37:1);
+    M.cam({pos,at,fov});await M.step(5);
+    return {pos,at,fov};
+  },
+});
+
+// Start on the summit. Hold down the stick and surf, then let go in
+// the runout. No ground corrections, snaps or directed camera moves.
+MEDIA_SHOTS.push({
+  id:'proof/sand-run',hour:'noon',story:'main_02_lastwater:brask',keep:true,
+  sequence:[9,42,63,87,109,131,159,190,217,251,294,340],
+  async setup(M,A) {
+    const g=A.g;
+    A.clear();
+    A.story(this.story);
+    const a=A.face(-31.1,-13.16,-26.8,-15.48);
+    A.place(-31.1,-13.16,a,14.42);
+    g.cam.snap(a,-.28);
+    await M.step(20);
+    this.start=g.time.frame;
+    this.trail=[];
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const p=g.motor.pos,frame=g.time.frame-this.start;
+      const [x,z]=p.x<-28?[-26.8,-15.48]:p.x<-24?[-22.4,-17.39]:
+        p.x<-18?[-13,-19.16]:p.x<-9?[-5,-19.12]:p.x<0?[4,-17.44]:[12,-14];
+      const angle=Math.atan2(p.x-x,p.z-z)-g.cam.yaw;
+      const k=frame<=295&&p.x<9.66?1:0;
+      g.input.virtualMove(-Math.sin(angle)*k,Math.cos(angle)*k);
+      g.input.virtualPress('slide',frame>27&&p.x<7&&frame<=285);
+      this.trail.push([frame,...p.toArray(),g.motor.state,g.motor.speed,g.motor.surface,g.motor.grounded,g.cam.pitch,g.cam.yaw]);
+    });
+  },
+  async take(n,M,A){
+    const g=A.g;
+    await M.step(Math.max(0,this.start+n-g.time.frame));
+    return {n,trail:this.trail.splice(0),pos:g.motor.pos,eye:g.camera.position};
   }
 });

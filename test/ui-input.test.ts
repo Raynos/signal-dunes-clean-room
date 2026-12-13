@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { G } from '../src/core/g';
 import { Input } from '../src/core/input';
 import { skillGesture, slideGesture } from '../src/core/inputGestures';
+import { groundTravelFollow } from '../src/entities/cameraRig';
 import { distinctPins } from '../src/ui/guidance';
 import { enqueueNotice, isEssentialPrompt, soundBearing, threatBand, touchPads, type Notice } from '../src/ui/hudPolicy';
 
@@ -108,6 +109,92 @@ describe('interrupted physical input', () => {
   }));
 });
 
+function withPointerCapture(run: (fixture: {
+  input: Input; lock: (granted: boolean) => void; request: ReturnType<typeof vi.fn>;
+  mouse: (type: string, x: number, button?: number, onCanvas?: boolean) => void; tick: (dt?: number) => void;
+}) => void) {
+  const windowEvents = new EventTarget();
+  const doc = Object.assign(new EventTarget(), { pointerLockElement: null as Element | null, exitPointerLock: () => lock(false) });
+  const request = vi.fn();
+  const canvas = { style: {}, requestPointerLock: request } as unknown as HTMLCanvasElement;
+  function lock(granted: boolean) {
+    doc.pointerLockElement = granted ? canvas : null;
+    doc.dispatchEvent(new Event('pointerlockchange'));
+  }
+  function mouse(type: string, x: number, button = 0, onCanvas = true) {
+    const event = Object.assign(new Event(type, { cancelable:true }), { clientX:x, clientY:200, movementX:0, movementY:0, button });
+    Object.defineProperty(event, 'target', { value:onCanvas ? canvas : doc });
+    (type === 'mousemove' ? doc : windowEvents).dispatchEvent(event);
+  }
+  let now = 100;
+  vi.stubGlobal('location', { search:'' });
+  vi.stubGlobal('document', doc);
+  vi.stubGlobal('Element', class {});
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('addEventListener', windowEvents.addEventListener.bind(windowEvents));
+  vi.stubGlobal('navigator', { getGamepads: () => [], userActivation:{ isActive:true } });
+  vi.stubGlobal('performance', { now:() => now });
+  try {
+    const input = new Input(canvas);
+    run({ input, lock, request, mouse, tick:(dt = 16) => { input.endFrame(); now += dt; input.update(dt / 1000); } });
+  } finally { vi.unstubAllGlobals(); }
+}
+
+describe('canvas aim after a menu interrupts capture', () => {
+  it('allows free look and normal clicks immediately when the lock request is refused', () => withPointerCapture(({ input, lock, request, mouse, tick }) => {
+    input.requestPointerLock();
+    lock(true);
+    input.setGameplayEnabled(false);
+    expect(input.pointerLocked).toBe(false);
+    mouse('mousemove', 380);
+    input.setGameplayEnabled(true);
+    expect(request).toHaveBeenCalledTimes(2);
+    document.dispatchEvent(new Event('pointerlockerror'));
+    mouse('mousemove', 640);
+    expect(input.consumeLook().yaw).toBe(0);
+    mouse('mousemove', 700);
+    expect(input.consumeLook().yaw).toBeCloseTo(-.132);
+    mouse('mousemove', 30, 0, false);
+    mouse('mousemove', 500);
+    expect(input.consumeLook().yaw).toBe(0);
+    mouse('mousedown', 500);
+    tick();
+    expect(input.pressed('attack')).toBe(true);
+    expect(request).toHaveBeenCalledTimes(2);
+    mouse('mouseup', 500);
+    tick(1600);
+    mouse('mousedown', 500);
+    tick();
+    expect(input.pressed('attack')).toBe(true);
+    expect(request).toHaveBeenCalledTimes(2);
+    mouse('mouseup', 500);
+    input.setGameplayEnabled(false);
+    input.setGameplayEnabled(true);
+    expect(request).toHaveBeenCalledTimes(3);
+    tick();
+    expect(input.held('attack')).toBe(false);
+  }));
+
+  it('releases a late grant while the menu is open and ignores touch compatibility look', () => withPointerCapture(({ input, lock, mouse, tick }) => {
+    input.requestPointerLock();
+    input.setGameplayEnabled(false);
+    lock(true);
+    expect(input.pointerLocked).toBe(false);
+    input.setGameplayEnabled(true);
+    lock(true);
+    input.touchActivity();
+    expect(input.device).toBe('touch');
+    expect(input.pointerLocked).toBe(false);
+    mouse('mousemove', 600);
+    mouse('mousemove', 640);
+    tick();
+    expect(input.consumeLook().yaw).toBe(0);
+    expect(input.pressed('pause')).toBe(false);
+    input.addLook(.35, -.1);
+    expect(input.consumeLook()).toEqual({ yaw:.35,pitch:-.1 });
+  }));
+});
+
 describe('touch action prompts', () => {
   it('keeps a reachable quest action and required talk usable during combat', () => {
     const speaker = { kind: 'npc', prompt: 'Talk to Jun Marrow', group: 'npc', requiredTalk: () => true };
@@ -143,6 +230,13 @@ describe('touch action prompts', () => {
 });
 
 describe('touch combat and guidance', () => {
+  it('keeps an on-foot viewing bearing during a lateral correction or wall glance', () => {
+    expect(groundTravelFollow({ x:-1, y:0 }, -.9)).toBe(0);
+    expect(groundTravelFollow({ x:.29, y:.95 }, .3)).toBe(0);
+    expect(groundTravelFollow({ x:0, y:1 }, .78)).toBe(0);
+    expect(groundTravelFollow({ x:.06, y:.95 }, .15)).toBe(1);
+    expect(groundTravelFollow({ x:.17, y:.95 }, .32)).toBeGreaterThan(0);
+  });
   it('keeps a cue readable through small camera movement and follows a deliberate turn', () => {
     expect(soundBearing(.42, 'ahead')).toBe('ahead');
     expect(soundBearing(.69, 'ahead')).toBe('right');

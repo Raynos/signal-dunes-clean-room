@@ -107,13 +107,21 @@ export function addStaticCylinder(cx: number, cy: number, cz: number, halfH: num
 const _ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
 let rayObj: RAPIER.Ray | null = null;
 
+// A packed slide can cross a steep terrain cell. Keep the supporting
+// collider's actual normal while giving a footfall the right sound.
+const packedSand = new WeakMap<RAPIER.Collider,number>();
+export function markSandSurface(collider:RAPIER.Collider, leadingFaces:number) {
+  packedSand.set(collider,leadingFaces);
+}
+
 export interface WorldHit {
   hit: boolean;
+  surface: 'heightfield' | 'sand' | 'rock';
   t: number;
   x: number; y: number; z: number;
   nx: number; ny: number; nz: number;
 }
-const _hit: WorldHit = { hit: false, t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0 };
+const _hit: WorldHit = { hit: false, surface: 'rock', t: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0 };
 
 /**
  * Raycast against solid world geometry (terrain + statics). Direction must be normalised.
@@ -128,11 +136,14 @@ export function raycastWorld(
   const h = G.physics.castRayAndGetNormal(rayObj, maxT, true, undefined, QUERY_WORLD);
   if (!h) {
     _hit.hit = false;
+    _hit.surface = 'rock';
     _hit.t = maxT;
     _hit.x = ox + dx * maxT; _hit.y = oy + dy * maxT; _hit.z = oz + dz * maxT;
     return _hit;
   }
   _hit.hit = true;
+  _hit.surface = h.collider === terrainCollider ? 'heightfield' :
+    (h.featureId ?? Infinity) < (packedSand.get(h.collider) ?? 0) ? 'sand' : 'rock';
   _hit.t = h.timeOfImpact;
   _hit.x = ox + dx * h.timeOfImpact; _hit.y = oy + dy * h.timeOfImpact; _hit.z = oz + dz * h.timeOfImpact;
   _hit.nx = h.normal.x; _hit.ny = h.normal.y; _hit.nz = h.normal.z;

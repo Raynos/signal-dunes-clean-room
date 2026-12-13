@@ -52,3 +52,14 @@ The next keyboard trial on 89e0081 and the saddle sight changes started at the g
 | 115.51–138.84 | Ranged swap, then secondary at 115.99. The Singer grabbed this press and lifted the courier off the rib. Another leap and cast return to the rib. |
 | 150.14–155.97 | Cast for Cleft, Cheek and Brow, landing on Brow at 155.72. All sampled frames still show 535 health and three drinks. |
 | 156.27–156.32 | The turning bed carries the courier through Farseer Rock, where the terrain is almost 44 m high. One automatic rescue labelled fell at (55.15,40.95,−65.86), returning the courier to (−1.45,−11.25,−101.03). The pilot later stalled at the toe of the same rock. |
+
+### Touch release
+
+Landscape 874 × 402 on 14e207c with the return arc and view forecast. Import an untouched copy of the five-break campaign save from the second keyboard journey into a separate browser profile. After import, Continue and all controls are native touch events driven by a script with read-only telemetry. The first attempt tried to steer towards the lower launch station on the Marrow side of the rib. It circled outside the Spire and the pilot's 52 second progress timer expired. The second followed the exposed grip from the eastern side of the Spire, omitting extra camera drags. The route used the existing lateral stick and a two-finger Jump. This transfer cast started on the sand after landing. It verifies the dismount and cast controls, while the air return above the spine has a separate model check.
+
+| Time in simulation | Controls and observation |
+| --- | --- |
+| 12.70–20.51 | Continue at Kettle, walk to the scout, take the line, wait for Hook. Secondary, Jump to climb. Mounted at (−121.59, 6.97, −226.11). |
+| 31.55–33.60 | In the final approach the rider passed through the right folded ankle. The eye also entered the shin and thigh. Health remained 535. This needs a separate clearance correction. |
+| 35.12–35.86 | Hold Jump for 643 ms with the movement stick 0.303 radians to the right of forward. Airborne at (−81.35, −6.55, −129.66), then land at (−92.95, −5.43, −123.77). The measured separation from any segment sphere remained above 3.42 m starting 0.20 s after release. |
+| 37.55–39.00 | Drag to face the open rib, [press Lash](touch-rib.jpg) for 100 ms. The grip catches and lifts the courier onto the [physical support](touch-seat.jpg) at (−96.71, 6.53, −115.60). Still 535 health and three drinks. |

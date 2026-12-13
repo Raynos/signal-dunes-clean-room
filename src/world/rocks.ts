@@ -2,6 +2,7 @@
 // boulders and big blocky chunks (also used to build the Sleeper).
 
 import * as THREE from 'three';
+import { lowerWatchRim } from './watchRun';
 import { CLIMBS, climbFoot } from './climbs';
 import { bakeLedgeLight } from '../render/ledge';
 import { LEDGES, sandstone } from '../render/sandstone';
@@ -463,6 +464,9 @@ export function buildMassifGeometry(m: MassifDef, terrain: TerrainData): THREE.B
       pos[k + 1] = Math.max(terrain.heightAt(x, z), massifTopY(m, x, z)) + [0.2, 0.14, -0.3][c - 1];
       pos[k + 2] = z;
     }
+  }
+  if (m.id === 'lastwater_rock') {
+    for (let i=0; i<pos.length; i+=3) pos[i+1] = lowerWatchRim(pos[i],pos[i+1],pos[i+2]);
   }
   const idx: number[] = [];
   const totalRows = rows + capRows;

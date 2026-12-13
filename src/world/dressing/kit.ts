@@ -697,6 +697,7 @@ export class RockBatch {
   private pos: number[] = [];
   private nor: number[] = [];
   private dust: number[] = [];
+  private hollow?: number[];
   private idx: number[] = [];
   private cpos: number[] = [];
   private parts: number[] = [];
@@ -708,6 +709,9 @@ export class RockBatch {
     const N = geo.getAttribute('normal') as THREE.BufferAttribute;
     const I = geo.getIndex();
     const base = this.pos.length / 3;
+    const deposit = geo.getAttribute('aDust');
+    const pocket = geo.getAttribute('aHollow');
+    if (pocket && !this.hollow) this.hollow = new Array(base*2).fill(0);
     const cbase = this.cpos.length / 3;
     _nm.getNormalMatrix(m);
     for (let i = 0; i < P.count; i++) {
@@ -715,7 +719,8 @@ export class RockBatch {
       _n.set(N.getX(i), N.getY(i), N.getZ(i)).applyMatrix3(_nm).normalize();
       this.pos.push(_v.x, _v.y, _v.z);
       this.nor.push(_n.x, _n.y, _n.z);
-      this.dust.push(dust);
+      this.dust.push(deposit ? deposit.getX(i) : dust);
+      if (this.hollow) this.hollow.push(pocket?.getX(i) ?? 0, pocket?.getY(i) ?? 0);
       if (collide) this.cpos.push(_v.x, _v.y, _v.z);
     }
     const n = I ? I.count : P.count;
@@ -740,6 +745,10 @@ export class RockBatch {
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('aDust', new THREE.Float32BufferAttribute(this.dust, 1));
+    if (this.hollow) {
+      g.setAttribute('aHollow', new THREE.Float32BufferAttribute(this.hollow, 2));
+      this.hollow = undefined;
+    }
     g.setIndex(this.idx);
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, material);

@@ -50,6 +50,7 @@ export const INPUT_TUNING = {
   touchMouseGuardMs: 800,
   /** Losing pointer lock unexpectedly (Esc, alt-tab) taps `pause`, like a PC game. */
   pauseOnUnlock: true,
+  lockReplyMs: 750,
 };
 
 function isEditable(t: EventTarget | null): boolean {
@@ -132,9 +133,8 @@ export class Input implements InputApi, TouchHost, PadHost {
   private lastWheelMs = -1e9;
   private wheelLatched = false;
   private lastTouchMs = -1e9;
-  private lockFailures = 0;
-  private lockEverWorked = false;
-  private lastLockFailMs = -1e9;
+  private lockRequestedAt = -Infinity;
+  private lockFailedForPlay = false;
   private expectUnlock = false;
   private lastEscMs = -1e9;
   private lastUnlockPauseMs = -1e9;
@@ -159,6 +159,7 @@ export class Input implements InputApi, TouchHost, PadHost {
     addEventListener('wheel', this.onWheel, np);
     addEventListener('contextmenu', this.onContextMenu, np);
     addEventListener('blur', this.clearHeld);
+    addEventListener('focus', () => { this.lockFailedForPlay = false; });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.clearHeld();
     });
@@ -235,12 +236,11 @@ export class Input implements InputApi, TouchHost, PadHost {
       this.latch[a] = this.total(a) > 0 ? 1 : 0;
     }
     this.ly = this.lp = 0;
+    this.resetMouseMotion();
     if (!on) {
-      if (this._locked) {
-        this.expectUnlock = true;
-        document.exitPointerLock();
-      }
+      this.releasePointerLock();
     } else if (this._device === 'kbm' && !this._locked) {
+      this.lockFailedForPlay = false;
       // Closing a menu with a click is a gesture: grab the mouse again right away if we can.
       const ua = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
       if (ua && ua.isActive) this.requestPointerLock();
@@ -252,14 +252,14 @@ export class Input implements InputApi, TouchHost, PadHost {
   }
 
   requestPointerLock(): void {
-    if (this._locked || !this.lockSupported() || this._device === 'touch') return;
+    if (!this._enabled || this._locked || this._device !== 'kbm' || !this.canRequestLock()) return;
+    const requested = this.lockRequestedAt = performance.now();
     try {
-      const r: unknown = this.canvas.requestPointerLock();
-      // Failures are counted via pointerlockerror; just silence the rejected promise.
-      if (r instanceof Promise) r.catch(() => this.noteLockFailure());
+      this.canvas.requestPointerLock()?.catch(() => {
+        if (requested === this.lockRequestedAt) this.noteLockFailure();
+      });
     } catch {
       this.noteLockFailure();
-      this.lastLockFailMs = performance.now();
     }
   }
 
@@ -430,6 +430,7 @@ export class Input implements InputApi, TouchHost, PadHost {
   private setDevice(d: InputDevice): void {
     if (d === this._device) return;
     this._device = d;
+    if (d !== 'kbm') this.releasePointerLock();
     G.events?.emit('input:device', { device: d });
   }
 
@@ -576,18 +577,26 @@ export class Input implements InputApi, TouchHost, PadHost {
   };
 
   private noteLockFailure(): void {
-    this.lockFailures++;
-    this.lastLockFailMs = performance.now();
+    if (!Number.isFinite(this.lockRequestedAt)) return;
+    this.lockRequestedAt = -Infinity;
+    this.lockFailedForPlay = true;
   }
 
-  private lockSupported(): boolean {
-    if (!this.settings.pointerLock || !('pointerLockElement' in document) || typeof this.canvas.requestPointerLock !== 'function') return false;
-    // Lock that never works (sandboxed iframe, headless) falls back to unlocked clicks, retried
-    // after a while. Once it has worked, failures are just Chrome's post-Esc cooldown: keep asking.
-    if (this.lockEverWorked || this.lockFailures < 2) return true;
-    if (performance.now() - this.lastLockFailMs < 5000) return false;
-    this.lockFailures = 0;
-    return true;
+  private canRequestLock(): boolean {
+    const now = performance.now();
+    return !this.lockFailedForPlay && this.settings.pointerLock && 'pointerLockElement' in document &&
+      typeof this.canvas.requestPointerLock === 'function' && now - this.lockRequestedAt >= INPUT_TUNING.lockReplyMs;
+  }
+
+  private releasePointerLock(): void {
+    if (!this._locked || this.expectUnlock) return;
+    this.expectUnlock = true;
+    document.exitPointerLock();
+  }
+
+  private resetMouseMotion(): void {
+    this.lastMouseClientX = this.lastMouseClientY = Number.NaN;
+    this.lastMouseMag = 0;
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -665,7 +674,7 @@ export class Input implements InputApi, TouchHost, PadHost {
       const onGame = e.target === this.canvas || inTouchZone(e.target);
       if (!onGame || !this._enabled) return;
       this.setDevice('kbm');
-      if (this.lockSupported()) {
+      if (b === 0 && this.canRequestLock()) {
         // This click only grabs the mouse; it must not also swing.
         e.preventDefault();
         this.requestPointerLock();
@@ -693,9 +702,9 @@ export class Input implements InputApi, TouchHost, PadHost {
   };
 
   private onMouseMove = (e: MouseEvent): void => {
-    if (!this._enabled) return;
-    if (!this._locked && (this.lockSupported() || e.target !== this.canvas)) {
-      this.lastMouseClientX = this.lastMouseClientY = Number.NaN;
+    if (!this._enabled || performance.now() - this.lastTouchMs < INPUT_TUNING.touchMouseGuardMs) return;
+    if (!this._locked && e.target !== this.canvas && !inTouchZone(e.target)) {
+      this.resetMouseMotion();
       return;
     }
     if (this.skipMouse > 0) {
@@ -750,19 +759,27 @@ export class Input implements InputApi, TouchHost, PadHost {
     const locked = document.pointerLockElement === this.canvas;
     if (locked === this._locked) return;
     this._locked = locked;
+    this.lockRequestedAt = -Infinity;
+    this.resetMouseMotion();
     if (locked) {
-      this.lockFailures = 0;
-      this.lockEverWorked = true;
+      if (!this._enabled || this._device !== 'kbm') {
+        this.releasePointerLock();
+        return;
+      }
       this.skipMouse = 1;
-      this.lastMouseMag = 0;
-      this.setDevice('kbm');
+      return;
+    }
+    const expected = this.expectUnlock;
+    this.expectUnlock = false;
+    this.skipMouse = 0;
+    if (expected) {
+      this.mouseBits = 0;
+      this.cancelSource(SRC_MOUSE);
       return;
     }
     this.clearHeld();
-    const expected = this.expectUnlock;
-    this.expectUnlock = false;
     const t = performance.now();
-    if (!expected && this._enabled && INPUT_TUNING.pauseOnUnlock && t - this.lastEscMs > 400) {
+    if (this._enabled && INPUT_TUNING.pauseOnUnlock && t - this.lastEscMs > 400) {
       this.lastUnlockPauseMs = t;
       this.tap(A_PAUSE);
     }

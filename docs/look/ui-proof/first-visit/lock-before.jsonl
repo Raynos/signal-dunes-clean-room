@@ -1,0 +1,10 @@
+{"name":"desktop-before-chart","panel":null,"enabled":true,"locked":true,"device":"kbm","displacement":0.30815710279011915,"move":[0,0],"events":[{"type":"lock-request","reason":null},{"type":"pointerlockchange","reason":null}]}
+{"name":"desktop-chart","panel":"map","enabled":false,"locked":false,"device":"kbm","displacement":null,"move":[0,0],"events":[{"type":"pointerlockchange","reason":null}]}
+{"name":"desktop-after-m","panel":null,"enabled":true,"locked":false,"device":"kbm","displacement":0,"move":[0,0],"events":[{"type":"lock-request","reason":null},{"type":"lock-rejection","reason":"WrongDocumentError: The root document of this element is not valid for pointer lock."},{"type":"pointerlockerror","reason":null}]}
+{"name":"desktop-after-canvas-click","panel":null,"enabled":true,"locked":false,"device":"kbm","displacement":0,"move":[0,0],"events":[{"type":"lock-request","reason":null},{"type":"lock-rejection","reason":"WrongDocumentError: The root document of this element is not valid for pointer lock."},{"type":"pointerlockerror","reason":null}]}
+{"name":"desktop-after-escape","panel":null,"enabled":true,"locked":false,"device":"kbm","displacement":0,"move":[0,0],"events":[{"type":"lock-request","reason":null},{"type":"lock-rejection","reason":"WrongDocumentError: The root document of this element is not valid for pointer lock."},{"type":"pointerlockerror","reason":null}]}
+{"name":"phone-same-tab","panel":null,"enabled":true,"locked":false,"device":"touch","displacement":0.44407243292851445,"move":[0,0],"events":[]}
+{"name":"portrait-after-chart","panel":null,"enabled":true,"locked":false,"device":"touch","displacement":0.4440721987955172,"move":[0,0],"events":[]}
+{"name":"before-live-rotation","panel":null,"enabled":true,"locked":false,"device":"touch","displacement":null,"move":[0.826243701533176,0.3270547985235488],"events":[]}
+{"name":"during-live-rotation","panel":null,"enabled":true,"locked":false,"device":"touch","displacement":null,"move":[0,0],"events":[]}
+{"name":"landscape-after-rotation","panel":null,"enabled":true,"locked":false,"device":"touch","displacement":0.44407243292851445,"move":[0,0],"events":[]}

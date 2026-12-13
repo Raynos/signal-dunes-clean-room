@@ -784,6 +784,19 @@ export class Fx {
     const hasC = e.color !== undefined;
     if (hasC) _c.setHex(e.color!);
     switch (kind) {
+      case 'pool_entry': {
+        // Launch from the plane. A low fan falls back on the wash while a
+        // few finer drops separate above it, in the existing lit batch.
+        const n=Math.round((16+s*72)*(G.quality?.particles??1));
+        for(let j=0;j<n;j++){
+          const a=j*2.39996+rnd(-.42,.42),c=Math.cos(a),q=Math.sin(a);
+          const speed=rnd(.43,1.44)*(.6+s),lift=rnd(.69,1.38)*(.63+1.99*s);
+          const radius=rnd(.16,.41),size=rnd(.005,.022)*(.49+.64*s),value=rnd(.95,1.78);
+          this.dust.add(x+c*radius,y+.022,z+q*radius,c*speed,lift,q*speed,
+            lift*.198,size,.004,.62*value,.81*value,value,.76,STREAK,9.81,.63,.41);
+        }
+        break;
+      }
       case 'uzur_shale': {
         // The fines separate first in the wind. Shards keep some of the
         // downward velocity and fall through the trailing dust.

@@ -193,6 +193,7 @@ export class PlayerRig {
     }
 
     const depth=immersion(m.pos.x,m.pos.y,m.pos.z,G.terrain);
+    d.wade=mode==='ground'?depth:0;
     this.wear.cross(dt,sp,m.surface,m.grounded,mode==='slide',depth);
     this.body.material.userData.journey.copy(this.wear.state);
     (this.cloak.mesh.material as THREE.Material).userData.journey.copy(this.wear.state);

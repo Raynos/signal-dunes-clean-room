@@ -39,6 +39,8 @@ export interface HumanoidDrive {
   undertow?: number;
   towSide?: number;
   ducked?: boolean;
+  /** Metres of water against a standing courier. */
+  wade?: number;
   /** Vertical speed (air pose). */
   vy: number;
   /** Yaw rate, rad/s (lean into turns). */
@@ -347,6 +349,21 @@ export class HumanoidAnimator {
     const aR: [number, number, number] = [armA * c2 + 0.04 + 0.1 * runK * mk, 0, 0.1 + 0.06 * runK * mk + sh];
     let fL = 0.22 + (1.15 * runK + 0.25 * sprintK) * mk + Math.max(0, -c2) * 0.35 * mk * (1 - runK * 0.5);
     let fR = 0.22 + (1.15 * runK + 0.25 * sprintK) * mk + Math.max(0, c2) * 0.35 * mk * (1 - runK * 0.5);
+
+    // Brace a free arm against the current. The hands sweep out on
+    // opposite beats and lift away on the inside of the stride.
+    const wade=smoothstep(.34,1.07,d.wade??0);
+    if(wade>0 && !d.action && d.armed==='none'){
+      const sweep=(.18+.32*mk)*c2+.12*idle*breath;
+      aL[0]=lerp(aL[0],.14-sweep,wade);
+      aR[0]=lerp(aR[0],.12+sweep,wade);
+      aL[2]=lerp(aL[2],-.77-.24*s2*mk-.08*breath,wade);
+      aR[2]=lerp(aR[2],.74-.25*s2*mk-.08*breath,wade);
+      fL=lerp(fL,.36+.49*smoothstep(-.18,.62,-sweep),wade);
+      fR=lerp(fR,.39+.47*smoothstep(-.18,.62,sweep),wade);
+      chestX+=.042*wade;
+      headX-=.07*wade;
+    }
 
     let rootRx = 0, rootRz = this.lean, rootY = 0, rootZ = 0;
 

@@ -367,6 +367,10 @@ export function installAudioDirector(): void {
     const pos = {x, y, z};
     const hard = surface === 'road' || surface === 'rock' || surface === 'salt' || surface === 'scree';
     const close = camel.playerRiding ? 1 : .78;
+    if(surface==='water'){
+      play('step_water',pos,close*clamp(power,.58,1.14),.69+(foot-1.5)*.049);
+      return;
+    }
     play(hard ? 'hoof_hard' : 'hoof_soft', pos, close * clamp(power * .74, .42, 1.1), 1 + (foot - 1.5) * .052);
   };
   G.camels?.onHoof?.push(hoof);
@@ -391,6 +395,12 @@ export function installAudioDirector(): void {
   });
   on('player:land', (e) => {
     const p = playerPos();
+    // Surface entry sounds first. The boot on the bed has a quiet,
+    // lower contact without a second splash or the dry grit.
+    if (e.surface==='water'){
+      if(e.impact>1.2)play('step_water',p,.29,.73);
+      return;
+    }
     if (S.t - S.grappleRelease < 1.5) play('grapple_land', p);
     else if (e.impact > 9) play('land_hard', p, clamp(e.impact / 16, 0.6, 1.2));
     else if (e.impact > 2) play('land_soft', p, clamp(e.impact / 8, 0.4, 1));
@@ -684,6 +694,9 @@ export function installAudioDirector(): void {
   on('fx:spawn', (e) => {
     if (e.kind.startsWith('uzur_')) { mountain(e); return; }
     switch (e.kind) {
+      case 'pool_entry':
+        play('land_water',e,clamp((e.scale??.7)*1.17,.3,1.13));
+        break;
       case 'prism_arc':
       case 'echo_cord': {
         const isPrism = e.kind === 'prism_arc';

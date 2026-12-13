@@ -634,6 +634,32 @@ test('the watch-post has a supported gentle-enough descent and a path to Brask',
   expect(findOpenGround(end.x, end.y + 0.3, end.z, 2)).not.toBeNull();
 });
 
+test('the whole sand run stays open between the weathered sandstone shoulders', async () => {
+  const { watchChuteSpine } = await import('../src/world/dressing/watchChute');
+  const { groundBelow } = await import('../src/core/openGround');
+  const rock = G.scene.getObjectByName('lastwater-sand-chute:rocks') as import('three').Mesh;
+  const pos = rock.geometry.getAttribute('position'), dust = rock.geometry.getAttribute('aDust');
+  const hollows = rock.geometry.getAttribute('aHollow');
+  expect(dust.count).toBe(pos.count);
+  expect(hollows.count).toBe(pos.count);
+  const path = watchChuteSpine();
+  for (let j = 0; j < path.length-1; j++) {
+    const a = path[j], b = path[j+1];
+    const length = Math.hypot(b.x-a.x,b.z-a.z);
+    for (let step=0; step<8; step++) for (const offset of [-.88,0,.88]) {
+      const x=a.x+(b.x-a.x)*step/8+offset*(b.z-a.z)/length;
+      const z=a.z+(b.z-a.z)*step/8-offset*(b.x-a.x)/length;
+      const y=a.y+(b.y-a.y)*step/8;
+      const hit=groundBelow(x,y+1.6,z,2.2);
+      expect(hit, 'blocked ascent at '+[x,z]).toBeTruthy();
+      const key = `span ${j}, sample ${step}, offset ${offset} m at (${x.toFixed(2)}, ${z.toFixed(2)})`;
+      expect.soft(Math.abs(hit!.y-y),key).toBeLessThan(.44);
+      expect.soft(hit!.ny,key).toBeGreaterThan(.61);
+      if (step>0 && offset===0) expect.soft(raycastWorld(x,y+1.6,z,0,-1,0,2.2).surface,key).toBe('sand');
+    }
+  }
+});
+
 test('an Undercroft return uses reached stone and preserves the Cantor’s unfinished movement', async () => {
   const { findOpenGround } = await import('../src/core/openGround');
   const dungeon = new Undercroft();

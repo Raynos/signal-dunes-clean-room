@@ -7,6 +7,7 @@
 | §10.8 · The loading screen is a game frame | Art-directed `picture`, local WebP, independent HTML and CSS, transparent 2D touch canvas | Fixed First Sight lenses, portrait at 3:4, letter contrast over the edges, dissolve on completed first frame |
 | §10.11 · Interface in motion | DOM markers, CSS easing, screen bounds | One marker per target, camera directions from projection, danger suppresses decoration |
 | §10.14 · A quiet HUD, as rules with tests | Pure layout and notice policy, measured DOM boxes | Four groups in safe portrait play, seven fight pads, one 2.5 s notice, no meter when safe |
+| §9.5b · Travel framing and a boom that respects walls | Existing camera-relative stick, actual motor velocity, boom collision | While walking, explicit sideways movement holds the bearing. Forward drift still yields to deliberate look. Ship the same travel controls on both phone shapes. |
 | §11.2, §11.5, §11.9 · Baseline and proof | Fixed viewport browser frames, measured controls and registered comparison | 402 × 874, 874 × 402, 1440 × 900 |
 | §7.2, §7.9, §10.13 · Silhouette, character light and pigment | Authored object profiles with layered bevel shading, one deferred atlas, the existing courier rig with neutral fill | 100 unit object profiles, 96 px atlas cells, 48 px mobile controls, matched old and new equipment |
 
@@ -225,3 +226,19 @@ The repaired Rusk had 52 fight samples, plus 8 tray and return samples, across b
 The landscape Singer leap tip shares the lower action side with the riding controls. A staged crest pass with active controls saw it clear the rider, the body channel and all pads at 874 × 402. Short landscape keeps the roomier side placement. The earlier real crossing and the staged composition have separate receipts. [Staged crest after the prompt move](ui-proof/undertow-shore-prompt-after.jpg)
 
 At 402 × 874 the hold-to-leap tip moves to the action-side edge while the courier is aboard. The staged moving crest at frame 339 shows the whole rider, the launch channel and the ordinary pads clear of the prompt. The portrait frame used integrated revision `13e6375` with `4519d6b` and active input. [Portrait crest after the prompt move](ui-proof/undertow-portrait-prompt-after.jpg)
+
+### First visit · Chart and input return
+
+The independent first visit lost mouse-look after M closed Chart. On `db130a3` a fresh desktop profile with the same earned Lastwater chapter first acquired pointer lock, then turned .308 rad before Chart. Closing it by M, clicking the canvas and repeating with Escape all yielded 0 rad. Chrome reported `WrongDocumentError` on each capture request. The input gate then discarded all movement even over the game canvas. The independent visitor's same-tab touch stall did not recur with complete native press and release events. [Failed trace](ui-proof/first-visit/lock-before.jsonl)
+
+After closing Chart, unlocked mouse movement now steers immediately over the play surface while the browser handles pointer capture. A refused request leaves normal aim and clicks available until the next focus or resume opportunity. An expected unlock clears old mouse state without cancelling other devices. A late grant during a modal is released. The native replay measured .308 rad after M, .308 after a canvas click and .257 after Escape. The same tab then Continued in landscape touch, closed a Chart that had rotated to portrait, and rotated back with the move stick held. The old contact cleared and a new pan returned .444 rad in each phone state. The focused tests also cover late grants and compatibility mouse events. [Repaired trace](ui-proof/first-visit/lock-after.jsonl)
+
+Reproduce with `node tools/look/touch/input-resume.mjs --strict --save /tmp/combat-evidence/keyboard/1797177294989-5-rock.json` in an empty proof profile. This run uses Chrome native input dispatch and the default capture setting.
+
+### First visit · A steady view at the gate
+
+The saved Lastwater route repeated the visitor's diagonal correction and full side step beside the south gate. With the old travel assist those held stick inputs turned the portrait camera −.454 and +2.259 rad. The successive side step moved 3.51 m along the travel axis while the stick pointed straight left. Velocity was steering the camera, and that camera in turn redefined the stick axes. Forward drift now eases out with real lateral input or when blocked movement slides in a substantially different direction. The established slide, riding and duel framing remain separate.
+
+Neither new phone shape turned the lens under these two inputs. The side step moved 7.24 m left with less than 4 cm of longitudinal drift in both orientations, then the normal stick led the courier through the gate. The same fixture tests controller movement ratios and blocked-forward travel. [Before](ui-proof/first-visit/gate-side-before.jpg) · [Portrait after](ui-proof/first-visit/gate-side-after.jpg) · [Landscape after](ui-proof/first-visit/gate-landscape-after.jpg) · [Portrait measurements](ui-proof/first-visit/gate-portrait.json) · [Landscape measurements](ui-proof/first-visit/gate-landscape.json)
+
+Reproduce at the south entrance with `node tools/look/touch/gate-steering.mjs --strict --save /tmp/combat-evidence/keyboard/1797177294989-5-rock.json` and repeat with `--layout landscape` in a separate proof profile.
