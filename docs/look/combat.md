@@ -53,3 +53,9 @@ A staged live q=1 attempt on the old lens and old slope failed to hold Clatter t
 | Captain Rusk | rusk_pass, rusk_hook, rusk_feint and rusk_return | Side gives the outside shoulder. Opening marks the steal. |
 
 The gameplay lens should include a locked actor through a crossing. While dragging the lash, defer to the reticle. The HUD's marker is `G.combat.grappleCandidate` with `lashHint`. These come from the same sticky selection as the cast. A wake supplies additive support through `G.wakes.heightAt(x,z)`, also used for the skin of the rendered bank. Erase wake support for a teleport out of the world. Actor deaths, returning hunts, respawn and the boss defeat clear their own support.
+
+## Hunt-site brief
+
+Read §5, especially 5.2, 5.5, 5.7 and 5.9. Keep the existing Area vertex-colour material, bone tube and weathered boulder geometry. Give hard ground a visibly fractured edge above loose sand. Give the salt a grouped crystal silhouette rather than a row of equal cones. Repeat the shell's ivory high in the socket, with a warm binding just where the cord lands. Use distinct local random streams. Surface and shadow from the same batched geometry, exact collider meshes at the bent ribs and rock, simple solid boxes at walkable wooden shelves. Preserve the approach, an exit on both sides and the existing Spire routes. Check the real game at ground level, then compare the profiles from above.
+
+First readings on the shipped geometry near the nine elite positions used vertical world rays at offsets ±10, ±7, ±4 and 0 on both axes. Greyfin's south ridge rose from 7 m to 19.9 m in twenty metres. An idle level-seven player could slide 35 m inside one tell, far enough to leave the fight. The chief concern at Rusk is the overhead arch at +49 m, on Deadeye's mesa the palisade, and at the Erg keyway a stone over the southern approach. The wake must come across that keyway from open sand.
