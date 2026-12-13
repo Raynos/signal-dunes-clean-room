@@ -6,7 +6,13 @@ import { cliffIndices, cuts, propCuts, propIndices } from './geology';
 
 type Indices = Uint16Array | Uint32Array;
 type Tile = { bounds: THREE.Box3; start: number; end: number; cuts?: Indices[]; hidden?: boolean };
-export interface Table { source: Indices; tiles: Tile[]; errors?: readonly number[] }
+export interface Table {
+  source: Indices;
+  tiles: Tile[];
+  errors?: readonly number[];
+  /** Distance to the nearest part of the bound, in world metres. */
+  protect?: readonly [number,number];
+}
 
 /** An open sheet needs its own distant silhouette. Local topology uses
  * vertices from the near panel, with matching normals, colour and wind. */
@@ -214,7 +220,8 @@ export class VisibleTiles {
   select(camera: THREE.Camera, world: THREE.Matrix4, eye?: THREE.Vector3, footprint = 0, reach?:SunReach) {
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(world);
     const f = this.frustum.setFromProjectionMatrix(this.matrix);
-    const { source, tiles, errors=propCuts } = this.table;
+    const { source, tiles, errors=propCuts, protect } = this.table;
+    const enter=protect?.[0]??28, leave=protect?.[1]??24;
     let changed = false;
     for (let i = 0; i < tiles.length; i++) {
       const tile = tiles[i];
@@ -223,8 +230,8 @@ export class VisibleTiles {
         const d = tile.bounds.distanceToPoint(eye);
         const m = d * footprint;
         v = Math.max(1,this.mask[i]);
-        while (v <= tile.cuts.length && d > 28 && m > errors[v-1]*1.1) v++;
-        while (v > 1 && (d < 24 || m < errors[v-2]*.91)) v--;
+        while (v <= tile.cuts.length && d > enter && m > errors[v-1]*1.1) v++;
+        while (v > 1 && (d < leave || m < errors[v-2]*.91)) v--;
       }
       if (v !== this.mask[i]) { this.mask[i] = v; changed = true; }
     }

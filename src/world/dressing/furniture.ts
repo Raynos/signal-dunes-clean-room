@@ -361,77 +361,7 @@ export function stall(A: Area, x: number, z: number, yaw: number, cols: [number,
 
 // ---- palms ---------------------------------------------------------------------------------
 
-const palmCrowns: THREE.BufferGeometry[] = [];
-function frondGeo(len: number, droop: number, seed: number): THREE.BufferGeometry {
-  // A spine arcing out and down, with leaflets implied by a serrated, V-folded blade.
-  const n = 9;
-  const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
-  for (let j = 0; j <= n; j++) {
-    const t = j / n;
-    const out = len * (t - 0.18 * t * t);
-    const y = len * (0.34 * Math.sin(t * 1.9) - droop * t * t);
-    const wdt = 0.52 * Math.sin(Math.PI * Math.pow(t, 0.62)) * (j % 2 ? 1 : 0.7) + 0.02;
-    const fold = 0.16 + 0.1 * t;
-    pos.push(-wdt, y - wdt * fold - (j % 2 ? 0.05 : 0), out, 0, y, out, wdt, y - wdt * fold - (j % 2 ? 0.05 : 0), out);
-    uv.push(-wdt, out, 0, out, wdt, out);
-    const sh = 0.75 + 0.25 * Math.sin(seed + j * 1.7);
-    col.push(sh, sh, sh, sh * 0.8, sh * 0.85, sh * 0.7, sh, sh, sh);
-  }
-  for (let j = 0; j < n; j++) {
-    const a = j * 3;
-    idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  // Keep the folded centre until the spine is a pixel wide. The
-  // odd stations are the broad leaf tips, the even ones their notches.
-  g.userData.panelLevels = [
-    panelGrid(3,[0,1,2],[0,1,3,5,7,9]),
-    panelGrid(3,[0,2],[0,1,3,5,7,9]),
-    panelGrid(3,[0,2],[0,2,5,9]),
-  ];
-  g.computeVertexNormals();
-  g.computeBoundingBox();
-  return g;
-}
-const fronds: THREE.BufferGeometry[] = [];
-
-/** A date palm. `h` trunk height, `lean` in radians toward `yaw`. */
-export function palm(A: Area, x: number, z: number, h: number, yaw = 0, lean = 0.12, collide = true) {
-  const b = A.props, r = A.rng;
-  if (!fronds.length) for (let i = 0; i < 4; i++) fronds.push(frondGeo(2.6 + i * 0.35, 0.3 + i * 0.09, i * 3.1));
-  void palmCrowns;
-  const y = A.h(x, z);
-  const lx = Math.sin(yaw) * Math.sin(lean) * h, lz = Math.cos(yaw) * Math.sin(lean) * h;
-  const pts = curve([[x, y - 0.4, z], [x + lx * 0.15, y + h * 0.35, z + lz * 0.15], [x + lx * 0.55, y + h * 0.72, z + lz * 0.55], [x + lx, y + h, z + lz]], 9);
-  const trunk = tubeGeo(pts, (t) => (0.24 - 0.1 * t) * (1 + 0.1 * Math.sin(t * 40)) + (t < 0.1 ? (0.1 - t) * 1.2 : 0), 7);
-  b.add(trunk, null, { color: 0x7a6248, color2: 0x8f7a5c, surf: S.WOOD, ground: y, sway: (_x, ly) => Math.pow(Math.max(0, (ly - y) / h), 2) * 0.12 });
-  const tx = x + lx, ty = y + h, tz = z + lz;
-  const prevG = b.ground;
-  b.ground = null;
-  const nF = 11 + Math.floor(r() * 4);
-  for (let i = 0; i < nF; i++) {
-    const a = (i / nF) * Math.PI * 2 + r() * 0.3;
-    const tier = i % 3;
-    const pitch = tier === 0 ? -0.5 : tier === 1 ? -0.1 : 0.35;
-    const dead = tier === 2 && r() < 0.45;
-    b.add(fronds[Math.floor(r() * fronds.length)], M(tx, ty - 0.1, tz, a, pitch + (r() - 0.5) * 0.2, (r() - 0.5) * 0.3, 0.9 + r() * 0.3), {
-      color: dead ? PAL.frondDead : r() < 0.3 ? PAL.leafDry : PAL.leaf, surf: S.LEAF, double: true, tint: 0.14,
-      sway: (_lx, _ly, lzz) => 0.14 + Math.min(1, lzz / 3) * 0.5,
-    });
-  }
-  // crown boss and date clusters
-  b.add(new THREE.SphereGeometry(0.3, 7, 5), M(tx, ty - 0.12, tz, 0, 0, 0, [1, 0.9, 1]), { color: 0x6a5238, surf: S.WOOD, sway: 0.12 });
-  for (let i = 0; i < 3; i++) {
-    const a = r() * 6.28;
-    b.add(new THREE.SphereGeometry(0.16, 6, 5), M(tx + Math.cos(a) * 0.3, ty - 0.55, tz + Math.sin(a) * 0.3, 0, 0, 0, [1, 1.7, 1]), { color: 0xb5651d, surf: S.PLASTER, tint: 0.2, sway: 0.14 });
-  }
-  b.ground = prevG;
-  if (collide) A.post(x, y, z, h * 0.8, 0.24);
-}
+export { palm } from './dateGrove';
 
 /** Reeds / tall grass clump. */
 export function reeds(A: Area, x: number, z: number, n: number, spread: number, h = 1.5, color = 0x7d8a3a) {
