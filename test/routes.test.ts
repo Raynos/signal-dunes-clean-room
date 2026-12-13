@@ -92,6 +92,15 @@ describe('route service', () => {
     expect(Math.hypot(arrival.x - spire.x, arrival.z - spire.z)).toBeGreaterThan(6);
   });
 
+  test('a return from the south gate toward Erg does not pin the gate underfoot', () => {
+    const routes = new Routes();
+    const x = -0.63, z = 62.07, spire = POI.spire_erg;
+    place(x, z);
+    const view = routes.routeTo({ x: spire.x, z: spire.z, name: 'Erg guards', near: 18 })!;
+    expect(Math.hypot(view.next.x - x, view.next.z - z)).toBeGreaterThan(5);
+    expect(Math.hypot(view.next.x - spire.x, view.next.z - spire.z)).toBeLessThan(Math.hypot(x - spire.x, z - spire.z));
+  });
+
   test('a toll diverts the Red Road until the acting crew leaves', () => {
     const routes = new Routes();
     const p = { x: 62, y: G.terrain.heightAt(62, 14), z: 14 }, goal = { x: 103, z: 15 };
@@ -103,6 +112,18 @@ describe('route service', () => {
     expect(during.some((q) => Math.abs(q.z - site.z) > 8.4)).toBe(true);
     G.happenings = null;
     expect(routes.walk(p, goal)).toEqual(before);
+  });
+
+  test('the chamber route turns around a metronome pillar on the same floor', () => {
+    const routes = new Routes();
+    const floor = -86;
+    G.dungeon = { inside: true };
+    place(46, 156, floor);
+    const view = routes.routeTo({ x: 55, y: floor, z: 156, name: 'Far side of the pillar' })!;
+    expect(view.blocked).toBe(false);
+    expect(view.path.length).toBeGreaterThan(1);
+    expect(view.path.slice(0, -1).some((v) => Math.abs(v.z - 156) > 1.3)).toBe(true);
+    expect(view.path.every((v) => v.floor === 'cantor')).toBe(true);
   });
 });
 
