@@ -126,6 +126,12 @@ export class WorldScript {
           enabled: () => this.gate.wants(s.id) && !!G.quests?.objectiveDone('main_03_first_voice', 1),
           onUse: () => { this.exposeFoundation(); return true; },
         });
+      } else if (s.id === 'sleeper_crown') {
+        this.site(s, { enabled: () => {
+          if (!hasItem('signal_heart')) return false;
+          const memory = G.trials?.current;
+          return memory ? memory.fight === 'uzur' && memory.stage === 'fight' && !!G.uzur?.crownReachable?.() : this.gate.wants(s.id);
+        } });
       } else if (s.id === 'uc_mural') {
         this.site(s, { emit: false, enabled: () => this.gate.wants(s.id) || !!G.story?.has('truth_known'), onUse: () => this.readMural() });
       } else this.site(s);

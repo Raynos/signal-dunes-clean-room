@@ -544,6 +544,46 @@ test('Continue at the crown keeps the scout route through danger changes and omi
   }
 });
 
+test('a completed expedition can drive the Heart in its Uzur memory from the reached crown', () => {
+  const quest = 'main_10_long_signal';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'epilogue', status: 'done' }] });
+  G.story.set('game_complete');
+  const previous = { trials:G.trials, uzur:G.uzur };
+  const interact = new Interactables();
+  const gate = new QuestGate(), weather = new Weather();
+  const script = new WorldScript(interact, gate, weather, new Discovery());
+  const crown = interact.get('sleeper_crown')!;
+  const used = vi.fn();
+  G.events.on('world:interact', ({ id }) => { if (id === crown.id) used(); });
+  G.motor.pos.set(crown.x, crown.gy, crown.z);
+  const reached = vi.fn(() => false);
+  G.uzur = { crownReachable:reached };
+  try {
+    G.trials = { current:null };
+    G.rpg.addItem('signal_heart');
+    expect(interact.useNearby(crown.id)).toBe(false);
+    G.trials.current = { id:'relay', fight:'uzur', stage:'fight' };
+    interact.onlyMemory = true;
+    expect(interact.useNearby(crown.id)).toBe(false);
+    reached.mockReturnValue(true);
+    G.rpg.removeItem('signal_heart');
+    expect(interact.useNearby(crown.id)).toBe(false);
+    G.rpg.addItem('signal_heart');
+    G.trials.current.fight = 'cantor';
+    expect(interact.useNearby(crown.id)).toBe(false);
+    G.trials.current.fight = 'uzur';
+    expect(interact.useNearby(crown.id)).toBe(true);
+    expect(used).toHaveBeenCalledTimes(1);
+    expect(G.quests.status(quest)).toBe('done');
+  } finally {
+    script.dispose();
+    gate.dispose();
+    weather.dispose();
+    Object.assign(G, previous);
+  }
+});
+
 test('the victory journal stays on the fall until the mountain settles, then holds the silence', () => {
   const quest = 'main_10_long_signal';
   G.quests.register(MAIN_QUEST);

@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Vector3 } from 'three';
 import { G } from '../src/core/g';
 import { initPhysics } from '../src/core/physics';
 import { Events } from '../src/core/events';
 import { UzurTor } from '../src/boss/uzurTor';
 import { Projectiles } from '../src/combat/projectiles';
+import { Singer } from '../src/mounts/singer';
+import { Story } from '../src/quests/story';
+import { Memories } from '../src/rpg/trials';
+import { setWorldStamp, wipeSave } from '../src/rpg/save';
+import { isOpenGround } from '../src/core/openGround';
+import { Duel } from './duel';
+import { buildWorld } from './world';
 
 describe('leaving a combat memory', () => {
   it('releases the current volley without losing shots from before the mark', () => {
@@ -53,4 +60,40 @@ describe('leaving a combat memory', () => {
     expect(G.player.respawnPoint.x).toBe(2);
     expect(victories).toBe(0);
   });
+
+  it('starts the mountain memory on supported sand within reach of the summoned broadside', async () => {
+    await buildWorld();
+    const d = new Duel(-14.65, -7.05, 15);
+    const storage = new Map<string,string>();
+    vi.stubGlobal('localStorage', { getItem:(key:string)=>storage.get(key) ?? null,
+      setItem:(key:string,value:string)=>storage.set(key,value), removeItem:(key:string)=>storage.delete(key) });
+    setWorldStamp('mountain-memory-test');
+    G.story = new Story();
+    G.story.set('game_complete');
+    const t = G.trials = new Memories();
+    const singer = G.singer = new Singer();
+    singer.nav.build();
+    const u = G.uzur = new UzurTor();
+    u.restore({ state:'dead', broken:u.cores.map(c=>c.def.id) });
+    const original = u.serialize();
+    try {
+      expect(t.start('uzur')).toBe(true);
+      const {x,y,z} = d.motor.pos;
+      expect(isOpenGround(x,y,z)).toBe(true);
+      expect(G.singer).not.toBe(singer);
+      expect(G.singer.canCallAt(x,z)).toBe(true);
+      expect(G.singer.callerSpot).toMatchObject({x,z});
+      expect(d.rpg.countItem('signal_heart')).toBe(1);
+      expect(t.exit()).toBe(true);
+      expect(d.rpg.countItem('signal_heart')).toBe(0);
+      expect(G.singer).toBe(singer);
+      expect(u.serialize()).toEqual(original);
+    } finally {
+      t.exit();
+      singer.dispose();
+      d.close();
+      wipeSave();
+      vi.unstubAllGlobals();
+    }
+  }, 30000);
 });
