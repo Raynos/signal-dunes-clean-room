@@ -26,6 +26,8 @@ export interface UISettings {
   music: number;
   sfx: number;
   mono: boolean;
+  protectPeaks: boolean;
+  playInSilentMode: boolean;
   keyBindings: KeyOverrides;
   padBindings: PadOverrides;
 }
@@ -38,7 +40,7 @@ export function settingsDefaults(): UISettings {
     invertY: false, lefty: false, gyro: false, pointerLock: true, skillTapMenu: false, hints: true,
     haptics: true, subtitles: true, dialogueInstant: false, contrast: false,
     reduceMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
-    flash: 1, shake: 1, quality: -1, master: 0.9, music: 0.55, sfx: 0.9, mono: false,
+    flash: 1, shake: 1, quality: -1, master: 0.9, music: 0.55, sfx: 0.9, mono: false, protectPeaks: false, playInSilentMode: false,
     keyBindings: {}, padBindings: {},
   };
 }
