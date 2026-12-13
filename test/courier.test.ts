@@ -201,3 +201,30 @@ test('a turning sole carries heel and toe contact onto a moving surface',()=>{
   }
   for(const u of [U.uLeftHeel,U.uRightHeel,U.uLeftToe,U.uRightToe])expect(u.value.y).toBeLessThan(-900);
 });
+
+test.each([30,60,120])('hauls the right fist past the elbow and reaches with the free hand at %i Hz',hz=>{
+  const body=buildHumanoid(OUTFITS.wanderer,{hero:true}), b=body.bones;
+  const anim=new HumanoidAnimator(body), d=makeDrive();
+  d.mode='grapple';d.lashGrip=new Vector3(.19,16,-6);
+  const right=new Vector3(), left=new Vector3(), last=new Vector3();
+  function tick(){
+    d.modeT+=1/hz;
+    anim.update(1/hz,d);
+    b.handR.getWorldPosition(right);
+    b.handL.getWorldPosition(left);
+  }
+  for(let i=0;i<hz;i++)tick();
+  const high=right.y;
+  let speed=0;
+  for(let i=1;i<=hz;i++){
+    last.copy(right);
+    const t=Math.min(1,i/hz*2.4);
+    d.lashGrip.set(-.22,3.25-2.87*t,-1+3*t);
+    tick();
+    speed=Math.max(speed,right.distanceTo(last)*hz);
+  }
+  expect(high-right.y).toBeGreaterThan(.45);
+  expect(left.z).toBeLessThan(right.z-.24);
+  expect(speed).toBeLessThan(7);
+  body.dispose();
+});

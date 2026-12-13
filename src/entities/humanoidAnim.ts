@@ -46,6 +46,8 @@ export interface HumanoidDrive {
    * Supplied on weight-bearing frames. Leave scripted leaps and mounts alone. */
   support?: THREE.Vector3;
   floorOffset?: number;
+  /** Attached hook in the actor frame, retained through the mantle. */
+  lashGrip?: THREE.Vector3;
   /** Upper-body aim pitch, radians (+ up). */
   aimPitch: number;
   /** Action clip name and its time (phase time for attacks: 0..1 windup, 1..2 active, 2..3 recovery). */
@@ -152,6 +154,8 @@ export class HumanoidAnimator {
   private rideK = 0;
   private sitK = 0;
   private grapK = 0;
+  private haul = 0;
+  private reachPast = 0;
   private crouch = 0;
   private crouchV = 0;
   private lean = 0;
@@ -512,12 +516,38 @@ export class HumanoidAnimator {
     }
     // hanging from the whip: the right arm is the rope
     const gk = this.grapK;
+    // Once the wrist clears the lip, keep tension by hauling back to
+    // the right hip. Reach the free hand forward over the approaching bed.
+    const hook=d.lashGrip;
+    const load=hook?1-smoothstep(.67,2.83,hook.y):0;
+    this.haul=damp(this.haul,load,load>this.haul?21:12,dt);
+    this.reachPast=damp(this.reachPast,hook?smoothstep(-.79,.51,hook.z):0,18,dt);
     if (gk > 0.01) {
       B[C_IKR] = Math.max(B[C_IKR], gk);
       B[C_HR] = lerp(B[C_HR], 0.16, gk); B[C_HR + 1] = lerp(B[C_HR + 1], 0.44, gk); B[C_HR + 2] = lerp(B[C_HR + 2], -0.2, gk);
       B[C_DR] = 0; B[C_DR + 1] = 0.85; B[C_DR + 2] = -0.52;
       B[C_UR] = 0; B[C_UR + 1] = 0; B[C_UR + 2] = 0;
       B[C_SPINEX] += 0.2 * gk; B[C_CHESTX] += 0.15 * gk;
+      const pull=this.haul*gk, back=this.reachPast;
+      if(pull>.001) {
+        B[C_HR]=lerp(B[C_HR],.29+.1*back,pull);
+        B[C_HR+1]=lerp(B[C_HR+1],-.11-.245*back,pull);
+        B[C_HR+2]=lerp(B[C_HR+2],-.36+.53*back,pull);
+        B[C_DR]=.45*pull;
+        B[C_DR+1]=lerp(.85,-.69,pull);
+        B[C_DR+2]=lerp(-.52,-.51+1.24*back,pull);
+        B[C_SPINEX]-=.29*pull;
+        B[C_CHESTX]-=.31*pull;
+        B[C_CHESTY]-=.33*pull;
+        B[C_HEADX]+=.12*pull;
+        B[C_IKL]=Math.max(B[C_IKL],pull);
+        B[C_HL]=-.27;B[C_HL+1]=-.18;B[C_HL+2]=-.47;
+        B[C_DL]=.18;B[C_DL+1]=-.38;B[C_DL+2]=-.93;
+        B[C_UL]=0;B[C_UL+1]=0;B[C_UL+2]=0;
+        const knee=.18*Math.sin(pull*Math.PI);
+        B[C_FTL+1]+=knee;
+        B[C_FTL+2]-=.16*pull;
+      }
     }
 
     // ---- action clip over the base, cross-faded ----

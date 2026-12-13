@@ -41,6 +41,7 @@ export class PlayerRig {
   private lastYaw = 0;
   private visY = 0;
   private support = new THREE.Vector3();
+  private lash = new THREE.Vector3();
   private started = false;
   private turn = 0;
 
@@ -171,6 +172,12 @@ export class PlayerRig {
     if(heart)d.support=undefined;
     const stance = combat?.stance ?? 'none';
     d.aimPitch = G.cam && (m.strafe || stance === 'ranged') ? G.cam.pitch : 0;
+    d.lashGrip=undefined;
+    if (mode==='grapple' && combat?.whip?.phase==='latched') {
+      const {x,y,z}=combat.whip.tip;
+      const dx=x-m.pos.x,dz=z-m.pos.z;
+      d.lashGrip=this.lash.set(cy*dx-sy*dz,y-m.pos.y,sy*dx+cy*dz);
+    }
 
     const depth=immersion(m.pos.x,m.pos.y,m.pos.z,G.terrain);
     this.wear.cross(dt,sp,m.surface,m.grounded,mode==='slide',depth);
