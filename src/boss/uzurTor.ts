@@ -19,6 +19,7 @@
 
 import * as THREE from 'three';
 import { G } from '../core/g';
+import type { PlayerMotor } from '../entities/playerMotor';
 import { Actor, type HitInfo, type HitResult, type HitZone } from '../entities/actor';
 import type { DamageKind } from '../core/events';
 import { angleDelta, clamp, clamp01 } from '../core/math';
@@ -35,6 +36,8 @@ import { UZUR_TOR } from '../rpg/enemyStats';
 import { GROUPS_STATIC, QUERY_WORLD, groundYBelow } from '../core/physics';
 import { BONE_NAMES, BossSkeleton, CONTACT, CROWN, LIMBS, type LimbId } from './skeleton';
 import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, copyPose, lerpPose, newPose, smooth } from './uzurPose';
+import { StrideStone } from '../render/strideStone';
+import { Bearing } from './bearing';
 import { SignalSweep } from './signalSweep';
 import { Shoulder } from './shoulder';
 import { BrokenStride } from './brokenStride';
@@ -55,22 +58,14 @@ export interface UzurCoreDef {
   limb: LimbId | null;
 }
 
-/** Six cores in quest order. Total 56 000 hp, the same budget as rpg/enemyStats UZUR_TOR. */
-export const UZUR_CORES: UzurCoreDef[] = [
-  // Health is the budget rpg/enemyStats.ts sets for the fight. Measured with a level-13 character in
-  // the gear the story hands out (68 a blow on a leg core): about ten minutes, not half an hour.
-  // The hind cores show from one flank only and only while the leg is planted, so they carry half.
-  { id: 'leg_fl', name: 'Left Foreleg Core', hp: 9000, phase: 1, limb: 'fl' },
-  { id: 'leg_fr', name: 'Right Foreleg Core', hp: 9000, phase: 1, limb: 'fr' },
-  { id: 'leg_bl', name: 'Left Hind Core', hp: 4500, phase: 1, limb: 'bl' },
-  { id: 'leg_br', name: 'Right Hind Core', hp: 4500, phase: 1, limb: 'br' },
-  { id: 'chest_l', name: 'Left Heart Core', hp: 12000, phase: 2, limb: null },
-  { id: 'chest_r', name: 'Right Heart Core', hp: 12000, phase: 2, limb: null },
-];
+/** Single source for statistics and saved identities. */
+export const UZUR_CORES: UzurCoreDef[] = UZUR_TOR.cores.map(({id,name,hp,phase},i)=>({
+  id,name,hp,phase,limb:LIMBS[i]??null,
+}));
 
 /** Damage-kind multipliers on cores (it is stone: crush it, shoot it; whips barely scratch). */
 export const CORE_KIND_MULT: Record<DamageKind, number> = {
-  blunt: 1.5, crush: 1.5, bullet: 1.3, shock: 1.25, slash: 1, pierce: 0.9, arrow: 0.9, fire: 0.75, whip: 0.5, fall: 0,
+  blunt: 1.5, crush: 1.5, bullet: 0.47, shock: 1.25, slash: 1, pierce: 0.9, arrow: 1.12, fire: 0.75, whip: 0.5, fall: 0,
 };
 
 export const UZUR = {
@@ -152,7 +147,11 @@ export class UzurCore extends Actor {
   readonly index: number;
   readonly zone: HitZone;
   readonly center = new THREE.Vector3();
+  /** The daylight split at the back of either fist, visible during load. */
+  readonly split:HitZone={id:'knuckle',center:new THREE.Vector3(),radius:3.94,mult:1.62,active:false};
+  readonly splitLocal=[0,0,0];
   exposed = false;
+  loaded=false;
   broken = false;
   impactFx = 'stone_chips';
   onBreak: ((c: UzurCore) => void) | null = null;
@@ -173,6 +172,7 @@ export class UzurCore extends Actor {
     this.height = r * 2;
     this.zone = { id: 'core', center: this.center, radius: r * 0.85, mult: UZUR.coreZoneMult, active: false };
     this.zones.push(this.zone);
+    if(index<2)this.zones.push(this.split);
     this.targetable = false;
   }
 
@@ -188,12 +188,24 @@ export class UzurCore extends Actor {
     /* positioned by UzurTor */
   }
 
+  override aimPoint(out:THREE.Vector3) {
+    const eye=G.motor?.pos;
+    const other=this.zones[1];
+    if(eye && other?.active && eye.distanceTo(other.center)+2.4<eye.distanceTo(this.center))return out.copy(other.center);
+    return out.copy(this.center);
+  }
+
   protected override resolveDamage(hit: HitInfo): HitResult {
     if (this.broken || !this.exposed) return { dealt: 0, killed: false, blocked: true };
-    const amt = Math.round(hit.amount * (CORE_KIND_MULT[hit.kind] ?? 1));
+    const player=hit.attacker===G.player;
+    const launch=player && (G.motor as PlayerMotor)?.fromWake;
+    const angle=player && this.index>=4 && G.uzur?.supportId===(this.index===4?'rib_r':'rib_l');
+    const weight=player && this.loaded;
+    const bonus=(launch?1.95:1)*(angle?1.82:weight?1.34:1);
+    const amt = Math.round(hit.amount * bonus * (CORE_KIND_MULT[hit.kind] ?? 1));
     // Cores never "die" as actors (no combat kill rewards); hp floor 1, then they break.
     const dealt = Math.max(0, Math.min(amt, this.hp - 1));
-    return { dealt, killed: false, weak: hit.zone === 'core' };
+    return { dealt, killed: false, weak: hit.zone==='core' || hit.zone==='knuckle' || hit.zone==='heel' || launch || angle };
   }
 
   protected override onDamaged(_hit: HitInfo, res: HitResult): void {
@@ -214,7 +226,7 @@ export class UzurCore extends Actor {
     const was = this.exposed;
     this.exposed = true;
     this.takeDamage({ attacker: null, amount, kind: 'crush' });
-    this.exposed = was;
+    this.exposed = was && !this.broken;
   }
 }
 
@@ -336,6 +348,7 @@ const _need = [0, 0, 0, 0];
 const _l0 = [0, 0, 0, 0];
 /** Contact rise (m) of each POSE_LIFT_* at weight 1 (fore 12.7, hind 18.3). */
 const LIFT_H = [12.7, 12.7, 18.3, 18.3];
+const IDENTITY={x:0,y:0,z:0,w:1};
 const _mouthLocal = new THREE.Vector3(0, DIM.head * 0.45, -DIM.head * 0.6);
 const _mouthDir = new THREE.Vector3(0, -0.35, -1).normalize();
 
@@ -344,6 +357,8 @@ export class UzurTor {
   readonly shuffle = new BrokenStride();
   readonly shoulder = new Shoulder(this);
   readonly sweep = new SignalSweep(this);
+  readonly bearing = new Bearing(this);
+  private loose?:StrideStone;
   get onBoard() { return !!this.shoulder.support; }
   get supportBone() { return this.onBoard?'chest':null; }
   get supportNormal() { return this.shoulder.normal; }
@@ -383,6 +398,8 @@ export class UzurTor {
   readonly beamHit = new THREE.Vector3();
 
   private gait = 0;
+  private headingClock=0;
+  private heading=0;
   /** Seconds the hands have been blocked from walking on (phase 1 plants instead). */
   blockedT = 0;
   private blockTurn = 1;
@@ -394,6 +411,10 @@ export class UzurTor {
   private restT = 0;
   private addsT = 20;
   private rockT = 0;
+  private anchorX=NaN;
+  private anchorZ=NaN;
+  private stillT=0;
+  private rainCd=0;
   private leaveT = 0;
   private cycle = 0;
   private stompSide: 0 | 1 = 0;
@@ -407,6 +428,7 @@ export class UzurTor {
   private approachT=0;
   private fightQueued = false;
   private crownPrompt = false;
+  private freshPlacement=false;
   private rigDormantY = NaN;
   private savedRespawn: { x: number; z: number; yaw?: number } | null = null;
   private readonly segs: Seg[] = [];
@@ -472,6 +494,8 @@ export class UzurTor {
     }
     this.snapToRock();
     this.shoulder.init();
+    this.bearing.init();
+    if(G.sleeperRig?.root?.parent)this.loose=new StrideStone(G.sleeperRig);
     const ev = G.events;
     if (!ev) return;
     this.unsub.push(ev.on('story:cue', (c) => {
@@ -489,6 +513,7 @@ export class UzurTor {
   dispose(): void {
     for (const u of this.unsub) u();
     this.unsub.length = 0;
+    this.loose?.dispose();
     this.shoulder.dispose();
     if (G.physics) {
       for(const s of this.segs) if(s.body)G.physics.removeRigidBody(s.body);
@@ -524,14 +549,24 @@ export class UzurTor {
     return { ...(this.onApproach?{passage:this.approachT}:{}), broken: this.cores.filter((c) => c.broken).map((c) => c.def.id), state: st, x: this.root.x, z: this.root.z, yaw: this.yaw };
   }
 
+  private clearFooting(){
+    this.shoulder.clear();
+    this.bearing.reset();
+    this.hazards.clear();
+    G.wakes?.clear?.(this.body.id);
+    this.sweep.clear();
+    this.liftFix.fill(0);
+    this.liftW.fill(0);
+    this.plantR.fill(0);
+  }
+
   /** `sameWorld` false (the world changed since the save): where it stood is dropped and it wakes
    *  on its own ledge; what is broken and whether it is up or down still load. */
   restore(d: { passage?:number; broken?: string[]; state?: string; x?: number; z?: number; yaw?: number } | null, sameWorld = true): void {
     if (!d || typeof d !== 'object') return;
-    this.shoulder?.clear();
-    this.sweep?.clear();
+    this.clearFooting?.();
     this.onApproach=d.state==='awake' && Number.isFinite(d.passage) && d.passage!<65;
-    this.approachT=this.onApproach?clamp(d.passage!,0,58.69):0;
+    this.approachT=this.onApproach?clamp(d.passage!,0,65):0;
     const broken = Array.isArray(d.broken) ? d.broken : [];
     for (const c of this.cores) {
       const b = broken.includes(c.def.id);
@@ -555,6 +590,8 @@ export class UzurTor {
       if (rig?.shellGroup) rig.shellGroup.visible = false;
     } catch { /* ignore */ }
     this.phase = 0;
+    this.pitch=this.roll=this.blockedT=this.gait=0;
+    this.freshPlacement=true;
     if (d.state === 'dead') {
       this.phase = 4;
       this.mixer.snap(POSE_COLLAPSE, 'collapse');
@@ -607,6 +644,10 @@ export class UzurTor {
   private setPhase(ph: number, resume = false): void {
     if (ph === this.phase) return;
     this.phase = ph;
+    this.headingClock=0;
+    this.anchorX=NaN;
+    this.stillT=0;
+    this.rainCd=3.7;
     if(ph>=2){
       this.onApproach=false;
       this.hazards.clear();
@@ -649,7 +690,7 @@ export class UzurTor {
     if(this.onApproach) {
       const before=this.approachT;
       this.approachT+=dt;
-      if(before<58.7 && this.approachT>=58.7)this.sweep.open(-22,-86,0,1,1.9,2.8,true);
+      if(!this.sweep.active && this.approachT>=58.7 && this.approachT<63.4)this.sweep.resumeRoad(Math.max(0,before-58.7));
     }
     if (this.shotTrack > 0) {
       this.shotTrack -= dt;
@@ -696,12 +737,14 @@ export class UzurTor {
       emitCue('sleeper_settled');
     }
     this.syncCores();
+    this.bearing.update(dt,this.liftW);
     this.shoulder.update(dt);
     this.sweep.update(dt);
     this.syncColliders(dt);
     this.perchCrown(dt);
     this.syncGrapple();
     this.syncRig();
+    this.loose?.update(this);
     this.crownInteract();
   }
 
@@ -885,6 +928,21 @@ export class UzurTor {
   // --- fight ---------------------------------------------------------------------------------
 
   private updateFight(dt: number): void {
+    this.rainCd-=dt;
+    if(this.phase<3 && !this.onApproach && !this.playerOnBoss() && !G.singer?.hasPlayer && P.alive) {
+      // Warn a committed archer, fixing the fall to the spot held rather
+      // than to a lead computed from the player's velocity on release.
+      if(!(Math.hypot(P.x-this.anchorX,P.z-this.anchorZ)<4.6)) {
+        this.anchorX=P.x;
+        this.anchorZ=P.z;
+        this.stillT=0;
+      }
+      this.stillT+=dt;
+      if(this.stillT>4.35 && !this.sweep.active && this.move!=='enter2' &&
+        this.cores.every(c=>c.broken||Math.hypot(c.center.x-P.x,c.center.z-P.z)>24)) {
+        this.rockfall(3,this.anchorX,this.anchorZ);
+      }
+    } else this.stillT=0;
     if (this.phase === 1) this.updateP1(dt);
     else if (this.phase === 2) this.updateP2(dt);
     else this.updateP3(dt);
@@ -909,7 +967,8 @@ export class UzurTor {
         // down before it plants: knelt up there, its bowed head hangs 60 m in the air and the crown cannot be climbed to.
         const ledge = Math.hypot(this.root.x - PLATEAU.x, this.root.z - PLATEAU.z) < PLATEAU.r && this.walkT < 120;
         const t = ledge ? this.safeTarget(UZUR_ROUTE[0][0], UZUR_ROUTE[0][1]) : this.safeTarget(P.x, P.z);
-        if (this.blockedT === 0) this.steer(t.x, t.z, UZUR.turnWalk, dt);
+        if(ledge && this.blockedT===0)this.steer(t.x,t.z,UZUR.turnWalk,dt);
+        else if(!ledge)this.fightHeading(t.x,t.z,UZUR.turnWalk,dt);
         this.walkCycle(dt, 1 - 0.12 * this.brokenLegs);
         if (ledge) break;
         if ((this.walkT > UZUR.walkMin && dP < UZUR.approach) || this.walkT > UZUR.walkMax || this.blockedT > 8) this.startMove('plant');
@@ -917,7 +976,7 @@ export class UzurTor {
       }
       case 'plant': {
         this.restT += dt;
-        this.steer(P.x, P.z, UZUR.turnStand, dt);
+        this.fightHeading(P.x,P.z,UZUR.turnStand,dt);
         if (this.moveStep === 0 && this.moveT > 1.4) {
           this.moveStep = 1;
           this.cycle++;
@@ -969,7 +1028,7 @@ export class UzurTor {
     }
     const tt = A.windup + A.fall;
     telegraph('circle', this.stompAt.x, this.stompAt.z, A.r, tt);
-    telegraph('circle', this.stompAt.x, this.stompAt.z, A.ring.to, tt + 0.3);
+
     G.events?.emit('combat:swing', { attacker: this.body, weapon: 'stomp', combo: 0, heavy: true });
   }
 
@@ -981,6 +1040,7 @@ export class UzurTor {
     }
     if (this.moveStep === 1 && this.moveT >= A.windup + A.fall) {
       this.moveStep = 2;
+      this.bearing.push(this.stompSide,this.stompAt.x,this.stompAt.z,1.22);
       this.impact(this.stompAt, A.r, A.dmg, A.ring.to, A.ring.speed, A.ring.w, A.ring.dmg, 1);
     }
     if (this.moveStep === 2 && this.moveT >= A.windup + A.fall + 0.6) {
@@ -1003,7 +1063,7 @@ export class UzurTor {
       this.poseContact(POSE_SLAM_HIT, 'fr', _v2);
       this.stompAt.copy(_v).add(_v2).multiplyScalar(0.5);
       telegraph('circle', this.stompAt.x, this.stompAt.z, A.r, A.windup + A.fall);
-      telegraph('circle', this.stompAt.x, this.stompAt.z, A.ring.to, A.windup + A.fall + 0.4);
+
       shakeAt(0.3, this.root.x, this.root.z, 300, A.windup);
     }
     if (this.moveStep === 1 && this.moveT >= A.windup) {
@@ -1012,6 +1072,8 @@ export class UzurTor {
     }
     if (this.moveStep === 2 && this.moveT >= A.windup + A.fall) {
       this.moveStep = 3;
+      this.bearing.push(0,this.stompAt.x,this.stompAt.z,1.12);
+      this.bearing.push(1,this.stompAt.x,this.stompAt.z,1.12);
       this.impact(this.stompAt, A.r, A.dmg, A.ring.to, A.ring.speed, A.ring.w, A.ring.dmg, 1.6);
       this.impact(this.stompAt, 0, 0, A.ring.to, A.ring.speed * 0.8, A.ring.w, A.ring.dmg, 0, 0.9);
     }
@@ -1031,12 +1093,12 @@ export class UzurTor {
     const fy = G.terrain ? G.terrain.heightAt(at.x, at.z) : at.y;
     if (r > 0) {
       this.hazards.add({
-        shape: 'circle', x: at.x, z: at.z, floorY: fy, r, delay, life: 0, src: this.body, dmg, percent: true,
+        shape: 'circle', x: at.x, z: at.z, floorY: fy, onTerrain:true, r, delay, life: 0, src: this.body, dmg, percent: true,
         level: UZUR.level, kind: 'crush', knockback: 14, stagger: 1.5, fxKind: 'sand_burst', fxScale: r / 4, reach: 8,
       });
     }
     this.hazards.add({
-      shape: 'ring', x: at.x, z: at.z, floorY: fy, r: ringTo, r0: Math.max(2, r), w, delay, life: (ringTo - r) / speed,
+      shape: 'ring', x: at.x, z: at.z, floorY: fy, onTerrain:true, r: ringTo, r0: Math.max(2, r), w, delay, life: (ringTo - r) / speed,
       src: this.body, dmg: ringDmg, percent: true, level: UZUR.level, kind: 'shock', knockback: 6, stagger: 0.6,
       fxKind: delay === 0 ? 'dust_ring' : '', fxScale: ringTo / 10, jumpable: true, reach: 4,
     });
@@ -1046,25 +1108,28 @@ export class UzurTor {
     }
   }
 
-  private rockfall(n: number): void {
-    const A = UZUR_ATTACKS.rockfall;
-    for (let i = 0; i < n; i++) {
-      let x = P.x, z = P.z;
-      if (i > 0) {
-        const a = rnd() * Math.PI * 2, r = A.spread * Math.sqrt(rnd());
-        x += Math.sin(a) * r; z += Math.cos(a) * r;
-      } else {
-        x += P.vx * 0.6; z += P.vz * 0.6;
-      }
-      const fy = G.terrain ? G.terrain.heightAt(x, z) : P.y;
-      const d = A.delay + i * 0.12;
-      telegraph('circle', x, z, A.r, d);
+  private rockfall(n:number,x0=P.x,z0=P.z) {
+    if(this.rainCd>0 || this.playerOnBoss() || !P.has || !P.alive || G.singer?.hasPlayer)return;
+    this.rainCd=this.phase===3?6.36:8.2;
+    this.stillT=0;
+    const A=UZUR_ATTACKS.rockfall;
+    const spoke=rnd()*Math.PI*2;
+    // One field of suspended stones. The old footprint is never tracked
+    // after the first lift. Slot spacing leaves a full walking lane.
+    for(let i=0;i<n;i++) {
+      const a=spoke+2*Math.PI*i/(n-1);
+      const r=i===0?0:15.2+rnd()*7.2;
+      const x=x0+Math.sin(a)*r,z=z0+Math.cos(a)*r;
+      if(Math.max(Math.abs(x),Math.abs(z))>PLAY_HALF-2)continue;
+      const fy=G.terrain.heightAt(x,z);
+      const d=A.delay+i*.17;
+      telegraph('circle',x,z,A.r,d);
       this.hazards.add({
-        shape: 'circle', x, z, floorY: fy, r: A.r, delay: d, life: 0, src: this.body, dmg: A.dmg, percent: true,
-        level: UZUR.level, kind: 'crush', knockback: 5, stagger: 0.8, fxKind: 'stone_chips', fxScale: 2.5, reach: 6,
+        shape:'circle',x,z,floorY:fy,onTerrain:true,r:A.r,delay:d,life:0,src:this.body,dmg:A.dmg,percent:true,
+        level:UZUR.level,kind:'crush',knockback:5,stagger:.8,fxKind:'stone_chips',fxScale:2.5,reach:6,
       });
     }
-    this.log.attacks.rockfall = (this.log.attacks.rockfall ?? 0) + 1;
+    this.log.attacks.rockfall=(this.log.attacks.rockfall??0)+1;
   }
 
   private spawnAdds(): void {
@@ -1169,7 +1234,7 @@ export class UzurTor {
 
   private singerRam(): void {
     const sg = G.singer;
-    if (!sg?.ramTarget || this.move === 'slump' || this.move === 'enter2') return;
+    if (!sg?.hasPlayer || !sg.ramTarget || this.move === 'slump' || this.move === 'enter2') return;
     const a = this.cores[4].center, b = this.cores[5].center;
     const gx = (a.x + b.x) * 0.5, gz = (a.z + b.z) * 0.5;
     const gy = Math.min((a.y + b.y) * 0.5, (G.terrain ? G.terrain.heightAt(gx, gz) : this.root.y) + 22);
@@ -1252,7 +1317,7 @@ export class UzurTor {
   }
 
   playerOnBoss(): boolean {
-    if (!P.has) return false;
+    if (!P.has || G.singer?.hasPlayer)return false;
     const gy = G.terrain ? G.terrain.heightAt(P.x, P.z) : this.root.y;
     return P.y > gy + 4 && Math.hypot(P.x - this.root.x, P.z - this.root.z) < 140;
   }
@@ -1290,7 +1355,7 @@ export class UzurTor {
       shakeAt(0.8, this.stompAt.x, this.stompAt.z, 300, 1.5);
       const fy = G.terrain ? G.terrain.heightAt(this.stompAt.x, this.stompAt.z) : this.root.y;
       this.hazards.add({
-        shape: 'ring', x: this.stompAt.x, z: this.stompAt.z, floorY: fy, r: A.to, r0: A.r0, w: A.w, delay: 0,
+        shape: 'ring', x: this.stompAt.x, z: this.stompAt.z, floorY: fy, onTerrain:true, r: A.to, r0: A.r0, w: A.w, delay: 0,
         life: (A.to - A.r0) / A.speed, src: this.body, dmg: A.dmg, percent: true, level: UZUR.level, kind: 'shock',
         knockback: 6, stagger: 0.6, fxKind: 'shock', fxScale: 8, jumpable: true, reach: 4,
       });
@@ -1444,6 +1509,8 @@ export class UzurTor {
     this.log.resets++;
     this.onApproach=false;
     this.shoulder.clear();
+    this.bearing.reset();
+    G.wakes?.clear?.(this.body.id);
     this.beamOff();
     this.hazards.clear();
     for (const c of this.cores) if (!c.broken) c.hp = c.maxHp;
@@ -1461,6 +1528,8 @@ export class UzurTor {
    * No phase, loot, quest or victory event is generated by leaving a memory. */
   endMemory(): void {
     this.shoulder.clear();
+    this.bearing.reset();
+    G.wakes?.clear?.(this.body.id);
     this.beamOff();
     this.hazards.clear();
     G.spawner?.despawnTag?.('uzur_adds');
@@ -1524,7 +1593,8 @@ export class UzurTor {
   /** Advance the gait and fill the mixer's walk pose. */
   private walkCycle(dt: number, speed: number): void {
     const s = clamp(speed, 0.4, 1.2);
-    this.gait = (this.gait + (4 / UZUR.gaitPeriod) * s * dt) % 4;
+    const k0=this.phase===1?this.bearing.cadence(this.gait):1;
+    this.gait = (this.gait + (4 / UZUR.gaitPeriod) * s * k0 * dt) % 4;
     const k = Math.floor(this.gait), u = this.gait - k;
     const wp = this.mixer.walkPose;
     lerpPose(wp, WALK_KEYS[k], WALK_KEYS[(k + 1) % 4], smooth(u));
@@ -1533,6 +1603,41 @@ export class UzurTor {
     const w = Math.sin(Math.PI * u) * (this.limbWeak[limb] ? 0.4 : 1);
     this.liftW[limb] = w;
     addPose(wp, LIFTS[limb], w);
+  }
+
+  /** A shoulder extends far beyond the knuckles during the next phase.
+   * Choose a viable bearing in advance and keep the same turn during a
+   * plant. At a cliff or the outer wall do not spin the far hand through
+   * the wall to track a runner who crossed between the heels. */
+  private fightHeading(tx:number,tz:number,rate:number,dt:number) {
+    if((this.headingClock-=dt)<=0) {
+      this.headingClock=.54;
+      const x=this.root.x,z=this.root.z;
+      const target=yawTo(tx-x,tz-z);
+      let best=Infinity;
+      this.heading=this.yaw;
+      for(let j=-21;j<=21;j++) {
+        const a=this.yaw+j*.085;
+        const dx=-Math.sin(a),dz=-Math.cos(a);
+        const width=Math.abs(dz)*49,length=Math.abs(dx)*49;
+        const extent=Math.max(Math.abs(x+dx*132)+width,Math.abs(z+dz*132)+length);
+        const flank=Math.max(Math.abs(x+dx*71)+width*1.31,Math.abs(z+dz*71)+length*1.31);
+        const edge=Math.max(extent,flank);
+        const wall=Math.max(0,edge-223);
+        const dist=Math.hypot(tx-x,tz-z);
+        const near=Math.abs(angleDelta(a,target));
+        const cost=wall*.31+Math.abs(j)*.042+near*(dist<49?.61:1)
+          +Math.max(0,Math.abs(x+dx*120)-179,Math.abs(z+dz*120)-182)*.013;
+        if(cost>=best)continue;
+        const px=x+dx*93,pz=z+dz*93;
+        let blocked=0;
+        for(let i=-2;i<=2;i++)if(this.frontBlocked(px+dz*22*i,pz-dx*22*i))blocked+=.74;
+        if(cost+blocked>=best)continue;
+        this.heading=a;
+        best=cost+blocked;
+      }
+    }
+    this.steer(this.root.x-Math.sin(this.heading)*120,this.root.z-Math.cos(this.heading)*120,rate,dt);
   }
 
   private steer(tx: number, tz: number, rate: number, dt: number): void {
@@ -1607,6 +1712,7 @@ export class UzurTor {
     const f = this.final;
     copyPose(f, this.mixer.update(dt));
     if (this.state === 'dormant') return;
+    if(this.state==='fight' && this.phase===1)this.bearing.pose(f,dt);
     if (this.state==='fight' && this.phase===2) this.shuffle.apply(f,this.liftW,this.move==='slump'?0:1);
     else if(!this.mixer.walk)this.liftW.fill(0);
     for (let i = 0; i < 4; i++) addPose(f, LIFTS[i], this.liftFix[i]);
@@ -1638,6 +1744,10 @@ export class UzurTor {
     const bl = this.frontBlocked(ax - rx_, az - rz_) || this.frontBlocked(ax - rx_ * 0.5, az - rz_ * 0.5);
     const br = this.frontBlocked(ax + rx_, az + rz_) || this.frontBlocked(ax + rx_ * 0.5, az + rz_ * 0.5);
     if (bl || br || this.frontBlocked(ax, az)) {
+      if(this.phase===1 && !this.onApproach && Math.hypot(this.root.x-PLATEAU.x,this.root.z-PLATEAU.z)>=PLATEAU.r) {
+        this.blockedT+=dt;
+        return;
+      }
       // Turn away from the blocked side while walking on the spot.
       // Pick the turn direction once per block (else it dithers left/right on the spot).
       if (this.blockedT === 0) {
@@ -1649,6 +1759,9 @@ export class UzurTor {
       return;
     }
     this.blockedT = 0;
+    if(this.phase===1 && !this.onApproach && Math.max(
+      Math.abs(this.root.x+fx_*(132+adv))+Math.abs(fz*49),
+      Math.abs(this.root.z+fz*(132+adv))+Math.abs(fx_*49))>232)return;
     this.root.x += fx_ * adv;
     this.root.z += fz * adv;
     this.log.maxRootStep = Math.max(this.log.maxRootStep, adv / Math.max(dt, 1e-4));
@@ -1714,7 +1827,8 @@ export class UzurTor {
     } else if (this.state === 'waking' || this.state === 'collapse' || this.state === 'dead') {
       tp = 0; trl = 0;
     }
-    const snap = this.state === 'waking' && this.stateT < 1;
+    const snap = this.freshPlacement || this.state === 'waking' && this.stateT < 1;
+    this.freshPlacement=false;
     const kr = snap ? 1 : 1 - Math.exp(-1.5 * dt);
     this.pitch += (tp - this.pitch) * kr;
     this.roll += (trl - this.roll) * kr;
@@ -1738,7 +1852,7 @@ export class UzurTor {
     const dy = (target - this.root.y) * k;
     this.root.y += snap ? dy : clamp(dy, -UZUR.maxRise * dt, UZUR.maxRise * dt);
     if (!Number.isFinite(this.root.y)) this.root.y = tr.heightAt(this.root.x, this.root.z);
-    const kl = 1 - Math.exp(-5 * dt);
+    const kl = snap?1:1-Math.exp(-5*dt);
     for (let i = 0; i < 4; i++) {
       // Every limb (also ones weighted out of the height solve) is lifted clear of the ground.
       const err = need[i] - this.root.y;
@@ -1778,6 +1892,11 @@ export class UzurTor {
       const r = def.radius;
       const isLeg = c.def.limb !== null;
       c.exposed = fight && !c.broken && (isLeg ? this.phase === 1 : open);
+      if(i<2) {
+        const pt=c.splitLocal;
+        if(pt[2]>0)sk.point(def.bone,pt[0],pt[1],pt[2],c.split.center);
+        c.split.active=pt[2]>0 && c.exposed && this.planted[i];
+      }
       c.targetable = c.exposed;
       c.zone.active = c.exposed;
       const rc = G.sleeperRig?.cores?.[i];
@@ -2004,6 +2123,7 @@ export class UzurTor {
         ? out(def.bone, p, [p[0], p[1], 0], [0, 0, Math.sign(p[2]) || -1], def.radius * 0.1)
         : out(def.bone, p, [0, p[1], 0], [p[0], 0, p[2]], def.radius * 0.1);
       if (done) rig?.cores?.[i]?.mesh?.position.set(p[0], p[1], p[2]);
+      if(i<2)out(def.bone,this.cores[i].splitLocal,[0,p[1]-3.2,0],[i===0?-.39:.39,0,1],.35);
     }
     for (const pl of this.plates) for (const c of pl.cols) c.setEnabled(false);
   }
@@ -2052,7 +2172,7 @@ export class UzurTor {
   /** On the rock: go where the stone underfoot goes, and get out of any that swept into you. */
   private rideRock(): void {
     const m = G.motor, W = G.physics;
-    if (!m || !W || !P.has || !P.alive) return;
+    if (!m || !W || !P.has || !P.alive || this.onBoard || m.state==='external')return;
     let moved = false;
     if (m.grounded && !this.onBoard) {
       _rayDown.origin.x = P.x; _rayDown.origin.y = P.y + 0.6; _rayDown.origin.z = P.z;
@@ -2071,6 +2191,33 @@ export class UzurTor {
     // Swept into the player: out through the nearest face. (Not mid-whip: the cord hauls a rider
     // over lips and through overhangs on its own, and ends outside the stone.)
     const tr0 = G.terrain;
+    // Query the full capsule. Projecting just the midpoint misses a
+    // shin that clips the ankles, or the second overlapping hull at a
+    // knuckle. Resolve it against that limb before the stuck timer runs.
+    const shell=(m as PlayerMotor).collider?.shape;
+    if(shell && tr0 && m.state!=='grapple')for(let i=0;i<5;i++) {
+      _tr.x=m.pos.x;_tr.y=m.pos.y+.91;_tr.z=m.pos.z;
+      const other=W.intersectionWithShape(_tr,IDENTITY,shell,undefined,QUERY_WORLD,undefined,undefined,this.isRock);
+      if(!other)break;
+      const overlap=other.contactShape(shell,_tr,IDENTITY,0);
+      if(!overlap || overlap.distance>=-.018)break;
+      const n=overlap.normal1,depth=-overlap.distance;
+      const gy=tr0.heightAt(_tr.x,_tr.z);
+      _v.set(n.x,n.y,n.z);
+      if(n.y<-.22 && m.pos.y<gy+depth+.62) {
+        // Under a dropping foot, exit to the nearer side of THAT foot,
+        // not radially away from the mountain's entire body.
+        const pl=this.plateOf.get(other.handle);
+        const bone=pl?.bone;
+        const id=bone?.endsWith('L')?0:1;
+        const sole=this.contacts[id+(bone?.startsWith('foot') || bone?.startsWith('shin')?2:0)];
+        _v.set(_tr.x-sole.x,0,_tr.z-sole.z);
+      }
+      if(_v.lengthSq()<1e-6)_v.set(1,0,0);
+      m.pos.addScaledVector(_v.normalize(),Math.min(depth+.115,2.87));
+      m.pos.y=Math.max(m.pos.y,tr0.heightAt(m.pos.x,m.pos.z)+.02);
+      moved=true;
+    }
     const low = tr0 ? m.pos.y - tr0.heightAt(m.pos.x, m.pos.z) < 2.5 : false;
     for (let i = 0; i < (m.state === 'grapple' ? 0 : low ? 6 : 2); i++) {
       _tr.x = m.pos.x; _tr.y = m.pos.y + 0.9; _tr.z = m.pos.z;
