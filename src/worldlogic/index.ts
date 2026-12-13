@@ -186,7 +186,7 @@ export function updateWorldLogic(dt: number): void {
       callerHeld = 0;
       G.singer.useCaller();
     } else callerHeld = 0;
-  } else if (!inp?.held('interact')) callerHeld = 0;
+  } else callerHeld = 0;
   w.interact.syncPrompt(!best && camel && act ? G.camels.promptFor(camel) : extra);
 
   if (act && best && inp?.pressed('interact')) {
