@@ -149,26 +149,34 @@ export function controlGuide() {
   const touch = input?.device === 'touch';
   const pad = input?.device === 'gamepad';
   const key = (a: Action) => input?.controlHint?.(a) ?? ACTION_NAMES[a];
-  const line = (title: string, text: string) => `<div><dt>${title}</dt><dd>${esc(text)}</dd></div>`;
+  const line = (title: string, text: string, glyphs: readonly string[], keys: readonly string[]) => {
+    const caps = touch ? glyphs.map(glyph => `<span class="control-token">${icon(glyph)}</span>`)
+      : keys.map(label => `<kbd class="control-token">${esc(label)}</kbd>`);
+    return `<div class="control-lesson"><dt><span class="control-name">${title}</span><span class="control-glyphs" aria-hidden="true">${caps.join('')}</span></dt><dd>${esc(text)}</dd></div>`;
+  };
   const namedSkills = touch && G.ui?.settings.skillTapMenu;
-  const burst = G.rpg?.signalBurst;
-  const voices = G.rpg?.spiresLit ?? 0;
+  const rpg = G.rpg;
+  const melee = rpg?.getWeapon?.('melee')?.icon ?? 'slash';
+  const ranged = rpg?.getWeapon?.('ranged')?.icon ?? 'swap';
+  const skill = rpg?.skillsFor?.(G.combat?.stance === 'ranged' ? 'ranged' : 'melee')?.[0]?.id ?? 's_whirl';
+  const burst = rpg?.signalBurst;
+  const voices = rpg?.spiresLit ?? 0;
   const burstInput = touch ? namedSkills ? 'Tap Skill and choose Signal Burst.' : 'Drag Skill up and outward, then release.' : `Press ${key('skill3')}.`;
   const burstGuide = burst?.unlocked
     ? `${burstInput} A shockwave staggers nearby foes. Each Voice adds reach, damage and stagger. ${voices} of 4 Voices · ${burst.radius} m reach · ${burst.cooldown} s base cooldown.`
     : 'Learn it from the first Voice. Each Voice grants a wider, stronger shockwave.';
-  return `<dl class="control-guide">${[
-    line('Move and look', touch ? 'Left stick, drag the open field' : pad ? 'Left stick, right stick' : 'W A S D, mouse'),
-    line('Strike / draw', touch ? 'Strike. Hold to charge, drag to aim, release.' : key('attack') + '. Hold to charge, release to fire.'),
-    line('Lash / aim', touch ? 'Face the catch marker and tap Lash. Hold and drag to adjust your view. Tap Aim when drawn.' : key('alt') + '. Release the lash, tap to toggle aim.'),
-    line('Dodge / slide', touch ? 'Tap Dodge, hold to sprint, flick down to slide.' : `${key('dash')} dodge or hold to sprint. ${key('slide')} to slide.`),
-    line('Jump / leap', touch ? 'Jump. Hold to leap from a ride.' : `${key('jump')} or hold to leap from a ride.`),
-    line('Lock on', touch ? 'Tap a foe. Swipe its lock brackets to change.' : key('lock') + (pad ? ' to toggle.' : ' to toggle. [ or ] changes target.')),
-    line('Swap / holster', touch ? 'Swap. Hold to holster.' : key('swap') + ' or hold to holster.'),
-    line('Skills', touch ? namedSkills ? 'Tap Skill and choose either move by name.' : 'Tap Skill for the first move. Drag up and inward for the second.' : `${key('skill1')}, ${key('skill2')}`),
-    line('Signal Burst', burstGuide),
-    line('Drink', touch ? 'Tap the flask.' : key('heal')),
-    line('Interact', touch ? 'Tap the prompt. Hold when several options are nearby.' : key('interact') + ' or hold for alternatives.'),
-    ...(touch || pad ? [] : [line('Road Channel', 'L')]),
+  return `<dl class="control-guide${touch ? ' touch-guide' : ''}">${[
+    line('Move and look', touch ? 'Move with the stick. Drag open ground to look.' : pad ? 'Left stick moves, right stick looks.' : 'W A S D move. Look with the mouse.', ['move_stick','look_drag'], pad ? ['LS','RS'] : ['W A S D','Mouse']),
+    line('Strike / draw', touch ? 'Tap Strike to hit or hold for a heavy attack. Hold Draw, aim and release to shoot.' : key('attack') + ' strikes. Hold to charge and release to fire.', [melee,'fire'], [key('attack')]),
+    line('Lash / aim', touch ? 'Face the catch marker and tap Lash. Hold and drag for a small adjustment. Tap Aim when drawn.' : key('alt') + ' casts the lash on release and toggles aim when drawn.', ['w_whip','ads'], [key('alt')]),
+    line('Dodge / slide', touch ? 'Tap Dodge to evade or hold to sprint. Flick it down to slide, or use Slide when shown.' : `${key('dash')} dodges or sprints on hold. ${key('slide')} slides.`, ['dodge','slide'], [key('dash'),key('slide')]),
+    line('Jump / leap', touch ? 'Tap Jump. Hold to leap from a ride.' : `${key('jump')} jumps or leaps from a ride on hold.`, ['jump'], [key('jump')]),
+    line('Lock on', touch ? 'Tap a foe to lock, tap it again to release. Swipe its brackets to change target.' : key('lock') + (pad ? ' toggles lock.' : ' toggles lock. [ or ] changes target.'), ['lock_brackets'], [key('lock')]),
+    line('Swap / holster', touch ? 'Tap the other weapon to swap. Hold to holster.' : key('swap') + ' swaps or holsters on hold.', [ranged,melee], [key('swap')]),
+    line('Skills', touch ? namedSkills ? 'Tap Skill and choose either move by name.' : 'Tap Skill for the first move. Drag it up and inward for the second.' : `${key('skill1')} and ${key('skill2')} use the two equipped skills.`, [skill], [key('skill1'),key('skill2')]),
+    line('Signal Burst', burstGuide, ['s_burst'], [key('skill3')]),
+    line('Drink', touch ? 'Tap the flask to drink.' : `${key('heal')} drinks from the flask.`, ['heal'], [key('heal')]),
+    line('Interact', touch ? 'Tap the hand prompt. Hold it for named alternatives when several are nearby.' : key('interact') + ' uses the prompt. Hold for alternatives.', ['interact'], [key('interact')]),
+    ...(touch || pad ? [] : [line('Road Channel', 'L opens the Road Channel.', ['talk'], ['L'])]),
   ].join('')}</dl>`;
 }
