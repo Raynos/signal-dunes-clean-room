@@ -17,6 +17,9 @@ import { Actor, type HitInfo, type HitResult } from './actor';
 import { PLAYER_START, TOWN } from '../world/zone';
 import { huntApproach, huntHints } from '../enemies/director';
 import { respawnSpot } from './unstuck';
+import { findOpenGround, onTerrain } from '../core/openGround';
+import { requestSave, type SaveHandler } from '../rpg/save';
+import { REST_SITES } from '../worldlogic/sites';
 import { COMBAT_TUNING as T } from '../combat/tuning';
 import { emit, haptic, hitStop, shake, slowMo } from '../combat/util';
 
@@ -36,6 +39,9 @@ export class Player extends Actor {
   private perfectCd = 0;
   private retry?: ReturnType<typeof huntApproach>;
   private townKnown = false;
+  // Only a named ground stop can outlive a session. Boss retries and moving supports
+  // change respawnPoint for a fight without ever becoming the saved stop.
+  private lastStop: string | null = null;
 
   private protectedUntil = -1;
 
@@ -72,9 +78,44 @@ export class Player extends Actor {
     G.events?.on('world:interact', (p) => {
       if (p.kind === 'rest' || p.kind === 'campfire' || p.kind === 'bed') {
         const m = G.motor;
-        if (m) this.setRespawn(m.pos.x, m.pos.z, m.yaw);
+        if (m && !G.trials?.current && REST_SITES.some(site => site.id === p.id)) {
+          this.lastStop = p.id;
+          if (p.id === 'rest_lastwater') this.townKnown = true;
+          this.setRespawn(m.pos.x, m.pos.z, m.yaw);
+        }
       }
     });
+  }
+
+  /** Installed before memory returns, which can then override the arrival without
+   *  replacing the player's next rest point. Stored coordinates are never accepted. */
+  restSave(): SaveHandler {
+    const reset = () => {
+      this.lastStop = null;
+      this.townKnown = false;
+      this.setRespawn(PLAYER_START.x, PLAYER_START.z, PLAYER_START.yaw);
+    };
+    return {
+      save: () => ({ stop: this.lastStop, town: this.townKnown }),
+      reset,
+      load: (data, { sameWorld }) => {
+        reset();
+        if (!sameWorld || !data || typeof data !== 'object') return;
+        const { stop, town } = data as { stop?: unknown; town?: unknown };
+        const site = REST_SITES.find(s => s.id === stop);
+        if (stop !== 'lastwater' && !site) return;
+        // Camps are settled onto walkable terrain by the live site registry.
+        const { x, z } = site ? G.interact?.get?.(site.id) ?? site : TOWN;
+        const spot = findOpenGround(x, G.terrain.heightAt(x, z), z, 6, site?.kind === 'campfire' ? 1.5 : 0, onTerrain);
+        if (!spot) return;
+        const yaw = site ? Math.atan2(spot.x - x, spot.z - z) : 0;
+        this.lastStop = site?.id ?? 'lastwater';
+        this.townKnown = town === true || !site || site.id === 'rest_lastwater';
+        this.setRespawn(spot.x, spot.z, yaw);
+        G.motor.teleport(spot.x, spot.y, spot.z, yaw);
+        this.syncFromSystems();
+      },
+    };
   }
 
   /** Set the rest point (x, z on the ground; y is resolved at respawn). */
@@ -105,9 +146,11 @@ export class Player extends Actor {
   }
 
   private reachTown() {
-    if (this.townKnown) return;
+    if (this.townKnown || G.trials?.current) return;
     this.townKnown = true;
+    this.lastStop = 'lastwater';
     this.setRespawn(TOWN.x, TOWN.z, 0);
+    if (this === G.player) requestSave();
   }
 
   private syncFromSystems() {

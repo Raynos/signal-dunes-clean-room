@@ -58,7 +58,8 @@ export async function startGame(stage: Stage) {
 
   const quests = initQuests();
   quests.registerSaves(registerSave);
-  const { combat, projectiles, pickups } = bootCombat();
+  const { combat, player, projectiles, pickups } = bootCombat();
+  registerSave('rest', player.restSave());
   installVisuals();
   initMounts();
   await loading(0.60, 'Pitching the market awnings');
@@ -88,7 +89,10 @@ export async function startGame(stage: Stage) {
 
   // A save from an earlier session continues where it left off (the title screen offers New Game).
   const q = new URLSearchParams(location.search);
-  if (!q.has('fresh')) loadGame();
+  if (!q.has('fresh') && loadGame()) {
+    stage.focus.copy(motor.pos);
+    cam.snap(motor.yaw, -0.06);
+  }
   const ui = initUI({ title: !q.has('fresh') && !q.has('notitle') });
 
   stage.update.push((dt, rawDt) => {

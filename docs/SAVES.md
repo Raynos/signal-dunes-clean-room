@@ -8,17 +8,26 @@ leave the hero stuck in the world.
 One localStorage key, `signal-dunes.save.v2`, holds one envelope:
 
 ```
-{ v: 2, world: "<16 hex>", savedAt, sections: { story, collectibles,
-  quests, bounties, happenings, rpg, mounts, worldlogic, undercroft, uzur } }
+{ v: 3, world: "<16 hex>", savedAt, sections: { story, collectibles,
+  quests, bounties, happenings, journey, field_notes, rpg, rest, mounts,
+  memories, worldlogic, undercroft, uzur } }
 ```
 
 - Progress: story flags, quests, collectibles, bounties, happenings, level,
   xp, gold, bag, gear, upgrades, lit spires, discovery and fog of war,
   weather, Undercroft doors / chests / chords, the Sleeper's broken cores.
-- Places: only two. The owned camel (Patience) `{x, z, yaw}` and the
-  Sleeper's stride `{x, z, yaw}` once it is awake or dead.
-- The hero's own position is NOT saved. Continue always starts at the gate
-  (`PLAYER_START`); the rest point is not saved either.
+- Patience and the waking Sleeper retain their own checked ground positions.
+- Continue uses a named stop. First arrival in Lastwater establishes the town,
+  and resting sets a specific bed or campfire. An active fight can move the
+  next death retry without ever changing that stop. The hero's ordinary world
+  coordinates never enter this section. Resolve the current site on load, find
+  open ground within 6 m, and leave at least 1.5 m around a fire. If no valid
+  stop is available, keep the gate. New Game clears the stop and town visit.
+- An interrupted postgame memory has a separate checked return on the ground
+  by the rubbing. It takes precedence on arrival and preserves the rest stop.
+- Envelope 2 migrates on read. Only a recorded Lastwater discovery establishes
+  an old stop. The file stays untouched until the next save. The storage key
+  stays the same so cached builds recognize and protect a newer envelope.
 - `signal-dunes.settings` is pure preferences (sound, look, controls) and
   is never touched by the save code.
 
@@ -38,7 +47,7 @@ and the stamp changes by itself.
 
 On load, a section gets `{ sameWorld }`. Progress always loads. Saved
 places load only when the stamp matches; otherwise the camel stays at her
-pen and the Sleeper wakes on its own ledge.
+pen, the Sleeper wakes on its own ledge and the hero starts at the gate.
 
 ## The rules
 
