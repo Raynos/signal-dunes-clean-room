@@ -2,6 +2,7 @@
 // the Finback, brutes (fulgurite golem, vault warden) and the Echo. All face -z; left = -x.
 // Bone rule: rotation.x > 0 tips a forward-pointing part nose-up and swings a hanging limb forward.
 import * as THREE from 'three';
+import { stormglass } from './stormglass';
 import { Beast, Geo, R, RigDef, bump, cachedModel, ease, hash, lerp, mixc, ramp, sat, shadec, sstep, type BeastModel, type Ring, type Skin, type V3 } from './beastKit';
 
 export interface CritterOpts { rare?: boolean; elite?: boolean; scale?: number; seed?: number }
@@ -509,36 +510,10 @@ function bruteRig(): RigDef {
 function buildBrute(kind: BruteKind, v: Variant): BeastModel {
   const g = new Geo();
   let mat: BeastModel['mat'];
+  const rig=bruteRig();
+  let contacts:BeastModel['points']={};
   if (kind === 'golem') {
-    const C = v === 'rare' ? { rock: 0x2a3440, dark: 0x141c26, glass: 0x8ac8f0, core: 0xc0f0ff }
-      : v === 'elite' ? { rock: 0x3a2a44, dark: 0x1c1224, glass: 0xf08ae0, core: 0xffd0ff }
-        : { rock: 0x3e342a, dark: 0x1e1812, glass: 0xd8a858, core: 0xfff0b0 };
-    g.rock([0, 1.32, 0], 0.5, 0.36, 0.4, 3, C.rock, BB.hips, { radial: 8, stacks: 5, col1: C.dark });
-    g.rock([0, 1.7, 0.02], 0.36, 0.3, 0.3, 5, C.dark, [BB.hips, BB.chest, 0.5], { radial: 7 });
-    g.rock([0, 2.2, 0.05], 0.86, 0.62, 0.6, 7, C.rock, BB.chest, { radial: 9, stacks: 6, col1: C.dark });
-    // the core in a ribbed cavity
-    g.blob([0, 2.15, -0.5], 0.24, 0.26, 0.16, C.core, BB.chest, 8, 5, { glow: () => 1 });
-    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.shard([Math.cos(a) * 0.4, 2.15 + Math.sin(a) * 0.4, -0.42], [Math.cos(a) * 0.2, 2.15 + Math.sin(a) * 0.2, -0.72], 0.075, C.dark, BB.chest, { sides: 4, col1: C.glass, glowTip: 0.3 }); }
-    g.rock([0, 2.78, -0.16], 0.26, 0.24, 0.26, 13, C.rock, BB.head, { radial: 7, col1: C.dark });
-    for (const s of [-1, 1]) {
-      g.blob([s * 0.1, 2.8, -0.39], 0.05, 0.022, 0.03, C.core, BB.head, 5, 3, { glow: () => 1 });
-      g.rock([s * 0.95, 2.52, 0.02], 0.44, 0.38, 0.42, 17 + s, C.rock, [BB.chest, s < 0 ? BB.alU : BB.arU, 0.5], { radial: 8, col1: C.dark });
-      // lightning-glass branches off the shoulders and back
-      const br: [number, number, number, number, number, number, number][] = [[0.85, 2.75, 0.1, 1.25, 3.5, 0.3, 0.13], [1.1, 2.7, 0, 1.75, 3.1, 0.05, 0.1], [0.6, 2.7, 0.3, 0.75, 3.35, 0.7, 0.1], [0.35, 2.6, 0.45, 0.3, 3.05, 0.95, 0.09]];
-      for (const [x, y, z, tx, ty, tz, r] of br) g.shard([s * x, y, z], [s * tx, ty, tz], r, C.dark, BB.chest, { sides: 4, col1: C.glass, glowTip: 0.5, belly: 0.3 });
-      const sx = s * B_EL[0];
-      g.rock([s * 0.98, 2.02, 0], 0.26, 0.42, 0.26, 21 + s, C.dark, s < 0 ? BB.alU : BB.arU, { radial: 7 });
-      g.blob([sx, 1.6, 0], 0.15, 0.13, 0.15, C.core, s < 0 ? BB.alL : BB.arL, 6, 4, { glow: () => 1 });
-      g.rock([sx, 1.2, -0.04], 0.34, 0.46, 0.34, 25 + s, C.rock, s < 0 ? BB.alL : BB.arL, { radial: 8, stacks: 5, col1: C.dark });
-      g.rock([sx, 0.74, -0.1], 0.36, 0.3, 0.38, 29 + s, C.rock, s < 0 ? BB.alL : BB.arL, { radial: 8, col1: C.dark });
-      for (let k = 0; k < 3; k++) g.shard([sx + (k - 1) * 0.16, 1.3, 0.1], [sx + (k - 1) * 0.3, 1.75 + (k === 1 ? 0.2 : 0), 0.4], 0.07, C.dark, s < 0 ? BB.alL : BB.arL, { sides: 4, col1: C.glass, glowTip: 0.4 });
-      g.rock([s * 0.41, 1.0, 0], 0.27, 0.4, 0.28, 33 + s, C.dark, s < 0 ? BB.llU : BB.lrU, { radial: 7 });
-      g.blob([s * 0.42, 0.66, -0.04], 0.13, 0.11, 0.13, C.core, s < 0 ? BB.llL : BB.lrL, 6, 4, { glow: () => 1 });
-      g.rock([s * 0.43, 0.36, -0.02], 0.26, 0.36, 0.28, 37 + s, C.rock, s < 0 ? BB.llL : BB.lrL, { radial: 7, col1: C.dark });
-      g.rock([s * 0.44, 0.1, -0.12], 0.3, 0.12, 0.42, 41 + s, C.dark, s < 0 ? BB.llL : BB.lrL, { radial: 7 });
-    }
-    if (v === 'elite') for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 2.2; g.shard([Math.sin(a) * 0.2, 2.9, -0.1 + Math.cos(a) * 0.1], [Math.sin(a) * 0.55, 3.5 - Math.abs(a) * 0.15, 0.05], 0.06, C.dark, BB.head, { sides: 4, col1: C.glass, glowTip: 0.7 }); }
-    mat = { kind: 'glass', glow: v === 'rare' ? [2.5, 7, 11] : v === 'elite' ? [10, 2.5, 9] : [10, 6, 1.8], glowBase: 0.8, glowPower: 2.2 };
+    ({mat,points:contacts}=stormglass(g,rig,BB,v));
   } else {
     const C = v === 'rare' ? { m: 0xd8b04a, dark: 0x6a4e1a, trim: 0xf4e4b0, verd: 0xe8d8a0, eye: 0xffffff }
       : { m: 0x9a7a46, dark: 0x4a3a24, trim: 0xc8a868, verd: 0x4f8f80, eye: 0xa0fff0 };
@@ -573,17 +548,28 @@ function buildBrute(kind: BruteKind, v: Variant): BeastModel {
     mat = { kind: 'metal', glow: v === 'rare' ? [9, 8, 5] : [1.6, 8, 6.5], glowBase: 0.9, glowPower: 2, detail: 6, detailAmt: 0.3, dustY: 0.5 };
   }
   return {
-    geometry: g.build(), rig: bruteRig(), mat,
-    points: { center: [BB.chest, [0, 0.3, 0]], head: [BB.head, [0, 0.15, -0.1]], weak: [BB.chest, [0, 0.35, -0.55]], back: [BB.chest, [0, 0.5, 0.5]], muzzle: [BB.chest, [0, 0.35, -0.7]], handR: [BB.arL, [0, -0.85, -0.1]], handL: [BB.alL, [0, -0.85, -0.1]] },
+    geometry: g.build(), rig, mat,
+    points: { ...contacts, center: [BB.chest, [0, 0.3, 0]], head: [BB.head, [0, 0.15, -0.1]], weak: contacts.weak??[BB.chest, [0, 0.35, -0.55]], back: [BB.chest, [0, 0.5, 0.5]], muzzle: [BB.chest, [0, 0.35, -0.7]], handR: [BB.arL, [0, -0.85, -0.1]], handL: [BB.alL, [0, -0.85, -0.1]] },
     radius: 1.25, height: 3.2,
   };
 }
 
 class Brute extends Critter {
+  private readonly heart?:THREE.Bone;
+  private readonly ribs:{side:number;shutter:THREE.Bone;fault:THREE.Bone}[]=[];
   constructor(model: BeastModel, scale: number, seed: number) {
     super(model, scale, seed);
+    const joint=(name:string)=>this.bones[model.rig.names.indexOf(name)];
+    this.heart=joint('stoneHeart');
+    if(this.heart)for(const [side,tag] of [[-1,'l'],[1,'r']] as const)
+      this.ribs.push({side,shutter:joint('shutter_'+tag),fault:joint('fault_'+tag)});
     this.sinkDepth = 1.2;
     this.snap = 13;
+  }
+  protected override animate(dt:number) {
+    super.animate(dt);
+    // posed() consumes the live arc origin and open facet before draw.
+    if(this.heart)this.mesh.updateWorldMatrix(true,true);
   }
   protected poseBones(dt: number) {
     const p = this.pose, T = this.t, a = p.action, t = p.actionT;
@@ -616,6 +602,43 @@ class Brute extends Critter {
       case 'down': kneel = 1; break;
       case 'getup': kneel = 1 - ease(sat(t)); break;
       default: break;
+    }
+    if(this.heart){
+      const live=p.dead<0, active=live&&p.beat==='prism_charge'?(p.side??0):0;
+      const open=live?(p.opening??0):0;
+      // Lead with the loaded arm. The opposite elbow hangs outboard
+      // so there is room to read the gap when the charge is spent.
+      if(active && (a==='windup'||a==='slam')){
+        const load=a==='windup'?ease(sat(t*1.84)):1-ease(sat(t/.37));
+        const brace=.4+load*.18;
+        if(active>0){lx=brace;le=.57;lo=.33;ro+=load*.19;}
+        else {rx=brace;re=.57;ro=.33;lo+=load*.19;}
+        cy-=active*load*.135;
+        cz+=active*load*.13;
+      }
+      if(open){
+        cp-=.24*open;
+        drop=Math.max(drop,.22*open);
+        if(active>=0)lo=Math.max(lo,.8*open);
+        if(active<=0)ro=Math.max(ro,.8*open);
+      }
+      this.heart.position.z-=.215*open;
+      this.heart.rotation.y=T*.38+open*.55;
+      this.heart.scale.setScalar(.82+.24*open+.044*Math.sin(T*5.8));
+      for(const {side,shutter,fault} of this.ribs){
+        const crack=open*(side===active ? .15 : 1);
+        // Rotate the tips up and stow them with the shoulder. Folding
+        // only outward leaves the entire weak face behind its own door.
+        shutter.rotation.y=-side*crack*.94;
+        shutter.rotation.z=-side*crack*.41;
+        shutter.position.y+=crack*.398;
+        shutter.position.z+=crack*.22;
+        shutter.position.x+=side*crack*.075;
+        fault.position.z-=crack*.4;
+        fault.position.x+=side*crack*.138;
+        fault.position.y-=crack*.08;
+        fault.scale.setScalar(.24+.98*crack);
+      }
     }
     if (p.dead >= 0) { kneel = ease(sat(p.dead / 0.9)); tip = ramp(p.dead, 0.7, 1.7); lx = rx = 0.2; le = re = 0.1; lo = ro = 0.3 * kneel; head = -0.5 * kneel; cy = 0; }
     let lth = s * 0.5 * mv, rth = -s * 0.5 * mv, lkn = -Math.max(0, -c) * 0.8 * mv, rkn = -Math.max(0, c) * 0.8 * mv;

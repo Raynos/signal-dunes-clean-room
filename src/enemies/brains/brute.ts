@@ -114,6 +114,7 @@ export const bruteBrain: Brain = {
     }
     // Core glow: bright while recovering from a slam.
     const rec = e.atk === SLAM && e.atkPh === 3;
+    if (e.baseId === 'golem') e.pose.opening = +rec;
     e.glow = rec ? 1 : e.mode === 'combat' ? 0.3 : 0.1;
   },
 

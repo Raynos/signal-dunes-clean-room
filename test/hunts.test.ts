@@ -1,6 +1,8 @@
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { addStaticBox, raycastWorld } from '../src/core/physics';
 import { G } from '../src/core/g';
+import { Vector3 } from 'three';
+import { makeBrute } from '../src/render/creatures/critters';
 import { Actor } from '../src/entities/actor';
 import { SIGNAL_BURST } from '../src/rpg/moves';
 import { SPIRE_IDS } from '../src/world/zone';
@@ -532,6 +534,48 @@ describe('lightning glass and the Listeners', () => {
     d.until(()=>e.atkPh===1);
     expect(e.pose.side).toBe(-side);
     expect(e.weak!.active).toBe(false);
+  });
+
+  it.each([30,60,120])('charges from the moving fist, keeps its mark and opens the far ribs at %i Hz',hz=>{
+    d=new Duel(208,217,11,undefined,hz);
+    const old=G.visuals;
+    const visual=makeBrute('golem',{elite:true});
+    G.visuals={enemy:()=>visual} as typeof G.visuals;
+    try{
+      const e=d.spawn({id:'prism_tyrant',x:208,z:210,yaw:Math.PI});
+      e.aimPoint(d.aim);
+      const p=new Vector3();
+      const point=(name:string)=>{
+        expect(visual.point(name,p),name).toBe(true);
+        return p.clone();
+      };
+      let commit:Vector3|undefined;
+      G.events.on('fx:telegraph',t=>{if(t.shape==='circle')commit=e.bs.origin.clone();});
+      d.until(()=>!!commit);
+      const side=e.pose.side!, lit=side>0?'r':'l', far=side>0?'l':'r';
+      const hand=point('conductor_'+lit);
+      expect(hand.distanceTo(e.bs.hand)).toBeLessThan(.001);
+      expect(hand.y).toBeGreaterThan(point('conductor_'+far).y+1);
+      const seam=()=>point('lip_l').distanceTo(point('lip_r'));
+      const closed=seam();
+      d.walk(side,0);
+      d.until(()=>e.atkPh===2);
+      d.walk(0,0);
+      d.until(()=>e.atkPh===3);
+      expect(e.bs.origin.distanceTo(commit!)).toBeLessThan(.001);
+      expect(e.bs.hand.distanceTo(hand)).toBeGreaterThan(1);
+      expect(d.received).toBe(0);
+      d.frame(Math.ceil(hz*.45));
+      expect(seam()).toBeGreaterThan(closed+.48);
+      expect(e.weak!.active).toBe(true);
+      expect(e.weak!.center.distanceTo(point('branch_'+far))).toBeLessThan(.001);
+      expect(e.weak!.center.distanceTo(point('branch_'+lit))).toBeGreaterThan(1);
+      expect(e.takeDamage({kind:'slash',amount:100,attacker:d.player}).weak).toBe(true);
+      d.until(()=>e.atkPh===1);
+      expect(e.pose.side).toBe(-side);
+      expect(e.weak!.active).toBe(false);
+      expect(seam()).toBeLessThan(closed+.06);
+    }finally{G.visuals=old;}
   });
 
   it('three different Listeners return a single marked chord and the stone opens', () => {

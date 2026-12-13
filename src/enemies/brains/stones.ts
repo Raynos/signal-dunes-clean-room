@@ -23,6 +23,7 @@ type Knot = { x:number; y:number; z:number; fallen?:boolean };
 interface StoneState {
   side:number;
   hand: Vector3;
+  origin: Vector3;
   joint: Vector3;
   tip: Vector3;
   index:number;
@@ -70,6 +71,8 @@ function light(e:Enemy) {
   const x=-Math.sin(e.atkYaw),z=-Math.cos(e.atkYaw);
   // The thread runs out of the selected arm, through the committed target,
   // then forward and OUT on that side. The other flank is always clear.
+  // The fist follows through, but the marked ground path is a promise.
+  s.origin.copy(s.hand);
   const d=clamp(e.tdist,2.35,13);
   s.joint.set(e.pos.x+x*d,e.pos.y,e.pos.z+z*d);
   s.joint.y=G.terrain.heightAt(s.joint.x,s.joint.z);
@@ -77,7 +80,7 @@ function light(e:Enemy) {
   s.tip.y=G.terrain.heightAt(s.tip.x,s.tip.z);
   const dur=e.windupDur(e.atk!)-e.atkT;
   telegraph('circle',s.joint.x,s.joint.z,2.13,dur);
-  line(s.hand,s.joint,2.54,dur);
+  line(s.origin,s.joint,2.54,dur);
   line(s.joint,s.tip,2.72,dur+0.31);
   beam(s.hand,s.joint);
 }
@@ -90,7 +93,7 @@ function ground(e:Enemy) {
   fx('glass_shards',s.joint.x,s.joint.y,s.joint.z,0.86);
   G.audio?.play('golem_slam',{x:s.joint.x,y:s.joint.y,z:s.joint.z,vol:0.84});
   shake(0.38,s.joint.x,s.joint.y,s.joint.z,0.24);
-  if(ctx.pAir<2.1 && (along(s.hand,s.joint,2.54) || Math.hypot(ctx.px-s.joint.x,ctx.pz-s.joint.z)<2.13+ctx.pRadius)) strike(e);
+  if(ctx.pAir<2.1 && (along(s.origin,s.joint,2.54) || Math.hypot(ctx.px-s.joint.x,ctx.pz-s.joint.z)<2.13+ctx.pRadius)) strike(e);
 }
 
 function breathe(e:Enemy,dt:number) {
@@ -127,7 +130,7 @@ export const stonesBrain:Brain={
   init(e) {
     const heart=isHeart(e);
     e.bs = {
-      side:-1, hand:new Vector3(), joint:new Vector3(),tip:new Vector3(), index:0, order:[],
+      side:-1, hand:new Vector3(), origin:new Vector3(), joint:new Vector3(),tip:new Vector3(), index:0, order:[],
       posts:heart?listeners():[],stage:0,next:0,glow:0,fired:0,forked:false,
     } satisfies StoneState;
     e.atkSpeed=1;
@@ -214,7 +217,7 @@ export const stonesBrain:Brain={
     const s=state(e);
     if(isHeart(e))return;
     const side=s.side;
-    if(!e.visual?.point(side>0?'branch_r':'branch_l',s.hand)) {
+    if(!e.visual?.point(side>0?'conductor_r':'conductor_l',s.hand)) {
       s.hand.set(e.pos.x-e.fwdZ*side*e.radius, e.pos.y+e.height*0.77,e.pos.z+e.fwdX*side*e.radius);
     }
     const w=e.weak;
