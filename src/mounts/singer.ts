@@ -143,8 +143,10 @@ export const SINGER_TUNING = {
   shakeSlam: 0.9,
   shakeBreachNear: 0.5,
   /** Camera framing while on it (CameraRig.follow / roll, when the rig has them). */
-  camDist: 21,
-  camHeight: 3.25,
+  // The travelling lens sits just beyond the second trailing plate.
+  // Keep the rider and the next lip in sight as the saddle rises.
+  camDist: 8.1,
+  camHeight: 1.66,
   /** Camera roll per radian of body bank: the horizon tilts in a turn. */
   camRollK: 0.6,
   /** Hold interact in loose sand to plant the Caller when it is needed (the finale), else HUD only. */
@@ -1630,8 +1632,13 @@ export class Singer extends Actor {
       const side = this.segYaw(this.hookSeg)+this.hookSide*.94;
       this.camFollow.tow = tow;
       this.camFollow.yaw = this.heading+angleDelta(this.heading,side)*tow;
-      this.camFollow.dist = lerp(SINGER_TUNING.camDist,this.mode==='hooked'?12.8:15.7,tow);
-      this.camFollow.height = lerp(SINGER_TUNING.camHeight,1.82,tow);
+      // Let the nose climb into the sky without leaving the narrow
+      // vertical field of a wide display. The lift follows the actual
+      // saddle, including while cresting steep sand outside a breach.
+      const noseLift = this.riding ? this.headPos.y-G.motor.pos.y+2.1*Math.max(0,this.headDir.y) : 0;
+      const rise = smoothstep(.45,6.25,noseLift);
+      this.camFollow.dist = lerp(SINGER_TUNING.camDist+rise*10.85,this.mode==='hooked'?12.8:15.7,tow);
+      this.camFollow.height = lerp(SINGER_TUNING.camHeight+rise*3.24,1.82,tow);
       if ('follow' in c) c.follow = this.camFollow;
       if ('roll' in c) c.roll = this.bank * SINGER_TUNING.camRollK;
     } else {

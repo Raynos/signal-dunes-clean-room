@@ -42,7 +42,6 @@ export const CAM_TUNING = {
   distCamel: 6.48,
   distCamelPortrait: 5.68,
   eyeMount: 1.01,
-  distSinger: 27,
 };
 
 /** A sideways stick sets a direction of travel in the view it started in.
@@ -107,6 +106,7 @@ export class CameraRig implements CameraRigApi {
   private kickVY = 0;
   private punchFov = 0;
   private sinceLook = 9;
+  private saddleSettle = 0;
   private speedK = 0;
   private rollS = 0;
   private started = false;
@@ -179,6 +179,7 @@ export class CameraRig implements CameraRigApi {
   setMode(mode: CameraMode) {
     if (mode === this.mode) return;
     this.mode = mode;
+    this.saddleSettle = 0;
     this.fpTarget = mode === 'first' ? 1 : 0;
     G.events.emit('camera:mode', { mode });
   }
@@ -207,6 +208,7 @@ export class CameraRig implements CameraRigApi {
     this.duel.reset();
     this.low.reset();
     this.singerView.reset();
+    this.saddleSettle = 0;
   }
 
   update(dt: number) {
@@ -297,7 +299,17 @@ export class CameraRig implements CameraRigApi {
         this.pitch=damp(this.pitch,clamp(Math.atan2(catchPoint.y-m.pos.y-3,range+5),-.29,.06),reduced?1.2:2.5,dt);
       }
     }
-    if (this.follow && settle) this.pitch=damp(this.pitch,lerp(-.46,-.255,tow),lerp(1.8,5,tow),dt);
+    if (this.follow && settle) {
+      // Ease into auto-level after a manual look or a new mount. When
+      // the nose drops away, follow the slope before the rear scales
+      // crest behind us. The collision test still has the final say.
+      const riding = G.singer?.riding;
+      this.saddleSettle = riding ? Math.min(1,this.saddleSettle+dt) : 0;
+      const drop = riding ? smoothstep(3.8,7.6,m.pos.y-G.singer.headPos.y) : 0;
+      const approach = riding ? smoothstep(.17,.91,this.saddleSettle) : 1;
+      const goal = lerp(-.14-.53*drop,-.255,tow);
+      this.pitch=damp(this.pitch,goal,lerp(1.8,5,Math.max(tow,drop))*approach,dt);
+    } else this.saddleSettle = 0;
     // ...and swing in behind where it is heading, on every device: left alone, the boom ends up
     // across the body and the creature fills the screen.
     const folYaw = this.follow ? this.follow.yaw : undefined;
@@ -372,14 +384,17 @@ export class CameraRig implements CameraRigApi {
     // In a steep descent, trade some of the view of the tail for
     // a closer read of the rider, the head and the landing ground.
     const crest = G.singer?.riding ? smoothstep(.58,1.05,-pitch) : 0;
-    const want = fol ? lerp(fol.dist,12,crest) : distance * (1 + this.speedK * 0.22);
+    const want = fol ? lerp(fol.dist,Math.min(fol.dist,7.65),crest) : distance * (1 + this.speedK * 0.22);
     this.dist = starting ? want : damp(this.dist, want + this.duel.extra, 6, dt);
     const fovBase = lerp(T.fovPortrait, T.fovLandscape, land);
     const frame = lerp(lerp(T.framePortrait,T.frameLandscape,land),lerp(.178,.116,land),seated) * (1-this.duel.weight*.65);
     // Raise the orbit point so the hero sits below centre and the world ahead fills the screen.
     const lift = this.dist * Math.tan((fovBase * Math.PI) / 360) * frame * Math.max(0.25, Math.cos(pitch));
     const overhead = mounted ? 0 : smoothstep(.32,.78,sp);
-    const shoulder = fol ? 0 : (mounted ? 1 : this.shoulderSide) *
+    // Leave the centre of the comb open to the horizon. As the view
+    // turns steeply downward, come back over the saddle for clearance.
+    const saddleSide = (1-tow)*(1-crest)*(1-e)*lerp(.86,1.08,land);
+    const shoulder = fol ? saddleSide : (mounted ? 1 : this.shoulderSide) *
       (lerp(T.shoulderPortrait, T.shoulderLandscape, land) + overhead*lerp(.13,.33,land));
     _anchor.copy(this.pivot);
     _anchor.y += lift;
