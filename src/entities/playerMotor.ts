@@ -169,6 +169,8 @@ export class PlayerMotor implements PlayerMotorApi {
 
   // grapple
   private readonly gTarget = new THREE.Vector3();
+  private movingGrip: THREE.Vector3 | null = null;
+  private gTangent = 0;
   private gSpeed = 30;
   private gPopUp = 1.6;
   private gBest = Infinity;
@@ -370,9 +372,27 @@ export class PlayerMotor implements PlayerMotorApi {
     return this._state === 'air' && !this.jumped && this._airTime < this.tuning.coyoteTime;
   }
 
+  /** Combat can defer a dodge until contact ends without forging another input edge. */
+  dodge() {
+    if (this._state === 'dead' || this._state === 'external') return false;
+    this.dashBuf = this.tuning.dashBuffer;
+    return true;
+  }
+
   private actions() {
     const T = this.tuning;
     const s = this._state;
+    if (s === 'grapple' && this.jumpBuf > 0 && this._stateTime > 0.06) {
+      // Let go before the lip. Preserve transverse velocity, limit radial escape speed.
+      this.jumpBuf = 0;
+      this.vel.x = this.gDirX * 5 + this.gDirZ * this.gTangent;
+      this.vel.z = this.gDirZ * 5 - this.gDirX * this.gTangent;
+      this.vel.y = Math.max(5, Math.min(11, this.vel.y));
+      this.jumpCutDone = true;
+      this.noSnapT = 0.16;
+      this.endGrapple();
+      return;
+    }
     if (s === 'ground' || this.coyoteOk()) {
       if (this.jumpBuf > 0) {
         if (this.launched) this.slideHop();
@@ -875,10 +895,11 @@ export class PlayerMotor implements PlayerMotorApi {
 
   // --- grapple -----------------------------------------------------------------------------------
 
-  startGrapple(target: THREE.Vector3, opts?: { speed?: number; popUp?: number }): boolean {
+  startGrapple(target: THREE.Vector3, opts?: { speed?: number; popUp?: number; follow?: boolean }): boolean {
     if (this._state === 'dead' || this._state === 'external') return false;
     if (!Number.isFinite(target.x + target.y + target.z)) return false;
     this.gTarget.copy(target);
+    this.movingGrip = opts?.follow ? target : null;
     this.gSpeed = opts?.speed ?? this.tuning.grappleSpeed;
     this.gPopUp = opts?.popUp ?? this.tuning.grapplePopUp;
     this.gBest = Infinity;
@@ -888,6 +909,8 @@ export class PlayerMotor implements PlayerMotorApi {
     const dl = Math.hypot(dx, dz);
     this.gDirX = dl > 1e-3 ? dx / dl : -Math.sin(this.yaw);
     this.gDirZ = dl > 1e-3 ? dz / dl : -Math.cos(this.yaw);
+    this.gTangent = clamp(this.vel.x * this.gDirZ - this.vel.z * this.gDirX, -14, 14);
+    this.jumpBuf = 0;
     this.microPending = false;
     this.launched = false;
     this.jumped = true;
@@ -904,6 +927,7 @@ export class PlayerMotor implements PlayerMotorApi {
   }
 
   private endGrapple() {
+    this.movingGrip = null;
     this.airCap = this.speed;
     this.setState('air');
     const t = this.gTarget;
@@ -913,6 +937,7 @@ export class PlayerMotor implements PlayerMotorApi {
   private simGrapple(h: number) {
     const T = this.tuning;
     const t = this.gTarget;
+    if (this.movingGrip) t.copy(this.movingGrip);
     const fx = this.center.x, fy = this.center.y - FEET, fz = this.center.z;
     const dx = t.x - fx, dy = t.y - fy, dz = t.z - fz;
     const dist = Math.hypot(dx, dy, dz);
@@ -937,7 +962,10 @@ export class PlayerMotor implements PlayerMotorApi {
     const al = Math.hypot(dx, ay, dz);
     const ease = 0.2 + 0.8 * clamp01(this._stateTime / T.grappleEaseIn);
     const s = this.gSpeed * ease;
-    this.vel.set((dx / al) * s, (ay / al) * s, (dz / al) * s);
+    const steer = this.intent.x * this.gDirZ - this.intent.z * this.gDirX;
+    this.gTangent = clamp(this.gTangent * Math.exp(-h * 1.6) + steer * h * 18, -14, 14);
+    const side = this.gTangent * clamp01((dist - 0.5) / 3);
+    this.vel.set((dx / al) * s + this.gDirZ * side, (ay / al) * s, (dz / al) * s - this.gDirX * side);
     const hd = Math.hypot(dx, dz);
     if (hd > 0.3) this.yaw = turnToward(this.yaw, yawOf(dx, dz), T.turnRate * 1.5 * h);
 
