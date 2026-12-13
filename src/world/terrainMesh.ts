@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { sandCombs, sandMinerals } from '../render/sandBed';
 import { saltPlates } from '../render/halite';
 import { skipCut, tilesFor, VisibleTiles } from '../render/visibility';
+import { ReliefBounds } from '../render/reliefBounds';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { GRID_N, rawHeight, type TerrainData } from './height';
 import { ZONE_HALF } from './zone';
@@ -639,18 +640,23 @@ export class TerrainMesh {
     const M = 64;
     const full = makeGrid(M, 0);
     const ring = makeGrid(M, 31);
-    // The xz displacement is entirely described by the centre, cell size and at most
-    // one coarse-grid rounding step. Give each cell a conservative full height interval.
-    const tables = skipCut('rings') ? null : [full,ring].map(g => {
-      const table = tilesFor(g,10,1.1);
-      for (const {bounds} of table.tiles) { bounds.min.y = -128; bounds.max.y = 360; }
-      return table;
-    });
+    const tables = skipCut('rings') ? null : [full,ring].map(g => tilesFor(g,10,1.1));
+    const relief = tables && !skipCut('relief') && new ReliefBounds(
+      t.heights, this.textures.far.image.data!, ZONE_HALF, FAR_HALF
+    );
     const levelCount = 7;
     for (let l = 0; l < levelCount; l++) {
       const cell = 0.5 * Math.pow(2, l);
       const base = l === 0 ? full : ring;
-      const visible = tables && new VisibleTiles(tables[l===0?0:1]);
+      // Share the index list. Each ring has its own snap and elevation range.
+      const table = tables?.[l===0?0:1];
+      const tiles = table?.tiles.map(tile => {
+        const bounds = tile.bounds.clone();
+        bounds.min.y = -128; bounds.max.y = 360;
+        return {...tile,bounds};
+      });
+      const visible = table && tiles && new VisibleTiles({source:table.source,tiles});
+      let snappedX = Infinity, snappedZ = Infinity;
       // Allocate the same number of geometry UUIDs for the uncut reference. The review
       // harness seeds Math.random and later actors otherwise start at a different gait.
       const geometry = new THREE.BufferGeometry();
@@ -665,6 +671,10 @@ export class TerrainMesh {
       const center = new THREE.Vector3();
       mesh.onBeforeRender = (_r,_s,camera) => {
         if (visible) {
+          if (relief && tiles && (center.x!==snappedX || center.z!==snappedZ)) {
+            snappedX = center.x; snappedZ = center.z;
+            for (const tile of tiles) relief.fit(tile.bounds,snappedX,snappedZ,cell);
+          }
           visible.select(camera,matrix.setPosition(center));
           geometry.setDrawRange(0,visible.count);
         }
