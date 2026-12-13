@@ -51,9 +51,11 @@ interface Voice {
   head: GainNode;
   nodes: AudioNode[];
   gain: number;
+  priority: number;
   start: number;
   end: number;
   done: boolean;
+  needsFocus: boolean;
 }
 
 class LoopVoice implements LoopHandle {
@@ -124,6 +126,9 @@ export class AudioEngine implements AudioApi {
   private musicWetDuck!: GainNode;
   private sfxWetBus!: GainNode;
   private ambWetBus!: GainNode;
+  private ambFocus!: GainNode;
+  private ambWetFocus!: GainNode;
+  private uiFocus!: GainNode;
   private verbSend!: GainNode;
   private smallIn!: GainNode;
   private largeIn!: GainNode;
@@ -149,6 +154,9 @@ export class AudioEngine implements AudioApi {
   private pin: MusicState | null = null;
   private lastFade = 2;
   private scoreScene: Readonly<ScoreScene> = FIRST_SCORE_SCENE;
+  private musicDip = 1;
+  private musicRestoreAt = 0;
+  private focusRestoreAt = 0;
 
   // Scratch spatial result (no per-play allocation for the math).
   private _g = 0;
@@ -243,22 +251,28 @@ export class AudioEngine implements AudioApi {
     this.sfxBus = ctx.createGain();
     this.sfxBus.connect(this.world);
     this.ambBus = ctx.createGain();
-    this.ambBus.connect(this.world);
+    this.ambFocus = ctx.createGain();
+    this.ambBus.connect(this.ambFocus);
+    this.ambFocus.connect(this.world);
     this.musicBus = ctx.createGain();
     this.musicBus.connect(this.world);
     this.musicDuck = ctx.createGain();
     this.musicDuck.connect(this.musicBus);
     this.uiBus = ctx.createGain();
-    this.uiBus.connect(this.master);
+    this.uiFocus = ctx.createGain();
+    this.uiBus.connect(this.uiFocus);
+    this.uiFocus.connect(this.master);
 
     // Reverb: two generated impulses, crossfaded by space.
     this.verbSend = ctx.createGain();
     this.sfxWetBus = ctx.createGain();
     this.ambWetBus = ctx.createGain();
+    this.ambWetFocus = ctx.createGain();
     this.musicWetBus = ctx.createGain();
     this.musicWetDuck = ctx.createGain();
     this.sfxWetBus.connect(this.verbSend);
-    this.ambWetBus.connect(this.verbSend);
+    this.ambWetBus.connect(this.ambWetFocus);
+    this.ambWetFocus.connect(this.verbSend);
     this.musicWetDuck.connect(this.musicWetBus);
     this.musicWetBus.connect(this.verbSend);
     this.smallIn = ctx.createGain();
@@ -403,12 +417,31 @@ export class AudioEngine implements AudioApi {
   duckMusic(amount: number, hold = 0.15): void {
     if (!this.ctx || !(amount > 0)) return;
     const now = this.ctx.currentTime;
-    const target = 1 - 0.5 * Math.min(1, amount);
-    for (const { gain } of [this.musicDuck, this.musicWetDuck]) {
-      gain.cancelScheduledValues(now);
-      gain.setValueAtTime(Math.min(gain.value, 1), now);
-      gain.setTargetAtTime(target, now, .015);
-      gain.setTargetAtTime(1, now + hold + amount * .35, .45);
+    const dip = 1 - .69 * Math.min(1, amount);
+    this.musicDip = now < this.musicRestoreAt ? Math.min(this.musicDip, dip) : dip;
+    this.musicRestoreAt = Math.max(this.musicRestoreAt, now + hold + amount * .25);
+    this.duck([this.musicDuck, this.musicWetDuck], this.musicDip, now, this.musicRestoreAt);
+  }
+
+  /** One decision wins over wind, trade sounds and the notification layer. */
+  focusCue(hold: number): void {
+    if (!this.ctx || !(hold > 0)) return;
+    const now = this.ctx.currentTime;
+    this.focusRestoreAt = Math.max(this.focusRestoreAt, now + Math.min(8, hold));
+    this.duckMusic(1, hold);
+    this.duck([this.ambFocus, this.ambWetFocus], .39, now, this.focusRestoreAt);
+    this.duck([this.uiFocus], .52, now, this.focusRestoreAt);
+  }
+
+  private duck(nodes: GainNode[], target: number, now: number, restoreAt: number) {
+    for (const { gain } of nodes) {
+      if (typeof gain.cancelAndHoldAtTime === 'function') gain.cancelAndHoldAtTime(now);
+      else {
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(gain.value, now);
+      }
+      gain.setTargetAtTime(target, now, .019);
+      gain.setTargetAtTime(1, restoreAt, .27);
     }
   }
 
@@ -522,9 +555,9 @@ export class AudioEngine implements AudioApi {
           const t0 = now;
           this.bank.request('sfx', id, 0, PRIO.now, () => {
             const c = this.ctx;
-            if (!c || c.currentTime - t0 > AUDIO_TUNE.lateLimit) return;
+            if (!c || c.currentTime - t0 > Math.max(AUDIO_TUNE.lateLimit, delay)) return;
             const e2 = this.bank?.get(sfxKey(id, 0));
-            if (e2) this.startVoice(id, R, e2.buf, g, pan, lp, rate, delay, R.ui ? 0 : R.send ?? 0.12, R.ui ? this.uiBus : this.sfxBus);
+            if (e2) this.startVoice(id, R, e2.buf, g, pan, lp, rate, Math.max(0, t0 + delay - c.currentTime), R.ui ? 0 : R.send ?? 0.12, R.ui ? this.uiBus : this.sfxBus);
           });
           return;
         }
@@ -532,7 +565,6 @@ export class AudioEngine implements AudioApi {
       if (!e) return;
       this.lastPlay.set(id, now);
       this.startVoice(id, R, e.buf, g, pan, lp, rate, delay, R.ui ? 0 : R.send ?? 0.12, R.ui ? this.uiBus : this.sfxBus);
-      if (R.duck && g > 0.2) this.duckMusic(R.duck * Math.min(1, g));
     } catch (err) {
       this.warnOnce('play:' + id, err);
     }
@@ -555,7 +587,8 @@ export class AudioEngine implements AudioApi {
   private startVoice(id: string, R: Recipe, buf: AudioBuffer, g: number, pan: number, lp: number, rate: number, delay: number, send: number, bus: AudioNode): void {
     const ctx = this.ctx!;
     const now = ctx.currentTime;
-    if (!this.makeRoom(id, R, g, now)) return;
+    const priority = R.focus ? 2 : R.ui || bus === this.ambBus ? -1 : 0;
+    if (!this.makeRoom(id, R, g, priority, now)) return;
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = rate;
@@ -589,16 +622,22 @@ export class AudioEngine implements AudioApi {
       nodes.push(s);
     }
     const t = now + delay;
-    const voice: Voice = { id, src, head, nodes, gain: g, start: t, end: t + buf.duration / rate, done: false };
+    const voice: Voice = { id, src, head, nodes, gain: g, priority, start: t, end: t + buf.duration / rate, done: false, needsFocus: delay >= .1 && !!(R.focus || R.duck) };
     src.onended = () => {
       voice.done = true;
     };
     src.start(t);
     this.voices.push(voice);
+    if (delay < .1) this.protectVoice(R, g);
+  }
+
+  private protectVoice(R: Recipe, gain: number) {
+    if (R.focus && gain > .055) this.focusCue(R.focus);
+    else if (R.duck && gain > .17) this.duckMusic(R.duck * Math.min(1, gain));
   }
 
   /** Voice limiting: per-id cap, then global cap stealing the quietest / most-finished voice. */
-  private makeRoom(id: string, R: Recipe, g: number, now: number): boolean {
+  private makeRoom(id: string, R: Recipe, g: number, priority: number, now: number): boolean {
     const vs = this.voices;
     const cap = R.max ?? 4;
     let count = 0;
@@ -616,7 +655,7 @@ export class AudioEngine implements AudioApi {
       }
       const remain = (v.end - now) / Math.max(0.05, v.end - v.start);
       const score = v.gain * Math.min(1, remain * 1.5);
-      if (score < weakScore) {
+      if (!weakest || v.priority < weakest.priority || (v.priority === weakest.priority && score < weakScore)) {
         weakScore = score;
         weakest = v;
       }
@@ -627,7 +666,7 @@ export class AudioEngine implements AudioApi {
       active--;
     }
     if (active >= AUDIO_TUNE.maxVoices) {
-      if (!weakest || weakScore > g) return false;
+      if (!weakest || weakest.priority > priority || (weakest.priority === priority && weakScore > g)) return false;
       this.steal(weakest, now);
     }
     return true;
@@ -661,7 +700,7 @@ export class AudioEngine implements AudioApi {
       return;
     }
     const huge = far >= 300;
-    const ref = huge ? 12 : AUDIO_TUNE.refDist;
+    const ref = R?.ref ?? (huge ? 12 : AUDIO_TUNE.refDist);
     let g = d <= ref ? 1 : Math.pow(ref / d, huge ? 0.65 : 1);
     const f0 = far * 0.7;
     if (d > f0) {
@@ -844,6 +883,10 @@ export class AudioEngine implements AudioApi {
       let w = 0;
       for (let i = 0; i < vs.length; i++) {
         const v = vs[i];
+        if (v.needsFocus && !v.done && v.start <= now + .025 && v.end > now) {
+          this.protectVoice(SFX[v.id], v.gain);
+          v.needsFocus = false;
+        }
         if (v.done || v.end < now - 0.2) {
           if (v.end < now + 0.01) {
             for (const n of v.nodes) {

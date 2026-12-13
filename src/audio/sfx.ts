@@ -6,6 +6,7 @@
 import { E, Synth, crossfadeLoop, mtof, seedFrom } from './synth';
 import type { P } from './synth';
 import { ROAD_PHRASES, ROAD_VOICES, VOICE_DUR, VOICE_PITCH, voiceInstrument, writeVoice, type VoiceName } from './voices';
+import { FIELD_SOUNDS } from './fieldSounds';
 
 export interface Recipe {
   /** Rendered length in seconds (for loops: the final loop length). */
@@ -24,6 +25,8 @@ export interface Recipe {
   lin?: boolean;
   /** Max audible distance (m). Default 120. Huge sounds carry far. */
   far?: number;
+  /** Individual reference radius (m) for cues that must read before their source closes. */
+  ref?: number;
   /** Per-id concurrent voice cap and min retrigger interval (s). */
   max?: number;
   gap?: number;
@@ -33,6 +36,8 @@ export interface Recipe {
   send?: number;
   /** Music duck amount 0..1 when this plays loud. */
   duck?: number;
+  /** A critical sound protects this many seconds of the mix and gets voice-stealing priority. */
+  focus?: number;
   /** UI sounds skip spatialisation and reverb. */
   ui?: boolean;
   /** Warm-up priority (lower renders first). */
@@ -159,7 +164,7 @@ const STEP: Partial<Recipe> = { vol: 0.32, vars: 4, gap: 0.05, max: 4, pv: 0.08,
 function voiceStrike(voice: VoiceName): Recipe {
   return {
     dur: VOICE_DUR[voice], vol: voice === 'heart' ? 1 : .73, far: voice === 'heart' ? 480 : 95,
-    gap: .18, pv: 0, send: .24, duck: .85, pri: 0, vars: 1, sr: LO,
+    gap: .18, pv: 0, send: .24, focus: 1.1, pri: 0, vars: 1, sr: LO,
     r: (s) => {
       writeVoice(s, voice, VOICE_PITCH[voice]);
       s.fadeOut(.12);
@@ -168,6 +173,7 @@ function voiceStrike(voice: VoiceName): Recipe {
 }
 
 export const SFX: Record<string, Recipe> = {
+  ...FIELD_SOUNDS,
   ...Object.fromEntries(ROAD_VOICES.map((voice) => [voiceInstrument(voice), voiceStrike(voice)])),
   voice_heart: voiceStrike('heart'),
   ...Object.fromEntries(ROAD_VOICES.map((voice) => [`voice_call_${voice}`, {
