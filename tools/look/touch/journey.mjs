@@ -11,9 +11,11 @@ const { values: options } = parseArgs({ options: {
   seconds: { type: 'string', default: '210' },
   until: { type: 'string', default: 'warden' },
   rest: { type: 'string' },
+  equip: { type: 'string', multiple: true },
   fresh: { type: 'boolean', default: false },
   reload: { type: 'boolean', default: false },
   verifyMenus: { type: 'boolean', default: false },
+  verifyMount: { type: 'boolean', default: false },
 } });
 if (!['portrait', 'landscape'].includes(options.orientation)) throw Error('Choose portrait or landscape.');
 const directory = resolve(options.out);
@@ -24,9 +26,14 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const direction = (a, b) => Math.atan2(a.x - b.x, a.z - b.z);
 const RAZOR_STOPS = [[-156, 78], [-154, 76], [-152, 78], [-152, 83], [-152, 90], [-152, 96], [-154, 98], [-154, 106], [-154, 115], [-154, 124], [-160, 130]]
   .map(([x, z]) => ({ x, z }));
+const SHOULDER_AROUND = [{ x: -149, z: 70 }, { x: -158, z: 75 }];
+const ERG_CAIRNS = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149, 162], [-164, 179]]
+  .map(([x, z]) => ({ x, z }));
 let lastRecovery = 0;
 let lastStrike = 0;
 let lastDodge = 0;
+let lastSkill = 0;
+let lastCall = 0;
 let lastHeal = 0;
 let lastUse = 0;
 let prevMotion = null;
@@ -34,6 +41,11 @@ let stopped = 0;
 let lastRecord = 0;
 let lastProgress = '';
 let razorStation = 0;
+let shoulderAround = -1;
+let ergRidgeReached = false;
+let ergRunoutReached = false;
+let ergCairn = -1;
+let routeAdvances = 0;
 let warned = false;
 let interrupted = false;
 process.on('SIGINT', () => { interrupted = true; });
@@ -43,6 +55,7 @@ try {
   if (options.reload) await phone.page.open(options.url);
   await phone.open(options.url);
   await enter();
+  if (options.equip?.length) await equipOwned(options.equip);
   if (options.verifyMenus) await menus();
   const begin = Date.now();
   let pending = '';
@@ -56,12 +69,14 @@ try {
       phone.log('goal', { quest: s.quest, step: s.step, panel: s.panel, x: s.x, y: s.y, z: s.z });
       await phone.screenshot(`reached-${s.step ?? s.panel}`);
       console.log('Reached', s.quest ?? 'final record', s.step ?? s.panel);
+      if (options.verifyMount) await mountedControls();
       if (options.rest) await restAt(options.rest);
+      if (s.panel === 'ending') await endCredits();
       reached = true;
       break;
     }
     const stage = [s.quest, s.step, s.objective, s.panel, s.level, s.area, s.boss?.phase].join('/');
-    const progress = [s.quest, s.step, s.objective, s.boss?.phase].join('/');
+    const progress = [s.quest, s.step, s.objective, s.objectiveProgress, s.boss?.phase, routeAdvances].join('/');
     if (progress !== pending) {
       pending = progress;
       progressAt = Date.now();
@@ -126,6 +141,11 @@ async function menus() {
   await phone.waitFor(`G.ui.root.dataset.layout === ${JSON.stringify(phone.orientation)}`);
   await delay(250);
   await phone.screenshot(`chart-${phone.orientation}`);
+  const mapCenter = await phone.point('.scr.on .mapwrap canvas');
+  if (!mapCenter) throw new Error('The Chart has no visible touch surface.');
+  const zoomed = await phone.page.eval('G.ui.screens.chart.scale');
+  await phone.pinch(mapCenter, 32, 57);
+  await phone.waitFor(`G.ui.screens.chart.scale > ${zoomed * 1.18}`);
   if (!await phone.act('map-zoom', '+')) throw new Error('Chart zoom cannot be touched.');
   if (!await phone.act('map-center')) throw new Error('Chart center cannot be touched.');
   if (!await phone.act('tab', 'Settings')) throw new Error('Settings is unavailable from touch Chart.');
@@ -146,6 +166,13 @@ async function menus() {
   await phone.rotate(options.orientation);
   await delay(250);
   await phone.screenshot(`journal-${phone.orientation}`);
+  if (!await phone.act('tab', 'Pack')) throw new Error('Pack is unavailable from touch Journal.');
+  await phone.waitFor('!!document.querySelector(".scr.on .pack-preview canvas[data-ready]")');
+  const oldAngle = await phone.page.eval('G.ui.screens.preview.view');
+  if (!await phone.tap('.scr.on [data-act="pack-turn"][data-arg="1"]')) throw new Error('The equipped portrait cannot turn on touch.');
+  await phone.waitFor(`G.ui.screens.preview.view !== ${oldAngle} && !!document.querySelector(".scr.on .pack-preview canvas[data-ready]")`);
+  await delay(350);
+  await phone.screenshot(`pack-${phone.orientation}`);
   await phone.act('close');
   await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled');
   if (!await phone.pad('pause') || !await phone.act('tab', 'Road Channel')) throw new Error('Road Channel is unavailable from touch pause.');
@@ -158,6 +185,64 @@ async function menus() {
   await phone.screenshot(`road-channel-${phone.orientation}`);
   await phone.act('close');
   await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled');
+}
+
+async function mountedControls() {
+  const start = await read();
+  if (!start.rider && /^Ride/.test(start.pads.interact ?? '')) await phone.pad('interact', 120);
+  await phone.waitFor('G.camels.riding');
+  for (const orientation of ['landscape', 'portrait']) {
+    await phone.rotate(orientation);
+    await delay(350);
+    const result = await phone.page.eval('G.ui.hud.check()');
+    phone.log('mounted-controls', { orientation, result });
+    if (result.pads !== 3 || result.minSize < 48 || result.overlaps.length) throw new Error(`The mounted ${orientation} controls do not fit.`);
+    await phone.screenshot(`mounted-${orientation}`);
+    if (!await phone.tap('.sd-ui .b-dismount', undefined, 120)) throw new Error(`Dismount cannot be pressed in ${orientation}.`);
+    await phone.waitFor('!G.camels.mounted && G.motor.grounded');
+    const state = await read();
+    phone.log('native-dismount', { orientation, position: [state.x, state.y, state.z] });
+    if (!/^Ride/.test(state.pads.interact ?? '') || !await phone.pad('interact')) throw new Error(`Patience cannot be remounted after ${orientation} dismount.`);
+    await phone.waitFor('G.camels.riding');
+  }
+  await phone.rotate(options.orientation);
+}
+
+async function tapScrolling(selector, pane) {
+  for (let i = 0; i < 5; i++) {
+    if (await phone.tap(selector)) return true;
+    const center = await phone.point(pane);
+    if (!center) return false;
+    await phone.drag(center, 0, -Math.min(175, center.y - 8), 240);
+    await delay(230);
+  }
+  return false;
+}
+
+async function equipOwned(ids) {
+  if (ids.some((id) => !/^[a-z0-9_]+$/.test(id))) throw new Error('Choose item IDs from the earned Pack.');
+  if (!await phone.pad('pause') || !await phone.act('tab', 'Pack')) throw new Error('The earned Pack could not be opened.');
+  for (const id of ids) {
+    const wanted = JSON.stringify(id);
+    const equipped = `Object.values(G.rpg.inventory.equipped).includes(${wanted})`;
+    if (await phone.page.eval(equipped)) continue;
+    if (!await phone.page.eval(`G.rpg.inventory.bag.some((slot) => slot.id === ${wanted})`)) throw new Error(`The Pack does not contain ${id}.`);
+    if (!await tapScrolling(`.scr.on .pack-main [data-act="item"][data-arg="${id}"]`, '.scr.on .pack-main')) throw new Error(`Cannot touch ${id} in the Pack.`);
+    if (!await tapScrolling(`.scr.on [data-act="equip"][data-arg="${id}"]:not(.dis)`, '.scr.on .pack-detail')) throw new Error(`Cannot touch Equip for ${id}.`);
+    await phone.waitFor(equipped);
+    phone.log('equip', { item: id });
+  }
+  await phone.act('close');
+}
+
+async function endCredits() {
+  if (!await tapScrolling('.scr.on [data-act="end-credits"]', '.scr.on .end-inner')) throw new Error('The earned journey record cannot open Credits.');
+  await phone.waitFor('G.ui.panel === "credits"');
+  await delay(650);
+  await phone.screenshot('credits');
+  if (!await phone.act('close', 'Return to Lastwater')) throw new Error('Credits cannot return to the settlement.');
+  await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled');
+  phone.log('credits-return', { state: await read() });
 }
 
 async function modal(s) {
@@ -176,6 +261,9 @@ async function modal(s) {
     phone.log('death', { quest: s.quest, step: s.step, position: [s.x, s.y, s.z] });
     await phone.screenshot(`death-${s.step}`);
     if (!await phone.act('rise')) throw new Error('The checkpoint button is unavailable.');
+    razorStation = 0;
+    shoulderAround = ergCairn = -1;
+    ergRidgeReached = ergRunoutReached = false;
     await delay(1050);
     return;
   }
@@ -201,13 +289,37 @@ async function step(s) {
     return;
   }
   if (s.step === 'surf') { await surf(s); return; }
-  const tagged = s.requirement?.kind === 'kill' && s.requirement.tag;
-  const fighting = s.enemy.find((e) => tagged ? e.tag === tagged : e.d < 8 && s.inCombat && s.step !== 'razor');
+  if (s.step === 'roost' && s.pin) { await climbStages(s, 'roost', 'kite_roost'); return; }
+  if (s.step === 'climb' && s.quest === 'main_07_hollow_banner' && s.pin) { await climbStages(s, 'pulpit', 'mesa_pulpit'); return; }
+  if (s.step === 'hook') { await hookSinger(s); return; }
+  if (s.step === 'ride' && s.singer === 'riding') { await rideSinger(s); return; }
+  if (s.step === 'saltcutters' && s.singer === 'riding') { await phone.pad('jump', 880); await delay(780); return; }
+  const wave = s.warnings.find((w) => /^fin_/.test(w.kind) && w.remaining < .42 && w.d < 16);
+  if (wave && !s.rider && s.grounded && Date.now() - lastDodge > 975) {
+    lastDodge = Date.now();
+    const bearing = wrapped(direction(s, wave) - s.cam);
+    await phone.walk(-Math.cos(bearing), -Math.sin(bearing), 385, 'jump');
+    return;
+  }
+  if (s.step === 'spire_fight' && (s.requirement?.kind === 'reach' || s.z < 152)) { await approachErg(s); return; }
+  if (s.step === 'spire_fight' && s.rider) {
+    if (!await phone.pad('interact')) throw new Error('The mounted layout does not expose Dismount.');
+    await delay(670);
+    return;
+  }
+  if (s.step === 'hold' && s.pin && dist(s.pin, s) > 18) { await drive(s, s.route?.next ?? s.pin); return; }
+  const kill = s.requirement?.kind === 'kill' ? s.requirement : null;
+  const codes = kill?.target ? [].concat(kill.target) : [];
+  const target = s.enemy.find((e) => kill?.tag ? e.tag === kill.tag : codes.some((code) => e.codes.includes(code)) && e.d < 47);
+  const fighting = target ?? s.enemy.find((e) => e.d < 8 && s.inCombat && s.step !== 'razor');
   if (fighting) { await fight(s, fighting); return; }
   if (s.step === 'razor' && !s.rider && (razorStation || dist(s, RAZOR_STOPS[0]) <= 12)) { await climbRazor(s); return; }
   if (s.step === 'load' && s.load) { await catchLoad(s); return; }
   if (s.step === 'rock') { await climbWatch(s); return; }
   if (s.step === 'practice' && s.targets.length && /^(hit|shoot)/i.test(s.objective)) { await practice(s); return; }
+  if (s.step === 'barbs' && s.requirement?.kind === 'collect' && s.nests.length) { await harvestBarb(s); return; }
+  if (s.step === 'descend' && await useNearby(s, 'sink_descend')) return;
+  if (s.step === 'climb_out' && (await useNearby(s, 'uc_shortcut') || await useNearby(s, 'uc_exit'))) return;
   const required = s.requirement?.kind === 'talk' ? `npc_${s.requirement.npc}` : s.requirement?.kind === 'interact' ? s.requirement.id : null;
   if (required && !required.endsWith('*') && await useNearby(s, required)) return;
   if (!required && s.prompt && s.pin && s.requirement?.kind === 'flag' && dist(s.pin, s) < 2.1 && await useNearby(s, s.prompt.id)) {
@@ -234,14 +346,103 @@ async function useNearby(s, id) {
 
 async function mount(s) {
   if (s.rider) { await delay(360); return; }
-  if (s.prompt?.id === 'npc_hask' && s.camel && dist(s, s.camel) < 5) {
-    await drive(s, { x: s.camel.x + 1.6, z: s.camel.z }, 410);
-    return;
-  }
-  if (/^Ride/.test(s.camelPrompt ?? '') && await phone.pad('interact')) { await delay(750); return; }
+  if (/^Ride/.test(s.pads.interact ?? '') && await phone.pad('interact')) { await delay(750); return; }
   const next = s.route?.next;
   const penGate = { x: 19.4, z: 4 };
   await drive(s, next && dist(s, next) > 2 ? next : s.camel ?? penGate, 300);
+}
+
+async function approachErg(s) {
+  const next = s.route?.next ?? s.pin;
+  if (!next) { await delay(190); return; }
+  const name = next.name ?? '';
+  const atShoulder = s.z < 87 && s.y < 8 && dist(s, RAZOR_STOPS[0]) < 13;
+  const runout = { x: -128, z: 116 };
+  if (atShoulder && s.z < 80 && s.y < -5.8 && (razorStation > 2 || ergRidgeReached || ergRunoutReached)) {
+    razorStation = 0;
+    shoulderAround = -1;
+    ergRidgeReached = ergRunoutReached = false;
+  }
+  if (s.y > 36 && dist(s, RAZOR_STOPS.at(-1)) < 13) ergRidgeReached = true;
+  if (s.y > 16 && dist(s, runout) < 5.5) ergRunoutReached = true;
+  if (s.rider && (name.startsWith('Dismount') || atShoulder)) {
+    if (!await phone.pad('interact', 120)) throw new Error('The mounted layout does not expose Dismount.');
+    await delay(620);
+    return;
+  }
+  if (!s.rider && !ergRidgeReached && !ergRunoutReached && (name.startsWith('Climb the windward shoulder') || atShoulder || razorStation > 0)) {
+    await climbRazor(s);
+    return;
+  }
+  if (ergRidgeReached && !ergRunoutReached && s.y > 16) { await drive(s, runout, 445, 'slide'); return; }
+  if (s.route?.blocked && s.z > 106 && s.y > 13) {
+    const station = ERG_CAIRNS.findIndex((cairn) => cairn.z > s.z + 1.4);
+    const cairn = ERG_CAIRNS[station];
+    if (cairn) {
+      if (station > ergCairn) {
+        ergCairn = station;
+        routeAdvances++;
+        phone.log('erg-cairn', { station, next: cairn, position: [s.x, s.y, s.z] });
+      }
+      await drive(s, cairn, 495);
+      return;
+    }
+  }
+  if (!s.rider && s.y < 4 && s.hp >= s.maxHp * .6 && !s.inCombat && s.route?.distance > 80 && dist(s, RAZOR_STOPS[0]) > 21) {
+    if (/^Ride/.test(s.pads.interact ?? '') && await phone.pad('interact')) { await delay(700); return; }
+    if (!s.camelCalled && Date.now() - lastCall > 14000 && await phone.tap('.sd-ui .b-mount')) {
+      lastCall = Date.now();
+      await delay(660);
+      return;
+    }
+  }
+  const pad = s.rider ? 'dash' : /^Slide off toward/.test(name) ? 'slide' : '';
+  await drive(s, next, s.rider ? 770 : 620, pad);
+}
+
+async function climbStages(s, stage, massif) {
+  const valid = (src) => src === massif || src?.startsWith(`${stage}_`);
+  if (s.mode === 'grapple' || /grapple/.test(s.action ?? '')) { await delay(255); return; }
+  if (s.y >= s.pin.y - 1.1 && s.grounded) { await drive(s, s.pin, 275); return; }
+  if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(325); return; }
+  if (s.grip && valid(s.grip.src) && s.grip.y > s.y + 1.1) { await castLash(s); return; }
+  const point = s.grips.filter((p) => valid(p.src) && p.y > s.y + 2).sort((a, b) => a.y - b.y || a.d - b.d)[0];
+  if (point && point.d < 13.7) {
+    if (await aim(s, point, .13)) await drive(s, point, 185);
+    return;
+  }
+  await drive(s, s.route?.next ?? s.pin, 485);
+}
+
+async function harvestBarb(s) {
+  const nest = [...s.nests].sort((a, b) => dist(s, a) - dist(s, b))[0];
+  if (await useNearby(s, nest.id)) return;
+  const pin = JSON.stringify({ x: nest.x, z: nest.z, name: 'Barb nest' });
+  const next = await phone.page.eval(`G.routes?.routeTo(${pin})?.next`);
+  await drive(s, next ?? nest, 430);
+}
+
+async function hookSinger(s) {
+  if (s.singer === 'climb') { await delay(210); return; }
+  if (s.singer === 'hooked') {
+    if (!await phone.tap('.sd-ui .w-prompt[data-action="jump"]') && !await phone.pad('jump')) throw new Error('Climb onto the Singer is unavailable.');
+    await delay(400);
+    return;
+  }
+  if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(310); return; }
+  if (await phone.tap('.sd-ui .w-prompt[data-action="alt"]', 'Hook', 100)) {
+    phone.log('hook-singer', { position: [s.x, s.y, s.z] });
+    await delay(320);
+    return;
+  }
+  await delay(160);
+}
+
+async function rideSinger(s) {
+  if (!s.pin) { await delay(250); return; }
+  const bearing = wrapped(direction(s, s.pin) - s.cam);
+  const distance = dist(s, s.pin);
+  await phone.walk(-Math.sin(bearing), Math.cos(bearing), Math.min(720, Math.max(165, distance * 23)), distance > 40 ? 'dash' : '');
 }
 
 async function surf(s) {
@@ -252,10 +453,18 @@ async function surf(s) {
 }
 
 async function climbRazor(s) {
+  if (razorStation === 0 && shoulderAround === -1 && s.x > -152 && s.z > 73 && s.y < -4) shoulderAround = 0;
+  if (shoulderAround >= 0 && shoulderAround < SHOULDER_AROUND.length) {
+    const edge = SHOULDER_AROUND[shoulderAround];
+    if (dist(s, edge) > 1.25) { await drive(s, edge, 455, shoulderAround === 1 ? 'jump' : ''); return; }
+    shoulderAround++;
+    routeAdvances++;
+  }
   while (razorStation > 0 && s.z < RAZOR_STOPS[razorStation - 1].z - 6) razorStation--;
   while (razorStation < RAZOR_STOPS.length - 1 && dist(s, RAZOR_STOPS[razorStation]) < 1.15) {
     phone.log('razor-station', { station: razorStation, position: [s.x, s.y, s.z] });
     razorStation++;
+    routeAdvances++;
   }
   const next = RAZOR_STOPS[razorStation];
   const delta = wrapped(direction(s, next) - s.cam);
@@ -339,6 +548,10 @@ async function practice(s) {
 }
 
 async function fight(s, enemy) {
+  if (enemy.d > 8 && enemy.d < 27 && s.grounded && (s.stance === 'ranged' || enemy.tag === 'ms03_guard' && enemy.y < s.y - 3.6)) {
+    await rangedFight(s, enemy);
+    return;
+  }
   if (s.stance === 'ranged' && s.grounded && await phone.pad('swap')) { await delay(275); return; }
   const bearing = wrapped(direction(s, enemy) - s.cam);
   if (Math.abs(bearing) > .30) {
@@ -359,10 +572,28 @@ async function fight(s, enemy) {
     return;
   }
   if (enemy.d > 2.15) { await drive(s, enemy, 220); return; }
+  if (s.skillReady && Date.now() - lastSkill > 1800 && await phone.pad('skill1')) {
+    lastSkill = Date.now();
+    await delay(255);
+    return;
+  }
   if (Date.now() - lastStrike > 350 && await phone.pad('attack', 93)) {
     lastStrike = Date.now();
     await delay(135);
   } else await delay(110);
+}
+
+async function rangedFight(s, enemy) {
+  if (s.stance !== 'ranged') {
+    if (!await phone.pad('swap')) throw new Error('The ranged weapon cannot be drawn.');
+    await delay(320);
+    return;
+  }
+  if (!s.ads) { await phone.pad('alt'); await delay(240); return; }
+  if (!await aim(s, enemy.aimPoint ?? enemy, .049)) return;
+  if (!await phone.pad('attack', 1080)) throw new Error('The ranged attack pad is unavailable.');
+  phone.log('combat-shot', { target: enemy.name, position: [s.x, s.y, s.z] });
+  await delay(370);
 }
 
 async function drive(s, next, budget = 455, pad = '') {

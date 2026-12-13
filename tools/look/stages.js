@@ -329,3 +329,113 @@ MEDIA_SHOTS.push({
     return {lid:b.lidL.scale.y,iris:b.irisL.position.x,jaw:b.jaw.rotation.x,yaw:b.head.rotation.y};
   }
 });
+
+// Resume an actual ending checkpoint. Keep the game's camera, including its
+// entry blend, and follow contact against the live crown rather than the root.
+MEDIA_SHOTS.push({
+  id:'proof/heart',hour:'golden',shake:true,keep:true,
+  sequence:[18,32,48,62,72,76,84,110,147,184,208,238,290,354],
+  async setup(M,A) {
+    const g=A.g,u=g.uzur;
+    this.start=g.time.frame;
+    u.restore({state:'dead',broken:u.cores.map(c=>c.def.id),x:-25,z:-137,yaw:Math.PI/2,finish:{beat:'heart',t:0}});
+    await M.frames(4);
+  },
+  async take(beat,M,A) {
+    const g=A.g,u=g.uzur,rig=g.playerRig;
+    const n=beat-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    const r=u.ritual, b=rig.body.bones;
+    const hand=rig.handR.getWorldPosition(r.palm.clone());
+    const up=u.supportNormal;
+    const local=p=>rig.group.worldToLocal(p.clone()).toArray();
+    const point=k=>b[k].getWorldPosition(hand.clone());
+    const pivots=['footL','footR','shinL','shinR','hips','chest','head','armR','foreR','handR'];
+    return {state:u.state,t:u.stateT,feet:r.feet,socket:local(r.palm),up:local(up.clone().add(r.feet)),
+      palm:local(hand),gap:r.palm.distanceTo(hand),screen:hand.clone().project(g.camera).toArray(),
+      joints:Object.fromEntries(pivots.map(k=>[k,local(point(k))]))};
+  }
+});
+
+// Follow each hand in situ on the third-person body. The bow's normal game
+// view is first person. Here an external lens observes the posed actor.
+MEDIA_SHOTS.push({
+  id:'proof/grip',hour:'dawn',level:6,
+  sequence:['open','side','closed','inside','bow','lowered'],
+  async setup(M,A){
+    const {rpg:r,playerRig:rig,combat:c}=A.g;
+    A.place(4,230,0);
+    for(const id of ['scimitar_saltsteel','bow_horn']){
+      r.addItem(id);
+      r.equip(id);
+    }
+    c.setStance('none',true);
+    this.lens=(left,dx,dz,dy=0)=>{
+      const p=(left?rig.handL:rig.handR).getWorldPosition(rig.group.position.clone());
+      M.cam({pos:[p.x+dx,p.y+dy,p.z+dz],at:[p.x,p.y-.015,p.z],fov:31});
+    };
+    await M.step(54);
+    this.lens(false,.47,-.22);
+    await M.step(3);
+  },
+  async take(key,M,A){
+    const {combat:c,playerRig:rig}=A.g;
+    let left=false;
+    if(key==='closed'||key==='bow'||key==='lowered') {
+      c.setStance(key==='closed'?'melee':key==='bow'?'ranged':'none',true);
+      await M.step(48);
+    }
+    if(key==='open') this.lens(false,.47,-.17,.06);
+    if(key==='side') this.lens(false,.18,-.58,-.03);
+    if(key==='closed') this.lens(false,.49,-.24,-.03);
+    if(key==='inside')this.lens(false,.06,.5,-.08);
+    if(key==='bow') { this.lens(true,-.53,-.24,-.04); left=true; }
+    if(key==='lowered')this.lens(true,-.53,.28,-.1);
+    await M.step(2);
+    return {stance:c.stance,weapon:c.weaponClass,fp:A.g.cam.fpBlend,
+      grip:(left?rig.body.bones.knuckleL:rig.body.bones.knuckleR).rotation.z};
+  }
+});
+
+// Compare the dry, sanded, submerged and wet versions from the same lens.
+// The locations are staged. No garment state is edited.
+MEDIA_SHOTS.push({
+  id:'proof/wear',hour:'dawn',
+  sequence:['fresh','dust','pool','washed','other','damp'],
+  async setup(M,A) {
+    A.place(4,230,0);
+    await M.frames(30);
+    this.lens=()=>{
+      const p=A.g.motor.pos;
+      const h=A.g.playerRig.wear.state.w;
+      if(h>.02) M.cam({pos:[p.x-1.73,p.y+h+1.28,p.z+1.94],at:[p.x,p.y+h+.43,p.z],fov:47});
+      else M.cam({pos:[p.x+.74,p.y+.39,p.z+.87],at:[p.x,p.y+.39,p.z],fov:53});
+    };
+    this.lens();
+  },
+  async take(key,M,A) {
+    const g=A.g;
+    if(key==='dust'){
+      M.cam({yaw:0,pitch:-.22});
+      A.place(52,215,0);
+      A.stick({x:0,y:1});
+      await M.step(284);
+      A.stick(null);
+    }
+    if(key==='other')A.place(212,-54,0);
+    if(key==='pool'){
+      // Pick the margin from the loaded terrain.
+      let best=Infinity, x=-22,z=20;
+      for(let i=15;i<47;i++) {
+        const h=g.terrain.heightAt(-22+i*.2,20);
+        if(Math.abs(-14.8-h)<best){best=Math.abs(-14.8-h); x=-22+i*.2;}
+      }
+      A.place(x,z,0);
+    }
+    if(['dust','damp','washed'].includes(key))A.place(4,230,0);
+    await M.step(33);
+    this.lens();
+    await M.step(2);
+    return {wear:g.playerRig.wear.state.toArray(),hero:g.motor.pos,surface:g.motor.surface};
+  }
+});

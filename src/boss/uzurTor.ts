@@ -39,10 +39,11 @@ import { UZUR_TOR } from '../rpg/enemyStats';
 import { GROUPS_STATIC, QUERY_WORLD, groundYBelow } from '../core/physics';
 import { BONE_NAMES, BossSkeleton, CONTACT, CROWN, LIMBS, type LimbId } from './skeleton';
 import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, copyPose, lerpPose, newPose, smooth } from './uzurPose';
-import { StrideStone } from '../render/strideStone';
+import { StrideStone, crownSeat } from '../render/strideStone';
 import { Bearing } from './bearing';
 import { SignalSweep } from './signalSweep';
 import { Shoulder } from './shoulder';
+import { Settling } from './settling';
 import { BrokenStride } from './brokenStride';
 import { HazardField } from './hazards';
 import { P, emitCue, fx, hurtPlayerPercent, rnd, rndRange, shakeAt, snapPlayer, telegraph, yawTo } from './util';
@@ -407,6 +408,8 @@ export class UzurTor {
   private readonly liftW: number[] = [0, 0, 0, 0];
   readonly limbWeak: boolean[] = [false, false, false, false];
   readonly crown = new THREE.Vector3();
+  readonly settling=new Settling();
+  private seat?:THREE.Group;
   readonly ritual={feet:new THREE.Vector3(),palm:new THREE.Vector3(),yaw:0};
   private struck=false;
   private readonly ritualEye=new THREE.Vector3();
@@ -503,6 +506,7 @@ export class UzurTor {
       // bone-local hulls so its collision and visible stones always agree.
       spire.position.set(0,42,24);
       spire.rotation.x=1.49;
+      this.seat=crownSeat(G.sleeperRig);
     }
     this.buildColliders();
     const gpm = G.grapplePoints;
@@ -516,7 +520,7 @@ export class UzurTor {
     this.snapToRock();
     this.shoulder.init();
     this.bearing.init();
-    if(G.sleeperRig?.root?.parent)this.loose=new StrideStone(G.sleeperRig);
+    if(this.seat && G.sleeperRig?.root?.parent)this.loose=new StrideStone(G.sleeperRig,this.seat);
     const ev = G.events;
     if (!ev) return;
     this.unsub.push(ev.on('story:cue', (c) => {
@@ -535,6 +539,8 @@ export class UzurTor {
     for (const u of this.unsub) u();
     this.unsub.length = 0;
     this.loose?.dispose();
+    this.seat?.removeFromParent();
+    for(const root of this.seat?.children??[])(root as THREE.Mesh).geometry.dispose();
     this.shoulder.dispose();
     if (G.physics) {
       for(const s of this.segs) if(s.body)G.physics.removeRigidBody(s.body);
@@ -575,6 +581,7 @@ export class UzurTor {
 
   private clearFooting(){
     this.shoulder.clear();
+    this.settling.reset();
     this.bearing.reset();
     this.hazards.clear();
     G.wakes?.clear?.(this.body.id);
@@ -621,6 +628,7 @@ export class UzurTor {
     this.freshPlacement=true;
     if (d.state === 'dead') {
       this.phase = 4;
+      const collapse=this.settling?.choose?.(this.root,this.yaw)??POSE_COLLAPSE;
       const f=d.finish;
       const t=Number.isFinite(f?.t)?f!.t:0;
       if(f?.beat==='heart') {
@@ -639,10 +647,10 @@ export class UzurTor {
         this.enterState('collapse');
         this.stateT=clamp(t,0,UZUR.collapseTime-.05);
         this.mixer.snap(POSE_KNEEL,'kneel');
-        this.mixer.play(POSE_COLLAPSE,UZUR.collapseTime,'collapse');
+        this.mixer.play(collapse,UZUR.collapseTime,'collapse');
         this.mixer.update(this.stateT);
       }else {
-        this.mixer.snap(POSE_COLLAPSE, 'collapse');
+        this.mixer.snap(collapse, 'collapse');
         this.enterState('dead');
         this.resume=f?.beat==='quiet'?'quiet':'legacy';
         if(this.resume==='quiet')this.rewardIn=8-clamp(t,0,7.999);
@@ -771,8 +779,6 @@ export class UzurTor {
         if(!this.resume)this.updateHeart(dt);
         break;
       case 'collapse': {
-        // the shot of it falling keeps the falling body in frame
-        this.shotTrack = 1;
         if (!this.resume && this.stateT >= UZUR.collapseTime) this.enterState('dead');
         break;
       }
@@ -793,6 +799,7 @@ export class UzurTor {
     if(this.phase===3 && this.shoulder.enabled)this.placeRitual();
     this.syncGrapple();
     this.syncRig();
+    this.settling.update(this,dt);
     this.loose?.update(this);
     this.crownInteract();
     if(this.resume)this.continueEnding();
@@ -912,6 +919,18 @@ export class UzurTor {
         let bad = Math.max(0, groundYBelow(cx, cz, g + 400) - g - 1.5) + up * 0.1;
         // two lines of sight, to its chest and to its feet: a mesa in front of its legs hides it too
         const dx = ox - cx, dz = oz - cz;
+        if(id==='sleeper_falls'){
+          // The rising crown and the two hands span far more than the
+          // centre ray. Penalise tall intervening silhouettes across it.
+          const vx=dx-Math.sin(this.yaw)*26,vz=dz-Math.cos(this.yaw)*26;
+          const ll=vx*vx+vz*vz;
+          for(const p of MASSIFS){
+            const k=((p.x-cx)*vx+(p.z-cz)*vz)/ll;
+            if(k<=0 || k>1.08 || p.top+6<cy+(this.root.y+12-cy)*k)continue;
+            const gap=Math.hypot(cx+k*vx-p.x,cz+k*vz-p.z);
+            if(gap<Math.max(p.rx,p.rz)+39*k)bad+=32;
+          }
+        }
         for (const yy of [ty, this.root.y + 12]) {
           const dy = yy - cy, l = Math.hypot(dx, dy, dz) || 1;
           _raySee.origin.x = cx; _raySee.origin.y = cy; _raySee.origin.z = cz;
@@ -928,7 +947,9 @@ export class UzurTor {
       x = ox - Math.sin(a) * dist; z = oz - Math.cos(a) * dist;
       y = (G.terrain ? G.terrain.heightAt(x, z) : this.root.y) + h;
     }
-    G.events?.emit('boss:cine', { id, dur, blend: 0.8, x, y, z, tx: ox, ty, tz: oz, fov: 50 });
+    const aspect=G.camera?.aspect||1;
+    const fov=id==='sleeper_falls'?Math.max(50,Math.min(111,2*Math.atan(.53/aspect)*180/Math.PI)):50;
+    G.events?.emit('boss:cine', { id, dur, blend: 0.8, x, y, z, tx: ox, ty, tz: oz, fov });
   }
 
   /** Seconds left of a shot that keeps its eye on the chest as the body moves. */
@@ -1585,9 +1606,11 @@ export class UzurTor {
     if (this.state === 'collapse' || this.state === 'dead') return;
     this.phase=4;
     this.enterState('collapse');
+    this.shotTrack=0;
+    this.settling.reset();
     this.beamOff();
     this.hazards.clear();
-    this.mixer.play(POSE_COLLAPSE, UZUR.collapseTime, 'collapse');
+    this.mixer.play(this.settling.choose(this.root,this.yaw), UZUR.collapseTime, 'collapse');
     for (const c of this.cores) { c.exposed = false; c.targetable = false; c.zone.active = false; }
     this.fallShot();
   }
@@ -1595,7 +1618,7 @@ export class UzurTor {
   private fallShot(){
     const dur=Math.max(.08,UZUR.collapseTime-this.stateT);
     fx('uzur_fall',this.root.x,this.root.y+25,this.root.z,dur);
-    this.cineAt('sleeper_falls',dur+1,-1.3,200,30,40);
+    this.cineAt('sleeper_falls',dur+1,-1.18,228,63,48,41);
     shakeAt(1,this.root.x,this.root.z,800,dur);
   }
 
@@ -2017,18 +2040,22 @@ export class UzurTor {
       lo = Math.min(lo, need[i]);
       hi = Math.max(hi, need[i]);
     }
-    const target = lo < Infinity ? Math.max(lo, hi - UZUR.liftMax) : tr.heightAt(this.root.x, this.root.z);
+    let target = lo < Infinity ? Math.max(lo, hi - UZUR.liftMax) : tr.heightAt(this.root.x, this.root.z);
+    // The knuckles can no longer carry the torso. Settle the pelvis into
+    // the sand over the second half of the fall, before measuring the scar.
+    const sinking=this.state==='dead'?1:this.state==='collapse'?smooth((this.stateT-2.15)/3.92):0;
+    if(sinking)target+=sinking*(tr.heightAt(this.root.x,this.root.z)-6.4-target);
     if (!Number.isFinite(target)) return;
-    const k = snap ? 1 : 1 - Math.exp(-3 * dt);
+    const k = snap ? 1 : 1 - Math.exp(-(3+4*sinking) * dt);
     // Rate-limited: no popping when the planted set changes (the lift fix covers the gap).
     const dy = (target - this.root.y) * k;
-    this.root.y += snap ? dy : clamp(dy, -UZUR.maxRise * dt, UZUR.maxRise * dt);
+    this.root.y += snap ? dy : clamp(dy, -(UZUR.maxRise+16*sinking) * dt, UZUR.maxRise * dt);
     if (!Number.isFinite(this.root.y)) this.root.y = tr.heightAt(this.root.x, this.root.z);
     const kl = snap?1:1-Math.exp(-5*dt);
     for (let i = 0; i < 4; i++) {
       // Every limb (also ones weighted out of the height solve) is lifted clear of the ground.
       const err = need[i] - this.root.y;
-      const want = clamp(err / LIFT_H[i], 0, 1.3);
+      const want = clamp(err / LIFT_H[i], 0, 1.3)*(1-sinking);
       this.liftFix[i] += (want - this.liftFix[i]) * kl;
     }
     if (!Number.isFinite(this.pitch)) this.pitch = 0;
@@ -2184,6 +2211,7 @@ export class UzurTor {
     const rig = G.sleeperRig;
     if (!rig) return;
     try {
+      if(this.seat)this.seat.visible=this.state!=='dormant' && (this.state!=='waking'||this.stateT>1.8);
       rig.applyPose(this.final);
       if(this.state==='waking' && rig.shellGroup) {
         rig.shellGroup.rotation.set(-this.pitch,this.shellYaw-this.yaw,-this.roll,'YXZ');
@@ -2192,7 +2220,7 @@ export class UzurTor {
       rig.root.position.copy(this.root);
       rig.root.rotation.order = 'YXZ';
       rig.root.rotation.set(this.pitch, this.yaw, this.roll);
-      if (this.state !== 'dormant' && this.state !== 'waking') rig.awake = this.state === 'dead' ? Math.max(0, rig.awake - 0.002) : 1;
+      if (this.state !== 'dormant' && this.state !== 'waking') rig.awake = this.state === 'dead' ? 0 : this.state==='collapse'?1-smooth((this.stateT-3.15)/3.84):1;
     } catch (err) {
       console.warn('[uzur] rig sync failed', err);
     }
@@ -2231,6 +2259,7 @@ export class UzurTor {
         try {
           const chunks: Float32Array[] = rig.rockPoints(bone, 2);
           if (!chunks.length) continue;
+          this.settling.add(bone,chunks);
           const plate: Plate = {
             bone, body: W.createRigidBody(R.RigidBodyDesc.kinematicPositionBased()), cols: [],
             cur: new THREE.Matrix4(), prev: new THREE.Matrix4(),

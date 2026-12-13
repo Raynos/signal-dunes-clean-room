@@ -19,7 +19,8 @@ export function observe() {
   const enemy = g.actors.list.filter((a) => a.kind !== 'target' && a.faction === 'hostile' && a.alive && a.targetable !== false
     && Math.abs(a.pos.y - player.y) < 9 && distance(a.pos) <= 90).map((a) => ({
     ...point(a.pos), d: distance(a.pos), id: a.id, hp: a.hp, name: a.name, tag: a.tag, rank: a.rank,
-    phase: a.atkPh, beat: a.atk?.id, draw: screen(a.pos, (a.height || 1) * .59),
+    codes: [a.enemyId, a.eliteId, a.bossId, a.defId, a.baseId, a.kind].filter(Boolean),
+    phase: a.atkPh, beat: a.atk?.id, draw: screen(a.pos, (a.height || 1) * .59), aimPoint: point(a.aimPoint(player.clone())),
   })).sort((a, b) => a.d - b.d);
   const nearby = g.interact?.alternatives?.() ?? [];
   const pads = Object.fromEntries(Array.from(document.querySelectorAll('.sd-ui [data-action]')).flatMap((pad) => {
@@ -36,7 +37,9 @@ export function observe() {
   const targets = (g.targets?.list ?? []).filter((a) => a.up && a.targetable).map((a) => ({
     ...point(a.aimPoint(player.clone())), id: a.def.id, flying: Boolean(a.def.fly), d: distance(a.pos),
   })).sort((a, b) => a.d - b.d);
-  const warnings = (g.threats?.warnings ?? []).map((w) => ({ kind: w.kind, source: w.source, remaining: w.remaining, d: distance(w) }));
+  const warnings = (g.threats?.warnings ?? []).map((w) => ({ ...point(w), kind: w.kind, source: w.source, remaining: w.remaining, d: distance(w) }));
+  const camelTarget = g.camels.target;
+  const skill = g.rpg.skillsFor(g.combat.stance === 'ranged' ? 'ranged' : 'melee')[0];
   return {
     x: player.x, y: player.y, z: player.z, cam: g.cam.yaw, pitch: g.cam.pitch,
     touch: g.input.settings.touchSensitivity * g.input.lookScale, mode: g.motor.state, grounded: g.motor.grounded,
@@ -45,16 +48,20 @@ export function observe() {
     device: g.input.device, audio: g.audio.unlocked, paused: g.paused, time: g.time.real,
     heading: g.motor.yaw, checkpoint: point(g.player.respawnPoint),
     area: g.discovery.areaName, quest: main?.questId, step: mainStep?.id, objective: objective?.text,
+    objectiveProgress: objective?.have,
     requirement: def ? { kind: def.type, id: def.id, npc: def.npc, tag: def.tag, target: def.target, flag: def.flag } : null,
     pin, route: route ? { next: route.next, final: route.final, distance: route.distance, blocked: route.blocked } : null,
     nearby, prompt: g.interact?.nearest ? { id: g.interact.nearest.id, text: g.interact.nearest.prompt } : null,
     enemy, lock: g.combat.lockTarget?.id, inCombat: g.combat.inCombat, action: g.combat.action?.anim,
     stance: g.combat.stance, ads: g.combat.adsOn, lash: target ? screen(target) : null, lashHint: g.combat.lashHint,
-    grip: target ? { ...point(target), id: rig?.choice?.anchor?.id, kind: rig?.choice?.kind } : null,
+    grip: target ? { ...point(target), id: rig?.choice?.anchor?.id, kind: rig?.choice?.kind, src: rig?.choice?.lip?.src } : null,
     grips, targets, aimOrigin: point(g.cam.aimOrigin), aimDir: point(g.cam.aimDir),
     load: g.worldState?.lesson.load.active ? point(g.worldState.lesson.load.pos) : null, warnings,
-    rider: g.camels.mounted?.id || g.singer?.hasPlayer || false, camel: point(g.camels.owned?.pos), camelPrompt: g.camels.prompt,
+    skillReady: !!skill && g.rpg.skillReady(skill.id), rider: g.camels.mounted?.id || g.singer?.hasPlayer || false,
+    camel: point(g.camels.owned?.pos), camelPrompt: camelTarget ? g.camels.promptFor(camelTarget) : null,
+    camelCalled: Boolean(g.camels.called),
     singer: g.singer?.mode,
+    nests: mainStep?.id === 'barbs' ? (g.worldState?.barbNests ?? []).filter((n) => !g.story.has(`picked:${n.id}`)) : [],
     boss: g.boss?.active ? { id: g.boss.id, phase: g.boss.phase, name: g.boss.name, hp: g.boss.hpFrac } : null,
   };
 }

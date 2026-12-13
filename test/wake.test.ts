@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G } from '../src/core/g';
 import { Events } from '../src/core/events';
 import { WakeField, wakeSample, type Cut } from '../src/combat/wakes';
+import { COLUMNS, LINES } from '../src/render/rollingLip';
 import { WakeMesh } from '../src/render/wakeMesh';
 import { PlayerMotor } from '../src/entities/playerMotor';
 import { Player } from '../src/entities/player';
@@ -62,6 +63,42 @@ describe('the back of the cut', () => {
     expect(planted).toBeGreaterThan(hz);
     expect(maxError).toBeLessThan(0.05);
     expect(field.list.length).toBe(0);
+  });
+
+  it('places the broken crest at the committed line and advects one stream identically at three rates', () => {
+    const scene = new THREE.Scene();
+    const renderer = new WakeMesh(scene);
+    const spray = scene.getObjectByName('Wake • loose grains') as THREE.Points;
+    const shape = renderer.mesh.geometry;
+    const apex = 5 * COLUMNS + Math.floor(COLUMNS / 2);
+    const lip = new THREE.Vector3();
+    const sprayTraces: number[][] = [];
+    for (const rate of [30, 60, 120]) {
+      const w = field.cut({ ...straight, bend: 0.44, width: 3.15, height: 1.10 })!;
+      for(let i = 0; i < rate / 2; ++i) field.update(1 / rate);
+      renderer.update(field);
+      const pos = shape.attributes.position;
+      const i = Math.round(w.tip / w.step);
+      lip.fromBufferAttribute(pos, apex);
+      const d = lip.x - w.cut.x, e = lip.z - w.cut.z;
+      expect(Math.abs(d * w.dx + e * w.dz - w.tip)).toBeLessThan(0.20);
+      expect(Math.abs(e * w.dx - d * w.dz - w.shift[i])).toBeLessThan(0.01);
+      const y = lip.y - G.terrain.heightAt(lip.x, lip.z);
+      expect(Math.abs(y - w.frontHeight)).toBeLessThan(0.18);
+      expect(shape.drawRange.count).toBeGreaterThan((LINES - 1) * (COLUMNS - 1) * 6);
+      expect(spray.visible).toBe(true);
+      expect(spray.geometry.drawRange.count).toBeGreaterThan(1000);
+      sprayTraces.push(Array.from(spray.geometry.attributes.position.array.slice(0,72)));
+      field.update(w.length / w.speed + 0.02);
+      renderer.update(field);
+      expect(spray.visible).toBe(false);
+      expect(renderer.mesh.visible).toBe(true);
+      field.clear();
+      renderer.update(field);
+      expect(renderer.mesh.visible).toBe(false);
+    }
+    expect(sprayTraces[0]).toEqual(sprayTraces[1]);
+    expect(sprayTraces[1]).toEqual(sprayTraces[2]);
   });
 
   it('takes the upper strip even where two curved cuts overlap, and preserves the drawn profile through recentering', () => {

@@ -1,7 +1,8 @@
 import { beforeAll, expect, it } from 'vitest';
 import { G } from '../src/core/g';
 import { SPAWN_POINTS } from '../src/enemies/spawnTable';
-import { validSpawn } from '../src/enemies/util';
+import { POOL, POI } from '../src/world/zone';
+import { inWater, validSpawn } from '../src/enemies/util';
 import { Duel } from './duel';
 import { buildWorld } from './world';
 
@@ -35,3 +36,20 @@ it.each([5,55,159,162,275,551,817])('takes the high road without waking the nest
     expect(Array.from(set)).toEqual([]);
   }finally{d.close();}
 },30000);
+
+it('checks both water lines for spawn, fallback and pursuit, and leaves the nearby nest intact',()=>{
+  const {x,z}=POI.mirror_pool;
+  const d=new Duel(218,-28,11,[],30,222);
+  try {
+    const p=SPAWN_POINTS.find(p=>p.id==='rai_pool')!;
+    const unit=d.spawn({id:p.enemy,x:p.x,z:p.z,level:11});
+    expect(inWater(p.x,p.z)).toBe(false);
+    for(const water of [POOL,POI.mirror_pool]) {
+      expect(inWater(water.x,water.z)).toBe(true);
+      expect(validSpawn(water.x,water.z)).toBe(false);
+      expect(unit.canStand(water.x,water.z,water.x,water.z)).toBe(false);
+    }
+    expect(d.spawner.spawnGroup(p.enemy,1,x,z,0)).toHaveLength(0);
+    expect(d.spawner.spawnGroup(p.enemy,1,p.x,p.z,0)).toHaveLength(1);
+  }finally{d.close();}
+});

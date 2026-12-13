@@ -346,6 +346,22 @@ export class MountainSignal {
       this.arc(c,3+age*5,.78,voices[i],.92*w);
     }
     if(u.state==='heart')this.voice(u);
+    if(u.state==='collapse') {
+      const t=u.stateT,k=clamp01((4.6-t)/1.76),lip=u.settling.peak;
+      if(k>0){
+        a.copy(lip);a.y-=1.65;
+        b.copy(lip);b.y+=7;
+        c.set(lip.x,Math.min(248,lip.y+141),lip.z);
+        this.ribbon(a,b,1.22,2.41,white,k*.78,k*.9);
+        this.ribbon(a,b,4,13,vein,0,k*.34);
+        this.ribbon(b,c,2.41,.23,white,k*.9,0);
+        this.ribbon(b,c,13,2.5,vein,k*.34,0);
+        for(let i=0;i<5;i++){
+          const p=clamp01((t-i*.22)*.42);
+          if(p>0 && p<1)this.arc(lip,4+66*p,1.84,voices[i]??white,k*(1-p));
+        }
+      }
+    }
     if(u.state==='fight') {
       if(u.phase===1)this.footholds(u,G.time.now);
       if(u.phase===2)this.vent(u,G.time.now);
