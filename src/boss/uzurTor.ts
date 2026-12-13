@@ -724,6 +724,11 @@ export class UzurTor {
     // than 100 m away. Leave the lead pass at the reached sand instead.
     const landing=p && !singer?.hasPlayer && singer?.canCallAt?.(p.x,p.z) ? p : undefined;
     singer?.summonForBoss?.(this.root.x,this.root.z,landing);
+    // The first broadside takes several seconds to surface and bring an
+    // exposed segment within lash range. Do not punish waiting at the
+    // Caller as camping. This only defers the first overhead stones.
+    const pass=singer?.callerSpot;
+    if(pass && p && Math.hypot(p.x-pass.x,p.z-pass.z)<17)this.rainCd=Math.max(this.rainCd,10.5);
   }
 
   private shelteredInTown() {
