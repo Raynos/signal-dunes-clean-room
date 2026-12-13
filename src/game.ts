@@ -158,6 +158,7 @@ export async function startGame(stage: Stage) {
     tracks.update(dt);
     G.terrainMesh.contact(playerRig);
     weapons.update(rawDt);
+    fx.updateWeapons?.(dt);
     singerVis.update(dt);
     wagon(dt);
     sites.update(dt);

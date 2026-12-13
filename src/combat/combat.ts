@@ -1114,15 +1114,9 @@ export class Combat implements CombatApi {
       if (a.slot === 'ranged' && a.type === 'skill') emit('combat:shoot', { attacker: pl, weapon: wid, charged: 1 });
       else emit('combat:swing', { attacker: pl, weapon: wid, combo: a.combo, heavy: a.heavy || a.type !== 'step' });
     }
-    // Swing arc / ground effects.
+    // Ground effects. Held-weapon traces sample the sockets after animation.
     const sh = step.shape;
     const reach = sh.reach * a.reachScale;
-    const o = fxClear();
-    if (a.slot !== 'ranged' && a.type !== 'ult' && reach > 0) {
-      o.yaw = a.yaw;
-      o.scale = reach;
-      fx('slash', m.pos.x, m.pos.y + 1.1, m.pos.z, o);
-    }
     if (tags.includes('shockwave') || a.type === 'ult') {
       const fwd = sh.kind === 'line' ? reach * 0.5 : 0;
       const x = m.pos.x - Math.sin(a.yaw) * fwd, z = m.pos.z - Math.cos(a.yaw) * fwd;
