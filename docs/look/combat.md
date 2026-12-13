@@ -312,3 +312,9 @@ Keep an ordinary blocked stride as an opening. With only the wrist left, a block
 On the real keyboard return to the chest, a third ram broke the left core. After the rider jumped off, a precisely aimed Loose rib press caught a moving Singer behind instead. A second approach eventually reached the rib and the diagonal finished the last crystal. The saved six-core state was verified.
 
 A selected grip owns its press through release and flight. Look away to reacquire the passing Singer. The regression uses a live local broadside at (−45.30, −77.69), first observing a Hook the Singer prompt, turning to the moving lip, holding Lash for three ticks, then releasing. The uncorrected replay mounted the Singer. The new replay landed on rib_l. Fourteen focused cases, the entire 18-case Singer landing file and typecheck passed.
+
+### From the eastern elbow to the Heart
+
+The first six-core Continue reached the outer lip while the mountain knelt at (16.759464, −131.916284), bearing 3.0137. Its elbow stood about 36 m above the sand. Both clear projected grips failed the ordinary 34 m check. Only the two ground launches (rib and elbow) now use the full visible 47 m cord length, still subject to a 27 m horizontal limit and real occlusion. Survey uses the same allowance.
+
+A real keyboard return from the earned save landed at x−115.4 z−154.3. The first throw near the opening roar fell and cost 113 HP. On the second attempt the player rose from the sand to the right elbow, landed on the dark band at 32.26, the shoulder at 34.91, the saddle at 36.26 and the gap at 37.98 through the shrug. The interact reached Heart at 41.08 and victory began at 52.34. Saved state retained all six cores and 0.90 seconds into the quiet. No debug state edits, route-informed controller with exact target data. Both isolated elbow checks passed in the physical world, as did the coincident Singer case and typecheck.
