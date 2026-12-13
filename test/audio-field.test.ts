@@ -16,7 +16,7 @@ function activity(data: Float32Array, sampleRate: number) {
 
 describe('positional battle audio', () => {
   it('assigns distinct authored tells to hunt decisions and ordinary creatures', () => {
-    const ids = ['shell_cut', 'fin_charge', 'rusk_pass', 'rusk_feint', 'stoop', 'charge', 'prism_charge', 'deadeye_glint', 'listener_pulse'];
+    const ids = ['shell_cut', 'fin_charge', 'rusk_pass', 'rusk_feint', 'stoop', 'charge', 'prism_charge', 'deadeye_glint', 'listener_pulse', 'pulses', 'ring'];
     const tells = ids.map((id) => threatTell(id));
     expect(new Set(tells.map(([sound]) => sound)).size).toBe(ids.length);
     for (const [sound, caption, range] of tells) {
@@ -26,6 +26,8 @@ describe('positional battle audio', () => {
     }
     expect(threatTell('bite', 'crawler')[0]).toBe('tell_claw');
     expect(threatTell('cut1', 'humanoid')[0]).toBe('tell_human');
+    expect(threatTell('pulses', 'caster')[1]).toContain('three notes');
+    expect(threatTell('ring', 'caster')[1]).toContain('across the floor');
   });
 
   it('reads position and height from the actual curved wake geometry', () => {

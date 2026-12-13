@@ -94,6 +94,21 @@ export const FIELD_SOUNDS: Record<string, Recipe> = {
     }
     brush(s, .11, .56, 480, 3860, .66, 3.4);
   }),
+  tell_echo_volley: cue(.62, 12, (s) => {
+    const notes = [318, 382, 470];
+    const breath = E.ahr(.016, .042, .125);
+    for (const [index, f] of notes.entries()) {
+      const at = index * .151;
+      s.layer({ at, dur: .19, src: 'tri', f: E.exp(f * .93, f, .056), a: (t) => breath(t) * .91 });
+      brush(s, at, .18, f * 3.4, f * 2.1, .78, 2.8);
+    }
+  }),
+  tell_echo_ring: cue(.8, 12, (s) => {
+    const swell = E.ahr(.072, .29, .4);
+    s.layer({ dur: .77, src: 'sine', f: E.exp(266, 152, .61), fm: [1.5, .1], a: (t) => swell(t) * .74 });
+    brush(s, .025, .76, 440, 1620, .93, 2.3);
+    brush(s, .26, .51, 2570, 1180, .61, 1.5);
+  }),
   tell_listener: cue(.74, 15, (s) => {
     knock(s, 0, 198, .14, .91);
     knock(s, .167, 113, .22, .67);
