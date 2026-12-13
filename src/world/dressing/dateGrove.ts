@@ -144,7 +144,7 @@ function bark(g:Grove,tree:Palm,r:Rng) {
       const n=axis(a);
       const point=p.clone().addScaledVector(n,radius*(1.+.054*Math.sin(5*a+2*j)));
       n.y=.075-.13*Math.cos(29*t)-.32*n.dot(direction)/h;
-      const index=g.vertex(point,n.normalize(),0x745036,.61+.32*r(),i*7/sides,t*steps,0,.083*t*t);
+      const index=g.vertex(point,n.normalize(),0x926a46,.79+.27*r(),i*7/sides,t*steps,0,.083*t*t);
       if(!i&&!j)origin=index;
     }
   }
@@ -161,11 +161,11 @@ function bark(g:Grove,tree:Palm,r:Rng) {
   }
   // Stagger old cut ends. The top lip faces the light, the bottom
   // disappears into a much darker layer of dried fibres.
-  const cutColors=[0x9b6638,0x674128,0x764826,0xbd8c54,0x896340];
+  const cutColors=[0xbf8754,0x875b3b,0x99613c,0xc79861,0xb28d5d];
   for(let j=0;j<steps;j++){
     const t=(j+.42)/steps;
     const top=Math.min(1,Math.max(0,(t-.78)*5));
-    const collar=.048+.12*top;
+    const collar=.042+.13*top;
     const radius=base(t);
     const nCuts=7;
     for(let i=0;i<nCuts;i++){
@@ -181,11 +181,11 @@ function bark(g:Grove,tree:Palm,r:Rng) {
         const normal=n.clone().addScaledVector(tangent,d*.8).addScaledVector(up,lift).normalize();
         return g.vertex(vertex,normal,col,sun,i+.5+d*.34,(t+height/h)*steps,1,.083*t*t);
       };
-      const low=point(.02,-.186,-.033,.21,-.48);
-      const left=point(-1,.042,-.025,.67,.07);
-      const tip=point(-.13+r()*.26,.09+.235*top+r()*.058,length,1.13,.08);
-      const right=point(1,.019,-.025,.67,-.07);
-      const inset=point(.11,.084+.12*top,-.05,.59,1.45);
+      const low=point(.02,-.171,-.011,.34,-.49);
+      const left=point(-1,.046,.011,.68,.13);
+      const tip=point(-.31+r()*.62,.082+.22*top+r()*.057,length,1.16,.23);
+      const right=point(1,.019,.002,.69,.04);
+      const inset=point(.11,.088+.12*top,-.05,.72,1.42);
       trunk[0].push(low,right,tip,low,tip,left,tip,right,inset,tip,inset,left);
       if(top>.34)trunk[1].push(low,right,tip,low,tip,left);
     }
@@ -198,7 +198,7 @@ function bark(g:Grove,tree:Palm,r:Rng) {
 // Integrate the tangent along a bow so standing spears, mature leaves
 // and old pendant leaves have different silhouettes from above as well.
 function crown(g:Grove,base:THREE.Vector3,r:Rng,size:number) {
-  const n=35+Math.floor(9*r()),rotation=tau*r();
+  const n=39+Math.floor(9*r()),rotation=tau*r();
   const live=[0x727335,0x636632,0x465429,0x506234,0x576b41,0x535d26,0x647144];
   const dry=[0x76512b,0x8f693a,0x613e21];
   for(let i=0;i<n;i++){
