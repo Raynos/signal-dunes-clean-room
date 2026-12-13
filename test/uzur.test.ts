@@ -373,6 +373,39 @@ describe('Scouts at the edge',()=>{
     }finally{singer.dispose();G.quests=G.singer=undefined;}
   },30000);
 
+  it('can lash a returning Singer before the first rockfall',async()=>{
+    start(['leg_fl'],{x:50.7,z:-150,yaw:Math.PI/2});
+    const {Singer}=await import('../src/mounts/singer');
+    const singer=G.singer=new Singer();
+    G.quests={currentStep:()=>({id:'legs'})};
+    let prompt=0;
+    G.events.on('ui:prompt',e=>{if(e.text==='Hook the Singer' && e.action==='alt')prompt=G.time.now;});
+    try{
+      d.rpg.addItem('singer_hook');
+      d.motor.teleport(-6.05,G.terrain.heightAt(-6.05,50.3)+.12,50.3);
+      const saved=u.serialize();
+      u.restore(saved);
+      d.frame(228); // Time in the wild during the walk from Lastwater
+      u.restore(saved);
+      d.frame(2);
+      const p=u.approachSpot()!;
+      const at=G.time.now;
+      d.motor.teleport(p.x,p.y,p.z,p.yaw);
+      d.until(()=>prompt>0,25);
+      trace('caught',p,prompt-at,d.received,u.log.attacks.rockfall);
+      expect(prompt-at).toBeLessThan(10);
+      d.frame(10); // A third of a second to read the prompt
+      d.tap('alt');
+      d.frame();
+      expect(singer.mode).toBe('hooked');
+      d.frame(14);
+      d.tap('jump');
+      d.until(()=>singer.riding,4);
+      expect(u.log.attacks.rockfall??0).toBe(0);
+      expect(d.received).toBe(0);
+    }finally{singer.dispose();G.quests=G.singer=undefined;}
+  },30000);
+
   it('can Rise clear of the west edge after the long pursuit',async()=>{
     start(ids.slice(2,4),{x:-127.084895,z:-89.680307,yaw:Math.PI/2});
     const {Singer}=await import('../src/mounts/singer');
