@@ -1,6 +1,6 @@
 // Persistent ambience bed: looped beds per layer, each played twice from different loop offsets and
 // panned apart (cheap decorrelated stereo from a mono buffer), smoothed toward targets every frame,
-// plus a wind gust model and sparse random one-shots (town chimes, cave drips, distant camels).
+// plus irregular wind gusts, cave drips and distant night animals. Town work is placed on actors.
 
 import { PRIO, sfxKey } from './bank';
 import type { BufferBank } from './bank';
@@ -47,7 +47,7 @@ export class Ambience {
   private gust = 0.5;
   private gustTarget = 0.5;
   private gustTimer = 0;
-  private timers: Record<string, number> = { town: 3, cave: 2, night: 6, wind: 8, storm: 5 };
+  private timers: Record<string, number> = { cave: 2, night: 6, wind: 8 };
   private hasPanner: boolean;
 
   constructor(ctx: AudioContext, out: AudioNode, bank: BufferBank, shot: OneShot) {
@@ -190,12 +190,6 @@ export class Ambience {
     const c = this.cur;
     const T = this.timers;
     const rp = () => (Math.random() * 2 - 1) * 0.9;
-    if (c.town > 0.05 && (T.town -= dt) <= 0) {
-      T.town = 2 + Math.random() * 6;
-      const x = Math.random();
-      const id = x < 0.4 ? 'town_chime' : x < 0.65 ? 'town_hammer' : x < 0.85 ? 'camel_grunt' : 'human_shout';
-      this.shot(id, c.town * (id === 'human_shout' ? 0.12 : id === 'camel_grunt' ? 0.3 : 0.45), rp(), 20 + Math.random() * 30);
-    }
     if (c.cave > 0.05 && (T.cave -= dt) <= 0) {
       T.cave = 0.8 + Math.random() * 3.5;
       this.shot('drip', c.cave * (0.4 + 0.6 * Math.random()), rp(), 4 + Math.random() * 14);
@@ -210,8 +204,4 @@ export class Ambience {
     }
   }
 
-  /** Warm the beds a layer needs (call when a layer is about to fade in). */
-  prewarm(): void {
-    for (const l of AMB_LAYERS) for (const [id] of BEDS[l]) this.bank.request('sfx', id, 0, PRIO.warm);
-  }
 }

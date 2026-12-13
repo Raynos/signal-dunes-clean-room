@@ -331,19 +331,20 @@ export class AudioEngine implements AudioApi {
     }
   }
 
-  /** Queue every sound for background rendering, most-used first. */
+  /** Warm one critical variation per sound. Unheard long effects stay outside the title's bank. */
   private warm(): void {
     const bank = this.bank;
     if (!bank) return;
     const ids = [...SFX_IDS].sort((a, b) => (SFX[a].pri ?? 3) - (SFX[b].pri ?? 3));
     for (const id of ids) {
-      const R = SFX[id];
-      const pri = R.pri ?? 3;
-      bank.request('sfx', id, 0, pri <= 1 ? PRIO.warm : PRIO.idle);
-      if (pri <= 1) for (let v = 1; v < varCount(R); v++) bank.request('sfx', id, v, PRIO.idle);
+      if ((SFX[id].pri ?? 3) <= 1) bank.request('sfx', id, 0, PRIO.warm);
     }
-    this.amb?.prewarm();
-    for (const s of ['explore', 'combat', 'town'] as MusicState[]) this.score?.prewarm(s, PRIO.idle);
+    this.prewarmSounds(['wind_loop', 'amb_whistle', 'singer_song']);
+    this.score?.prewarm('explore', PRIO.idle);
+  }
+
+  prewarmSounds(ids: readonly string[], priority: number = PRIO.warm): void {
+    for (const id of ids) if (SFX[id]) this.bank?.request('sfx', id, 0, priority);
   }
 
   // -------------------------------------------------------------------------------------------

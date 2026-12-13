@@ -7,6 +7,7 @@ import { E, Synth, crossfadeLoop, mtof, seedFrom } from './synth';
 import type { P } from './synth';
 import { ROAD_PHRASES, ROAD_VOICES, VOICE_DUR, VOICE_PITCH, voiceInstrument, writeVoice, type VoiceName } from './voices';
 import { FIELD_SOUNDS } from './fieldSounds';
+import { LIFE_SOUNDS } from './lifeSounds';
 
 export interface Recipe {
   /** Rendered length in seconds (for loops: the final loop length). */
@@ -174,6 +175,7 @@ function voiceStrike(voice: VoiceName): Recipe {
 
 export const SFX: Record<string, Recipe> = {
   ...FIELD_SOUNDS,
+  ...LIFE_SOUNDS,
   ...Object.fromEntries(ROAD_VOICES.map((voice) => [voiceInstrument(voice), voiceStrike(voice)])),
   voice_heart: voiceStrike('heart'),
   ...Object.fromEntries(ROAD_VOICES.map((voice) => [`voice_call_${voice}`, {
@@ -880,16 +882,17 @@ export const SFX: Record<string, Recipe> = {
     },
   },
   singer_song: {
-    // A whale through sand: gliding fundamental, upper harmonic sweeps, long echo.
-    dur: 4.4, vol: 0.85, far: 1000, duck: 0.3, send: 0.5, vars: 3, sr: LO, r: (s, v) => {
-      const k = [1, 1.12, 0.89][v % 3];
-      const f0 = E.pts(0, 70 * k, 0.8, 95 * k, 1.8, 88 * k, 2.6, 120 * k, 3.4, 80 * k);
-      const env = ahr(0.6, 2.2, 1.0);
-      s.voice({ dur: 3.8, f0, a: env, v0: V_U, v1: V_A, vowel: E.pts(0, 0, 1.5, 1, 3, 0.2), breath: 0.15, rough: 0.2, vib: [3, 0.2] });
-      s.layer({ dur: 3.8, src: 'sine', f: f0, fm: [1, 0.6], a: sc(env, 0.6), drive: 1.4 });
-      s.layer({ dur: 3.8, src: 'sine', f: (t) => (f0 as Fn)(t) * 3, a: sc(env, 0.15) });
-      s.layer({ at: 0.6, dur: 3.2, src: 'sine', f: E.pts(0, 400 * k, 1.2, 620 * k, 2.4, 540 * k, 3.2, 700 * k), vib: [5, 0.3], a: ahr(0.4, 1.8, 1, 0.12) });
-      s.layer({ dur: 3.8, src: 'sine', f: 32, a: sc(env, 0.4), drive: 2 });
+    // The animal bends the first Voice's four notes into one breath through armor and sand.
+    dur: 4.4, vol: .86, far: 1200, ref: 17, duck: .64, send: .36, vars: 3, sr: LO, r: (s, v) => {
+      const k = [1, 1.012, .985][v % 3];
+      const hz = (n: number) => mtof(n) * k;
+      const f0 = E.pts(0, hz(50) * .79, .43, hz(50), .91, hz(51), 1.25, hz(51), 1.68, hz(54), 2.24, hz(54), 2.62, hz(57), 3.43, hz(57) * .78, 3.88, hz(50) * .79);
+      const env = ahr(.24, 2.24, 1.66);
+      s.voice({ dur: 4.1, f0, a: env, v0: [291, 671, 1890], v1: [520, 1040, 2670], vowel: E.pts(0, 0, 1.45, .58, 2.65, 1, 3.88, .1), breath: .22, rough: .19, vib: [3.4, .13] });
+      s.layer({ dur: 4.1, src: 'sine', f: f0, fm: [1.002, .34], a: sc(env, .43), drive: 1.4 });
+      s.layer({ at: .13, dur: 3.87, src: 'tri', f: (t) => f0(t) * .499, lp: 560, a: sc(env, .32) });
+      s.layer({ at: .39, dur: 2.9, src: 'sine', f: (t) => f0(t) * 2.98, a: ahr(.3, 1.38, 1.18, .11) });
+      whoosh(s, 0, 1.69, 780, 350, .31, 2.3, .31);
       s.echo(0.42, 0.35, 0.35, 1500);
     },
   },
