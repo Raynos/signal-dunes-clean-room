@@ -123,6 +123,13 @@ export class Projectiles {
     for (let i = 0; i < PROJECTILE_TUNING.poolSize; i++) this.pool.push(this.makeSlot());
   }
 
+  /** A memory takes this mark before starting. Older world shots are left alone. */
+  mark(): number { return nextId; }
+
+  clear(since = 0): void {
+    for (const shot of this.pool) if (shot.live && shot.id >= since) this.end(shot, 'none');
+  }
+
   private makeSlot(): Slot {
     return {
       live: false, id: 0, kind: '', owner: null, hostile: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(),
