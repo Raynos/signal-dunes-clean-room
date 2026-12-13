@@ -2,6 +2,16 @@
 
 An inhabited desert seen at walking height. At first sight the white road and the well catch low light beneath the forked summit. Lastwater’s work is made of cloth, rope, clay and water, with night lamps showing the work under roofs. Beneath the town’s roads, the four Voices lead down into cut basalt and worn bronze. The missing fifth note leaves one empty socket and a physical stillness.
 
+## The old Erg haulway
+
+The south face falls away behind the first Spire. A courier chasing into the wash can find the haulers’ old way up. A banded survey ring shows first against the sky, then a timber sling station and a final ring near the upper work ledge. There is a separate sand descent beside the timber. Use the recorded native position in the low wash and the same high route lens from the keyway when checking both sides.
+
+| Section | Haulway application |
+|---|---|
+| §5.4 and §5.8 | Read the exact ground for every tie, brace, marker and ring. Find footing in the existing shaped shelf and fit the middle landing to the dirt beside it. |
+| §4.9 and §5.9 | Give the unloading deck planks of uneven length, blackened iron under the rope, and spare wood where repairs have been made. Keep the coarse form and close hardware in one small field batch with independent seeds. |
+| §5.6 and §11.9 | Side markers name the slide. Check the markers from ground height in the wash, the sling station from the first shelf, and the fall line from the ridge. Verify the casts and descent with the actual motor. |
+
 ## The Broken Caravan
 
 The fixed Broken Caravan lens holds the original tent ridges, three wagon silhouettes, foreground cairn and the broad way to the Salt Road saddle. The [registered concept](targets/wreck.jpg) guides material and form. [Before this pass](story-proof/wreck/before.jpg), the tent faces read as blue carpet panels at 200–250 pixels across, the right-hand cairn as a tower of sharp prisms, and the cart floors as continuous rectangles. The work is in the stitched and patched panels, slopes of the wheel rims and planks, and the points where the loads ended in the sand. A narrow old flag draws the eye to the wreck without crossing the camera line of the skitter fight.

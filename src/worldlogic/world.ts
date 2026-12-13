@@ -10,6 +10,7 @@ import { SPIRE_PLATFORM_RISE } from '../world/spireAccess';
 import { ERG_KEYWAY, POI, SPIRE_IDS } from '../world/zone';
 import { GLASSFALL_LINE, GLASSFALL_PAN } from '../quests/content/happenings';
 import { isPulpitHoistStop } from '../world/pulpitHoist';
+import { ERG_HAULWAY } from '../world/ergHaulway';
 import { saveGame } from '../rpg/save';
 import { LOST_CAMELS } from '../mounts/data';
 import type { Interactables, InteractDef } from './interact';
@@ -138,6 +139,13 @@ export class WorldScript {
       } else this.site(s);
     }
     for (const s of FOUND_SITES) this.site(s);
+    this.interact.add({
+      ...ERG_HAULWAY.tally, kind: 'read', group: 'world', radius: 2.4, prompt: 'Read the haulers’ tally', emit: false,
+      enabled: () => !G.combat?.inCombat,
+      onUse: () => !!G.dialog?.startLocal('erg_haulers_tally', 'The Haulers’ Tally', 'South face of the Erg',
+        'Lifted twelve clappers before the wind turned. Keep the mended sling on the middle hook. If you hear the thirteenth clapper in the wash, leave it. We paid for the last one with a broken leg.',
+        [{ text: 'Leave the tally.' }]),
+    });
     for (const s of REST_SITES) {
       if (s.id === ERG_REST.id) this.site(s, { enabled: () => this.canRestAtErg() });
       else if (isPulpitHoistStop(s.id)) this.site(s, { enabled: () => false });

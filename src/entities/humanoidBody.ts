@@ -19,6 +19,7 @@ import { hideGrain } from './garmentWear';
 import { glove } from './hands';
 import { portrait } from './portrait';
 import { headdress } from './headdress';
+import { bannerGreaves, bannerShoulder } from './bannerCoat';
 
 import { B, BONE_NAMES, REST, PARENT, type BoneId, type Outfit, MeshBuilder, r } from './humanoidKit';
 export { B, BONE_NAMES, type BoneId, type Outfit, type OutfitColors, LEG_LOWER, LEG_UPPER, ARM_LOWER, ARM_UPPER, HIP_HEIGHT } from './humanoidKit';
@@ -71,6 +72,7 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
   // ---- legs ----
   for (const s of [-1, 1]) {
     boots(m,o,s,hero);
+    if (o.captain) bannerGreaves(m,o,s);
     const sh = s < 0 ? B.shinL : B.shinR;
     const x = s * .097;
     if (AR && AR.kind !== 'jack') {
@@ -93,7 +95,8 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
     const x0 = s * 0.2, x1 = s * 0.215, x2 = s * 0.225;
     sleeves(m,o,s,hero);
     glove(m,o,s,hero);
-    if (o.pauldron === 'both' || (o.pauldron === 'left' && s < 0)) {
+    if (o.captain) bannerShoulder(m,o,s);
+    else if (o.pauldron === 'both' || (o.pauldron === 'left' && s < 0)) {
       // Shoulder guard: three lames stepping down the arm, each a shallow dome with a rolled rim
       const pc = AR?.plate ?? C.metal;
       const lame = (cx: number, cy: number, rx: number, ry: number, rz: number, bone: number, w: number) => {

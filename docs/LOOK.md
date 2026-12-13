@@ -485,3 +485,7 @@ The [left turn and returning sun](look/critic/r21/README.md#looking-back-through
 ## Setting down and pouring
 
 [The water seller and the market floor](look/critic/r23/README.md) · §§2.4, 4.3–4.5, 4.9, 6.7 and 8.2. Check both static and moving contact at the well. A vessel can reach its correct position and point the wrong way. Track the foot as well as the outlet of the serving jug. Both camera sizes found a minimum clearance of 41.5 mm after the wrist change.
+
+### What the oil reaches
+
+[Light on the serving hand and the drying rack](look/critic/r24/README.md) follows the clay from the turned wheel through the inside of a drinking bowl, the first ring on the water, and a late shift in Lastwater. The light uses the actual glass centres. The town and actors read the same radial visibility maps. The second light on Nettle’s rack brought the west return to 174 draws and 639,524 triangles on the landscape phone tier. The lamp can warm a passing hand, though the hand does not cast a new shadow into the oil map. Check real handset frame time on cold approach. Keep the two camp slots independent and the bowl’s surface bound to its own profile.

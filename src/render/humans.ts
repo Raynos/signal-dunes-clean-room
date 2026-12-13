@@ -343,7 +343,7 @@ const ENEMY: Record<string, { o: () => Outfit; w: string; scale?: number; offhan
   rider_gilded: { o: () => outfit(O.raider, { seed: 33, colors: { tunic: 0x6a4a1a, metal: 0xd8b04a, head: 0xd8b04a, scarf: 0xf0e0b0, cloak: 0x8a6a2a } }), w: 'lance', scale: 1.05 },
   captain_rusk: { o: () => outfit(O.raider, {
     seed: 34, build: 1.18, skirt: .285,
-    captain: { jaw: .036, cheeks: .055, nose: 1.19, mouth: 1.08, brow: 2.5, eyes: 1.04,
+    captain: { jaw: .036, cheeks: .055, nose: 1.19, mouth: 1.08, brow: 2.3, eyes: .865,
       weathering: .92, hair: 0x32201e, iris: 0x90501f, scar: 1 },
     colors: { tunic: 0x39313a, trousers: 0x362930, wraps: 0x724439, leather: 0x4c2f24,
       metal: 0xb58145, head: 0x383534, skin: 0x9e5e40, scarf: 0xb82d19, cloak: 0x9e201c, trim: 0xe2a654 },
