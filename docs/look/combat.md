@@ -498,3 +498,7 @@ On the second run, 1797184094307-004-rusk.jpg showed the courier's face passing 
 ### Second journey, one loaded build
 
 [Route, missed approaches, controls, timings and six unedited screenshots](combat-proof/journey.md). New through the ending on the source at 555b984, assisted desktop keyboard and mouse. Zero falls, zero automatic movement rescues. The Singer sheltered the wagon and the courier followed the moving left rib into the final climb. The save confirms the crew returned.
+
+### R1 repair and review register
+
+[Review rows and outstanding evidence](combat-proof/review.md). The fresh idle, pause, title Continue and Salt Road trace all held the attack limit. With the same final loadout as the second journey, standing attacks could deal significant damage on the southern sand but failed to finish either phase.

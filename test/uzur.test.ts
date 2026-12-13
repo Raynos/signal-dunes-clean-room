@@ -29,9 +29,9 @@ beforeAll(async()=>{
   G.sleeperRig=new SleeperRig();
 },120000);
 
-function start(cores:string[]=ids.slice(0,5),site=west,hz=30){
+function start(cores:string[]=ids.slice(0,5),site=west,hz=30,kit?:string[]){
   seedBoss(112);
-  d=new Duel(-112,-142,15,undefined,hz);
+  d=new Duel(-112,-142,15,kit,hz);
   u=G.uzur=new UzurTor();
   u.init();
   u.restore({state:'awake',broken:cores,...site});
@@ -267,8 +267,9 @@ describe('Pilgrim',()=>{
   },30000);
 });
 describe('stride',()=>{
-  it('a stationary archer can land hits but dies on the southern sand',()=>{
-    start([]);
+  it.each([[0,false],[0,true],[4,true]] as const)('a stationary archer can land hits but dies on the southern sand, %i cores broken, Banner bow %s',(broken,banner)=>{
+    // Level and loadout from the second New campaign. No supplied healing.
+    start(ids.slice(0,broken),west,30,banner?['scimitar_shamshir','bow_banner','whip_thundercrack','garb_bannerbreaker']:undefined);
     d.motor.teleport(-75,G.terrain.heightAt(-75,-81)+.12,-81);
     d.combat.setStance('ranged',true);
     d.hold('alt',true);
@@ -277,8 +278,8 @@ describe('stride',()=>{
       const c=u.cores.filter(x=>x.exposed&&!x.broken).sort((a,b)=>d.motor.pos.distanceTo(a.center)-d.motor.pos.distanceTo(b.center))[0]??u.cores[0];
       const dist=d.motor.pos.distanceTo(c.center);
       d.aim.copy(c.center);
-      d.aim.y+=dist*dist*.0014;
-      d.hold('attack',f%46<33);
+      d.aim.y+=dist*dist*(banner ? .00095 : .0014);
+      d.hold('attack',banner?f%29<21:f%46<33);
       d.frame();
       if(prev!==d.dealt || last!==d.received){
         trace('strike',G.time.now.toFixed(1),u.move,c.index,Math.round(dist),d.dealt-prev,d.received-last,d.player.hp,d.weakHits);
@@ -286,8 +287,10 @@ describe('stride',()=>{
         last=d.received;
       }
     }
-    expect(d.dealt).toBeGreaterThan(500);
-    expect(u.bearing.feet[0].banks+u.bearing.feet[1].banks).toBeGreaterThan(0);
+    expect(d.dealt).toBeGreaterThan(banner?5000:500);
+    expect(u.cores.slice(broken,broken?6:4).some(c=>!c.broken)).toBe(true);
+    if(!broken)expect(u.bearing.feet[0].banks+u.bearing.feet[1].banks).toBeGreaterThan(0);
+    else expect(u.log.attacks.rockfall).toBeGreaterThan(0);
     expect(d.player.alive).toBe(false);
   },30000);
 });
