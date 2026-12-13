@@ -17,6 +17,7 @@ class Foot {
   readonly edge:HitZone={id:'heel',center:this.heel,radius:3.38,mult:2.64,active:false};
   armed=false;
   age=10;
+  recoil=0;
   down=0;
   flare=0;
   strikes=0;
@@ -40,6 +41,7 @@ export class Bearing {
     this.sway=this.brace=this.impactWait=0;
     for(const f of this.feet) {
       f.age=10;
+      f.recoil=0;
       f.fall=f.flare=f.down=0;
       f.armed=f.edge.active=false;
     }
@@ -81,6 +83,7 @@ export class Bearing {
       const c=u.cores[i],a=u.contacts[i];
       const ground=G.terrain.heightAt(a.x,a.z);
       f.age+=dt;
+      f.recoil=Math.max(0,f.recoil-dt);
       if(walking && lift[i]>(c.broken?.22:.52))f.armed=true;
       if(!walking)f.armed=false;
       if(walking && f.armed && lift[i]<.18 && f.age>.8 && a.y-ground<4.2) {
@@ -141,6 +144,7 @@ export class Bearing {
     ramPoint.set(a.x,G.terrain.heightAt(a.x,a.z)+5.42,a.z);
     if(!s.ramTarget(ramPoint,13.4))return;
     this.impactWait=2.33;
+    f.recoil=3.3;
     u.log.rams++;
     const speed=clamp01(((s.lastRamSpeed||18)-12)/16);
     c.forceDamage(c.maxHp*(.17+.079*speed+(c.loaded?.048:0)));
