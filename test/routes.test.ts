@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { G } from '../src/core/g';
 import { Routes } from '../src/worldlogic/routes';
 import { NPC } from '../src/world/cast';
+import { climbFoot, PULPIT_GATE } from '../src/world/climbs';
 import { ERG_KEYWAY, LASTWATER_REST, POI } from '../src/world/zone';
 import { RAZOR_TRAIL } from '../src/world/razorTrail';
 import { waterLevel } from '../src/world/waterLevel';
@@ -61,6 +62,45 @@ describe('route service', () => {
     expect(view.path.length).toBeGreaterThan(1);
     expect(view.path[0]).not.toEqual(view.final);
   });
+
+  test.each([['roost', 'kite_roost'], ['pulpit', 'spire_redwall']] as const)(
+    '%s guidance advances from the marked foot through the real timber decks and rim', (id, poi) => {
+      const previous = { story: G.story, camels: G.camels };
+      const routes = new Routes();
+      const foot = climbFoot(id);
+      const destination = { ...POI[poi], y: foot.m.top };
+      const stages = G.grapplePoints.list.filter(p => p.kind === 'stage' && p.src.startsWith(`${id}_`));
+      const rims = G.grapplePoints.list.filter(p => p.kind === 'rim' && p.massif?.id === foot.m.id);
+      G.story = new Story();
+      try {
+        if (id === 'pulpit') {
+          place(PULPIT_GATE.x + 4, PULPIT_GATE.z + 8);
+          const locked = routes.routeTo(destination)!;
+          expect(locked.path.at(-1)?.name).toBe('Unlock the Pulpit gate');
+          expect(locked.path.every(p => p.y < 12)).toBe(true);
+          G.story.set('pulpit_gate_open');
+        }
+        expect(stages.length).toBeGreaterThan(1);
+        place(foot.x, foot.z);
+        G.camels = { riding: true };
+        expect(routes.routeTo(destination)?.next.name).toBe('Dismount for the lash climb');
+        G.camels = { riding: false };
+        for (let i = 0; i < stages.length; i++) {
+          const grip = stages[i].pos;
+          const view = routes.routeTo(destination)!;
+          expect(view.blocked).toBe(false);
+          expect(view.next).toMatchObject({ x: grip.x, y: grip.y, z: grip.z, name: 'Lash to the next timber deck' });
+          expect(view.path.at(-1)?.name).toBe(destination.name);
+          place(grip.x - foot.dx * 1.7, grip.z - foot.dz * 1.7, grip.y - 0.35);
+        }
+        const ledge = routes.routeTo(destination)!.next;
+        expect(ledge.name).toBe('Lash over the rim');
+        expect(rims.some(({ pos }) => pos.x === ledge.x && pos.y === ledge.y && pos.z === ledge.z)).toBe(true);
+      } finally {
+        Object.assign(G, previous);
+      }
+    },
+  );
 
   test('a Hidden Pool chart pin leads to reachable shore and a walking route avoids the flooded floor', () => {
     const routes = new Routes();
