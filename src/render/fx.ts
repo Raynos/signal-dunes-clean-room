@@ -667,6 +667,19 @@ export class Fx {
     const hasC = e.color !== undefined;
     if (hasC) _c.setHex(e.color!);
     switch (kind) {
+      case 'uzur_grit':
+      case 'uzur_scree': {
+        const falling=kind==='uzur_grit',n=falling?16:12;
+        const sand=this.sand;
+        this.chips(x,y,z,n,.32,.23,.16,4.26*s,.13*s,dx,dy,dz);
+        for(let i=0;i<n;i++){
+          const a=i/n*Math.PI*2,r=s*rnd(.78,2.7);
+          const ux=Math.sin(a)*r,uz=Math.cos(a)*r;
+          this.dust.add(x+ux,y+1.24,z+uz,ux*1.41,falling?rnd(-8,2):rnd(2,13),uz*1.41,
+            rnd(1.37,2.4),s*.83,s*rnd(4.1,8.2),sand.r,sand.g,sand.b,rnd(.24,.54),PUFF,falling?13:1.2,falling?.1:.81);
+        }
+        break;
+      }
       case 'uzur_spire':
         this.mountainSignal.answer(x,y,z,s);
         break;
