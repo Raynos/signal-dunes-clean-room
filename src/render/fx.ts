@@ -103,7 +103,9 @@ class ParticleBatch {
             vec3 vv = (viewMatrix * vec4(aVel.xyz, 0.0)).xyz;
             vec2 ax = normalize(vv.xy + vec2(1e-5, 0.0));
             float len = size * (1.0 + aVel.w * length(aVel.xyz));
-            off = ax * position.y * len + vec2(-ax.y, ax.x) * position.x * size;
+            // Columns (right, axis) must preserve the source winding.
+            // Mirroring the first one culls every stretched quad.
+            off = ax * position.y * len + vec2(ax.y, -ax.x) * position.x * size;
           } else {
             float cr = cos(aMisc.x), sr = sin(aMisc.x);
             off = vec2(position.x * cr - position.y * sr, position.x * sr + position.y * cr) * size;
