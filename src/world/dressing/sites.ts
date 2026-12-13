@@ -105,8 +105,15 @@ function camp(A: Area, x: number, z: number, seed: number, cols: [number, number
 
 function standingStones(A: Area, x: number, z: number, n: number, r: number, h: number, seed: number) {
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + seed;
-    A.rocks.rock(x + Math.sin(a) * r, z + Math.cos(a) * r, h * (0.75 + 0.5 * Math.abs(Math.sin(i * 2.7 + seed))), seed * 10 + i, { sy: 2.6, sink: 0.25, tilt: 0.12, collide: true, blocky: 4.5 });
+    // The eastern side has been scoured away by the returning Singer.
+    // Keep the 10 m mouth open from the Caller to the riding lane.
+    const a = Math.PI + i * Math.PI / (n - 1);
+    const foot = r + .8 + .67 * Math.cos(i * 2.5);
+    const scale = h * (.64 + .25 * Math.abs(Math.sin(i * 2.7 + seed)));
+    A.rocks.rock(x + Math.sin(a)*foot, z + Math.cos(a)*foot, scale, seed*10 + i, {
+      sy: 1.55 + 1.75 * Math.sin(i*Math.PI/(n-1)), sink: .25, tilt: .12,
+      collide: true, blocky: 4.5,
+    });
   }
 }
 
