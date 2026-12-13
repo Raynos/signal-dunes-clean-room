@@ -24,6 +24,8 @@ Two fresh emulated portrait runs followed the actual dialogue action. The first 
 
 All three wheel and axle contacts passed the terrain check. A fresh desktop run cleared the wreck, opened the water-cart interaction, found First Sight and reached Warden through the actual gate at level 2 with 145 health and three drinks, in 41.3 seconds of simulation. The world collision stamp still matched `579aa6ff06b7b463` in the headless world. The wider pre-trim geometry stayed within 156 draws and 659,740 triangles across the fixed landscape phone lens, including shadow and post-processing. First Sight retained 112 draws and 351,870 in the same checks.
 
+[The reached Watch-post on an earned portrait Continue](story-proof/razor/watchpost-input.jpg). The route marker represents the 14 m summit while the quest retains its 8 m minimum and 9 m horizontal reach. On the outer ledge the compass can lead to the near edge of that reach on the actual cap mesh. The normal touch lash caught Nettle’s load and then the Lastwater Rock lip. The courier advanced to Brask at (−28.49,14.85,−10.55) with full 145 health and three drinks. The next compass turn was the striped sand-chute entry at (−29.9,14.23,−13.65).
+
 ## The Bone Road to the Razor
 
 The uncoached rider crossed the loose end of the Razor in a dust front, then returned on foot in darkness. Calibrating the Chart from both z=0 gate icons and its 100 m scale places the first stall near (−169,83). There the actual surface is 66° loose sand and the old compass could say “Follow the path” at a generic grid node. In a separate genuine landscape touch run, a straight line off the road also caught Patience at (−52.6,17.4) against the west gate rock. The opening at z≈12.6 took the same mount cleanly through.
