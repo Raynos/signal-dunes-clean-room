@@ -18,6 +18,7 @@ An inhabited desert seen at walking height. At first sight the white road and th
 | §9.1b Effect proof | Existing `fx:spawn` and authored sockets | One low-level pulse per struck chime, one dust sigh for the fifth. Compare muted and live. |
 | §9.1b Physical outcome | `buildStoryWork` and `buildRoadStory` read the same work, branch and aftermath state as interactions | One bag ties to both carriers’ palms. The catching eye stays at the moving Nettle anchor. Glass has one short light line beginning at the branch’s lever, with grounded geometry continuing toward the spire. |
 | §9.3 Caravan direction | `CaravanEvent.flankPoint` drives one live signal pennant | Only one flag stands during the five seconds before a wave. It uses the same world point as the pressure rule. Aftermath markers reuse geometry and leave the protected route open. |
+| §4.4 and §5.5 Red Road interruption | A live toll places two matched rails and colliders on the road, and routes go round the occupied section | 3.2 m centre gap. The two rails lift on a protected break and return when the call resumes. The colliders only exist during the toll and wait for occupied ground to clear. |
 | §11.2 First-play evidence | Existing play harness and fixed gameplay cameras | Keep scripted fixtures distinct from input runs. |
 
 ## Reference and proof cameras
@@ -32,6 +33,8 @@ An inhabited desert seen at walking height. At first sight the white road and th
 
 - [Razor from normal desktop inputs](story-proof/razor-input.jpg). The run continued from a saved first ride, remounted at the pen, took the windward trail at full health, then slid below the crest to Threadneedle.
 - [Staged range before impact](story-proof/range-staged-before.jpg) and [staged range during the fall](story-proof/range-staged-hit.jpg). The fixture holds position while the actor receives hits. The posts lean on their hinges, and the hit kite loses its line before it reaches the ground.
+- [Staged Red Road during a toll](story-proof/toll-staged.jpg). The local event starts while the Kesh objective stays tracked. The rails define the centre opening and the riders can approach on either side.
+- [Staged west branch before the strike](story-proof/glass-staged.jpg). The seated glass and path stay local to the branch the player grounded.
 
 ## Presentation handoffs
 
@@ -43,7 +46,7 @@ An inhabited desert seen at walking height. At first sight the white road and th
 | Nettle’s catch and Brask’s kite | `G.worldState.lesson.load` carries position, active, caught and age. On success `nettle_load_caught`. After both kites fall, Nim carries the folded paper and the glyph follows `G.life.recoveredKite` at his actual hand. The hand-in triggers `brask_kite_glyph` and `kite_glyph_seen`. |
 | Lastwater Rock descent | `watchChuteSpine()` starts at the two cloth strips near (−27,14,−15), opens out near (10,−13,−14) and takes the player around the north side to Brask. Crouch to ride the sand after clearing the lip. |
 | Hask’s gate and the Razor | The west gate through x=19.4 is open from z=2.4 to 5.6. From the Bone Road the next route leads to the pale windward shoulder at (−156,78), provides a dismount point and follows the compact path up to the crest. |
-| Buried Erg keyway and high nests | `G.worldState.lesson.foundationExposed` toggles the footing at (−172,193). `worldState.barbNests` identifies three usable nests with a persistent `picked:<id>` flag. |
+| Buried Erg keyway and high nests | `G.worldState.lesson.foundationExposed` toggles the footing at (−172,193). The hand-operated pry bar sits at (−174,194) on the fighting approach to the dais. `worldState.barbNests` identifies three usable nests with a persistent `picked:<id>` flag. |
 | Marrow hold | `marrow_lee`, `marrow_notch`, `marrow_wings` report the x,z spawn origin. The first two send a low puff around rock cover, and the third sends a higher signal to mark the kites’ approach. |
 | Glass conduction | `G.worldState.conduction` exposes charge age and endpoint positions. `set:glass_conductor_1` through `3` mark seated cores. `glass_key_placed` opens the three `ground_<side>_conductor` handles. `glass_grounded_via` stores the chosen branch and `glass_conduction` signals the 2.4-second transit. |
 | Underground chamber and its clues | `G.dungeon.signals.counterweight` gives the y coordinate and solved level. `signals.note` reports the active stroke. `G.dungeon.silence` marks the silent fifth. Layout points `clue_hall`, `clue_stair`, `clue_loft`, `supply_door`, `supply_bed`, `exit_shortcut` give entry and look targets. |

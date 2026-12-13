@@ -91,6 +91,19 @@ describe('route service', () => {
     expect(Math.hypot(arrival.x - spire.x, arrival.z - spire.z)).toBeLessThan(40);
     expect(Math.hypot(arrival.x - spire.x, arrival.z - spire.z)).toBeGreaterThan(6);
   });
+
+  test('a toll diverts the Red Road until the acting crew leaves', () => {
+    const routes = new Routes();
+    const p = { x: 62, y: G.terrain.heightAt(62, 14), z: 14 }, goal = { x: 103, z: 15 };
+    const site = { x: 82, z: 15 };
+    const before = routes.walk(p, goal);
+    G.happenings = { active: { site }, roadBlocked: (road: string) => road === 'east' };
+    const during = routes.walk(p, goal);
+    expect(during.length).toBeGreaterThan(before.length);
+    expect(during.some((q) => Math.abs(q.z - site.z) > 8.4)).toBe(true);
+    G.happenings = null;
+    expect(routes.walk(p, goal)).toEqual(before);
+  });
 });
 
 test('the watch-post has a supported gentle-enough descent and a path to Brask', async () => {

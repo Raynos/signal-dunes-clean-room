@@ -4,7 +4,7 @@
 // check in the headless test asserts nothing in the content is missing from this table.
 
 import { NPC } from '../world/cast';
-import { POI, MASSIFS } from '../world/zone';
+import { POI, MASSIFS, ERG_KEYWAY } from '../world/zone';
 import { UC_ROOMS } from '../quests/content/mainQuest';
 import { ROAD_CAMPS } from '../mounts/data';
 import { PULPIT_GATE } from '../world/climbs';
@@ -48,7 +48,7 @@ export const QUEST_SITES: SiteDef[] = [
   // II. Lastwater
   { id: 'nettle_load', kind: 'lash_load', prompt: 'Examine Nettle’s practice load', x: -27, z: -1, r: 2.5 },
   // III. The First Voice
-  { id: 'erg_foundation', kind: 'foundation', prompt: 'Clear the packed sand by hand', x: SPIRE.erg.x + 4, z: SPIRE.erg.z - 3, r: 3 },
+  { id: 'erg_foundation', kind: 'foundation', prompt: 'Pry open the packed keyway', ...ERG_KEYWAY.pry, r: 3.65 },
   { id: 'spire_erg', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.erg.x, z: SPIRE.erg.z, r: 4, item: 'voice_key_erg' },
   // IV. What the Bones Know
   { id: 'spire_wormgrave', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.marrow.x, z: SPIRE.marrow.z, r: 4, item: 'voice_key_marrow' },

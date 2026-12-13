@@ -224,6 +224,7 @@ export const GLASS_Y = -15;
 export const BASE_Y = -11;
 /** The Sleeper (boss mountain) dormant centre. */
 export const SLEEPER = { x: 138, z: -178, baseR: 78, peakY: 168 };
+export const ERG_KEYWAY = { bed: { x: -172, z: 193 }, pry: { x: -174, z: 194 } };
 
 // ---------------------------------------------------------------------------------------------
 // The Undercroft (mini dungeon). A sealed volume under the sand south-east of Lastwater.

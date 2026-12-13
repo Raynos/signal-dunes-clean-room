@@ -82,7 +82,7 @@ export function initWorldLogic(): WorldLogic {
   const social = new DesertSocial(interact, routes);
   const trials = new Memories();
   const sideScenes = new SideScenes(interact, routes);
-  if (G.scene && G.terrain) dressRoadStory = buildRoadStory(G.scene, G.happenings ?? null, sideScenes);
+  if (G.scene && G.terrain) dressRoadStory = buildRoadStory(G.scene, G.happenings ?? null, sideScenes, world);
   wl = { interact, gate, npcs, discovery, weather, targets, world, routes, life, social, trials, sideScenes, cheat };
 
   G.interact = interact;
