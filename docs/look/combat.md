@@ -318,3 +318,13 @@ A selected grip owns its press through release and flight. Look away to reacquir
 The first six-core Continue reached the outer lip while the mountain knelt at (16.759464, −131.916284), bearing 3.0137. Its elbow stood about 36 m above the sand. Both clear projected grips failed the ordinary 34 m check. Only the two ground launches (rib and elbow) now use the full visible 47 m cord length, still subject to a 27 m horizontal limit and real occlusion. Survey uses the same allowance.
 
 A real keyboard return from the earned save landed at x−115.4 z−154.3. The first throw near the opening roar fell and cost 113 HP. On the second attempt the player rose from the sand to the right elbow, landed on the dark band at 32.26, the shoulder at 34.91, the saddle at 36.26 and the gap at 37.98 through the shrug. The interact reached Heart at 41.08 and victory began at 52.34. Saved state retained all six cores and 0.90 seconds into the quiet. No debug state edits, route-informed controller with exact target data. Both isolated elbow checks passed in the physical world, as did the coincident Singer case and typecheck.
+
+### Keep tension during the opening roar
+
+The eastern elbow rose by about 20 m after takeoff. A fixed 2.2 s cut-off dropped the rider three metres short despite a clear pull. A moving shoulder now earns only the time needed to cover its actual additional rise at the usual pull speed, capped at 0.85 s. Intervention for a genuine obstruction is unchanged. The early throw failed at 30 and 60 Hz before this change, then landed at 30, 60 and 120 Hz. Eight focused cases and typecheck passed.
+
+Replayed the same earned keyboard checkpoint. First catch landed on the right elbow during the roar at 22.83 s, then band at 24.90, shoulder at 27.68, saddle at 29.15, gap at 30.46. KeyF set the Heart at 31.73, victory at 42.96. HP stayed at 535 through that climb. Inspected the saved quiet beat after the body settled. The pilot used exact projected positions and real inputs. These are separate campaign checkpoint replays with a controller that knows the route.
+
+### Scout departure under a resting fist
+
+Replayed the touch save after its first kneeling turn and Kettle rest at yaw −3.039742. Its right hand really does reach the road, at (−18.93, 7.10, 30.43), 23.43 m horizontally from the scout. That prevented departure even after the mountain had stopped. The fist now blocks arrivals as before, and all checks still run for live attacks. A fully downed body waiting for re-entry cannot bar the outgoing scout. The exact six-break approach failed before the change. Both it and the walking Lastwater case passed afterward.

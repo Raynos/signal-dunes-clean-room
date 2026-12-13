@@ -1970,7 +1970,10 @@ export class UzurTor {
        G.threats?.count || this.onApproach || this.sweep.active ||
        (this.state!=='roam' && this.state!=='fight'))return false;
     if(Math.hypot(this.root.x-p.x,this.root.z-p.z)<115 && Math.hypot(p.x-TOWN.x,p.z-TOWN.z)>TOWN.r+3)return false;
-    if(this.nearThreat(p))return false;
+    // A kneeling hand can extend 160 m and hang over the scout road.
+    // It cannot strike on departure. Still keep all arrivals clear of it.
+    const stationary=this.state==='roam' && this.brokenLegs===4 && this.move==='none';
+    if(this.nearThreat(p,!stationary))return false;
     return this.brokenLegs>0 || this.reachedFinale();
   }
 
@@ -1979,8 +1982,8 @@ export class UzurTor {
     return step==='legs'||step==='chest'||step==='crown';
   }
 
-  private nearThreat(p: Spot) {
-    for(const f of this.contacts)if(Math.hypot(p.x-f.x,p.z-f.z)<31)return true;
+  private nearThreat(p: Spot,checkLimbs=true) {
+    if(checkLimbs)for(const f of this.contacts)if(Math.hypot(p.x-f.x,p.z-f.z)<31)return true;
     for(const h of this.hazards.list)if(Math.hypot(p.x-h.x,p.z-h.z)<h.r+11)return true;
     for(const e of enemies)if(e.alive && Math.hypot(p.x-e.pos.x,p.z-e.pos.z)<(e.mode==='combat'?38:22))return true;
     return false;

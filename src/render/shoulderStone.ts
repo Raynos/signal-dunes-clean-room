@@ -2,7 +2,7 @@
 // the mountain. The open blue edge is a fresh break through that old stone.
 import * as THREE from 'three';
 import { G } from '../core/g';
-import { mulberry32 } from '../core/math';
+import { mulberry32, smoothstep } from '../core/math';
 import type { Combat } from '../combat/combat';
 import type { SleeperRig } from '../entities/sleeperRig';
 import type { Shoulder, Stratum } from '../boss/shoulder';
@@ -133,7 +133,13 @@ function flake(b:Stratum,mat:THREE.Material) {
 
 // One coloured vein pass for all reachable lips, the sheltered centres and
 // the interrupted circle of the last socket. The outline moves with the bone.
-const N=3600;
+// Stand high enough to find from the sand. When a climber nears the hook
+// the shards settle flush with the bed, even if its lip is behind their head.
+// Camera distance covers crossing in front of a second hook on the way past.
+export function gripBloom(foot:number,lens:number) {
+  return smoothstep(2.9,13,foot)*smoothstep(2.25,10,lens);
+}
+const N=7800;
 class Quartz {
   readonly mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private readonly pos=new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage);
@@ -154,19 +160,22 @@ class Quartz {
     this.col.setXYZ(i,(.29+1.46*warm)*k,(1.75-.86*warm)*k,(2.23-2*warm)*k);
   }
   private chip(p:V,x:number,y:number,h:number,k:number,a:number,warm=0) {
-    const half=.17*h,dx=Math.cos(a),dy=Math.sin(a);
     const px=p.x+x,py=p.y+y,z=p.z;
-    const ax=px+half*dx,ay=py+half*dy,bx=px-half*dx,by=py-half*dy;
-    this.vertex(ax,ay,z+.13*h,.44*k,warm);
-    this.vertex(bx,by,z+.16*h,1.15*k,warm);
-    this.vertex(px+.03,py,z+h,k,warm);
-    this.vertex(ax,ay,z+.13*h,k,warm);
-    this.vertex(bx,by,z+.16*h,.4*k,warm);
-    this.vertex(px,py,z-.87*h,k,warm);
-    const d=.18*h;
-    this.vertex(px+dy*d,py-dx*d,z,.82*k,warm);
-    this.vertex(px-dy*d,py+dx*d,z,.53*k,warm);
-    this.vertex(px+.03,py,z+h,k,warm);
+    const r=.145*h,dx=.14*h*Math.sin(a),dy=.085*h*Math.cos(a);
+    // A pair of unlike terminations, with a sharp value change across
+    // the fractured waist. Only one facet carries the hot inner light.
+    for (let j=0;j<5;j++) {
+      const u=a+T*j/5,w=a+T*(j+1)/5;
+      const ax=px+r*Math.cos(u),ay=py+r*Math.sin(u),az=z+.065*h*Math.sin(2*u);
+      const bx=px+r*Math.cos(w),by=py+r*Math.sin(w),bz=z+.065*h*Math.sin(2*w);
+      const gain=k*(.18+.16*Math.cos(u+.36)+.58*+(j===2));
+      this.vertex(ax,ay,az,.12*gain,warm);
+      this.vertex(bx,by,bz,1.14*gain,warm);
+      this.vertex(px+dx,py+dy,z+h,.83*k,warm);
+      this.vertex(bx,by,bz,.18*gain,warm);
+      this.vertex(ax,ay,az,.85*gain,warm);
+      this.vertex(px-.5*dx,py-.5*dy,z-.76*h,.38*k,warm);
+    }
   }
   private jewel(q:V,i:number,h:number,k:number) {
     const phi=T*i/5;
@@ -193,15 +202,17 @@ class Quartz {
       const grip=b.gripLocal,q=b.base;
       const swell=b===s.transfer || b.grip===(G.combat as Combat)?.grappleCandidate;
       const pulse=.85+.15*Math.sin(3*t+b.index);
-      const k=(swell?2.16:1)*pulse;
+      const k=(swell?1.72:1)*pulse;
+      const bloom=gripBloom(G.motor.pos.distanceTo(b.grip),G.camera.position.distanceTo(b.grip));
       // A bright wedge inside an irregular cluster, seen from above and below.
       // Reaching the summit uncovers the fifth cut. Retract the distant
       // beacon so the socket and the player's hand remain visible.
       const opened=!b.side && (s.support===b || owner.state==='heart');
-      if(!opened)for(let i=-2;i<=2;i++) {
-        const r=i*.29;
-        const j=s.fold*Math.sin(37*t+i)*.071;
-        this.chip(grip,r+j,-r*.66,1.86-Math.abs(i)*.48,k,i*.68);
+      if(!opened && bloom>.015)for(let i=-2;i<=2;i++) {
+        const r=i*.24;
+        const j=s.fold*Math.sin(37*t+i)*.065;
+        const h=(1.44-.43*Math.abs(i)+.08*Math.sin(i*3.7))*bloom;
+        this.chip(grip,r+j,-r*.53,h,k,i*.68);
       }
       const summit=!b.side;
       if(!summit && b!==s.support && b!==s.transfer)continue;
@@ -221,7 +232,7 @@ class Quartz {
       }
       if(summit) {
         for(let i=0;i<4;i++){
-          if(opened)this.jewel(q,i,.31,.72+.13*Math.cos(t+i));
+          if(opened || bloom<.26)this.jewel(q,i,.31,.72+.13*Math.cos(t+i));
           else this.chip(q,1.32*Math.sin(T*i/5),1.32*Math.cos(T*i/5),.66,1.17,T*i/5,.88);
         }
         // PlayerRig carries the physical fifth stone into this empty cut.

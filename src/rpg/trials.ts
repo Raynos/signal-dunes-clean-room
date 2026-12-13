@@ -162,7 +162,6 @@ export class Memories {
     (G.cam as typeof G.cam & { snap?: (yaw: number, pitch: number) => void })?.snap?.(m.yaw, -0.04);
     const entry = spot;
     G.interact?.add?.({ id: 'leave_memory', kind: 'memory', group: 'memory', x: entry.x, y: entry.y, z: entry.z, radius: 2.8, prompt: 'Leave the memory', onUse: () => this.exit() });
-    G.events?.emit('ui:banner', { title: MEMORY_NAMES[fight], sub: 'A memory from Onnoway’s wall', kind: 'area' });
     return true;
   }
 

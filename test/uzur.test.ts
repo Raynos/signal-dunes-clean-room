@@ -1,6 +1,7 @@
 // One full solid world and one bone-for-bone rig. Tests share neither the
 // combat controller nor player input. Every lift/strike uses the public tick.
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { CameraRig } from '../src/entities/cameraRig';
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { G } from '../src/core/g';
 import { angleDelta } from '../src/core/math';
@@ -344,6 +345,24 @@ describe('Scouts at the edge',()=>{
     }
     expect(seen).toEqual(['1/1/1','2/1/2','3/1/3','4/2/4','5/2/5','6/3/6']);
   });
+  it('can leave the town scout when a dormant fist rests above the road after Continue',()=>{
+    const site={x:5.308921270062311,z:-129.59428494251287,yaw:-3.0397422367257296};
+    start(ids,site);
+    G.quests={currentStep:()=>({id:'crown'})};
+    try {
+      d.motor.teleport(-5.7751,G.terrain.heightAt(-5.7751,49.8175)+.12,49.8175);
+      u.restore({state:'awake',broken:ids,...site});
+      d.frame(20);
+      trace('scout crown',u.state,u.root,u.yaw,u.contacts);
+      expect(u.state).toBe('roam');
+      expect(Math.hypot(d.motor.pos.x-u.contacts[1].x,d.motor.pos.z-u.contacts[1].z)).toBeLessThan(31);
+      expect(u.canResumeAtEdge).toBe(true);
+      const edge=u.approachSpot()!;
+      expect(edge).not.toBeNull();
+      for(const f of u.contacts)expect(Math.hypot(edge.x-f.x,edge.z-f.z)).toBeGreaterThanOrEqual(31);
+    }finally{G.quests=undefined;}
+  });
+
   it('stays clear of Lastwater while its patrol comes within the usual range',()=>{
     start(['leg_fl'],{x:-12,z:-117,yaw:Math.PI/2});
     G.quests={currentStep:()=>({id:'legs'})};
@@ -946,5 +965,54 @@ it.each([-1,1])('reaches the outer elbow after a crowned eastern retry at side %
   }
   trace('east stand',u.supportId,point(d.motor.pos),u.move);
   expect(u.supportId).toBe(b.id);
+  expect(d.motor.rescues).toBe(0);
+},30000);
+
+it.each([30,60,120])('lands as the eastern elbow rises for the first roar at %i Hz',hz=>{
+  start(ids,{x:16.759464,z:-131.916284,yaw:2.042179},hz);
+  const b=u.shoulder.find('elbow_r');
+  d.until(()=>u.move==='enter3' && u.moveT>=12.72,16);
+  d.motor.teleport(-66.75,G.terrain.heightAt(-66.75,-64)+.08,-64);
+  d.aim.copy(b.grip);
+  d.frame(Math.round(.18*hz));
+  trace('early cast',hz,point(d.motor.pos),point(b.grip),u.move,u.moveT,b.visible(),d.combat.lashHint);
+  expect(d.combat.lashHint).toBe('Elbow');
+  const startHeight=b.landing.y;
+  // Duel supplies an aim ray for gameplay. Follow the very same motor,
+  // events, collision world and lifting bed with a separate player camera.
+  const prior=G.camera;
+  G.camera=new PerspectiveCamera(55,hz===30?.46:hz===60?1.6:2.16,.12,6000);
+  const look={yaw:0,pitch:0};
+  G.input.consumeLook=()=>look;
+  const rig=new CameraRig();
+  rig.snap(G.cam.yaw,G.cam.pitch);
+  rig.update(d.dt);
+  let shortest=Infinity,near=Infinity,samples=0;
+  try {
+    d.tap('alt');
+    for(let i=0;i<4*hz && !u.onBoard;i++){
+      d.aim.copy(b.grip);
+      d.frame();
+      const m=d.motor;
+      look.pitch=m.state==='grapple' && samples===0 ? .026 : 0;
+      rig.update(d.dt);
+      if(m.state==='grapple'){
+        samples++;
+        const camera=G.camera.position;
+        const edge=camera.clone().sub(m.pos);
+        edge.y-=Math.min(1.72,Math.max(edge.y,.22));
+        near=Math.min(near,edge.length());
+        shortest=Math.min(shortest,rig.boom);
+        if(rig.boom<1 || i%Math.floor(hz/12)===0)
+          trace('moving arm',hz,i,point(m.pos),point(camera),+(b.landing.y-m.pos.y).toFixed(2),+rig.pitch.toFixed(2),+rig.boom.toFixed(2),+edge.length().toFixed(2));
+      }
+    }
+    expect(samples).toBeGreaterThan(hz);
+    trace('clearance',hz,shortest,near,rig.pitch);
+    expect(near).toBeGreaterThan(.47);
+    expect(rig.pitch).toBeLessThan(.56);
+  } finally { G.camera=prior; }
+  expect(b.landing.y-startHeight).toBeGreaterThan(18);
+  expect(u.supportId).toBe('elbow_r');
   expect(d.motor.rescues).toBe(0);
 },30000);

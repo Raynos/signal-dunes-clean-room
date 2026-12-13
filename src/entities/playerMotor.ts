@@ -171,6 +171,7 @@ export class PlayerMotor implements PlayerMotorApi {
   // grapple
   private readonly gTarget = new THREE.Vector3();
   private lowering=0;
+  private climbExtension=0;
   private spring=false;
   private movingGrip: THREE.Vector3 | null = null;
   private gTangent = 0;
@@ -937,6 +938,7 @@ export class PlayerMotor implements PlayerMotorApi {
     this.gTarget.copy(target);
     this.movingGrip = opts?.follow ? target : null;
     this.lowering=0;
+    this.climbExtension=0;
     this.spring=G.uzur?.shoulder?.transfer?.landing===target && this.grounded && target.y<this.pos.y+.5;
     this.gSpeed = opts?.speed ?? this.tuning.grappleSpeed;
     this.gPopUp = opts?.popUp ?? this.tuning.grapplePopUp;
@@ -975,7 +977,16 @@ export class PlayerMotor implements PlayerMotorApi {
   private simGrapple(h: number) {
     const T = this.tuning;
     const t = this.gTarget;
-    if (this.movingGrip) t.copy(this.movingGrip);
+    if(this.movingGrip) {
+      // During a roar the elbow can rise another 20 m after the grip
+      // catches. Budget that extra travel at the normal pull speed.
+      // An actual obstruction still trips the usual stuck check.
+      if(G.uzur?.shoulder?.transfer?.landing===this.movingGrip) {
+        const rise=Math.max(0,this.movingGrip.y-t.y);
+        this.climbExtension=Math.min(.85,this.climbExtension+rise/this.gSpeed);
+      }
+      t.copy(this.movingGrip);
+    }
     const fx = this.center.x, fy = this.center.y - FEET, fz = this.center.z;
     const dx = t.x - fx, dy = t.y - fy, dz = t.z - fz;
     const dist = Math.hypot(dx, dy, dz);
@@ -1043,7 +1054,7 @@ export class PlayerMotor implements PlayerMotorApi {
       else { this.vel.multiplyScalar(0.25); this.endGrapple(); }
       return;
     }
-    if (this._stateTime > T.grappleMaxTime) { this.vel.multiplyScalar(0.25); this.endGrapple(); }
+    if (this._stateTime > T.grappleMaxTime+this.climbExtension) { this.vel.multiplyScalar(0.25); this.endGrapple(); }
   }
 
   private grapplePop() {
