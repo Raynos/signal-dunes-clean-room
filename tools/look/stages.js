@@ -2090,7 +2090,7 @@ MEDIA_SHOTS.push({
     A.story(this.story);
     const a=A.face(-31.1,-13.16,-26.8,-15.48);
     A.place(-31.1,-13.16,a,14.42);
-    M.cam({yaw:a,pitch:-.28});
+    g.cam.snap(a,-.28);
     await M.step(20);
     this.start=g.time.frame;
     this.trail=[];
@@ -2103,7 +2103,7 @@ MEDIA_SHOTS.push({
       const k=frame<=295&&p.x<9.66?1:0;
       g.input.virtualMove(-Math.sin(angle)*k,Math.cos(angle)*k);
       g.input.virtualPress('slide',frame>27&&p.x<7&&frame<=285);
-      this.trail.push([frame,...p.toArray(),g.motor.state,g.motor.speed,g.motor.surface,g.motor.grounded]);
+      this.trail.push([frame,...p.toArray(),g.motor.state,g.motor.speed,g.motor.surface,g.motor.grounded,g.cam.pitch,g.cam.yaw]);
     });
   },
   async take(n,M,A){
