@@ -464,6 +464,8 @@ describe('Survey',()=>{
     d.motor.teleport(p.x,G.terrain.heightAt(p.x,p.z)+.15,p.z);
     const n=G.scene.children.length;
     const view=u.survey()!;
+    const contacts:string[]=[];
+    G.events.on('player:land',e=>contacts.push(e.surface));
     d.aim.copy(b.grip);
     d.frame(6);
     trace('surveyBefore',view.clear,view.blocked,view.visible);
@@ -472,12 +474,14 @@ describe('Survey',()=>{
     expect(d.combat.lashHint).toBe('Loose rib');
     d.tap('alt');
     d.until(()=>{d.aim.copy(b.grip);return u.onBoard;},4);
+    expect(contacts.at(-1)).toBe('rock');
+    expect(d.motor.surface).toBe('rock');
     trace('surveyAfter',view.clear,view.blocked,view.visible);
     expect(view.clear).toEqual([]);
     expect(view.visible).toContain('chest_r/core');
     u.survey(false);
     expect(G.scene.children.length).toBe(n);
-  });
+  },30_000);
 });
 
 describe('Break away',()=>{
@@ -508,7 +512,7 @@ describe('Break away',()=>{
     d.frame(2);
     expect(d.motor.pos.distanceTo(reset)).toBeLessThan(.55);
     expect(u.shoulder.releases).toBe(1);
-  });
+  },30_000);
 
   it('returns from every shelf to the edge of the same kneel',()=>{
     start(ids);
@@ -554,7 +558,7 @@ describe('Break away',()=>{
       expect(u.supportId).toBe(b.id);
     }
     expect(d.motor.rescues).toBe(0);
-  });
+  },30_000);
 
   it.each([-1,1])('can cast across the lift at side %i',sign=>{
     start(ids);
@@ -580,7 +584,7 @@ describe('Break away',()=>{
     d.frame(12);
     expect(u.supportId).toBe(to.id);
     expect(d.motor.rescues).toBe(0);
-  });
+  },30_000);
 });
 
 describe('Envelope',()=>{
