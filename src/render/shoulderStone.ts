@@ -50,7 +50,6 @@ function stratum(b:Stratum,mat:THREE.Material) {
   const f=new Fault(v(71*rng(),23*rng(),46*rng()));
   const centre=b.base;
   const bottom=b.baseRing;
-  f.close(b.top,false,.82);
   if(!b.side){
     // Five chisel-cut mouths at the end of the long call. The bevel lies
     // proud of the stone by a palm's width and breaks the line of the sun.
@@ -72,25 +71,66 @@ function stratum(b:Stratum,mat:THREE.Material) {
     f.join(tracks(1.54,.01),tracks(1.37,.032));
     f.join(tracks(1.08,.01),tracks(1.17,.032));
   }
-  const slope=b.top.map((p,i)=>p.clone().lerp(bottom[i],0.16+rng()*.11));
-  f.join(b.top,slope,.24);
-  const lower=slope.map((p,i)=>p.clone().lerp(bottom[i],.24+rng()*.28));
-  f.join(slope,lower);
-  f.join(lower,bottom,.11);
-  // Stagger the keel. The fresh face has a great deal of visible relief
-  // from the sand, where this often eclipses the entire sun.
-  const {keel,joint,heel}=b;
-  f.join(bottom,keel,.13);
-  f.close(keel,true);
-  for(let i=0;i<keel.length;i+=2){
-    const a=keel[i],c=keel[(i+1)%keel.length];
-    const tooth=a.clone().lerp(c,.36);
-    tooth.z-=.5+rng()*.71;
-    const lip=a.clone().lerp(bottom[i],.71);
-    f.triangle(a,tooth,c);
-    f.triangle(tooth,lip,c);
-    f.triangle(tooth,a,lip,.37);
+  // The lip is narrow and chipped. Keep the whole usable centre level
+  // and always return to the original collision perimeter at its corners.
+  const cut=mulberry32(3109+139*b.side+593*b.index);
+  const coping:V[]=[],edge:V[]=[],breaks:V[]=[],neck:V[]=[],fault:V[]=[],toe:V[]=[],root:V[]=[];
+  for(let i=0;i<b.top.length;i++) {
+    const k=(i+1)%b.top.length;
+    for(let j=0;j<4;j++) {
+      const fraction=j===0?0:(j-.16+cut()*.32)/4;
+      const a=b.top[i].clone().lerp(b.top[k],fraction);
+      const c=bottom[i].clone().lerp(bottom[k],fraction);
+      const axis=v(a.x-centre.x,a.y-centre.y).normalize();
+      const crush=cut()**2;
+      const saw=j===0 ? 0 : (cut()-.59)*.16;
+      const t=.27+.063*Math.cos(i+j*.45)+.035*cut();
+      const p=a.clone().lerp(c,t);
+      const hard=p.clone().addScaledVector(axis,.08+cut()*.19);
+      const soft=p.clone().lerp(c,.089).addScaledVector(axis,-.04-.16*crush);
+      const chip=a.clone().addScaledVector(axis,saw);
+      chip.z-=.024+.088*crush;
+      coping.push(a.clone().addScaledVector(axis,-.17-.21*crush));
+      edge.push(chip);
+      breaks.push(a.clone().lerp(c,.087+cut()*.05).addScaledVector(axis,.092*cut()));
+      neck.push(hard);
+      fault.push(soft);
+      toe.push(soft.clone().lerp(c,.09+cut()*.19).addScaledVector(axis,.09+.09*cut()));
+      root.push(c);
+    }
   }
+  for(let i=0;i<coping.length;i++)f.triangle(centre,coping[i],coping[(i+1)%coping.length],.42);
+  f.join(coping,edge,.22);
+  f.join(edge,breaks,.14);
+  f.join(breaks,neck,.26);
+  f.join(neck,fault);
+  f.join(fault,toe,.33);
+  f.join(toe,root,.12);
+  const {keel,joint,heel}=b;
+  // The undercut splits along the whole circumference. Join the lower
+  // shelves to a closed rind so no fragments look suspended in air.
+  const talus:V[]=[], step:V[]=[], shale:V[]=[], ridge:V[]=[];
+  for(let i=0;i<keel.length;i++) {
+    const k=(i+1)%keel.length;
+    for(let j=0;j<3;j++) {
+      const u=j===0?0:(j-.23+cut()*.45)/3;
+      const a=bottom[i].clone().lerp(bottom[k],u);
+      const b=keel[i].clone().lerp(keel[k],u);
+      const inner=b.clone().sub(a);
+      const heave=.11+rng()*.32;
+      const slope=a.clone().lerp(b,.48+cut()*.28);
+      const shaly=slope.clone().addScaledVector(inner,.16+cut()*.18);
+      slope.z-=heave;
+      shaly.z-=heave*.18;
+      talus.push(a);step.push(slope);shale.push(shaly);ridge.push(b);
+    }
+  }
+  f.join(talus,step,.11);
+  f.join(step,shale);
+  f.join(shale,ridge,.17);
+  const middle=centre.clone();
+  middle.z-=3.67;
+  for(let i=0;i<ridge.length;i++)f.triangle(middle,ridge[(i+1)%ridge.length],ridge[i]);
   const out=joint.map((p,i)=>p.clone().lerp(heel[i],.48));
   for(let i=0;i<out.length;i++){
     out[i].x+=(rng()-.5)*1.1;
@@ -99,20 +139,20 @@ function stratum(b:Stratum,mat:THREE.Material) {
   f.join(joint,out);
   f.join(out,heel);
   f.close(heel,true);
-  // Weathered broken laminae under the lip.
-  for(let i=0;i<b.top.length;i++) {
-    const k=(i+1)%b.top.length;
-    const a=lower[i],c=lower[k];
-    const s=rng()*.72;
-    const edge=a.clone().lerp(c,s);
-    const end=a.clone().lerp(c,s+.23);
-    const point=edge.clone().addScaledVector(edge.clone().sub(centre),.056);
-    point.z-=.17;
-    const foot=point.clone().lerp(bottom[i],.4);
-    foot.z-=rng()*.5;
-    f.triangle(edge,end,point,.26);
-    f.triangle(edge,point,foot);
-    f.triangle(point,end,foot);
+  // Fallen splinters collect outside the safe engraved area. Each pair
+  // rises by a few centimetres, with a buried end and an exposed edge.
+  for(let i=0;i<edge.length;i+=2) {
+    const a=edge[i].clone().lerp(centre,.06+cut()*.16);
+    if (a.distanceTo(centre)<3.4 || a.distanceTo(b.gripLocal)<1.1)continue;
+    for(let j=0;j<2;j++) {
+      const phi=T*cut(),s=(.08+cut()*.25)/(1+j*1.4);
+      const p=a.clone().add(v(j*.29*Math.sin(phi),j*.27*Math.cos(phi)));
+      p.z=centre.z-.043;
+      const ring=Array.from({length:5},(_,k)=>v(s*Math.cos(phi+k*T/5),.61*s*Math.sin(phi+k*T/5)).add(p));
+      const cap=ring.map(q=>q.clone().lerp(p,.16+cut()*.47).add(v(.024,0,.052+s*(.08+cut()*.2))));
+      f.join(cap,ring,.19);
+      f.close(cap,false,.31);
+    }
   }
   return f.mesh(mat);
 }
@@ -215,14 +255,14 @@ class Quartz {
         this.chip(grip,r+j,-r*.53,h,k,i*.68);
       }
       const summit=!b.side;
-      if(!summit && b!==s.support && b!==s.transfer)continue;
-      const r=summit?1.34:2.81;
-      const n=summit?48:32;
+      if(!summit)continue;
+      const r=1.34;
+      const n=48;
       const weight=(opened?.46:1)*((s.braced && b===s.support?1.6:.6)+s.fold*.48);
       for(let i=0;i<n;i++) {
-        if(summit?i%10>=8:i%4===0)continue;
+        if(i%10>=8)continue;
         const a=T*i/n,d=T*(i+.84)/n,dx=Math.cos(a),dy=Math.sin(a),ex=Math.cos(d),ey=Math.sin(d);
-        const w=summit?.064:.12;
+        const w=.064;
         this.vertex(q.x+dx*r,q.y+dy*r,q.z+.032,weight);
         this.vertex(q.x+ex*r,q.y+ey*r,q.z+.032,weight);
         this.vertex(q.x+dx*(r-w),q.y+dy*(r-w),q.z+.032,weight*.39);
@@ -258,6 +298,8 @@ export class ShoulderStone {
   constructor(private rig:SleeperRig,private traversal:Shoulder) {
     this.group.name='Uzur • released beds';
     rig.bones.chest.add(this.group);
+    this.mat.defines.RELEASED_BED=1;
+    this.mat.uniforms.uRefuge={value:new THREE.Vector4(0,0,0,0)};
     this.mat.uniforms.uLocalTex.value=1;
     this.mat.uniforms.uFacet.value=.48;
     this.mat.uniforms.uVeinGlow.value=.12;
@@ -272,6 +314,7 @@ export class ShoulderStone {
     this.group.visible=false;
     rig.root.updateMatrixWorld(true);
     this.batch=new StoneBatch(rig.root,this.mat,'Uzur • walking band');
+    this.batch.mesh.receiveShadow=true;
     rig.stone.push(this.batch);
   }
 
@@ -285,6 +328,12 @@ export class ShoulderStone {
       f.visible=b.active && s.fold>0 && b.side!==0;
       f.rotation.x=1.85-1.69*s.fold;
     }
+    const ledge=s.support ?? s.transfer;
+    const refuge=this.mat.uniforms.uRefuge.value as THREE.Vector4;
+    if (ledge?.side) {
+      const c=ledge.centre;
+      refuge.set(c.x,c.y,c.z,(s.braced?1.57:.64)+s.fold*.53);
+    } else refuge.w=0;
     this.quartz.update(s,G.time.now);
   }
 

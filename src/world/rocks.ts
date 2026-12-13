@@ -70,6 +70,13 @@ void main() {
   vNTex = uLocalTex > 0.5 ? normal : n;
   vEast = uLocalTex > 0.5 ? normalize(rest[0]) : vec3(1.,0.,0.);
   vUp = uLocalTex > 0.5 ? normalize(rest[1]) : vec3(0.,1.,0.);
+  #ifdef RELEASED_BED
+    // Chest space +Z faces upwards when the body kneels. Preserve a
+    // right-handed basis so the eroded strata bend along the broken edge.
+    vTex = vec3(vTex.x, vTex.z, -vTex.y);
+    vNTex = vec3(normal.x, normal.z, -normal.y);
+    vUp = normalize(rest[2]);
+  #endif
   vec4 worldPosition = wp;
   vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
@@ -94,6 +101,9 @@ uniform float uStrata;
 uniform float uDustAmount;
 uniform vec3 uVein;
 uniform float uVeinGlow;
+#ifdef RELEASED_BED
+uniform vec4 uRefuge;
+#endif
 varying vec2 vHollow;
 uniform float uGroundShadow;
 uniform float uFacet;
@@ -112,6 +122,9 @@ void main() {
   // Blend the smooth normal with the true face normal: reads as fractured, chiselled planes.
   vec3 faceN = normalize(cross(dFdx(wp), dFdy(wp)));
   vec3 Ns0 = normalize(vN);
+  #ifdef RELEASED_BED
+    if(!gl_FrontFacing) Ns0=-Ns0;
+  #endif
   vec3 N = normalize(mix(Ns0, faceN, uFacet * smoothstep(0.25, 0.7, 1.0 - abs(Ns0.y)) * (1.0 - vDust)));
   vec3 V = cameraPosition - wp;
   float dist = length(V);
@@ -183,17 +196,69 @@ void main() {
   col += alb*uAmbSky*fres*.19*occ;
 
   col += firelight(wp,Nd)*alb*occ;
-  col *= footsteps(wp);
   // ---- signal veins (emissive) ----
   if (uVeinGlow > 0.001) {
+    #ifdef RELEASED_BED
+      // Sample a continuous fracture through the whole block. Face-weighted
+      // projection here used to make independent luminous triangles on
+      // each chipped bevel. The carrier and its hairline splits use the
+      // same coordinates on both faces of every joint.
+      vec2 slip=vec2(tp.x+.46*tp.y, tp.z-.83*tp.y);
+      vec4 stone=texture2D(uNoiseTex,slip*.051);
+      vec4 cut=texture2D(uNoiseTex,vec2(tp.y-tp.z*.52,tp.x+tp.z*.76)*.103);
+      vec4 scab=texture2D(uNoiseTex,slip*.291+.22*cut.gr);
+      float ridge=stone.a-.53 + .48*(cut.g-.5)+.19*(scab.b-.49);
+      float runout=stone.r-.48 + .29*(cut.b-.5);
+      float hot=1.-smoothstep(.034,.17,abs(runout));
+      float stem=1.-smoothstep(.003,.023,abs(ridge));
+      float splinter=1.-smoothstep(.001,.009,abs(ridge+runout*.29+cut.a*.21-.093));
+      float quartz=hot*(stem+.37*splinter);
+      float rim=1.-smoothstep(.018,.062,abs(ridge));
+      float strength= .71+.23*sin(uTime*1.3 + tp.y*.39 +cut.b*3.2);
+      col *= 1.-.41*rim*hot;
+      col += uVein*uVeinGlow*(.6*rim*hot+quartz*strength*7.3)*(.46+scab.a);
+    #else
     float v1 = abs(tri(tp, bw, 0.045).a - 0.5);
     float v2 = abs(tri(tp, bw, 0.016).r - 0.5);
     float vein = (1.0 - smoothstep(0.0, 0.022, v1)) * (1.0 - smoothstep(0.02, 0.1, v2));
     float pulse = 0.65 + 0.35 * sin(uTime * 1.3 + tp.y * 0.08);
     col += uVein * vein * uVeinGlow * pulse * 6.0;
     col = mix(col, col * 0.7, (1.0 - smoothstep(0.0, 0.06, v1)) * uVeinGlow * 0.5);
+    #endif
   }
 
+  #ifdef RELEASED_BED
+    // One lit shelter. Its centre comes from the live collision shape,
+    // each cut from a position on that plane. Leave the bronze visible
+    // under the signal, including on sunlit sand and in deep shade.
+    vec3 offset=wp-uRefuge.xyz;
+    float r=length(offset);
+    if (uRefuge.w>0. && r<3.41 && abs(dot(vUp,offset))<.06) {
+      vec2 p=vec2(dot(offset,vEast),dot(offset,cross(vUp,vEast)));
+      float phase=atan(p.y,p.x+.0001)*.159154943;
+      float chisel=abs(fract(phase*40.+.5)-.5);
+      float breakK=abs(fract(phase*8.+.5)-.5);
+      float grit=(nHi.a-.5)*.061+(nFine.r-.5)*.028;
+      float d=r+grit-2.77;
+      float strong=1.-smoothstep(.032,.052,breakK);
+      float hollow=1.-smoothstep(.086,.113,abs(d));
+      float teeth=1.-smoothstep(.076,.14,chisel);
+      float tooth=teeth*(1.-smoothstep(.04,.062,abs(d+.093)));
+      float point=1.-smoothstep(.022,.037,abs(breakK*.95+abs(d+.09)*.46-.099));
+      float leaf=point*(1.-smoothstep(.183,.24,abs(d+.09)));
+      float coin=1.-smoothstep(.011,.032,abs(abs(d)-.094));
+      float border=1.-smoothstep(.011,.023,abs(d+.207));
+      float work=max(max(coin,tooth),max(leaf,border*.84));
+      float weather=clamp(.75+.64*(nHi.g-.5)+.42*(nFine.g-.5),.28,1.);
+      vec3 brass=vec3(.64,.31,.067)*(amb+.36+direct)*weather;
+      col*=1.-.74*max(hollow,work);
+      col+=brass*work;
+      float light=(1.-smoothstep(.014,.053,abs(d)))*(1.-.86*strong)*(.83-.34*teeth);
+      float lit=max(light,leaf*.56*weather);
+      col+=uVein*(.34*lit+1.25*uRefuge.w*lit*weather);
+    }
+  #endif
+  col *= footsteps(wp);
   col = atmoFog(col, wp);
   gl_FragColor = vec4(col, 1.0);
 }`;

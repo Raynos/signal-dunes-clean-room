@@ -928,3 +928,57 @@ MEDIA_SHOTS.push({
       root:[root.x,root.y,root.z],eye:g.camera.position.toArray(),cine:g.cam.cine.active};
   }
 });
+
+// Eastern retry. These are the yaw, sand and timing of a played attempt.
+// Let the first roar lift the landing by a further twenty metres. Record
+// how close the camera came even on frames between the exposures.
+MEDIA_SHOTS.push({
+  id:'proof/roar',hour:'golden',keep:true,
+  sequence:['pull',20,38,60,76,86,94,101,108,114,131,145,156,'stand','turn'],
+  async setup(M,A){
+    const g=A.g,u=g.uzur,m=g.motor;
+    g.rpg.grantXp(999999);
+    g.rpg.addItem('whip_drover');g.rpg.equip('whip_drover');
+    u.restore({state:'awake',broken:u.cores.map(c=>c.def.id),
+      x:16.759464,z:-131.916284,yaw:2.042179});
+    u.startFight();
+    if(!await M.until(()=>u.move==='enter3' && u.moveT>=12.72,1260))throw Error('no rise');
+    const b=this.b=u.shoulder.find('elbow_r');
+    m.teleport(-66.75,g.terrain.heightAt(-66.75,-64)+.08,-64);
+    let aiming=true;
+    g.stage.update.push(()=>{
+      if(!aiming)return;
+      const d=b.grip.clone().sub(m.pos);d.y-=1.5;
+      g.cam.snap(Math.atan2(-d.x,-d.z),Math.asin(d.y/d.length()));
+    });
+    await M.frames(11);
+    const launch=[m.pos.clone(),b.grip.clone(),b.visible(),g.combat.lashHint,g.cam.pitch,g.cam.mode,u.move,u.moveT];
+    this.release=[];
+    g.events.on('player:grapple',e=>this.release.push([g.time.frame,e.phase]));
+    this.y=b.landing.y;
+    this.min=99;this.gap=99;this.samples=0;
+    g.stage.late.push(()=>{
+      if(m.state!=='grapple')return;
+      const edge=g.camera.position.clone().sub(m.pos);
+      edge.y-=Math.min(1.72,Math.max(edge.y,.22));
+      this.gap=Math.min(this.gap,edge.length());
+      this.min=Math.min(this.min,g.cam.boom);this.samples++;
+    });
+    A.hold('alt',true);await M.frames(5);A.hold('alt',false);
+    aiming=false;
+    if(!await M.until(()=>m.state==='grapple',48))throw Error('missed '+JSON.stringify({launch,cast:this.release,state:m.state,stance:g.combat.stance,reason:g.combat.lashHint}));
+    this.start=g.time.frame;
+  },
+  async take(key,M,A){
+    const g=A.g,u=g.uzur;
+    if(typeof key==='number')await M.step(Math.max(0,key-g.time.frame+this.start));
+    if(key==='stand') {
+      for(let n=0;n<120&&!u.onBoard;n++)await M.step(1);
+      if(!u.onBoard)throw Error('lost landing');
+    }
+    if(key==='turn')await M.step(21);
+    return {height:this.b.landing.y-this.y,support:u.supportId,move:u.move,t:u.moveT,pitch:g.cam.pitch,
+      pos:g.camera.position,actor:g.motor.pos,boom:g.cam.boom,min:this.min,clearance:this.gap,samples:this.samples,
+      target:this.b.grip.clone().project(g.camera).toArray(),pull:this.release};
+  }
+});
