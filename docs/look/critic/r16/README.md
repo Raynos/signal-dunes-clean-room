@@ -13,3 +13,7 @@ The broad pad pivots separately from the last joint. Both toes can land on the s
 The boot used to hang in space with a bare strand descending past it. The loop now reaches around it. Both bags follow the bounce of the body. The lower picture is the first fitting. The even spiral, upholstery and brightness of the hide still need work.
 
 All images are staged views of the working game. In the first two sets ordinary simulation runs after placement. A held lens follows the subject. Controls and positions are in [the stages](../../../../tools/look/stages.js). The original two riding tests, including their limits, are in the [look log](../../../LOOK.md).
+
+[![The new rail, lower keeper, worked dye and rear projection](dressed.jpg)](dressed.jpg)
+
+At the second fitting the body of the bag came through the lid, a rail broke the blue cloth at rest and the grain in the leather looked more like the local granite. The new cover drops over a narrower mouth. The seat edge, roll, closure and grips have separate materials in a single skinned draw. The rail is shorter and its radiused end now fits under the skirt. Check the corner again during a fast descent. The rear view is a shorter lens position after the original backed through the newly dressed arch. The render on this page is the third fitting, `0352dba`.
