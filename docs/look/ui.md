@@ -55,3 +55,7 @@ Source `e209813`. The existing capture set is [HUD](../media/hud/README.md) and 
 - The ending ledger takes its numbers from the recorded expedition, then rolls credits and returns control. The death panel uses the encounter's cause and clue when supplied by combat.
 - After the first render, the loader now exposes the live canvas alone during its 420 ms dissolve. The live title interface appears when that transition is done. This closes the double title exposure seen in integration.
 - UI branch build and typecheck passed. All 80 Vitest tests passed across six files. Hardware response, full route completion, and independent art scoring remain integration release gates.
+
+### Re-bake after world art
+
+Run `node tools/media/bake-arrival.mjs http://127.0.0.1:5462` against the integrated look server after the renderer, hero and terrain are final. It uses the studio's seeded media clock and frame 70 of the actual live title lens. Output is a wide, tall and short WebP in `public/signal/`. Supply an output directory after the URL to rehearse without changing shipped art. The recorder uses its own browser session. It needs ImageMagick's `magick` for WebP encoding. Desktop and portrait exports were exercised against the integrated title. Commit the frames only when the art pass is stable.
