@@ -178,15 +178,20 @@ function bark(g:Grove,tree:Palm,r:Rng) {
     for(let i=0;i<nCuts;i++){
       if(r()<(t<.3?.24:.086))continue;
       const a=spin+tau*(i+(j%2)*.5+r()*.17)/nCuts;
-      const n=axis(a),tangent=axis(a+pi*.5);
-      const p=stem(t);
+      const tangent=axis(a+pi*.5);
       const length=collar*(.67+.81*r());
       const span=(.105+r()*.036)*(1.+.36*top);
       const col=cutColors[Math.floor(r()*cutColors.length)];
-      const point=(d:number,height:number,out:number,sun:number,lift:number)=>{
-        const vertex=p.clone().addScaledVector(n,radius+out).addScaledVector(tangent,d*span).addScaledVector(up,height);
-        const normal=n.clone().addScaledVector(tangent,d*.8).addScaledVector(up,lift).normalize();
-        return g.vertex(vertex,normal,col,sun,i+.5+d*.34,(t+height/h)*steps,1,.083*t*t);
+      const point=(d:number,height:number,out:number,sun:number,lift:number,fold=0)=>{
+        // Sit on the sloping trunk. A plane tangent at its centre would
+        // float clear of the tree by several centimetres on each side.
+        const y=t+height/h;
+        const side=Math.abs(d);
+        const radial=axis(a+d*span/radius);
+        const lip=out-.042*side*side;
+        const vertex=stem(y).addScaledVector(radial,base(y)+lip);
+        const normal=radial.addScaledVector(tangent,.32*d).addScaledVector(up,lift).normalize();
+        return g.vertex(vertex,normal,col,sun,i+.5+d*.56,(y+fold/h)*steps,1,.083*t*t);
       };
       const low=point(.02,-.171,-.011,.34,-.49);
       const left=point(-1,.046,.011,.68,.13);
@@ -216,7 +221,7 @@ function bark(g:Grove,tree:Palm,r:Rng) {
           point(s*.93,-.037-.058*bow+trail,thick*.38-.016,.4+cut()*.19,-.46),
           point(far*1.035,lip-.026,thick*.98,.74+cut()*.34,.04),
           point(far,lip,thick+.005,1.21+cut()*.37,.76),
-          point(s*.81,lip+.019,-.034,.51,2.4),
+          point(s*.81,lip+.019,-.034,.51,2.4,thick+.032),
         ];
         if(k)for(let j=0;j<4;j++)band(close,prev[j],prev[j+1],row[j],row[j+1]);
         prev=row;
@@ -225,8 +230,8 @@ function bark(g:Grove,tree:Palm,r:Rng) {
         for(let f=0;f<fibers;f++){
           const s=far+(cut()-.5)*.265;
           const reach=.014+cut()**2*.099;
-          const l=point(s-.011,lip-.038,thick*.97,.59,-.19);
-          const m=point(s+.029,lip-.038,thick*.97,.96,-.03);
+          const l=point(s-.023,lip-.038,thick*.97,.59,-.19);
+          const m=point(s+.019,lip-.038,thick*.97,.96,-.03);
           const b=point(s+(cut()-.5)*.17,lip+reach,thick+.019+reach*cut(),1.31,.68);
           close.push(l,m,b);
         }

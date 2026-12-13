@@ -72,11 +72,19 @@ const pigment=/* glsl */`
     float chalk=smoothstep(.56,.76,soil.b*.45+pit.a*.35+grain.a*.31);
     float comb=clamp(.11+grain.r*.43+pit.r*.84+.7*hairs.a+.58*(soil.b-.5),.23,1.89);
     float bark=(1.-.24*abs(lateral))*(1.-.17*vertical);
-    if(vKind>.5) {cavity*=.26;lip*=.27;}
+    if(vKind>.5) {cavity*=.23;lip*=.27;} else {cavity*=.74;lip*=.58;}
     c*=comb*mix(1.,bark*(1.-.79*cavity)*(.86+.8*lip),k)*(1.-.45*narrow*closeBark);
     c=mix(c,vec3(.57,.363,.213)*(.43+.88*hairs.g),chalk*.33);
     c+=vec3(.038,.021,.01)*k*lip*pit.a;
-    float bump=(.013*lip-.017*cavity+.007*vertical)*k+.018*grain.r+.013*pit.g+.004*hairs.r-.002*narrow;
+    // Frayed fans need long fibres at centimetre scale. The short
+    // growth cracks interrupt the hard inner face of the cut base.
+    vec4 cords=texture2D(uNoiseTex,vec2(uv.x*32.,uv.y*4.3)+hairs.rr*.53+pit.ba*.77);
+    float cellFine=smoothstep(.56,.68,cords.g)*smoothstep(.23,.57,grain.r);
+    float split=1.-smoothstep(.013,.072,abs(cords.r-.37));
+    float fuzz=(.5-cords.g)*.85+.3*(cords.b-.5);
+    c*=1.+(.83*fuzz-.44*split*step(.473,cords.a))*closeBark;
+    c+=vec3(.091,.061,.022)*cellFine*closeBark;
+    float bump=.0036*closeBark*(fuzz+cellFine-.5*split)+(.013*lip-.017*cavity+.007*vertical)*k+.018*grain.r+.013*pit.g+.004*hairs.r-.002*narrow;
     vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);
     vec3 s=cross(b,normal),t=cross(normal,a);
     float detP=dot(a,s);
