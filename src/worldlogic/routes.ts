@@ -22,6 +22,7 @@ import { PEN } from '../mounts/data';
 import { CRADLE_DRAW } from '../world/cradleDraw';
 import { UNDERTOW_MARKS, UNDERTOW_TURNS } from '../world/undertow';
 import { ERG_HAULWAY } from '../world/ergHaulway';
+import { WELL_ENTRY, WELL_TREAD } from '../world/wellLanding';
 
 export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
 export interface RoutePin { x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
@@ -233,7 +234,7 @@ export class Routes {
       (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
     const direct = c?.route.next;
-    const preciseTurn = direct?.id === 'cradle_draw' || direct?.id === 'threadneedle_arc' || direct?.id === 'razor_downhill' || direct?.id?.startsWith('erg_haul_') ||
+    const preciseTurn = direct?.id === 'cradle_draw' || direct?.id === 'threadneedle_arc' || direct?.id === 'well_tread' || direct?.id === 'razor_downhill' || direct?.id?.startsWith('erg_haul_') ||
       direct?.name === 'Dismount and climb the windward shoulder';
     const cacheRange = preciseTurn ? .55 : from.floor === 'surface' ? 4 : 1.75;
     if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && final.near === c.final.near && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < cacheRange && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
@@ -438,7 +439,7 @@ export class Routes {
     const close = (p: RoutePoint) => p.name === 'Line up with Hask’s gate' ? dist2(from,p) < .65
       : p.id === 'cradle_draw' ? dist2(from, p) < .75
       : p.id === 'razor_waymark' || p.id === 'razor_downhill' ? dist2(from,p) < 2.25
-      : p.id === 'threadneedle_traverse' || p.id === 'threadneedle_arc' ? dist2(from,p) < .9
+      : p.id === 'threadneedle_traverse' || p.id === 'threadneedle_arc' || p.id === 'well_tread' ? dist2(from,p) < .9
       : p.name === 'Climb the windward shoulder' && p.z < 86
       ? dist2(from, p) < 1.15 && Math.abs(from.y - p.y) < 1.5
       : within(from, p, p.floor === 'surface' ? (p.name.includes('chute') ? 3 : 1.5) : 1.7);
@@ -986,6 +987,8 @@ export class Routes {
 
   /** Quest pins belong to the object or place. Navigation can end at its usable edge. */
   private destinationPath(from: Place, goal: RoutePoint, wide: boolean): RoutePoint[] | null {
+    const landing = this.wellLanding(from,goal,wide);
+    if (landing) return landing;
     const wet = waterLevel(goal.x, goal.z, G.terrain) > goal.y + 0.4;
     const shore = dist2(goal, POOL) < WELL_RADIUS ? POOL.r + 1.75 : MIRROR_RADIUS + 1.0;
     const radius = Math.min(42, goal.near ?? (wet ? shore / 0.78 : 0));
@@ -1004,6 +1007,16 @@ export class Routes {
       if (path) return path;
     }
     return null;
+  }
+
+  private wellLanding(from: Place, goal: RoutePoint, wide: boolean): RoutePoint[] | null {
+    if (dist2(goal, POOL) > 1 || from.x < POOL.x + 7.4 || Math.abs(from.z - POOL.z) > 24) return null;
+    const dry = { ...point(WELL_ENTRY.x,WELL_ENTRY.z,'Find the eastern well steps'), id:'well_tread' };
+    if (wide) return this.surfacePath(from,dry,true);
+    const wet = { ...point(WELL_TREAD.x,WELL_TREAD.z,'Walk down the well steps'), id:'well_tread' };
+    if (dist2(from,dry) < 3.8 && this.clear(from,wet)) return [wet];
+    const walk = this.surfacePath(from,dry);
+    return walk && this.clear(dry,wet) ? [...walk,wet] : null;
   }
 
   private walkInside(from: RoutePoint, goal: RoutePoint): RoutePoint[] | null {
