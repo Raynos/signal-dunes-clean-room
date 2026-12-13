@@ -223,7 +223,8 @@ for(const [phase,id] of [[1,'play/choir'],[2,'play/echo'],[3,'play/silence']]) M
     duelKit(A,12);
     if(!d.beginCantorMemory())throw Error('Chamber unavailable');
     const a=d.layout.arena,e=this.cantor=d.cantor;
-    const x=a.x+2,z=a.z-3;
+    const close=phase===3&&new URLSearchParams(location.search).has('closeDervish');
+    const x=close?e.pos.x:a.x+2,z=close?e.pos.z+2.8:a.z-3;
     A.place(x,z,A.face(x,z,e.pos.x,e.pos.z),a.y+.06);
     this.start=g.time.frame;
     e.checkpointPhase=phase;
@@ -240,6 +241,11 @@ for(const [phase,id] of [[1,'play/choir'],[2,'play/echo'],[3,'play/silence']]) M
       const jump=e.attack==='hymn_ring' && (e.stage===1&&e.progress>1.5 || e.stage===2);
       const pull=e.attack==='choir_beam'&& e.stage===1 && e.progress>1.8 && !cast && c.lashHint==='Free arm';
       if(pull){this.tells.push([n,'cast']);cast=true;}
+      if(close){
+        const spin=e.silent&&!cast;
+        if(spin){this.tells.push([n,'spin']);cast=true;}
+        i.virtualPress('skill1',spin);
+      }
       i.virtualPress('jump',!!jump);
       i.virtualMove(jump?.25:0,jump?.78:0);
       i.virtualPress('alt',!!pull);
@@ -250,6 +256,7 @@ for(const [phase,id] of [[1,'play/choir'],[2,'play/echo'],[3,'play/silence']]) M
     const g=A.g,e=this.cantor,n=f-(g.time.frame-this.start);
     if(n>0)await M.step(n);
     return {clock:g.time.now,state:g.motor.state,hero:g.motor.pos,hp:g.rpg.hp,actor:e.pos,
+      distance:Math.hypot(e.pos.x-g.motor.pos.x,e.pos.z-g.motor.pos.z),skill:g.combat.action?.id,
       phase:e.phase,action:e.attack,stage:e.stage,t:e.progress,counter:e.counter,chord:e.score.chord,
       baton:e.score.baton,arm:e.score.arm,chest:e.score.chest,open:e.open,hint:g.combat.lashHint,tells:this.tells};
   }
@@ -289,6 +296,48 @@ MEDIA_SHOTS.push({
     return {actor:g.motor.pos,id:a?.id,kit:g.combat.weaponClass,clock:a?.t,live:m?.visible,
       drawn:m?.visible?m.geometry.drawRange.count/3:0,
       tips:[g.playerRig.tipR,g.playerRig.tipL].map(p=>p.getWorldPosition(v).toArray())};
+  }
+});
+
+// Equal camera and body. Compare the ground and the hands with one and
+// four lit spires, including the exact hit and the fade after it.
+for(const count of [1,4]) MEDIA_SHOTS.push({
+  id:count===1?'play/chord':'play/refrain',hour:'golden',shake:true,keep:true,
+  sequence:[16,25,36,45,51,53,55,58,62,68,74,85,105,130],
+  async setup(M,A){
+    const g=A.g,i=g.input;
+    const flags=new URLSearchParams(location.search);
+    if(flags.has('plainSignal')){
+      g.render.post.bloomEnabled=false;
+      g.ui.settings.flash=0;
+    }
+    duelKit(A,12);
+    for(const id of ['spire_erg','spire_wormgrave','spire_glass','spire_redwall'].slice(0,count)){
+      g.events.emit('world:spire',{id,lit:true});
+    }
+    g.rpg.unlockUltimate();
+    const x=-222,z=139;
+    A.place(x,z,0,g.terrain.heightAt(x,z)+.08);
+    g.cam.snap(0,-.34);
+    this.source=A.spawn('bonepicker',x+2,z-6,{yaw:Math.PI,level:12,rank:'rare'});
+    this.start=g.time.frame;
+    this.hits=[];
+    g.events.on('combat:hit',e=>{if(e.attacker===g.player)this.hits.push([g.time.frame-this.start,e.amount]);});
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const n=g.time.frame-this.start;
+      if(flags.has('bowSignal'))i.virtualPress('swap',n===2||n===12);
+      i.virtualPress('skill3',n===18);
+    });
+    await M.frames(4);
+  },
+  async take(f,M,A){
+    const g=A.g,n=f-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    const mesh=g.fx.chord.mesh;
+    return {voice:g.rpg.spiresLit,stance:g.combat.stance,action:g.combat.action,player:g.motor.pos,hits:this.hits,
+      hp:this.source.hp,visible:mesh.visible,tris:mesh.visible?mesh.geometry.drawRange.count/3:0,
+      bloom:g.render.post.bloomEnabled,flash:g.ui.settings.flash};
   }
 });
 
@@ -1103,7 +1152,7 @@ MEDIA_SHOTS.push({
 // progression are supplied. The balance moves on the game clock.
 for(const [index,step] of ['chord1','chord2','chord3','heart'].entries())MEDIA_SHOTS.push({
   id:'proof/bell'+(index+1),hour:'night',story:'main_08_undercroft:'+step,
-  sequence:['wide','line','mouth','case','casting','release','lower'],
+  sequence:['wide','line','mouth','case','casting','crown','release','lower'],
   async setup(M,A) {
     const g=A.g,d=g.dungeon;
     const l=d.layout;
@@ -1134,6 +1183,11 @@ for(const [index,step] of ['chord1','chord2','chord3','heart'].entries())MEDIA_S
     }
     if(k==='line')set(b(-1.66,1.22,index===2?-3.1:3.1),b(.4,1.97,0),59);
     if(k==='mouth')set(b(.41,1.18,1.25),b(0,1.38,0),55);
+    if(k==='crown'){
+      const eye=[[69,-34,106],[62,-48,138],[74,-64,160],[68,-75,169]][index];
+      const at=[[59.86,-27,110.32],[50.94,-33,131.95],[64.14,-52,157.37],[56.37,-52,166.52]][index];
+      set(eye,at,68);
+    }
     if(k==='case')set(point(1.12,-1.39,6),point(0,.94,.1),53);
     if(k==='casting')set(point(-.4,-.42,2.555),point(0,-.083,0),46);
     if(k==='release'||k==='lower'){
@@ -1145,5 +1199,145 @@ for(const [index,step] of ['chord1','chord2','chord3','heart'].entries())MEDIA_S
     }
     await M.step(2);
     return {x:w.x,y:w.y,z:w.z,station:w.station,travel:w.travel,room:d.room?.id};
+  }
+});
+
+// Start with the previous galleries cleared. Feed only the five ordered
+// interaction events. Observe the live progression, swing and door.
+MEDIA_SHOTS.push({
+  id:'proof/hollow',hour:'night',keep:true,sequence:['rest','erg','marrow','glass','high','throat','fifth','after'],
+  async setup(M,A){
+    A.story('main_08_undercroft:chord3');
+    A.god(true);
+    const d=A.g.dungeon;
+    d.state.cleared.loft=true;
+    d.state.chords[0]=d.state.chords[1]=true;
+    d.state.chords[2]=false;
+    d.signals.counterweight.set(2);
+    A.place(73.26,156.2,0,-67.92);
+    await M.step(55);
+    A.clear();
+    this.slots=d.layout.chimes.filter(c=>c.chord===3);
+  },
+  async take(key,M,A){
+    const g=A.g,d=g.dungeon;
+    const close=key==='throat'||key==='fifth';
+    const s=this.slots.find(c=>c.voice===key);
+    if(s)g.events.emit('world:interact',{id:s.id,kind:'chime',x:s.x,y:s.y,z:s.z});
+    M.cam(close?{pos:[76.54,-67.19,153.97],at:[77.62,-67.76,152.08],fov:47}:
+      {pos:[78.48,-66.47,158.5],at:[71.63,-66.21,152],fov:67});
+    await M.step(key==='after'?215:18);
+    return {count:d.chordProgress[2],note:d.signals.note,solved:d.state.chords[2],stage:d.signals.counterweight.station,
+      task:g.quests.currentStep('main_08_undercroft')?.id};
+  }
+});
+
+// Approach from Threadneedle and turn on the first Voice touch route's
+// recorded XZ. Resolve Y on the current solids, with normal settling.
+MEDIA_SHOTS.push({
+  id:'proof/keyway',hour:'noon',story:'main_03_first_voice:light',
+  sequence:['bank','hand','turn','step','clear','return','side','road'],
+  async setup(M,A){
+    A.clear(); A.god(true);
+  },
+  async take(key,M,A){
+    const g=A.g;
+    if(key==='bank'||key==='hand') {
+      const r=key==='bank'?8.73:4.65,a=2.35619;
+      A.place(-176+r*Math.sin(a),196+r*Math.cos(a),a);
+      M.cam({yaw:a,pitch:key==='bank'?-.14:-.26});
+      await M.step(62);
+    } else if(key==='turn'){
+      A.place(-174.4466,197.5027,-3.0741,null,35.5);
+      M.cam({yaw:-3.0741,pitch:-.26});
+      await M.step(47);
+    } else {
+      for(let i=0;i<15;i++) {
+        M.hold.yaw+=Math.PI/45;
+        await M.step(1);
+      }
+    }
+    return {hero:g.motor.pos.toArray(),eye:g.camera.position.toArray(),yaw:g.cam.yaw,boom:g.cam.boom,
+      state:g.motor.state,ground:g.motor.grounded};
+  }
+});
+
+// Stopped mechanism inspection against the same skyline, before and
+// after the story bit. The player view lives in proof/keyway.
+for (const [part,id,story] of [
+  ['erg','spire_erg','main_03_first_voice:light'],
+  ['marrow','spire_wormgrave','main_04_bones:marrow'],
+  ['glass','spire_glass','main_06_third_voice:conductors'],
+  ['high','spire_redwall','main_07_hollow_banner:climb'],
+]) MEDIA_SHOTS.push({
+  id:'proof/voice-'+part,hour:'golden',story,
+  sequence:['road','seal','key','rise','ring','sky','light','out'],
+  async setup(M,A){
+    const { ERG_ACCESS, SPIRE_ACCESSES,spireBase }=await import('/src/world/spireAccess.ts');
+    const site=[ERG_ACCESS,...SPIRE_ACCESSES].find(v=>v.centre.id===id);
+    const {x,z}=site.centre,a=site.face;
+    this.h=spireBase(site,A.g.terrain.heightAt(x,z))+.4;
+    this.pt=(side,y,r)=>[x+Math.sin(a)*r+Math.cos(a)*side,this.h+y,z+Math.cos(a)*r-Math.sin(a)*side];
+    A.g.story.set('spire_lit:'+id,false);
+    A.clear();A.god(true);
+    const p=this.pt(.9,2.5,5.54);
+    A.place(p[0],p[2],a,null,p[1]+2.41);
+    await M.step(89);
+  },
+  async take(key,M,A){
+    const g=A.g;
+    const lens=(x,y,z,h,w,angle)=>M.cam({pos:this.pt(x,y,z),at:this.pt(0,h,w),fov:angle});
+    const portrait=g.camera.aspect<.8;
+    if(key==='key')g.story.set('spire_lit:'+id,true);
+    if(key==='road')lens(-.8,4.71,15.9,6.4,2.1,portrait?78:45);
+    if(['seal','key','rise'].includes(key))lens(-1.38,3.73,6.35,3.15,3.24,portrait?73:40);
+    if(key==='ring')lens(7.2,20.43,10.5,17.5,0,portrait?89:61);
+    if(key==='sky')lens(4.61,33.5,7.48,31.3,0,portrait?72:58);
+    if(key==='light')lens(-2.6,4.58,10.61,4.06,2.38,portrait?82:57);
+    if(key==='out')lens(14.5,21.8,37.6,16.7,0,portrait?64:51);
+    await M.step(key==='key'?23:key==='rise'?36:key==='ring'?31:key==='sky'?46:key==='light'?82:4);
+    return {id,signal:g.story.spireLit(id),at:g.camera.position.toArray(),height:this.h};
+  }
+});
+
+// A pry and a burrower's real pass share this event. Hold the same lens
+// over the buried track, then restore the portrait route's landing.
+MEDIA_SHOTS.push({
+  id:'proof/bed',hour:'golden',story:'main_03_first_voice:light',
+  sequence:['bank','hand','wake','bare','grazing','boot','turn'],
+  async setup(M,A) {
+    const g=A.g,{ ERG_ACCESS:site,SPIRE_PLATFORM_RISE }=await import('/src/world/spireAccess.ts');
+    const {x,z}=site.centre,a=site.face;
+    A.story(this.story);
+    this.y=g.terrain.heightAt(x,z)+SPIRE_PLATFORM_RISE;
+    this.pt=(u,y,r)=>[x+Math.sin(a)*r+Math.cos(a)*u,this.y+y,z+Math.cos(a)*r-Math.sin(a)*u];
+    A.clear(); A.god(true);
+    g.story.set('spire_lit:spire_erg',false);
+    g.story.set('erg_foundation_exposed',false);
+    A.place(-169.43,195.24,a,null,this.y+2);
+    await M.step(74);
+  },
+  async take(key,M,A) {
+    const g=A.g, portrait=g.camera.aspect<.8;
+    if(key==='bank') M.cam({pos:this.pt(-1.24,2.1,9.1),at:this.pt(0,.78,4.85),fov:portrait?68:47});
+    if(key==='hand') M.cam({pos:this.pt(-.45,2.3,6.58),at:this.pt(0,.08,5.48),fov:portrait?79:44});
+    if(key==='wake') g.events.emit('world:interact',{id:'erg_foundation',kind:'foundation'});
+    if(key==='grazing') M.cam({pos:this.pt(-2,.47,6.23),at:this.pt(.28,.09,5.39),fov:portrait?66:44});
+    if(key==='boot') {
+      A.place(-171.1431,193.0373,-4.19569,null,this.y+2.13);
+      M.cam({yaw:-4.19569,pitch:-.14});
+    }
+    if(key==='turn') M.cam({yaw:-4.03,pitch:-.61});
+    await M.step(key==='bare'||key==='boot'?86:key==='wake'?8:16);
+    const data={hero:g.motor.pos.toArray(),eye:g.camera.position.toArray(),ground:g.motor.grounded,step:g.quests.currentStep('main_03_first_voice')?.id,opened:g.story.has('erg_foundation_exposed')};
+    if(key==='bare'&&!data.opened)throw Error('Did not open the keyway '+JSON.stringify(data));
+    if(key==='bank') {
+      data.level=this.y;
+      data.terrain=[-1,-.75,-.5,-.25,0,.25,.5,.75,1].map(u=>Array.from({length:10},(_,j)=>{
+        const [x,,z]=this.pt(u,0,4.5+j*.2);
+        return Math.round((g.terrain.heightAt(x,z)-this.y)*100);
+      }));
+    }
+    return data;
   }
 });

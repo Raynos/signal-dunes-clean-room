@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import type { CombatApi } from '../core/contracts';
 import { findOpenGround, onTerrain, type Spot } from '../core/openGround';
-import { POI, SPIRE_IDS } from '../world/zone';
+import { SPIRE_PLATFORM_RISE } from '../world/spireAccess';
+import { ERG_KEYWAY, POI, SPIRE_IDS } from '../world/zone';
 import { GLASSFALL_LINE, GLASSFALL_PAN } from '../quests/content/happenings';
 import { isPulpitHoistStop } from '../world/pulpitHoist';
 import { saveGame } from '../rpg/save';
@@ -126,6 +127,12 @@ export class WorldScript {
           enabled: () => this.gate.wants(s.id) && !!G.quests?.objectiveDone('main_03_first_voice', 1),
           onUse: () => { this.exposeFoundation(); return true; },
         });
+      } else if (s.id === 'sleeper_crown') {
+        this.site(s, { enabled: () => {
+          if (!hasItem('signal_heart')) return false;
+          const memory = G.trials?.current;
+          return memory ? memory.fight === 'uzur' && memory.stage === 'fight' && !!G.uzur?.crownReachable?.() : this.gate.wants(s.id);
+        } });
       } else if (s.id === 'uc_mural') {
         this.site(s, { emit: false, enabled: () => this.gate.wants(s.id) || !!G.story?.has('truth_known'), onUse: () => this.readMural() });
       } else this.site(s);
@@ -317,7 +324,10 @@ export class WorldScript {
     if (G.story?.has('erg_foundation_exposed')) return;
     this.lesson.foundationExposed = true;
     G.story?.set('erg_foundation_exposed');
-    this.poiFx('spire_erg', 'sand_burst', 1.5, 0.5);
+    const { x, z } = ERG_KEYWAY.pry;
+    const p = POI.spire_erg;
+    const y = Math.max(groundY(p.x,p.z) + SPIRE_PLATFORM_RISE, groundY(x,z));
+    G.events?.emit('fx:spawn', { kind: 'sand_burst', x, y, z, scale: 0.52, dx: 0.3, dy: 0.72, dz: 0.625 });
     G.events?.emit('story:cue', { id: 'erg_foundation_exposed' });
   }
 

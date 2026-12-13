@@ -6,7 +6,7 @@ import { DUNGEON, ERG_KEYWAY } from '../../world/zone';
 import { mainChapterGold, optionalXp } from '../xp';
 import { onTop } from '../runtime';
 import { PULPIT_GATE } from '../../world/climbs';
-import { MARROW_ACCESS } from '../../world/spireAccess';
+import { ERG_ACCESS, MARROW_ACCESS } from '../../world/spireAccess';
 import type { Area, Objective, Page, QuestDef, ScriptChoice, TalkObj } from '../types';
 
 // ---------------------------------------------------------------------------------------------
@@ -275,7 +275,7 @@ const ch3: QuestDef = {
     {
       id: 'light', title: 'Light the First Voice', setPiece: true,
       journal: 'The Voice-Key fits a socket at the spire\'s foot, worn smooth by hands older than the road.',
-      objectives: [interact('spire_erg', 'Set the Voice-Key in the Erg Spire', SPIRE.erg.x, SPIRE.erg.z)],
+      objectives: [interact('spire_erg', 'Set the Voice-Key in the Erg Spire', ERG_ACCESS.socket.x, ERG_ACCESS.socket.z)],
       onComplete: [
         { do: 'take', item: 'voice_key_erg' },
         { do: 'spire', id: 'spire_erg' },
@@ -405,7 +405,7 @@ const ch5: QuestDef = {
   steps: [
     {
       id: 'cradle', title: 'Singer\'s Cradle',
-      journal: 'A bowl of fine sand on the Erg\'s western edge. It hums. The great Singer surfaces there.',
+      journal: 'The great Singer surfaces in a bowl on the Erg’s western edge. Follow the shallow draw from Marrow, then turn west under the Cradle’s bank.',
       objectives: [{ type: 'reach', at: { poi: 'singers_cradle', r: 24 }, text: 'Go to Singer\'s Cradle' }],
     },
     {

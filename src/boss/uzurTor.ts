@@ -398,6 +398,7 @@ export class UzurTor {
   readonly mixer = new PoseMixer(POSE_DORMANT, 'dormant');
   /** The pose applied this frame (mixer + terrain fixes). */
   readonly final = newPose();
+  private readonly slamWind = newPose();
   private readonly liftFix: number[] = [0, 0, 0, 0];
   readonly hazards = new HazardField();
   readonly cores: UzurCore[] = [];
@@ -1198,11 +1199,35 @@ export class UzurTor {
     }
   }
 
+  /** A broken pair and a rolled hillside can put the high knuckles an
+   * extra forty metres outboard. Draw that elbow in before committing
+   * the raise. The blow still has its full height, timing and footprint.
+   * Preview the actual lean once and ease to the chosen pose throughout. */
+  private planSlam() {
+    const wind=this.slamWind;
+    copyPose(wind,POSE_SLAM_WIND);
+    this.bearing.pose(wind,0);
+    this.skel.applyPose(wind);
+    this.skel.place(this.root.x,this.root.y,this.root.z,this.yaw,this.pitch,this.roll);
+    copyPose(wind,POSE_SLAM_WIND);
+    for(const side of [-1,1]){
+      const hand=side<0?'handL':'handR', arm=side<0?'armL':'armR';
+      const p=this.skel.point(hand,0,-6*S,0,_v);
+      // Allow for the crown of the rock, the last weight shift and
+      // changes to the slope as the rear feet take up the strain.
+      const margin=PLAY_HALF-24;
+      const offset=Math.max(0,Math.abs(p.x)-margin,Math.abs(p.z)-margin);
+      const reach=DIM.upperArm+DIM.forearm;
+      wind[arm][2]-=side*clamp(offset*1.34/reach,0,.335);
+    }
+    return wind;
+  }
+
   private updateSlam(): void {
     const A = UZUR_ATTACKS.slam;
     if (this.moveStep === 0) {
       this.moveStep = 1;
-      this.mixer.play(POSE_SLAM_WIND, A.windup, 'slam_wind');
+      this.mixer.play(this.planSlam(), A.windup, 'slam_wind');
       this.poseContact(POSE_SLAM_HIT, 'fl', _v);
       this.poseContact(POSE_SLAM_HIT, 'fr', _v2);
       this.stompAt.copy(_v).add(_v2).multiplyScalar(0.5);

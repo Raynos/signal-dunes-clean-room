@@ -3,6 +3,8 @@ import { G } from '../src/core/g';
 import { Routes } from '../src/worldlogic/routes';
 import { Discovery } from '../src/worldlogic/discovery';
 import { Interactables } from '../src/worldlogic/interact';
+import { Npcs } from '../src/worldlogic/npcs';
+import { raycastWorld } from '../src/core/physics';
 import { QuestGate } from '../src/worldlogic/questGate';
 import { Weather } from '../src/worldlogic/weather';
 import { WorldScript } from '../src/worldlogic/world';
@@ -19,6 +21,8 @@ import { Undercroft } from '../src/dungeon/dungeon';
 import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
 import { SingerNav } from '../src/mounts/singerNav';
 import { Story } from '../src/quests/story';
+import { MAIN_QUEST } from '../src/quests/content/mainQuest';
+import { Duel } from './duel';
 
 beforeAll(async () => {
   await buildWorld();
@@ -51,6 +55,64 @@ describe('route service', () => {
     expect(Math.hypot(arrival.x - bed.x, arrival.z - bed.z)).toBeLessThan(bed.r!);
     expect(findOpenGround(bed.x, G.terrain.heightAt(bed.x, bed.z) + 0.25, bed.z, 0.4)).not.toBeNull();
   });
+
+  test('the reached Kesh camp leads to a visible, ground-level conversation', () => {
+    const routes = new Routes();
+    const registry = new Interactables();
+    const actor = new Npcs(registry).get('kesh')!;
+    const {x, y, z} = actor.pos;
+    expect(raycastWorld(x, 65, z, 0, -1, 0, 90).y).toBeCloseTo(y, 1);
+    // The exact standing point of an earned Continue, at the south edge of the shoulder.
+    place(170.35492, 87.53667, -14.14803);
+    const target = {x, y, z, near: 2.65, name: 'Talk to Kesh'};
+    const view = routes.routeTo(target)!;
+    expect(view.blocked).toBe(false);
+    expect(Math.hypot(view.next.x-x, view.next.z-z)).toBeLessThan(2.8);
+    const a = {x: 171.29, z: 82.868, y: G.terrain.heightAt(171.29, 82.868)};
+    expect(routes.walk(G.motor.pos, a)).toHaveLength(1);
+    const dx = x - a.x, dz = z - a.z, length = Math.hypot(dx, dz);
+    const prompt = registry.get('npc_kesh')!;
+    expect(length > .1 && registry.score(prompt, a.x, a.y, a.z, dx/length, dz/length) >= 0).toBe(true);
+  });
+
+  test.each([[-143, -117], [-175.7, -9.9]])('walks from %s, %s to the real first Caller socket through the shallow draw', (x, z) => {
+    const previous = {...G};
+    const d = new Duel(x, z, 7, [], 60);
+    G.story = new Story();
+    const routes = G.routes = new Routes();
+    const registry = G.interact = new Interactables();
+    const quest = 'main_05_undertow';
+    const quests = G.quests = new QuestSystem();
+    quests.register(MAIN_QUEST.find(row => row.id === quest)!);
+    quests.deserialize({v:2, quests:[{id:quest, status:'active', stepId:'cradle'}]});
+    d.rpg.addItem('singer_caller');
+    const gate = new QuestGate(), weather = new Weather();
+    const world = new WorldScript(registry, gate, weather, new Discovery());
+    try {
+      let slide = 0, longestSlide = 0;
+      for (let i=0; i<60*42 && quests.currentStep(quest)?.id !== 'hook'; i++) {
+        quests.update(d.dt);
+        if (registry.useNearby('cradle_caller')) break;
+        const view = routes.tracked()!;
+        if (view.blocked) throw Error('Cradle route blocked at ' + d.motor.pos.toArray().join(', '));
+        const next = view.next;
+        d.aim.set(next.x, next.y + 1.55, next.z);
+        d.walk(0, 1);
+        d.frame();
+        slide = d.motor.state === 'slide' ? slide + d.dt : 0;
+        longestSlide = Math.max(longestSlide, slide);
+      }
+      expect(quests.currentStep(quest)?.id).toBe('hook');
+      expect(d.rpg.hp).toBe(d.rpg.maxHp);
+      expect(longestSlide).toBeLessThan(.6);
+    } finally {
+      world.dispose();
+      gate.dispose();
+      weather.dispose();
+      d.close();
+      Object.assign(G, previous);
+    }
+  }, 30000);
 
   test('the scout’s cord is on open ground off the evacuation lane', async () => {
     const { UZUR_SCOUT } = await import('../src/worldlogic/sites');

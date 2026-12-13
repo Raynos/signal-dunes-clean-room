@@ -6,6 +6,7 @@ import { SPIRE_IDS } from '../src/world/zone';
 import { G } from '../src/core/g';
 import { addStaticBox,initPhysics } from '../src/core/physics';
 import { Actor } from '../src/entities/actor';
+import { SignalChord } from '../src/render/signalChord';
 import { TerrainData } from '../src/world/height';
 import { UzurCore,UZUR_CORES } from '../src/boss/uzurTor';
 import { SIGNAL_BURST as B } from '../src/rpg/moves';
@@ -98,6 +99,38 @@ describe('Signal Burst',()=>{
     expect(hits).toHaveLength(2);
     expect(cues).toHaveLength(2);
     expect(d.rpg.skillReady(B.id)).toBe(false);
+  });
+  it.each([1,4])('lights a measured edge, drops a cancelled cast with %i Voices',n=>{
+    ready(n);
+    const fx=new SignalChord(G.scene);
+    G.events.on('fx:spawn',e=>{
+      if(e.kind==='signal_gather'||e.kind==='signal_burst')fx.emit(e.kind==='signal_gather',e.x,e.y,e.z,e.scale!);
+    });
+    d.tap('skill3');
+    d.frame(9);
+    fx.update(1/60);
+    expect(fx.mesh.visible).toBe(true);
+    const geo=fx.mesh.geometry;
+    const pos=geo.attributes.position;
+    const p=d.motor.pos;
+    const radii=new Set<number>();
+    let finite=true;
+    for(let i=0;i<geo.drawRange.count;i++) {
+      const k=geo.index!.getX(i);
+      finite=finite&&Number.isFinite(pos.getY(k));
+      radii.add(Math.round(Math.hypot(pos.getX(k)-p.x,pos.getZ(k)-p.z)*100));
+    }
+    expect(finite).toBe(true);
+    expect(Math.max(...radii)).toBe(B.radius[n]*100);
+    expect(geo.drawRange.count).toBe((n+2)*1280*3);
+    d.tap('dash');
+    d.frame(2);
+    fx.update(1/60);
+    expect(fx.mesh.visible).toBe(false);
+    expect(d.rpg.skillReady(B.id)).toBe(false);
+    fx.mesh.geometry.dispose();
+    fx.mesh.material.dispose();
+    fx.mesh.removeFromParent();
   });
   it('keeps the core multiplier separate from shock armour, and respects a shut vent',()=>{
     ready(4);

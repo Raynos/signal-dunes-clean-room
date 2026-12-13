@@ -197,6 +197,7 @@ export class Combat implements CombatApi {
   private idleFire = 0;
   private stormT = 0;
   private quiet = 99;
+  private pressureCheck = 0;
   private lookYaw = 0;
   private lookRate = 0;
   private lookNoted = false;
@@ -390,8 +391,16 @@ export class Combat implements CombatApi {
     if (this.fireCd > 0) this.fireCd -= dt;
     if (this.stormT > 0) this.stormT -= dt;
     this.quiet += dt;
+    // Sample the live reservation ledger during a lull, and always at the
+    // quiet boundary. Interrupted attacks leave no cached threat.
+    this.pressureCheck -= dt;
+    const expiring = this.inCombat && this.quiet > T.combatQuietTime;
     if (G.boss?.active) this.touchCombat();
-    else if (this.inCombat && this.quiet > T.combatQuietTime) {
+    else if (expiring || this.pressureCheck <= 0) {
+      this.pressureCheck = .2;
+      if (G.threats?.pressing) this.touchCombat();
+    }
+    if (this.inCombat && this.quiet > T.combatQuietTime) {
       this.inCombat = false;
       emit('combat:state', { inCombat: false });
     }

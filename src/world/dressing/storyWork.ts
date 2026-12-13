@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
 import { ERG_RUNOUT } from '../razorTrail';
-import { ERG_KEYWAY, POI } from '../zone';
+import { POI } from '../zone';
 import type { LastwaterLife } from '../../worldlogic/life';
 import type { WorldScript } from '../../worldlogic/world';
 import { ERG_REST, QUEST_SITES, UZUR_SCOUT } from '../../worldlogic/sites';
@@ -157,7 +157,6 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   const loadTop = new THREE.Vector3();
   const fulcrum = p(lx, ly + 0.42, lz);
 
-  const [packed, open] = ergFoundation(mesh);
   const nests = world.barbNests.map((n) => {
     const brood = barbNest(mesh, n.id);
     brood.holder.position.set(n.x, h(n.x, n.z) + 0.09, n.z);
@@ -205,8 +204,6 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     load.rotation.z = l.caught ? 0.27 : Math.sin(l.age * 3) * 0.18;
     lashLine.visible = l.active && !l.caught;
     if (lashLine.visible) { loadTop.copy(load.position).y += 0.45; stretch(lashLine, hook, loadTop); }
-    packed.visible = !world.lesson.foundationExposed;
-    open.visible = world.lesson.foundationExposed;
     for (const n of nests) n.barb.visible = !G.story?.has(`picked:${n.id}`);
     const via = Number(G.story?.get('glass_grounded_via')) || 0;
     for (const [i, c] of conductors.entries()) {
@@ -283,40 +280,6 @@ class LeadTrace {
     this.points.needsUpdate = true;
     this.mesh.geometry.computeVertexNormals();
   }
-}
-
-function ergFoundation(parent: THREE.Object3D): [THREE.Mesh, THREE.Mesh] {
-  const { x, z } = ERG_KEYWAY.bed;
-  const pry = ERG_KEYWAY.pry;
-  const py = h(pry.x, pry.z);
-  prop(parent, 'buried keyway pry bar', (b) => {
-    b.box(pry.x, py - 0.17, pry.z, 0.68, 0.26, 0.43,
-      { color: PAL.stone, color2: PAL.stoneDark, surf: S.STONE, ground: null, taper: 0.16, ry: 0.45 });
-    b.beam(pry.x + 0.49, py + 0.08, pry.z - 0.34, pry.x - 0.19, py + 0.53, pry.z + 0.11, 0.038, { ...IRON, color: 0x826547 });
-    b.beam(pry.x - 0.15, py + 0.52, pry.z + 0.13, pry.x - 0.35, py + 0.59, pry.z - 0.16, 0.042, { ...WOOD, round: true });
-  });
-  const packed = prop(parent, 'sand-crusted Erg keyway', (b) => {
-    for (let i = 0; i < 8; i++) {
-      const a = i * 2.399, r = 0.16 + i * 0.18;
-      b.box(Math.sin(a) * r, 0.02 + Math.cos(a) * 0.05, Math.cos(a) * r, 0.56 + (i % 3) * 0.19, 0.15, 0.44,
-        { color: 0xc0a080, color2: 0xc9ab83, surf: S.STONE, ry: a, rx: 0.05 * Math.sin(a), ground: null, taper: 0.2, tint: 0.08 });
-    }
-  });
-  const open = prop(parent, 'uncovered Erg keyway', (b) => {
-    for (const side of [-1, 1]) {
-      b.box(side * 0.58, -0.16, 0, 0.42, 0.27, 1.82, { color: PAL.stoneDark, color2: PAL.stone, surf: S.STONE, taper: 0.055, ground: null });
-      b.box(side * 0.44, 0.091, 0, 0.025, 0.025, 1.64, { color: PAL.brass, surf: S.METAL, ground: null });
-    }
-    b.box(0, -0.02, 0, 0.58, 0.045, 1.7, { color: 0x423b31, surf: S.METAL, ground: null });
-    for (let i = 0; i < 5; i++) b.box(0, 0.027, 0.3 * i - 0.6, 0.25, 0.04, 0.07, IRON);
-  });
-  const y = h(x, z) + 0.04;
-  packed.position.set(x, y, z);
-  open.position.copy(packed.position);
-  packed.rotation.y = open.rotation.y = Math.PI / 3;
-  packed.updateMatrix();
-  open.updateMatrix();
-  return [packed, open];
 }
 
 function barbNest(parent: THREE.Object3D, id: string): { holder: THREE.Group; barb: THREE.Mesh } {

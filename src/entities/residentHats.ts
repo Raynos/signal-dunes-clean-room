@@ -5,13 +5,14 @@ const tau = Math.PI * 2;
 type Cut = readonly [y: number, width: number, depth: number, dye?: number];
 const rounded = (x: number, power: number) => Math.sign(x)*Math.abs(x)**power;
 
-function crown(m: MeshBuilder, o: Outfit, cuts: readonly Cut[], tilt: number, folds: number, finish = 0) {
+function crown(m: MeshBuilder, o: Outfit, cuts: readonly Cut[], tilt: number, folds: number, finish = 0, softTip = false) {
   const c = o.colors.head;
   panel(m,24,cuts.length-1,(u,_,i,j) => {
     const [y,w,d,col=c] = cuts[j];
     const a = tau*u, x = rounded(Math.sin(a),.77), fore = rounded(Math.cos(a),.73);
     const wave = Math.min(1,w/70)*(Math.sin(a*5+j*.47)*folds + Math.cos(a*11-j*.31)*folds*.29);
-    return { p:[x*(w+wave)+tilt*.055*j, y+x*tilt+wave, -fore*(d+wave)+2], pin:B.head, col,
+    const crownTilt = softTip ? tilt * Math.min(1,w/60) : tilt;
+    return { p:[x*(w+wave)+tilt*.055*j, y+x*crownTilt+wave, -fore*(d+wave)+2], pin:B.head, col,
       light:.93+.10*Math.sin(a*6+.95*j)+.04*Math.cos(a*11), finish };
   },true);
 }
@@ -121,6 +122,44 @@ export function residentHat(m: MeshBuilder, o: Outfit): void {
       [1791,75,88,light],[1810,58,68],[1824,33,46],[1826,1,1]],4,2.9);
     welt(m,1704,91,109,c.trim,1.9,4);
     tiedEnd(m,o,-1,49);
+  } else if (kind === 'roost-wrap') {
+    crown(m,o,[[1689,84,105,dark],[1696,91,109,c.leather],[1703,90,107,c.scarf],[1714,94,110,cap],
+      [1728,96,109,light],[1740,94,106,dark],[1756,97,110,cap],[1771,89,103],[1788,73,93,light],
+      [1804,47,69],[1814,19,37,dark],[1815,1,1]],-8.3,2.5,0,true);
+    welt(m,1701,93,112,ink(c.trim,cap,.26),1.5,-8.3);
+    tiedEnd(m,o,-1,112);
+    // A split feather is trapped flat against the knot by two wraps of line.
+    panel(m,5,8,(u,v)=>{
+      const spread=Math.sin(Math.PI*v)*(u-.5)*(9+3*Math.sin(v*27));
+      return { p:[-99-31*v-spread,1732+72*v+4*spread/9,36+21*v],pin:B.head,
+        col:ink(c.trim,dark,v*.49),light:.8+.17*Math.sin(u*3) };
+    });
+    cord(m,[[-98,1731,36,1.4],[-115,1769,47,1.2],[-130,1804,57,.65]],c.trim,B.head,5);
+    for (let i=0;i<2;i++) bead(m,[-96,1726+i*5,37+i*2],[4.1,3.4,3.1],c.metal,B.head,8,5);
+  } else if (kind === 'salt-wrap') {
+    crown(m,o,[[1694,88,106,c.trim],[1704,95,114,c.trim],[1711,92,111,cap],[1725,96,114,light],
+      [1740,94,108,dark],[1748,93,113,cap],[1763,88,111,light],[1779,76,100],[1789,58,84,dark],
+      [1797,32,54],[1801,1,1]],2.1,2.25,0,true);
+    welt(m,1703,94,114,ink(c.trim,light,.22),2.15,2.1);
+    parkedLenses(m,o);
+    tiedEnd(m,o,1,91);
+  } else if (kind === 'banner-cap') {
+    crown(m,o,[[1693,85,102,dark],[1700,92,109,c.scarf],[1708,95,112,dark],[1717,93,109,c.leather],
+      [1725,91,106,cap],[1739,92,107],[1756,86,103,dark],[1774,72,94,cap],[1783,50,75],[1791,12,40],[1792,1,1]],-4,1.1,1,true);
+    welt(m,1704,92,109,ink(c.scarf,light,.22),1.4,-4);
+    // The clasp is gone. Its holes and raw overlapping end are still visible.
+    for(let i=0;i<5;i++) {
+      bead(m,[18+3*i,1707+i*.6,-108+.3*i],[1.5,1.3,1.1],dark,B.head,6,4);
+    }
+    cord(m,[[6,1703,-104,1.4],[15,1706,-109,1.6],[23,1702,-109,.8]],c.trim,B.head,4);
+    tiedEnd(m,o,1,59);
+  } else if (kind === 'pilgrim-wrap') {
+    crown(m,o,[[1690,84,104,dark],[1697,94,110,cap],[1704,95,108,light],[1715,91,106,dark],
+      [1720,95,109,cap],[1731,102,114,light],[1743,104,112,cap],[1759,99,111],[1773,87,104,dark],
+      [1784,69,83,cap],[1793,32,53,light],[1798,1,1]],7.7,2.6,0,true);
+    welt(m,1702,93,111,c.trim,1.55,7.7);
+    tiedEnd(m,o,1,156);
+    foreheadPlate(m,-62,1711,-81,6.3,10,c.metal,0xb2a492);
   }
 }
 
@@ -128,7 +167,7 @@ export function residentHat(m: MeshBuilder, o: Outfit): void {
 export function residentCollar(m: MeshBuilder, o: Outfit) {
   const c=o.colors, tint=c.scarf, k=o.build;
   const t=o.resident?.headwear;
-  const drape=t==='road-hood' ? 19 : t==='veil-band' ? 12 : 0;
+  const drape=t==='road-hood' || t==='pilgrim-wrap' ? 19 : t==='veil-band' || t==='roost-wrap' ? 12 : 0;
   const cuts = [[1500,139,106,.42],[1507,145,122,.08],[1516,136,124,0],[1526,125,113,.17],
     [1533,135,119,0],[1540,127,118,.03],[1547,112,109,.26],[1552,105,98,.04],[1555,76,70,.15],[1551,58,62,.3]];
   panel(m,26,cuts.length-1,(u,_,i,j)=> {

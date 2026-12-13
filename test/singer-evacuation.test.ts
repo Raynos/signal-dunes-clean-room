@@ -12,7 +12,14 @@ import { buildWorld } from './world';
 
 beforeAll(buildWorld, 120_000);
 
-it.each([[30, 30.9, 110.03], [60, 31, 109.95]])('guides a real Singer wake past the evacuation wagon at %i Hz', (hz, x, z) => {
+const APPROACHES = [
+  { hz:30, x:30.9, z:110.03, recorded:false },
+  { hz:60, x:31, z:109.95, recorded:false },
+  { hz:30, x:31.824, z:109.56, recorded:true },
+  { hz:60, x:31.824, z:109.56, recorded:true },
+];
+
+it.each(APPROACHES)('guides a real Singer wake past the wagon at $hz Hz with recorded approach $recorded', ({hz, x, z, recorded}) => {
   const previous = { singer: G.singer, happenings: G.happenings, quests: G.quests, story: G.story, dungeon: G.dungeon };
   const d = new Duel(x, z, 15, [], hz);
   const singer = G.singer = new Singer(), p = d.motor.pos;
@@ -32,7 +39,13 @@ it.each([[30, 30.9, 110.03], [60, 31, 109.95]])('guides a real Singer wake past 
     d.frame(Math.ceil(hz * .45));
     d.tap('jump');
     d.until(() => singer.riding, 4);
-    singer.summonForBoss(52, -149);
+    if (recorded) {
+      // The first mounted desktop frame from the genuine Keeper's rope save.
+      const head = singer as unknown as { placeHead(x: number, z: number, yaw: number, deep: boolean): void; speed: number };
+      head.placeHead(17.8569, 80.80212, .865665, false);
+      head.speed = 9;
+      singer.summonForBoss(137.95, -177.99);
+    } else singer.summonForBoss(52, -149);
     events.update(G.time.now + REVEAL_SECONDS);
     expect(quests.getTracker().find(w => w.questId === 'hap_caravan_intercept')?.timeLeft).toBeGreaterThan(40);
 
@@ -76,3 +89,21 @@ it.each([[30, 30.9, 110.03], [60, 31, 109.95]])('guides a real Singer wake past 
     Object.assign(G, previous);
   }
 }, 30_000);
+
+it('keeps the evacuation route ahead after passing Bone Road wide', () => {
+  const previous = { singer:G.singer, motor:G.motor, happenings:G.happenings };
+  const h = {x:-113, y:0, z:23};
+  G.singer = { id:74, riding:true, nav:{built:true}, headPos:h };
+  G.motor = { pos:{x:-114, y:0, z:31} } as typeof G.motor;
+  G.happenings = { intercept:{ status:'moving' } };
+  const target = { x:-22, z:-86, name:'Shelter the wagon', id:'hap_caravan_intercept' };
+  const routes = new Routes();
+  try {
+    expect(routes.routeTo(target)?.next.name).toBe('Cross the Bone Road');
+    Object.assign(h, {x:-97,z:-55});
+    Object.assign(G.motor.pos,{x:-98,z:-47});
+    const onward = routes.routeTo(target)!;
+    expect(onward.next.name).toBe('Aim across the wagon’s trough');
+    expect(onward.next.z).toBeLessThan(G.motor.pos.z);
+  } finally { Object.assign(G, previous); }
+});

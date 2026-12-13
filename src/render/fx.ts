@@ -10,6 +10,7 @@ import { gateWidth, gateZ } from '../combat/gatePass';
 import { U, ATMO_PARS } from './atmosphere';
 import { MountainSignal } from './mountainSignal';
 import { CantorFloor } from './cantorFloor';
+import { SignalChord } from './signalChord';
 import { GroundShock } from './groundShock';
 import { StrikeLines } from './strikeLines';
 import { DiveShadows } from './diveShadow';
@@ -512,6 +513,7 @@ export class Fx {
   private tgs: Timed[] = [];
   readonly mountainSignal = new MountainSignal(G.scene);
   readonly cantorFloor = new CantorFloor(G.scene);
+  readonly chord = new SignalChord(G.scene);
   readonly groundShock = new GroundShock(G.scene);
   readonly strikeLines = new StrikeLines(G.scene);
   readonly diveShadows = new DiveShadows(G.scene);
@@ -938,6 +940,14 @@ export class Fx {
       case 'glint':
         this.glow.add(x, y, z, 0, 0, 0, 0.5, 0.02, 0.3 * s, hasC ? _c.r * 3 : 3, hasC ? _c.g * 3 : 2.6, hasC ? _c.b * 3 : 1.6, 0.9, GLOW, 0, 0);
         break;
+      case 'signal_gather':
+      case 'signal_burst':
+        this.chord.emit(kind==='signal_gather',x,y,z,s);
+        if(kind==='signal_burst') {
+          this.sparks(x,y+.86,z,16+Math.floor(s),3.5,2.1,.82,6.8,0,.62,0,.55);
+          if(G.motor.grounded&&G.motor.surface==='sand')this.ringOfDust(x,y+.08,z,15,.94,.16,.47);
+        }
+        break;
       case 'signal': {
         const r = hasC ? _c.r * 3 : 0.7, g = hasC ? _c.g * 3 : 2.0, b = hasC ? _c.b * 3 : 3.4;
         this.flash(x, y, z, 0.9 * s, r, g, b, 0.16);
@@ -1115,6 +1125,7 @@ export class Fx {
   /** The equipment pass writes the current hand-space tip transforms. */
   updateWeapons(dt:number) {
     this.bladeTrail.update(dt);
+    this.chord.update(dt);
   }
 
   update(dt: number) {
