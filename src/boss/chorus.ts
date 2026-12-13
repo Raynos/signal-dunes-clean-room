@@ -7,6 +7,7 @@ import { G } from '../core/g';
 import type { Enemy } from '../enemies/enemy';
 import { abortToken, tryToken } from '../enemies/tokens';
 import type { Combat } from '../combat/combat';
+import { HazardField } from './hazards';
 import type { Cantor } from './cantor';
 import { P, fx, hurtPlayer } from './util';
 
@@ -21,6 +22,12 @@ export class Chorus {
   private held: Enemy | null = null;
   private shift = false;
   private carried = false;
+  private flight = false;
+  private launchX = 0;
+  private launchZ = 0;
+  private crossing = 0;
+  private sounded = 0;
+  private inhale = false;
   private passed = false;
   private shot = false;
   private readonly unregister: (() => void)[] = [];
@@ -54,6 +61,10 @@ export class Chorus {
       id:'cantor_hand_' + owner.id, label:'Free arm', pos:this.arm, landing:this.landing, radius:0.76,
       available:() => owner.alive && this.conducting && !this.carried && owner.state==='fight',
       catch:() => {
+        const x=P.x-owner.pos.x,z=P.z-owner.pos.z;
+        const d=Math.max(.1,Math.hypot(x,z));
+        this.launchX=x/d;
+        this.launchZ=z/d;
         this.carried = true;
         this.swings++;
         return false;
@@ -75,6 +86,21 @@ export class Chorus {
     toWorld(this.baton,pose.tip,p,c.yaw);
     toWorld(this.chest,pose.chest,p,c.yaw);
     this.landing.set(p.x-x*1.48-z*s*1.82,p.y+1.92,p.z-z*1.48+x*s*1.82);
+
+    // Resolve a voice after the current frame's gesture and transform.
+    // These transient cords start on a real wrist, even across a yaw wrap.
+    if(this.sounded<this.chord){
+      this.sounded=this.chord;
+      this.origin.copy(this.wrist[this.chord-1]);
+      this.cue(this.voice,this.origin);
+      const a=this.origin,b=this.chest;
+      G.events.emit('fx:spawn',{kind:'echo_cord',x:a.x,y:a.y,z:a.z,tx:b.x,ty:b.y,tz:b.z});
+    }
+    if(this.inhale){
+      this.inhale=false;
+      this.origin.copy(this.chest);
+      this.cue('silence',this.origin,this.silence);
+    }
   }
 
   get voice() { return ANSWERS[this.index]; }
@@ -177,21 +203,45 @@ export class Chorus {
     }
   }
 
+  // A jump earns the extra opening only on the first landing. Sample
+  // the live hazard band, including its hit marker, so a late jump or a
+  // dodge followed by a stroll to the baton cannot qualify.
+  landed(dt:number) {
+    const h=this.owner.hazards.list.find(h=>h.shape==='ring');
+    if(h?.hit) { this.crossing=0;return false; }
+    this.crossing=Math.max(0,this.crossing-dt);
+    if(!P.grounded) {
+      if(h?.active && P.airTime>.05 && P.y>h.floorY+.68 &&
+          Math.abs(Math.hypot(P.x-h.x,P.z-h.z)-HazardField.ringR(h))<h.w+P.radius) {
+        this.crossing=.82;
+      }
+      return false;
+    }
+    if(this.crossing<=0)return false;
+    this.crossing=0;
+    return Math.abs(P.y-this.owner.arena.y)<.38 &&
+      Math.hypot(P.x-this.baton.x,P.z-this.baton.z)<2.4;
+  }
+
+  // A fired lash alone cannot complete a transfer. Check the far side of
+  // the conductor relative to the actual departure point, while airborne.
+  transferred() {
+    if(!this.carried)return false;
+    if(G.motor?.state==='grapple')this.flight=true;
+    else if(P.grounded)this.flight=false;
+    const p=this.owner.pos;
+    return this.flight && P.y>p.y+.92 &&
+      (P.x-p.x)*this.launchX+(P.z-p.z)*this.launchZ<-.58;
+  }
+
   beat(n:number) {
-    const c=this.owner,p=c.pos;
     this.chord=n;
     this.index=n-1;
-    const x=-Math.sin(c.yaw),z=-Math.cos(c.yaw),s=n%2?-1:1;
-    this.origin.set(p.x-z*1.74*s,p.y+(n<3?3.45:1.74),p.z+x*1.74*s);
-    this.cue(this.voice,this.origin);
-    G.events.emit('fx:spawn',{kind:'echo_cord',x:this.origin.x,y:this.origin.y,z:this.origin.z,tx:p.x,ty:p.y+1.86,tz:p.z});
   }
 
   open() {
     this.silence=this.breaths++===0?5.6:4.2;
-    const c=this.owner;
-    this.origin.set(c.pos.x-Math.sin(c.yaw)*0.65,c.pos.y+1.56,c.pos.z-Math.cos(c.yaw)*0.65);
-    this.cue('silence',this.origin,this.silence);
+    this.inhale=true;
   }
 
   clear() {
@@ -199,7 +249,8 @@ export class Chorus {
     this.held=null;
     this.armed=this.conducting=this.channel=this.carried=this.passed=this.shot=false;
     this.alternate=NaN;
-    this.chord=0;
+    this.chord=this.sounded=this.crossing=0;
+    this.inhale=this.flight=false;
     this.silence=0;
   }
 

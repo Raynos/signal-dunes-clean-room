@@ -737,6 +737,10 @@ export class Fx {
           this.strikeLines.add(kind==='echo_cord', x,y,z,e.tx,e.ty,e.tz);
         }
         break;
+      case 'cantor_counter':
+        this.ring(x,y+.04,z,1.05,.42,.56,1.72,1.43);
+        this.sparks(x,y,z,8,.89,2,1.74,2.2,0,.85,0);
+        break;
       case 'cantor_hymn':
         for(let j=0;j<29;j++){
           const a=j*2.4, r=rnd(1.8,4.8), k=1/rnd(0.84,1.5);

@@ -130,6 +130,8 @@ export class Cantor extends Actor {
   private staggerImmune = 0;
   private phrase = 0;
   private opening = 0;
+  private advanceYaw = 0;
+  counter: 'baton' | 'arm' | null = null;
   checkpointPhase: 1 | 2 | 3 = 1;
   token: TokenKind | null = null;
   tokenCool = 0;
@@ -364,7 +366,7 @@ export class Cantor extends Actor {
     this.atk = a;
     this.phrase++;
     if(a.id==='choir_beam') this.score.start();
-    if(a.id==='hymn_ring') this.score.cue('hymn',this.score.baton);
+    if(a.id==='hymn_ring') this.score.cue('hymn',this.pos);
     if(a.id==='crescendo') this.score.beat(1);
     this.atkPh = 1;
     this.atkT = 0;
@@ -402,6 +404,16 @@ export class Cantor extends Actor {
     const a = this.atk!;
     this.atkT += dt;
     const T = CANTOR_TUNING;
+    if(!this.counter && P.alive && this.phase<3) {
+      if(a.id==='hymn_ring' && this.atkPh>1 && this.score.landed(dt))this.counter='baton';
+      if(a.id==='choir_beam' && this.atkPh<3 && this.score.transferred())this.counter='arm';
+      if(this.counter) {
+        // A real crossing buys one additional light attack. Walking the
+        // aisles and coming in after the ring retain their full recovery.
+        this.opening=a.recover/Math.min(1.1,T.tempo[this.phase])+.88;
+        this.score.cue('counter',this.counter==='arm'?this.score.arm:this.score.baton);
+      }
+    }
     if (this.atkPh === 1) {
       const w = this.windup(a);
       this.act = a.windupAction;
@@ -416,7 +428,11 @@ export class Cantor extends Actor {
         const da = angleDelta(this.atkYaw, want);
         this.atkYaw += clamp(da, -2.5 * dt, 2.5 * dt);
       } else if (!this.teleDone) this.warn(a, Math.max(0.05, w - this.atkT));
-      this.yaw = this.atkYaw;
+      // The warned centre line stays fixed. Wind the shoulder across to
+      // the opening bearing before the beam lands, without a 29° snap.
+      const set=clamp01((this.actT-.36)/.64);
+      const target=this.atkYaw-(a.id==='choir_beam' ? .5*T.beamArc*set*set*(3-2*set) : 0);
+      this.yaw+=clamp(angleDelta(this.yaw,target),-4.5*dt,4.5*dt);
       if (this.atkT >= w) {
         this.atkPh = 2;
         this.atkT = 0;
@@ -427,7 +443,7 @@ export class Cantor extends Actor {
     if (this.atkPh === 2) {
       this.act = a.action;
       this.actT = clamp01(this.atkT / a.active);
-      this.yaw = this.atkYaw;
+      this.yaw+=clamp(angleDelta(this.yaw,this.atkYaw),-2.6*dt,2.6*dt);
       this.tickActive(a, dt);
       if (this.atk === a && this.atkT >= a.active) {
         this.atkPh = 3;
@@ -506,8 +522,7 @@ export class Cantor extends Actor {
             this.strike(a.units,a.kind,3,0.4);
           }
           fx('slash', this.pos.x, this.arena.y + 1.8, this.pos.z, 1.1, this.atkYaw + (this.atkStep % 2 ? 0.6 : -0.6));
-          this.pos.x += -Math.sin(this.atkYaw) * 0.6;
-          this.pos.z += -Math.cos(this.atkYaw) * 0.6;
+          this.advanceYaw=this.atkYaw;
           this.atkStep++;
           if (this.atkStep < 4) {
             const want = yawTo(P.x - this.pos.x, P.z - this.pos.z);
@@ -515,12 +530,19 @@ export class Cantor extends Actor {
             telegraph('cone', this.pos.x, this.pos.z, 4.4, 0.42, this.atkYaw, { arc: 1.6 });
           }
         }
+        // Follow the strike with a weighted step over its recovery. Keep
+        // the direction of the cut just made as the next hand takes aim.
+        const u=this.atkT-at[this.atkStep-1];
+        const now=clamp01(u/.27),was=clamp01((u-dt)/.27);
+        const d=.6*(now*now*(3-2*now)-was*was*(3-2*was));
+        this.pos.x -= Math.sin(this.advanceYaw)*d;
+        this.pos.z -= Math.cos(this.advanceYaw)*d;
         break;
       }
       case 'tempo_step': {
-        const v = 13 / a.active;
-        this.pos.x += -Math.sin(this.atkYaw) * v * dt;
-        this.pos.z += -Math.cos(this.atkYaw) * v * dt;
+        const d=13*(clamp01(this.atkT/a.active)-clamp01((this.atkT-dt)/a.active));
+        this.pos.x -= Math.sin(this.atkYaw)*d;
+        this.pos.z -= Math.cos(this.atkYaw)*d;
         if (!this.atkHit && Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < this.radius + P.radius + 0.55 && Math.abs(P.y - this.arena.y) < 3) {
           this.atkHit = true;
           this.strike(a.units, a.kind, 8, 1.0);
@@ -570,6 +592,7 @@ export class Cantor extends Actor {
     this.atk=null;
     this.atkPh=0;
     this.atkT=this.opening=0;
+    this.counter=null;
     this.open=this.weak.active=false;
     this.score.clear();
     if(erase)this.hazards.clear();
@@ -604,6 +627,7 @@ export class Cantor extends Actor {
     if(!this.open)amt*=this.phase===2 ? 0.58 : 0.76;
     if(this.silent && hit.zone!=='chest')amt*=1.18;
     if(this.open && this.atk?.id==='hymn_ring' && hit.attacker && hit.attacker.pos.distanceToSquared(this.score.baton) < 5.8)amt*=1.33;
+    if(this.open && this.counter==='arm')amt*=1.28;
     if (this.state === 'stagger') amt *= CANTOR_TUNING.staggerTaken;
     const res: HitResult = { dealt: Math.round(amt), killed: false };
     if (this.open && (hit.zone === 'chest' || hit.zone === 'weak' || this.silent)) res.weak = true;
