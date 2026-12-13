@@ -2097,6 +2097,34 @@ MEDIA_SHOTS.push({
   }
 });
 
+// The same looking-up eye before and after the marked haulway, then its actual landings.
+MEDIA_SHOTS.push({
+  id:'proof/erg-haulway',hour:'golden',story:'main_03_first_voice:spire_fight',
+  sequence:['wash-before','wash','shelf','sling','tally','descent'],
+  async setup(M,A) {
+    A.clear();
+    this.haul=A.g.scene.getObjectByName('Erg haulway');
+    if(!this.haul)throw Error('Missing Erg haulway');
+    await M.frames(3);
+  },
+  async take(key,M,A) {
+    const view={
+      wash:[[-199.9,226,1.65],[-193.3,210.5,2.85],59],
+      shelf:[[-196.2,209.1,1.68],[-184.3,202.2,4.35],52],
+      sling:[[-189.6,203.2,2.34],[-184.3,201.57,4.12],55],
+      tally:[[-167.9,202.75,1.3],[-169.65,200.27,.98],48],
+      descent:[[-171.9,201.25,1.68],[-179.9,216.2,1.42],59],
+    };
+    this.haul.visible=key!=='wash-before';
+    const [eye,at,fov]=view[key==='wash-before'?'wash':key];
+    const read=([x,z,lift])=>[x,A.g.terrain.heightAt(x,z)+lift,z];
+    A.place(eye[0],eye[1],A.face(eye[0],eye[1],at[0],at[1]));
+    M.cam({pos:read(eye),at:read(at),fov});
+    await M.step(12);
+    return {key,eye:read(eye),at:read(at),fov,tris:this.haul.children[0]?.geometry.index.count/3};
+  },
+});
+
 // Onnoway’s archive recorded from the same street, shelf and reading mark.
 MEDIA_SHOTS.push({
   id:'proof/onnoway-archive', hour:'golden', keep:true,
