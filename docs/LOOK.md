@@ -67,3 +67,9 @@ Bounded rigs saved 41–84 draws and 197,204–361,584 triangles across ten desk
 ### The wreck from the standard gameplay lens
 
 [V1](look/baseline/wreck.jpg) · [art target](look/targets/wreck.jpg). Keep the same camera, hood position and sightline. The generated boots extend ~40 px past the body at 1440 width. Inspect the actual floor and gait for contact. Keep the real open space on the left of the mountain. Aim for 3–10 px folding edges on the hood and capelet, tapering scarf strips of different lengths, grounded boots and fastenings with shadows, 1–3 px tent ropes and patch seams, crescents of swept rubble and impressions along the track.
+
+### Plain V1 road and lighting comparison
+
+[15-minute V1 route](look/baseline/road-v1.jpg). 900.037 s wall clock, 898.08 s simulation. First kill prompt cleared at 4.95 s, water at 11.43, saddle at 12.58, town at 38.19, Nettle prompt at 86.31, then follow the same circuit 24 times. Input driver with route knowledge. Shots at 0.1, 7.2, 20.3, 29.3, 43.8, 60.1, 75, 101.4, 118.9, 180, 281.6, 421.3, 502.9, 634.4, 779.6, 819.7, 856 and 897 simulation seconds.
+
+[Lighting trial](look/baseline/daylight-trials.jpg). Read each row left to right as V1, ochre, opal and silver. The same three geometries at First Sight, Erg from Above and the Pulpit. All three trials run the same V2 code before changing cloud shape. Compared using `--q look=ochre` etc. Opal separates the mountain and foreground without the near-black upper rock of silver or the dusty fill of ochre. Erg still needs a deeper horizon, slope variation and toe shadows. All ten desktop light controls rendered without shader errors. Next replace the radial clouds.
