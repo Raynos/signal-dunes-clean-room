@@ -30,6 +30,7 @@ const SHOULDER_AROUND = [{ x: -149, z: 70 }, { x: -158, z: 75 }];
 const ERG_CAIRNS = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149, 162], [-164, 179]]
   .map(([x, z]) => ({ x, z }));
 const CANTOR_AISLE_SPACING = 10.8;
+const RED_GATE_YARD = { x: 188, z: -4 };
 let lastRecovery = 0;
 let lastStrike = 0;
 let lastDodge = 0;
@@ -51,6 +52,8 @@ let singerSurged = false;
 let lastDive = 0;
 let lastSurge = 0;
 let marrowSide = 1;
+let lastRuskLash = 0;
+let ruskUnseated = false;
 let routeAdvances = 0;
 let warned = false;
 let interrupted = false;
@@ -359,11 +362,12 @@ async function step(s) {
     if (golems.length) { await fightGolem(s, golems[0]); return; }
   }
   if (s.step === 'rusk' && target?.d <= 22) {
-    const outrider = threats.find((enemy) => enemy.id !== target.id && !enemy.codes.includes('camel'));
+    const outrider = s.duel === target.id ? null : threats.find((enemy) => enemy.id !== target.id && enemy.mode === 'combat');
     if (outrider) await fight(s, outrider);
     else await ridePass(s, target);
     return;
   }
+  if (s.step === 'rusk' && s.pin) { await drive(s, s.route?.next ?? s.pin, 715, 'dash'); return; }
   if (s.step === 'cantor' && s.cantor && target) { await fightCantor(s, target); return; }
   const fighting = target ?? (s.step === 'barbs' ? threats.sort((a, b) => a.hp - b.hp)[0] : threats[0]);
   if (fighting) { await fight(s, fighting); return; }
@@ -534,6 +538,11 @@ async function holdMarrow(s) {
 }
 
 async function ridePass(s, captain) {
+  if (dist(s, RED_GATE_YARD) > 16 || captain.mode !== 'combat' && dist(s, RED_GATE_YARD) > 4) {
+    await drive(s, RED_GATE_YARD, 385);
+    return;
+  }
+  if (s.lock && s.lock !== captain.id && await phone.pad('lock')) { await delay(110); return; }
   const warning = s.warnings.find((w) => w.source === captain.id && w.remaining < .47);
   const angle = wrapped(direction(s, captain) - s.cam);
   if (warning && (captain.mounted || captain.d < 5) && Date.now() - lastDodge > 1050) {
@@ -543,12 +552,21 @@ async function ridePass(s, captain) {
     return;
   }
   if (!captain.mounted) {
+    if (!ruskUnseated && Date.now() - lastRuskLash < 2700) {
+      ruskUnseated = true;
+      const credited = await phone.page.eval('G.story.has("rusk_unseated")');
+      phone.log('rusk-unseated', { layout: s.layout, position: [s.x, s.y, s.z], credited });
+      await phone.screenshot('rusk-unseated');
+    }
     if (captain.open || captain.d > 4.4) await fight(s, captain);
     else if (await aim(s, captain.aimPoint ?? captain, .28)) await delay(140);
     return;
   }
   if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(300); return; }
-  if (s.lashHint === 'Unseat' && s.grip?.actor === captain.id) { await castLash(s); return; }
+  if (s.lashHint === 'Unseat' && s.grip?.actor === captain.id) {
+    if (await castLash(s)) lastRuskLash = Date.now();
+    return;
+  }
   if (captain.d > 12) { await drive(s, captain, 405); return; }
   if (await aim(s, captain.aimPoint ?? captain, .16)) await delay(100);
 }
@@ -836,10 +854,7 @@ async function castLash(s) {
   lastUse = Date.now();
   phone.log('lash', { step: s.step, grip: s.grip, label: s.lashHint, position: [s.x, s.y, s.z] });
   await delay(390);
-  if (s.step === 'rusk' && s.lashHint === 'Unseat' && await phone.page.eval('G.story.has("rusk_unseated")')) {
-    phone.log('rusk-unseated', { layout: s.layout, position: [s.x, s.y, s.z] });
-    await phone.screenshot('rusk-unseated');
-  }
+  return true;
 }
 
 async function catchLoad(s) {
