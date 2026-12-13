@@ -3,6 +3,7 @@
 import { Vector3 } from 'three';
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { G } from '../src/core/g';
+import { isOpenGround } from "../src/core/openGround";
 import { seedBoss } from '../src/boss/util';
 import { UzurTor, UZUR_CORES } from '../src/boss/uzurTor';
 import { SleeperRig } from '../src/entities/sleeperRig';
@@ -275,4 +276,33 @@ describe('stride with the Singer',()=>{
       G.singer=undefined;
     }
   });
+});
+describe('Scouts at the edge',()=>{
+  it.each([0,2,4,5,6])('rejoins a loaded route with %i broken',n=>{
+    start(ids.slice(0,n));
+    const saved=u.serialize();
+    const step=n<4?'legs':n<6?'chest':'crown';
+    try {
+      G.quests={currentStep:()=>({id:step})};
+      d.motor.teleport(10,G.terrain.heightAt(10,24)+.15,24);
+      u.restore({...saved,passage:21});
+      d.frame(3);
+      expect(u.approachSpot()).toBeNull();
+      u.restore(saved);
+      d.frame(3);
+      expect(u.state).toBe('roam');
+      const p=u.approachSpot()!;
+      trace('scout',n,p);
+      expect(p).not.toBeNull();
+      expect(isOpenGround(p.x,p.y,p.z)).toBe(true);
+      expect(Math.hypot(p.x-u.root.x,p.z-u.root.z)).toBeCloseTo(134,-1);
+      expect(G.wakes.heightAt(p.x,p.z)).toBe(0);
+      d.motor.teleport(p.x,p.y,p.z,p.yaw);
+      d.frame(6);
+      expect(u.state).toBe('fight');
+      expect(u.phase).toBe(n===6?3:n>=4?2:1);
+      expect(u.serialize().broken).toEqual(ids.slice(0,n));
+      expect(d.motor.rescues).toBe(0);
+    }finally{G.quests=undefined;}
+  },30000);
 });

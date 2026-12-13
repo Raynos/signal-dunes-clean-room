@@ -19,6 +19,9 @@
 
 import * as THREE from 'three';
 import { G } from '../core/g';
+import { findOpenGround, onTerrain, type Spot } from '../core/openGround';
+import { wakeSample } from '../combat/wakes';
+import { enemies } from '../enemies/util';
 import type { PlayerMotor } from '../entities/playerMotor';
 import { Actor, type HitInfo, type HitResult, type HitZone } from '../entities/actor';
 import type { DamageKind } from '../core/events';
@@ -45,6 +48,7 @@ import { HazardField } from './hazards';
 import { P, emitCue, fx, hurtPlayerPercent, rnd, rndRange, shakeAt, snapPlayer, telegraph, yawTo } from './util';
 
 const S = SLEEPER_SCALE;
+const FINALE = 'main_10_long_signal';
 
 // ---------------------------------------------------------------------------------------------
 // Data
@@ -1480,7 +1484,7 @@ export class UzurTor {
   private onPlayerDied(): void {
     this.shoulder.detach();
     if (!this.active) return;
-    const p = this.safeEdge(P.x, P.z, 125);
+    const p = this.perimeter(P.x,P.z,125) ?? this.safeEdge(P.x, P.z, 125);
     G.player?.setRespawn?.(p.x, p.z, yawTo(this.root.x - p.x, this.root.z - p.z));
     this.beamOff();
   }
@@ -1554,7 +1558,7 @@ export class UzurTor {
 
   /** Re-engage after a reset when the player comes back (quest still on the fight step). */
   private maybeReengage(): void {
-    if (this.state !== 'roam' || this.log.resets === 0) return;
+    if (this.state !== 'roam' || (this.log.resets===0 && !this.reachedFinale()))return;
     if (P.has && Math.hypot(P.x - this.root.x, P.z - this.root.z) < UZUR.reengage) this.startFight();
   }
 
@@ -1665,6 +1669,52 @@ export class UzurTor {
       }
     }
     return o;
+  }
+
+  /** A reached phase authorises the scout's return. The fight can keep the
+   * combat flag set even from town, so check actual danger here. */
+  get canResumeAtEdge(): boolean {
+    const p=G.motor?.pos;
+    if(!p || !G.player?.alive || G.dungeon?.inside || G.trials?.current ||
+       G.camels?.riding || G.singer?.hasPlayer || G.cam?.mode==='cinematic' ||
+       G.threats?.count || this.onApproach || this.sweep.active ||
+       (this.state!=='roam' && this.state!=='fight'))return false;
+    if(Math.hypot(this.root.x-p.x,this.root.z-p.z)<115 || this.nearThreat(p))return false;
+    return this.brokenLegs>0 || this.reachedFinale();
+  }
+
+  private reachedFinale() {
+    const step=G.quests?.currentStep?.(FINALE)?.id;
+    return step==='legs'||step==='chest'||step==='crown';
+  }
+
+  private nearThreat(p: Spot) {
+    for(const f of this.contacts)if(Math.hypot(p.x-f.x,p.z-f.z)<31)return true;
+    for(const h of this.hazards.list)if(Math.hypot(p.x-h.x,p.z-h.z)<h.r+11)return true;
+    for(const e of enemies)if(e.alive && Math.hypot(p.x-e.pos.x,p.z-e.pos.z)<(e.mode==='combat'?38:22))return true;
+    return false;
+  }
+
+  /** Re-evaluate at the moment of departure. Return the yaw to the body,
+   * not the heading of the road that brought us here. */
+  approachSpot() {
+    return this.canResumeAtEdge ? this.perimeter(TOWN.x,TOWN.z,134) : null;
+  }
+
+  private perimeter(x:number,z:number,dist:number) {
+    const base=Math.atan2(x-this.root.x,z-this.root.z);
+    const sample=wakeSample();
+    const accept=(p:Spot)=>onTerrain(p) && !this.nearThreat(p) &&
+      !G.wakes?.sample?.(p.x,p.z,sample)?.id;
+    for(let i=0;i<36;i++) {
+      const a=base+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/18;
+      const px=this.root.x+Math.sin(a)*dist,pz=this.root.z+Math.cos(a)*dist;
+      if(Math.abs(px)>230 || Math.abs(pz)>230 || Math.hypot(px-TOWN.x,pz-TOWN.z)<TOWN.r+6)continue;
+      if(!G.terrain || G.terrain.slopeAt?.(px,pz)>.48)continue;
+      const spot=findOpenGround(px,G.terrain.heightAt(px,pz),pz,1.5,0,accept);
+      if(spot)return {...spot,yaw:yawTo(this.root.x-spot.x,this.root.z-spot.z)};
+    }
+    return null;
   }
 
   /** A safe spot on open ground `dist` m from the boss, toward (x, z) if possible. */
