@@ -722,6 +722,35 @@ export class HumanoidAnimator {
     this.solveLeg(1, this.footR, pitchR, bank);
   }
 
+  /** A choreographed character can keep the normal gait, then specify
+   * the supporting plane or a particular step in the root bone's frame. */
+  plantFeet(left:THREE.Vector3,right:THREE.Vector3,pitchL:number,pitchR:number) {
+    this.solveLeg(0,left,pitchL);
+    this.solveLeg(1,right,pitchR);
+  }
+
+  /** Reach in model space after the hips and shoulder girdle have been
+   * placed. The per-frame inverse is local to the skeleton, so this works
+   * while the mount itself is still moving. */
+  reachHand(side:0|1,wrist:THREE.Vector3,along:THREE.Vector3,down:THREE.Vector3,curl:number) {
+    const b=this.b,ch=this.tgt;
+    _chest.copy(b.root.quaternion).multiply(b.hips.quaternion);
+    _origin.copy(b.hips.position).applyQuaternion(b.root.quaternion).add(b.root.position);
+    _origin.add(_v.copy(b.spine.position).applyQuaternion(_chest));
+    _chest.multiply(b.spine.quaternion);
+    _origin.add(_v.copy(b.chest.position).applyQuaternion(_chest));
+    _chest.multiply(b.chest.quaternion).invert();
+    _v.copy(wrist).sub(_origin).applyQuaternion(_chest).toArray(ch,0);
+    const shoulder=side?b.armR.position:b.armL.position;
+    ch[0]-=shoulder.x-(side?SHOULDER_X:-SHOULDER_X);
+    ch[1]-=shoulder.y;
+    ch[2]-=shoulder.z;
+    _v.copy(along).applyQuaternion(_chest).toArray(ch,3);
+    _v.copy(down).applyQuaternion(_chest).toArray(ch,6);
+    this.solveArm(side,1,ch,0);
+    this.curl(side?1:-1,curl);
+  }
+
   /** The first four lights belong to the mountain. Lower onto the right
    * knee and bring the fifth one down with the palm, then look up slowly.
    * All poses are sampled by event time so Continue also works mid-gesture.
