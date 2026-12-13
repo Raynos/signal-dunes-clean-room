@@ -199,9 +199,10 @@ export class Singer extends Actor {
   lastRamSpeed = 0;
   yawRate = 0;
   heading = 0;
-  readonly nav = new SingerNav();
+  readonly nav: SingerNav;
 
   // --- internals ---------------------------------------------------------------------------------------
+  private suspended = false;
   private vy = 0;
   private ballistic = false;
   private depthGoal: DepthGoal = 'cruise';
@@ -264,8 +265,9 @@ export class Singer extends Actor {
   private breachKick = 0;
   private roadLeapCd = 0;
 
-  constructor() {
+  constructor(nav = new SingerNav()) {
     super();
+    this.nav = nav;
     this.faction = 'neutral';
     this.targetable = false;
     this.name = 'The Singer';
@@ -277,7 +279,7 @@ export class Singer extends Actor {
     for (let i = 0; i < T.segments; i++) {
       this.segments.push({ pos: new THREE.Vector3(), dir: new THREE.Vector3(0, 0, -1), radius: radiusAt(i / (T.segments - 1)) });
     }
-    if (G.terrain) this.nav.build();
+    if (G.terrain && !this.nav.built) this.nav.build();
     // Start somewhere in the Erg, submerged, heading round the circuit.
     this.pickWaypoint(true);
     const sx = T.ergCenter.x - 30, sz = T.ergCenter.z + 20;
@@ -285,9 +287,9 @@ export class Singer extends Actor {
     this.breachT = 18 + this.rng() * 20; // the first breach comes early: it is the zone's signature
     const ev = G.events;
     if (ev) {
-      this.offs.push(ev.on('story:cue', (p) => this.onCue(p.id, p.arg)));
-      this.offs.push(ev.on('combat:hit', (p) => this.onPlayerHit(p)));
-      this.offs.push(ev.on('player:died', () => this.releasePlayer('died')));
+      this.offs.push(ev.on('story:cue', (p) => { if (!this.suspended) this.onCue(p.id, p.arg); }));
+      this.offs.push(ev.on('combat:hit', (p) => { if (!this.suspended) this.onPlayerHit(p); }));
+      this.offs.push(ev.on('player:died', () => { if (!this.suspended) this.releasePlayer('died'); }));
     }
     G.actors?.add(this);
   }
@@ -607,7 +609,7 @@ export class Singer extends Actor {
   // =====================================================================================================
 
   update(dt: number): void {
-    if (!(dt > 0)) return;
+    if (this.suspended || !(dt > 0)) return;
     dt = Math.min(dt, 0.1);
     if (!this.nav.built && G.terrain) this.nav.build();
     this.t += dt;
@@ -1710,6 +1712,21 @@ export class Singer extends Actor {
 
   protected override resolveDamage(_hit: HitInfo): HitResult {
     return { dealt: 0, killed: false };
+  }
+
+  /** A memory changes only its own Singer. The real course and call resume on return. */
+  forkMemory(): () => void {
+    const copy = new Singer(this.nav);
+    copy.loadState(this.saveState());
+    this.suspended = true;
+    G.singer = copy;
+    return () => {
+      copy.suspended = true;
+      copy.remove = true;
+      copy.dispose();
+      G.singer = this;
+      this.suspended = false;
+    };
   }
 
   saveState() {

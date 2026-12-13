@@ -119,3 +119,37 @@ it.each([30, 60])('the finale Caller leads from the actual Sink exit to a quick,
     Object.assign(G, previous);
   }
 }, 30_000);
+
+it('restores the original Singer and its exact course after the memory Singer is retired', () => {
+  const previous = G.singer;
+  const d = new Duel(30.3, 110.3, 15);
+  const original = G.singer = new Singer();
+  let returnFromMemory: (() => void) | undefined;
+  try {
+    original.tamed = true;
+    original.callTo(30.3, 110.3, { boss: true });
+    const oldCall = { ...original.callerSpot }, oldHead = original.headPos.clone();
+    returnFromMemory = original.forkMemory();
+    const copy = G.singer as Singer;
+    expect(copy).not.toBe(original);
+    expect(copy.tamed).toBe(true);
+    expect(copy.nav).toBe(original.nav);
+    copy.summonForBoss(-22, -86);
+    d.frame(90);
+    copy.tamed = false;
+    expect(original.headPos.equals(oldHead)).toBe(true);
+    returnFromMemory();
+    returnFromMemory = undefined;
+    expect(G.singer).toBe(original);
+    expect(original.callerSpot).toEqual(oldCall);
+    expect(original.tamed).toBe(true);
+    d.frame(15);
+    expect(original.headPos.equals(oldHead)).toBe(false);
+    expect(G.actors.get(copy.id)).toBeUndefined();
+  } finally {
+    returnFromMemory?.();
+    original.dispose();
+    d.close();
+    G.singer = previous;
+  }
+});
