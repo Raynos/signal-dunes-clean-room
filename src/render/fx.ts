@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { U, ATMO_PARS } from './atmosphere';
+import { WakeMesh } from './wakeMesh';
 import { groundYBelow } from '../core/physics';
 import { clamp01, lerp } from '../core/math';
 
@@ -256,6 +257,7 @@ interface Timed {
   t: number;
   dur: number;
   on: boolean;
+  warning?: { x: number; z: number; r: number; yaw: number; shape: string; hostile: boolean; width: number };
 }
 
 function makeArcGeometry(): THREE.BufferGeometry {
@@ -442,6 +444,7 @@ export class Fx {
   private arcs: Timed[] = [];
   private rings: Timed[] = [];
   private tgs: Timed[] = [];
+  readonly wakeMesh = new WakeMesh(G.scene);
   private shots: Shot[] = [];
   private shotGeo: Record<string, THREE.BufferGeometry> = {};
   private shotMat: THREE.MeshBasicMaterial;
@@ -781,7 +784,16 @@ export class Fx {
   }
 
   telegraph(e: { shape: 'circle' | 'cone' | 'line'; x: number; z: number; r: number; dur: number; yaw?: number; arc?: number; w?: number; hostile?: boolean }) {
+    const yaw0 = e.yaw ?? 0;
+    for (const t of this.tgs) {
+      const old = t.warning;
+      if (!t.on || !old || old.shape !== e.shape || old.hostile !== (e.hostile !== false)) continue;
+      if (Math.abs(old.r - e.r) > 0.15 * e.r || Math.abs(old.width - (e.w ?? e.arc ?? 0)) > 0.1) continue;
+      if (Math.abs(old.yaw - yaw0) > 0.06 || Math.hypot(old.x - e.x, old.z - e.z) > 0.5) continue;
+      if (t.dur - t.t > 0.05) { t.dur = Math.max(t.dur, t.t + e.dur); return; }
+    }
     const t = this.take(this.tgs);
+    t.warning = { x: e.x, z: e.z, r: e.r, yaw: yaw0, shape: e.shape, hostile: e.hostile !== false, width: e.w ?? e.arc ?? 0 };
     t.dur = Math.max(0.05, e.dur);
     const mesh = t.mesh;
     const u = (mesh.material as THREE.ShaderMaterial).uniforms;
@@ -814,7 +826,7 @@ export class Fx {
         const lx = ((c / TG_N) * 2 - 1) * sx, lz = ((r / TG_N) * 2 - 1) * sz;
         // rotate by yaw: local -z is forward
         const wx = cx + lx * cy + lz * sy, wz = cz - lx * sy + lz * cy;
-        pos.setXYZ(i, wx, (under ? floor : terrain.heightAt(wx, wz)) + lift, wz);
+        pos.setXYZ(i, wx, (under ? floor : terrain.heightAt(wx, wz) + (G.wakes?.heightAt(wx, wz) ?? 0)) + lift, wz);
       }
     }
     pos.needsUpdate = true;
@@ -946,6 +958,7 @@ export class Fx {
   }
 
   update(dt: number) {
+    if (dt > 0) this.wakeMesh.update(G.wakes);
     this.playerSand(dt);
     this.dust.update(dt);
     this.glow.update(dt);

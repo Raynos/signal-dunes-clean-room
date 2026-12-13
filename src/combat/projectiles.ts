@@ -16,6 +16,8 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import type { GameEvents } from '../core/events';
+import { protectedRide } from '../enemies/director';
+import type { ContactLease } from '../enemies/tokens';
 import type { Actor, HitInfo, HitZone } from '../entities/actor';
 import { raycastWorld } from '../core/physics';
 import { rayZone } from './util';
@@ -35,6 +37,7 @@ export interface ProjectileSpawn {
   hit: Omit<HitInfo, 'point' | 'dirX' | 'dirZ'>;
   /** Extra bodies it passes through after the first. Default 0. */
   pierce?: number;
+  lease?: ContactLease;
   onHit?: (target: Actor | null, x: number, y: number, z: number, p: ProjectileView) => void;
   /** Free slots for the owner's own bookkeeping (read back in onHit via `p`). */
   power?: number;
@@ -61,6 +64,7 @@ export interface ProjectileView {
 }
 
 interface Slot extends ProjectileView {
+  lease?: ContactLease;
   live: boolean;
   id: number;
   kind: string;
@@ -119,6 +123,13 @@ export class Projectiles {
     for (let i = 0; i < PROJECTILE_TUNING.poolSize; i++) this.pool.push(this.makeSlot());
   }
 
+  /** A memory takes this mark before starting. Older world shots are left alone. */
+  mark(): number { return nextId; }
+
+  clear(since = 0): void {
+    for (const shot of this.pool) if (shot.live && shot.id >= since) this.end(shot, 'none');
+  }
+
   private makeSlot(): Slot {
     return {
       live: false, id: 0, kind: '', owner: null, hostile: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(),
@@ -146,6 +157,7 @@ export class Projectiles {
     s.id = nextId++;
     s.kind = o.kind;
     s.owner = o.owner;
+    s.lease = o.lease;
     s.hostile = o.hostile;
     s.pos.set(o.x, o.y, o.z);
     s.vel.set(o.vx, o.vy, o.vz);
@@ -195,6 +207,10 @@ export class Projectiles {
   }
 
   private step(s: Slot, dt: number) {
+    if ((s.lease && !s.lease.live) || (s.hostile && protectedRide() && s.owner?.rank !== 'boss')) {
+      this.end(s, 'none');
+      return;
+    }
     s.age += dt;
     // Semi-implicit Euler with exact gravity displacement over the step.
     const g = s.gravity;
@@ -302,6 +318,8 @@ export class Projectiles {
     const e = _evEnd;
     e.id = s.id; e.x = s.pos.x; e.y = s.pos.y; e.z = s.pos.z; e.hit = hit;
     G.events?.emit('fx:projectileEnd', e);
+    s.lease?.finish();
+    s.lease = undefined;
     s.owner = null;
     s.onHit = null;
     s.hit.attacker = null;

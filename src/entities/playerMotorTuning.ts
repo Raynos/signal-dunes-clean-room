@@ -43,8 +43,8 @@ export const PLAYER_MOTOR_TUNING = {
   gravityUp: 26,
   gravityDown: 38,
   /** Upward velocity multiplier when jump is released early. */
-  jumpCut: 0.45,
-  coyoteTime: 0.12,
+  jumpCut: 0.69,
+  coyoteTime: 0.10,
   jumpBuffer: 0.12,
   airAccel: 20,
   maxFall: 55,

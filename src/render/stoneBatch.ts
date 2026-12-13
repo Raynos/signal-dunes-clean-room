@@ -1,0 +1,141 @@
+// Independent rigid pieces, one draw. Both camera and sunlight consume the same transform
+// palette. Original meshes remain on the skeleton for queries and moving collision bodies.
+import * as THREE from 'three';
+import { replaceChunk } from './air';
+
+export const PIECE_PARS = /* glsl */ `
+attribute float aPiece;
+uniform highp sampler2D uPieceMatrices;
+mat4 stoneTransform() {
+  int row = int(aPiece);
+  return mat4(
+    texelFetch(uPieceMatrices,ivec2(0,row),0),texelFetch(uPieceMatrices,ivec2(1,row),0),
+    texelFetch(uPieceMatrices,ivec2(2,row),0),texelFetch(uPieceMatrices,ivec2(3,row),0));
+}
+`;
+
+function combine(pieces: THREE.Mesh[]) {
+  let verts = 0, elements = 0;
+  for (const {geometry:g} of pieces) {
+    verts += g.attributes.position.count;
+    elements += g.index?.count ?? g.attributes.position.count;
+  }
+  const combined = new THREE.BufferGeometry();
+  const pos = new Float32Array(verts*3), nor = new Float32Array(verts*3), offset = new Float32Array(verts*3);
+  const dust = new Float32Array(verts), id = new Float32Array(verts);
+  const idx = verts > 65535 ? new Uint32Array(elements) : new Uint16Array(elements);
+  let v = 0, k = 0;
+  pieces.forEach(({geometry:g},i)=>{
+    const {position,normal,aTexOff,aDust} = g.attributes;
+    pos.set(position.array, v*3);
+    nor.set(normal.array, v*3);
+    offset.set(aTexOff.array, v*3);
+    if (aDust) dust.set(aDust.array,v);
+    id.fill(i,v,v+position.count);
+    if (g.index) {
+      for (let j=0;j<g.index.count;j++) idx[k++]=g.index.getX(j)+v;
+    } else {
+      for (let j=0;j<position.count;j++) idx[k++]=v+j;
+    }
+    v+=position.count;
+  });
+  combined.setIndex(new THREE.BufferAttribute(idx,1));
+  combined.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  combined.setAttribute('normal',new THREE.BufferAttribute(nor,3));
+  combined.setAttribute('aTexOff',new THREE.BufferAttribute(offset,3));
+  combined.setAttribute('aDust',new THREE.BufferAttribute(dust,1));
+  combined.setAttribute('aPiece',new THREE.BufferAttribute(id,1));
+  return combined;
+}
+
+export class StoneBatch {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>;
+  readonly texture: THREE.DataTexture;
+  private pieces: THREE.Mesh[] = [];
+  private matrices: Float32Array;
+  private inverse = new THREE.Matrix4();
+  private local = new THREE.Matrix4();
+  private changed = new THREE.Matrix4();
+  private previous: THREE.Matrix4[] = [];
+  private shown: boolean[] = [];
+  revision = 0;
+
+  constructor(private root: THREE.Group, material: THREE.ShaderMaterial, name: string) {
+    root.traverse(o => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.material === material) {
+        m.layers.disableAll();
+        this.pieces.push(m);
+        this.previous.push(new THREE.Matrix4());
+        this.shown.push(false);
+      }
+    });
+    if (!this.pieces.length) throw Error('No rock in '+name);
+    this.matrices = new Float32Array(this.pieces.length * 16);
+    this.texture = new THREE.DataTexture(this.matrices,4,this.pieces.length,THREE.RGBAFormat,THREE.FloatType);
+    this.texture.name = name;
+    material.uniforms.uPieceMatrices = {value:this.texture};
+    material.vertexShader = PIECE_PARS + replaceChunk(material.vertexShader, 'vec3 n = normal;', `
+      mat4 piece = stoneTransform();
+      if (piece[3].w == 0.) { gl_Position = vec4(2.,2.,2.,1.); return; }
+      wp = piece * wp;
+      vec3 n = mat3(piece) * normal;
+    `);
+    const mesh = this.mesh = new THREE.Mesh(combine(this.pieces),material);
+    mesh.name = name;
+    mesh.geometry.boundingSphere = new THREE.Sphere();
+    root.add(mesh);
+    this.update();
+  }
+
+  update() {
+    const m = this.mesh;
+    this.inverse.copy(this.root.matrixWorld).invert();
+    let dirty = false, visible = false;
+    for (let i=0;i<this.pieces.length;i++) {
+      const piece = this.pieces[i];
+      let show = true;
+      for (let p: THREE.Object3D | null=piece;p;p=p.parent) if (!p.visible) { show = false; break; }
+      if (!show) {
+        if (this.shown[i]) {
+          this.matrices[i*16+15] = 0;
+          this.shown[i] = false;
+          dirty = true;
+        }
+        continue;
+      }
+      visible = true;
+      this.local.multiplyMatrices(this.inverse,piece.matrixWorld);
+      if (this.shown[i] && this.previous[i].equals(this.local)) continue;
+      this.previous[i].copy(this.local);
+      this.local.toArray(this.matrices,i*16);
+      this.shown[i] = true;
+      dirty = true;
+    }
+    const wake = !m.visible && visible;
+    m.visible = visible;
+    if (this.changed.equals(this.root.matrixWorld) && !dirty && !wake && this.revision) return;
+    this.changed.copy(this.root.matrixWorld);
+    this.revision++;
+    if (!dirty) return;
+    this.texture.needsUpdate = true;
+    const bounds = m.geometry.boundingSphere!;
+    bounds.makeEmpty();
+    let start = Infinity, end = 0, offset = 0;
+    for (let i=0;i<this.pieces.length;i++) {
+      const geometry = this.pieces[i].geometry;
+      const first = offset;
+      offset += geometry.index?.count ?? geometry.attributes.position.count;
+      if (!this.shown[i]) continue;
+      start = Math.min(start,first);
+      end = offset;
+      const g = this.pieces[i].geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      bounds.union(sphere.copy(g.boundingSphere!).applyMatrix4(this.previous[i]));
+    }
+    // The summit spire shares stone with the skeleton but is all that shows at rest.
+    m.geometry.setDrawRange(visible ? start : 0,visible ? end-start : 0);
+    bounds.radius += .5;
+  }
+}
+const sphere = new THREE.Sphere();

@@ -1,6 +1,7 @@
 // Places the big rock landforms: mesa / butte cliffs around the heightfield plateaus, and arches.
 
 import * as THREE from 'three';
+import { tileMesh } from '../render/visibility';
 import { G } from '../core/g';
 import { addStaticGeometry } from '../core/physics';
 import { MASSIFS, ARCHES } from './zone';
@@ -29,6 +30,7 @@ export function buildLandforms(): Landforms {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.name = m.id;
+    tileMesh(mesh, 12);
     group.add(mesh);
     addStaticGeometry(geo, IDENT);
   }
@@ -38,6 +40,7 @@ export function buildLandforms(): Landforms {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.name = a.id;
+    tileMesh(mesh, 12);
     group.add(mesh);
     addStaticGeometry(geo, IDENT);
   }

@@ -25,6 +25,7 @@ import { WATERSKIN_HEAL } from '../rpg/stats';
 import type { ResolvedWeapon, WeaponSlotId } from '../rpg/rpg';
 import type { WeaponProc } from '../rpg/items';
 import { COMBAT_TUNING as T } from './tuning';
+import { LashAim, type LashAnchor, type LashChoice } from './lash';
 import { AimAssist } from './aimAssist';
 import type { ProjectileView } from './projectiles';
 import {
@@ -145,6 +146,18 @@ export class Combat implements CombatApi {
   spread = 0;
   /** A grapple point the whip would latch right now (for a HUD marker), or null. */
   grappleCandidate: THREE.Vector3 | null = null;
+  lashHint = '';
+  readonly lash = new LashAim();
+  private casting: LashChoice | null = null;
+  private selected: LashChoice | null = null;
+  private aimingLash = false;
+  private lashHold = 0;
+  private pauseFrame = -1;
+  private holdGuard = false;
+
+  addAnchor(a: LashAnchor) {
+    return this.lash.add(a);
+  }
   /** Hits pass through (skill i-frames). Dodge i-frames live on the motor. */
   iframes = false;
   /** Not staggered by hits (heavy charge hyper-armour, Juggernaut). */
@@ -226,6 +239,11 @@ export class Combat implements CombatApi {
         const a = G.actors?.get(p.actor.id);
         if (a) this.diedSeen.add(a);
       }));
+      this.unsub.push(ev.on('dialog:open', () => this.cancelInput()));
+      this.unsub.push(ev.on('game:pause', ({ paused }) => { if (paused) this.cancelInput(); }));
+      this.unsub.push(ev.on('mount:on', () => this.cancelInput()));
+      this.unsub.push(ev.on('mount:off', () => this.cancelInput()));
+      this.unsub.push(ev.on('singer:hook', () => this.cancelInput()));
       this.unsub.push(ev.on('player:died', () => this.onPlayerDied()));
       this.unsub.push(ev.on('rpg:equip', (p) => {
         if (p.slot === 'melee' || p.slot === 'ranged' || p.slot === 'whip') this.onEquipChange(p.slot);
@@ -293,6 +311,7 @@ export class Combat implements CombatApi {
       try { inp?.virtualPress('dash', false); } catch { /* optional */ }
     }
 
+    G.wakes?.update(dt);
     this.tickTimers(dt);
     const dead = m.state === 'dead' || !(G.player?.alive ?? true);
     const live = !!inp && inp.gameplayEnabled !== false && !G.paused && !dead;
@@ -300,11 +319,13 @@ export class Combat implements CombatApi {
     // Motor took over (dodge, stagger, grapple, death): drop what we were doing.
     if (this.acting) this.checkInterrupts();
 
+    if (!live) this.cancelInput();
+    else if (this.holdGuard && !inp.held('attack')) this.holdGuard = false;
     if (live) {
       this.handleSwap(dt);
       this.handleLock();
       this.handleDash();
-      this.handleButtons();
+      if (!inp.pressed('dash') && this.dodgeBuf <= 0 && m.state !== 'dodge') this.handleButtons();
     } else if (dead) {
       this.cancelAction();
       this.buf = null;
@@ -317,7 +338,7 @@ export class Combat implements CombatApi {
     if (!this.acting && live) this.tryBuffered();
 
     if (this._stance === 'ranged') this.updateRanged(dt, live);
-    else this.grappleCandidate = live ? this.findGrapple() : null;
+    this.updateLashChoice(live && this._stance !== 'ranged' && m.state !== 'external' && m.state !== 'grapple');
 
     this.inferLook(dt);
     this.updateLock(dt);
@@ -403,6 +424,8 @@ export class Combat implements CombatApi {
     const prev = this._stance;
     if (s === prev) return;
     this.cancelAction();
+    this.buf = null;
+    this.aimingLash = false;
     this._stance = s;
     this.syncWeapon();
     if (s === 'ranged') {
@@ -468,13 +491,18 @@ export class Combat implements CombatApi {
 
   private handleDash() {
     const inp = G.input;
-    if (!inp.pressed('dash') || !this.acting) return;
+    if (!inp.pressed('dash')) return;
+    this.buf = null;
+    if (this.aimingLash) this.charge = 0;
+    this.aimingLash = false;
+    this.holdGuard = !!inp.held('attack');
+    if (!this.acting) return;
     const ph = this.phase();
     const a = this.act;
     // The hit window is short and committed: hold the dodge until it ends.
     if (ph === 'active' && (a.type === 'step' || a.type === 'skill' || a.type === 'ult') && !a.iframes) {
       inp.consume('dash');
-      this.dodgeBuf = T.dodgeBuffer;
+      this.dodgeBuf = Math.max(T.dodgeBuffer, a.windup + a.active - a.t + 0.05);
       return;
     }
     // Anything else (windup, recovery, drinking before the sip, bow draw) yields to the dodge.
@@ -505,7 +533,21 @@ export class Combat implements CombatApi {
         }
         this.queue('attack');
       }
-      if (inp.pressed('alt')) this.queue('alt');
+      if (inp.pressed('alt') && G.motor.state !== 'external' && !G.singer?.hasPlayer) {
+        this.aimingLash = true;
+        this.lashHold = 0;
+      }
+      if (this.aimingLash && inp.held('alt')) {
+        this.lashHold = inp.holdTime('alt');
+        if (!this.lash.choice || this.lash.choice.kind === 'strike') this.charge = clamp01(this.lashHold / WHIP.heavy.charge);
+        else this.charge = 0;
+      }
+      if (this.aimingLash && inp.released('alt')) {
+        this.aimingLash = false;
+        this.charge = 0;
+        this.selected = this.lash.choice;
+        this.queue('alt');
+      }
     }
     if (this.acting) this.tryCancelInto();
     else this.tryBuffered();
@@ -817,30 +859,28 @@ export class Combat implements CombatApi {
     if (G.motor.state === 'grapple') return false;
     const reachScale = this.whipReachScale();
     const reach = 6.5 * reachScale;
-    const pullRange = w.pullRange ?? 9;
-    const grappleRange = w.grappleRange ?? 14;
     this.getAim(_aimO, _aimD);
     _hand.set(G.motor.pos.x, G.motor.pos.y + T.whipHandHeight, G.motor.pos.z);
-
-    // Candidates.
-    const tgt = this.lockTarget?.alive ? this.lockTarget : this.whipTargetInAim(Math.max(reach, pullRange));
-    let tgtAng = Infinity;
-    let tgtDist = Infinity;
-    if (tgt) {
-      tgt.aimPoint(_p);
-      _q.copy(_p).sub(_hand);
-      tgtDist = _q.length();
-      tgtAng = Math.acos(clamp(_q.dot(_aimD) / Math.max(tgtDist, 1e-3), -1, 1));
+    const c = this.selected;
+    this.selected = null;
+    if (c && this.lash.valid(c)) {
+      if (c.kind === 'lip' || c.kind === 'custom') {
+        this.startGrapple(c.pos);
+        this.casting = c;
+        return true;
+      }
+      if (c.kind === 'pull' && c.actor) {
+        this.startPull(c.actor);
+        return true;
+      }
     }
-    const gp = this.grappleCd <= 0 ? this.findGrappleQuery(grappleRange) : null;
-
-    // Grapple when the aim is on a grapple point and not clearly on an enemy in reach.
-    if (gp && (!tgt || tgtDist > reach || gp.angle + T.grapplePreferAngle < tgtAng)) {
-      this.startGrapple(gp.point.pos);
-      return true;
-    }
-    if (tgt && tgtDist <= pullRange + tgt.radius && this.pullCd <= 0 && (isMountedRider(tgt) || tgtDist > reach + tgt.radius)) {
-      this.startPull(tgt);
+    if (this.lashHold >= T.heavyDecide + 0.1 && (!c || c.kind === 'strike')) {
+      this.beginStep(WHIP.heavy, 'whip', 0,
+        heavyChargeMult(clamp01(this.lashHold / WHIP.heavy.charge), WHIP.heavy.minDmg, WHIP.heavy.dmg),
+        WHIP.attackMoveScale, 'step', reachScale);
+      this.act.heavy = this.act.finisher = true;
+      this.act.whipTarget.copy(_hand).addScaledVector(_aimD, reach);
+      this.whipOut(this.act.whipTarget);
       return true;
     }
     // Crack (combo on alt).
@@ -851,7 +891,9 @@ export class Combat implements CombatApi {
     const a = this.act;
     a.finisher = idx === WHIP.combo.length - 1;
     a.heavyDef = WHIP.heavy;
-    a.holdBtn = G.input.held('alt') ? 'alt' : null;
+    a.holdBtn = null;
+    a.target = c?.actor?.alive ? c.actor : null;
+    a.yaw = G.motor.yaw = a.target ? yawOf(a.target.pos.x - _hand.x, a.target.pos.z - _hand.z) : yawOf(_aimD.x, _aimD.z);
     this.whipCombo = idx + 1;
     // The cord reaches for the target (or straight along the aim).
     if (a.target) a.target.aimPoint(a.whipTarget);
@@ -860,33 +902,18 @@ export class Combat implements CombatApi {
     return true;
   }
 
-  private whipTargetInAim(range: number): Actor | null {
-    const actors = G.actors;
-    if (!actors) return null;
-    const r = actors.inCone(_hand, _aimD, range, 22 * DEG, (a) => isPlayerTarget(a, T.hitNeutral));
-    if (r) return r.actor;
-    // Third person: the aim ray may be pitched down; fall back to the melee soft target.
-    return this.softTargetWithin(range);
-  }
-
-  private findGrappleQuery(range: number) {
-    const gp = G.grapplePoints as import('./grapplePoints').GrapplePoints | undefined;
-    if (!gp) return null;
-    const m = G.motor;
-    this.getAim(_aimO, _aimD);
-    _hand.set(m.pos.x, m.pos.y + T.whipHandHeight, m.pos.z);
-    return gp.nearestInCone(_hand, _aimD, range, T.grappleConeDeg * DEG, {
-      pitchWeight: T.grapplePitchWeight, minUp: T.grappleMinUp - T.whipHandHeight, maxRise: T.grappleMaxRise, los: true,
-    });
-  }
-
-  private findGrapple(): THREE.Vector3 | null {
-    const w = this.weapon('whip');
-    if (!w || this.grappleCd > 0) return null;
-    // Cheap: only every 4th frame.
-    if (((G.time?.frame ?? 0) & 3) !== 0) return this.grappleCandidate;
-    const q = this.findGrappleQuery(w.grappleRange ?? 14);
-    return q ? q.point.pos : null;
+  private updateLashChoice(live: boolean) {
+    const w = live && this.weapon('whip');
+    let c: LashChoice | null = null;
+    if (w) {
+      this.getAim(_aimO, _aimD);
+      _hand.copy(G.motor.pos);
+      _hand.y += T.whipHandHeight;
+      c = this.lash.select(_hand, _aimO, _aimD, this.lockTarget, 6.5 * this.whipReachScale(),
+        this.pullCd <= 0 ? w.pullRange ?? 9 : -Infinity, this.grappleCd <= 0 ? w.grappleRange ?? 14 : 0);
+    } else this.lash.choice = null;
+    this.grappleCandidate = c?.pos ?? null;
+    this.lashHint = c?.label ?? '';
   }
 
   private startGrapple(point: THREE.Vector3) {
@@ -929,6 +956,7 @@ export class Combat implements CombatApi {
 
   private whipBack() {
     if (!this.whip.active) return;
+    this.casting = null;
     this.whip.phase = 'recover';
     this.whip.t = 0;
     this.whipRecoverT = 0;
@@ -1027,7 +1055,12 @@ export class Combat implements CombatApi {
     const m = G.motor;
     const pl = G.player as Actor;
     const tags = step.tags ?? [];
-    if (this.lockTarget?.alive && a.type !== 'skill') a.yaw = m.yaw = yawOf(this.lockTarget.pos.x - m.pos.x, this.lockTarget.pos.z - m.pos.z);
+    // Last anticipation correction is bounded and never changes the chosen victim.
+    if (a.target?.alive && a.type === 'step') {
+      const to = yawOf(a.target.pos.x - m.pos.x, a.target.pos.z - m.pos.z);
+      a.yaw += clamp(angleDelta(a.yaw, to), -0.22, 0.22);
+      m.yaw = a.yaw;
+    }
     const w = this.weapon(a.slot);
     const wid = w?.id ?? a.slot;
     if (a.type === 'step' || a.type === 'skill' || a.type === 'ult') {
@@ -1066,8 +1099,11 @@ export class Combat implements CombatApi {
     if (a.connected || !a.step) return;
     if (a.type === 'skill' && (a.slot === 'ranged' || (a.step.tags ?? []).includes('projectile'))) return;
     if ((a.step.tags ?? []).includes('buff')) return;
-    // Whiff.
+    // Whiff. Carry the body past the mark, without a contact freeze or impact cue.
     const m = G.motor;
+    if (a.slot === 'melee' && a.type === 'step' && m.grounded) {
+      m.lunge(a.yaw, a.heavy ? 0.9 : 0.32, Math.max(0.1, Math.min(0.22, a.recovery)));
+    }
     const pl = G.player as Actor;
     const step = a.step;
     const reach = step.shape.reach * a.reachScale;
@@ -1204,13 +1240,18 @@ export class Combat implements CombatApi {
   private onGrappleLatch() {
     const p = this.grappleTarget;
     const m = G.motor;
+    const grip = this.casting;
+    if (!grip || !this.lash.valid(grip)) { this.whipBack(); return; }
+    p.copy(grip.pos);
     emit('player:grapple', { phase: 'latch', x: p.x, y: p.y, z: p.z });
     this.whip.phase = 'latched';
     this.whip.t = 0;
     this.whipLatch.copy(p);
     shake(0.12, 0.2);
     haptic('light');
-    const ok = m.startGrapple(p, { popUp: WHIP.grapple.popUp });
+    if (grip.anchor?.catch?.()) { this.whipBack(); return; }
+    const opts = { popUp: grip.anchor?.popUp ?? WHIP.grapple.popUp, follow: !!grip.anchor || grip.lip?.kind === 'boss' };
+    const ok = m.startGrapple(grip.anchor?.landing ?? grip.pos, opts);
     if (!ok) this.whipBack();
   }
 
@@ -1267,7 +1308,26 @@ export class Combat implements CombatApi {
     } catch { /* optional */ }
   }
 
+  /** Held releases after blur, death or a mount change must never spend an action. */
+  cancelInput() {
+    this.cancelAction();
+    this.buf = null;
+    this.bufT = this.charge = this.dodgeBuf = this.swapHeld = 0;
+    this.swapHolsterDone = true;
+    this.aimingLash = false;
+    this.selected = this.casting = null;
+    this.lash.choice = this.grappleCandidate = null;
+    this.lashHint = '';
+    this.holdGuard = !!G.input?.held?.('attack');
+    this.adsToggle = false;
+    this.ads = 0;
+    this.setAdsOn(false);
+    this.aim.release();
+    if (this.whip.active && this.whip.phase !== 'recover') this.whipBack();
+  }
+
   private onPlayerDied() {
+    this.cancelInput();
     this.cancelAction();
     this.lockTarget = null;
     this.buf = null;
@@ -1358,7 +1418,10 @@ export class Combat implements CombatApi {
       let hs = o.hitStopMs;
       if (roll.crit) hs += T.critHitStopBonusMs;
       if (res.killed) hs += T.killHitStopBonusMs;
-      hitStop(Math.min(T.maxHitStopMs, hs) / 1000);
+      if (hs > 0 && this.pauseFrame !== G.time.frame) {
+        this.pauseFrame = G.time.frame;
+        hitStop(Math.min(T.maxHitStopMs, res.blocked ? 22 : hs) / 1000);
+      }
       let sh = o.shake;
       if (sh > 0 || res.killed) {
         if (roll.crit) sh += T.critShakeBonus;
@@ -1573,17 +1636,9 @@ export class Combat implements CombatApi {
     const inp = G.input;
     const m = G.motor;
 
-    // ADS: hold on mouse/gamepad, toggle on touch.
-    let want = false;
-    if (live) {
-      if (inp.device === 'touch') {
-        if (inp.pressed('alt')) this.adsToggle = !this.adsToggle;
-        want = this.adsToggle;
-      } else {
-        this.adsToggle = false;
-        want = inp.held('alt');
-      }
-    }
+    // Toggle on the down edge. A release has no effect on aim.
+    if (live && inp.pressed('alt')) this.adsToggle = !this.adsToggle;
+    let want = live && this.adsToggle;
     if (this.acting && (this.act.type === 'drink' || this.act.type === 'draw')) want = false;
     this.setAdsOn(want);
     const adsT = Math.max(0.05, ms.adsTime);
@@ -1620,7 +1675,7 @@ export class Combat implements CombatApi {
       if (this.acting && this.act.type === 'bowDraw') this.cancelAction();
       return;
     }
-    if (this.drawLock > 0) return;
+    if (this.drawLock > 0 || this.holdGuard || m.state === 'dodge' || m.state === 'stagger') return;
     if (this.acting && this.act.type !== 'bowDraw' && this.act.type !== 'shot' && this.act.type !== 'reload') return;
 
     switch (ms.cls) {
@@ -2005,6 +2060,27 @@ export class Combat implements CombatApi {
   // Lock-on / soft target
   // =============================================================================================
 
+  private canTrack(actor: Actor) {
+    return isPlayerTarget(actor, T.hitNeutral) || (actor.alive && actor.faction === 'hostile'
+      && !!(actor as Actor & { trackable?: boolean }).trackable);
+  }
+
+  lockOn(actor: Actor | null) {
+    if (actor && (this._stance === 'ranged' || !this.canTrack(actor)
+      || actor.pos.distanceTo(G.motor.pos) > T.lockRange)) return false;
+    this.lockTarget = actor;
+    this.lockLos = 0;
+    if (actor) haptic('light');
+    return true;
+  }
+
+  switchLock(side: number) {
+    const next = this.flickTarget(Math.sign(side));
+    if (!next) return false;
+    this.flickCd = T.lockFlickCooldown;
+    return this.lockOn(next);
+  }
+
   private handleLock() {
     const inp = G.input;
     if (!inp.pressed('lock')) return;
@@ -2019,6 +2095,8 @@ export class Combat implements CombatApi {
     const actors = G.actors;
     if (!actors) return null;
     this.getAim(_aimO, _aimD);
+    const duel = G.threats?.duel;
+    if (duel?.trackable && this.canTrack(duel) && duel.pos.distanceTo(G.motor.pos) < T.lockRange) return duel;
     const filt = (a: Actor) => isPlayerTarget(a, T.hitNeutral);
     const r = actors.inCone(_aimO, _aimD, T.lockRange, T.lockConeDeg * DEG, filt);
     if (r) return r.actor;
@@ -2036,7 +2114,7 @@ export class Combat implements CombatApi {
     const lt = this.lockTarget;
     if (!lt) return;
     const m = G.motor;
-    if (!lt.alive || !lt.targetable || lt.remove) { this.lockTarget = null; return; }
+    if (!this.canTrack(lt) || lt.remove) { this.lockTarget = null; return; }
     const d = Math.hypot(lt.pos.x - m.pos.x, lt.pos.z - m.pos.z);
     if (d > T.lockBreakRange) { this.lockTarget = null; return; }
     // Line of sight (every few frames).
@@ -2054,7 +2132,7 @@ export class Combat implements CombatApi {
     }
     if (this.lockLos > T.lockLosGrace) { this.lockTarget = null; return; }
     // Flick look to switch.
-    if (this.flickCd <= 0 && this.lookRate > T.lockFlickRate && Math.abs(this.lookYaw) > 1e-4) {
+    if (!this.aimingLash && this.flickCd <= 0 && this.lookRate > T.lockFlickRate && Math.abs(this.lookYaw) > 1e-4) {
       const next = this.flickTarget(Math.sign(this.lookYaw));
       if (next) {
         this.lockTarget = next;
@@ -2129,6 +2207,9 @@ export class Combat implements CombatApi {
     if (this._stance === 'ranged') {
       m.strafe = true;
       m.aimYaw = cam ? cam.yaw : m.yaw;
+    } else if (this.acting && a.fired && a.type !== 'draw') {
+      m.strafe = true;
+      m.aimYaw = a.yaw;
     } else if (this.lockTarget) {
       m.strafe = true;
       m.aimYaw = yawOf(this.lockTarget.pos.x - m.pos.x, this.lockTarget.pos.z - m.pos.z);
@@ -2144,6 +2225,7 @@ export class Combat implements CombatApi {
 
   private updateWhipTip(dt: number) {
     const w = this.whip;
+    if (this.casting && this.lash.valid(this.casting)) this.whipLatch.copy(this.casting.pos);
     if (!w.active) return;
     const m = G.motor;
     _hand.set(m.pos.x, m.pos.y + T.whipHandHeight, m.pos.z);

@@ -278,6 +278,16 @@ export interface CreaturePose {
   power: number;
   /** Rider visibility for mounted enemies (false once pulled off). */
   mounted: boolean;
+  /** Authoritative action variant and local side chosen by the encounter. */
+  beat?: string;
+  side?: number;
+  /** Permanently lost plates as a bit mask, and the instantaneous opening of a joint. */
+  broken?: number;
+  opening?: number;
+  /** Current job and timed gesture, separate from movement and look-at. */
+  task?: string;
+  gesture?: string;
+  progress?: number;
 }
 
 export interface CreatureVisual {

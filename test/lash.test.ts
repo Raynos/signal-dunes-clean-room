@@ -1,0 +1,112 @@
+import { beforeEach, describe, it, expect } from 'vitest';
+import * as THREE from 'three';
+import { G } from '../src/core/g';
+import { Events } from '../src/core/events';
+import { Actor, ActorManager } from '../src/entities/actor';
+import { LashAim } from '../src/combat/lash';
+import { Combat } from '../src/combat/combat';
+import { GrapplePoints } from '../src/combat/grapplePoints';
+import { Rpg } from '../src/rpg/rpg';
+import { totalXpForLevel } from '../src/rpg/stats';
+
+const hand = new THREE.Vector3(0, 1.5, 0), aim = new THREE.Vector3();
+class Rider extends Actor {
+  kind = 'rider';
+  mounted = true;
+  update() {}
+}
+let rider: Rider;
+let lip: ReturnType<GrapplePoints['add']>;
+let lash: LashAim;
+let combat: Combat;
+let down = '', up = '', held = '';
+const tick = (n = 1) => {
+  for (let i = 0; i < n; i++) {
+    G.time.frame++;
+    G.time.now += G.time.dt;
+    combat.update(G.time.dt);
+    down = up = '';
+  }
+};
+beforeEach(() => {
+  G.time = { now: 0, dt: 1 / 60, scale: 1, rawDt: 1 / 60, frame: 0, real: 0 };
+  G.scene = new THREE.Scene();
+  G.events = new Events();
+  G.actors = new ActorManager();
+  rider = new Rider();
+  rider.height = 3;
+  rider.pos.set(0, 0, -8);
+  G.actors.add(rider);
+  G.grapplePoints = new GrapplePoints();
+  lip = G.grapplePoints.add(0, 7, -8, 'rim');
+  lash = new LashAim();
+  G.rpg = new Rpg();
+  G.rpg.grantXp(totalXpForLevel(5));
+  for (const id of ['bow_horn', 'whip_drover']) {
+    G.rpg.addItem(id);
+    G.rpg.equip(id);
+  }
+  G.motor = { pos: new THREE.Vector3(), intent: { x: 0, z: 0 }, yaw: 0, speed: 0, state: 'ground', moveScale: 1, lunge() {}, startGrapple() { return true; } } as any;
+  G.player = new Rider();
+  G.player.faction = 'player';
+  down = up = held = '';
+  G.input = {
+    device: 'kbm', gameplayEnabled: true, pressed: (a: string) => down === a, consume: () => { down = ''; },
+    held: (a: string) => held === a, released: (a: string) => up === a, holdTime: () => 0,
+  } as any;
+  G.combat = combat = new Combat();
+});
+const select = (point: THREE.Vector3) => lash.select(hand, hand, aim.copy(point).sub(hand).normalize(), rider, 6.5, 10, 14);
+
+describe('lash choice and release', () => {
+  it('selects a centred ledge over a locked rider and the rider at body height', () => {
+    expect(select(lip.pos)?.lip).toBe(lip);
+    expect(select(rider.aimPoint(new THREE.Vector3()))?.label).toBe('Unseat');
+  });
+  it('can take a framed plate, resists jitter and rejects retired grips', () => {
+    const pos = new THREE.Vector3(0, 2.2, -7);
+    const remove = lash.add({ id: 'old', pos, label: 'Split plate' });
+    lash.add({ id: 'new', pos: pos.clone().setX(0.24), label: 'Claw' });
+    const choice = select(pos)!;
+    expect(choice.label).toBe('Split plate');
+    expect(select(pos.clone().setX(0.15))?.label).toBe('Split plate');
+    remove();
+    expect(lash.valid(choice)).toBe(false);
+  });
+  it('throws once upon release, aborting an unspent cast at a menu boundary', () => {
+    let catches = 0;
+    combat.addAnchor({ id: 'box', pos: new THREE.Vector3(0, 1.6, -5), label: 'Load', catch: () => { catches++; return true; } });
+    tick();
+    expect(combat.lashHint).toBe('Load');
+    down = held = 'alt'; tick(8);
+    expect(combat.whip.active).toBe(false);
+    combat.cancelInput();
+    held = ''; up = 'alt'; tick(30);
+    expect(catches).toBe(0);
+    down = up = 'alt'; tick(20);
+    expect(catches).toBe(1);
+  });
+  it('toggles aim on each down edge, cancels on blur or stance change', () => {
+    combat.setStance('ranged', true);
+    tick(50);
+    down = held = 'alt'; tick();
+    held = ''; up = 'alt'; tick(28);
+    expect(combat.ads).toBe(1);
+    down = 'alt'; tick(28);
+    expect(combat.ads).toBe(0);
+    down = 'alt'; tick(28);
+    combat.cancelInput();
+    expect(combat.ads).toBe(0);
+    down = 'alt'; tick(28);
+    combat.setStance('melee');
+    expect(combat.ads).toBe(0);
+  });
+  it('begins a light strike in one tick, with no attack after dialogue', () => {
+    down = held = 'attack'; tick();
+    expect(combat.action?.phase).toBe('windup');
+    down = 'attack'; tick();
+    G.events.emit('dialog:open', { npc: 'imra', node: 'hello' });
+    held = ''; up = 'attack'; tick(24);
+    expect(combat.action).toBeNull();
+  });
+});

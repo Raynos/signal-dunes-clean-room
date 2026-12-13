@@ -10,6 +10,7 @@ import { G } from './g';
 import { ALL_ACTIONS, type Action, type InputApi, type InputDevice } from './contracts';
 import { GyroAim, TouchControls, type TouchHost } from './inputTouch';
 import { GamepadReader, type PadHost } from './inputGamepad';
+import { KEY_DEFAULTS, PAD_DEFAULTS, PAD_LABELS, keyLabel, resolvedKeys, type KeyOverrides } from './inputBindings';
 
 const NA = ALL_ACTIONS.length;
 const SRC_KEY = 0;
@@ -23,29 +24,13 @@ const IDX = {} as Record<Action, number>;
 ALL_ACTIONS.forEach((a, i) => (IDX[a] = i));
 const A_ATTACK = IDX.attack;
 const A_ALT = IDX.alt;
-const A_LOCK = IDX.lock;
 const A_SWAP = IDX.swap;
 const A_PAUSE = IDX.pause;
 
 /** 1 = gameplay action (suppressed while a menu is open); UI actions keep working. */
 const GAMEPLAY = new Uint8Array(NA).fill(1);
-for (const a of ['map', 'inventory', 'quests', 'pause', 'interact'] as Action[]) GAMEPLAY[IDX[a]] = 0;
+for (const a of ['map', 'inventory', 'quests', 'pause'] as Action[]) GAMEPLAY[IDX[a]] = 0;
 
-// event.code -> action index (layout independent).
-const KEY_ACTIONS = new Map<string, number>([
-  ['Space', IDX.jump],
-  ['ShiftLeft', IDX.dash], ['ShiftRight', IDX.dash],
-  ['ControlLeft', IDX.slide], ['ControlRight', IDX.slide], ['KeyC', IDX.slide],
-  ['KeyF', IDX.interact],
-  ['KeyQ', IDX.skill1], ['KeyE', IDX.skill2], ['KeyR', IDX.skill3],
-  ['Tab', IDX.swap], ['Digit1', IDX.swap], ['Digit2', IDX.swap],
-  ['KeyH', IDX.heal], ['Digit4', IDX.heal],
-  ['KeyT', IDX.lock],
-  ['KeyM', IDX.map],
-  ['KeyI', IDX.inventory], ['KeyB', IDX.inventory],
-  ['KeyJ', IDX.quests],
-  ['Escape', IDX.pause],
-]);
 // event.code -> 0 up, 1 down, 2 left, 3 right.
 const MOVE_KEYS = new Map<string, number>([
   ['KeyW', 0], ['ArrowUp', 0], ['KeyS', 1], ['ArrowDown', 1],
@@ -89,7 +74,21 @@ export class Input implements InputApi, TouchHost, PadHost {
     gamepadSensitivity: 1,
     invertY: false,
     gyroAim: false,
+    aimSensitivity: 1,
+    aimAssist: 1,
+    gamepadDeadzone: 0.14,
+    pointerLock: true,
+    skillTapMenu: false,
+    haptics: true,
   };
+  private keyActions = this.buildKeyActions({});
+  private keyOverrides: KeyOverrides = {};
+  private lastMouseClientX = Number.NaN;
+  private lastMouseClientY = Number.NaN;
+  private contextKey = '';
+  private contextTimer = 0;
+
+  get aimAssist(): number { return this.settings.aimAssist; }
   /** Set by the camera while in first person; gyro aim only applies when this is true. */
   gyroActive = false;
 
@@ -108,7 +107,6 @@ export class Input implements InputApi, TouchHost, PadHost {
   private touched = new Uint8Array(NA);
   /** Gameplay action still physically held across a menu toggle: ignore until it is let go. */
   private latch = new Uint8Array(NA);
-  private pendingRel = new Uint8Array(NA);
   private holdStart = new Float64Array(NA);
   // Edge queue: actionIndex | (down << 8).
   private q = new Uint16Array(1024);
@@ -142,7 +140,9 @@ export class Input implements InputApi, TouchHost, PadHost {
   constructor(private canvas: HTMLCanvasElement) {
     activeInput = this;
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    this._device = coarse ? 'touch' : 'kbm';
+    const query = new URLSearchParams(location.search);
+    this._device = coarse || query.get('input') === 'touch' ? 'touch' : 'kbm';
+    if (query.get('pointer') === 'free') this.settings.pointerLock = false;
     this.touch = new TouchControls(this);
     this.gamepad = new GamepadReader(this);
     this.gyro = new GyroAim(this);
@@ -169,10 +169,7 @@ export class Input implements InputApi, TouchHost, PadHost {
       },
       { capture: true, passive: true },
     );
-    document.addEventListener('pointerlockerror', () => {
-      this.lockFailures++;
-      this.lastLockFailMs = performance.now();
-    });
+    document.addEventListener('pointerlockerror', () => this.noteLockFailure());
   }
 
   // --- InputApi ------------------------------------------------------------------------------
@@ -220,13 +217,16 @@ export class Input implements InputApi, TouchHost, PadHost {
     if (on === this._enabled) return;
     this._enabled = on;
     this.dropGameplayEdges();
+    if (!on) {
+      clearTimeout(this.contextTimer);
+      this.contextTimer = 0;
+      this.touch.releaseAll();
+      this.cancelCombat();
+    }
     for (let a = 0; a < NA; a++) {
       if (!GAMEPLAY[a]) continue;
-      if (!on && this.heldF[a]) {
-        this.heldF[a] = 0;
-        this.pendingRel[a] = 1;
-      }
-      this.pressedF[a] = 0;
+      if (!on) this.heldF[a] = 0;
+      this.pressedF[a] = this.releasedF[a] = 0;
       // Anything still physically down must be let go before it can press again (no phantoms).
       this.latch[a] = this.total(a) > 0 ? 1 : 0;
     }
@@ -252,9 +252,9 @@ export class Input implements InputApi, TouchHost, PadHost {
     try {
       const r: unknown = this.canvas.requestPointerLock();
       // Failures are counted via pointerlockerror; just silence the rejected promise.
-      if (r instanceof Promise) r.catch(() => {});
+      if (r instanceof Promise) r.catch(() => this.noteLockFailure());
     } catch {
-      this.lockFailures++;
+      this.noteLockFailure();
       this.lastLockFailMs = performance.now();
     }
   }
@@ -337,8 +337,9 @@ export class Input implements InputApi, TouchHost, PadHost {
 
   addLook(yaw: number, pitch: number): void {
     if (!this._enabled) return;
-    this.ly += yaw;
-    this.lp += pitch;
+    const sens = G.combat?.stance === 'ranged' ? this.settings.aimSensitivity : 1;
+    this.ly += yaw * sens;
+    this.lp += pitch * sens;
   }
   touchDown(a: number): void {
     this.srcDown(SRC_TOUCH, a);
@@ -349,6 +350,42 @@ export class Input implements InputApi, TouchHost, PadHost {
   touchActivity(): void {
     this.lastTouchMs = performance.now();
     this.setDevice('touch');
+  }
+  touchTap(a: number): void {
+    if (this._enabled || !GAMEPLAY[a]) this.tap(a);
+  }
+  touchCancel(a: number): void {
+    const key = SRC_TOUCH * NA + a;
+    if (this.cnt[key] <= 0) return;
+    this.cnt[key]--;
+    if (this.total(a) !== 0) return;
+    this.discardAction(a);
+    if (a === A_ATTACK || a === A_ALT || a === A_SWAP) this.cancelCombat();
+  }
+  lockedAt(x: number, y: number): boolean {
+    return !!G.ui?.world?.lockedAt(x, y);
+  }
+  selectTarget(x: number, y: number, direction = 0): void {
+    if (direction) (G.combat as any)?.switchLock?.(direction);
+    else G.ui?.world?.tapTarget(x, y);
+  }
+
+  setKeyboardBindings(overrides: KeyOverrides): void {
+    if (this.keyOverrides === overrides) return;
+    this.clearHeld();
+    this.keyOverrides = overrides;
+    this.keyActions = this.buildKeyActions(overrides);
+  }
+  controlHint(action: Action): string {
+    if (this.device === 'gamepad') return PAD_LABELS[this.gamepad.bindings[action] ?? PAD_DEFAULTS[action]];
+    return keyLabel(this.keyOverrides[action] ?? KEY_DEFAULTS[action][0]);
+  }
+  keyOwner(code: string): Action | undefined {
+    const a = this.keyActions.get(code);
+    return a === undefined ? undefined : ALL_ACTIONS[a];
+  }
+  private buildKeyActions(bindings: KeyOverrides): Map<string, number> {
+    return new Map([...resolvedKeys(bindings)].map(([key, action]) => [key, IDX[action]]));
   }
   setPadAction(a: number, on: boolean): void {
     this.setSrc(SRC_PAD, a, on);
@@ -450,12 +487,6 @@ export class Input implements InputApi, TouchHost, PadHost {
       }
     }
     this.qLen = w;
-    for (let a = 0; a < NA; a++) {
-      if (this.pendingRel[a]) {
-        this.pendingRel[a] = 0;
-        this.releasedF[a] = 1;
-      }
-    }
   }
 
   private dropGameplayEdges(): void {
@@ -465,19 +496,46 @@ export class Input implements InputApi, TouchHost, PadHost {
     this.qLen = w;
   }
 
-  /** Release everything a lost focus could leave stuck. Gamepad re-polls; virtual is the harness's. */
+  private discardAction(action: number): void {
+    let kept = 0;
+    for (let i = 0; i < this.qLen; i++) if ((this.q[i] & 255) !== action) this.q[kept++] = this.q[i];
+    this.qLen = kept;
+    this.heldF[action] = this.pressedF[action] = this.releasedF[action] = this.latch[action] = 0;
+  }
+
+  private cancelCombat(): void {
+    (G.combat as any)?.cancelInput?.();
+  }
+
+  /** Physical holds cannot be re-fired just because a background tab regains focus. */
   private clearHeld = (): void => {
+    clearTimeout(this.contextTimer);
+    this.contextTimer = 0;
+    this.contextKey = '';
     this.keysDown.clear();
     this.moveKeys.fill(0);
     this.mouseBits = 0;
+    this.lastMouseClientX = this.lastMouseClientY = Number.NaN;
+    this.touch.releaseAll();
     this.zeroSrc(SRC_KEY);
     this.zeroSrc(SRC_MOUSE);
-    this.touch.releaseAll();
     this.zeroSrc(SRC_TOUCH);
+    for (let a = 0; a < NA; a++) {
+      const held = this.total(a) > 0;
+      this.discardAction(a);
+      if (held) this.latch[a] = 1;
+    }
+    this.ly = this.lp = 0;
+    this.cancelCombat();
   };
 
+  private noteLockFailure(): void {
+    this.lockFailures++;
+    this.lastLockFailMs = performance.now();
+  }
+
   private lockSupported(): boolean {
-    if (!('pointerLockElement' in document) || typeof this.canvas.requestPointerLock !== 'function') return false;
+    if (!this.settings.pointerLock || !('pointerLockElement' in document) || typeof this.canvas.requestPointerLock !== 'function') return false;
     // Lock that never works (sandboxed iframe, headless) falls back to unlocked clicks, retried
     // after a while. Once it has worked, failures are just Chrome's post-Esc cooldown: keep asking.
     if (this.lockEverWorked || this.lockFailures < 2) return true;
@@ -489,10 +547,15 @@ export class Input implements InputApi, TouchHost, PadHost {
   private onKeyDown = (e: KeyboardEvent): void => {
     if (isEditable(e.target)) return;
     const code = e.code;
-    const act = KEY_ACTIONS.get(code);
+    const act = this.keyActions.get(code);
     const mv = MOVE_KEYS.get(code);
     // Cmd combos belong to the OS (and macOS swallows the keyups), so leave them entirely alone.
-    if (e.metaKey) return;
+    if (e.metaKey || e.defaultPrevented) return;
+    if (this._enabled && !e.repeat && (code === 'BracketLeft' || code === 'BracketRight')) {
+      e.preventDefault();
+      this.selectTarget(0, 0, code === 'BracketLeft' ? 1 : -1);
+      return;
+    }
     // Game keys and every Ctrl combo (Ctrl is slide: Ctrl+R / Ctrl+W must not reload / close).
     // With a menu open, Space/arrows/Tab keep their UI meaning (activate, scroll, focus).
     if (this._enabled && (act !== undefined || mv !== undefined || e.ctrlKey)) e.preventDefault();
@@ -500,6 +563,14 @@ export class Input implements InputApi, TouchHost, PadHost {
     this.setDevice('kbm');
     if (e.repeat || this.keysDown.has(code)) return;
     this.keysDown.add(code);
+    if (this._enabled && act === IDX.interact && G.ui?.hud?.contextAvailable) {
+      this.contextKey = code;
+      this.contextTimer = window.setTimeout(() => {
+        this.contextTimer = 0;
+        if (this._enabled) G.ui?.hud?.openContext();
+      }, 390);
+      return;
+    }
     if (mv !== undefined) this.moveKeys[mv]++;
     if (act !== undefined) {
       if (act === A_PAUSE) {
@@ -522,16 +593,25 @@ export class Input implements InputApi, TouchHost, PadHost {
       return;
     }
     if (!this.keysDown.delete(code)) return;
+    if (code === this.contextKey) {
+      this.contextKey = '';
+      if (this.contextTimer) {
+        clearTimeout(this.contextTimer);
+        this.contextTimer = 0;
+        if (this._enabled) this.tap(IDX.interact);
+      }
+      return;
+    }
     const mv = MOVE_KEYS.get(code);
     if (mv !== undefined && this.moveKeys[mv] > 0) this.moveKeys[mv]--;
-    const act = KEY_ACTIONS.get(code);
+    const act = this.keyActions.get(code);
     if (act !== undefined) this.srcUp(SRC_KEY, act);
   };
 
   private onMouseDown = (e: MouseEvent): void => {
     if (performance.now() - this.lastTouchMs < INPUT_TUNING.touchMouseGuardMs) return;
     const b = e.button;
-    const a = b === 0 ? A_ATTACK : b === 2 ? A_ALT : b === 1 ? A_LOCK : -1;
+    const a = this.keyActions.get('Mouse' + b) ?? -1;
     if (!this._locked) {
       const onGame = e.target === this.canvas || inTouchZone(e.target);
       if (!onGame || !this._enabled) return;
@@ -559,19 +639,26 @@ export class Input implements InputApi, TouchHost, PadHost {
     const bit = 1 << b;
     if (!(this.mouseBits & bit)) return;
     this.mouseBits &= ~bit;
-    const a = b === 0 ? A_ATTACK : b === 2 ? A_ALT : A_LOCK;
-    this.srcUp(SRC_MOUSE, a);
+    const a = this.keyActions.get('Mouse' + b);
+    if (a !== undefined) this.srcUp(SRC_MOUSE, a);
   };
 
   private onMouseMove = (e: MouseEvent): void => {
-    if (!this._locked) return;
+    if (!this._enabled) return;
+    if (!this._locked && (this.lockSupported() || e.target !== this.canvas)) {
+      this.lastMouseClientX = this.lastMouseClientY = Number.NaN;
+      return;
+    }
     if (this.skipMouse > 0) {
       // First event after locking can carry the jump from the old cursor position.
       this.skipMouse--;
       return;
     }
-    const dx = e.movementX;
-    const dy = e.movementY;
+    const dx = this._locked ? e.movementX : e.clientX - this.lastMouseClientX;
+    const dy = this._locked ? e.movementY : e.clientY - this.lastMouseClientY;
+    this.lastMouseClientX = e.clientX;
+    this.lastMouseClientY = e.clientY;
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
     const m = Math.abs(dx) + Math.abs(dy);
     if (m > INPUT_TUNING.mouseSpike && m > 6 * this.lastMouseMag + 40) return;
     this.lastMouseMag = m;
@@ -646,7 +733,7 @@ const HAPTICS = {
  */
 export function haptic(kind: 'light' | 'medium' | 'heavy'): void {
   const inp = activeInput;
-  if (!inp) return;
+  if (!inp?.settings.haptics) return;
   const h = HAPTICS[kind];
   if (inp.device === 'gamepad') {
     inp.gamepad.rumble(h[1], h[2], h[3]);

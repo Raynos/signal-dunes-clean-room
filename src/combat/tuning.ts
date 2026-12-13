@@ -8,7 +8,7 @@ const DEG = Math.PI / 180;
 export const COMBAT_TUNING = {
   // --- input ---------------------------------------------------------------------------------
   /** A press made during an action is remembered this long and fires at the next opening. */
-  inputBuffer: 0.25,
+  inputBuffer: 0.12,
   /** Holding attack (or alt for the whip) this long turns the swing into a heavy charge. */
   heavyDecide: 0.15,
   /** After a full charge the heavy fires on its own after this much extra hold. */

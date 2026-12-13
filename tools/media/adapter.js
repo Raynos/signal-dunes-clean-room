@@ -29,9 +29,8 @@
 //     that mood name.
 //   - Weather: 'clear', 'wind', 'storm' (the sandstorm) or 'lightning', with
 //     an intensity, through the game's own Weather.set.
-//   - The query is `fresh&q=2`: `fresh` is the game's own "new game, no title
-//     screen" switch (src/game.ts) and q=2 is the phone quality tier
-//     (src/render/renderer.ts). Neither changes play. Never `dev=`: that loads
+//   - V2 pins the actual tier before world construction. `fresh` is the game's own
+//     "new game, no title screen" switch (src/game.ts). Never `dev=`: that loads
 //     a look-dev page instead of the game.
 //   - Story state is reached through the game's own debug jump
 //     (G.cheat.jump, src/worldlogic/cheat.ts): every earlier chapter is
@@ -45,8 +44,7 @@ window.MEDIA_ADAPTER = {
   // ======================================================== node side (data)
 
   query(item, view) {
-    if (item && item.titleCard) return 'q=2';
-    return 'fresh&q=2';
+    return (item?.titleCard ? '' : 'fresh&') + 'tier=' + (view === 'd' ? 'desktop' : 'phone') + '&res=1';
   },
 
   views: { p: [402, 874, 2], l: [874, 402, 2], d: [1440, 900, 1] },
@@ -141,6 +139,7 @@ window.MEDIA_ADAPTER = {
   async hour(mood) {
     const W = this.g.weather;
     this._mood = mood;
+    if ('preview' in W) W.preview = { mood, kind: 'clear', intensity: 0 };
     W.override = mood;
     W.apply(0);
   },
@@ -149,6 +148,7 @@ window.MEDIA_ADAPTER = {
     const W = this.g.weather;
     const o = typeof kind === 'object' ? kind : { kind, intensity: kind === 'clear' ? 0 : 1 };
     this._weather = o;
+    if (W.preview) Object.assign(W.preview, { kind: o.kind, intensity: o.intensity ?? 1 });
     W.set(o.kind, o.intensity ?? 1, 0);
   },
   /** run the sky, fog and wind until they settle on the held mood and weather */

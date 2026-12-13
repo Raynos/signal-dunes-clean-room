@@ -1,7 +1,9 @@
 // Crawlers: Sand Skitterer (sleeps under loose sand, erupts to ambush), Glassling (skittering
 // glass, splits when Prism), Torspawn (curled rock that gets up; slams; Heartstone explodes).
 
+import { G } from '../../core/g';
 import type { AttackDef, Brain, Enemy } from '../enemy';
+import { WRECK } from '../director';
 import { addHazard } from '../hazards';
 import { fx, rnd, telegraph } from '../util';
 import { attack, disengage, engage, looseSand, reachOf, spawnNear } from './common';
@@ -75,7 +77,7 @@ export const crawlerBrain: Brain = {
     e.turnRate = 9;
     e.maxStepUp = 1.0;
     if (isSkitter(e)) {
-      s.sleeper = rnd() < 0.75 || e.isElite;
+      s.sleeper = e.tag !== WRECK && (rnd() < 0.75 || e.isElite);
       if (s.sleeper && looseSand(e.pos.x, e.pos.z)) {
         s.under = true;
         e.buried = 1;
@@ -88,6 +90,12 @@ export const crawlerBrain: Brain = {
 
   idle(e, dt) {
     const s = st(e);
+    if (e.tag === WRECK) {
+      e.stop();
+      e.act = 'work';
+      e.actT = (e.sinceAggro * 0.8 + e.id * 0.29) % 1;
+      return;
+    }
     if (isTor(e)) {
       e.act = 'sit';
       e.stop();
@@ -158,7 +166,7 @@ export const crawlerBrain: Brain = {
       e.ring(3.2 + (e.id % 3) * 0.6, e.stats.walk, 0.5);
       s.waitT += dt;
       // Skitters get bored circling and dig in to come up somewhere else.
-      if (isSkitter(e) && s.waitT > 3.5 && rnd() < dt && looseSand(e.pos.x, e.pos.z)) {
+      if (e.tag !== WRECK && isSkitter(e) && s.waitT > 3.5 && rnd() < dt && looseSand(e.pos.x, e.pos.z)) {
         s.waitT = 0;
         goUnder(e);
       }
@@ -176,7 +184,13 @@ export const crawlerBrain: Brain = {
       fx('sand_burst', e.pos.x + e.fwdX * 2, e.groundY + 0.6, e.pos.z + e.fwdZ * 2, 0.7, e.yaw);
     }
     if (a === ROCKSLAM && ev === 'active') fx('stone_chips', e.atkX, e.groundY, e.atkZ, 1);
-    if (a === POUNCE && ev === 'active') fx('sand_puff', e.pos.x, e.groundY, e.pos.z, 0.6);
+    if (a === POUNCE && ev === 'active') {
+      fx('sand_puff', e.pos.x, e.groundY, e.pos.z, 0.6);
+      if (isSkitter(e)) G.wakes?.cut({
+        source: e.id, kind: 'shallow', x: e.pos.x, z: e.pos.z, yaw: e.atkYaw,
+        length: a.lunge!, speed: a.lunge! * e.atkSpeed / a.active, width: 1.5, height: 0.24, linger: 1.6,
+      });
+    }
   },
 
   tick(e, dt) {

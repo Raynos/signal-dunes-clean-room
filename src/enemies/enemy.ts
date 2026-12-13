@@ -14,8 +14,10 @@ import { ELITES, enemyBase, type EliteDef, type EnemyArchetype, type EnemyDef } 
 import { massifD, massifTopY } from '../world/height';
 import { MASSIFS } from '../world/zone';
 import { enemyStats, type EnemyStats, type Rank } from '../rpg/enemyStats';
+import { levelDeltaMult } from '../rpg/curves';
 import { POISE_DECAY } from '../rpg/combatMath';
-import { releaseToken, tryToken, type TokenKind } from './tokens';
+import { inView, onFirstRoad, protectedRide, sleepingHunt, WRECK } from './director';
+import { abortToken, releaseToken, tryToken, type TokenKind } from './tokens';
 import {
   ctx, enemies, fx, inBounds, inSleeper, inTownKeepOut, massifAt, massifNear, refreshCtx, rnd, rndRange, telegraph, yawTo,
 } from './util';
@@ -94,6 +96,8 @@ export interface Brain {
   busyDone?(e: Enemy, id: string): void;
   /** Every frame while alive, after the state logic and before movement. */
   tick?(e: Enemy, dt: number): void;
+  /** Authored grip points and hit volumes follow the visible pose, including its pitch. */
+  posed?(e: Enemy): void;
   /** Riders: the mount died or vanished under them. */
   onMountLost?(e: Enemy): void;
 }
@@ -279,12 +283,16 @@ export class Enemy extends Actor {
   dmgMult = 1;
   token: TokenKind | null = null;
   tokenCool = 0;
+  private tell = 0;
+  seenAttack = true;
   buffT = 0;
   critChance: number;
 
   // --- weak point ---
   readonly weak: HitZone | null;
   weakOpen = true;
+  /** A surfacing fin can remain in the lens while its buried body ignores new hits. */
+  trackable = false;
 
   deadT = -1;
 
@@ -313,7 +321,13 @@ export class Enemy extends Actor {
     this.pointId = o.pointId;
     this.packId = o.packId ?? `pack${nextPack++}`;
     this.aggroR = this.stats.aggroRadius;
-    this.leashR = Math.max(this.stats.leashRadius, o.leash ?? 0);
+    this.leashR = o.leash ?? this.stats.leashRadius;
+    if (this.isElite) {
+      this.aggroR = this.eliteId === 'captain_rusk' ? 13 : 14;
+      this.leashR = this.eliteId === 'captain_rusk' ? 21 : 30;
+    }
+    if (o.tag === WRECK) this.leashR = 23;
+    if (o.pointId === 'jk_road_1') { this.aggroR = 7; this.leashR = 15; }
     this.critChance = rank === 'elite' ? 0.12 : rank === 'rare' ? 0.08 : 0;
     this.atkSpeed = rank === 'elite' ? 1.12 : rank === 'rare' ? 1.08 : 1;
     this.mass = this.isElite || !LIGHT[def.archetype] ? 0.35 : 1;
@@ -359,7 +373,7 @@ export class Enemy extends Actor {
     }
     this.pos.y = this.groundY;
 
-    this.brain = brainFor(def.archetype);
+    this.brain = brainFor(def.archetype, this.eliteId);
     this.brain.init(this);
     this.snapGround();
     this.root.position.set(this.pos.x, this.groundY, this.pos.z);
@@ -448,6 +462,7 @@ export class Enemy extends Actor {
 
   /** Hold a ring of `radius` around the player, drifting round it; faces the player. */
   ring(radius: number, speed: number, drift = 0.35, slot?: number): void {
+    if (!this.token && !this.atk && !this.isElite) radius = Math.max(radius, 6 + (this.id % 4) * 0.55);
     const bs = this.bs;
     if (bs.ringDir === undefined) bs.ringDir = rnd() < 0.5 ? -1 : 1;
     let ang = slot ?? Math.atan2(this.pos.x - ctx.px, this.pos.z - ctx.pz);
@@ -501,7 +516,10 @@ export class Enemy extends Actor {
 
   /** Begin an attack. Fails if a token of its kind is not available. */
   startAttack(a: AttackDef): boolean {
+    if (G.threats && !G.threats.eligible(this)) return false;
     if (a.token && !tryToken(this, a.token)) return false;
+    this.seenAttack = inView(this);
+    this.tell = this.tellLength(a) + (this.seenAttack ? 0 : 0.55);
     this.atk = a;
     this.atkPh = 1;
     this.atkT = 0;
@@ -510,14 +528,21 @@ export class Enemy extends Actor {
     this.atkYaw = this.yaw;
     this.atkX = ctx.px;
     this.atkZ = ctx.pz;
+    G.threats?.start(this, a);
     if (a.swingAtWindup) this.emitSwing(a);
     this.brain.attackEvent?.(this, a, 'windup');
     return true;
   }
 
   windupDur(a: AttackDef): number {
-    const w = a.windup / this.atkSpeed;
-    return a.heavy ? Math.max(0.45, w) : w;
+    return a === this.atk ? this.tell : this.tellLength(a);
+  }
+
+  private tellLength(a: AttackDef) {
+    const max = G.rpg?.maxHp ?? ctx.player?.maxHp ?? 120;
+    const worst = this.stats.damage * a.mult * this.dmgMult * 1.1 * (this.critChance > 0 ? 1.5 : 1)
+      * levelDeltaMult(this.level, G.rpg?.level ?? this.level);
+    return Math.max(a.windup / this.atkSpeed, worst > max * 0.25 ? 1.2 : this.isElite ? 1 : 0.6);
   }
 
   /** End a `hold` active window (brains). */
@@ -532,6 +557,7 @@ export class Enemy extends Actor {
     this.atk = null;
     this.atkPh = 0;
     this.ghost = false;
+    G.threats?.end(this);
     this.brain.attackEvent?.(this, a, 'interrupt');
     releaseToken(this);
     this.cooldown = Math.max(this.cooldown, this.stats.attackCooldown * 0.5);
@@ -555,6 +581,7 @@ export class Enemy extends Actor {
   private commit(a: AttackDef): void {
     this.atkLocked = true;
     this.atkYaw = this.yaw;
+    this.face(this.atkYaw, 0);
     this.atkX = ctx.px;
     this.atkZ = ctx.pz;
     const t = a.tele;
@@ -591,6 +618,7 @@ export class Enemy extends Actor {
     const a = this.atk!;
     this.atkT += dt;
     if (this.atkPh === 1) {
+      if (!this.seenAttack) this.seenAttack = inView(this);
       const dur = this.windupDur(a);
       const lockAt = a.lockAt ?? (a.tele ? 0.35 : 0.75);
       this.act = a.windupAction ?? 'windup';
@@ -660,7 +688,7 @@ export class Enemy extends Actor {
    * against defence (rpg.rollIncoming) itself. Without a player actor we roll and apply here.
    */
   hitPlayer(mult: number, kind: DamageKind, knockback: number, pStagger: number, dirX?: number, dirZ?: number): boolean {
-    if (!ctx.has || ctx.dead) return false;
+    if (!ctx.has || ctx.dead || protectedRide() || (G.threats && !G.threats.eligible(this))) return false;
     if (ctx.invulnerable) return false;
     let dx = dirX ?? ctx.px - this.pos.x, dz = dirZ ?? ctx.pz - this.pos.z;
     const l = Math.hypot(dx, dz) || 1;
@@ -691,7 +719,8 @@ export class Enemy extends Actor {
   /** Become engaged now (with the generic 'alert' beat unless the brain skips it). */
   aggro(help = true): void {
     if (!this.alive || this.mode === 'combat') return;
-    if (!ctx.has || ctx.dead) return;
+    if (!ctx.has || ctx.dead || protectedRide() || sleepingHunt(this.eliteId)) return;
+    if (G.threats && !G.threats.join(this)) return;
     this.mode = 'combat';
     this.lostT = 0;
     this.sinceAggro = 0;
@@ -713,6 +742,10 @@ export class Enemy extends Actor {
 
   private canSense(): boolean {
     if (!ctx.has || ctx.dead || ctx.inTown) return false;
+    if (this.tag === WRECK) {
+      return ctx.pz <= 218.5 && Math.hypot(ctx.px - 8, ctx.pz - 213) < 12;
+    }
+    if (!this.scripted && this.level >= 3 && onFirstRoad(ctx.px, ctx.pz)) return false;
     let r = this.aggroR;
     const behind = Math.abs(angleDelta(this.yaw, this.tyaw)) > ENEMY_TUNING.behindAngle;
     if (behind && !ctx.sprinting && this.buried < 0.5) r *= 0.5;
@@ -723,7 +756,9 @@ export class Enemy extends Actor {
   }
 
   private shouldLeash(dt: number): boolean {
-    if (!ctx.has || ctx.dead || ctx.inTown) return true;
+    if (!ctx.has || ctx.dead || ctx.inTown || protectedRide()) return true;
+    if (this.isElite && Math.hypot(ctx.px - this.home.x, ctx.pz - this.home.z) > this.leashR + 6) return true;
+    if (!this.scripted && this.level >= 3 && onFirstRoad(ctx.px, ctx.pz) && this.sinceHit > 4) return true;
     const hx = this.pos.x - this.home.x, hz = this.pos.z - this.home.z;
     if (hx * hx + hz * hz > this.leashR * this.leashR) return true;
     const lose = Math.max(this.aggroR * ENEMY_TUNING.loseMult, ENEMY_TUNING.loseMin);
@@ -735,7 +770,8 @@ export class Enemy extends Actor {
   /** Disengage and walk home (heals on arrival). */
   startReturn(): void {
     this.interruptAttack();
-    releaseToken(this);
+    G.wakes?.clear(this.id);
+    abortToken(this);
     this.busy = null;
     this.mode = 'return';
     this.returnT = 0;
@@ -815,7 +851,11 @@ export class Enemy extends Actor {
         this.hp = this.maxHp;
         this.mode = 'idle';
         this.bs.wPause = 1;
-        if (d >= 2) {
+        if (this.isElite && d >= 2) {
+          this.pos.x = this.home.x; this.pos.z = this.home.z;
+          this.vel.set(0, 0, 0);
+          this.snapGround();
+        } else if (d >= 2 && this.tag !== WRECK) {
           this.home.x = this.pos.x;
           this.home.z = this.pos.z;
         }
@@ -958,9 +998,11 @@ export class Enemy extends Actor {
     this.busy = null;
     this.reactA = null;
     this.ghost = false;
-    releaseToken(this, 0);
+    G.threats?.end(this);
+    abortToken(this);
+    this.tokenCool = 0;
     this.targetable = false;
-    if (this.weak) this.weak.active = false;
+    for (const weak of this.zones) weak.active = false;
     // Carry the killing blow's impulse into the death.
     let dx = hit.dirX ?? 0, dz = hit.dirZ ?? 0;
     const a = hit.attacker;
@@ -1155,7 +1197,7 @@ export class Enemy extends Actor {
    */
   private surf(x: number, z: number): number {
     const t = G.terrain ? G.terrain.heightAt(x, z) : 0;
-    if (this.mesa < 0) return t;
+    if (this.mesa < 0) return t + (G.wakes?.heightAt(x, z) ?? 0);
     const m = MASSIFS[this.mesa];
     return massifD(m, x, z) < 0.97 ? Math.max(t, massifTopY(m, x, z)) : t;
   }
@@ -1234,8 +1276,9 @@ export class Enemy extends Actor {
     if (this.rootOverride) this.root.position.copy(this.rootOverride);
     else this.root.position.set(this.pos.x, this.groundY, this.pos.z);
     this.root.rotation.y = this.yaw;
-    this.updateWeak();
     this.visual?.update(dt);
+    this.updateWeak();
+    if (this.alive) this.brain.posed?.(this);
   }
 
   private updateWeak(): void {
@@ -1271,14 +1314,15 @@ export class Enemy extends Actor {
   despawn(): void {
     if (this.remove) return;
     this.interruptAttack();
-    releaseToken(this, 0);
+    G.wakes?.clear(this.id);
+    abortToken(this);
     this.alive = false;
     this.remove = true;
     this.targetable = false;
   }
 
   override dispose(): void {
-    releaseToken(this, 0);
+    abortToken(this);
     const i = enemies.indexOf(this);
     if (i >= 0) enemies.splice(i, 1);
     if (this.bs.dispose) this.bs.dispose();

@@ -28,6 +28,7 @@ import {
 } from '../core/openGround';
 import { respawnSpot } from './unstuck';
 import { angleDelta, clamp, clamp01, lerp } from '../core/math';
+import { wakeSample, type WakeField } from '../combat/wakes';
 import { PLAYER_MOTOR_TUNING, type PlayerMotorTuning } from './playerMotorTuning';
 
 const CAP_R = HERO.radius;
@@ -169,6 +170,8 @@ export class PlayerMotor implements PlayerMotorApi {
 
   // grapple
   private readonly gTarget = new THREE.Vector3();
+  private movingGrip: THREE.Vector3 | null = null;
+  private gTangent = 0;
   private gSpeed = 30;
   private gPopUp = 1.6;
   private gBest = Infinity;
@@ -180,7 +183,11 @@ export class PlayerMotor implements PlayerMotorApi {
   private gDirZ = 0;
 
   // ground probe
+  private readonly bank = wakeSample();
+  private wakeLaunch = 0;
+  private wakeClock = 0;
   private gHit = false;
+  get ridingWake() { return this.bank.id !== 0 && this._grounded; }
   private gDist = 0;
   private gRest = 0;
   private gContact = false;
@@ -318,6 +325,7 @@ export class PlayerMotor implements PlayerMotorApi {
   }
 
   private sim(h: number) {
+    this.wakeClock -= h;
     this._stateTime += h;
     this.jumpBuf -= h;
     this.dashBuf -= h;
@@ -370,9 +378,27 @@ export class PlayerMotor implements PlayerMotorApi {
     return this._state === 'air' && !this.jumped && this._airTime < this.tuning.coyoteTime;
   }
 
+  /** Combat can defer a dodge until contact ends without forging another input edge. */
+  dodge() {
+    if (this._state === 'dead' || this._state === 'external') return false;
+    this.dashBuf = this.tuning.dashBuffer;
+    return true;
+  }
+
   private actions() {
     const T = this.tuning;
     const s = this._state;
+    if (s === 'grapple' && this.jumpBuf > 0 && this._stateTime > 0.06) {
+      // Let go before the lip. Preserve transverse velocity, limit radial escape speed.
+      this.jumpBuf = 0;
+      this.vel.x = this.gDirX * 5 + this.gDirZ * this.gTangent;
+      this.vel.z = this.gDirZ * 5 - this.gDirX * this.gTangent;
+      this.vel.y = Math.max(5, Math.min(11, this.vel.y));
+      this.jumpCutDone = true;
+      this.noSnapT = 0.16;
+      this.endGrapple();
+      return;
+    }
     if (s === 'ground' || this.coyoteOk()) {
       if (this.jumpBuf > 0) {
         if (this.launched) this.slideHop();
@@ -384,8 +410,8 @@ export class PlayerMotor implements PlayerMotorApi {
     if (s === 'ground') {
       const slopeDeg = Math.acos(clamp(this.gN.y, -1, 1)) / DEG;
       const sp = this.speed;
-      if (this.slideHeld && !this.slideSpent && (slopeDeg > T.slideEnterSlopeDeg || sp > T.slideEnterSpeed)) this.startSlide(false);
-      else if (this.gLoose && slopeDeg > T.autoSlideDeg) this.startSlide(true);
+      if (this.slideHeld && !this.slideSpent && (this.bank.rideable || slopeDeg > T.slideEnterSlopeDeg || sp > T.slideEnterSpeed)) this.startSlide(false);
+      else if (this.gLoose && !this.bank.id && slopeDeg > T.autoSlideDeg) this.startSlide(true);
     } else if (s === 'slide') {
       if (this.jumpBuf > 0) this.slideHop();
     }
@@ -413,6 +439,10 @@ export class PlayerMotor implements PlayerMotorApi {
     this.jumpBuf = 0;
     if (this.microPending) this.announceLaunch();
     this.vel.y = Math.max(this.vel.y, -2) + T.slideHopUp;
+    if (this.wakeClock > 0) {
+      this.vel.y += this.wakeLaunch;
+      this.wakeClock = 0;
+    }
     this.jumpNow = true;
     this.airCap = this.speed;
     this.jumped = true;
@@ -683,8 +713,8 @@ export class PlayerMotor implements PlayerMotorApi {
     const slopeDeg = Math.acos(clamp(n.y, -1, 1)) / DEG;
     const micro = this.microPending;
     const slideOk =
-      (this.slideHeld && (slopeDeg > T.slideEnterSlopeDeg || vt > T.slideEnterSpeed)) ||
-      (this.gLoose && slopeDeg > T.autoSlideDeg) ||
+      (this.slideHeld && (this.bank.rideable || slopeDeg > T.slideEnterSlopeDeg || vt > T.slideEnterSpeed)) ||
+      (this.gLoose && !this.bank.id && slopeDeg > T.autoSlideDeg) ||
       (micro && vt > T.launchMinSpeed * 0.5);
 
     this._grounded = true;
@@ -696,7 +726,7 @@ export class PlayerMotor implements PlayerMotorApi {
       // A blip off a bump keeps all its speed; a real landing keeps only the tangential part.
       const s = micro && vt > 1e-3 ? _vPre.length() / vt : 1;
       this.vel.set(vtx * s, vty * s, vtz * s);
-      this.slideAuto = !this.slideHeld && this.gLoose && slopeDeg > T.autoSlideDeg;
+      this.slideAuto = !this.slideHeld && this.gLoose && !this.bank.id && slopeDeg > T.autoSlideDeg;
       this.setState('slide');
       if (micro) return;
     } else {
@@ -715,6 +745,17 @@ export class PlayerMotor implements PlayerMotorApi {
   private simSlide(h: number) {
     const T = this.tuning;
     const v = this.vel;
+    if (this.slideHeld && this.bank.rideable) {
+      const b = this.bank;
+      const gain = (G.wakes as WakeField)?.catch(b, v.x, v.z, this.intent.x, this.intent.z);
+      if (gain > 0) {
+        v.x += b.dx * gain;
+        v.z += b.dz * gain;
+        this.wakeLaunch = Math.min(5.5, gain * 0.85);
+        this.wakeClock = 0.62;
+        this.emit('fx:spawn', { kind: 'sand_puff', x: this.pos.x, y: this.pos.y, z: this.pos.z, scale: 0.86 });
+      }
+    }
     const n = this.gN;
     const g = T.slideGravity;
 
@@ -875,10 +916,11 @@ export class PlayerMotor implements PlayerMotorApi {
 
   // --- grapple -----------------------------------------------------------------------------------
 
-  startGrapple(target: THREE.Vector3, opts?: { speed?: number; popUp?: number }): boolean {
+  startGrapple(target: THREE.Vector3, opts?: { speed?: number; popUp?: number; follow?: boolean }): boolean {
     if (this._state === 'dead' || this._state === 'external') return false;
     if (!Number.isFinite(target.x + target.y + target.z)) return false;
     this.gTarget.copy(target);
+    this.movingGrip = opts?.follow ? target : null;
     this.gSpeed = opts?.speed ?? this.tuning.grappleSpeed;
     this.gPopUp = opts?.popUp ?? this.tuning.grapplePopUp;
     this.gBest = Infinity;
@@ -888,6 +930,8 @@ export class PlayerMotor implements PlayerMotorApi {
     const dl = Math.hypot(dx, dz);
     this.gDirX = dl > 1e-3 ? dx / dl : -Math.sin(this.yaw);
     this.gDirZ = dl > 1e-3 ? dz / dl : -Math.cos(this.yaw);
+    this.gTangent = clamp(this.vel.x * this.gDirZ - this.vel.z * this.gDirX, -14, 14);
+    this.jumpBuf = 0;
     this.microPending = false;
     this.launched = false;
     this.jumped = true;
@@ -904,6 +948,7 @@ export class PlayerMotor implements PlayerMotorApi {
   }
 
   private endGrapple() {
+    this.movingGrip = null;
     this.airCap = this.speed;
     this.setState('air');
     const t = this.gTarget;
@@ -913,6 +958,7 @@ export class PlayerMotor implements PlayerMotorApi {
   private simGrapple(h: number) {
     const T = this.tuning;
     const t = this.gTarget;
+    if (this.movingGrip) t.copy(this.movingGrip);
     const fx = this.center.x, fy = this.center.y - FEET, fz = this.center.z;
     const dx = t.x - fx, dy = t.y - fy, dz = t.z - fz;
     const dist = Math.hypot(dx, dy, dz);
@@ -937,7 +983,10 @@ export class PlayerMotor implements PlayerMotorApi {
     const al = Math.hypot(dx, ay, dz);
     const ease = 0.2 + 0.8 * clamp01(this._stateTime / T.grappleEaseIn);
     const s = this.gSpeed * ease;
-    this.vel.set((dx / al) * s, (ay / al) * s, (dz / al) * s);
+    const steer = this.intent.x * this.gDirZ - this.intent.z * this.gDirX;
+    this.gTangent = clamp(this.gTangent * Math.exp(-h * 1.6) + steer * h * 18, -14, 14);
+    const side = this.gTangent * clamp01((dist - 0.5) / 3);
+    this.vel.set((dx / al) * s + this.gDirZ * side, (ay / al) * s, (dz / al) * s - this.gDirX * side);
     const hd = Math.hypot(dx, dz);
     if (hd > 0.3) this.yaw = turnToward(this.yaw, yawOf(dx, dz), T.turnRate * 1.5 * h);
 
@@ -1154,7 +1203,41 @@ export class PlayerMotor implements PlayerMotorApi {
         if (!this.gHit) this._surface = 'rock';
       }
     }
+    this.bank.id = 0;
+    this.bank.rideable = false;
+    if (G.wakes?.list.length && this.gHit && this._state !== 'grapple') this.probeWake(ox, oz);
     this.gStandable = this.gN.y >= standNy || this.gLoose;
+  }
+
+  private probeWake(x: number, z: number) {
+    const field = G.wakes as WakeField;
+    const b = field.sample(x, z, this.bank);
+    if (!b.id) return;
+    const ground = G.terrain.heightAt(x, z);
+    const current = this.center.y - FEET;
+    const target = ground + b.height;
+    if (current - this.gDist > ground + 0.32 || current < ground - 0.4 || target < current - this.gDist) {
+      b.id = 0;
+      b.rideable = false;
+      return;
+    }
+    // Let the existing capsule sweep reject a ceiling before accepting the support.
+    if (target > current) {
+      const dx = _moved.x, dy = _moved.y, dz = _moved.z;
+      this.moveCC(0, target - current, 0);
+      _moved.x = dx; _moved.y = dy; _moved.z = dz;
+      if (target - (this.center.y - FEET) > 0.055) {
+        b.id = 0;
+        b.rideable = false;
+        return;
+      }
+    }
+    this.gDist = this.center.y - FEET - target;
+    this.gRest = 0;
+    this.gContact = this.gDist <= CONTACT_TOL;
+    this.gLoose = true;
+    this._surface = 'sand';
+    field.normalAt(x, z, this.gN);
   }
 
   private syncBody() {
@@ -1227,6 +1310,7 @@ export class PlayerMotor implements PlayerMotorApi {
 
   /** On open ground: the spot stood on last time becomes the safe spot once the hero walks off it. */
   private markSafe() {
+    if (this.bank.id || G.uzur?.onBoard) return;
     const fx = this.center.x, fy = this.center.y - FEET, fz = this.center.z;
     const q = this.pending;
     if (this.pendingOk && Math.hypot(fx - q.x, fz - q.z) > SAFE_LEAVE) {
@@ -1272,6 +1356,10 @@ export class PlayerMotor implements PlayerMotorApi {
    * this spot if it is open ground, else there is none.
    */
   teleport(x: number, y: number, z: number, yaw?: number): void {
+    this.wakeClock = 0;
+    this.bank.id = 0;
+    this.bank.rideable = false;
+    this.movingGrip = null;
     const s = this.settled(x, y, z);
     this.place(s.x, s.y, s.z, yaw);
     this.safeOk = isOpenGround(s.x, s.y, s.z);

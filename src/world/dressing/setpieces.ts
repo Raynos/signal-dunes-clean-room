@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
 import { POI } from '../zone';
-import { biomeWeights, massifTopY, roadDistance } from '../height';
+import { biomeWeights, massifTopY, roadDistance, surveyHeightAt } from '../height';
 import { CLIMBS, climbFoot } from '../climbs';
 import { raycastWorld } from '../../core/physics';
 import { Area, M, S, DUST, curve, cylGeo, sheetGeo, tubeGeo } from './kit';
@@ -203,7 +203,8 @@ function scatter(A: Area, r: () => number) {
     const rd = roadDistance(x, z);
     if (rd < 4) continue;
     const y = T.heightAt(x, z);
-    const slope = Math.abs(T.heightAt(x + 1, z) - y) + Math.abs(T.heightAt(x, z + 1) - y);
+    const bed = surveyHeightAt(x,z);
+    const slope = Math.abs(surveyHeightAt(x + 1,z) - bed) + Math.abs(surveyHeightAt(x,z + 1) - bed);
     if (slope > 0.9) continue;
     biomeWeights(x, z, w);
     const k = r();

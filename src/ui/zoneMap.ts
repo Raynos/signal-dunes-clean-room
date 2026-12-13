@@ -8,10 +8,11 @@ import { ICONS, iconKey } from './icons';
 const N = 512;
 const FOG_N = 50;
 const FOG_CELL = ZONE_SIZE / FOG_N;
+const FOG_TEXTURE = 192;
 
 const BIOME_RGB: Record<string, [number, number, number]> = {
-  erg: [226, 196, 132], oasis: [176, 190, 120], wormgrave: [150, 142, 132], glass: [232, 232, 222],
-  redwall: [204, 134, 96], sleeper: [150, 138, 128], road: [200, 172, 122],
+  erg: [226, 198, 150], oasis: [170, 179, 135], wormgrave: [174, 158, 141], glass: [227, 225, 208],
+  redwall: [199, 154, 128], sleeper: [160, 158, 149], road: [214, 190, 152],
 };
 
 /** Icon paths cached as Path2D lists for canvas drawing (stroke; `f` = fill). */
@@ -83,7 +84,7 @@ export class ZoneMap {
 
   constructor() {
     this.canvas.width = this.canvas.height = N;
-    this.fogCanvas.width = this.fogCanvas.height = FOG_N;
+    this.fogCanvas.width = this.fogCanvas.height = FOG_TEXTURE;
     for (const p of POIS) if (p.known) this.discovered.add(p.id);
   }
 
@@ -114,7 +115,7 @@ export class ZoneMap {
         if (surf === 'rock') { r = r * 0.82; g = g * 0.76; bl = bl * 0.72; }
         if (surf === 'water') { r = 96; g = 150; bl = 170; sh = 0.6; }
         const slope = Math.hypot(hx, hz);
-        const k = 0.62 + sh * 0.5 - Math.min(0.25, slope * 0.12);
+        const k = 0.72 + sh * 0.42 - Math.min(0.19, slope * 0.09);
         // contour lines every 8 m
         const band = h / 8;
         const f = Math.abs(band - Math.round(band));
@@ -197,7 +198,7 @@ export class ZoneMap {
       ctx.save();
       ctx.translate(w2c(b.x), w2c(b.z) + (b.id === 'sleeper' ? 62 : 0));
       ctx.rotate(b.id === 'erg' ? -0.2 : b.id === 'glass' ? 0.16 : b.id === 'wormgrave' ? 0.12 : 0);
-      ctx.font = `italic 600 15px Cochin, "Iowan Old Style", Palatino, Georgia, serif`;
+      ctx.font = 'italic 650 15px "Cormorant Garamond", Georgia, serif';
       const label = b.name.toUpperCase().split('').join(' ');
       ctx.strokeStyle = 'rgba(240,226,190,0.7)';
       ctx.lineWidth = 3;
@@ -264,11 +265,22 @@ export class ZoneMap {
     if (!this.fogDirty) return;
     this.fogDirty = false;
     const ctx = this.fogCanvas.getContext('2d')!;
-    const img = ctx.createImageData(FOG_N, FOG_N);
-    for (let i = 0; i < FOG_N * FOG_N; i++) {
-      const o = i * 4;
-      img.data[o] = 150; img.data[o + 1] = 126; img.data[o + 2] = 84;
-      img.data[o + 3] = Math.round((255 - this.fog[i]) * 0.9);
+    const img = ctx.createImageData(FOG_TEXTURE, FOG_TEXTURE);
+    const cell = (x: number, y: number) => this.fog[Math.max(0, Math.min(FOG_N - 1, y)) * FOG_N + Math.max(0, Math.min(FOG_N - 1, x))] / 255;
+    for (let j = 0; j < FOG_TEXTURE; j++) for (let i = 0; i < FOG_TEXTURE; i++) {
+      const x = i / FOG_TEXTURE * FOG_N - .5;
+      const y = j / FOG_TEXTURE * FOG_N - .5;
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+      const a = cell(xi, yi) * (1 - xf) + cell(xi + 1, yi) * xf;
+      const b = cell(xi, yi + 1) * (1 - xf) + cell(xi + 1, yi + 1) * xf;
+      const reveal = a * (1 - yf) + b * yf;
+      const hash = Math.imul(i + 17, 0x45d9f3b) ^ Math.imul(j + 31, 0x27d4eb2d);
+      const grain = (Math.imul(hash ^ (hash >>> 13), 0x85ebca6b) >>> 29) & 7;
+      const o = (j * FOG_TEXTURE + i) * 4;
+      img.data[o] = 218 + grain;
+      img.data[o + 1] = 208 + grain;
+      img.data[o + 2] = 185 + grain;
+      img.data[o + 3] = Math.round((1 - reveal * reveal * (3 - 2 * reveal)) * 223);
     }
     ctx.putImageData(img, 0, 0);
   }
@@ -285,6 +297,12 @@ export class ZoneMap {
       this.syncFog();
       ctx.drawImage(this.fogCanvas, -ZONE_HALF, -ZONE_HALF, ZONE_SIZE, ZONE_SIZE);
     }
+  }
+
+  seenAt(x: number, z: number): boolean {
+    const col = Math.floor((x + ZONE_HALF) / FOG_CELL);
+    const row = Math.floor((z + ZONE_HALF) / FOG_CELL);
+    return col >= 0 && row >= 0 && col < FOG_N && row < FOG_N && this.fog[row * FOG_N + col] > 127;
   }
 
   visiblePois(): PoiDef[] {

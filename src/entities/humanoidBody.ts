@@ -7,6 +7,7 @@
 //   rotation.y > 0 turns left, rotation.z > 0 rolls toward the body's left.
 
 import * as THREE from 'three';
+import { boundRig } from '../render/visibility';
 import { atmo } from '../render/atmosphere';
 
 export const B = {
@@ -859,7 +860,7 @@ export function buildHumanoid(outfit: Outfit, opts: { unique?: boolean; hero?: b
   mesh.bind(new THREE.Skeleton(BONE_NAMES.map((n) => bones[n])));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
+  boundRig(mesh);
   const group = new THREE.Group();
   group.add(mesh);
   return {

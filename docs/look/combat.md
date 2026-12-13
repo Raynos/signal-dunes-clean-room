@@ -1,0 +1,76 @@
+# Signal Dunes · combat and moving sand
+
+## Reading record
+
+| Technique | Interface | Initial values |
+|---|---|---|
+| §8.2 Planted feet | distance and phase, closed two-link solve | duty 0.20–0.62, maximum pelvis drop 0.10 m |
+| §8.3 Impact | action clock, one pause per beat | light hit 0.04 s, no pause on a miss |
+| §8.4 Feet on slopes | probe each sole on the support | same surface used by the motor, 5 cm slip target |
+| §9.1 A hit drawn as a hot rim | CreaturePose.flash to the creature renderer | rim power 2.6, gain 0.9, middle 0.015 |
+| §9.1b Prove an effect draws | staged effect on and off | freeze game time, compare changed pixels |
+| §9.3 One warning per spot | coalesce warnings at draw time | same shape, centres within 0.5 m, scale within 15% |
+| §9.7 Impact | game clock and event bus | one sound and stop per distinct contact |
+| No entry, moving sand | swept world-space cross sections, shared CPU support | 3 m across, 0.9 m crest, 3 s support |
+| No entry, swept trail | weapon history, dynamic BufferGeometry | one draw, short taper, no depth write |
+
+Read the room note, bible overview, §§8–9 and 11, reference/max-ladders §§13–14, reference/procedural-authoring §7, master plan, build plan, research, zone, borrow and R1 combat findings. Light, camera lens, skin and creature shading belong to the main remaster. WebGL and the authored terrain are retained. The baseline below is a desktop browser at a portrait viewport.
+
+## First pass · e209813
+
+- Fresh game, q=1, res=1, 402 × 874, hands off. Four skitters in combat at 0.33 s. At 8.38 s two held melee slots and the player had 77 of 120 HP. At 14.93 s she had 14. R1 opening failure reproduced.
+- Staged at (−222, 136), facing north at pitch −0.3. Clatter immediately sank into an ambush underfoot. Only a fragment of shell could be seen below the hero, with three jackals on the skyline. The 0.52 s ambush windup and 0.45 s bite killed this deliberately underlevelled idle fixture within five seconds. The observed actor entered return after the kill. The old code could subsequently update its home on a blocked return.
+- The existing ambient cap permits two active melee plus one active ranged and does not retain a reservation through projectile flight. The wreck quest requests aggro on spawn. Desktop closer aim follows the held button. Those three causes can be checked without screenshots.
+
+## White shell brief
+
+Keep the ivory plates and dark belly legible above the amber sand. Use a real shoulder of sand, shadows on the near lip, moving grains along the back and a dark cutting face. The lash goes to the position the player picked. Low attacks leave a silhouette gap for a jump. The brightest accent is the split edge of the plate, brief enough to see the other arm. Proof views use the baseline location, a second approach from the side and an uncut run starting at the wreck.
+
+Laws 1, 2, 5, 6, 8–10 apply. Shape belongs in the mesh. Check actual effect coverage before tuning. Avoid additive stacking and whole-body flashes on ivory. Use one atmosphere. Preserve both parts of the wake and every attack cue on both tiers. A new support may never become a saved landing place. Count shadow expense separately. The phone remains unmeasured.
+
+## Order one checks
+
+At 264c562 the live portrait gameplay loop reached 120.35 simulation seconds without taking a hit or acquiring a single attack slot. A keyboard walk to (7.20, 217.67) immediately began the first 0.60 s bite with one slot in use and 120 HP remaining. The isolated cases in test/threats.test.ts include an in-flight shot and delayed hazard during the Singer handoff. At 48d5270 the same-frame tap, hold, cancel and target tests passed in test/lash.test.ts.
+
+For the moving sand spike, stage a shell cut from (−222, 132) facing north, 16 m long with a 1.6 m bow, width 3 m, crest 0.95 m and 3 s linger. Hero at (−220.2, 136), yaw 0, pitch −0.44. Pause at 1.30 s and toggle only G.fx.wakeMesh.mesh.visible. The image difference above 4% greyscale covered 7,194 pixels at 402 × 874 q=1 and 20,382 at 1440 × 900 q=2, both reported desktop viewport, DPR 1. These are diagnostic A/B captures with the HUD, not a budget or handset reading. One indexed mesh with 1,528 triangles per pass for this cut. The renderer counter after post reports one full-screen triangle and cannot establish total frame cost.
+
+Run test/wake.test.ts on the shipping heightfield. At 30/60/120 Hz the shell edge registered once and the planted motor stayed within 5 cm of the sampled bank. A jump cleared the edge, an intentional slide spent a single boost and a hop exited it. Reverse steering earned no boost. Tests also exercise recentering, overlapping curved strips, road/rock/salt clipping, a naked 25 m drop and a protected mount exit. The terrain remains unchanged after a cut. Further replay is needed for the full body and camera at the contact, particularly under overhangs.
+
+## Old Clatter and grip tests
+
+Use `DUEL_TRACE=1 pnpm exec vitest run test/clatter.test.ts --disableConsoleIntercept`. This is a reproducible level-five simulation on the shipping heightfield, with Rapier, player movement, logical button edges, equipment, cooldowns, hostile actors and projectiles. Each run begins eight metres south of the shell, in Saltcutter's Layers with Saltsteel Scimitar, Horn Bow and Drover's Lash. The test inserts earned-equivalent gear directly and steers the aim ray. It omits rendering, human reaction time, lens collision, hit-stop time dilation and streamed packs. It is useful for comparing the cost of an answer. It cannot establish human first-win time.
+
+On the original slope a cautious run could lose 2,600 damage of progress when an unasked-for slide carried the hero north. The auto-slide threshold now applies to the dune, with an intentional slide on the raised bank. The new local grading at 5c5f350 and a limited runout keep the charge ends on useful ground. At 30 simulation updates per second on 6f4fac3 with the shell changes, three continuous approaches finished. Grounded movement and cuts took 83.6 s and zero damage, an archer who checked the rim before backing away took 77.8 s and 245 damage, and a more aggressive lash route took 41.3 s and 174 damage with three latches. These routes are deliberately different in risk. The fixture may use the normal waterskin. A separate test times a jump as the cut starts, lands on its back and casts to the raised seam, then breaks that side with a strike from above.
+
+A staged live q=1 attempt on the old lens and old slope failed to hold Clatter through the first crossing. The old lens kept the previous heading while the creature passed through and the scripted forward input left the bowl. This is a finding for the lens pass. The creature renderer and camera are being integrated separately.
+
+## Pose and camera integration
+
+| Creature | Beat and action | Points and state |
+|---|---|---|
+| Old Clatter | shell_rake winds up and attacks with attack2, then block for the stuck hand. shell_cut burrows then charges and emerges. shell_buckle slams then goes down. shell_break is down then getup. | claw_l, claw_r, plate_l, plate_r. Local right is +1. Broken mask is 1 left, 2 right. Opening follows the moving target. Rake taps at 16% and 55% of anticipation. Radius 1.8 m, height 2.4 m. |
+| Greyfin and Finbacks | fin_dive, fin_charge and fin_turn | maw for the landing. Side gives the turn direction. |
+| Captain Rusk | rusk_pass, rusk_hook, rusk_feint and rusk_return | Side gives the outside shoulder. Opening marks the steal. |
+
+The gameplay lens should include a locked actor through a crossing. While dragging the lash, defer to the reticle. The HUD's marker is `G.combat.grappleCandidate` with `lashHint`. These come from the same sticky selection as the cast. A wake supplies additive support through `G.wakes.heightAt(x,z)`, also used for the skin of the rendered bank. Erase wake support for a teleport out of the world. Actor deaths, returning hunts, respawn and the boss defeat clear their own support.
+
+## Hunt-site brief
+
+Read §5, especially 5.2, 5.5, 5.7 and 5.9. Keep the existing Area vertex-colour material, bone tube and weathered boulder geometry. Give hard ground a visibly fractured edge above loose sand. Give the salt a grouped crystal silhouette rather than a row of equal cones. Repeat the shell's ivory high in the socket, with a warm binding just where the cord lands. Use distinct local random streams. Surface and shadow from the same batched geometry, exact collider meshes at the bent ribs and rock, simple solid boxes at walkable wooden shelves. Preserve the approach, an exit on both sides and the existing Spire routes. Check the real game at ground level, then compare the profiles from above.
+
+First readings on the shipped geometry near the nine elite positions used vertical world rays at offsets ±10, ±7, ±4 and 0 on both axes. Greyfin's south ridge rose from 7 m to 19.9 m in twenty metres. An idle level-seven player could slide 35 m inside one tell, far enough to leave the fight. The chief concern at Rusk is the overhead arch at +49 m, on Deadeye's mesa the palisade, and at the Erg keyway a stone over the southern approach. The wake must come across that keyway from open sand.
+
+## Greyfin and hunt locations
+
+The same cut now drives the sliding Finback in the Erg, the Gilt return and Greyfin. The echo has a hollow double crest, no support, no damage and goes on over the shelf. The solid fin surges a beat behind, carves a real bank, stops at the same rock as the collision surface and rolls on its side for a 4.25 s opening. In the staged q=1 view from the shelf at (−64, 203), Greyfin's first pass stopped at (−64.03, 200.86) with 290 of 290 HP left on the level-seven player. A shallow pitch of −0.25 hid much of the descending flank. The down-angle view showed the mouth alongside the lip. The new locked lens is the next check. A counterexample runs on open sand at (−56, 196) where the player standing still takes the hit. Test the actual footing from the open east at (−164, 193), facing west.
+
+Static dressing builds at enemy boot through `buildHuntSites`. One group per area uses the existing merged kit and local seeds. The exact collision surface is used for the shelf and ivory tubes. The eye, shade structures and gate shelves have solid climbable treads with hooks. The central crystal in each cluster has a cylinder collider.
+
+| Feature | World x, z in metres |
+|---|---|
+| Greyfin shelf | −64, 203 |
+| Marrowjaw ribs | −206, −199.5 and −210, −212 and −198.5, −208.5 |
+| Skull eye | −182, −166.5 with shelf 5.6 m above the sand |
+| Salt pillars | 118, 91 and 127, 79 and 109, 80 |
+| Kestrel shade roofs | 208, 68 and 222, 65 |
+| Red Gate shelters | 187, 3.4 and 193, −7.3 |

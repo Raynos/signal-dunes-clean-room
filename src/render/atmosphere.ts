@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { damp, lerp } from '../core/math';
+import { AIR, look, oldLight, replaceChunk } from './air';
 import { WIND_DIR } from '../world/zone';
 
 export const U = {
@@ -34,23 +35,7 @@ export const U = {
   uExposure: { value: 1 },
 };
 
-/** GLSL declarations + helpers. Needs `cameraPosition` (three provides it). */
-export const ATMO_PARS = /* glsl */ `
-uniform float uTime;
-uniform vec3 uSunDir;
-uniform vec3 uSunColor;
-uniform vec3 uSkyZenith;
-uniform vec3 uSkyHorizon;
-uniform vec3 uFogColor;
-uniform vec3 uFogSunColor;
-uniform vec4 uFogParams;
-uniform vec3 uAmbSky;
-uniform vec3 uAmbGround;
-uniform vec4 uWind;
-uniform sampler2D uTShadow;
-uniform float uUnderground;
-
-// Exponential height fog integrated along the view ray, tinted toward the sun.
+const V1_FOG = /* glsl */ `// Exponential height fog integrated along the view ray, tinted toward the sun.
 vec3 atmoFog(vec3 col, vec3 wp) {
   vec3 v = wp - cameraPosition;
   float d = length(v);
@@ -69,6 +54,25 @@ vec3 atmoFog(vec3 col, vec3 wp) {
   return mix(col, vec3(0.012, 0.009, 0.007), ug);
 }
 
+`;
+
+/** GLSL declarations + helpers. Needs `cameraPosition` (three provides it). */
+export const ATMO_PARS = /* glsl */ `
+uniform float uTime;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uSkyZenith;
+uniform vec3 uSkyHorizon;
+uniform vec3 uFogColor;
+uniform vec3 uFogSunColor;
+uniform vec4 uFogParams;
+uniform vec3 uAmbSky;
+uniform vec3 uAmbGround;
+uniform vec4 uWind;
+uniform sampler2D uTShadow;
+uniform float uUnderground;
+
+${oldLight ? V1_FOG : AIR}
 // Large-scale terrain shadow (dunes, mesas) from the baked shadow-clearance map.
 // wp = world position, returns 1 lit .. 0 shadowed.
 float terrainShadow(vec3 wp, float groundY) {
@@ -165,7 +169,7 @@ export function atmo<T extends THREE.Material>(mat: T, opts: AtmoOpts = {}): T {
         );
     }
     // Terrain shadow + rim go in just before the output is assembled.
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.fragmentShader = replaceChunk(shader.fragmentShader,
       '#include <opaque_fragment>',
       /* glsl */ `
       #ifdef USE_FOG
@@ -276,6 +280,45 @@ export const MOODS: Record<string, Mood> = {
   },
 };
 
+// In-scattered colour and incident sun are independent. The bright, clear lobe is
+// reserved for rays looking into the sun. A cobalt sky fills the shadowed rock.
+if (!oldLight) {
+  function paint(key: string, density: number, zenith: number, horizon: number,
+    air: number, lobe: number, fill: number, bounce: number) {
+    const m = MOODS[key];
+    m.fogDensity = density;
+    m.zenith = c(zenith);
+    m.horizon = c(horizon);
+    m.fog = c(air);
+    m.fogSun = c(lobe);
+    m.ambSky = c(fill);
+    m.ambGround = c(bounce);
+  }
+  paint('dawn',   .00063, 0x204d97, 0xf0bfaa, 0x97afd7, 0xffdfb4, 0x8aa6db, 0xa87758);
+  paint('golden', .00053, 0x194c88, 0xeddacf, 0x8fb2d3, 0xffe6af, 0x88a7d7, 0xab7c52);
+  paint('noon',   .00071, 0x104181, 0xb5d3e6, 0x8bb3d6, 0xfff7de, 0x96bde8, 0xc79e71);
+  paint('dusk',   .00113, 0x221d52, 0xde836f, 0x877fac, 0xffad62, 0x6c7db9, 0x884841);
+  paint('night',  .00123, 0x040619, 0x26345c, 0x192649, 0x496497, 0x374576, 0x232131);
+  paint('storm',  .01000, 0x203d66, 0xc78f59, 0x734734, 0xffc978, 0x89716a, 0x7a4d31);
+  paint('boss',   .00136, 0x221834, 0xdf5830, 0x905362, 0xff7c39, 0x9688be, 0x914b41);
+  U.uFogParams.value.set(.00053, 1/46, 4, .86);
+  // Each comparison changes the source of light.
+  for (const m of Object.values(MOODS)) {
+    const y = .3*m.sun[0] + .5*m.sun[1] + .2*m.sun[2];
+    const fade = m.stars > .95 ? .04 : m.storm > .1 ? .18 : look === 'silver' ? .57 : look === 'ochre' ? .18 : .35;
+    for (let i = 0; i < 3; i++) m.sun[i] = lerp(m.sun[i],y,fade);
+    if (look === 'ochre') {
+      m.fogDensity *= 1.55;
+      m.ambGround[0] *= 1.3;
+      m.ambSky[2] *= .8;
+    } else if (look === 'silver') {
+      m.fogDensity *= .64;
+      m.ambSky[2] *= 1.24;
+      m.ambGround[0] *= .68;
+    }
+  }
+}
+
 /** Live, blended mood. Sky and post read from this. */
 export const mood: Mood = structuredClone(MOODS.golden);
 let target: Mood = MOODS.golden;
@@ -298,7 +341,7 @@ const lerp3 = (a: [number, number, number], b: [number, number, number], k: numb
 };
 
 export function updateAtmosphere(dt: number, time: number) {
-  const k = 1 - Math.exp(-blendSpeed * dt);
+  const k = blendSpeed >= 1e6 ? 1 : 1 - Math.exp(-blendSpeed * dt);
   const m = mood;
   const t = target;
   // Angles take the short way round.

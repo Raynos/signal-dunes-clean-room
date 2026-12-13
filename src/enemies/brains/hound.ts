@@ -55,6 +55,12 @@ export const houndBrain: Brain = {
   },
 
   idle(e, dt) {
+    if (e.pointId === 'jk_road_1') {
+      e.stop();
+      e.act = 'work';
+      e.actT = e.sinceAggro % 1;
+      return;
+    }
     const s = st(e);
     if ((s.leaderT -= dt) <= 0) refreshPack(e);
     const lead = s.leader;

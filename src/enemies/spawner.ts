@@ -13,7 +13,8 @@ import { Enemy } from './enemy';
 import { clearHazards, updateHazards } from './hazards';
 import { updateLocalShots } from './shots';
 import { ELITE_POINTS, SPAWN_POINTS, type SpawnPointDef } from './spawnTable';
-import { recountTokens } from './tokens';
+import { ThreatDirector, WRECK, sleepingHunt } from './director';
+import { recountTokens, resetTokens } from './tokens';
 import { massifD } from '../world/height';
 import { ctx, enemies, inBounds, inTownKeepOut, massifAt, refreshCtx, rnd, rndRange, validSpawn } from './util';
 
@@ -77,6 +78,10 @@ export class Spawner {
   readonly stats = { spawned: 0, despawned: 0, killed: 0, peakLive: 0 };
 
   constructor() {
+    G.threats = new ThreatDirector();
+    G.events?.on('player:died', () => G.threats.withdraw(2));
+    G.events?.on('player:respawn', () => G.threats.withdraw(2));
+    G.events?.on('singer:hook', ({ phase }) => G.threats.withdraw(phase === 'lost' ? 2 : 0.6));
     for (const d of [...SPAWN_POINTS, ...ELITE_POINTS]) {
       this.points.push({ def: d, members: [], remaining: d.n, live: false, refillAt: 0, blockUntil: 0, rareDone: false });
     }
@@ -101,6 +106,7 @@ export class Spawner {
     if (!(dt > 0)) return;
     this.time += dt;
     refreshCtx();
+    G.threats.update(dt);
     updateHazards(dt);
     updateLocalShots(dt);
     this.trackDeaths();
@@ -151,7 +157,7 @@ export class Spawner {
       const dx = p.def.x - px, dz = p.def.z - pz;
       const d = Math.sqrt(dx * dx + dz * dz);
       if (p.live) {
-        if (this.suppressed || (d > T.spawnOut && !p.members.some((e) => e.mode === 'combat'))) this.streamOut(p);
+        if (this.suppressed || sleepingHunt(p.def.enemy) || (d > T.spawnOut && !p.members.some((e) => e.mode === 'combat'))) this.streamOut(p);
         continue;
       }
       if (p.refillAt && this.time >= p.refillAt && d > T.respawnMinDist) {
@@ -167,7 +173,7 @@ export class Spawner {
     const budget = T.cap;
     const cands: { p: PointState; d: number }[] = [];
     for (const p of this.points) {
-      if (p.live || p.remaining <= 0 || p.blockUntil > this.time) continue;
+      if (p.live || sleepingHunt(p.def.enemy) || p.remaining <= 0 || p.blockUntil > this.time) continue;
       const dx = p.def.x - px, dz = p.def.z - pz;
       const d = Math.sqrt(dx * dx + dz * dz);
       if (d < T.spawnIn) cands.push({ p, d });
@@ -238,7 +244,7 @@ export class Spawner {
         if (d.rare && !p.rareDone) {
           rare = true;
           p.rareDone = true;
-        } else rare = rnd() < SPAWNER_TUNING.rareChance;
+        } else rare = d.id !== 'jk_road_1' && rnd() < SPAWNER_TUNING.rareChance;
       }
       // A point set on a mesa top (Kestrel Hold and its rim-watcher) stands on the rock, not the
       // sand: an elite exactly where it was put, a pack scattered over the plateau round it.
@@ -326,7 +332,11 @@ export class Spawner {
     if (over > 0) this.evictFarther(0, over);
     for (let i = 0; i < n; i++) {
       let sx = x, sz = z;
-      if (radius > 0) {
+      if (opts.tag === WRECK) {
+        // Broken axle at (6,217). Leave the water-cart, Imra and the left approach open.
+        const feeding = [[8.6, 216.5], [3.3, 213], [11, 211.5], [6.2, 207.5]];
+        [sx, sz] = feeding[i % feeding.length];
+      } else if (radius > 0) {
         const a = i * 2.399 + rnd() * 0.6;
         const rr = radius * Math.sqrt((i + 0.5) / Math.max(1, n)) * rndRange(0.7, 1);
         sx = x + Math.sin(a) * rr;
@@ -348,7 +358,7 @@ export class Spawner {
       this.scripted.push(e);
       out.push(e);
     }
-    if (opts.aggro) {
+    if (opts.aggro && opts.tag !== WRECK) {
       refreshCtx();
       for (const e of out) e.aggro(false);
     }
@@ -451,6 +461,7 @@ export class Spawner {
     }
     this.scripted.length = 0;
     clearHazards();
+    resetTokens();
   }
 
   /** Summary for the debug overlay. */

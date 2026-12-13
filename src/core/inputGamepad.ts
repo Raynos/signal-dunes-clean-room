@@ -6,11 +6,12 @@
 // RB skill2, LT alt, RT attack, L3 slide, R3 lock, D-pad up heal, right swap, down quests,
 // left inventory, Select/View map, Start/Menu pause.
 
-import { ALL_ACTIONS, type Action } from './contracts';
+import { ALL_ACTIONS } from './contracts';
 import { smoothstep } from './math';
+import { resolvedPad, type PadOverrides } from './inputBindings';
 
 export interface PadHost {
-  readonly settings: { gamepadSensitivity: number; invertY: boolean };
+  readonly settings: { gamepadSensitivity: number; gamepadDeadzone: number; invertY: boolean };
   readonly lookScale: number;
   readonly gameplayEnabled: boolean;
   addLook(yaw: number, pitch: number): void;
@@ -35,42 +36,37 @@ export const PAD_TUNING = {
   activity: 0.4,
 };
 
-const idx = (a: Action) => ALL_ACTIONS.indexOf(a);
-
-// Flat [buttonIndex, actionIndex, ...] pairs; triggers (6, 7) are analog and handled separately.
-const BUTTONS = new Int16Array([
-  0, idx('jump'), 1, idx('dash'), 2, idx('interact'), 3, idx('skill3'),
-  4, idx('skill1'), 5, idx('skill2'), 8, idx('map'), 9, idx('pause'),
-  10, idx('slide'), 11, idx('lock'), 12, idx('heal'), 13, idx('quests'),
-  14, idx('inventory'), 15, idx('swap'),
-]);
-const ALT = idx('alt');
-const ATTACK = idx('attack');
-
 export class GamepadReader {
   /** Index of the pad currently read (-1 = none). */
   index = -1;
   /** Left stick after radial deadzone: x right, y forward. */
   moveX = 0;
   moveY = 0;
-  private connected = 0;
   private want = new Uint8Array(ALL_ACTIONS.length);
   private prevMask = 0;
+  private downMask = 0;
+  private map = resolvedPad({}).map((a) => ALL_ACTIONS.indexOf(a));
+  bindings: PadOverrides = {};
   private lt = false;
   private rt = false;
   private stickWasActive = false;
   private fullTime = 0;
 
-  constructor(private host: PadHost) {
-    // Browsers only expose pads after a button press; polling before that is wasted work.
-    addEventListener('gamepadconnected', () => this.connected++);
-    addEventListener('gamepaddisconnected', () => {
-      this.connected = Math.max(0, this.connected - 1);
-    });
+  constructor(private host: PadHost) {}
+
+  pressed(button: number): boolean { return !!(this.downMask & (1 << button)); }
+  held(button: number): boolean { return !!(this.prevMask & (1 << button)); }
+  get pressedButton(): number { return this.downMask ? 31 - Math.clz32(this.downMask) : -1; }
+
+  setBindings(bindings: PadOverrides): void {
+    if (this.bindings === bindings) return;
+    this.bindings = bindings;
+    this.map = resolvedPad(bindings).map((a) => ALL_ACTIONS.indexOf(a));
   }
 
   poll(dt: number): void {
-    if (this.connected <= 0 || typeof navigator.getGamepads !== 'function') {
+    this.downMask = 0;
+    if (typeof navigator.getGamepads !== 'function') {
       if (this.index >= 0) this.drop();
       return;
     }
@@ -91,39 +87,36 @@ export class GamepadReader {
     const want = this.want;
     want.fill(0);
     let mask = 0;
-    for (let i = 0; i < BUTTONS.length; i += 2) {
-      const btn = b[BUTTONS[i]];
-      if (btn && btn.pressed) {
-        want[BUTTONS[i + 1]] = 1;
-        mask |= 1 << BUTTONS[i];
-      }
+    this.lt = (b[6]?.value ?? 0) > (this.lt ? T.triggerOff : T.triggerOn);
+    this.rt = (b[7]?.value ?? 0) > (this.rt ? T.triggerOff : T.triggerOn);
+    for (let i = 0; i < this.map.length; i++) {
+      const action = this.map[i];
+      if (action < 0 || !(i === 6 ? this.lt : i === 7 ? this.rt : b[i]?.pressed)) continue;
+      want[action] = 1;
+      mask |= 1 << i;
     }
-    const ltv = b[6] ? b[6].value : 0;
-    const rtv = b[7] ? b[7].value : 0;
-    this.lt = this.lt ? ltv > T.triggerOff : ltv > T.triggerOn;
-    this.rt = this.rt ? rtv > T.triggerOff : rtv > T.triggerOn;
-    if (this.lt) { want[ALT] = 1; mask |= 1 << 6; }
-    if (this.rt) { want[ATTACK] = 1; mask |= 1 << 7; }
 
     const ax = pad.axes;
     const lx = ax.length > 1 ? ax[0] : 0;
     const ly = ax.length > 1 ? ax[1] : 0;
     const rx = ax.length > 3 ? ax[2] : 0;
     const ry = ax.length > 3 ? ax[3] : 0;
+    const deadzone = this.host.settings.gamepadDeadzone;
     const lm = Math.hypot(lx, ly);
     const rm = Math.hypot(rx, ry);
 
     // Only *new* input claims the device, so a resting pad with drift never steals it from kbm/touch.
     const stickActive = lm > T.activity || rm > T.activity;
-    if ((mask & ~this.prevMask) !== 0 || (stickActive && !this.stickWasActive)) this.host.padActivity();
+    this.downMask = mask & ~this.prevMask;
+    if (this.downMask || (stickActive && !this.stickWasActive)) this.host.padActivity();
     this.prevMask = mask;
     this.stickWasActive = stickActive;
 
     for (let a = 0; a < want.length; a++) this.host.setPadAction(a, want[a] === 1);
 
     // Move: radial deadzone, rescaled so the edge of the deadzone is 0 (linear: the motor curves it).
-    if (lm > T.deadzone) {
-      const n = Math.min(1, (lm - T.deadzone) / (1 - T.deadzone)) / lm;
+    if (lm > deadzone) {
+      const n = Math.min(1, (lm - deadzone) / (1 - deadzone)) / lm;
       this.moveX = lx * n;
       this.moveY = -ly * n;
     } else {
@@ -132,8 +125,8 @@ export class GamepadReader {
     }
 
     // Look: radial deadzone + power curve for fine aim, plus a turn boost when pinned at full tilt.
-    if (rm > T.deadzone && this.host.gameplayEnabled) {
-      const n = Math.min(1, (rm - T.deadzone) / (1 - T.deadzone));
+    if (rm > deadzone && this.host.gameplayEnabled) {
+      const n = Math.min(1, (rm - deadzone) / (1 - deadzone));
       const c = Math.pow(n, T.lookCurve) / rm;
       this.fullTime = n > 0.97 ? this.fullTime + dt : 0;
       const boost = 1 + T.accelBoost * smoothstep(T.accelDelay, T.accelDelay + T.accelRamp, this.fullTime);

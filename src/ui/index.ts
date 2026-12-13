@@ -8,32 +8,20 @@
 // 1rem = 10px x layout scale: everything in ui.css is in rem, so one number resizes the whole UI.
 
 import './ui.css';
+import './signal.css';
 import { G } from '../core/g';
 import { ZoneMap } from './zoneMap';
 import { el } from './dom';
 import { Hud } from './hud';
 import { WorldUI } from './world';
 import { Screens, type Panel } from './screens';
+import { readSettings, SETTINGS_KEY, type UISettings } from './settings';
+import type { Input } from '../core/input';
+import type { Pin } from './guidance';
+
+export type { UISettings } from './settings';
 
 export type Layout = 'portrait' | 'landscape' | 'desktop';
-
-export interface UISettings {
-  /** Look sensitivity multiplier (touch and mouse). */
-  sens: number;
-  invertY: boolean;
-  /** Mirror the touch controls. */
-  lefty: boolean;
-  gyro: boolean;
-  /** Quality tier 0..3, or -1 for the device default. Applied on reload through `?q=`. */
-  quality: number;
-  master: number;
-  music: number;
-  sfx: number;
-}
-
-const SETTINGS_KEY = 'signal-dunes.settings';
-const DEFAULTS: UISettings = { sens: 1, invertY: false, lefty: false, gyro: false, quality: -1, master: 0.9, music: 0.55, sfx: 0.9 };
-
 
 export class UI {
   readonly root: HTMLElement;
@@ -50,6 +38,8 @@ export class UI {
   w = 0;
   h = 0;
   settings: UISettings;
+  chartPin: Pin | null = null;
+  get chatUnread(): number { return this.panel === 'chat' ? 0 : G.social?.unread ?? 0; }
   readonly zoneMap = new ZoneMap();
   readonly hud: Hud;
   readonly world: WorldUI;
@@ -59,7 +49,7 @@ export class UI {
   private fogVersion = -1;
 
   constructor() {
-    this.settings = this.loadSettings();
+    this.settings = readSettings();
     const host = G.uiRoot ?? document.body;
     const root = (this.root = el('sd-ui'));
     this.fxLayer = el('sd-layer sd-fx');
@@ -115,27 +105,28 @@ export class UI {
     this.screens.onLayout();
     // Held fingers belong to the old layout.
     if (changed) G.input?.bindTouch(this.root);
+    else (G.input as Input | undefined)?.touch?.releaseAll();
   }
 
   // ---- settings -----------------------------------------------------------------------------
 
-  private loadSettings(): UISettings {
-    try {
-      const raw = localStorage.getItem(SETTINGS_KEY);
-      if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
-    } catch { /* private mode */ }
-    return { ...DEFAULTS };
-  }
-
   applySettings(save = true) {
     const s = this.settings;
-    const inp = G.input;
+    const inp = G.input as Input | undefined;
     if (inp?.settings) {
       inp.settings.touchSensitivity = s.sens;
       inp.settings.mouseSensitivity = s.sens;
       inp.settings.gamepadSensitivity = s.sens;
       inp.settings.invertY = s.invertY;
       inp.settings.gyroAim = s.gyro;
+      inp.settings.aimAssist = s.aimAssist;
+      inp.settings.aimSensitivity = s.aimSensitivity;
+      inp.settings.gamepadDeadzone = s.deadzone;
+      inp.settings.pointerLock = s.pointerLock && new URLSearchParams(location.search).get('pointer') !== 'free';
+      inp.settings.skillTapMenu = s.skillTapMenu;
+      inp.settings.haptics = s.haptics;
+      inp.setKeyboardBindings?.(s.keyBindings);
+      inp.gamepad?.setBindings(s.padBindings);
     }
     const au = G.audio;
     if (au?.volumes) {
@@ -143,8 +134,14 @@ export class UI {
       au.volumes.music = s.music;
       au.volumes.sfx = s.sfx;
       au.applyVolumes?.();
+      (au as any).setMono?.(s.mono);
     }
+    if (this.root.dataset.lefty !== (s.lefty ? '1' : '0')) inp?.touch?.releaseAll();
     this.root.dataset.lefty = s.lefty ? '1' : '0';
+    this.root.dataset.motion = s.reduceMotion ? 'reduced' : 'full';
+    this.root.dataset.contrast = s.contrast ? 'high' : 'normal';
+    this.root.style.setProperty('--control-scale', String(s.controlScale));
+    this.root.style.setProperty('--text-scale', String(s.textScale));
     if (save) {
       try {
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));

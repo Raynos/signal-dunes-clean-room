@@ -419,7 +419,7 @@ function bakeRoads() {
 }
 
 /** Full analytic height. Valid anywhere (also beyond the zone for the backdrop). */
-export function rawHeight(x: number, z: number, bwOut?: BiomeWeights): number {
+function survey(x: number, z: number, bwOut?: BiomeWeights): number {
   if (!roadsBaked) bakeRoads();
   const bw = biomeWeights(x, z, bwOut ?? _bw);
   let h = heightNoRoad(x, z, bw);
@@ -428,6 +428,48 @@ export function rawHeight(x: number, z: number, bwOut?: BiomeWeights): number {
     // Packed road bed, very slightly crowned.
     const crown = 0.12 * (1 - smoothstep(0, ROAD_HALF_WIDTH, ri.d));
     h = lerp(h, ri.h + crown, ri.w);
+  }
+  return h;
+}
+
+/** Fix the distribution of permanent stones to the underlying dunes before local grading.
+ * A route edit in the south must never re-roll a collision obstacle on the far side of the zone.
+ * Sample at grid vertices with the same float precision and filter as the original survey. */
+export function surveyHeightAt(x: number, z: number): number {
+  const fx = (x + ZONE_HALF) / GRID_CELL, fz = (z + ZONE_HALF) / GRID_CELL;
+  const ix = Math.floor(fx), iz = Math.floor(fz);
+  const tx = fx - ix, tz = fz - iz;
+  const x0 = ix * GRID_CELL - ZONE_HALF, z0 = iz * GRID_CELL - ZONE_HALF;
+  const a = Math.fround(survey(x0,z0)), b = Math.fround(survey(x0+GRID_CELL,z0));
+  const c = Math.fround(survey(x0,z0+GRID_CELL)), d = Math.fround(survey(x0+GRID_CELL,z0+GRID_CELL));
+  return a+(b-a)*tx+(c-a+(a-b-c+d)*tx)*tz;
+}
+
+/** Shared visual and collision surface after the local route and hunt edits. */
+export function rawHeight(x: number, z: number, bwOut?: BiomeWeights): number {
+  let h = survey(x,z,bwOut);
+  // Wind scours a shallow saddle at Greyfin's tongue. Leave the long north-facing descent
+  // beyond the hunt, easing the ends into the crest rather than cutting a circular shelf.
+  if (Math.abs(x+64)<31 && Math.abs(z-196)<31) {
+    const dx = x+64, dz = z-196;
+    const d = Math.hypot(dx,dz);
+    if (d<31) {
+      const shelf = 13.7 + .407*dz + .056*dx - .0078*dx*dx + .003*dx*dz;
+      h = lerp(h,shelf,1-smoothstep(14.8,27+4*smoothstep(-12,12,dz),d));
+    }
+  }
+  // The Razor crosses a short transverse dune just below Old Clatter. Soften that
+  // saddle on both the rendered grid and Rapier's grid. Keep the fall line for a
+  // voluntary slide, and two opposing low shoulders for a traverse back uphill.
+  if (x < -185 && Math.abs(z - 128) < 37) {
+    const dx = x + 222, dz = z - 128;
+    const d = Math.hypot(dx,dz);
+    if (d < 37) {
+      const along = dx*.76 + dz*.65, across = dz*.76 - dx*.65;
+      const trough = 37.1 + .433*along + .0046*across*across + .12*Math.sin(.16*across);
+      const k = .92 * (1 - smoothstep(18.8, 26 + 11*smoothstep(0,15,along), d));
+      h = lerp(h, trough, k);
+    }
   }
   return h;
 }
