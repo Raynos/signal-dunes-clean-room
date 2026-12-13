@@ -409,41 +409,45 @@ export class Screens {
     const social = G.social;
     const tab = ([['zone', 'Road reports'], ['party', 'Companions'], ['log', 'Combat log']] as const).map(([id, name]) =>
       `<button type="button" class="tab${this.channel === id ? ' on' : ''}" data-act="channel" data-arg="${id}" aria-pressed="${this.channel === id}">${name}</button>`).join('');
+    const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
     let feed = '', side = '';
     if (this.channel === 'zone') {
-      const messages: { id: number; speaker: string; text: string; kind: string; site?: { name: string } }[] = social?.messages ?? [];
-      feed = messages.slice().reverse().map((m) => `<article class="signal-report ${esc(m.kind)}"><strong>${esc(m.speaker)}</strong><p>${esc(m.text)}</p>${m.site ? `<button type="button" class="report-place" data-act="report-site" data-arg="${m.id}">${icon('p_quest')}${esc(m.site.name)}</button>` : ''}</article>`).join('') || '<p class="empty">The roads are quiet.</p>';
+      const messages: { id: number; speaker: string; text: string; kind: string; when: number; site?: { name: string } }[] = social?.messages ?? [];
+      feed = messages.slice().reverse().map((m) => `<article class="signal-report ${esc(m.kind)}"><div class="report-voice">${icon(m.kind === 'reply' ? 'talk' : 'speaker')}<strong>${esc(m.speaker)}</strong><time>${clock(m.when)}</time></div><p>${esc(m.text)}</p>${m.site ? `<button type="button" class="report-place" data-act="report-site" data-arg="${m.id}">${icon('p_quest')}${esc(m.site.name)}</button>` : ''}</article>`).join('') || '<p class="empty">The roads are quiet.</p>';
       const replies: { id: string; label: string }[] = social?.replies ?? [];
       side = replies.length ? '<h3 class="h2">Send a reply</h3>' + replies.map((r) => `<button type="button" class="bt ghost report-reply" data-act="reply" data-arg="${esc(r.id)}">${esc(r.label)}</button>`).join('') : '';
     } else if (this.channel === 'party') {
       const party: { id: string; name: string; role: string; status: string }[] = social?.party ?? [];
-      feed = party.map((partner) => `<article class="signal-report"><strong>${esc(partner.name)}</strong><p>${esc(partner.role)} · ${esc(partner.status)}</p></article>`).join('') || '<p class="empty">You’re travelling alone.</p>';
+      feed = party.map((partner) => `<article class="signal-report"><div class="report-voice">${icon('character')}<strong>${esc(partner.name)}</strong></div><p>${esc(partner.role)} · ${esc(partner.status)}</p></article>`).join('') || '<p class="empty">You’re travelling alone.</p>';
     } else {
-      feed = this.ui.hud.logEntries.slice().reverse().map((entry) => `<article class="signal-report ${esc(entry.kind)}"><time>${Math.floor(entry.time / 60)}:${String(Math.floor(entry.time % 60)).padStart(2, '0')}</time><p>${esc(entry.text)}</p></article>`).join('') || '<p class="empty">No events recorded yet.</p>';
+      feed = this.ui.hud.logEntries.slice().reverse().map((entry) => `<article class="signal-report ${esc(entry.kind)}"><time>${clock(entry.time)}</time><p>${esc(entry.text)}</p></article>`).join('') || '<p class="empty">No events recorded yet.</p>';
     }
-    this.show('chat', `<div class="dim" data-act="close"></div><div class="win paper chat-window">${this.head('Road Channel', 'Lastwater', false)}<div class="tabs">${tab}</div><div class="body"><div class="col main reports">${feed}</div><div class="col side report-actions">${side}</div></div></div>`);
+    this.show('chat', `<div class="dim" data-act="close"></div><div class="win paper chat-window">${this.head('Road Channel', 'Lastwater', false)}<div class="tabs">${tab}</div><div class="body" data-channel="${this.channel}"><div class="col main reports">${feed}</div><div class="col side report-actions">${side}</div></div></div>`);
   }
 
   private renderHub(c: 'inventory' | 'quests' | 'map' | 'settings') {
     const r = G.rpg;
-    let title = '', sub = '', body = '';
+    let title = '', sub = '', body = '', skin = '';
     if (c === 'inventory') {
       title = 'Pack';
       sub = r ? `${r.inventory.bag.length} / ${r.inventory.capacity}` : '';
       body = this.invBody();
     } else if (c === 'quests') {
       title = 'Journal';
+      skin = ' journal-window';
       body = this.questBody();
     } else if (c === 'map') {
       title = 'Chart';
       sub = 'Signal Dunes';
+      skin = ' chart-window';
       body = this.chart.body();
     } else {
       title = 'Settings';
-      body = `<div class="col main">${this.settingsBody()}</div>`;
+      skin = ' settings-window';
+      body = this.settingsBody();
     }
-    const tabs = HUB_TABS.map(([id, ic, name, key]) => `<div class="tab${id === c ? ' on' : ''}" data-act="tab" data-arg="${id}">${icon(ic)}<span>${name}</span>${key ? `<span class="key">${key}</span>` : ''}</div>`).join('');
-    const s = this.show('win', `<div class="dim" data-act="close"></div><div class="win paper">${this.head(title, sub)}<div class="tabs">${tabs}</div><div class="body">${body}</div></div>`);
+    const tabs = HUB_TABS.map(([id, ic, name, key]) => `<button type="button" class="tab${id === c ? ' on' : ''}" data-act="tab" data-arg="${id}" aria-pressed="${id === c}">${icon(ic)}<span>${name}</span>${key ? `<span class="key" aria-hidden="true">${key}</span>` : ''}</button>`).join('');
+    const s = this.show('win', `<div class="dim" data-act="close"></div><div class="win paper${skin}">${this.head(title, sub)}<div class="tabs">${tabs}</div><div class="body">${body}</div></div>`);
     if (c === 'map') this.chart.mount(s);
     if (c === 'inventory') this.preview.mount(s.querySelector('.pack-preview canvas'));
   }

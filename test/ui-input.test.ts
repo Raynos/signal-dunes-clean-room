@@ -10,6 +10,7 @@ describe('touch combat and guidance', () => {
     expect([...touchPads(ready)].sort()).toEqual(['alt', 'attack', 'dodge', 'heal', 'jump', 'skill1', 'swap']);
     expect(touchPads({ ...ready, context: true }).has('swap')).toBe(false);
     expect([...touchPads({ ...ready, ride: 'singer' })]).toEqual(['dodge', 'jump', 'slide']);
+    expect([...touchPads({ ...ready, ride: 'camel' })]).toEqual(['dodge', 'jump', 'dismount']);
     expect(touchPads({ ...ready, danger: false, bow: false }).has('slide')).toBe(true);
   });
 
