@@ -438,7 +438,7 @@ export class Hud {
       this.activeTime = Math.max(4, this.activeTime);
     });
     ev.on('singer:breach', (p) => this.caption('Singer breaking the surface', p));
-    ev.on('player:grapple', (p) => { if (p.phase === 'latch') this.caption('The lash catches'); });
+    ev.on('player:grapple', (p) => { if (p.phase === 'latch') this.caption('The lash catches', undefined, 'grapple'); });
   }
 
   // ============================================================================== feeds
@@ -1060,12 +1060,13 @@ export class Hud {
     return Math.atan2(Math.sin(angle), Math.cos(angle));
   }
 
-  caption(text: string, point?: { x: number; z: number }) {
+  caption(text: string, point?: { x: number; z: number }, cue?: 'grapple') {
     if (point && G.motor && Math.hypot(point.x - G.motor.pos.x, point.z - G.motor.pos.z) > 105) return;
     if (point) {
       const angle = this.direction(point);
       text += Math.abs(angle) > 2.1 ? ' · behind' : angle < -0.38 ? ' · left' : angle > 0.38 ? ' · right' : ' · ahead';
     }
+    this.captions.toggleAttribute('data-grapple', cue === 'grapple');
     this.captionText = text;
     this.captionT = 2.4;
   }
