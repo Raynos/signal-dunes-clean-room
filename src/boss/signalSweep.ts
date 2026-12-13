@@ -60,6 +60,15 @@ export class SignalSweep {
     return out;
   }
 
+  /** A load within the opening warning must not start the road timer again. */
+  resumeRoad(elapsed:number) {
+    this.open(-22,-86,0,1,1.9,2.8,true);
+    this.time=elapsed;
+    this.lastU=this.progress;
+    if(this.time>this.warn)this.started=true;
+    if(elapsed>=3.3)this.crossed=true;
+  }
+
   get burning(){return this.active && this.time>=this.warn;}
   get progress(){return clamp01((this.time-this.warn)/this.travel);}
 
@@ -104,7 +113,7 @@ export class SignalSweep {
       if(bank?.sheltered && rise<1.14){this.result='lee';return;}
       if(rise>1.24){this.result='back';return;}
     }
-    const damage=UZUR_TOR.attacks.signal_beam*(this.caravan?2.8:4.4);
+    const damage=UZUR_TOR.attacks.signal_beam*(this.caravan?.7:1.1);
     if(hurtPlayerPercent(this.u.body,damage,'shock',this.u.body.level,
       {dirX:this.dx,dirZ:this.dz,knockback:5,stagger:.36}))this.result='hit';
   }

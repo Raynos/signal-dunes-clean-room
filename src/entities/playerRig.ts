@@ -41,12 +41,12 @@ export class PlayerRig {
     this.group.add(this.body.group);
     G.scene.add(this.group);
 
-    this.cloak = new ClothSheet({ cols: 11, rows: 10, topWidth: 0.62, bottomWidth: 1.05, length: 0.86, color: o.colors.cloak, trim: o.colors.trim, restOrigin: [0, 1.45, 0.2], worked: true });
-    this.scarfA = new ClothSheet({ cols: 2, rows: 9, topWidth: 0.1, bottomWidth: 0.075, length: 0.86, color: o.colors.scarf, trim: 0xf1c15a, restOrigin: [0.4, 1.5, 0.3] });
-    this.scarfB = new ClothSheet({ cols: 2, rows: 7, topWidth: 0.09, bottomWidth: 0.06, length: 0.6, color: o.colors.scarf, trim: 0xf1c15a, restOrigin: [0.6, 1.5, 0.3] });
-    this.scarfA.gravity = 4.2; this.scarfA.windScale = 2.6; this.scarfA.drag = 1.6;
-    this.scarfB.gravity = 4.6; this.scarfB.windScale = 2.9; this.scarfB.drag = 1.7;
-    this.cloak.gravity = 8.5; this.cloak.windScale = 0.5; this.cloak.drag = 1.6;
+    this.cloak = new ClothSheet({ cut:'skirt', cols: 17, rows: 10, topWidth: .45, bottomWidth: .73, length: .565, color: o.colors.cloak, trim: o.colors.trim, restOrigin: [0, 1.00, 0.15], worked: true, smooth:2 });
+    this.scarfA = new ClothSheet({ cut:'left', cols: 4, rows: 13, topWidth: .085, bottomWidth: .072, length: .784, smooth:2, color: o.colors.scarf, trim: 0xf1c15a, restOrigin: [0.4, 1.5, 0.3] });
+    this.scarfB = new ClothSheet({ cut:'right', cols: 4, rows: 10, topWidth: .063, bottomWidth: .059, length: .586, smooth:2, color: o.colors.scarf, trim: 0xf1c15a, restOrigin: [0.6, 1.5, 0.3] });
+    this.scarfA.gravity = 4.2; this.scarfA.windScale = 2.3; this.scarfA.drag = 4.9;
+    this.scarfB.gravity = 4.6; this.scarfB.windScale = 2.3; this.scarfB.drag = 5.5;
+    this.cloak.gravity = 8.5; this.cloak.windScale = 0.5; this.cloak.drag = 6.3;
     G.scene.add(this.cloak.mesh, this.scarfA.mesh, this.scarfB.mesh);
     for (let i = 0; i < 11; i++) this.spheres.push({ c: new THREE.Vector3(), r: 0.2 });
 
@@ -168,20 +168,9 @@ export class PlayerRig {
     b.armR.getWorldPosition(S[10].c); S[10].r = 0.105;
     b.head.getWorldPosition(S[8].c); S[8].c.y += 0.1; S[8].r = 0.15;
 
-    const pins = this.cloak.pins;
-    const nPin = pins.length;
-    for (let i = 0; i < nPin; i++) {
-      const u = (i / (nPin - 1)) * 2 - 1; // -1 .. 1 across the shoulders
-      // hung from under the back of the shoulder mantle
-      const a = u * 1.3;
-      pins[i].set(Math.sin(a) * 0.25, -0.02 - 0.13 * Math.pow(Math.cos(a), 3), Math.cos(a) * 0.168 + 0.012).applyMatrix4(b.chest.matrixWorld);
-    }
-    this.cloak.update(dt, S, now);
-    this.scarfA.pins[0].set(-0.1, 0.02, 0.085).applyMatrix4(b.neck.matrixWorld);
-    this.scarfA.pins[1].set(-0.02, 0.03, 0.105).applyMatrix4(b.neck.matrixWorld);
-    this.scarfA.update(dt, S, now + 1.7);
-    this.scarfB.pins[0].set(-0.03, 0.0, 0.1).applyMatrix4(b.neck.matrixWorld);
-    this.scarfB.pins[1].set(0.05, 0.0, 0.095).applyMatrix4(b.neck.matrixWorld);
-    this.scarfB.update(dt, S, now + 4.1);
+    const speed = G.titleActive ? 0 : this.drive.speed;
+    this.cloak.update(dt, S, now, b.hips.matrixWorld, speed);
+    this.scarfA.update(dt, S, now + 1.7, b.neck.matrixWorld, speed);
+    this.scarfB.update(dt, S, now + 4.1, b.neck.matrixWorld, speed);
   }
 }

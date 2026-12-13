@@ -5,6 +5,7 @@
 // Height rule: a hazard lives on a floor at `floorY`; only a player within `reach` metres above
 // that floor is affected (someone standing on the boss's back ignores ground shockwaves).
 
+import { G } from '../core/g';
 import type { Actor } from '../entities/actor';
 import type { DamageKind } from '../core/events';
 import { P, fx, hurtPlayer, hurtPlayerPercent } from './util';
@@ -16,6 +17,7 @@ export interface Hazard {
   x: number;
   z: number;
   floorY: number;
+  onTerrain: boolean;
   /** circle: radius. ring: final radius. line: length. */
   r: number;
   /** ring: starting radius. */
@@ -48,7 +50,7 @@ export interface Hazard {
 
 export interface HazardSpec {
   shape: HazardShape;
-  x: number; z: number; floorY: number;
+  x: number; z: number; floorY: number; onTerrain?: boolean;
   r: number; r0?: number; w?: number; yaw?: number;
   delay: number; life: number;
   src: Actor;
@@ -66,6 +68,7 @@ export class HazardField {
 
   add(s: HazardSpec): Hazard {
     const h = this.pool.pop() ?? ({} as Hazard);
+    h.onTerrain=!!s.onTerrain;
     h.shape = s.shape; h.x = s.x; h.z = s.z; h.floorY = s.floorY;
     h.r = s.r; h.r0 = s.r0 ?? 0; h.w = s.w ?? 1; h.yaw = s.yaw ?? 0;
     h.delay = s.delay; h.life = s.life; h.t = 0; h.src = s.src;
@@ -121,7 +124,7 @@ export class HazardField {
   }
 
   private inside(h: Hazard): boolean {
-    const up = P.y - h.floorY;
+    const up = P.y - (h.onTerrain && G.terrain ? G.terrain.heightAt(P.x,P.z) : h.floorY);
     if (up < -1.5 || up > h.reach) return false;
     const dx = P.x - h.x, dz = P.z - h.z;
     if (h.shape === 'circle') {

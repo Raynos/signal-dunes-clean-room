@@ -211,7 +211,7 @@ function cantorStats(level: number): EnemyStats {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Uzur-Tor (final boss). No plain hp: five signal cores, broken in order across three phases.
+// Uzur-Tor (final boss). Four limb cores in any order followed by the chest pair.
 // The body is immune (hits show "resisted"); only exposed cores take damage. Weak/core
 // multipliers from weapons (Torbreaker 2x, Tor-Killer 1.5x) and Signal Burst (1.5x) apply.
 // ---------------------------------------------------------------------------------------------
@@ -229,23 +229,24 @@ export interface SignalCore {
 export const UZUR_TOR = {
   id: BOSSES.sleeper.id,
   level: BOSSES.sleeper.level,
-  /** Each core ~40-50 s of focused damage from an L15 player at ~50% uptime. */
+  /** Quest ids are also the persistence keys. Four articulated joints,
+   * followed by the pair in the breastplate. The crown takes the Heart by hand. */
   cores: [
-    { id: 'core_foreleg_l', name: 'Left Foreleg Core', hp: 9000, phase: 1, site: 'left foreleg' },
-    { id: 'core_foreleg_r', name: 'Right Foreleg Core', hp: 9000, phase: 1, site: 'right foreleg' },
-    { id: 'core_shoulder', name: 'Shoulder Core', hp: 11000, phase: 2, site: 'shoulder ridge (reach by whip or Singer)' },
-    { id: 'core_crown', name: 'Crown Core', hp: 11000, phase: 2, site: 'crown, between the horns' },
-    { id: 'core_heart', name: 'The Signal Heart', hp: 16000, phase: 3, site: 'open chest, after the fifth voice' },
+    { id: 'leg_fl', name: 'Left Foreleg Core', hp: 9000, phase: 1, site: 'left forearm' },
+    { id: 'leg_fr', name: 'Right Foreleg Core', hp: 9000, phase: 1, site: 'right forearm' },
+    { id: 'leg_bl', name: 'Left Hind Core', hp: 6500, phase: 1, site: 'left rear fan' },
+    { id: 'leg_br', name: 'Right Hind Core', hp: 6500, phase: 1, site: 'right rear fan' },
+    { id: 'chest_l', name: 'Left Heart Core', hp: 12500, phase: 2, site: 'left vent' },
+    { id: 'chest_r', name: 'Right Heart Core', hp: 12500, phase: 2, site: 'right vent' },
   ] as SignalCore[],
-  /** Phase N begins when `broken` cores are down. */
   phases: [
-    { phase: 1, name: 'The Mountain Wakes', broken: 0 },
-    { phase: 2, name: 'The Walk', broken: 2 },
-    { phase: 3, name: 'The Fifth Voice', broken: 4 },
+    { phase: 1, name: 'Stride', broken: 0 },
+    { phase: 2, name: 'Heart', broken: 4 },
+    { phase: 3, name: 'Kneel', broken: 6 },
   ],
   /** Attack damage as fractions of the player's max hp (so it is fair at L14 or L15). */
   attacks: {
-    stomp: 0.4, stomp_ring: 0.22, rockfall: 0.18, tail_sweep: 0.3, roar_wave: 0.25, signal_beam: 0.08 /* per 0.25 s tick */,
+    stomp: 0.4, stomp_ring: 0.22, rockfall: 0.18, tail_sweep: 0.3, roar_wave: 0.25, signal_beam: 0.32,
     torspawn_birth: 0, // spawns 3-5 torspawn at L14
   } as Record<string, number>,
   /** Seconds a core stays exposed before the plates close again (phase 2+). */
