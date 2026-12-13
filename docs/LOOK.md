@@ -449,3 +449,19 @@ The first two cuts retained identical JPEGs for both reverse views through `a405
 [Slab, lip, gate and slide](look/critic/r20/README.md). Carry the slide's actual upper surface into the physics body, including the revised slot on the outside of the original mesa. Check each metre between grip points. In the camera pass, holding the standard orbit by hand every tick initially obscured a problem that only occurred on a free boom. Treat a shot from `M.cam` as a held view. A free orbit uses a single `g.cam.snap` at the start and normal input afterward.
 
 The [second water pass](look/critic/r19/README.md#through-the-well) covers immersion, sound, hand, hoof and foot waves, and reduced moving figures. The [uncoached route](look/critic/r18/README.md#beyond-the-market) reached the Great Erg twice. Keep the daylight, storm and night [route receipts](look/story.md) separate from that visit.
+
+## The cut timber shadow
+
+At the start of `proof/narrows` the player stands at the wreck, before the excursion to the canyon. More expensive wagons and extra waymarks pushed this landscape view to **183 draws and 678,771 triangles**. The local sun now keeps the bevel and broken end of each plank, skips millimetre grain scratches and drops close-only stitching and fittings. Every object still appears at full detail in the main view at hand distance. The scarf, lamps, people and ropes still move in the main view. The thinnest fittings can no longer cast a needle of shade.
+
+Compare `--q nocull=fittings` against default in `tools/look/lenses.mjs` with `--views l,d zone/broken-caravan zone/lastwater-south-gate zone/whip-maker golden/well-pool proof/grove proof/narrows`. All 12 takes completed in each pass without errors. A synthetic sheet and pegs test covers removal of a whole subpixel fibre, an intermediate double-sided casting silhouette and full source faces beside it.
+
+| Landscape at 1748 × 804 | Draws | Original triangles | Revised triangles | Normalized JPEG RMSE |
+|---|---:|---:|---:|---:|
+| Broken caravan | 158 | 653,429 | 631,974 | .001415 |
+| Opening before Narrows | 183 | 678,771 | 655,749 | .001470 |
+| Well stall | 127 | 493,990 | 482,414 | .002310 |
+| Across | 172 | 668,810 | 659,667 | .000298 |
+| Reverse | 184 | 636,450 | 626,385 | .000115 |
+
+The reverse angle has no draw calls to spare. The view across has headroom for 11,333 triangles. Test the next shore against both. The landscape counts were measured with the phone tier in a desktop browser.
