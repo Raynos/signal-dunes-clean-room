@@ -111,9 +111,15 @@ export function observe() {
         return { ...point(pos), id: c.def.id, d: distance(pos), health: c.frac, open: c.exposed, planted: mountain.planted[c.index],
           contact: c.index < 4 ? point(mountain.contacts[c.index]) : null, station: point(station), draw: screen(pos) };
       }),
-      ledges: mountain.phase === 3 ? mountain.shoulder.beds.filter((b) => b.active).map((b) => ({
-        id: b.id, grip: point(b.grip), centre: point(b.centre), d: distance(b.grip),
-      })) : [],
+      ledges: mountain.phase >= 2 ? mountain.shoulder.beds.filter((b) => b.active).map((b) => {
+        const station = b.id.startsWith('elbow_')
+          ? mountain.skel.point('chest', b.id.endsWith('_l') ? -77 : 77, 44, -15, player.clone()) : null;
+        const rib = b.id.startsWith('rib_')
+          ? mountain.skel.point('chest', b.id.endsWith('_l') ? -19 : 19, 42, -29.5, player.clone()) : null;
+        const footing = station ?? rib;
+        if (footing) footing.y = g.terrain.heightAt(footing.x, footing.z);
+        return { id: b.id, grip: point(b.grip), centre: point(b.centre), station: point(footing), d: distance(b.grip) };
+      }) : [],
     } : null,
   };
 }
