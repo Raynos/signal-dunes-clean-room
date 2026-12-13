@@ -224,10 +224,7 @@ class Quartz {
           if(opened)this.jewel(q,i,.31,.72+.13*Math.cos(t+i));
           else this.chip(q,1.32*Math.sin(T*i/5),1.32*Math.cos(T*i/5),.66,1.17,T*i/5,.88);
         }
-        if(owner.state==='heart'){
-          const k=Math.min(1,Math.max(0,(owner.stateT-1.1)/.16));
-          if(k>0)this.jewel(q,4,.32*k,1.19);
-        }
+        // PlayerRig carries the physical fifth stone into this empty cut.
       }
     }
     this.mesh.visible=!!this.used;

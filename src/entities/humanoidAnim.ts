@@ -98,6 +98,9 @@ const _x = new THREE.Vector3();
 const _y = new THREE.Vector3();
 const _z = new THREE.Vector3();
 const _m = new THREE.Matrix4();
+const _chest = new THREE.Quaternion();
+const _origin = new THREE.Vector3();
+const _palm = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _qh = new THREE.Quaternion();
@@ -105,6 +108,7 @@ const _qa = new THREE.Quaternion();
 const _qf = new THREE.Quaternion();
 const DOWN = new THREE.Vector3(0, -1, 0);
 const XAXIS = new THREE.Vector3(1, 0, 0);
+const HUMERUS=Math.hypot(ARM_UPPER,.02), ULNA=Math.hypot(ARM_LOWER,.01);
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
 function stepLength(speed: number): number {
@@ -156,6 +160,8 @@ export class HumanoidAnimator {
   private pitchR = 0;
   private support = new THREE.Vector3();
   private hipSettle = 0;
+  private curlL = 0;
+  private curlR = 0;
   private mx = 0;
   private mf = 1;
   // layering
@@ -636,8 +642,86 @@ export class HumanoidAnimator {
       if (ikL > 0.003) this.solveArm(0, ikL, W, C_HL);
     }
 
+    // The fingers relax separately from the wrist and close against the grip.
+    const bow=wKey==='bow', riding=d.mode==='ride', holding=wKey==='pose:hold';
+    const active=!!wKey&&!wKey.startsWith('pose:');
+    const relax=d.mode==='dead'?0:clamp(.08+.23*runK+.033*Math.sin(1.8*t),0,.42);
+    const left=bow||wKey==='daggers'||O[C_G2ON]>.45?1:holding||riding?.72:relax;
+    const right=d.mode==='grapple'?1:bow?(d.action==='bow_draw'?.75:.14):active?1:holding||riding?.72:relax;
+    this.curlL=damp(this.curlL,left,left>.6?36:14,dt);
+    this.curlR=damp(this.curlR,right,right>.6?36:14,dt);
+    this.curl(-1,this.curlL);
+    this.curl(1,this.curlR);
     this.solveLeg(0, this.footL, pitchL, bank);
     this.solveLeg(1, this.footR, pitchR, bank);
+  }
+
+  /** The first four lights belong to the mountain. Lower onto the right
+   * knee and bring the fifth one down with the palm, then look up slowly.
+   * All poses are sampled by event time so Continue also works mid-gesture.
+   * target is the crown socket in the actor's moving frame. */
+  offerHeart(t:number, target:THREE.Vector3) {
+    const b=this.b, kneel=smoothstep(.06,.91,t), lean=smoothstep(.33,1.26,t);
+    const lift=smoothstep(2.08,3.38,t);
+    const reach=smoothstep(.59,1.26,t);
+    const drop=Math.sin(kneel*Math.PI);
+    const breath=.009*Math.sin(4.7*t)*lean;
+    b.root.position.set(0,0,0);
+    b.root.quaternion.identity();
+    b.hips.position.set(-.026*kneel, .943-.396*kneel, -.026*kneel+.026*drop);
+    b.hips.rotation.set(-.08*lean, .074*kneel, -.03*kneel);
+    b.spine.rotation.set(-.33*kneel-.612*lean+.009*lift+breath,-.12*kneel,-.03*lean);
+    b.chest.rotation.set(-.15*kneel-.263*lean+.015*lift,-.216*lean,.024*lean);
+    const nod=lean*(.57+.97*lift);
+    b.neck.rotation.set(-.16*kneel+.44*nod,-.08*kneel+.16*lift,0);
+    b.head.rotation.set(-.23*kneel+.56*nod,-.075*kneel+.19*lift,-.085*lean);
+    // Place the left sole under the supporting hand, roll the right boot
+    // onto its toe as the knee drops. Both use the normal leg lengths.
+    const back=smoothstep(.035,.65,t), step=smoothstep(.18,.74,t);
+    const pitch=-1.14*back;
+    const toe=.225*Math.sin(-pitch)+.043*Math.cos(pitch)-.075;
+    this.solveLeg(0,_palm.set(-.1-.072*step,.074*Math.sin(Math.PI*step),-.338*step),0,0);
+    this.solveLeg(1,_palm.set(.1+.033*back,Math.max(0,toe)+.053*Math.sin(Math.PI*back),.219*back),pitch,0);
+
+    // Inverse chest transform, including the articulation below the ribs.
+    _chest.copy(b.hips.quaternion);
+    _origin.copy(b.spine.position).applyQuaternion(_chest).add(b.hips.position);
+    _chest.multiply(b.spine.quaternion);
+    _origin.add(_v.copy(b.chest.position).applyQuaternion(_chest));
+    _chest.multiply(b.chest.quaternion).invert();
+    const carry=smoothstep(0,.42,t), settle=smoothstep(.86,1.26,t);
+    _palm.set(.24+.052*drop,.98-.235*kneel,-.324-.086*kneel).lerp(target,reach);
+    _palm.y+=.092*Math.sin(Math.PI*reach);
+    this.placePalm(1,_palm,carry,.84-.38*settle);
+    // Left palm follows the front knee.
+    _palm.copy(b.shinL.position).applyQuaternion(b.thighL.quaternion)
+      .add(b.thighL.position).applyQuaternion(b.hips.quaternion).add(b.hips.position);
+    _palm.y+=.092;_palm.z+=.01;_palm.x-=.025;
+    this.placePalm(0,_palm,step,.28);
+    this.curl(1,.05+.38*carry-.36*smoothstep(1.08,1.44,t));
+    this.curl(-1,.13+.13*step);
+  }
+
+  private placePalm(side:0|1, point:THREE.Vector3, weight:number, pitch:number) {
+    const s=side?1:-1;
+    // Local -Z runs across the hand and -Y out through the fingers.
+    _d.set(-s,0,0).applyQuaternion(_chest);
+    _x.set(0,-Math.sin(pitch),-Math.cos(pitch)).applyQuaternion(_chest);
+    _v.copy(point).sub(_origin).applyQuaternion(_chest)
+      .addScaledVector(_d,-.02).addScaledVector(_x,-.075);
+    const ch=this.tgt;
+    ch[0]=_v.x; ch[1]=_v.y-.185; ch[2]=_v.z;
+    _d.toArray(ch,3); _x.toArray(ch,6);
+    this.solveArm(side,weight,ch,0);
+  }
+
+  private curl(s:number,k:number) {
+    const b=this.b, a=s>0?b.knuckleR:b.knuckleL, m=s>0?b.middleR:b.middleL;
+    const end=s>0?b.tipR:b.tipL, thumb=s>0?b.thumbR:b.thumbL;
+    a.rotation.z=-s*lerp(.052,.78,k);
+    m.rotation.z=-s*lerp(.11,1.46,k);
+    end.rotation.z=-s*lerp(.03,.84,k);
+    thumb.rotation.set(-.03-k*.8,s*.28*k,-s*(.04+.18*k));
   }
 
   private expression(dt: number, d: HumanoidDrive, run: number, flinch: number, aim: number) {
@@ -730,7 +814,9 @@ export class HumanoidAnimator {
     let len = Math.hypot(dx, dy, dz);
     if (len < 1e-4) { dx = 0; dy = -1; dz = 0; len = 0.3; }
     dx /= len; dy /= len; dz /= len;
-    const L1 = ARM_UPPER, L2 = ARM_LOWER;
+    // The rest arms have a natural outward taper. Solve for the actual
+    // lengths and compensate the two small rest angles below.
+    const L1 = HUMERUS, L2 = ULNA;
     const reach = clamp(len, 0.13, L1 + L2 - 0.006);
     const a = Math.acos(clamp((L1 * L1 + reach * reach - L2 * L2) / (2 * L1 * reach), -1, 1));
     // Elbow hint: out, down and back; higher and wider when the hand is up.
@@ -757,6 +843,11 @@ export class HumanoidAnimator {
     _m.makeBasis(_x, _y, _z);
     _qa.setFromRotationMatrix(_m);
     _qf.setFromAxisAngle(XAXIS, Math.acos(clamp(fu, -1, 1)));
+    const sign=side?1:-1;
+    _q2.setFromAxisAngle(_v.set(0,0,1),-sign*Math.atan2(.02,ARM_UPPER));
+    _qa.multiply(_q2);
+    _qf.premultiply(_q2.invert());
+    _qf.multiply(_q2.setFromAxisAngle(_v,-sign*Math.atan2(.01,ARM_LOWER)));
     // Hand: weapon axis along -z, its edge along -y.
     let wx = V[o + 3], wy = V[o + 4], wz = V[o + 5];
     let wl = Math.hypot(wx, wy, wz);
@@ -786,7 +877,7 @@ export class HumanoidAnimator {
   }
 
   /** Two-bone IK in the root bone's space. `target` is where the sole should be. */
-  private solveLeg(side: 0 | 1, target: THREE.Vector3, footPitch: number, bank: number) {
+  private solveLeg(side: 0 | 1, target: THREE.Vector3, footPitch: number, bank = 0) {
     const b = this.b;
     const thigh = side === 0 ? b.thighL : b.thighR;
     const shin = side === 0 ? b.shinL : b.shinR;

@@ -231,7 +231,7 @@ export class HumanVisual implements CreatureVisual {
     if (this.cls) {
       this.weapon = makeWeapon(this.cls);
       this.weapon.position.set(0, -0.075, -0.02);
-      this.body.bones.handR.add(this.weapon);
+      (this.cls==='bow'?this.body.bones.handL:this.body.bones.handR).add(this.weapon);
       if (o.offhand) { const w2 = makeWeapon(this.cls); w2.position.set(0, -0.075, -0.02); this.body.bones.handL.add(w2); }
     }
     this.radius = 0.4 * this.scale;
@@ -470,17 +470,19 @@ export class PlayerWeapons {
     if (!c || !eq) return;
     const melee: string | null = eq.melee ? ITEMS[eq.melee]?.weapon?.cls ?? null : null;
     const ranged: string | null = eq.ranged ? ITEMS[eq.ranged]?.weapon?.cls ?? null : null;
-    const act = c.action as { anim: string; t: number } | null;
-    const stance: string = G.titleActive ? 'none' : c.stance;
-    const fp = G.titleActive ? 0 : G.cam?.fpBlend ?? 0;
+    const unarmed=G.titleActive || G.uzur?.state==='heart';
+    const act = (unarmed?null:c.action) as { anim: string; t: number } | null;
+    const stance: string = unarmed ? 'none' : c.stance;
+    const fp = unarmed ? 0 : G.cam?.fpBlend ?? 0;
     const inHand: string | null = stance === 'none' ? (act && act.anim === 'holster' ? c.weaponClass : null) : stance === 'whip' ? 'whip' : c.weaponClass;
     const r = REACH[inHand ?? ''];
-    this.rig.tipR.position.set(0, r?.[0] ?? 0, r?.[1] ?? 0);
-    this.rig.tipL.position.set(0, inHand === 'daggers' ? 0.035 : 0, inHand === 'daggers' ? -0.36 : 0);
+    const drawnLeft = inHand === 'bow';
+    this.rig.tipR.position.set(0, drawnLeft?0:r?.[0] ?? 0, drawnLeft?0:r?.[1] ?? 0);
+    this.rig.tipL.position.set(0, drawnLeft?r![0]:inHand === 'daggers' ? 0.035 : 0, drawnLeft?r![1]:inHand === 'daggers' ? -0.36 : 0);
     for (const m of this.meshes.values()) m.visible = false;
     const firstPerson = fp > 0.6 && !!inHand && !!VIEW[inHand];
     if (melee) { const m = this.get(melee, eq.melee); if (inHand === melee) this.put(m, this.rig.handR); else this.sling(m, melee); }
-    if (ranged) { if (inHand === ranged && firstPerson) this.put(this.get(ranged + 'fp'), this.viewHold); else { const m = this.get(ranged, eq.ranged); if (inHand === ranged) this.put(m, this.rig.handR); else this.sling(m, ranged); } }
+    if (ranged) { if (inHand === ranged && firstPerson) this.put(this.get(ranged + 'fp'), this.viewHold); else { const m = this.get(ranged, eq.ranged); if (inHand === ranged) this.put(m, drawnLeft?this.rig.handL:this.rig.handR); else this.sling(m, ranged); } }
     if (inHand === 'whip') this.put(this.get('whip', eq.whip), this.rig.handR);
     this.coil.visible = !!eq.whip && inHand !== 'whip' && fp < 0.8;
     this.offhand.visible = inHand === 'daggers' && fp < 0.8;

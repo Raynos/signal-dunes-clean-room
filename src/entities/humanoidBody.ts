@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { boundRig } from '../render/visibility';
 import { atmo } from '../render/atmosphere';
+import { reflection } from './heartStone';
+import { glove } from './hands';
 import { portrait } from './portrait';
 import { headdress } from './headdress';
 
@@ -237,14 +239,7 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
       r([x2, 0.925, 0], 0.036, 0.038, C.metal, fo),
       r([x2, 0.895, 0], 0.031, 0.034, C.leather, fo, ha, 0.5),
     ], { radial: 12, cap0: 0.5, cap1: 0.2, shade: (ring, a) => (ring <= 3 ? 0.84 + 0.16 * Math.abs(Math.sin(a * 2.5 + ring * 1.1)) : 1) });
-    // Hand: a loose gloved fist with a thumb
-    m.tube([
-      r([x2, 0.892, 0], 0.03, 0.036, C.leather, ha),
-      r([x2 * 1.01, 0.855, -0.004], 0.036, 0.042, C.leather, ha),
-      r([x2 * 1.01, 0.815, -0.01], 0.034, 0.04, C.leather, ha),
-      r([x2 * 1.01, 0.79, -0.014], 0.024, 0.03, C.leather, ha),
-    ], { radial: 9, cap0: 0.3, cap1: 0.9 });
-    m.blob([x2 * 0.97 - s * 0.022, 0.86, -0.03], 0.013, 0.028, 0.015, C.leather, ha, 6, 4);
+    glove(m,o,s,hero);
     if (o.pauldron === 'both' || (o.pauldron === 'left' && s < 0)) {
       // Shoulder guard: three lames stepping down the arm, each a shallow dome with a rolled rim
       const pc = AR?.plate ?? C.metal;
@@ -361,11 +356,12 @@ const matCache = new Map<string, THREE.MeshStandardMaterial>();
 /** Woven-cloth detail in rest space, so it sticks to the body as it bends. */
 export function fabric<T extends THREE.Material>(mat: T): T {
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uHeartLight=reflection;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying float vFin;\nattribute float aFin;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\nvFin = aFin;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying float vFin;\nuniform sampler2D uNoiseTex;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying float vFin;\nuniform sampler2D uNoiseTex;\nuniform vec4 uHeartLight;')
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
@@ -413,6 +409,14 @@ export function fabric<T extends THREE.Material>(mat: T): T {
         float fGrey = dot(fFill, vec3(.26,.63,.11));
         totalEmissiveRadiance += (fSkin*.39+fEye*.27) * diffuseColor.rgb *
           mix(vec3(fGrey), fFill, .28) * (1. - .87*uUnderground);
+        // Soft contact light from the carried Heart, in world metres.
+        if(uHeartLight.w>0.) {
+          vec3 toHeart = uHeartLight.xyz - vAtmoWorld;
+          float strength = uHeartLight.w / (.067 + 2.2 * dot(toHeart,toHeart));
+          float facing = max(.0, dot(normal, normalize(mat3(viewMatrix)*toHeart)));
+          totalEmissiveRadiance += (diffuseColor.rgb+vec3(.018,.042,.052))
+            *vec3(.21,1.24,1.65) * (.12+.74*facing) * strength;
+        }
         metalnessFactor = mix(metalnessFactor, 0.9, fMetal);
         {
           // metal and glass show the sky: a horizon band, blue above, sand below
