@@ -166,14 +166,14 @@ export function awning(b: Batch, x: number, y: number, z: number, w: number, rea
 }
 
 export function wallLantern(b: Batch, x: number, y: number, z: number) {
-  b.box(x, y + 0.3, z + 0.14, 0.04, 0.04, 0.3, { color: PAL.iron, surf: S.METAL, ground: null, center: true });
+  b.box(x, y + 0.3, z + 0.14, 0.04, 0.04, 0.3, { color: PAL.iron, surf: S.METAL, ground: null, center: true, cutaway: true });
   lanternBody(b, x, y, z + 0.26);
 }
 
 export function lanternBody(b: Batch, x: number, y: number, z: number, s = 1) {
-  b.box(x, y - 0.03 * s, z, 0.17 * s, 0.03 * s, 0.17 * s, { color: PAL.brass, surf: S.METAL, ground: null });
-  b.box(x, y, z, 0.13 * s, 0.2 * s, 0.13 * s, { color: PAL.lantern, surf: S.GLASS, glow: 5.5, ground: null });
-  b.cyl(x, y + 0.2 * s, z, 0.02 * s, 0.11 * s, 0.09 * s, { color: PAL.brass, surf: S.METAL, seg: 4, ground: null, ry: Math.PI / 4 });
+  b.box(x, y - 0.03 * s, z, 0.17 * s, 0.03 * s, 0.17 * s, { color: PAL.brass, surf: S.METAL, ground: null, cutaway: true });
+  b.box(x, y, z, 0.13 * s, 0.2 * s, 0.13 * s, { color: PAL.lantern, surf: S.GLASS, glow: 5.5, ground: null, cutaway: true });
+  b.cyl(x, y + 0.2 * s, z, 0.02 * s, 0.11 * s, 0.09 * s, { color: PAL.brass, surf: S.METAL, seg: 4, ground: null, ry: Math.PI / 4, cutaway: true });
 }
 
 /** A lamp post: a leaning timber with a hanging lantern. */
@@ -182,7 +182,7 @@ export function lampPost(A: Area, x: number, z: number, h = 3.1, yaw = 0) {
   b.frame(x, y, z, yaw, () => {
     b.cyl(0, -0.3, 0, 0.05, 0.075, h + 0.3, { color: PAL.woodDark, surf: S.WOOD, seg: 6, ground: y });
     b.beam(0, h - 0.15, 0, 0.62, h + 0.05, 0, 0.035, { color: PAL.woodDark, surf: S.WOOD, ground: null });
-    b.beam(0.56, h, 0, 0.56, h - 0.28, 0, 0.01, { color: PAL.iron, surf: S.METAL, ground: null });
+    b.beam(0.56, h, 0, 0.56, h - 0.28, 0, 0.01, { color: PAL.iron, surf: S.METAL, ground: null, cutaway: true });
     lanternBody(b, 0.56, h - 0.55, 0, 1.15);
   });
   A.post(x, y, z, h, 0.1);

@@ -5,6 +5,8 @@ import { mulberry32, type Rng } from '../../core/math';
 import { SunReach, VisibleTiles, type Table } from '../../render/visibility';
 import { canopyLight, canopyShade } from './groveLight';
 import { frondCharts } from './pinnae';
+import { G } from '../../core/g';
+import { CloseFronds, type Frond } from './closeFronds';
 import type { Area } from './kit';
 
 const pi=Math.PI,tau=2*pi;
@@ -49,6 +51,7 @@ class Grove {
   private visible:Table['tiles']=[];
   private casters:Table['tiles']=[];
   private bounds=new THREE.Box3();
+  readonly sprays:Frond[]=[];
 
   vertex(p:THREE.Vector3,n:THREE.Vector3,col:number,value:number,u:number,w:number,kind:number,flex:number,delay=0,ripple=0) {
     const i=this.pos.length/3;
@@ -62,15 +65,16 @@ class Grove {
     return i;
   }
 
-  part(cuts:Cut,shadow=1) {
+  part(cuts:Cut,shadow=1,near=cuts[0]) {
     const [full,mid,far]=cuts;
     const bounds=this.bounds.clone().expandByScalar(.42);
     this.bounds.makeEmpty();
-    this.visible.push({bounds,start:this.detail.length,end:this.detail.length+full.length,
-      cuts:[new Uint32Array(mid),new Uint32Array(far)]});
+    this.visible.push({bounds,start:this.detail.length,end:this.detail.length+near.length,
+      cuts:[new Uint32Array(full),new Uint32Array(mid),new Uint32Array(far)]});
     this.casters.push({bounds,start:this.light.length,end:this.light.length+cuts[shadow].length});
-    this.detail.push(...full);
+    this.detail.push(...near);
     this.light.push(...cuts[shadow]);
+    return this.visible[this.visible.length-1];
   }
 
   build(name:string) {
@@ -91,7 +95,7 @@ class Grove {
     mesh.customDepthMaterial=canopyShade();
     mesh.matrixAutoUpdate=false;
 
-    const view:Table={source:original.array as Uint32Array,tiles:this.visible,errors:[.011,.038],protect:[4,3]};
+    const view:Table={source:original.array as Uint32Array,tiles:this.visible,errors:[.0048,.011,.038],protect:[3.75,3]};
     const sun=new VisibleTiles({source:new Uint32Array(this.light),tiles:this.casters});
     const lenses=new WeakMap<THREE.Camera,VisibleTiles>();
     const sunReach=new SunReach(),eye=v(),size=new THREE.Vector2();
@@ -115,7 +119,8 @@ class Grove {
       geometry.setIndex(original);
       geometry.setDrawRange(0,Infinity);
     };
-    return mesh;
+    const near=new CloseFronds(mesh,this.sprays,G.quality?.isMobile?24:42);
+    return Object.assign(mesh,{closeFronds:near, palmTiles:this.visible});
   }
 }
 
@@ -159,6 +164,8 @@ function bark(g:Grove,tree:Palm,r:Rng) {
       }
     }
   }
+  const close=trunk[0].slice();
+  const cut=mulberry32(tree.seed^0x7e5c);
   // Stagger old cut ends. The top lip faces the light, the bottom
   // disappears into a much darker layer of dried fibres.
   const cutColors=[0xbf8754,0x875b3b,0x99613c,0xc79861,0xb28d5d];
@@ -171,26 +178,67 @@ function bark(g:Grove,tree:Palm,r:Rng) {
     for(let i=0;i<nCuts;i++){
       if(r()<(t<.3?.24:.086))continue;
       const a=spin+tau*(i+(j%2)*.5+r()*.17)/nCuts;
-      const n=axis(a),tangent=axis(a+pi*.5);
-      const p=stem(t);
+      const tangent=axis(a+pi*.5);
       const length=collar*(.67+.81*r());
       const span=(.105+r()*.036)*(1.+.36*top);
       const col=cutColors[Math.floor(r()*cutColors.length)];
-      const point=(d:number,height:number,out:number,sun:number,lift:number)=>{
-        const vertex=p.clone().addScaledVector(n,radius+out).addScaledVector(tangent,d*span).addScaledVector(up,height);
-        const normal=n.clone().addScaledVector(tangent,d*.8).addScaledVector(up,lift).normalize();
-        return g.vertex(vertex,normal,col,sun,i+.5+d*.34,(t+height/h)*steps,1,.083*t*t);
+      const point=(d:number,height:number,out:number,sun:number,lift:number,fold=0)=>{
+        // Sit on the sloping trunk. A plane tangent at its centre would
+        // float clear of the tree by several centimetres on each side.
+        const y=t+height/h;
+        const side=Math.abs(d);
+        const radial=axis(a+d*span/radius);
+        const lip=out-.042*side*side;
+        const vertex=stem(y).addScaledVector(radial,base(y)+lip);
+        const normal=radial.addScaledVector(tangent,.32*d).addScaledVector(up,lift).normalize();
+        return g.vertex(vertex,normal,col,sun,i+.5+d*.56,(y+fold/h)*steps,1,.083*t*t);
       };
       const low=point(.02,-.171,-.011,.34,-.49);
       const left=point(-1,.046,.011,.68,.13);
-      const tip=point(-.31+r()*.62,.082+.22*top+r()*.057,length,1.16,.23);
+      const peak=-.31+r()*.62,high=.082+.22*top+r()*.057;
+      const tip=point(peak,high,length,1.16,.23);
       const right=point(1,.019,.002,.69,.04);
       const inset=point(.11,.088+.12*top,-.05,.72,1.42);
       trunk[0].push(low,right,tip,low,tip,left,tip,right,inset,tip,inset,left);
       if(top>.34)trunk[1].push(low,right,tip,low,tip,left);
+
+      // At the base of a leaf torn away from the trunk, the outside
+      // fibres continue past a paler, sanded cut. Bow the rim in both
+      // axes. The middle of each base begins inside the old trunk.
+      const tilt=(cut()-.5)*.069;
+      const width=.87+cut()*.35;
+      const notch=cut()<.54?Math.floor(cut()*4):5;
+      let prev:number[]=[];
+      for(let k=0;k<5;k++){
+        const e=k*.5-1,slide=k>0&&k<4?(cut()-.5)*.19:0;
+        const s=e+slide,bow=1.-s*s;
+        const lip=high*(.44+.56*bow)+tilt*s+.034*(cut()-.48)-(notch===k?.047:0);
+        const thick=length*(.46+.54*bow);
+        const far=width*s+peak*.7*bow;
+        const trail=.039*cut();
+        const row=[
+          point(.61*s,-.09-bow*.107+trail,-.044,.19,-.74),
+          point(s*.93,-.037-.058*bow+trail,thick*.38-.016,.4+cut()*.19,-.46),
+          point(far*1.035,lip-.026,thick*.98,.74+cut()*.34,.04),
+          point(far,lip,thick+.005,1.21+cut()*.37,.76),
+          point(s*.81,lip+.019,-.034,.51,2.4,thick+.032),
+        ];
+        if(k)for(let j=0;j<4;j++)band(close,prev[j],prev[j+1],row[j],row[j+1]);
+        prev=row;
+        if(k<1||k>3||cut()<.35)continue;
+        const fibers=1+Math.floor(cut()*4);
+        for(let f=0;f<fibers;f++){
+          const s=far+(cut()-.5)*.265;
+          const reach=.014+cut()**2*.099;
+          const l=point(s-.023,lip-.038,thick*.97,.59,-.19);
+          const m=point(s+.019,lip-.038,thick*.97,.96,-.03);
+          const b=point(s+(cut()-.5)*.17,lip+reach,thick+.019+reach*cut(),1.31,.68);
+          close.push(l,m,b);
+        }
+      }
     }
   }
-  g.part(trunk);
+  g.part(trunk,1,close);
   return stem(1);
 }
 
@@ -254,15 +302,64 @@ function crown(g:Grove,base:THREE.Vector3,r:Rng,size:number) {
         }else band(group[layer],a,a+2,b,b+2);
       }
     }
-    g.part(group);
+    const tile=g.part(group);
+    g.sprays.push({root,chart,tile,distance:Infinity});
   }
 }
 
 
+// At the same distance as the old leaf bases the dense hanging shapes
+// resolve into fruit on separate, staggered strands. The changing bend at
+// the stalk follows the crown. Keep the older hull in the shadow map.
+function strands(g:Grove,out:number[],hook:THREE.Vector3,a:number,h:number,extent:number,tint:number) {
+  const r=mulberry32(Math.floor(18373*a)),d=axis(a);
+  const col=[0xd68923,0xc46121,tint,0xb34610,0x912e12,0xb65415,0xda8d24];
+  const n=13+Math.floor(4*r());
+  for(let j=0;j<n;j++){
+    const phi=j*2.3999632;
+    const spread=Math.sqrt((j+.4)/n);
+    const outward=axis(phi),width=extent*spread*(.85+.48*r());
+    const length=h*(1.18-.32*spread+.23*(r()-.5));
+    const num=Math.ceil(length/.065);
+    const side=axis(phi+pi/2);
+    let prevL=0,prevR=0;
+    for(let i=0;i<=num;i++){
+      const t=i/num;
+      const pt=hook.clone().addScaledVector(outward,width*Math.pow(Math.sin(2.8*t),.63))
+        .addScaledVector(d,.154*(1.-(1.-t)**3)).addScaledVector(up,-length*t);
+      const flex=.083+.089*t;
+      const l=g.vertex(pt.clone().addScaledVector(side,-.005),outward,0xcc8934,.9,0,0,5,flex,a,t);
+      const q=g.vertex(pt.clone().addScaledVector(side,.005),outward,0xcb8332,1,0,0,5,flex,a,t);
+      if(i)band(out,prevL,prevR,l,q);
+      prevL=l;prevR=q;
+      if(!i||r()<.089)continue;
+      const radius=.019+r()*.012;
+      const height=(.038+.016*r())*(1.-.18*t);
+      const colour=r()<.61?tint:col[Math.floor(r()*col.length)];
+      const gain=(.56+.54*r())*(.52+.53*spread+.18*t);
+      const lean=(r()-.5)*radius*1.7;
+      const top=g.vertex(pt,up,colour,gain*.59,0,0,6,flex,a,t);
+      const toe=g.vertex(pt.clone().addScaledVector(up,-height*1.61).addScaledVector(outward,radius*.77)
+        .addScaledVector(side,lean),v(0,-1,0),colour,gain*.47,0,1,6,flex,a,t);
+      for(let k=0;k<2;k++)for(let j=0;j<5;j++){
+        const dir=axis(phi+tau*j/5);
+        const p=pt.clone().addScaledVector(up,-height*(k?.995:.436)).addScaledVector(outward,radius*.58)
+          .addScaledVector(side,k?lean:0).addScaledVector(dir,(k?1.:.82)*radius);
+        dir.y=k?-.32:.54;
+        g.vertex(p,dir.normalize(),colour,gain*(k?1:1.12),j/5,k?.72:.26,6,flex,a,t);
+      }
+      for(let j=0;j<5;j++){
+        const A=top+2+j,B=top+2+(j+1)%5;
+        out.push(top,A,B,toe,B+5,A+5,A,A+5,B,B,A+5,B+5);
+      }
+    }
+  }
+}
+
 function fruit(g:Grove,base:THREE.Vector3,r:Rng) {
   const count=3+Math.floor(5*r());
   const seed=tau*r();
-  const bunches=fresh();
+  const bunches=fresh(),close:number[]=[];
   for(let i=0;i<count;i++){
     const a=seed+tau*(i+r()*.61)/count;
     const d=axis(a),w=axis(a+pi*.5);
@@ -279,6 +376,8 @@ function fruit(g:Grove,base:THREE.Vector3,r:Rng) {
       band(list,m,l,n,b);
     }
     const extent=.113+r()*.068;
+    band(close,L,m,R,n);
+    strands(g,close,hook,a,h,extent,tint);
     for(let k=0;k<3;k++) {
       const at=centre.clone().addScaledVector(w,k===0?0:(k===1?-1:1)*extent*.69);
       const scale=k===0?1:.61;
@@ -301,7 +400,7 @@ function fruit(g:Grove,base:THREE.Vector3,r:Rng) {
       }
     }
   }
-  g.part(bunches);
+  g.part(bunches,1,close);
 }
 
 export function buildGrove(trees:readonly Palm[],name:string) {
@@ -318,6 +417,8 @@ export function buildGrove(trees:readonly Palm[],name:string) {
 export function finishGrove(A:Area,group:THREE.Object3D) {
   const trees=groups.get(A);
   if(!trees?.length)return;
-  group.add(buildGrove(trees,A.name));
+  const grove=buildGrove(trees,A.name);
+  group.add(grove);
+  G.stage?.late.push(()=>grove.closeFronds.select(G.camera.position));
   groups.delete(A);
 }

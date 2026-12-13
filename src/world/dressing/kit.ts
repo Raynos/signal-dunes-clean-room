@@ -24,6 +24,8 @@ export interface AddOpts {
   dye?: number;
   /** Cords and ties that fall below a pixel at the first detail change. */
   close?: boolean;
+  /** Small hanging fixtures can pass between the playing lens and the courier. */
+  cutaway?: boolean;
   surf?: number;
   /** Emissive strength (0..7.9); the vertex colour is the light colour. */
   glow?: number;
@@ -118,11 +120,11 @@ export class Batch {
     _c1.setHex(o.color ?? 0xffffff).multiplyScalar(tint);
     if (o.color2 !== undefined) _c2.setHex(o.color2).multiplyScalar(tint);
     const surf = o.surf ?? S.STONE;
-    // Mark just fabric, leaves and narrow supports for camera cutaway.
+    // Mark only hanging fittings, fabric, leaves and narrow supports for camera cutaway.
     // A broad timber wall, stone and plaster always remain opaque.
     const pole = surf === S.WOOD && (bb.max.x-bb.min.x)<.21 && (bb.max.z-bb.min.z)<.21;
     const woven = surf === S.RUG || surf === S.FLY;
-    const cover = pole || surf === S.CLOTH || surf === S.LEAF || surf===S.FLY;
+    const cover = o.cutaway || pole || surf === S.CLOTH || surf === S.LEAF || surf===S.FLY;
     const dye=o.dye??0x9d3427;
     const yarn=((dye>>8)&0xf800) | ((dye>>5)&0x07e0) | ((dye>>3)&0x001f);
     const glow = Math.min(255, Math.round((o.glow ?? 0) * 32));

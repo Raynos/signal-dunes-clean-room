@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { MeshBasicMaterial } from 'three';
 import { weaving } from '../src/render/weaving';
 import { Area, S } from '../src/world/dressing/kit';
-import { campfire, rug, tent } from '../src/world/dressing/furniture';
+import { campfire, lanternBody, rug, tent } from '../src/world/dressing/furniture';
+import { oilLantern } from '../src/world/dressing/lastwaterFixtures';
 
 function slope(){
   const a=new Area('narrows',47);
@@ -91,4 +92,25 @@ test.each([true,false])('a hearth keeps the site stream and grounds each piece o
   expect(g.index!.count/3).toBeLessThan(2000);
   g.dispose();
   material.dispose();
+});
+
+test('the courier can see through a whole lamp overhead while exterior metal stays solid',()=>{
+  const a=slope(),b=a.props;
+  lanternBody(b,0,2.5,0);
+  oilLantern(b,2,2.7,0,1,true);
+  const end=b.count;
+  b.box(3,0,4,.3,.2,.3,{surf:S.METAL});
+  b.cyl(5,0,3,.08,.11,.18,{surf:S.GLASS,glow:4});
+  const mesh=b.build(new MeshBasicMaterial()),paint=mesh.geometry.getAttribute('aSurf');
+  let glass=0,brass=0,wrong=0;
+  for(let i=0;i<paint.count;i++){
+    const surf=paint.getX(i);
+    if((surf>=16)!==(i<end))wrong++;
+    if(surf===16+S.GLASS&&paint.getY(i)>0)glass++;
+    if(surf===16+S.METAL)brass++;
+  }
+  expect(wrong).toEqual(0);
+  expect(glass).toBeGreaterThan(36);
+  expect(brass).toBeGreaterThan(glass);
+  mesh.geometry.dispose();
 });

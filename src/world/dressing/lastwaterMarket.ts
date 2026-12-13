@@ -270,6 +270,7 @@ export function fennMarket(A: Area, parent: THREE.Object3D) {
     serve?.(craft.visible);
   });
   distant.visible = false;
+  return distant;
 }
 
 function marketStone(A: Area, b: Batch) {

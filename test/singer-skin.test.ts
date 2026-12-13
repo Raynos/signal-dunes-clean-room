@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { expect, test } from 'vitest';
 import { singerFooting, singerFrame } from '../src/mounts/singerFrame';
 import { SINGER_TUNING as T, radiusAt } from '../src/mounts/singer';
+import { SaddleSight } from '../src/entities/singerView';
+import type { Singer } from '../src/mounts/singer';
 import { SingerRig } from '../src/render/singerRig';
 
 const iv=T.length/(T.segments-1), k=T.riderSeg;
@@ -62,4 +64,42 @@ test('both Singer meshes keep the rider channel, the open mouth and the tail ins
   expect(counts[0]).toBeLessThan(counts[1]*.58);
   expect(counts[1]).toBeLessThan(89000);
   if(process.env.SINGER_TRACE)console.log({counts});
+});
+
+test.each([30,60,120])('clears the sight once in a held turn across the steep saddle at %i Hz',hz=>{
+  // Last mounted frame from the keyboard relay. Sweep upward from the
+  // observed occlusion, then back down through the real plate spacing.
+  const yaw=.89199,cam=new THREE.PerspectiveCamera(48,1.6,.12,1200);
+  const segments=pose(),s={segments,bank:.031,riding:true,tuning:T};
+  const p=new THREE.Vector3(32.57,-6.54,-120.30);
+  for(const [i,seg] of segments.entries()){
+    seg.dir.set(-.71,.32,-.63).normalize();
+    seg.pos.copy(p).addScaledVector(seg.dir,(k-i)*iv);
+  }
+  const sight=new SaddleSight();
+  cam.position.set(33.424,-1.07,-119.363);
+  const update=(pitch:number,fp=1)=>{
+    cam.rotation.set(pitch,yaw,0,'YXZ');
+    const at=cam.position.clone(),q=cam.quaternion.clone();
+    const strength=sight.update(s as Singer,cam,fp,1/hz);
+    expect(cam.position.equals(at)&&cam.quaternion.equals(q)).toBe(true);
+    return strength;
+  };
+  for(let i=0;i<hz;i++)expect(update(-.14,0)).toBe(0);
+  let transitions=0,was=false,last=0,maxRate=0;
+  for(let i=0;i<hz*5;i++){
+    const pitch=-.14+.7*(1-Math.cos(i/hz*Math.PI*.4))*.5;
+    const now=update(pitch);
+    if(was!==(now>.5))transitions++;
+    was=now>.5;
+    maxRate=Math.max(maxRate,Math.abs(now-last)*hz);
+    if(i===hz*2.5)expect(now).toBe(0);
+    last=now;
+  }
+  expect(transitions).toBe(3);
+  expect(last).toBe(1);
+  expect(maxRate).toBeLessThan(16.6);
+  s.riding=false;
+  for(let i=0;i<hz*.21;i++)last=update(-.14);
+  expect(last).toBe(0);
 });

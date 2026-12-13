@@ -9,16 +9,17 @@ const tau = 2 * Math.PI;
 /** The amber shade sits inside a frame with an open crown and six caged faces. */
 export function oilLantern(b: Batch, x: number, y: number, z: number, s: number, detail: boolean) {
   const nodes = 6;
-  b.cyl(x, y - .015 * s, z, .105 * s, .064 * s, .058 * s, { ...bronze, seg: nodes });
+  const cage = { ...bronze, cutaway: true };
+  b.cyl(x, y - .015 * s, z, .105 * s, .064 * s, .058 * s, { ...cage, seg: nodes });
   b.cyl(x, y + .040 * s, z, .089 * s, .086 * s, .174 * s, {
-    surf: S.GLASS, ground: null, color: 0xefa34d, glow: 1.68, seg: nodes,
+    surf: S.GLASS, ground: null, color: 0xefa34d, glow: 1.68, seg: nodes, cutaway: true,
   });
-  b.cyl(x, y + .212 * s, z, .102 * s, .102 * s, .021 * s, { ...bronze, seg: nodes });
-  b.cyl(x, y + .233 * s, z, .030 * s, .114 * s, .079 * s, { ...bronze, seg: nodes });
-  b.beam(x, y + .301 * s, z, x, y + .347 * s, z, .024 * s, bronze);
+  b.cyl(x, y + .212 * s, z, .102 * s, .102 * s, .021 * s, { ...cage, seg: nodes });
+  b.cyl(x, y + .233 * s, z, .030 * s, .114 * s, .079 * s, { ...cage, seg: nodes });
+  b.beam(x, y + .301 * s, z, x, y + .347 * s, z, .024 * s, cage);
   if (!detail) return;
   const hanger = new THREE.TorusGeometry(.038 * s, .006 * s, 5, 9);
-  b.add(hanger, M(x, y + .346 * s, z), { ...bronze, close: true });
+  b.add(hanger, M(x, y + .346 * s, z), { ...cage, close: true });
   hanger.dispose();
   for (let i = 0; i < nodes; i++) {
     const angle = i * tau / nodes, next = angle + tau / nodes;
@@ -28,11 +29,11 @@ export function oilLantern(b: Batch, x: number, y: number, z: number, s: number,
       y + s * h,
       z + s * .104 * (left[1] + (right[1] - left[1]) * u),
     ] as const;
-    b.beam(...at(0, .031), ...at(0, .231), .018 * s, bronze);
+    b.beam(...at(0, .031), ...at(0, .231), .018 * s, cage);
     for (const sign of [1, -1]) {
       const u = (1 + sign) * .5;
-      b.beam(...at(u, .055), ...at(.5, .137), .0081 * s, { ...bronze, close: true });
-      b.beam(...at(.5, .137), ...at(u, .215), .0081 * s, { ...bronze, close: true });
+      b.beam(...at(u, .055), ...at(.5, .137), .0081 * s, { ...cage, close: true });
+      b.beam(...at(.5, .137), ...at(u, .215), .0081 * s, { ...cage, close: true });
     }
   }
 }

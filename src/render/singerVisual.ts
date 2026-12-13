@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import { type Singer, SINGER_TUNING as T } from '../mounts/singer';
 import { singerMaterial } from './singerMaterial';
+import { SaddleSight } from '../entities/singerView';
 import { SingerRig } from './singerRig';
 import { TowLine } from './towLine';
 
 export class SingerVisual {
   private readonly surface=singerMaterial();
+  private readonly sight=new SaddleSight();
   private readonly line=new TowLine();
   private body?:SingerRig;
   private dustT=0;
@@ -29,6 +31,11 @@ export class SingerVisual {
     }
     this.body.mesh.visible=true;
     this.body.update(s.segments,s.bank,s.mouthOpen,G.time.now,G.camera.position,s.hasPlayer);
+    this.surface.sight.value=this.sight.update(s,G.camera,G.cam?.fpBlend??0,G.time.rawDt);
+    if(s.riding && this.surface.sight.value>0){
+      const v=s.segments[T.riderSeg].dir;
+      G.fx?.saddleSpray?.(s.speed,s.heading,v.y*s.speed,this.surface.sight.value,dt);
+    }
     this.surface.pulse.set(s.song,s.mouthOpen,G.time.now);
     const held=s.riding&&G.combat?.stance!=='none';
     this.line.follow(s,held?G.playerRig?.hip:G.playerRig?.handR);

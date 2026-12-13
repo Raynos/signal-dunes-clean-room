@@ -6,22 +6,29 @@ import { atmo } from './atmosphere';
  * Every scratch is anchored to the rest skin. Negative amplitudes are
  * the inside of the throat, which lights up only as the mouth opens. */
 export function singerMaterial() {
+  const sight={value:0};
   const pulse = {value:new THREE.Vector3()};
   const m = new THREE.MeshStandardMaterial({
     vertexColors:true,roughness:.68,metalness:.008,side:THREE.DoubleSide,
   });
-  m.customProgramCacheKey=()=>'singer-growth-1';
+  m.customProgramCacheKey=()=>'singer-growth-2';
   m.onBeforeCompile=shader=>{
+    shader.uniforms.uSight=sight;
     shader.uniforms.uCall=pulse;
     const shared='varying vec3 vCoil; varying vec2 vCoat;\n';
     shader.vertexShader=shared+'attribute vec2 aScale;\n'+replaceChunk(
       shader.vertexShader,'#include <begin_vertex>',
       '#include <begin_vertex>\nvCoil=position; vCoat=aScale;');
-    shader.fragmentShader=shared+'uniform sampler2D uNoiseTex; uniform vec3 uCall;\n'+shader.fragmentShader;
+    shader.fragmentShader=shared+'uniform sampler2D uNoiseTex; uniform vec3 uCall; uniform float uSight;\n'+shader.fragmentShader;
     const after=(name:string,source:string)=>{
       const anchor='#include <'+name+'>';
       shader.fragmentShader=replaceChunk(shader.fragmentShader,anchor,anchor+'\n'+source);
     };
+    // Only the colour pass. Use the same fixed coverage for every
+    // layer of skin so the back faces cannot show through the near ones.
+    after('alphatest_fragment',/*glsl*/ `
+      if(uSight>0. && fract(dot(gl_FragCoord.xy,vec2(.7548777,.5698403))) < uSight) discard;
+    `);
     after('roughnessmap_fragment',/*glsl*/ `
       vec2 flute = vec2(vCoil.x - .79*vCoil.y, vCoil.z + .32*vCoil.y);
       vec4 sap = texture2D(uNoiseTex, flute*vec2(.19,.083));
@@ -57,5 +64,5 @@ export function singerMaterial() {
       totalEmissiveRadiance+=vec3(.11,.99,.84)*flank+vec3(.27,1.,.86)*throat;
     `);
   };
-  return {material:atmo(m,{rim:.32}),pulse:pulse.value};
+  return {material:atmo(m,{rim:.32}),pulse:pulse.value,sight};
 }

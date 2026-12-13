@@ -27,7 +27,7 @@ import { clamp01, lerp } from '../core/math';
 const uFlash = { value: 1 };
 const STRIDE = 16;
 /** Sprite shapes. */
-const PUFF = 0, STREAK = 1, CHIP = 2, GLOW = 3;
+const PUFF = 0, STREAK = 1, CHIP = 2, GLOW = 3, SCOUR = 4;
 
 class ParticleBatch {
   readonly mesh: THREE.Mesh;
@@ -95,15 +95,21 @@ class ParticleBatch {
         attribute vec4 aPos; attribute vec4 aVel; attribute vec4 aCol; attribute vec4 aMisc;
         varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; varying vec3 vWorld;
         void main() {
+          // The carried spray lives in metres around the rider. Keep its
+          // velocity in world axes when the courier looks behind.
           vec3 c = aPos.xyz;
+          if(aMisc.y>3.5)c+=cameraPosition;
           float size = aPos.w;
           vec4 mv = viewMatrix * vec4(c, 1.0);
           vec2 off;
           if (aVel.w > 0.0) {
             vec3 vv = (viewMatrix * vec4(aVel.xyz, 0.0)).xyz;
+            if(aMisc.y>3.5)vv.xy+=mv.xy*vv.z/max(.02,-mv.z);
             vec2 ax = normalize(vv.xy + vec2(1e-5, 0.0));
             float len = size * (1.0 + aVel.w * length(aVel.xyz));
-            off = ax * position.y * len + vec2(-ax.y, ax.x) * position.x * size;
+            // Columns (right, axis) must preserve the source winding.
+            // Mirroring the first one culls every stretched quad.
+            off = ax * position.y * len + vec2(ax.y, -ax.x) * position.x * size;
           } else {
             float cr = cos(aMisc.x), sr = sin(aMisc.x);
             off = vec2(position.x * cr - position.y * sr, position.x * sr + position.y * cr) * size;
@@ -114,6 +120,13 @@ class ParticleBatch {
           vCol = aCol;
           // dust right on the lens would white out the view: let it thin as it passes
           if (aMisc.y < 0.5) vCol.a *= smoothstep(0.5, 2.6, -mv.z);
+          // A fast glance can swing the edge spray back through the
+          // sight. Keep an open centre in every aspect ratio.
+          if(aMisc.y > 3.5){
+            vec2 here=gl_Position.xy/max(.01,gl_Position.w);
+            vCol.a*=smoothstep(.47,.72,abs(here.x))*
+              smoothstep(.48,.91,-mv.z)*(1.-smoothstep(-.07,.24,here.y));
+          }
           vMisc = aMisc.yzw;
           vWorld = c;
         }`,
@@ -142,6 +155,8 @@ class ParticleBatch {
           } else if (kind < 1.5) {
             a = (1.0 - smoothstep(0.0, 1.0, abs(vUv.x))) * (1.0 - smoothstep(0.15, 1.0, abs(vUv.y)));
             a *= a;
+          } else if (kind > 3.5) {
+            a=(1.-smoothstep(.05,.95,abs(vUv.x)))*(1.-smoothstep(.08,1.,abs(vUv.y)));
           } else if (kind < 2.5) {
             a = step(abs(vUv.x) * 1.25 + abs(vUv.y), 0.92);
           } else {
@@ -525,6 +540,7 @@ export class Fx {
   private shotGlow: THREE.MeshBasicMaterial;
   private readonly line = new LashLine();
   private slideAcc = 0;
+  private scourAcc=0;
   private arcFlip = 1;
   private runAcc = 0;
   /** Where the whip leaves the hand; the player rig sets this each frame. */
@@ -643,6 +659,32 @@ export class Fx {
       const a = Math.random() * 6.283, sp = speed * rnd(0.3, 1);
       this.dust.add(x + Math.cos(a) * 0.1, y, z + Math.sin(a) * 0.1, Math.cos(a) * sp, rnd(0.15, 0.6) * speed, Math.sin(a) * sp,
         life * rnd(0.7, 1.3), size, size * rnd(2.6, 4), s.r, s.g, s.b, alpha * rnd(0.6, 1), PUFF, -0.15, 2.4);
+    }
+  }
+
+  /** The crest throws a few slivers of quartz and sand past the two
+   * edges of a lowered sight. World space lets turning the rider into
+   * the wind, then looking back, reverse the flow naturally. */
+  saddleSpray(speed:number,heading:number,rise:number,amount:number,dt:number) {
+    if(!amount || speed<1 || dt<=0)return;
+    const cam=G.camera,scale=Math.tan(cam.fov*Math.PI/360);
+    const sideX=Math.cos(heading),sideZ=-Math.sin(heading);
+    const slow=G.ui?.settings?.reduceMotion ? .24 : 1;
+    const grains=clamp01(speed/18)*amount;
+    this.scourAcc+=dt*142*grains*slow;
+    while(this.scourAcc>=1){
+      this.scourAcc--;
+      for(let sign=-1;sign<=1;sign+=2){
+        const z=rnd(1.04,2.1), h=z*scale;
+        _v.set(sign*h*cam.aspect*rnd(.55,.96),h*rnd(-.66,-.1),-z);
+        _v.applyQuaternion(cam.quaternion);
+        const carry=-speed*rnd(.14,.24),spray=sign*rnd(.27,.89);
+        const bright=Math.random()<.23;
+        const r=h*rnd(.006,.015), gain=rnd(.82,1.63);
+        this.dust.add(_v.x,_v.y,_v.z,sideZ*carry+sideX*spray,-rise*.15+rnd(.21,.91),-sideX*carry+sideZ*spray,
+          rnd(.16,.28),r,r*.54, bright?.63:gain,bright?1.38:gain*.72,bright?1.29:gain*.38,
+          .87*amount,SCOUR,3.7,.1,1.12*slow);
+      }
     }
   }
 

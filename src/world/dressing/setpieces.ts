@@ -193,7 +193,8 @@ function oases(A: Area, parent: THREE.Object3D, r: () => number) {
   reeds(A, d.x + 3, d.z - 2, 8, 2.4, 1.1, 0x9a8a52);
   // The Hidden Pool
   const h = POI.mirror_pool;
-  parent.add(makeWater(h.x, h.z, MIRROR_RADIUS, mirrorLevel(G.terrain)));
+  const water = makeWater(h.x, h.z, MIRROR_RADIUS, mirrorLevel(G.terrain));
+  parent.add(water);
   for (let i = 0; i < 5; i++) { const a = i * 1.3, rr = 7.5 + r() * 2; palm(A, h.x + Math.sin(a) * rr, h.z + Math.cos(a) * rr, 5.5 + r() * 3, r() * 6, 0.12 + r() * 0.2); }
   reeds(A, h.x + 5, h.z + 3, 12, 2.6, 1.6); reeds(A, h.x - 5, h.z - 3, 9, 2.2, 1.4);
   // vista markers
@@ -203,6 +204,7 @@ function oases(A: Area, parent: THREE.Object3D, r: () => number) {
     cairn(A, p.x + 1.5, p.z, 1.7, PAL.indigo);
     signpost(A, p.x - 1.2, p.z + 0.8, [0.6, 2.4], 2.4);
   }
+  return water;
 }
 
 function scatter(A: Area, r: () => number) {
@@ -316,8 +318,8 @@ export function buildSetPieces(parent: THREE.Object3D): void {
   climbStages(wild, 'farseer');
   climbStages(wild, 'roost');
   buildRoostDescent(parent);
-  oases(wild, parent, r);
+  const water = oases(wild, parent, r);
   scatter(wild, r);
-  wild.finish(parent);
+  water.reflect(wild.finish(parent));
   void fence;
 }

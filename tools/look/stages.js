@@ -396,6 +396,95 @@ for(const indoors of [true,false]) MEDIA_SHOTS.push({
   }
 });
 
+// Isolate the slivers at one contact, including their actual instancing.
+MEDIA_SHOTS.push({
+  id:'proof/strikeLight',hour:'dawn',sequence:['quiet','hit','arc','fall','gone','muted'],
+  async setup(M,A){
+    const g=A.g;
+    A.place(14,232);
+    const y=g.terrain.heightAt(5,226);
+    M.cam({pos:[6.9,y+1.95,228.25],at:[5,y+1.3,226],fov:51});
+    this.contact=()=>g.fx.sparks(5,y+1.3,226,26,4.1,2.3,.74,7);
+    await M.frames(15);
+  },
+  async take(key,M,A){
+    const g=A.g;
+    if(key==='muted')g.ui.settings.flash=0;
+    if(key==='hit'||key==='muted')this.contact();
+    await M.step(({quiet:2,hit:2,arc:3,fall:6,gone:17,muted:2})[key]);
+    return {count:g.fx.glow.geo.instanceCount,flash:g.ui.settings.flash};
+  }
+});
+
+// Vertebrae, eye and aim from the live keyboard relay at
+// +195.777, +211.306 and +229.485 s. Reconstruct the local skin only.
+// The camera turns around the same eye to inspect the two edges of the crest.
+MEDIA_SHOTS.push({
+  id:'proof/saddleSight',hour:'golden',keep:true,
+  sequence:['fold','rise','rim','open','bank','low','turn','lean','lip','up','chase'],
+  poses:[
+    {eye:[45.545,8.826,-112.29],aim:[-0.945,-0.139,-0.295],feet:[45.639,6.413,-112.261],bank:-0.039,
+      spine:[[46.38,-4.43,-111.95],[45.09,-1.47,-112.76],[43.79,1.5,-113.57],[42.48,4.46,-114.36],[41.16,7.42,-115.13],[39.83,10.38,-115.89],[38.42,13.3,-116.67],[36.75,16.03,-117.58],[34.62,18.34,-118.68],[31.88,19.5,-120.05],[28.91,19.09,-121.48],[26.11,17.84,-122.78],[23.59,16.01,-123.96],[21.35,13.79,-125.02],[19.32,11.34,-126.01],[17.45,8.75,-126.95],[15.71,6.05,-127.85],[14.09,3.27,-128.73],[12.56,0.44,-129.58],[11.0,-2.15,-130.46],[9.05,-3.94,-131.6],[6.36,-4.9,-133.2],[3.56,-5.03,-134.91],[0.79,-4.38,-136.62],[-1.94,-3.59,-138.36],[-4.66,-2.93,-140.17],[-7.39,-2.69,-142.07],[-10.06,-3.05,-144.02]]},
+    {eye:[58.97,4.724,-1.784],aim:[-0.334,-0.139,-0.932],feet:[59.003,2.63,-1.691],bank:0.124,
+      spine:[[59.96,-8.1,1.41],[59.11,-5.33,-0.24],[58.29,-2.72,-2.14],[57.5,-0.35,-4.35],[56.81,1.57,-6.97],[56.3,2.66,-10.06],[56.09,2.43,-13.35],[56.22,1.09,-16.39],[56.57,-0.94,-19.0],[57.06,-3.36,-21.23],[57.67,-5.58,-23.23],[58.82,-7.05,-25.87],[60.69,-7.77,-28.6],[63.02,-8.14,-30.95],[65.66,-8.26,-32.97],[68.39,-8.21,-34.89],[70.98,-8.19,-36.98],[73.34,-8.16,-39.33],[75.53,-8.13,-41.85],[77.56,-8.13,-44.49],[79.21,-8.14,-47.38],[80.42,-8.15,-50.48],[81.18,-8.18,-53.72],[81.48,-8.23,-57.04],[81.36,-8.3,-60.37],[80.85,-8.4,-63.66],[80.06,-8.55,-66.9],[79.07,-8.78,-70.07]]},
+    {eye:[33.424,-1.07,-119.363],aim:[-0.77,-0.139,-0.622],feet:[33.501,-2.5,-119.3],bank:0.031,
+      spine:[[25.48,-3.28,-126.55],[27.86,-4.38,-124.49],[30.22,-5.48,-122.41],[32.57,-6.54,-120.3],[34.95,-7.52,-118.18],[37.36,-8.32,-116.02],[39.81,-8.79,-113.82],[42.29,-8.88,-111.59],[44.76,-8.79,-109.36],[47.23,-8.65,-107.12],[49.68,-8.48,-104.87],[52.12,-8.29,-102.61],[54.55,-8.1,-100.33],[56.95,-7.93,-98.03],[59.32,-7.81,-95.68],[61.63,-7.72,-93.28],[63.86,-7.65,-90.8],[66.01,-7.6,-88.26],[68.16,-7.56,-85.71],[70.35,-7.52,-83.2],[72.5,-7.48,-80.65],[74.58,-7.45,-78.05],[76.67,-7.43,-75.45],[78.73,-7.42,-72.83],[80.8,-7.39,-70.22],[82.66,-7.34,-67.45],[84.33,-7.28,-64.57],[85.87,-7.21,-61.62]]},
+  ],
+  async setup(M,A){
+    const g=A.g;
+    A.place(45,-112);
+    g.rpg.grantXp(999999);
+    g.rpg.addItem('bow_horn');g.rpg.equip('bow_horn');
+    g.combat.setStance('ranged',true);
+    await M.frames(24);
+    g.singer.suspended=true;
+    g.motor.setExternal(true);
+    g.singer.mode='riding';
+  },
+  async take(key,M,A){
+    const g=A.g,T=g.THREE,s=g.singer;
+    const [k,turn,pitch]=({
+      fold:[0,0,0],rise:[0,0,.49],rim:[0,.57,.55],open:[0,.95,.49],
+      bank:[1,0,0],low:[1,0,.18],turn:[1,.37,.36],lean:[1,.64,.43],
+      lip:[2,0,0],up:[2,0,.56],chase:[2,0,.2],
+    })[key];
+    const {eye,aim,feet,bank,spine}=this.poses[k];
+    const from=new T.Vector3(...eye),dir=new T.Vector3(...aim).normalize();
+    const side=new T.Vector3().crossVectors(dir,new T.Vector3(0,1,0)).normalize();
+    dir.applyAxisAngle(side,pitch).applyAxisAngle(new T.Vector3(0,1,0),turn);
+    s.segments.forEach(({pos,dir},i)=>{
+      const prev=s.segments[i-1];
+      pos.fromArray(spine[i]);
+      if(i)dir.subVectors(prev.pos,pos).normalize();
+    });
+    s.segments[0].dir.copy(s.segments[1].dir);
+    s.headPos.copy(s.segments[0].pos);
+    s.bank=bank;
+    s.speed=16;
+    s.heading=Math.atan2(-s.segments[0].dir.x,-s.segments[0].dir.z);
+    g.motor.pos.fromArray(feet);
+    const chase=key==='chase';
+    if(chase){
+      from.addScaledVector(dir,-22);from.y+=11;
+      dir.fromArray(eye).sub(from).normalize();
+      g.combat.setStance('melee',true);
+    }
+    g.cam.fpBlend=chase?0:1;
+    M.cam({pos:from.toArray(),at:from.clone().add(dir).toArray(),fov:M.v==='p'?66:48});
+    await M.step(26);
+    const body=g.scene.getObjectByName('singer');
+    const ray=new T.Raycaster(from,dir,0,30);
+    const hits=ray.intersectObjects([body],false).map(h=>h.distance);
+    const reach=new T.Vector3().crossVectors(dir,new T.Vector3(0,1,0)).normalize();
+    const probes=[.36,1.5,3,6,9,12,15,22].map(height=>[-.5,0,.5].map(side=>{
+      ray.ray.origin.copy(from).addScaledVector(reach,side);
+      ray.ray.origin.y+=height;
+      return +(ray.intersectObjects([body],false)[0]?.distance??30).toFixed(2);
+    }));
+    return {feet:g.motor.pos,fp:g.cam.fpBlend,eye:g.camera.position,hits,probes,stance:g.combat.stance};
+  },
+});
+
 // Follow one embedded joint from the same angles at two scales.
 // Damage and the lens are staged. Exposure, position and break are live.
 MEDIA_SHOTS.push({
@@ -1836,4 +1925,74 @@ MEDIA_SHOTS.push({
     const a=A.g;
     return {pos,at,fov,ground:a.terrain.heightAt(p[0],p[2]),time:a.time.frame};
   },
+});
+
+// A portrait player walking to Tamsin met a brass lantern as wide as
+// half the display. Keep the game lens and cutaway enabled for the test.
+MEDIA_SHOTS.push({
+  id:'proof/lantern',hour:'noon',story:'main_02_lastwater:warden',keep:true,
+  sequence:['south','approach','lamp','pass','door'],
+  async setup(M,A) {
+    A.story('main_02_lastwater:warden');
+    const g=A.g,t=18/29;
+    const x=3.8-t*14.4,z=19.4-t*14;
+    const y=g.terrain.heightAt(3.8,19.4)*(1-t)+g.terrain.heightAt(-10.6,5.4)*t+
+      4.4-(.35+Math.hypot(14.4,14)*.035)*Math.sin(t*Math.PI)-.21;
+    this.lamp=g.motor.pos.clone().set(x,y,z);
+    this.yaw=A.face(x,z,-4,4);
+    let px=x+.67,pz=z-4.6;
+    this.pitch=-.302;
+    // Starting marks only. Centre the original obstacle at the height
+    // of the normal follow boom and let the player walk past on camera.
+    for(let j=0;j<4;j++){
+      A.place(px,pz,this.yaw,g.terrain.heightAt(px,pz)+.03);
+      M.cam({yaw:this.yaw,pitch:this.pitch});
+      await M.step(12);
+      const eye=g.camera.position;
+      px+=x-eye.x+Math.sin(this.yaw)*.39-.046;
+      pz+=z-eye.z+Math.cos(this.yaw)*.39;
+      this.pitch+=(eye.y-y-.12)/5;
+    }
+    this.start=g.motor.pos.clone().setX(px).setZ(pz);
+  },
+  async take(key,M,A) {
+    const g=A.g,d={south:-2.5,approach:-.54,lamp:0,pass:.34,door:1.08}[key],origin=this.start;
+    const x=origin.x-Math.sin(this.yaw)*d,z=origin.z-Math.cos(this.yaw)*d;
+    A.place(x,z,this.yaw,g.terrain.heightAt(x,z)+.03);
+    M.cam({yaw:this.yaw,pitch:this.pitch});
+    await M.step(14);
+    return {origin:g.motor.pos.toArray(),eye:g.camera.position.toArray(),target:this.lamp.toArray(),
+      range:this.lamp.distanceTo(g.camera.position),uv:this.lamp.clone().project(g.camera).toArray(),pitch:this.pitch};
+  },
+});
+
+// Look along the steps, turn into the stall lights and look away. The
+// reflection draw, surface, sun and culling all run in the ordinary game.
+MEDIA_SHOTS.push({
+  id:'proof/water',hour:'golden',story:'main_02_lastwater',
+  sequence:['step','breeze','low','rim','glass','lamps','noon','dry'],
+  async setup(M,A){
+    await MS.lens(M,A,[-4,3,34],[-28,1,16],{fov:50});
+    const pools=[];
+    A.g.scene.traverse(m=>{if(m.name==='water')pools.push(m);});
+    this.pool=pools.find(p=>p.geometry.getAttribute('position').getX(0)===-22);
+  },
+  async take(key,M,A){
+    const g=A.g;
+    if(key==='lamps')await A.hour('night');
+    if(key==='noon')await A.hour('noon');
+    const terrace=[[-10.76,2.48,21.31],[-24,.22,20],46];
+    const jug=[[-26,1.08,13.27],[-11.5,1.64,27.81],45];
+    const shots={step:terrace,breeze:terrace,low:[[-14,.33,21],[-32,.8,17],48],
+      rim:[[-16.54,1,20.74],[-13.5,.06,21],48],glass:jug,lamps:jug,noon:terrace,
+      dry:[[-11.32,2.94,23.5],[8,7,31],50]};
+    const [p,a,f]=shots[key];
+    const level=this.pool.geometry.getAttribute('position').getY(0);
+    const h=([x,y,z])=>[x,y+level,z];
+    M.cam({pos:h(p),at:h(a),fov:f*(M.v==='p'?1.27:1)});
+    await M.step(key==='breeze'?23:5);
+    const u=this.pool.material.uniforms;
+    const rt=u.uReflection.value;
+    return {level,pos:h(p),at:h(a),reach:u.uReach.value,now:g.time.now,tex:rt?[rt.image.width,rt.image.height]:null};
+  }
 });

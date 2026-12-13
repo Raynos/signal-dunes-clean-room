@@ -72,11 +72,19 @@ const pigment=/* glsl */`
     float chalk=smoothstep(.56,.76,soil.b*.45+pit.a*.35+grain.a*.31);
     float comb=clamp(.11+grain.r*.43+pit.r*.84+.7*hairs.a+.58*(soil.b-.5),.23,1.89);
     float bark=(1.-.24*abs(lateral))*(1.-.17*vertical);
-    if(vKind>.5) {cavity*=.26;lip*=.27;}
+    if(vKind>.5) {cavity*=.23;lip*=.27;} else {cavity*=.74;lip*=.58;}
     c*=comb*mix(1.,bark*(1.-.79*cavity)*(.86+.8*lip),k)*(1.-.45*narrow*closeBark);
     c=mix(c,vec3(.57,.363,.213)*(.43+.88*hairs.g),chalk*.33);
     c+=vec3(.038,.021,.01)*k*lip*pit.a;
-    float bump=(.013*lip-.017*cavity+.007*vertical)*k+.018*grain.r+.013*pit.g+.004*hairs.r-.002*narrow;
+    // Frayed fans need long fibres at centimetre scale. The short
+    // growth cracks interrupt the hard inner face of the cut base.
+    vec4 cords=texture2D(uNoiseTex,vec2(uv.x*32.,uv.y*4.3)+hairs.rr*.53+pit.ba*.77);
+    float cellFine=smoothstep(.56,.68,cords.g)*smoothstep(.23,.57,grain.r);
+    float split=1.-smoothstep(.013,.072,abs(cords.r-.37));
+    float fuzz=(.5-cords.g)*.85+.3*(cords.b-.5);
+    c*=1.+(.83*fuzz-.44*split*step(.473,cords.a))*closeBark;
+    c+=vec3(.091,.061,.022)*cellFine*closeBark;
+    float bump=.0036*closeBark*(fuzz+cellFine-.5*split)+(.013*lip-.017*cavity+.007*vertical)*k+.018*grain.r+.013*pit.g+.004*hairs.r-.002*narrow;
     vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);
     vec3 s=cross(b,normal),t=cross(normal,a);
     float detP=dot(a,s);
@@ -91,9 +99,29 @@ const pigment=/* glsl */`
     c*=.42+.84*drop;
     float peak=1.-smoothstep(.045,.23,length(cell-vec2(.14)));
     c+=vec3(.27,.096,.023)*peak;
+  } else if(vKind>5.5){
+    float tip=smoothstep(.61,1.,vLeaf.y);
+    vec4 fleck=texture2D(uNoiseTex,vLeaf*.57+p.yx*.29);
+    c*=.76+.58*fleck.a-.17*tip;
+    float shine=pow(max(0.,dot(reflect(-uSunDir,wN),V)),16.);
+    float warm=pow(max(0.,dot(-uSunDir,V)),3.)*max(0.,dot(-wN,uSunDir));
+    totalEmissiveRadiance+=uSunColor*(.16*shine*vec3(1.,.82,.61)+warm*.41*c)*terrainShadow(p,p.y-.42);
   } else if(vKind<4.5) {
     // Each exposed side of the leaflet sees the same warm sun through
     // the back. A folded edge reflects a thin cool line from the sky.
+    if(vKind>3.5) {
+      // Long fibres run down the exposed fold, with a hard waxy rim
+      // and an intermittent bronze line along one drying edge.
+      vec2 axis=vec2(vLeaf.x*.52,vLeaf.y);
+      vec4 grain=texture2D(uNoiseTex,axis*vec2(.35,.057));
+      vec4 hairs=texture2D(uNoiseTex,axis*vec2(1.09,.22)+grain.ra*.36);
+      float screen=1.-smoothstep(.06,.35,fwidth(axis.x));
+      float rim=smoothstep(.74,.99,abs(vLeaf.x));
+      float vein=1.-smoothstep(.012,.11,abs(vLeaf.x));
+      c*=1.+(hairs.a-.5)*.48+(.66*vein+.25*rim)*screen+.52*(grain.g-.5);
+      c=mix(c,c*vec3(1.6,1.05,.65),rim*smoothstep(.39,.63,grain.r));
+      fibre=vec3(.574,0.,.5);
+    }
     float fold=fibre.b-.5;
     normal=normalize(normal+vec3(.37,.16,.2)*fold);
     c=mix(c,c*vec3(1.46,1.05,.61),clamp(fibre.g,0.,1.));
@@ -107,6 +135,15 @@ const pigment=/* glsl */`
   }
   diffuseColor.rgb=c;`;
 
+// A stopped close camera isolates the cut-out and the direction of
+// the broken face. Neither overlay is included in an ordinary program.
+const inspect=new URLSearchParams(globalThis.location?.search).get('palmStudy');
+const overlay=inspect==='normal'
+  ? 'diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=.5+.5*normalize((vec4(normal,0.)*viewMatrix).xyz);'
+  : inspect==='fibre'
+    ? 'diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=vKind<1.5?vec3(fract(vLeaf.x*5.),fract(vLeaf.y*3.),vKind*.7):vec3(.1);'
+    : '';
+
 type Shader=Parameters<THREE.Material['onBeforeCompile']>[0];
 function hook(shader:Shader,depth:boolean) {
   Object.assign(shader.uniforms,{uPinnae:{value:dateAtlas()},uWind:U.uWind,uTime:U.uTime,uNoiseTex:U.uNoiseTex});
@@ -118,7 +155,7 @@ function hook(shader:Shader,depth:boolean) {
     '\nif(ink<.48)discard;':
     '\nif(ink<.045)discard; diffuseColor.a=ink;'));
   if(!depth){
-    shader.fragmentShader=replaceChunk(shader.fragmentShader,'#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{'+pigment+'\n}');
+    shader.fragmentShader=replaceChunk(shader.fragmentShader,'#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{'+pigment+overlay+'\n}');
   }
 }
 
