@@ -291,6 +291,8 @@ export class Enemy extends Actor {
   // --- weak point ---
   readonly weak: HitZone | null;
   weakOpen = true;
+  /** A surfacing fin can remain in the lens while its buried body ignores new hits. */
+  trackable = false;
 
   deadT = -1;
 

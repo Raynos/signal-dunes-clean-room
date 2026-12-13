@@ -84,7 +84,7 @@ export class LashAim {
         const lip = q.point;
         score = angle(origin, aim, lip.pos) - (lip === previous?.lip ? 0.04 : 0);
         selected = previous?.lip === lip ? previous : {
-          kind: 'lip', label: lip.kind === 'arch' ? 'Arch' : 'Ledge', pos: lip.pos, lip,
+          kind: 'lip', label: lip.kind === 'arch' ? 'Arch' : lip.kind === 'eye' ? 'Eye socket' : 'Ledge', pos: lip.pos, lip,
         };
       }
     }
