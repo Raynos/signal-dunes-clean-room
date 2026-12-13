@@ -4,6 +4,7 @@ import type { Outfit } from '../entities/humanoidKit';
 import { defineCarry, defineClip } from '../entities/humanoidClips';
 import { poseTraveler } from './travelerGestures';
 import { poseFieldResident } from './fieldPerformances';
+import { fennServingPhase } from '../world/townTrades';
 
 type Fitting = Partial<Omit<Outfit, 'colors' | 'resident'>> & {
   colors: Partial<Outfit['colors']>;
@@ -39,8 +40,8 @@ const RESIDENTS: Record<string, ResidentLook | undefined> = {
   fenn: {
     kit: ['sash','jug'], idle: 'pose:water-stall', rhythm: 2.8, listen: -.038,
     fitting: { seed: 654, build: .965, head: 'wrap', skirt: .59,
-      colors: { tunic: 0x387883, cloak: 0x2c6272, scarf: 0xb7a181, head: 0x415870, skin: 0xb47b56,
-        trim: 0xa48a63, metal: 0xa4764a, trousers: 0x4b4744, leather: 0x553d30 },
+      colors: { tunic: 0x376477, cloak: 0x345886, scarf: 0xb9a27d, head: 0x324e75, skin: 0xb47b56,
+        trim: 0xa9916d, metal: 0xa4764a, trousers: 0x645747, leather: 0x553d30 },
       resident: { headwear: 'veil-band', face: { jaw: -.05, cheeks: .11, nose: .86, mouth: 1.14,
         brow: 2.5, eyes: 1.02, weathering: .19, hair: 0x33201b, iris: 0x513d22, jewelry: 'both' } } },
   },
@@ -157,12 +158,23 @@ const FORGE_STRIKE = defineClip('resident:forge', [
   [1, { hR: [.30,.20,-.10], dR: [.20,.90,.30], chestX: .06, spineX: 0, hipsY: -.04 }],
 ]);
 
+const SERVE_WATER = defineClip('resident:serve-water', [
+  [0, { hR: [.23, -.36, -.18], hL: [-.14, -.33, -.28], dR: [.17,-.99,-.08], dL: [.14,.24,-.96],
+    spineY: .042, headY: -.03, headX: -.12 }],
+  [.21, { hR: [.18,-.16,-.35], hL: [-.10,-.27,-.37], dR: [.21,-.91,-.32], spineX: -.043, headX: -.17 }],
+  [.40, { hR: [.19,-.13,-.41], hL: [-.09,-.29,-.41], dR: [.34,-.59,-.74], spineX: -.087, headX: -.26 }],
+  [.61, { hR: [.19,-.14,-.41], hL: [-.09,-.28,-.41], dR: [.36,-.55,-.75], spineX: -.082, headX: -.24 }],
+  [.73, { hR: [.19,-.16,-.40], hL: [-.08,-.29,-.39], dR: [.23,-.82,-.52], spineX: -.079, headX: -.23 }],
+  [.92, { hR: [.23,-.34,-.21], hL: [-.14,-.32,-.29], dR: [.16,-.98,-.12], spineX: -.016, headX: -.12 }],
+  [1, { hR: [.23,-.36,-.18], hL: [-.14,-.33,-.28], dR: [.17,-.99,-.08], spineX: 0, headX: -.12 }],
+]);
+
 const TASKS: Record<string, string | undefined> = {
   check_names: 'n_work@write', scratch_name: 'n_work@write', count_evacuation: 'n_work@write',
   copy_wall: 'n_work@write', carry_ledger: 'n_work@write',
   braid_lash: 'n_work@braid', test_knot: 'n_work@braid',
   tend_forge: FORGE_STRIKE.name, hold_flank: 'pose:crossed',
-  brush_camel: INSPECT.name, calm_camel: INSPECT.name,
+  brush_camel: INSPECT.name, calm_camel: INSPECT.name, pour_cups: SERVE_WATER.name,
 };
 
 export function poseResident(id: string, drive: HumanoidDrive, pose: CreaturePose, seed: number): void {
@@ -181,8 +193,11 @@ export function poseResident(id: string, drive: HumanoidDrive, pose: CreaturePos
     }
     return;
   }
-  if (pose.speed > .24) return;
   const job = pose.gesture || pose.task || '';
+  if (pose.speed > .24) {
+    if (job === 'carry_jug') poseTraveler(drive, pose, seed, false);
+    return;
+  }
   const clip = TASKS[job];
   if (!clip) {
     poseTraveler(drive, pose, seed, false);
@@ -191,6 +206,7 @@ export function poseResident(id: string, drive: HumanoidDrive, pose: CreaturePos
   if (clip.startsWith('pose:')) drive.weapon = clip;
   else {
     drive.action = clip;
-    drive.actionT = (((pose.taskTime ?? 0) / look.rhythm) + (seed % 7) * .097) % 1;
+    drive.actionT = job === 'pour_cups' ? fennServingPhase(pose.taskTime ?? 0)
+      : (((pose.taskTime ?? 0) / look.rhythm) + (seed % 7) * .097) % 1;
   }
 }

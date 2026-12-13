@@ -146,7 +146,7 @@ export class Npc extends Actor {
       p.strafe = 0;
       p.aimYaw = near || talking || attention ? clamp(angleDelta(this.yaw, want) * 0.86, -0.8, 0.8) : 0;
       p.aimPitch = !near && !talking && lookout ? habit?.elevation ?? 0 : 0;
-      p.task = walking ? 'moving' : job;
+      p.task = walking ? (this.def.id === 'fenn' ? 'carry_jug' : 'moving') : job;
       p.progress = this.reaction ? 1 - this.reactT / 2 : 0;
       const act: CreatureAction = talking ? 'talk' : walking ? 'idle' : this.def.id === 'pilgrim' ? 'sit' : job ? 'work' : (IDLE[this.def.id] ?? 'idle');
       if (p.action !== act || p.gesture !== gesture || page !== this.page) {

@@ -348,7 +348,12 @@ export class TravelerGear {
   }
 
   workTip(out: THREE.Vector3): boolean {
-    if (this.look.gear !== 'hammer' || !this.prop || this.placement !== 'right' || this.handoff < 1) return false;
+    if (!this.prop || this.placement !== 'right' || this.handoff < 1) return false;
+    if (this.look.gear === 'jug') {
+      this.prop.localToWorld(out.set(0, .190, 0));
+      return true;
+    }
+    if (this.look.gear !== 'hammer') return false;
     this.prop.localToWorld(out.set(-.079, .305, .013));
     this.prop.localToWorld(this.strikingFace.set(.089, .3, .013));
     if (this.strikingFace.y < out.y) out.copy(this.strikingFace);

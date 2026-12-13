@@ -1,4 +1,4 @@
-// Lathe UV carries height in metres relative to the rim. Passing the kiln
+// Lathe UV carries the height relative to the rim. Passing the kiln
 // finish in the whole-number offset leaves the packed prop data unchanged.
 export const ceramicSurface = /* glsl */ `
     const float tau = 6.28318530718;
@@ -12,10 +12,13 @@ export const ceramicSurface = /* glsl */ `
     c *= .62 + .68 * oxide + .38 * grit.r;
     c = mix(c, c * vec3(.77,.56,.54), .66 * smoothstep(.53,.76,slip.b));
     float wheel = h * 31. + (slip.r - .5) * .24;
-    c *= 1. + cos(tau * wheel) * .063 * clamp(1. - 1.7 * fwidth(wheel), 0., 1.);
-    float salt = smoothstep(.607,.736,.57 * grit.b + .28 * oxide + .15 * nA.a);
-    float grain = smoothstep(.56,.72,grit.a) * smoothstep(.41,.66,slip.a);
-    c = mix(c, vec3(.59,.429,.267), clamp(salt * .68 + grain * .14, 0., .77));
+    c *= 1. + cos(tau * wheel) * .040 * clamp(1. - 1.7 * fwidth(wheel), 0., 1.);
+    float stain = smoothstep(.43,.67,slip.b + texture2D(uNoiseTex, ring * .96 + h * vec2(.79, 1.19)).r * .31);
+    float salt = smoothstep(.584,.681,.52 * grit.b + .22 * oxide + .10 * nA.a + .16 * stain);
+    float grain = smoothstep(.54,.73,grit.a) * smoothstep(.34,.6,slip.a);
+    float pore = smoothstep(.54,.78,grit.g) * smoothstep(.53,.68,texture2D(uNoiseTex, ring * 9.3 + h * vec2(4.5, 3.1)).r);
+    c *= 1. - .42 * pore;
+    c = mix(c, vec3(.53,.36,.216), clamp(salt * .79 + grain * .28, 0., .8));
     float rim = smoothstep(.918,.962,h + .021 * (grit.g - .5));
     float scoured = smoothstep(.56,.71,slip.b + grit.b * .2) * rim;
     c = mix(c, vec3(.53,.341,.189), scoured * .72);
