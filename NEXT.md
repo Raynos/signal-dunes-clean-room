@@ -4,6 +4,8 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Four Voices and the landing at the Erg](docs/look/critic/r13/README.md). Through `4eec9b5` all 671 tests passed in a clean checkout, the build passed with the large chunk warning and media records validated. A real input relay completed three memories and the saved result returned to the earned campaign. The desktop pilot has reached Chapter X across revisions. Check the escape around Bone Road from the actual save, the dive under an expanding ring and the gate post in front of Rusk. Two fresh release journeys, handset and independent review are still open.
+
 [Light through the Hall](docs/look/critic/r12/README.md) and [the first socket](docs/LOOK.md#the-buried-step). Through `24a6f6b`, 630 tests and the production build passed. Signal Burst radiates from the player and a solid wall can stop it. The first Voice trigger now faces the keyway, and the three lantern stairs share the same physical courses. Check the first-run and rematch qualifiers in the [plan](docs/REMASTER-PLAN.md).
 
 [The four hands and the difficult turn](docs/look/critic/r11/README.md). The desktop run reached Jun, where the Glass hunt could pursue the player into dialogue. Ordinary dialogue now holds pursuit, incoming damage and the defense timer. Try an already queued hit, a chain of pages and leaving the camp. The hand and hem, Singer boarding out of range, getting back onto a loose slope and Patience’s approach to the bank are integrated. A clean checkout of `f135c8f` passed all 604 tests and built with the large bundle warning. Three save tests initially failed when their stand-in lacked the recall method. They now exercise the real cancellation on load.

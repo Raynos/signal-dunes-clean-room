@@ -12,6 +12,8 @@
 
 **Light, sound and the road.** [The Loft](look/critic/r12/README.md) has the physical four-note clue, light through the grilles and a moving answer at the hollow. The staged event test passes at three sizes. The [Erg regression](LOOK.md#the-buried-step) covers physical approach and an earned touch replay. Through `24a6f6b`, 630 tests, TypeScript and production bundling pass. A 5.23 MB chunk remains. Cold load on a physical phone, unprompted resolution of the music rooms, the relay from an actual clear and outside review are open.
 
+**Four Voices and a clean relay.** [The seals](look/critic/r13/README.md) came through two additional touch continuations to Chapter IV. [The relay](look/story.md) uses an earned campaign finish and real inputs for all three memories. The desktop pilot earned the climb, Cantor and first ascent to Chapter X across revisions. The timed wagon rescue and a dive during a ring still need work. The locked integration at `4eec9b5` passed 671 tests in 66 files, TypeScript and the production bundle. The largest chunk was 5,226.98 kB. All existing media records validated.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.
