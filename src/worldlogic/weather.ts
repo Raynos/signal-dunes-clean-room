@@ -28,6 +28,8 @@ export class Weather {
   kind: WeatherKind = 'clear';
   intensity = 0;
   override: SkyKey | null = null;
+  /** Pinned scene lighting for the media kit. Never part of the save. */
+  preview: { mood: SkyKey; kind: WeatherKind; intensity: number } | null = null;
   base: SkyKey = 'dawn';
   hour = 6;
   /** Normalized lamp demand. Residents take shelter or switch work by `shift`. */
@@ -99,14 +101,14 @@ export class Weather {
     const dawn = !!story?.has?.('sleeper_defeated') && !story?.has?.('game_complete');
     const storyNight = vigil === 'hold' || vigil === 'breath' || vigil === 'dawn';
     const firstRoad = early === 'wreck' || early === 'imra' || early === 'first_sight';
-    const lock = armed ? 'boss' : dawn ? 'dawn' : storyNight ? 'night' : firstRoad ? 'dawn' : this.scene?.key;
+    const lock = this.preview?.mood ?? (armed ? 'boss' : dawn ? 'dawn' : storyNight ? 'night' : firstRoad ? 'dawn' : this.scene?.key);
     const override = this.override === 'boss' || this.override === 'dawn' || this.override === 'night' ? null : this.override;
     const cycle = clockMood(this.hour);
     this.base = lock ?? override ?? (cycle.fraction < 0.5 ? cycle.from : cycle.to);
     const k = lock || override ? MOODS[this.base] : this.clock;
     if (!lock && !override) blendMood(this.clock, MOODS[cycle.from], MOODS[cycle.to], cycle.fraction);
     const inGlassScene = ['cores', 'rig', 'conductors', 'strike'].includes(G.quests?.currentStep('main_06_third_voice')?.id ?? '');
-    const condition = armed ? { kind: 'storm', intensity: 0.5 } as const
+    const condition = this.preview ? conditions(this.preview) : armed ? { kind: 'storm', intensity: 0.5 } as const
       : dawn || storyNight || firstRoad ? CLEAR
       : inGlassScene ? { kind: 'lightning', intensity: 0.8 } as const
       : this.event.kind !== 'clear' ? this.event
