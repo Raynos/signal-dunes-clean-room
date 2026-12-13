@@ -822,6 +822,7 @@
   position: relative; min-height: 0; padding: 2px 0; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-line;
   color: #203348; font: 570 calc(clamp(17px, 2.18rem, 26px) * var(--text-scale, 1))/1.25 var(--signal-display);
 }
+.dbox.pick .txt { flex: none; max-height: min(31dvh, 12.2em); }
 .dialogue-line { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .dialogue-options { display: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #8a6e4d transparent; }
 .dbox.pick .dialogue-options { display: block; flex: 0 1 auto; min-height: min(110px, 40dvh); }
@@ -925,6 +926,15 @@
   .end-record dt { font-size: clamp(12px, calc(12px * var(--text-scale, 1)), 16px); }
   .end-record dd { font-size: clamp(25px, calc(25px * var(--text-scale, 1)), 32px); }
 }
+@media (min-width: 1900px) and (min-height: 860px) {
+  .end-inner {
+    width: min(100%, 1680px); grid-template-columns: minmax(0, 1fr) minmax(400px, 32%);
+    gap: clamp(55px, 8vw, 240px); padding-inline: max(95px, var(--sal)) max(95px, var(--sar));
+  }
+  .end-words { max-width: none; }
+  .end-words h1 { font-size: clamp(122px, 5.2vw, 180px); }
+  .end-words p { width: min(385px, 100%); }
+}
 
 .sd-ui .shop-window .body { min-height: 0; }
 .sd-ui .shop-window .shop-list .li { border: 0; border-bottom: 1px solid #af9a7b60; background: #f8ecd6; }
@@ -960,7 +970,11 @@
 .sd-ui .board .poster p { font: 540 calc(12px * var(--text-scale,1))/1.36 system-ui,sans-serif; }
 .sd-ui .board .poster .mastery-clause { border-left: 2px solid #916641; padding-left: 7px; color: #4a3829; }
 .sd-ui .board .poster .hunt-best { color: #30465b; font-weight: 730; }
+.sd-ui .board .poster .bt { min-height: 48px; white-space: normal; font-size: calc(11px * var(--text-scale, 1)); }
 .sd-ui[data-layout="landscape"] .board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 740px) {
+  .sd-ui[data-layout="landscape"] .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .sd-ui[data-motion="reduced"] .scr, .sd-ui[data-motion="reduced"] .win,
 .sd-ui[data-motion="reduced"] .scr .bt, .sd-ui[data-motion="reduced"] .np,
 .sd-ui[data-motion="reduced"] .btn, .sd-ui[data-motion="reduced"] .btn .face {
