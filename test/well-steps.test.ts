@@ -1,7 +1,10 @@
 import { beforeAll,expect,it } from 'vitest';
 import { G } from '../src/core/g';
 import { groundBelow } from '../src/core/openGround';
-import { landing,lipPoint } from '../src/world/dressing/wellSteps';
+import { landing } from '../src/world/dressing/wellSteps';
+import { lipPoint, WELL_TREAD } from '../src/world/wellLanding';
+import { Routes } from '../src/worldlogic/routes';
+import { immersion } from '../src/world/waterLevel';
 import { POOL } from '../src/world/zone';
 import { Duel } from './duel';
 import { buildWorld } from './world';
@@ -37,3 +40,27 @@ it.each([30,60,120])('walks the landing up and down on both sides without a jump
     } finally { d.close(); }
   }
 },30000);
+
+it.each([[-8.8,23.1],[-10.8,31.5]])('tracks the well to the shallow east treads from the market at %f,%f', (x,z) => {
+  const d = new Duel(x,z,2,[],60);
+  const routes = new Routes(), p = d.motor.pos;
+  const pool = { ...POOL, name:'The Well-Pool', id:'chart-lastwater_pool' };
+  const steps: string[] = [];
+  try {
+    for (let i=0; i<60*10 && Math.hypot(p.x-WELL_TREAD.x,p.z-WELL_TREAD.z)>.17; i++) {
+      const route = routes.routeTo(pool)!;
+      expect(route.blocked).toBe(false);
+      expect(route.final).toMatchObject({ x:POOL.x, z:POOL.z });
+      steps.push(route.next.name);
+      d.aim.set(route.next.x,p.y+1.55,route.next.z);
+      d.walk(0,Math.hypot(p.x-route.next.x,p.z-route.next.z) < 1.2 ? .54 : .96);
+      d.frame();
+    }
+    const depth = immersion(p.x,p.y,p.z,G.terrain);
+    expect(steps).toContain('Walk down the well steps');
+    expect(Math.hypot(p.x-WELL_TREAD.x,p.z-WELL_TREAD.z),p.toArray().join(',')).toBeLessThan(.18);
+    expect(depth).toBeGreaterThan(.065);
+    expect(depth).toBeLessThan(.5);
+    expect(d.rpg.hp).toBe(d.rpg.maxHp);
+  } finally { d.close(); }
+},30_000);

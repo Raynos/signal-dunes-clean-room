@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
-import { ERG_RUNOUT, THREADNEEDLE_TRAVERSE } from '../razorTrail';
+import { ERG_RUNOUT, THREADNEEDLE_EAST_ARC, THREADNEEDLE_TRAVERSE } from '../razorTrail';
 import { buildRazorWaymarks } from './razorWaymarks';
 import { NettleBraid } from './nettleBraid';
 import { nettlePracticeFrame, nettlePracticeWeight } from './lastwaterNettle';
@@ -102,9 +102,13 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
       b.add(cloth, null, { surf: S.CLOTH, ground: null, double: true, sway: (v) => Math.max(0, (v - x) * 0.85) });
       cloth.dispose();
     }
-    for (const i of [0,2]) {
-      const [x, crest] = THREADNEEDLE_TRAVERSE[i];
-      const z = crest + 1.9, y = h(x,z);
+    const outerCairns = [
+      [THREADNEEDLE_EAST_ARC[0][0] + 1.5, THREADNEEDLE_EAST_ARC[0][1] + .48],
+      [THREADNEEDLE_EAST_ARC[2][0], THREADNEEDLE_EAST_ARC[2][1] + 1.5],
+      ...[0,2].map(i=>[THREADNEEDLE_TRAVERSE[i][0],THREADNEEDLE_TRAVERSE[i][1] + 1.9]),
+    ];
+    for (const [x,z] of outerCairns) {
+      const y = h(x,z);
       for (let j = 0; j < 4; j++) {
         b.box(x + .065 * j, y + .11 * j, z - .027 * j, .61 - .10 * j, .15, .47 - .075 * j,
           { color:0xc5ab83, color2:0x887356, surf:S.STONE, ground:null, taper:.16, ry:j*.82 });

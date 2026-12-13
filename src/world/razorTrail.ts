@@ -20,6 +20,9 @@ export const ERG_RUNOUT = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9
 /** Stone showing through the lower bank where the Arch foot meets the old track. */
 export const THREADNEEDLE_TRAVERSE = [[-107.9,117.6],[-112.2,119.1],[-118.4,120.0],[-125.4,121.4]] as const;
 
+/** The shoulder beyond the eye. Keep clear of the tall east pier before turning north. */
+export const THREADNEEDLE_EAST_ARC = [[-98.5,117.1],[-99,120.8],[-104.5,122.6],[-107.25,120.25]] as const;
+
 export function razorTrailDistance(x: number, z: number): number {
   return x < -165 || x > -146 || z < 69 || z > 137 ? Infinity : trailDistance(x,z,RAZOR_TRAIL);
 }

@@ -285,3 +285,29 @@ export function wreckFirstCairn(A: Area, x: number, z: number) {
   }
   wreckPennant(A, x - .083, z + .029, height - bed - .23, height - bed + .903, .80, .43, 0xc7953d, -.11);
 }
+
+/** A narrow furl of road cloth keeps the saddle's skyline clear. */
+export function firstSightPennant(A: Area, x: number, z: number) {
+  const b = A.props, y = A.h(x,z);
+  b.frame(x,y,z,-.48,() => {
+    b.cyl(0,-.40,0,.074,.08,2.8,{ ...timber, seg:7, ground:y, tint:.11 });
+    for (const height of [1.55,2.23]) {
+      b.cyl(0,height,0,.085,.088,.052,{ ...darkCord, seg:7 });
+      b.beam(-.08,height+.025,.032,.11,height+.043,.035,.024,cord);
+    }
+    // Both tails are stitched under the same lashing. The fork has
+    // open air between its tapes instead of a board across the view.
+    for (const side of [-1,1]) {
+      canvas(b,(u,v) => [
+        side * (.16+.058*v) + (u-.5)*(.21-.078*v),
+        2.235 - (.89 - side * .11) * v + .068 * u * v ** 5,
+        .04+.05*Math.sin(v*8 + u*2+side) * v + .087*v*v,
+      ],8,10,false,(u,v) => {
+        if (u < .12 || u > .88) return 0x533725;
+        if (v > .78) return side === 1 ? 0x8f4f2b : 0xbe9c58;
+        return side === 1 ? 0xccaa65 : 0xb88b46;
+      },(u,v) => .84+.13*Math.sin(u*.8+v*7.8)**2,.13);
+    }
+  });
+  A.post(x,y,z,2.4,.09);
+}

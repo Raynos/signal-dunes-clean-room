@@ -3,15 +3,9 @@
 import * as THREE from 'three';
 import { mulberry32, type Rng } from '../../core/math';
 import { addStaticTrimesh } from '../../core/physics';
-import { POOL } from '../zone';
+import { lipPoint, lipYaw, treadDepth } from '../wellLanding';
 import { type Area, M, S } from './kit';
 
-export const lipYaw=.144;
-export const treadDepth=.382;
-const c=Math.cos(lipYaw),s=Math.sin(lipYaw);
-export function lipPoint(r:number,side=0){
-  return {x:POOL.x+r*c+side*s,z:POOL.z-r*s+side*c};
-}
 export function landing(A:Pick<Area,'h'>) {
   return Array.from({length:10},(_,j)=>{
     const radius=9.1+j*treadDepth,{x,z}=lipPoint(radius);

@@ -15,6 +15,7 @@ import { buildPulpitHoist } from './pulpitHoist';
 import { buildErgHaulway } from './ergHaulway';
 import { makeWater } from './water';
 import { crown, outcrop } from './fulgurite';
+import { firstSightPennant } from './wreckShelters';
 
 const BONE = 0xe2d8c0, BONE_D = 0xa89c84;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -203,7 +204,8 @@ function oases(A: Area, parent: THREE.Object3D, r: () => number) {
     const p = POI[id];
     if (!p) continue;
     cairn(A, p.x + 1.5, p.z, 1.7, PAL.indigo);
-    signpost(A, p.x - 1.2, p.z + 0.8, [0.6, 2.4], 2.4);
+    if (id === 'first_sight') firstSightPennant(A, p.x - 1.2, p.z + .8);
+    else signpost(A, p.x - 1.2, p.z + 0.8, [0.6, 2.4], 2.4);
   }
   return water;
 }

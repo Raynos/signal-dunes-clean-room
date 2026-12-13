@@ -90,7 +90,7 @@ const ch1: QuestDef = {
     {
       id: 'first_sight', title: 'First Sight', setPiece: true,
       journal: 'The Salt Road climbs to a saddle. Imra says the whole of the Signal Dunes shows from the top.',
-      objectives: [{ type: 'discover', poi: 'first_sight', text: 'Climb the saddle to First Sight' }],
+      objectives: [{ type: 'discover', poi: 'first_sight', text: 'Follow the saddle road to First Sight' }],
       onComplete: [
         { do: 'cue', id: 'first_sight' },
       ],
@@ -263,7 +263,7 @@ const ch3: QuestDef = {
     },
     {
       id: 'spire_fight', title: 'The Erg Spire',
-      journal: 'From Threadneedle, follow the low cairns along the shallow runout. You can rest at the wayfarer’s fire after reaching the spire grounds and leaving combat. Draw a burrower across the sand-packed keyway, or clear it by hand once the dune is quiet.',
+      journal: 'Follow the low cairns along the shallow runout. If you come through the eye, turn wide around the far pier and take the stone traverse. You can rest at the wayfarer’s fire after reaching the spire grounds and leaving combat. Draw a burrower across the sand-packed keyway, or clear it by hand once the dune is quiet.',
       onStart: [
         { do: 'spawn', enemy: 'skitter', count: 4, x: SPIRE.erg.x + 10, z: SPIRE.erg.z - 12, r: 10, level: 4, tag: 'ms03_guard', near: 90, aggro: false },
         { do: 'spawn', enemy: 'jackal', count: 3, x: SPIRE.erg.x - 12, z: SPIRE.erg.z - 6, r: 10, level: 4, tag: 'ms03_guard', near: 90, aggro: false },

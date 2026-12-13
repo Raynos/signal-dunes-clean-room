@@ -20,7 +20,7 @@ import { LashLine } from './lashLine';
 import { flightArrow } from './viewmodel';
 import { BladeTrail } from './bladeTrail';
 import { groundYBelow } from '../core/physics';
-import { clamp01, lerp } from '../core/math';
+import { clamp01, lerp, mulberry32 } from '../core/math';
 
 // ---------------------------------------------------------------------------------------------
 // Particles
@@ -548,6 +548,8 @@ export class Fx {
   private scourAcc=0;
   private arcFlip = 1;
   private runAcc = 0;
+  private wreckDrift = 0;
+  private readonly wreckGrain = mulberry32(284533);
   /** Where the whip leaves the hand; the player rig sets this each frame. */
   readonly whipHand = new THREE.Vector3();
   /** Colour of sand under the player's feet (set from the biome). */
@@ -664,6 +666,36 @@ export class Fx {
       const a = Math.random() * 6.283, sp = speed * rnd(0.3, 1);
       this.dust.add(x + Math.cos(a) * 0.1, y, z + Math.sin(a) * 0.1, Math.cos(a) * sp, rnd(0.15, 0.6) * speed, Math.sin(a) * sp,
         life * rnd(0.7, 1.3), size, size * rnd(2.6, 4), s.r, s.g, s.b, alpha * rnd(0.6, 1), PUFF, -0.15, 2.4);
+    }
+  }
+
+  /** Wind lifts a few fingers of fine sand over the dune below the broken wheel. */
+  wheelDrift(x: number, z: number, dt: number) {
+    const camera = G.camera.position;
+    const wind = U.uWind.value;
+    if (dt <= 0 || U.uUnderground.value > .5 || (camera.x-x)**2 + (camera.z-z)**2 > 35**2) return;
+
+    const shift = clamp01((wind.y - .17) * 1.62);
+    const gust = (.63 + .37 * Math.sin(U.uTime.value * 2.3)) ** 2;
+    const reduce = G.ui?.settings?.reduceMotion ? .28 : 1;
+    this.wreckDrift += dt * shift * (9 + 34 * gust) * reduce * (G.quality?.particles ?? 1);
+    const r = this.wreckGrain;
+    while (this.wreckDrift >= 1) {
+      this.wreckDrift--;
+      const approach = 1.5 + 1.8 * r();
+      const lane = (r() - .5) * (1.4 + 2.2 * gust);
+      const px = x - wind.x * approach - wind.z * lane;
+      const pz = z - wind.z * approach + wind.x * lane;
+      const bed = G.terrain.heightAt(px, pz);
+      const ahead = G.terrain.heightAt(px + wind.x * 3, pz + wind.z * 3);
+      const speed = 2.6 + 2.5 * shift + r() * 1.75;
+      const slope = (ahead - bed) / 3;
+      const high = .1 + .28 * r() + gust * r() * .22;
+      this.dust.add(px, bed + high, pz, wind.x * speed, slope * speed + .02, wind.z * speed,
+        .72 + r() * .55, .12 + .07 * r(), .28 + .12 * r(), .66, .418, .233,
+        (.21 + .29 * gust) * shift, PUFF, -.15, .48, .61);
+      if (r() < .64) this.dust.add(px, bed + high * 1.35, pz, wind.x * (speed + 1), slope * speed, wind.z * (speed + 1),
+        .56 + .32 * r(), .01 + .012 * r(), .013, .92, .68, .39, .69 * shift, STREAK, .08, .12, .68);
     }
   }
 
