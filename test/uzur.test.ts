@@ -901,6 +901,36 @@ describe('Break away',()=>{
     expect(d.motor.rescues).toBe(0);
   },30_000);
 
+  // The first keyboard run reached Brow at the end of enter3. As
+  // the roar begins the Shoulder moves away almost as fast as the rope.
+  it.each([[30,0],[60,0],[120,0],[60,.094]])('keeps the shoulder catch through the first roar from Brow at %i Hz, held %f s',(hz,hold)=>{
+    start(ids,{x:-32.04536116527244,z:-127.26648348015785,yaw:2.2659626552096412},hz);
+    const from=u.shoulder.find('brow_l'),to=u.shoulder.find('shoulder_l');
+    d.until(()=>u.move==='enter3' && u.moveT>=6.21,12);
+    const p=from.footfall;
+    d.motor.teleport(p.x,p.y+.16,p.z);
+    d.until(()=>{d.aim.copy(to.grip);return u.move==='roar'&&u.moveT>=.05;},12);
+    expect(u.supportId).toBe(from.id);
+    expect(d.combat.lashHint).toBe('Shoulder');
+    trace('brow',hz,point(d.motor.pos),point(to.grip),u.moveT);
+    d.hold('alt',true);
+    for(let i=0;i<hz*hold;i++){d.aim.copy(to.grip);d.frame();}
+    d.hold('alt',false);
+    let high=0,latched=false;
+    for(let i=0;i<3.5*hz && u.supportId!==to.id;i++){
+      d.aim.copy(to.grip);d.frame();
+      if(d.motor.state==='grapple')latched=true;
+      high=Math.max(high,d.motor.pos.y);
+      if(i%Math.ceil(hz*.10)===0)trace('lift',hz,i,d.motor.state,point(d.motor.pos),point(to.landing),+d.motor.pos.distanceTo(to.landing).toFixed(2));
+    }
+    expect(latched).toBe(true);
+    expect(u.supportId).toBe(to.id);
+    expect(high).toBeGreaterThan(55);
+    expect(d.motor.rescues).toBe(0);
+    d.frame(hz);
+    expect(u.supportId).toBe(to.id);
+  },30000);
+
   it.each([-1,1])('can cast across the lift at side %i',sign=>{
     start(ids);
     d.until(()=>u.move==='kneel' && u.moveT>1.6,30);

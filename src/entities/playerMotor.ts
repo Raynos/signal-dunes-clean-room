@@ -1046,7 +1046,12 @@ export class PlayerMotor implements PlayerMotorApi {
     this.moveCC(this.vel.x * h, this.vel.y * h, this.vel.z * h);
     this.probe();
 
-    if (dist < this.gBest - 0.05) { this.gBest = dist; this.gStuck = 0; }
+    // During the first roar the shoulder can gain on the courier.
+    // Measure her own advance against this tick's anchor as well. A
+    // blocked capsule or a slide parallel to the lip still times out.
+    const climbing = this.movingGrip && G.uzur?.shoulder?.transfer?.landing === this.movingGrip &&
+      (this.center.x-fx)*dx+(this.center.y-FEET-fy)*dy+(this.center.z-fz)*dz > .21*s*h*dist;
+    if (dist < this.gBest - 0.05 || climbing) { this.gBest = dist; this.gStuck = 0; }
     else this.gStuck += h;
     if (this.gStuck > T.grappleStuckTime) {
       // Stuck means rock is in the way (usually the underside of the lip): a pop would only hit it again.
