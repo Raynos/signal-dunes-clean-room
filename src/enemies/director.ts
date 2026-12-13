@@ -79,12 +79,6 @@ export const huntHints: Record<string, string> = {
   heartstone: 'Look for dust at the feet of the Listeners. Strike between pulses.',
 };
 
-const warningSounds: Record<string, string> = {
-  crawler: 'skitter_chitter', hound: 'jackal_growl', flyer: 'kite_screech', humanoid: 'human_shout',
-  shooter: 'human_shout', rider: 'human_shout', brute: 'torspawn_grind', charger: 'torspawn_grind',
-  burrower: 'burrower_rumble', caster: 'glass_tinkle',
-};
-
 export class ThreatDirector {
   readonly warnings: Warning[] = [];
   duel: Enemy | null = null;
@@ -101,9 +95,6 @@ export class ThreatDirector {
     this.warnings.push({
       source: e.id, kind: a.id, label: e.name + ' · ' + a.id.replace(/_/g, ' '),
       x: e.pos.x, y: e.pos.y + e.height * 0.5, z: e.pos.z, remaining: duration, duration,
-    });
-    G.audio?.play(warningSounds[e.archetype], {
-      x: e.pos.x, y: e.pos.y, z: e.pos.z, vol: e.isElite ? 0.82 : 0.54, pitch: e.isElite ? 0.72 : 1,
     });
   }
 
