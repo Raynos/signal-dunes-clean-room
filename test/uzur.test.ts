@@ -303,6 +303,19 @@ describe('stride with the Singer',()=>{
   });
 });
 describe('Scouts at the edge',()=>{
+  it('banks intermediate core breaks after the objective and phase have advanced',()=>{
+    start([]);
+    let events=0;
+    const seen:string[]=[];
+    G.events.on('boss:core',p=>{if(p.broken)events++;});
+    d.rpg.requestSave=()=>{seen.push([events,u.phase,u.serialize().broken.length].join('/'));};
+    for(const index of [0,2,3,1,5,4]){
+      const c=u.cores[index];
+      c.forceDamage(c.maxHp);
+      c.forceDamage(c.maxHp);
+    }
+    expect(seen).toEqual(['1/1/1','2/1/2','3/1/3','4/2/4','5/2/5','6/3/6']);
+  });
   it.each([0,2,4,5,6])('rejoins a loaded route with %i broken',n=>{
     start(ids.slice(0,n));
     const saved=u.serialize();
