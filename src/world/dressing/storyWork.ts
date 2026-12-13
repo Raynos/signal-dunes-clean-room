@@ -1,0 +1,247 @@
+import * as THREE from 'three';
+import { G } from '../../core/g';
+import { POI } from '../zone';
+import type { LastwaterLife } from '../../worldlogic/life';
+import type { WorldScript } from '../../worldlogic/world';
+import { QUEST_SITES } from '../../worldlogic/sites';
+import { Batch, DUST, M, S, latheGeo, makePropMaterial } from './kit';
+import { PAL, pot } from './furniture';
+
+const UP = new THREE.Vector3(0, 1, 0);
+const TETHER = new THREE.CylinderGeometry(0.024, 0.024, 1, 6);
+const HEMP = new THREE.MeshLambertMaterial({ color: 0x786344 });
+const SEA = new THREE.MeshLambertMaterial({ color: 0x8ba5a3, transparent: true, opacity: 0.65, depthWrite: false });
+const WOOD = { color: PAL.wood, color2: PAL.woodPale, surf: S.WOOD, ground: null };
+const IRON = { color: PAL.iron, color2: 0x635a4a, surf: S.METAL, ground: null };
+const HIDE = { color: 0x705239, color2: 0xa48259, surf: S.CLOTH, ground: null };
+const HEMP_PROP = { color: PAL.rope, surf: S.WOOD, ground: null };
+const p = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const h = (x: number, z: number) => G.terrain.heightAt(x, z);
+const axis = new THREE.Vector3();
+
+function prop(parent: THREE.Object3D, name: string, draw: (b: Batch) => void): THREE.Mesh {
+  const b = new Batch(560 + name.length);
+  draw(b);
+  const m = b.build(makePropMaterial(DUST.sand), name);
+  parent.add(m);
+  return m;
+}
+
+function tie(parent: THREE.Object3D, mat: THREE.Material = HEMP): THREE.Mesh {
+  const rope = new THREE.Mesh(TETHER, mat);
+  rope.visible = false;
+  parent.add(rope);
+  return rope;
+}
+
+function stretch(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void {
+  axis.subVectors(b, a);
+  mesh.scale.y = axis.length();
+  mesh.position.copy(a).lerp(b, 0.5);
+  mesh.quaternion.setFromUnitVectors(UP, axis.normalize());
+}
+
+function skinPack(batch: Batch, scale: number): void {
+  const bag = latheGeo([[0,-0.5],[0.21,-0.48],[0.35,-0.34],[0.4,-0.06],[0.39,0.12],[0.32,0.22],[0.18,0.26],[0.13,0.34],[0,0.35]], 28);
+  batch.add(bag, M(0, 0, 0, 0.3, 0, 0, [scale * 0.67, scale, scale * 1.13]), HIDE);
+  for (const [a, b] of [[0.05, 0.165], [-0.25, 0.19]]) {
+    const strap = new THREE.TorusGeometry(b * scale * 2, 0.018 * scale, 5, 25);
+    batch.add(strap, M(0, a * scale, 0, 0, Math.PI / 2, 0, [0.69, 1.18, 1]), HEMP_PROP);
+    strap.dispose();
+  }
+  for (let i = 0; i < 10; i++) {
+    const y = (-0.44 + i * 0.06) * scale;
+    const z = (0.44 - Math.abs(y / scale + 0.08) * 0.39) * scale;
+    batch.beam(-0.021 * scale, y, z, 0.021 * scale, y + 0.029 * scale, z, 0.01 * scale, HEMP_PROP);
+  }
+  batch.cyl(0, 0.29 * scale, 0, 0.090 * scale, 0.12 * scale, 0.09 * scale, { ...WOOD, seg: 12 });
+}
+
+export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, world: WorldScript): (dt: number) => void {
+  const mesh = new THREE.Group();
+  mesh.name = 'Lastwater’s water and field equipment';
+  parent.add(mesh);
+  const skin = prop(mesh, 'seamed morning delivery skin', (b) => skinPack(b, 0.89));
+  const left = tie(mesh), right = tie(mesh), stream = tie(mesh, SEA);
+  stream.scale.x = stream.scale.z = 0.42;
+  const pourFrom = new THREE.Vector3(), pourTo = new THREE.Vector3();
+
+  const { x: lx, z: lz } = QUEST_SITES.find((s) => s.id === 'nettle_load')!;
+  const ly = h(lx, lz);
+  const hook = p(lx, ly + 3.40, lz);
+  prop(mesh, 'notched lash training crosspiece', (b) => {
+    for (const side of [-1, 1]) {
+      const x = lx + 1.35 * side, z = lz - 0.28;
+      b.beam(x, ly - 0.19, z, x - 0.16 * side, ly + 3.51, z + 0.28, 0.091, { ...WOOD, round: true });
+      b.beam(x - 0.75 * side, ly - 0.12, z - 0.65, x, ly + 1.45, z, 0.054, WOOD);
+      for (let j = 0; j < 5; j++) b.cyl(x - 0.14 * side, ly + 3.19 + j * 0.04, lz, 0.109, 0.109, 0.028, { ...HEMP_PROP, seg: 9 });
+    }
+    b.beam(lx - 1.43, ly + 3.38, lz, lx + 1.43, ly + 3.38, lz, 0.108, WOOD);
+  });
+  const load = prop(mesh, 'nettle’s weighted hide and brass eye', (b) => {
+    skinPack(b, 0.61);
+    const eye = new THREE.TorusGeometry(0.17, 0.031, 7, 19);
+    b.add(eye, M(0, 0.36, 0.015), { ...IRON, color: 0xac8650 });
+    eye.dispose();
+    b.beam(-0.32, -0.30, -0.11, 0.28, -0.29, -0.11, 0.055, IRON);
+  });
+  const lashLine = tie(mesh);
+  const loadTop = new THREE.Vector3();
+  const fulcrum = p(lx, ly + 0.42, lz);
+
+  const [packed, open] = ergFoundation(mesh);
+  const nests = world.barbNests.map((n) => {
+    const brood = barbNest(mesh, n.id);
+    brood.holder.position.set(n.x, h(n.x, n.z) + 0.09, n.z);
+    return { ...brood, id: n.id };
+  });
+  const wire = new GroundWire(mesh);
+  const conductors = ['west', 'east', 'south'].map((side, i) => {
+    const site = QUEST_SITES.find((s) => s.id === `glass_conductor_${i + 1}`)!;
+    return makeConductorHandle(mesh, side, site.x, site.z);
+  });
+  let age = 0;
+  return (dt) => {
+    age += dt;
+    const d = life.delivery;
+    skin.visible = left.visible = right.visible = d.visible;
+    stream.visible = d.visible && d.state === 'pouring';
+    if (d.visible) {
+      const tilt = d.state === 'pouring' ? Math.sin(Math.PI * d.progress) * 1.22 : Math.sin(age * 1.75) * 0.11;
+      skin.position.copy(d.pos);
+      skin.rotation.set(tilt, Math.atan2(d.right.x - d.left.x, d.right.z - d.left.z), Math.sin(age * 2.5) * 0.10);
+      if (d.state === 'stacking') skin.scale.y = 0.72; else skin.scale.y = 1;
+      pourFrom.copy(d.pos);
+      pourFrom.y += 0.28;
+      stretch(left, d.left, pourFrom);
+      stretch(right, d.right, pourFrom);
+      if (stream.visible) {
+        pourFrom.z += 0.35;
+        pourTo.copy(pourFrom).y -= 0.8;
+        stretch(stream, pourFrom, pourTo);
+      }
+    }
+    const l = world.lesson.load;
+    load.visible = true;
+    load.position.copy(l.active ? l.pos : fulcrum);
+    load.rotation.z = l.caught ? 0.27 : Math.sin(l.age * 3) * 0.18;
+    lashLine.visible = l.active && !l.caught;
+    if (lashLine.visible) { loadTop.copy(load.position).y += 0.45; stretch(lashLine, hook, loadTop); }
+    packed.visible = !world.lesson.foundationExposed;
+    open.visible = world.lesson.foundationExposed;
+    for (const n of nests) n.barb.visible = !G.story?.has(`picked:${n.id}`);
+    const via = Number(G.story?.get('glass_grounded_via')) || 0;
+    for (const [i, c] of conductors.entries()) {
+      c.handle.rotation.x = via === i + 1 ? -0.86 : G.story?.has('glass_key_placed') ? -0.13 : 0.18;
+      c.core.visible = !!G.story?.has(`set:glass_conductor_${i + 1}`);
+    }
+    wire.update(world.conduction, via > 0 ? 2.4 : 0.85);
+  };
+}
+
+function ergFoundation(parent: THREE.Object3D): [THREE.Mesh, THREE.Mesh] {
+  const { x, z } = QUEST_SITES.find((s) => s.id === 'erg_foundation')!;
+  const packed = prop(parent, 'sand-crusted Erg keyway', (b) => {
+    for (let i = 0; i < 8; i++) {
+      const a = i * 2.399, r = 0.16 + i * 0.18;
+      b.box(Math.sin(a) * r, 0.02 + Math.cos(a) * 0.05, Math.cos(a) * r, 0.56 + (i % 3) * 0.19, 0.15, 0.44,
+        { color: 0xc0a080, color2: 0xc9ab83, surf: S.STONE, ry: a, rx: 0.05 * Math.sin(a), ground: null, taper: 0.2, tint: 0.08 });
+    }
+  });
+  const open = prop(parent, 'uncovered Erg keyway', (b) => {
+    for (const side of [-1, 1]) {
+      b.box(side * 0.58, -0.16, 0, 0.42, 0.27, 1.82, { color: PAL.stoneDark, color2: PAL.stone, surf: S.STONE, taper: 0.055, ground: null });
+      b.box(side * 0.44, 0.091, 0, 0.025, 0.025, 1.64, { color: PAL.brass, surf: S.METAL, ground: null });
+    }
+    b.box(0, -0.02, 0, 0.58, 0.045, 1.7, { color: 0x423b31, surf: S.METAL, ground: null });
+    for (let i = 0; i < 5; i++) b.box(0, 0.027, 0.3 * i - 0.6, 0.25, 0.04, 0.07, IRON);
+  });
+  const y = h(x, z) + 0.04;
+  packed.position.set(x, y, z);
+  open.position.copy(packed.position);
+  packed.rotation.y = open.rotation.y = Math.PI / 3;
+  return [packed, open];
+}
+
+function barbNest(parent: THREE.Object3D, id: string): { holder: THREE.Group; barb: THREE.Mesh } {
+  const holder = new THREE.Group();
+  holder.name = id;
+  parent.add(holder);
+  prop(holder, 'rib-nest wicker and catch straps', (b) => {
+    for (let i = 0; i < 21; i++) {
+      const a = i * 1.96, d = 0.29 + 0.4 * Math.abs(Math.sin(i * 3.11));
+      const s = Math.sin(a), c = Math.cos(a);
+      b.beam(s * d, 0.04 + 0.03 * (i % 3), c * d, Math.sin(a + 1.7) * 0.71, 0.15 + 0.035 * (i % 5), Math.cos(a + 1.7) * 0.73,
+        0.018 + 0.007 * (i % 3), { ...WOOD, color: i % 4 ? PAL.frondDead : PAL.rope, round: true });
+    }
+    pot(b, 0.69, 0, -0.17, 2, 0.40, 0x825b42, 0.75);
+  });
+  const barb = prop(holder, 'Singer barb snagged in reeds', (b) => {
+    for (const a of [-0.67, 0.09, 0.51]) {
+      b.frame(a * 0.36, 0.08 + Math.abs(a) * 0.13, 0.16, a, () => {
+        const tip = new THREE.BufferGeometry();
+        tip.setAttribute('position', new THREE.Float32BufferAttribute([-0.095,0,0.26,0.095,0,0.26,0,0.16,0.23,-0.043,0.20,-0.16,0.04,0.18,-0.16,0,0.42,-0.34], 3));
+        tip.setIndex([0,2,1,0,3,2,1,2,4,2,3,5,2,5,4,0,1,4,0,4,3,3,4,5]);
+        tip.computeVertexNormals();
+        b.add(tip, null, { color: 0xc2b696, color2: 0xf1dfb2, surf: S.BONE, ground: null });
+        tip.dispose();
+      });
+    }
+  });
+  return { holder, barb };
+}
+
+function makeConductorHandle(parent: THREE.Object3D, side: string, x: number, z: number): { handle: THREE.Group; core: THREE.Mesh } {
+  const a = Math.atan2(POI.spire_glass.x - x, POI.spire_glass.z - z);
+  const mount = new THREE.Group();
+  mount.name = `${side} conductor linkage`;
+  mount.position.set(x - Math.sin(a) * 1.08, h(x, z) + 0.10, z - Math.cos(a) * 1.08);
+  mount.rotation.y = a;
+  parent.add(mount);
+  prop(mount, 'bronze grounded lever saddle', (b) => {
+    b.box(0, -0.13, 0, 0.9, 0.25, 0.44, { color: PAL.stone, color2: PAL.stoneDark, surf: S.STONE, ground: null, taper: 0.18 });
+    for (const s of [-1, 1]) b.box(s * 0.24, 0.105, 0, 0.13, 0.34, 0.19, { ...IRON, color: 0x64563d });
+    b.beam(-0.45, 0.35, 0, 0.45, 0.35, 0, 0.054, { ...IRON, round: true });
+  });
+  const handle = new THREE.Group();
+  handle.position.y = 0.35;
+  mount.add(handle);
+  prop(handle, 'copper branch lever', (b) => {
+    b.beam(0, 0, 0, 0, 0.8, -0.3, 0.046, { ...IRON, color: 0x885c3c });
+    b.beam(-0.20, 0.80, -0.30, 0.20, 0.80, -0.30, 0.051, { ...WOOD, round: true });
+  });
+  const core = prop(mount, 'seated fulgurite', (b) => {
+    b.cyl(0, 0.72, 0.72, 0.11, 0.15, 0.6, { color: 0x8fcdcf, color2: 0x9ef0df, surf: S.GLASS, glow: 1.15, ry: 0.75, ground: null });
+    b.box(0, 0.99, 0.72, 0.3, 0.035, 0.28, { ...IRON, color: 0x696c48, ry: 0.3 });
+  });
+  return { handle, core };
+}
+
+class GroundWire {
+  private readonly line: THREE.Line;
+  private readonly points = new THREE.Float32BufferAttribute(new Float32Array(11 * 3), 3).setUsage(THREE.DynamicDrawUsage);
+
+  constructor(parent: THREE.Object3D) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', this.points);
+    const m = new THREE.LineBasicMaterial({ color: 0x8fcce0, transparent: true, opacity: 0.62 });
+    this.line = new THREE.Line(g, m);
+    this.line.frustumCulled = false;
+    this.line.visible = false;
+    parent.add(this.line);
+  }
+
+  update(c: WorldScript['conduction'], duration: number): void {
+    this.line.visible = c.active;
+    if (!c.active) return;
+    const forward = Math.min(1, c.age / duration);
+    for (let i = 0; i <= 10; i++) {
+      const t = forward * i / 10, fade = Math.sin(Math.PI * t);
+      const x = THREE.MathUtils.lerp(c.from.x, c.to.x, t) + Math.cos(i * 1.72 + c.age * 25) * 0.16 * fade;
+      const z = THREE.MathUtils.lerp(c.from.z, c.to.z, t) + Math.sin(i * 2.13 + c.age * 17) * 0.17 * fade;
+      const y = Math.max(h(x, z) + 0.17, THREE.MathUtils.lerp(c.from.y, c.to.y, t) - 0.61 * fade);
+      this.points.setXYZ(i, x, y, z);
+    }
+    this.points.needsUpdate = true;
+  }
+}
