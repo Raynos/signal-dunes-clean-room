@@ -14,6 +14,12 @@ The staged lenses use the same runtime actors, positions, daylight and frame cro
 
 The work scene drew 35 scene calls and 26 shadow calls on desktop, and 27 and 26 on the phone tier. Across all passes it stayed at 73 and 65 calls, respectively. The original profiles in the same measurement fixture were 64 and 56 calls. Total triangles in those views were about 300,000 and 203,000. These are browser measurements. At 16 m the original and new outer garments both show dark breakup. Disabling standard receive-shadow and hide-grain slope independently did not remove it.
 
+### Sewn surfaces at street distance
+
+[Phone-tier 16 m camera, corrected](story-proof/travelers/road-sewn-phone.jpg). Plain physically based material, stripped fabric shading, and forced full sun all retained the dark pattern. Turning off crowd reduction removed it. The 14 mm grid had collapsed opposite faces of a coat whose outer cloth and lining are only 2 mm apart. The eye's reducer now clusters within each connected sewn surface. The cheaper sun index and its original cost stay available. A test packs two oppositely wound cloth layers into the same cells and checks their separate reduced triangles.
+
+The matched 480 × 850 road view submitted 64 calls and 188,858 triangles across the scene, shadows and post, compared with 64 and 230,072 with crowd reduction disabled. The eight landscape and portrait phone-tier production lenses compiled and rendered without console errors. The heaviest Narrows frame took 177 calls and 655,840 triangles. Ten Supply rope samples peaked at 180 calls and 652,280 triangles, within the 184 / 671,000 guard. Lens tests used a desktop browser at phone settings.
+
 ## Read receipts
 
 | Entry | API | Starting values and traps |
@@ -69,6 +75,8 @@ The work scene drew 35 scene calls and 26 shadow calls on desktop, and 27 and 26
 
 - [Staged postgame memory return](story-proof/memory-return-staged.jpg). Desktop inputs walked from the Kettle House to Onnoway’s wall, entered the Rusk memory and left through Pause. A second entry followed by browser reload reached the ordinary title, then Continue returned to the wall at (−14.10, −12.95, −7.14). The game kept both attempts, the Kettle checkpoint, 535 health and three drinks. The staged world retained its dead mountain.
 - [Staged postgame rescue](story-proof/north-rescue-staged.jpg). From the Kettle House the courier walked to the north wreck and used all three prompts at full health. Salek and Nadi advanced toward Lastwater after the rescue. The save held the repaired shade and the wagon pulled off the road.
+- [Rescue earned after the ending](story-proof/north-rescue-earned.jpg). A copy of the completed native touch adventure continued at Kettle House and walked around the east gate to the three northern prompts. The rescue completed at 535 health and three drinks. Both drovers were walking home during the captured frame. The save kept the repaired shade, the wagon pulled off the road, the completed ending, and the named rest.
+- [Relay entered from the earned wall](story-proof/memory-relay-earned.jpg) and [Continue after reload in its second attempt](story-proof/memory-return-earned.jpg). Ordinary desktop input from another copy of the completed adventure entered the three-fight relay, left through Pause, entered a second time and reloaded. Continue restored the courier at Onnoway’s wall (−14.60, −12.95, −6.73) with 535 health, three drinks, both attempts, The Long Signal and the completed ending. The replay checks cover entry and return. The fights were left during the first round.
 
 ## Presentation handoffs
 

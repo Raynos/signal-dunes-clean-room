@@ -7,16 +7,44 @@ import { skipCut } from './visibility';
 const steps = [.014, .028, .059, .123, .236];
 const GENERAL=2;
 const lods = new WeakMap<THREE.BufferGeometry, Array<THREE.BufferGeometry|undefined>>();
+const surfaceIds = new WeakMap<THREE.BufferGeometry, Uint32Array>();
 interface Pick {source:THREE.BufferGeometry; active:THREE.BufferGeometry; level:number}
 const picks = new WeakMap<THREE.SkinnedMesh,Pick>();
 const world = new THREE.Vector3();
 
-export function reducedSkin(g:THREE.BufferGeometry, cell:number) {
+/** The lining, outside and trim of a coat can all lie in the same 14 mm cell.
+ * Keep each sewn piece's samples separate so opposing normals and weighted
+ * outside edges cannot be replaced by the lining when seen from the eye. */
+function sewnSurfaces(g: THREE.BufferGeometry): Uint32Array {
+  const saved = surfaceIds.get(g);
+  if (saved) return saved;
+  const ids = new Uint32Array(g.getAttribute('position').count);
+  for (let i = 0; i < ids.length; i++) ids[i] = i;
+  const find = (vertex: number) => {
+    while (ids[vertex] !== vertex) {
+      ids[vertex] = ids[ids[vertex]];
+      vertex = ids[vertex];
+    }
+    return vertex;
+  };
+  const indices = g.index!.array;
+  for (let i = 0; i < indices.length; i += 3) {
+    const root = find(indices[i]);
+    ids[find(indices[i + 1])] = root;
+    ids[find(indices[i + 2])] = root;
+  }
+  for (let i = 0; i < ids.length; i++) ids[i] = find(i);
+  surfaceIds.set(g, ids);
+  return ids;
+}
+
+export function reducedSkin(g:THREE.BufferGeometry, cell:number, keepSurfaces=g.userData.tailored === true) {
   const {position,skinIndex:bones,skinWeight:weights} = g.attributes;
   const index = g.index;
   if (!position || !index || !bones || !weights || index.count<1200 || g.groups.length) return g;
   const n=position.count;
-  const cluster = new Map<number,number>();
+  const surfaces = keepSurfaces ? sewnSurfaces(g) : null;
+  const clusters = new Map<number, Map<number, number>>();
   const reps = new Uint32Array(n);
   const owner = new Uint32Array(n);
   const error = new Float32Array(n);
@@ -27,6 +55,9 @@ export function reducedSkin(g:THREE.BufferGeometry, cell:number) {
     let j=4*i;
     for(let k=j+1;k<4*i+4;k++) if(weights.array[k]>weights.array[j]) j=k;
     const id=(((bones.array[j]*4096+a)*4096+b)*4096+c);
+    const surface = surfaces?.[i] ?? 0;
+    let cluster = clusters.get(surface);
+    if (!cluster) clusters.set(surface, cluster = new Map());
     let p=cluster.get(id);
     if(p===undefined) {
       cluster.set(id,p=i);
@@ -54,7 +85,7 @@ export function reducedSkin(g:THREE.BufferGeometry, cell:number) {
   return reduced;
 }
 
-function levelFor(g:THREE.BufferGeometry,level:number) {
+function levelFor(g:THREE.BufferGeometry,level:number,shadow=false) {
   if(!level)return g;
   let set=lods.get(g);
   if(!set){
@@ -64,7 +95,8 @@ function levelFor(g:THREE.BufferGeometry,level:number) {
       lods.delete(g);
     });
   }
-  return set[level]??=reducedSkin(g,steps[level-1]);
+  const slot = shadow ? level + steps.length : level;
+  return set[slot]??=reducedSkin(g,steps[level-1],!shadow && g.userData.tailored === true);
 }
 
 // The local sun atlas covers 68 m with at most 2048 texels. Use the
@@ -78,7 +110,7 @@ function sunDetail(mesh:THREE.SkinnedMesh) {
     if(!g.index || g.index.count<15000 || !(shadow as THREE.OrthographicCamera).isOrthographicCamera) return;
     const current=picks.get(mesh);
     if(!current || current.source!==g || current.level!==0) return;
-    const reduced=levelFor(g,1);
+    const reduced=levelFor(g,1,true);
     if(reduced===g || !reduced.index) return;
     original=g.index;
     g.setIndex(reduced.index);
