@@ -17,6 +17,8 @@ import { POI_COLOR, drawIcon } from './zoneMap';
 import { clamp01, el, esc } from './dom';
 import type { UI, UISettings } from './index';
 
+const seal = '<span class="signal-seal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+
 export type Panel =
   | 'inventory' | 'quests' | 'map' | 'settings' | 'pause' | 'shop' | 'bounties' | 'dialog' | 'title' | 'death' | 'character' | null;
 
@@ -158,6 +160,11 @@ export class Screens {
   /** Close what is open (Esc, the X, the backdrop). The title needs a choice, so it stays. */
   close() {
     const p = this.cur;
+    if (p === 'title' && this.armNew) {
+      this.armNew = false;
+      this.renderTitle();
+      return;
+    }
     if (p === null || p === 'title' || p === 'death') return;
     if (this.fromTitle) {
       // Settings opened from the title go back to it.
@@ -197,6 +204,7 @@ export class Screens {
 
   private sync() {
     const c = this.cur;
+    G.titleActive = c === 'title' || this.fromTitle;
     this.ui.root.dataset.hud = c === null ? 'on' : 'off';
     G.input?.setGameplayEnabled(c === null);
     const paused = PAUSES.has(c);
@@ -271,7 +279,10 @@ export class Screens {
         if (n >= 0 && this.dlgDone) this.dlgChoose(n);
       }
     } else if (c === 'title') {
-      if (code === 'Enter' || code === 'Space') this.act(hasSave() ? 'continue' : 'new', '', this.scr.title);
+      if ((code === 'Enter' || code === 'Space') && !this.armNew && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        this.act(hasSave() ? 'continue' : 'new', '', this.scr.title);
+      }
     } else if (c === 'death') {
       if (code === 'Enter' || code === 'Space') this.act('rise', '', this.scr.death);
     } else if ((HUB as readonly string[]).includes(c as string)) {
@@ -618,9 +629,16 @@ export class Screens {
 
   private renderTitle() {
     const info = saveInfo();
-    const when = info ? new Date(info.savedAt) : null;
-    const sv = when ? `Last rest: ${when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : '';
-    this.show('title', `<div class="dim"></div><div class="logo"><div class="sig">The Long Signal</div><h1>Signal Dunes</h1><div class="rule"></div><p>Something under the sand is singing.</p></div><div class="tmenu">${info ? `<div class="bt gold" data-act="continue">Continue</div><div class="sv">${sv}</div>` : ''}<div class="bt${info ? '' : ' gold'}" data-act="new">${this.armNew ? 'Erase the old journey?' : 'New Game'}</div><div class="bt ghost" data-act="title-settings" style="color:#f6e7c4">Settings</div></div><div class="tfoot">A desert, a whip, a very large secret</div>`);
+    const when = info && info.savedAt > 0 ? new Date(info.savedAt) : null;
+    const saveDate = when ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(when) : '';
+    const dated = when ? `<small><time datetime="${when.toISOString()}">${esc(saveDate)}</time></small>` : '';
+    const ready = (action: string, label: string, primary = false, detail = '') =>
+      `<button type="button" class="title-action${primary ? ' primary' : ''}" data-act="${action}"><span>${label}${detail}</span>${icon('next')}</button>`;
+    const actions = this.armNew
+      ? `<div class="title-confirm"><h2>Begin again?</h2><p>Your last journey${saveDate ? ` from ${esc(saveDate)}` : ''} will be replaced.</p></div>${ready('new-confirm', 'Replace saved journey', true)}${ready('new-cancel', 'Keep my journey')}`
+      : `${info ? ready('continue', 'Continue', true, dated) : ''}${ready('new', 'New Game', !info)}${ready('title-settings', 'Settings')}`;
+    this.show('title', `<div class="dim"></div><div class="arrival-frame" aria-hidden="true"></div><div class="title-inner"><div class="logo title-logo">${seal}<p class="title-kicker">The Long Signal</p><h1 aria-label="Signal Dunes">Signal<br />Dunes</h1><p class="title-hook">Something under the sand is singing.</p></div><nav class="tmenu title-menu" aria-label="Main menu">${actions}</nav></div>`);
+    if (this.armNew) this.scr.title.querySelector<HTMLButtonElement>('[data-act="new-cancel"]')?.focus({ preventScroll: true });
   }
 
   private renderDeath() {
@@ -664,8 +682,10 @@ export class Screens {
       case 'title': this.open('title'); return;
       case 'title-settings': this.cur = 'settings'; this.fromTitle = true; break;
       case 'continue': this.hide(); G.audio?.unlock?.(); return;
+      case 'new-cancel': this.armNew = false; break;
+      case 'new-confirm': if (this.armNew) this.startNew(); return;
       case 'new':
-        if (hasSave() && !this.armNew) {
+        if (hasSave()) {
           this.armNew = true;
           break;
         }
