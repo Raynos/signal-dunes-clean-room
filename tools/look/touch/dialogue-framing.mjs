@@ -7,7 +7,8 @@ import { Phone, delay, wrapped } from './phone.mjs';
 const { values } = parseArgs({ options: {
   url:{type:'string',default:'http://127.0.0.1:5474/'}, save:{type:'string'}, speaker:{type:'string',default:'nettle'},
   session:{type:'string',default:'dunes-dialogue-framing'}, out:{type:'string',default:'shots/dialogue-framing'},
-  layout:{type:'string',default:'portrait'}, 'also-rotate':{type:'boolean'}, strict:{type:'boolean'},
+  layout:{type:'string',default:'portrait'}, 'also-rotate':{type:'boolean'}, large:{type:'boolean'},
+  choices:{type:'boolean'}, 'exit-check':{type:'boolean'}, tight:{type:'boolean'}, strict:{type:'boolean'},
 } });
 if (!values.save || !['portrait','landscape','desktop'].includes(values.layout)) throw Error('Use an earned checkpoint and a supported layout.');
 const directory=resolve(values.out), url=new URL(values.url), desk=values.layout==='desktop';
@@ -22,7 +23,7 @@ const state=()=>page.eval(`(() => {
   const p=G.motor.pos, a=actor.pos;
   return {x:p.x,y:p.y,z:p.z,target:{x:a.x,y:a.y,z:a.z},yaw:G.cam.yaw,pitch:G.cam.pitch,near:G.interact.nearest?.id,
     options:G.interact.alternatives().map(p=>p.id),look:G.input.settings.touchSensitivity*G.input.lookScale,
-    panel:G.ui.panel,speaker:G.dialog.npcId,mode:G.motor.state,health:G.rpg.hp};
+    panel:G.ui.panel,speaker:G.dialog.npcId,mode:G.motor.state,health:G.rpg.hp,grounded:G.motor.grounded};
 })()`);
 const targetIds=[`npc_${values.speaker}`,`traveler_${values.speaker}`];
 const planar=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
@@ -39,6 +40,7 @@ try {
   if(desk) await key('Enter','Enter',13,45,'\r');
   else if(!await phone.act('continue')) throw Error('No Continue for this earned save.');
   await phone.waitFor('G.input.gameplayEnabled && !G.titleActive');
+  if(values.large && !desk) await largeReading();
   await approach();
   await phone.waitFor(`G.ui.panel==='dialog' && G.dialog.npcId===${npc}`);
   await capture('opening');
@@ -46,9 +48,28 @@ try {
     await phone.rotate(values.layout==='portrait'?'landscape':'portrait');
     await capture('rotated');
   }
+  if(values.choices){
+    for(let i=0;i<8 && !await page.eval('!!document.querySelector(".scr.on .dbox.pick")');i++) {
+      await continueLine();
+      await delay(140);
+    }
+    await phone.waitFor('!!document.querySelector(".scr.on .dbox.pick")',2000);
+    await capture('choices');
+    if(values['also-rotate']&&!desk){
+      await phone.rotate(values.layout);
+      await capture('choices-return');
+    }
+  }
   if(values.strict && report.frames.some(frame=>frame.faces.some(face=>!face.front||face.y>frame.panelTop-13||face.x<24||face.x>frame.width-24))) {
     throw Error('A speaker head leaves the live dialogue frame.');
   }
+  if(values.tight && values.strict){
+    const opening=report.frames[0];
+    if(!report.approach || report.approach.gap>=.55 || opening.gap<.87 || !opening.grounded || opening.colliderError>.001) {
+      throw Error('The overlap or its physical separation was not reproduced.');
+    }
+  }
+  if(values['exit-check']) await exitAndLook();
 } catch(e) {
   report.failure=String(e);
   report.blocker=await state().catch(()=>null);
@@ -71,10 +92,56 @@ async function turn(difference,s){
   if(!desk) return phone.look(difference,0,s.look);
   const dx=-Math.max(-1.3,Math.min(1.3,difference))/.0022;
   const count=Math.ceil(Math.abs(dx)/22);
-  const move=x=>page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y:435,button:'none',buttons:0});
+  const move=(x,y=435)=>page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y,button:'none',buttons:0});
   // A menu resets the initial mouse sample. Whole turns stay within the central field.
+  await move(32,32);
   await move(720-dx/2);
   for(let i=1;i<=count;i++){await delay(17);await move(720-dx/2+dx*i/count);}
+}
+
+async function largeReading(){
+  if(!await phone.pad('pause') || !await phone.act('tab','Settings') || !await phone.act('option-page','Accessibility')) throw Error('No Accessibility settings.');
+  const sel='.scr.on #opt-textScale';
+  for(let i=0;i<5&&!await phone.point(sel);i++){
+    const scroller=await phone.point('.scr.on .option-body');
+    if(!scroller)throw Error('No Accessibility scroll field.');
+    await phone.drag(scroller,0,-155,195);
+  }
+  const slider=await phone.point(sel);
+  if(!slider)throw Error('The reading scale is unavailable.');
+  const right=await page.eval(`document.querySelector('${sel}').getBoundingClientRect().right`);
+  await phone.press({x:right-2,y:slider.y});
+  await phone.waitFor('G.ui.settings.textScale===1.3');
+  await phone.act('close');
+  report.textScale=1.3;
+}
+
+async function continueLine(){
+  if(desk)await key('KeyF','f',70);
+  else await phone.act('dlg-next');
+}
+
+async function exitAndLook(){
+  if(desk)await key('Escape','Escape',27);
+  else {
+    for(let i=0;i<14&&await page.eval('G.dialog.isOpen');i++){
+      const choices=await page.eval(`[...document.querySelectorAll('.scr.on [data-act="dlg-choice"]')].map(b=>({arg:b.dataset.arg,text:b.innerText}))`);
+      if(choices.length){
+        const answer=choices.find(p=>/leave|farewell|goodbye|thank you|I will light/i.test(p.text))??choices.at(-1);
+        if(!await phone.tap(`.scr.on [data-act="dlg-choice"][data-arg="${answer.arg}"]`)) throw Error('Cannot reach the visible dialogue choice.');
+      }else await continueLine();
+      await delay(130);
+    }
+  }
+  await phone.waitFor('G.input.gameplayEnabled && !G.dialog.isOpen',3500);
+  const before=await state();
+  if(desk)await turn(.43,before);
+  else await phone.look(.43,0,before.look);
+  await delay(180);
+  const after=await state();
+  report.return={yaw:wrapped(after.yaw-before.yaw),panel:after.panel,mode:after.mode};
+  if(Math.abs(report.return.yaw)<.30)throw Error('Native look did not resume after dialogue.');
+  await phone.screenshot('return-to-play');
 }
 
 async function approach(){
@@ -83,6 +150,8 @@ async function approach(){
     if(!s)throw Error('The speaker is absent.');
     if(s.panel==='dialog')return;
     if(targetIds.includes(s.near)){
+      const stance=values.tight&&!desk?await narrowApproach(s):s;
+      report.approach={...stance,gap:planar(stance,stance.target)};
       await phone.screenshot('approach');
       if(desk)await key('KeyF','f',70);
       else await phone.tap('.sd-ui .w-prompt.on');
@@ -98,24 +167,42 @@ async function approach(){
     const next=path.find(p=>planar(s,p)>1.6)??s.target;
     const d=wrapped(Math.atan2(s.x-next.x,s.z-next.z)-s.yaw);
     if(Math.abs(d)>.10){await turn(d,s);continue;}
-    const ms=Math.max(110,Math.min(570,planar(s,next)*135));
+    const cap=Math.max(125,(planar(s,s.target)-1.6)*143);
+    const ms=Math.max(110,Math.min(570,cap,planar(s,next)*135));
     if(desk)await key('KeyW','w',87,ms);
     else await phone.walk(0,1,ms);
   }
   throw Error('The native path did not reach the speaker.');
 }
 
+async function narrowApproach(s){
+  // Close the last steps with a light stick. The engine still owns all movement.
+  for(let i=0;i<14;i++){
+    const dx=s.target.x-s.x,dz=s.target.z-s.z;
+    const gap=Math.hypot(dx,dz);
+    if(gap>.17&&gap<.48&&s.grounded)return s;
+    const c=Math.cos(s.yaw),n=Math.sin(s.yaw),step=(gap>.32?1:-1)*.46/Math.max(.025,gap);
+    await phone.walk((c*dx-n*dz)*step,(-n*dx-c*dz)*step,Math.min(260,Math.max(125,(gap-.32)*390)));
+    await delay(130);
+    s=await state();
+  }
+  throw Error('The real stick could not close to an overlap.');
+}
+
 async function capture(name){
   await delay(890);
   const frame=await page.eval(`(() => {
     const actor=G.npcs.get(${npc}) ?? G.social.people.find(p=>p.id===${npc})?.actor;
-    const camera=G.camera, head=G.playerRig.body.bones.head;
+    const camera=G.camera, head=G.playerRig.body.bones.head, feet=G.motor.pos;
+    const body=G.motor.body.translation();
     const panel=document.querySelector('.scr.on .dbox').getBoundingClientRect();
     const point=(x)=>{const v=x.clone().project(camera);return {x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2,front:v.z>-1&&v.z<1,world:x.toArray()}};
     const map=(bone,feet,height)=>bone ? bone.localToWorld(feet.clone().set(0,.081,-.063)) : feet.clone().add(feet.clone().set(0,height*.91,0));
     return {width:innerWidth,height:innerHeight,panelTop:panel.top,headroom:panel.top/innerHeight,
       faces:[point(map(head,G.motor.pos,1.8)),point(map(actor.body?.root?.getObjectByName('head') ?? actor.root.getObjectByName('head'),actor.pos,actor.height))],
-      camera:camera.position.toArray(),player:G.motor.pos.toArray(),npc:actor.pos.toArray(),fov:camera.fov,distance:G.cam.boom,
+      camera:camera.position.toArray(),player:feet.toArray(),npc:actor.pos.toArray(),fov:camera.fov,distance:G.cam.boom,
+      gap:Math.hypot(feet.x-actor.pos.x,feet.z-actor.pos.z),grounded:G.motor.grounded,
+      colliderError:Math.hypot(feet.x-body.x,feet.z-body.z),
       lens:G.cam.dialogue?.debug ?? null,choice:document.querySelector('.dbox.pick')!==null};
   })()`);
   report.frames.push({name,...frame});

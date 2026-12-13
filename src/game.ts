@@ -118,9 +118,15 @@ export async function startGame(stage: Stage) {
   });
   G.events.on('dialog:open', (e) => {
     const speaker = cam.dialogue.open(e.npc);
-    if (speaker) motor.yaw = Math.atan2(motor.pos.x - speaker.pos.x, motor.pos.z - speaker.pos.z);
+    if (speaker) {
+      motor.makeConversationSpace(speaker.pos);
+      motor.yaw = Math.atan2(motor.pos.x - speaker.pos.x, motor.pos.z - speaker.pos.z);
+    }
   });
-  G.events.on('dialog:close', () => cam.dialogue.close());
+  G.events.on('dialog:close', () => {
+    cam.dialogue.close();
+    motor.cancelConversationStep();
+  });
   let titleTime = 0, onTitle = false;
   stage.camera = (_dt, rawDt) => {
     if (G.titleActive) {

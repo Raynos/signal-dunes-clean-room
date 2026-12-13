@@ -51,6 +51,7 @@ export class DialogueLens {
   private readonly forward = new Vector3();
   private readonly eyeTarget = new Vector3();
   private readonly viewTarget = new Vector3();
+  private readonly stagedAt = new Vector3();
 
   debug?: { open: number; score: number };
 
@@ -74,8 +75,9 @@ export class DialogueLens {
       if (this.probeTime <= 0 || this.aspect !== aspect) {
         const box = document.querySelector('.scr.dlg.on .dbox');
         const panel = (box?.getBoundingClientRect().top ?? innerHeight * .62) / Math.max(1, innerHeight);
-        if (!this.picked || Math.abs(panel - this.panel) > .025 || this.aspect !== aspect) {
+        if (!this.picked || Math.abs(panel - this.panel) > .025 || this.aspect !== aspect || this.stagedAt.distanceToSquared(G.motor.pos) > .075 ** 2) {
           this.pick(position, aspect, panel);
+          this.stagedAt.copy(G.motor.pos);
           this.panel = panel;
           this.aspect = aspect;
         }
