@@ -9,10 +9,12 @@ import * as THREE from 'three';
 import { damp, lerp } from '../core/math';
 import { AIR, look, oldLight, replaceChunk } from './air';
 import { SUN_PARS, SUN_UNIFORMS, directLightChunk, farLight } from './sunDepth';
+import { FIRE_LIGHT, HEARTH_PARS } from './firelight';
 import { WIND_DIR } from '../world/zone';
 
 export const U = {
   ...SUN_UNIFORMS,
+  ...FIRE_LIGHT,
   uLeftHeel: {value:new THREE.Vector3(0,-999,0)},
   uLeftToe: {value:new THREE.Vector3(0,-999,0)},
   uRightHeel: {value:new THREE.Vector3(0,-999,0)},
@@ -109,6 +111,7 @@ float terrainShadow(vec3 wp, float groundY) {
 }
 
 ${SUN_PARS}
+${HEARTH_PARS}
 // Hemisphere ambient.
 vec3 atmoAmbient(vec3 n) {
   float k = n.y * 0.5 + 0.5;
@@ -211,6 +214,8 @@ export function atmo<T extends THREE.Material>(mat: T, opts: AtmoOpts = {}): T {
         vec3 ambOnly = atmoAmbient(normalize((vec4(normal, 0.0) * viewMatrix).xyz)) * diffuseColor.rgb * 0.55;
         outgoingLight = mix(min(outgoingLight, ambOnly + outgoingLight * 0.32), outgoingLight, tsh);
         ` : 'float tsh = 1.0;'}
+        outgoingLight += firelight(vAtmoWorld, normalize((vec4(normal,0.)*viewMatrix).xyz))
+          * diffuseColor.rgb * .86;
         ${opts.groundContact ? 'outgoingLight *= footsteps(vAtmoWorld);' : ''}
         ${rim > 0 ? `
         vec3 vdir = normalize(cameraPosition - vAtmoWorld);
@@ -334,7 +339,8 @@ if (!oldLight) {
   paint('golden', .00053, 0x2d578c, 0xeddacf, 0x8fb2d3, 0xffe6af, 0x88a7d7, 0xab7c52);
   paint('noon',   .00071, 0x104181, 0xb5d3e6, 0x8bb3d6, 0xfff7de, 0x96bde8, 0xc79e71);
   paint('dusk',   .00113, 0x221d52, 0xde836f, 0x877fac, 0xffad62, 0x6c7db9, 0x884841);
-  paint('night',  .00123, 0x040619, 0x26345c, 0x192649, 0x496497, 0x374576, 0x232131);
+  paint('night',  .00123, 0x040619, 0x26345c, 0x192649, 0x496497, 0x475984, 0x303248);
+  MOODS.night.sunIntensity = .59;
   paint('storm',  .01000, 0x203d66, 0xc78f59, 0x734734, 0xffc978, 0x89716a, 0x7a4d31);
   paint('boss',   .00136, 0x221834, 0xdf5830, 0x905362, 0xff7c39, 0x9688be, 0x914b41);
   U.uFogParams.value.set(.00053, 1/46, 4, .86);
