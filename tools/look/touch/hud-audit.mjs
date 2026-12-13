@@ -75,6 +75,12 @@ try {
           if (tray.rects.some(r => r.role === 'skill')) await phone.pad('skill1');
         }
         if (values['exercise-skills']) entry.skills = await exerciseSkills(hand, size);
+        if (values['exercise-skills'] && values['skill-tray'] && await phone.pad('skill1')) {
+          await phone.waitFor('document.querySelectorAll(".skill-tray:not([hidden]) button:disabled").length === 3');
+          entry.cooldowns = await phone.page.eval(hudMeasureScript);
+          await phone.screenshot(`skill-cooldowns-${fight}-${hand}-${size.join('x')}`);
+          await phone.pad('skill1');
+        }
         let best = -1;
         for (let sample = 0; sample < samples; sample++) {
           const hud = await phone.page.eval(hudMeasureScript);
@@ -114,7 +120,7 @@ try {
 }
 
 if (values.strict) {
-  const measured = results.flatMap(entry => [...entry.frames, entry.tray, entry.returnHud].filter(Boolean));
+  const measured = results.flatMap(entry => [...entry.frames, entry.tray, entry.cooldowns, entry.returnHud].filter(Boolean));
   const failures = measured.filter(hud => hud.outside.length || hud.undersize.length ||
     hud.overlaps.length || hud.rects.some(control => control.blocked > 0));
   if (failures.length || phone.audioWarnings.length) {

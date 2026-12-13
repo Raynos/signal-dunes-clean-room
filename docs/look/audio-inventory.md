@@ -1,6 +1,6 @@
 # Sound registration inventory
 
-Catalogue from the running browser at `c60db9a`. **227 effects, 506 deterministic effect variations, 22 instrument renderers and 13 score states.** The catalogue records maximum available variants. Only selected buffers are rendered at startup. Loop lengths are listed in seconds.
+Catalogue from the running browser. **237 effects, 518 deterministic effect variations, 22 instrument renderers and 13 score states.** The catalogue records maximum available variants. Only selected buffers are rendered at startup. Loop lengths are listed in seconds.
 
 [Listening evidence and gameplay hooks](audio.md).
 
@@ -21,6 +21,8 @@ Restored spires, Undercroft sockets and Journal rubbings The fifth socket has no
 | `voice_call_marrow` | 1 | 5.2 |  |
 | `voice_call_glass` | 1 | 5.2 |  |
 | `voice_call_high` | 1 | 5.2 |  |
+| `signal_gather_1`–`signal_gather_4` | 1 per Voice tier | 0.55 |  |
+| `signal_burst_1`–`signal_burst_4` | 1 per Voice tier | 1.06–1.60 |  |
 
 ### Combat tells and moving sand
 

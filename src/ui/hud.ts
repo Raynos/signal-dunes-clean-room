@@ -184,13 +184,15 @@ export class Hud {
     });
     this.skillTray = el('skill-tray');
     this.skillTray.hidden = true;
+    this.skillTray.setAttribute('role', 'group');
+    this.skillTray.setAttribute('aria-label', 'Choose a skill');
     this.ui.hudLayer.appendChild(this.skillTray);
     this.btn.skill1.el.addEventListener('signal:skills', () => { this.skillTray.hidden = !this.skillTray.hidden; });
     this.skillTray.addEventListener('click', (event) => {
       const button = (event.target as Element).closest<HTMLButtonElement>('button[data-skill]');
-      if (!button) return;
+      if (!button || button.disabled) return;
       this.skillTray.hidden = true;
-      if (!button.disabled && G.input?.gameplayEnabled) {
+      if (G.input?.gameplayEnabled) {
         G.input.virtualPress(button.dataset.skill as Action, true);
         G.input.virtualPress(button.dataset.skill as Action, false);
       }
@@ -666,7 +668,8 @@ export class Hud {
     this.controlLabel(B.attack, ranged ? 'Draw and release' : 'Strike');
     this.controlLabel(B.alt, ranged ? 'Aim toggle' : 'Lash');
     this.controlLabel(B.swap, ranged ? 'Return to melee' : 'Draw ranged weapon');
-    this.controlLabel(B.skill1, skills[0]?.name ?? 'First skill');
+    const namedSkills = this.ui.layout !== 'desktop' && this.ui.settings.skillTapMenu;
+    this.controlLabel(B.skill1, namedSkills ? 'Choose a skill' : skills[0]?.name ?? 'First skill');
     this.controlLabel(B.skill2, skills[1]?.name ?? 'Second skill');
     this.controlLabel(B.skill3, 'Signal Burst');
     const skillKey = skills.map((s) => s.id).join(',') + ':' + ult;
@@ -679,7 +682,7 @@ export class Hud {
       B.skill1.el.dataset.label2 = skills[1]?.name ?? 'Second skill';
       B.skill1.el.dataset.label3 = 'Signal Burst';
       this.skillTray.innerHTML = [...skills, ...(ult ? [{ id: 's_burst', name: 'Signal Burst' }] : [])].map((skill, i) =>
-        `<button type="button" data-skill="${skill.id === 's_burst' ? 'skill3' : i === 0 ? 'skill1' : 'skill2'}">${icon(skill.id)}${esc(skill.name ?? ACTION_NAMES[i === 0 ? 'skill1' : 'skill2'])}</button>`).join('');
+        `<button type="button" data-skill="${skill.id === 's_burst' ? 'skill3' : i === 0 ? 'skill1' : 'skill2'}">${icon(skill.id)}<span>${esc(skill.name ?? ACTION_NAMES[i === 0 ? 'skill1' : 'skill2'])}</span><small hidden></small></button>`).join('');
     }
     this.magMax = bow?.magSize ?? 0;
     if (slow) {
@@ -703,9 +706,9 @@ export class Hud {
       const id = this.skillIds[i], b = B['skill' + (i + 1)];
       const frac = id ? r.cooldownFrac(id) : 0;
       const cooling = frac > 0.001;
+      const left = id && cooling ? r.cooldownLeft(id) : 0;
       if (cooling) {
         b.cd.set(Math.round(frac * 100) / 100);
-        const left = r.cooldownLeft(id);
         b.cdn.set(left >= 10 ? Math.ceil(left) : left.toFixed(1));
       } else if (b.wasCooling) {
         replay(b.el, 'ready-flash');
@@ -713,6 +716,16 @@ export class Hud {
       b.f.set('cooling', cooling);
       b.wasCooling = cooling;
       if (i === 2) b.f.set('ready', !cooling && !!r.ultimateUnlocked);
+      if (!this.skillTray.hidden) {
+        const option = this.skillTray.querySelector<HTMLButtonElement>(`button[data-skill="skill${i + 1}"]`);
+        if (option) {
+          if (option.disabled !== cooling) option.disabled = cooling;
+          const countdown = option.querySelector('small')!;
+          countdown.hidden = !cooling;
+          const seconds = `${Math.ceil(left)}s`;
+          if (countdown.textContent !== seconds) countdown.textContent = seconds;
+        }
+      }
     }
     this.cBtnChg.set(Math.round(clamp01(c?.charge ?? 0) * 50) / 50);
     const ws = r.waterskin;

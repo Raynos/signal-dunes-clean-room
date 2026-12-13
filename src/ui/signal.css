@@ -304,6 +304,8 @@
 .skill-tray:empty, .skill-tray[hidden] { display: none; }
 .skill-tray button { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 7px 9px; border: 1px solid #bba0764d; color: var(--signal-ivory); background: #26374a; font: 650 clamp(13px, calc(13px * var(--text-scale, 1)), 17px)/1.15 system-ui, sans-serif; text-align: left; cursor: pointer; }
 .skill-tray button .ic { flex: none; font-size: 22px; color: var(--hud-accent); }
+.skill-tray button:disabled { color: #d4dce0; background: #182635; cursor: default; }
+.skill-tray small { margin-inline-start: auto; white-space: nowrap; color: #efc897; font-size: .78em; font-variant-numeric: tabular-nums; }
 .b-skill1[data-selection]::after { position: absolute; top: -15px; left: 50%; transform: translate(-50%, -100%); width: max-content; max-width: 180px; padding: 5px 9px; border: 1px solid var(--hud-line); background: #1d2c3d; color: var(--signal-ivory); font: 650 12px/1.3 system-ui, sans-serif; }
 .b-skill1[data-selection="skill1"]::after { content: attr(data-label1); }
 .b-skill1[data-selection="skill2"]::after { content: attr(data-label2); }

@@ -17,7 +17,7 @@ function measureHud() {
       if (css.display === 'none' || css.visibility !== 'visible' || Number(css.opacity) < .2 || !b.width || !b.height) continue;
       const name = node.getAttribute('aria-label') || node.innerText.trim().replace(/\s+/g, ' ');
       const points = [[.5, .5], [.25, .5], [.75, .5], [.5, .25], [.5, .75]];
-      const interactive = actionable.has(role) && css.pointerEvents !== 'none';
+      const interactive = actionable.has(role) && css.pointerEvents !== 'none' && !node.matches(':disabled,[aria-disabled="true"]');
       const blocked = interactive ? points.filter(([u, v]) => !node.contains(document.elementFromPoint(b.left + b.width * u, b.top + b.height * v))).length : 0;
       rects.push({ role, name, x: rounded(b.x), y: rounded(b.y), w: rounded(b.width), h: rounded(b.height), blocked, interactive });
     }
