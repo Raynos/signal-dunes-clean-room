@@ -6,6 +6,7 @@ import { bruteBrain } from './brute';
 import { burrowerBrain } from './burrower';
 import { casterBrain } from './caster';
 import { chargerBrain } from './charger';
+import { clatterBrain } from './clatter';
 import { crawlerBrain } from './crawler';
 import { flyerBrain } from './flyer';
 import { houndBrain } from './hound';
@@ -26,6 +27,7 @@ export const BRAINS: Record<EnemyArchetype, Brain> = {
   charger: chargerBrain,
 };
 
-export function brainFor(arch: EnemyArchetype): Brain {
+export function brainFor(arch: EnemyArchetype, id?: string): Brain {
+  if (id === 'old_clatter') return clatterBrain;
   return BRAINS[arch] ?? humanoidBrain;
 }

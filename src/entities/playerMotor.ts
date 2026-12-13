@@ -411,7 +411,7 @@ export class PlayerMotor implements PlayerMotorApi {
       const slopeDeg = Math.acos(clamp(this.gN.y, -1, 1)) / DEG;
       const sp = this.speed;
       if (this.slideHeld && !this.slideSpent && (this.bank.rideable || slopeDeg > T.slideEnterSlopeDeg || sp > T.slideEnterSpeed)) this.startSlide(false);
-      else if (this.gLoose && slopeDeg > T.autoSlideDeg) this.startSlide(true);
+      else if (this.gLoose && !this.bank.id && slopeDeg > T.autoSlideDeg) this.startSlide(true);
     } else if (s === 'slide') {
       if (this.jumpBuf > 0) this.slideHop();
     }
@@ -713,8 +713,8 @@ export class PlayerMotor implements PlayerMotorApi {
     const slopeDeg = Math.acos(clamp(n.y, -1, 1)) / DEG;
     const micro = this.microPending;
     const slideOk =
-      (this.slideHeld && (slopeDeg > T.slideEnterSlopeDeg || vt > T.slideEnterSpeed)) ||
-      (this.gLoose && slopeDeg > T.autoSlideDeg) ||
+      (this.slideHeld && (this.bank.rideable || slopeDeg > T.slideEnterSlopeDeg || vt > T.slideEnterSpeed)) ||
+      (this.gLoose && !this.bank.id && slopeDeg > T.autoSlideDeg) ||
       (micro && vt > T.launchMinSpeed * 0.5);
 
     this._grounded = true;
@@ -726,7 +726,7 @@ export class PlayerMotor implements PlayerMotorApi {
       // A blip off a bump keeps all its speed; a real landing keeps only the tangential part.
       const s = micro && vt > 1e-3 ? _vPre.length() / vt : 1;
       this.vel.set(vtx * s, vty * s, vtz * s);
-      this.slideAuto = !this.slideHeld && this.gLoose && slopeDeg > T.autoSlideDeg;
+      this.slideAuto = !this.slideHeld && this.gLoose && !this.bank.id && slopeDeg > T.autoSlideDeg;
       this.setState('slide');
       if (micro) return;
     } else {

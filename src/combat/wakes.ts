@@ -173,7 +173,7 @@ export class Wake {
         }
       }
     }
-    if (!this.contacted && this.cut.onContact) this.sweep();
+    if (dt > 0 && !this.contacted && this.cut.onContact) this.sweep();
     if (!this.contacted && this.tip >= this.length) this.finishContact();
     if (this.tip < this.length && (this.grain -= dt) <= 0) this.throwSand();
     return this.age < this.length / this.speed + this.linger;

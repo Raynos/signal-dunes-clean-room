@@ -1,6 +1,7 @@
 // Crawlers: Sand Skitterer (sleeps under loose sand, erupts to ambush), Glassling (skittering
 // glass, splits when Prism), Torspawn (curled rock that gets up; slams; Heartstone explodes).
 
+import { G } from '../../core/g';
 import type { AttackDef, Brain, Enemy } from '../enemy';
 import { WRECK } from '../director';
 import { addHazard } from '../hazards';
@@ -183,7 +184,13 @@ export const crawlerBrain: Brain = {
       fx('sand_burst', e.pos.x + e.fwdX * 2, e.groundY + 0.6, e.pos.z + e.fwdZ * 2, 0.7, e.yaw);
     }
     if (a === ROCKSLAM && ev === 'active') fx('stone_chips', e.atkX, e.groundY, e.atkZ, 1);
-    if (a === POUNCE && ev === 'active') fx('sand_puff', e.pos.x, e.groundY, e.pos.z, 0.6);
+    if (a === POUNCE && ev === 'active') {
+      fx('sand_puff', e.pos.x, e.groundY, e.pos.z, 0.6);
+      if (isSkitter(e)) G.wakes?.cut({
+        source: e.id, kind: 'shallow', x: e.pos.x, z: e.pos.z, yaw: e.atkYaw,
+        length: a.lunge!, speed: a.lunge! * e.atkSpeed / a.active, width: 1.5, height: 0.24, linger: 1.6,
+      });
+    }
   },
 
   tick(e, dt) {
