@@ -20,6 +20,7 @@ import {
 import { makeWater } from './water';
 import { fennMarket } from './lastwaterMarket';
 import { finishMasons, tradeCanopy, type HouseStyle } from './lastwaterArchitecture';
+import { braskForge, nettleBench } from './lastwaterTrades';
 
 const WALL_R = 46.5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -54,12 +55,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   tradeCanopy(A, -19.5, ny, 1, W, 5.4, 2.25, 2.75, 3.3, 'nettle');
   rack(A, -23.4, -2.6, W, 'whips');
   rack(A, -23.6, 4.9, W + 0.25, 'hides');
-  // braiding bench with coils
-  b.frame(-22.6, A.h(-22.6, 0.2), 0.2, W, () => {
-    b.box(0, 0, 0, 1.9, 0.78, 0.7, { color: PAL.wood, surf: S.WOOD, ao: 0.35 });
-    for (let i = 0; i < 3; i++) b.add(new THREE.TorusGeometry(0.16, 0.03, 5, 12), M(-0.6 + i * 0.6, 0.82, 0, 0, Math.PI / 2), { color: [0x5a3a22, 0x2c2420, 0x8a2a1e][i], surf: S.WOOD, ground: null });
-  });
-  A.solid(-22.6, A.h(-22.6, 0.2) + 0.4, 0.2, 0.35, 0.4, 0.95);
+  nettleBench(A, masonry);
   // a long hide stretched to dry on a frame
   b.frame(-26.4, A.h(-26.4, -3.5), -3.5, 0.5, () => {
     for (const sx of [-1, 1]) b.beam(sx * 1.1, -0.2, 0, sx * 1.0, 2.3, 0.3, 0.04, { color: PAL.woodDark, surf: S.WOOD, round: true });
@@ -73,27 +69,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   tradeCanopy(A, 3.6, fy, 22, E, 5.2, 2.1, 2.9, 3.2, 'forge');
   rack(A, 7.6, 18.4, E, 'weapons');
   rack(A, 6.4, 25.9, E - 0.2, 'weapons');
-  b.frame(4.4, A.h(4.4, 27.6), 27.6, 0, () => {
-    // furnace: battered stone block, glowing mouth, leaning chimney
-    b.box(0, -0.2, 0, 1.9, 1.6, 1.7, { color: PAL.stoneDark, surf: S.STONE, taper: 0.12, ao: 0.3 });
-    b.box(0, 0.45, 0.82, 0.8, 0.55, 0.12, { color: 0x140f0c, surf: S.VOID });
-    b.box(0, 0.48, 0.8, 0.62, 0.3, 0.1, { color: PAL.ember, surf: S.STONE, glow: 6, ground: null });
-    b.cyl(0, 1.4, -0.2, 0.3, 0.42, 2.6, { color: PAL.stoneDark, surf: S.STONE, seg: 7, rz: 0.04, ground: null });
-    b.cyl(0, 3.95, -0.3, 0.34, 0.3, 0.14, { color: 0x1c1816, surf: S.STONE, seg: 7, ground: null });
-    // bellows
-    b.box(-1.5, 0.1, 0.5, 0.9, 0.3, 0.5, { color: PAL.hide, surf: S.CLOTH, rz: 0.2 });
-    // anvil on a stump
-    b.cyl(1.9, 0, 1.3, 0.3, 0.34, 0.55, { color: PAL.woodDark, surf: S.WOOD, seg: 8 });
-    b.box(1.9, 0.55, 1.3, 0.2, 0.2, 0.36, { color: PAL.iron, surf: S.METAL, ground: null });
-    b.box(1.9, 0.75, 1.3, 0.26, 0.12, 0.75, { color: PAL.iron, surf: S.METAL, ground: null });
-    b.add(cylGeo(0.0, 0.09, 0.3, 5), M(1.9, 0.81, 1.68, 0, Math.PI / 2), { color: PAL.iron, surf: S.METAL, ground: null });
-    // coal heap, quench barrel, bar stock
-    b.add(new THREE.SphereGeometry(0.6, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), M(-1.7, 0, -0.9, 0, 0, 0, [1, 0.6, 1]), { color: 0x1a1614, surf: S.STONE });
-    barrel(b, 2.9, 0, 0.2, 1.05);
-    for (let i = 0; i < 5; i++) b.beam(2.2 + i * 0.07, 0.05, -1.2, 2.3 + i * 0.07, 1.6, -0.8, 0.018, { color: PAL.iron, surf: S.METAL });
-  });
-  A.solid(4.4, A.h(4.4, 27.6) + 0.8, 27.6, 0.95, 0.9, 0.85);
-  A.solid(6.3, A.h(6.3, 28.9) + 0.4, 28.9, 0.35, 0.45, 0.4);
+  braskForge(A, masonry);
   // lean-to roof over the smithy on four posts
   {
     const y0 = A.h(4.6, 28);

@@ -61,6 +61,7 @@ export class Npc extends Actor {
   restYaw: number;
   readonly path = new Footpath();
   task = '';
+  workTarget: { x: number; z: number } | null = null;
   reaction = '';
   private reactT = 0;
   private actT = 0;
@@ -118,12 +119,14 @@ export class Npc extends Actor {
     const fieldWork = habit ? lookingOut ? habit.lookout : habit.work : '';
     const mountain = this.def.id === 'pilgrim' && G.story?.has?.('sleeper_awake') ? G.uzur?.root : null;
     const lookout = lookingOut && habit && !this.task ? mountain ?? habit.toward : null;
-    if (lookout) want = Math.atan2(this.pos.x - lookout.x, this.pos.z - lookout.z);
+    const work = this.path.moving ? null : this.workTarget;
+    const attention = work ?? lookout;
+    if (attention) want = Math.atan2(this.pos.x - attention.x, this.pos.z - attention.z);
     if (m && m.pos) {
       const dx = m.pos.x - this.pos.x, dz = m.pos.z - this.pos.z;
       const d2 = dx * dx + dz * dz;
       near = d2 < FACE_R * FACE_R && Math.abs(m.pos.y - this.pos.y) < 4;
-      if (near || talking) want = Math.atan2(-dx, -dz);
+      if ((near && !work) || talking) want = Math.atan2(-dx, -dz);
       // Bark once as the player walks up (not while talking).
       const inBark = d2 < BARK_R * BARK_R;
       this.barkCd -= dt;
@@ -132,7 +135,7 @@ export class Npc extends Actor {
     }
     // Turn the body only so far; the head (aimYaw) does the rest.
     const d = angleDelta(this.yaw, want);
-    const bodyTurn = Math.abs(d) > 0.9 || talking ? want : this.yaw;
+    const bodyTurn = Math.abs(d) > 0.9 || talking || work ? want : this.yaw;
     if (!this.path.moving || talking) this.yaw = dampAngle(this.yaw, bodyTurn, talking ? 7.2 : 3, dt);
     const p = this.body?.pose as JobPose | undefined;
     if (p) {
@@ -141,7 +144,7 @@ export class Npc extends Actor {
       const gesture = this.reaction || (talking ? (page?.speaker === this.name ? page.gesture ?? '' : 'listen_to_courier') : walking ? '' : job);
       p.speed = talking ? 0 : this.path.pace;
       p.strafe = 0;
-      p.aimYaw = near || talking || lookout ? clamp(angleDelta(this.yaw, want) * 0.86, -0.8, 0.8) : 0;
+      p.aimYaw = near || talking || attention ? clamp(angleDelta(this.yaw, want) * 0.86, -0.8, 0.8) : 0;
       p.aimPitch = !near && !talking && lookout ? habit?.elevation ?? 0 : 0;
       p.task = walking ? 'moving' : job;
       p.progress = this.reaction ? 1 - this.reactT / 2 : 0;

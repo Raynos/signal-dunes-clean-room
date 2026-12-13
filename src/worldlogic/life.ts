@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
+import { BRASK_ANVIL, BRASK_STANCE } from '../world/townTrades';
+import { SmithingContact } from './smithingContact';
 import type { Npcs } from './npcs';
 import type { Routes } from './routes';
 import type { Weather } from './weather';
@@ -50,7 +52,11 @@ const CAST: Record<string, { task: string; stop?: Stop; night?: Stop; evacuation
   fenn: { task: 'pour_cups', stop: [-13, 25, 'fill_jug', 6, -22, 20], evacuation: [-11, 48, 'pour_evacuation', 4] },
   hask: { task: 'brush_camel', stop: [19.9, 5.4, 'brush_camel', 8, 22, 5], evacuation: [-14, 51, 'calm_camel', 6] },
   rahe: { task: 'check_names', evacuation: [-3, 49, 'count_evacuation', 5] },
-  brask: { task: 'tend_forge', evacuation: [-5, 45, 'hold_flank', 5] },
+  brask: {
+    task: 'hold_flank',
+    stop: [BRASK_STANCE.x, BRASK_STANCE.z, 'tend_forge', 5, BRASK_ANVIL.x, BRASK_ANVIL.z],
+    evacuation: [-5, 45, 'hold_flank', 5],
+  },
   onnoway: { task: 'copy_wall', evacuation: [-7, 46, 'carry_ledger', 5] },
   jun: { task: 'sort_salt' }, imra: {
     task: 'mend_trace', evacuation: [-16, 51, 'lead_evacuation', 5],
@@ -68,6 +74,7 @@ export class LastwaterLife {
   readonly nightLamp = { pos: new THREE.Vector3(), yaw: 0, visible: false, lit: false };
   readonly opening = { bayuTarget: new THREE.Vector3(), raheTarget: new THREE.Vector3(), directing: false, counting: false };
   private readonly workers: WorkCycle[];
+  private readonly smith = new SmithingContact();
   private readonly castIndex = new Map<string, number>();
   private readonly stops = new Map<string, THREE.Vector3>();
   private tick = 0;
@@ -99,6 +106,7 @@ export class LastwaterLife {
     this.elapsed += dt;
     this.tick += dt;
     this.openingTargets();
+    if (dt > 0) this.smith.update(this.npcs.get('brask'));
     if (this.tick < 0.25) return;
     const step = this.tick;
     this.tick = 0;
@@ -275,9 +283,15 @@ export class LastwaterLife {
     if (!npc || G.dialog?.npcId === id || (id === 'imra' && !G.story?.has('imra_at_lastwater'))) return;
     const previous = this.castIndex.get(id) ?? -1;
     const returning = job.returnRoad && G.story?.has('sleeper_defeated');
-    const index = this.evacuation ? 3 : returning ? 4 : this.weather.shift === 'night' && job.night ? 2 : job.stop && Math.floor((this.elapsed + (id === 'fenn' ? 6 : 21)) / 19) % 2 ? 1 : 0;
+    const workStop = job.stop && (id !== 'brask' || G.story?.has('met_onnoway'));
+    const index = this.evacuation ? 3 : returning ? 4 : this.weather.shift === 'night' && job.night ? 2 : workStop && Math.floor((this.elapsed + (id === 'fenn' ? 6 : 21)) / 19) % 2 ? 1 : 0;
     const dest = index === 4 ? job.returnRoad : index === 3 ? job.evacuation : index === 2 ? job.night : index === 1 ? job.stop : undefined;
-    npc.task = id === 'rahe' && this.elapsed < this.countUntil ? 'scratch_name' : dest?.[2] ?? job.task;
+    const atForge = id === 'brask' && index === 1 && !npc.path.moving &&
+      Math.hypot(npc.pos.x - BRASK_STANCE.x, npc.pos.z - BRASK_STANCE.z) < .38;
+    if (id === 'brask') npc.workTarget = atForge ? BRASK_ANVIL : null;
+    const waitingForAnvil = id === 'brask' && index === 1 && !atForge;
+    npc.task = id === 'rahe' && this.elapsed < this.countUntil ? 'scratch_name'
+      : waitingForAnvil ? job.task : dest?.[2] ?? job.task;
     if (previous === index || npc.path.moving) return;
     const destination = dest ? this.target(dest) : npc.home;
     if (npc.pos.distanceTo(destination) > 1 && !npc.path.start(npc, destination, this.routes)) return;
@@ -297,6 +311,9 @@ export class LastwaterLife {
     this.opening.directing = false;
     this.opening.counting = false;
     this.countUntil = 0;
+    this.smith.reset();
+    const smith = this.npcs.get('brask');
+    if (smith) smith.workTarget = null;
     this.evacuation = false;
     this.castIndex.clear();
     for (const w of this.workers) {

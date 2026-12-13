@@ -144,11 +144,24 @@ const RECEIVE = defineClip('resident:receive', [
   [1, { hL: [-.12,-.32,-.25], dL: [.3,-.75,-.56], headX: -.03 }],
 ]);
 
+const FORGE_STRIKE = defineClip('resident:forge', [
+  [0, { hR: [.3,.20,-.10], dR: [.2,.9,.3], hL: [-.14,-.38,-.39],
+    dL: [.2,-.2,-.96], chestX: .06, spineX: 0, headX: -.19, hipsY: -.04 }],
+  [.30, { hR: [.30,.24,-.05], dR: [.20,.80,.50], chestX: .10 }, 'o'],
+  [.416, { hR: [.20,-.131,-.43], dR: [0,-.25,-.97], chestX: -.26, spineX: -.14, hipsY: -.08 }, 'x'],
+  [.448, { hR: [.20,-.131,-.43], dR: [0,-.25,-.97], chestX: -.26, spineX: -.14 }],
+  [.506, { hR: [.22,-.012,-.35], dR: [.11,.28,-.95], chestX: -.17, spineX: -.12 }, 'o'],
+  [.565, { hR: [.20,-.131,-.43], dR: [0,-.25,-.97], chestX: -.26, spineX: -.14 }, 'i'],
+  [.605, { hR: [.20,-.131,-.43], dR: [0,-.25,-.97], chestX: -.26, spineX: -.14 }],
+  [.69, { hR: [.25,-.031,-.30], dR: [.10,.36,-.92], chestX: -.16, spineX: -.07 }],
+  [1, { hR: [.30,.20,-.10], dR: [.20,.90,.30], chestX: .06, spineX: 0, hipsY: -.04 }],
+]);
+
 const TASKS: Record<string, string | undefined> = {
   check_names: 'n_work@write', scratch_name: 'n_work@write', count_evacuation: 'n_work@write',
   copy_wall: 'n_work@write', carry_ledger: 'n_work@write',
   braid_lash: 'n_work@braid', test_knot: 'n_work@braid',
-  tend_forge: 'n_work@hammer', hold_flank: 'pose:crossed',
+  tend_forge: FORGE_STRIKE.name, hold_flank: 'pose:crossed',
   brush_camel: INSPECT.name, calm_camel: INSPECT.name,
 };
 
