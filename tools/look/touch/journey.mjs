@@ -533,7 +533,9 @@ async function step(s) {
   }
   const next = s.route?.next ?? s.pin;
   if (next && dist(next, s) > .77) {
-    await drive(s, next, 455, /^Take the sand chute|^Follow the chute/.test(next.name) && s.y < 13.8 ? 'slide' : '');
+    const byTheChute = /^Take the sand chute|^Follow the chute/.test(next.name);
+    const slideNow = byTheChute && await phone.page.eval(`/^Slide down the sand chute/.test(document.querySelector('.track-line')?.textContent ?? '')`);
+    await drive(s, next, 455, slideNow ? 'slide' : '');
   } else {
     await delay(290);
   }
