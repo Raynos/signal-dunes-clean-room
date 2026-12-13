@@ -110,14 +110,16 @@ describe('interrupted physical input', () => {
 
 describe('touch action prompts', () => {
   it('keeps a reachable quest action and required talk usable during combat', () => {
-    const speaker = { prompt: 'Talk to Jun Marrow', group: 'npc', requiredTalk: () => true };
-    const conductor = { prompt: 'Set a charged core', group: 'quest' };
-    const rest = { prompt: 'Rest at the Saltcutter Camp', group: 'world' };
+    const speaker = { kind: 'npc', prompt: 'Talk to Jun Marrow', group: 'npc', requiredTalk: () => true };
+    const conductor = { kind: 'spire_conductor', prompt: 'Set a charged core', group: 'quest' };
+    const rest = { kind: 'campfire', prompt: 'Rest at the Saltcutter Camp', group: 'world' };
+    const windlass = { kind: 'route', prompt: 'Ride the Banner windlass down', group: 'world' };
     expect(isEssentialPrompt('interact', speaker.prompt, speaker)).toBe(true);
     expect(isEssentialPrompt('interact', conductor.prompt, conductor)).toBe(true);
     expect(isEssentialPrompt('interact', rest.prompt, rest)).toBe(false);
     expect(isEssentialPrompt('interact', rest.prompt, speaker)).toBe(false);
     expect(isEssentialPrompt('jump', 'Climb', rest)).toBe(true);
+    expect(isEssentialPrompt('interact', windlass.prompt, windlass)).toBe(true);
   });
 });
 
