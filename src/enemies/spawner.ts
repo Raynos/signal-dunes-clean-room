@@ -79,7 +79,10 @@ export class Spawner {
 
   constructor() {
     G.threats = new ThreatDirector();
-    G.events?.on('player:died', () => G.threats.withdraw(2));
+    G.events?.on('combat:shoot', ({attacker})=>{if(attacker===G.player)G.threats.leaveFire();});
+    G.events?.on('combat:swing', ({attacker})=>{if(attacker===G.player)G.threats.leaveFire();});
+    G.events?.on('world:interact', ({kind})=>{if(kind==='campfire')G.threats.rest();});
+    G.events?.on('player:died', () => { G.threats.rest(); G.threats.withdraw(2); });
     G.events?.on('player:respawn', () => G.threats.withdraw(2));
     G.events?.on('singer:hook', ({ phase }) => G.threats.withdraw(phase === 'lost' ? 2 : 0.6));
     for (const d of [...SPAWN_POINTS, ...ELITE_POINTS]) {
