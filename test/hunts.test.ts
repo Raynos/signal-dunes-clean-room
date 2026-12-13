@@ -1,6 +1,9 @@
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
-import { raycastWorld } from '../src/core/physics';
+import { addStaticBox, raycastWorld } from '../src/core/physics';
 import { G } from '../src/core/g';
+import { Actor } from '../src/entities/actor';
+import { SIGNAL_BURST } from '../src/rpg/moves';
+import { SPIRE_IDS } from '../src/world/zone';
 import { Story } from '../src/quests/story';
 import { Camels } from '../src/mounts/camels';
 import { GATES, buildHuntSites, addHuntGrips } from '../src/enemies/huntSites';
@@ -540,4 +543,41 @@ describe('the gilded shield', () => {
     expect(e.pose.opening).toBe(1);
     expect(e.weak?.active).toBe(true);
   });
+});
+
+// The live first-Voice cast at +599.66 of the desktop campaign.
+// Freeze just the bodies at the strike. The ground and queries are real.
+it.each([false,true])('Marrow shock follows open sand, wall present %s',wall=>{
+  d=new Duel(-117.74,-105.6,6,undefined,60);
+  G.events.emit('story:flag',{flag:SIGNAL_BURST.unlockFlag,value:true});
+  G.events.emit('world:spire',{id:SPIRE_IDS[0],lit:true});
+  class Guard extends Actor {
+    kind='enemy'; hp=2000; maxHp=2000;
+    update(){}
+  }
+  const enemies=[[-121.17,-105.07],[-121.19,-104.45],[-123.13,-105.08]].map(([x,z])=>{
+    const target=new Guard();
+    target.pos.set(x,G.terrain.heightAt(x,z),z);
+    G.actors.add(target);
+    return target;
+  });
+  const overhead=new Guard();
+  overhead.pos.copy(enemies[0].pos);
+  overhead.pos.y+=.56;
+  G.actors.add(overhead);
+  const shield=wall&&addStaticBox(-119,-5,-105,.11,2.2,1.55);
+  try{
+    d.frame(4);
+    const cast=d.motor.pos.clone();
+    expect(enemies[0].pos.y-cast.y).toBeGreaterThan(2.3);
+    d.tap('skill3');
+    d.frame(90);
+    for(const p of enemies){
+      expect(cast.distanceTo(p.pos)).toBeLessThan(SIGNAL_BURST.radius[1]);
+      expect(p.hp<p.maxHp).toBe(!wall);
+    }
+    expect(overhead.hp).toBe(overhead.maxHp);
+  }finally{
+    if(shield)G.physics.removeCollider(shield,true);
+  }
 });
