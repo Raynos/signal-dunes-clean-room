@@ -7,6 +7,7 @@ import { U, ATMO_PARS } from '../../render/atmosphere';
 import { VisibleTiles, type Table } from '../../render/visibility';
 import { MASSIFS } from '../zone';
 import { dateAtlas } from './pinnae';
+import { PoolFigures } from './poolFigures';
 
 const options=new URLSearchParams(globalThis.location?.search);
 const study=options.get('poolStudy');
@@ -133,7 +134,9 @@ export class ShoreCopy {
     }
   }
 
-  build(){
+  build(moving=0){
+    const base=this.vertices.length/3;
+    for(let i=0;i<moving;i++)this.point(0,0,0,0,1,0,0,0,0,0,0,0,-1);
     const geom=new THREE.BufferGeometry();
     geom.setAttribute('position',new THREE.Float32BufferAttribute(this.vertices,3));
     geom.setAttribute('normal',new THREE.Float32BufferAttribute(this.light,3));
@@ -145,9 +148,12 @@ export class ShoreCopy {
       for(const i of list)indices.push(i);
       tiles.push({bounds:bounds.expandByScalar(.46),start,end:indices.length});
     }
-    const batch=new VisibleTiles({source:new Uint32Array(indices),tiles});
+    const source=new Uint32Array(indices.length+moving*6);
+    source.set(indices);
+    const batch=new VisibleTiles({source,tiles});
     geom.setIndex(batch.attribute);
-    return {geom,batch};
+    const figures=moving?new PoolFigures(geom,base,source.length):undefined;
+    return {geom,batch,figures};
   }
 }
 
@@ -190,6 +196,7 @@ void main(){
   if(vW.y<uLevel)discard;
   if(vMark.w>0. && texture2D(uCrown,vMark.yz).a<.31)discard;
   vec3 n=normalize(vN);
+  if(vMark.w<0.)n=normalize(cross(dFdx(vW),dFdy(vW)));
   vec3 sun=max(0.,dot(uSunDir,n))*uSunColor*objectShadow(vW,n);
   vec3 c=vTint*(atmoAmbient(n)*.72+sun+vMark.x*1.7);
   if(vMark.w>0.)c*=.68;
@@ -203,7 +210,7 @@ export function attachReflection(mesh:THREE.Mesh<THREE.BufferGeometry,THREE.Shad
   const bank=new ShoreCopy(x,z,y,r);
   for(const group of source)bank.read(group);
   bank.land(G.terrain);
-  const {geom,batch}=bank.build();
+  const {geom,batch,figures}=bank.build(study==='empty'?0:G.quality.isMobile?1050:2120);
   const material=new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexShader:VERT,fragmentShader:FRAG,
     uniforms:{...U,uLevel:{value:y},uCrown:{value:dateAtlas()}}});
   const reflected=new THREE.Mesh(geom,material);
@@ -239,8 +246,22 @@ export function attachReflection(mesh:THREE.Mesh<THREE.BufferGeometry,THREE.Shad
     lens.projectionMatrix.elements[5]*=margin;
     lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert();
     batch.select(lens,reflected.matrix);
-    if(!batch.count)return;
-    geom.setDrawRange(0,batch.count);
+    let count=batch.count;
+    if(figures){
+      figures.begin(lens,reflected.matrix,count);
+      const rig=G.playerRig;
+      const reaches=(p:THREE.Vector3)=>(p.x-x)**2+(p.z-z)**2<(r+8)**2&&Math.abs(p.y-y)<7;
+      if(rig?.body&&rig.group.visible&&reaches(rig.group.position)&&figures.near(rig.group.position,1.62))
+        figures.include(rig.body.mesh);
+      for(const actor of G.actors?.list??[]){
+        if(!actor.root.visible||!reaches(actor.pos)||!figures.near(actor.pos,2.74))continue;
+        actor.root.traverseVisible(figures.include);
+      }
+      count=figures.end(count);
+      mesh.userData.reflectedBodies=figures.bodies;
+    }
+    if(!count)return;
+    geom.setDrawRange(0,count);
     const viewport=G.render.post.sceneTarget;
     target.setSize(Math.max(1,Math.round(scale*viewport.width)),Math.max(1,Math.round(scale*viewport.height)));
     const renderer=G.renderer,alpha=renderer.getClearAlpha(),dest=renderer.getRenderTarget();

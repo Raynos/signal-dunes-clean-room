@@ -2006,7 +2006,8 @@ MEDIA_SHOTS.push({
     const g=A.g;
     const pools=[];
     g.scene.traverse(m=>{if(m.waves)pools.push(m);});
-    this.waves=pools.find(m=>m.waves.x===-22).waves;
+    this.pool=pools.find(m=>m.waves.x===-22);
+    this.waves=this.pool.waves;
     this.evt=[];
     this.mark=g.time.frame;
     g.events.on('fx:spawn',e=>{
@@ -2044,6 +2045,6 @@ MEDIA_SHOTS.push({
     }
     if(key==='leave')await M.step(81);
     return {steps:this.evt.splice(0),player:p.toArray(),ground:g.terrain.heightAt(p.x,p.z),
-      active:w.active,hits:w.hits,brushes:w.brushes,version:w.map.version,level:y,state:m.state,surface:m.surface};
+      bodies:this.pool.userData.reflectedBodies,active:w.active,hits:w.hits,brushes:w.brushes,version:w.map.version,level:y,state:m.state,surface:m.surface};
   }
 });
