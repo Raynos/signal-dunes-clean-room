@@ -3,7 +3,7 @@ import type { CreaturePose, WalkerAppearance } from '../core/contracts';
 import { G } from '../core/g';
 import type { HumanoidBody, Outfit } from '../entities/humanoidBody';
 import { clamp01 } from '../core/math';
-import { Batch, M, S, latheGeo, makePropMaterial, type AddOpts } from '../world/dressing/kit';
+import { Batch, M, S, latheGeo, makePropMaterial, sheetGeo, type AddOpts } from '../world/dressing/kit';
 
 const FLAX = 0xbda78a;
 const DARK_LEATHER = { color: 0x543928, color2: 0x7c5840, surf: S.CLOTH };
@@ -167,11 +167,32 @@ function toolMesh(seed: number, look: WalkerAppearance): THREE.Mesh {
       ring(b, .10, .014, -.015, .126, .016, TWINE, 0, .72);
       break;
     case 'reel':
-      b.cyl(0, -.053, 0, .094, .094, .106, { ...TIMBER, seg: 12 });
-      b.cyl(0, -.036, 0, .075, .075, .072, { ...TWINE, seg: 12 });
-      for (const y of [-.023, -.007, .009, .025]) ring(b, .078, .011, 0, y, 0, binding, Math.PI / 2);
-      b.beam(.065, .035, 0, .089, .097, .012, .018, { ...TIMBER, round: true });
+      b.cyl(0,-.023,0,.041,.043,.147,{ ...TIMBER, seg:10 });
+      for (const y of [-.087,.035]) {
+        b.cyl(0,y,0,.086,.091,.017,{ ...TIMBER, seg:14 });
+        ring(b,.084,.006,0,y-.008,0,RAW_HIDE,Math.PI/2);
+        b.cyl(0,y+.008,0,.024,.026,.013,{ ...COPPER, seg:9 });
+      }
+      b.cyl(0,-.025,0,.069,.067,.100,{ ...TWINE, seg:13 });
+      for (const y of [-.068,-.054,-.04,-.026,-.012,.002,.015,.026]) {
+        ring(b,.07,.006,0,y,0,y===-.026?binding:TWINE,Math.PI/2);
+      }
+      b.beam(.065,.034,0,.088,.090,.012,.016,{ ...TIMBER, round:true });
+      b.beam(.071,-.008,.012,.091,-.047,.032,.005,TWINE);
+      b.beam(.091,-.047,.032,.116,-.056,.041,.005,TWINE);
       break;
+    case 'banner_strip': {
+      const a = new THREE.Vector3(-.082,.025,.014), c = new THREE.Vector3(.096,-.216,-.028);
+      const z = new THREE.Vector3(.082,.006,.014), end = new THREE.Vector3(-.063,-.273,.029);
+      const cloth = sheetGeo(a,z,c,end,8,9,{ sag:.024, stripes:[0x794943,0xae8664,2] });
+      b.add(cloth,null,{ surf:S.CLOTH, double:true, ground:null });
+      b.beam(-.075,.018,.016,.079,.002,.013,.022,{ ...DARK_LEATHER,round:true });
+      for (let i=0; i<6; i++) {
+        const x = -.056+i*.024, y = -.268+i*.008;
+        b.beam(x,y,.019-i*.007,x+.012,y-.017,.022-i*.006,.003,TWINE);
+      }
+      break;
+    }
     case 'snuffer':
       b.beam(0, -.154, 0, .012, .166, -.02, .015, { ...TIMBER, round: true });
       b.cyl(.012, .136, -.021, .017, .043, .055, { ...COPPER, seg: 10, open: true });
@@ -238,6 +259,7 @@ const IDLE: Partial<Record<WalkerAppearance['gear'], Mount>> = {
   shears: [.19, -.32, -.14, 0, -.34, .72],
   hammer: [.19, -.22, -.133, 0, -.29, .93],
   brush: [.22, -.22, -.06, 0, .48, .68],
+  banner_strip: [-.218, -.25, -.03, .08, -.7, -.19],
 };
 
 export class TravelerGear {
@@ -302,9 +324,10 @@ export class TravelerGear {
         job === 'refilling' || job === 'offer_water')) place = 'right';
       if (this.look.gear === 'snuffer' && (job === 'trim_lamp' || job === 'polish_lamp')) place = 'left';
       if (this.look.gear === 'reel' && (job === 'reel_kite' || job === 'splice_kite' || job === 'braid_lash' ||
-        job === 'test_knot' || job === 'tie_evacuation')) place = 'left';
+        job === 'test_knot' || job === 'tie_evacuation' || job === 'mend_kite_tether')) place = 'left';
       if (this.look.gear === 'slate' && (job === 'check_names' || job === 'scratch_name' ||
-        job === 'count_evacuation' || job === 'copy_wall' || job === 'carry_ledger')) place = 'left';
+        job === 'count_evacuation' || job === 'copy_wall' || job === 'carry_ledger' || job === 'count_strikes')) place = 'left';
+      if (this.look.gear === 'banner_strip' && job === 'fold_banner') place = 'left';
       if (this.look.gear === 'trace' && job === 'mend_trace') place = 'left';
       if (this.look.gear === 'hammer' && job === 'tend_forge') place = 'right';
       if (this.look.gear === 'brush' && job === 'brush_camel') place = 'right';

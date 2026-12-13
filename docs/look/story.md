@@ -41,10 +41,19 @@ Ysolde ties a split feather to an indigo wrap with kite line. Jun wears a bleach
 - Kesh in the Narrows shade. [Before](story-proof/field-cast/kesh-before.jpg) and [after](story-proof/field-cast/kesh-after.jpg).
 - The Listening Pilgrim seated among the stones at dusk. [Before](story-proof/field-cast/pilgrim-before.jpg) and [after](story-proof/field-cast/pilgrim-after.jpg).
 
+### Work and conversation
+
+Ysolde tends a readable spool of kite line, then glances above the Roost. Jun counts and settles his tally in the left hand before checking the sky. Kesh checks the courier’s hands, folds the scrap of his old flag and offers the High Voice-Key from the palm. The Pilgrim cups his ear, points out the stones and stays low while the courier replies. Dialogue beats use the words already in the expedition. The three Voice-Keys and the bell appear in the relevant handover. The eyelids, gaze, brow, lip motion and grip follow the active gesture.
+
+Each of these desktop captures used normal interaction after continuing an earned save. [Ysolde recalls the Singer](story-proof/field-cast/ysolde-recalls-earned.jpg), [Jun counts a strike](story-proof/field-cast/jun-counts-earned.jpg), [Kesh offers the High Voice-Key](story-proof/field-cast/kesh-key-earned.jpg) and [the Pilgrim shows the stones after the ending](story-proof/field-cast/pilgrim-stones-earned.jpg). The four conversations kept three drinks. Kesh retained 410 health and the Pilgrim retained 535.
+
+Eight desktop-emulated phone-tier lenses compiled and ran without browser exceptions. The landscape Narrows primary frame used 184 calls and 673,315 triangles on both the baseline and this build. The landscape Supply roll peaked at 680,435 triangles, 780 above the same baseline. Crowd and shadow reductions are being measured against these passes.
+
 ## Read receipts
 
 | Entry | API | Starting values and traps |
 |---|---|---|
+| §7.8 and §8.1 Facial attention and gaze | Author surface gestures in the story page and reuse the damped live head, eyelid, lip and brow controls | Gaze stays within 0.8 rad in the local torso frame. Use this frame’s real speaker and listener. The ambient lens should keep the role’s hand task and the conversation should time its own beat. |
 | §7.1–7.3 Shared cast and silhouette | Keep the existing skinned body and vary the worker’s headwrap, robe, trim and tool from the live definition | The new profiles use the same weights as the model’s existing gear. Check the jaw and shoulder seams close enough to see cloth intersections. |
 | §7.9 Character light | Existing skin and cloth shading and the prop kit’s existing material | Saturated complementary fill blacks out skin and dark cloth. Keep the same neutral environment while judging the new dyes. |
 | §7.5–7.8 and §7.12 Named faces | Fit the existing weighted orbital ridge, lids, brow, jaw and skin shading from optional resident profiles, then build the hats over those landmarks | Preserve the current eye and jaw hinge. Check the fit in sun and shade from near profile and three-quarter views. Give the opening and hat brim enough breathing room to turn during speech. |

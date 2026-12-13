@@ -20,9 +20,10 @@ export interface DialogView {
   title: string;
   text: string;
   choices: DialogChoice[];
+  gesture?: string;
 }
 
-interface RPage { speaker: string; text: string }
+interface RPage { speaker: string; text: string; gesture?: string }
 interface RChoice extends DialogChoice { run: () => void }
 interface Frame { pages: RPage[]; i: number; end: RChoice[]; node: string }
 
@@ -169,6 +170,7 @@ export class Dialogue {
     this.current = {
       npc, speaker: p.speaker, title: this.local?.title ?? NPC[npc]?.title ?? '', text: p.text,
       choices: this.choicesOf(f).map((c) => (c.tag ? { text: c.text, tag: c.tag } : { text: c.text })),
+      ...(p.gesture ? { gesture:p.gesture } : {}),
     };
   }
 
@@ -177,7 +179,7 @@ export class Dialogue {
     return (list ?? []).map((pg) => {
       if (typeof pg === 'string') return { speaker: speakerName(npc), text: pg };
       if (Array.isArray(pg)) return { speaker: speakerName(npc), text: pg.join('\n') };
-      return { speaker: speakerName(pg.s), text: Array.isArray(pg.t) ? pg.t.join('\n') : pg.t };
+      return { speaker: speakerName(pg.s), text: Array.isArray(pg.t) ? pg.t.join('\n') : pg.t, gesture:pg.gesture };
     });
   }
 
@@ -274,7 +276,8 @@ export class Dialogue {
     const s = this.scripts.get(npc);
     const greet = s?.greet.find((v) => evalCond(v.when));
     const greetText = greet ? (Array.isArray(greet.say) ? greet.say.join('\n') : greet.say) : NPC[npc]?.blurb ?? '…';
-    const text = first || !s?.again ? greetText : s.again;
+    const again = first ? undefined : s?.again;
+    const text = again || greetText;
     const hub = () => this.showHub(false);
     const choices: RChoice[] = [];
 
@@ -328,6 +331,6 @@ export class Dialogue {
       choices.push({ text: t.text, tag: t.tag, run: () => this.playTopic(t, hub) });
     }
     choices.push({ text: 'Farewell.', tag: 'leave', run: () => this.close() });
-    this.setFrame([{ speaker: speakerName(npc === 'board' ? 'Bounty Board' : npc), text }], choices, `${npc}:hub`);
+    this.setFrame([{ speaker: speakerName(npc === 'board' ? 'Bounty Board' : npc), text, gesture:again ? undefined : greet?.gesture }], choices, `${npc}:hub`);
   }
 }

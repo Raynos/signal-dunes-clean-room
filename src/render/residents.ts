@@ -3,6 +3,7 @@ import type { HumanoidDrive } from '../entities/humanoidAnim';
 import type { Outfit } from '../entities/humanoidKit';
 import { defineCarry, defineClip } from '../entities/humanoidClips';
 import { poseTraveler } from './travelerGestures';
+import { poseFieldResident } from './fieldPerformances';
 
 type Fitting = Partial<Omit<Outfit, 'colors' | 'resident'>> & {
   colors: Partial<Outfit['colors']>;
@@ -92,7 +93,7 @@ const RESIDENTS: Record<string, ResidentLook | undefined> = {
         brow: .6, eyes: .84, weathering: .64, hair: 0x382c26, iris: 0x523829, beard: 'stubble' } } },
   },
   kesh: {
-    kit: ['jacket','patch'], idle: 'pose:deserter-watch', rhythm: 4.7, listen: .012,
+    kit: ['jacket','banner_strip'], idle: 'pose:deserter-watch', rhythm: 4.7, listen: .012,
     fitting: { seed: 709, build: 1.035, head: 'wrap', veil: false, goggles: false, pauldron: 'left', skirt: .37,
       colors: { tunic: 0x6a5050, cloak: 0x594746, scarf: 0x884e46, head: 0x655040, skin: 0x905a45,
         trim: 0x917967, trousers: 0x484041, wraps: 0x897263, leather: 0x4b3933, metal: 0x68594f },
@@ -153,10 +154,14 @@ const TASKS: Record<string, string | undefined> = {
 
 export function poseResident(id: string, drive: HumanoidDrive, pose: CreaturePose, seed: number): void {
   const look = RESIDENTS[id];
+  drive.expression = undefined;
+  drive.grip = undefined;
   if (!look || pose.dead >= 0) return;
+  if (!pose.gesture?.startsWith('receive_') && poseFieldResident(id, drive, pose)) return;
   if (pose.action === 'talk') {
     drive.actionT = ((pose.taskTime ?? 0) / look.rhythm + (seed % 5) * .13) % 1;
     drive.lookPitch = look.listen;
+    if (pose.gesture === 'listen_to_courier') drive.action = null;
     if (pose.gesture?.startsWith('receive_')) {
       drive.action = RECEIVE.name;
       drive.actionT = pose.progress ?? 0;

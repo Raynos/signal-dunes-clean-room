@@ -16,6 +16,7 @@ import { TravelerGear, travelerOutfit } from './travelers';
 import { poseTraveler } from './travelerGestures';
 import { BannerPose } from './bannerPose';
 import { poseResident, residentLook } from './residents';
+import { FieldHandProp } from './fieldPerformances';
 import { makeHeldWeapon, makeViewWeapon, viewArm, viewArrow, viewDrawHand, viewForeHand, viewTrigHand, VIEW_ARMS, BOW_STRING } from './viewmodel';
 
 // ---------------------------------------------------------------------------------------------
@@ -190,6 +191,7 @@ export class HumanVisual implements CreatureVisual {
   private readonly pulse = { value: new THREE.Vector2() };
   private readonly traveler?: TravelerGear;
   private readonly resident?: string;
+  private readonly fieldProp?: FieldHandProp;
   private readonly leftPorter: boolean;
   private readonly banner?:BannerPose;
 
@@ -198,6 +200,7 @@ export class HumanVisual implements CreatureVisual {
     this.body = buildHumanoid(outfit, { unique: true });
     this.anim = new HumanoidAnimator(this.body);
     this.resident = o.resident;
+    if (this.resident) this.fieldProp = FieldHandProp.make(this.resident, this.body.bones.handR);
     this.leftPorter = o.traveler?.carrySide === 'left';
     if (o.traveler) this.traveler = new TravelerGear(this.body, o.traveler, o.resident ? 25 : Infinity);
     if (o.weapon) {
@@ -262,7 +265,8 @@ export class HumanVisual implements CreatureVisual {
     this.lastFlash = p.flash;
     this.flashV = Math.max(p.flash, this.flashV - dt * 9);
     this.pulse.value.set(this.flashV*(G.ui?.settings?.flash ?? 1),p.telegraph);
-    const mode: HumanoidMode = p.dead >= 0 ? 'dead' : a === 'stagger' ? 'stagger' : a === 'ride' || p.mounted ? 'ride' : a === 'sit' ? 'sit' : 'ground';
+    const seated = a === 'sit' || (a === 'talk' && this.resident === 'pilgrim');
+    const mode: HumanoidMode = p.dead >= 0 ? 'dead' : a === 'stagger' ? 'stagger' : a === 'ride' || p.mounted ? 'ride' : seated ? 'sit' : 'ground';
     if (mode !== this.lastMode) { this.lastMode = mode; d.modeT = 0; } else d.modeT += dt;
     d.mode = mode;
     if (mode === 'dead') d.modeT = p.dead;
@@ -282,6 +286,7 @@ export class HumanVisual implements CreatureVisual {
     if(this.banner)this.banner.update(p,this.body,this.anim,this.weapon!,this.root,this.scale);
     else if(p.mounted&&p.dead<0)this.anim.sitOnCamel(1,this.scale);
     this.traveler?.update(p, dt);
+    this.fieldProp?.update(p);
     // the sand takes the body
     const k = p.dead > 2.3 ? Math.min(1, (p.dead - 2.3) / 1.6) : 0;
     this.inner.position.y = -k * k * 0.7 * this.scale;
@@ -300,6 +305,7 @@ export class HumanVisual implements CreatureVisual {
 
   dispose(): void {
     this.traveler?.dispose();
+    this.fieldProp?.dispose();
     this.body.dispose();
     this.root.removeFromParent();
   }
