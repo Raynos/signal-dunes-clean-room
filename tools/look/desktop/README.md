@@ -25,3 +25,11 @@ When the run is done, close only the isolated session.
 ```sh
 agent-browser --session signal-dunes-desktop close
 ```
+
+## Through the ending
+
+Use `--until ending` to include the three epilogue conversations and stop at the journey record. The final campaign steps also accept `climb_out`, `it_walks`, `legs`, `chest`, `crown`, `fall`, `victory` and `epilogue`. The optional stop `--until sheltered` stops on resolution of the evacuation. Check the record for its actual result.
+
+The pilot holds F on sand, casts for the passing Singer, steers relative to the head, draws on exposed joints, then looks for an opening to jump off near a broken side. The second chest shot is across the body from the released rib. On the way up it waits for the intended anchor to win the normal cast selection. It can reach the other route from the ground or fall back to an elbow. During the final quiet beat the pilot releases all controls and waits.
+
+Each invocation appends to the same trace. Key, mouse and pointer records use the last observed simulation time and include a separate wall timestamp. A frame records the currently presented state about every 400 ms. A cast entry records an attempt. A land entry identifies the support reached. The saved section and closing screen confirm the result. Automatic safety-net movements appear as `rescues` on frames, distinct from the road rescue count in the journey record. Pausing and continuing a saved game change the relationship of wall time, page time and accumulated gameplay time. The wall-time cap includes title loading.
