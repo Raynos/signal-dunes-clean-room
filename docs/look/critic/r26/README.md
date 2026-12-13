@@ -2,11 +2,30 @@
 
 [The ten shots in the master plan](../../../V2-PLAN.md#portrait-proof-reel) · [Road contact sheets](../../story-proof/road-reel/portrait-clean.jpg) · [The four Voices](../../cantor.md) · [Hunt and traversal controls](../../combat.md)
 
-![The view from the supply rope as Uzur-Tor straightens](stand.jpg)
+![The ten crossings in chapter order](ten.jpg)
 
 These are views through the gameplay camera. Each route starts with a prepared chapter, place, kit and encounter. The driver uses ordinary movement, look and action input from there. The player's skill and the performance of a physical phone still need independent evaluation. A fixed simulation clock can prove when a button fired but cannot tell us what frame rate a player will get.
 
-## Three faults the camera caught
+## What the player can do in ten seconds
+
+Read across the first row of the sheet, then the second. Times in the first column are the chapter starts. Times in the text are relative to each start. Peak calls and triangles are the two individual maxima from each input log. The browser used the phone tier at 402 × 874 and pixel ratio 2. The cost of a shadow refresh is included when it happened in the take.
+
+| Start and route | At four seconds | By ten seconds | Peak calls / triangles |
+|---|---|---|---:|
+| 00:00 · Wreck | Wind crosses the wheel as the courier turns into the string. | First Sight registers at 6.47 s. The real caravan walks under the fork. A close camel still crosses the lens. | 115 / 427,542 |
+| 00:10 · Market | Bayu and Dima split at the stall. | The well registers at 4.57 s. The foot reaches a wet tread at 9.53 s. Watch for the palm reflection separating at the steps. | 130 / 477,243 |
+| 00:20 · Razor | The slide aims below the arch with the far pier visible. | At 5.33 s the courier passes the eye at 23.13 m/s. The runout turns around the far pillar. | 119 / 366,356 |
+| 00:30 · Old Clatter | The lunge passed under a jump, the lash caught the seam and a plate came off. | The loose plate drops into the sand. Check the tip of the shell against the sunlit bank. Its pale edge gets lost during the turn. | 121 / 509,072 |
+| 00:40 · Cradle | The hook pulls a rider onto the Singer by 2 s. | The dive turns to a breach at 6.18 s. The head clears local ground by 9.94 m. The steep chase view can hide the boots. | 175 / 1,334,595 |
+| 00:50 · Glass | A sidestep evades the mark. The first strike through the open ribs lands at 3.53 s. | Eight weak hits precede the switch to the opposite fork at 8.95 s. | 123 / 363,976 |
+| 01:00 · Red Gate | Rusk rides from shadow to sun, the lash catches and he hits the ground at 3.95 s. | His feint changes the timing of the next approach. The courier keeps 535 HP. | 127 / 425,580 |
+| 01:10 · Cantor | Four hands have answered. The fifth beat leaves the chest exposed. | Three weak hits in the silence do 96, 104 and 162 damage. The player keeps 415 HP. | 65 / 318,751 |
+| 01:20 · Sink | Loose stone falls away as the mountain takes weight. | The moving silhouette leaves a gap in the sky. The sun redraw is the most expensive part of this reveal. | 146 / 1,276,201 |
+| 01:30 · Shoulder | The fist closes off Lastwater and the courier hooks the shoulder. | Three releases at 4.60, 6.30 and 7.67 s. The Heart prompt appears on the gap at full health, without a rescue. | 126 / 395,057 |
+
+These are ten development takes. The road, combat, Gate and crown were captured as their respective changes landed. They do not establish that an unassisted player will find every move. Eight takes stayed within the borrowed 184 call and 671,000 triangle phone guard for the whole ten seconds. The other two expose the cost of changing sunlight. The plateau alone submitted 856,598 triangles in one of the original Cradle frames.
+
+## Faults the camera caught
 
 The top row in each plate is the earlier build. The second row is the intervention. These are action comparisons at the same ticks. The courier's path and light can change with play.
 
@@ -31,6 +50,20 @@ The player sidestepped the first mark at 92 and landed the first weak strike at 
 ![The same return from the Sink at 65, 240, 475 and 600 ticks](sink.jpg)
 
 The first version already moved individual slabs. Fine grains at this distance mostly disappeared. At `714f873` the real separating lips release larger pieces with their own rotation, downward acceleration and terrain retirement. At most 124 blocks share one draw, with no active draw once they fall. At `04968e7` the light bank opens above the old summit, first at the break and then at the roar. The layer stays over the mountain when the player turns. Watch the gap under the standing body and the last Redwall reply. The rope faces the summit once during the fade.
+
+### The rider behind the marker
+
+![The approach, charge, unseat, flight and duel at Red Gate](gate.jpg)
+
+The cairn used to sit between the player and Rusk. It now stands beside the road. The gate bears the pierced shape of the rider's own standard. A shorter line hangs under the natural arch. The four stages have timber, working lights and brass fittings at the existing hooks. At `5c4bb47` dust from the cliffs continues into the rutted bed and small stones break the edge. The world collision stamp remained `03581f64c3a1fb64`. The matched portrait and landscape takes yielded the same unseat and the same 3,074 remaining boss HP. A stage post still crosses the right edge of the camera in the pass.
+
+### A town beyond the hand
+
+![The view from the supply rope as Uzur-Tor straightens](stand.jpg)
+
+[Open hand](../../combat-proof/grasp-open.jpg) · [Closing hand](../../combat-proof/grasp-close.jpg) · [Shoulder, saddle and gap](../../combat.md)
+
+From the left band the town remains visible past a moving thumb. The hand clears the town boundary by at least 9.37 m in the sampled routes. Sixteen collision origins move with their joints. The three grapple presses at 167, 323 and 411 are independent decisions. A release over the shoulder does not place the courier on the crown.
 
 ## Repeat a take
 
