@@ -7,7 +7,9 @@
 // Local space: faces -z, y up, x to its right. All sizes in metres.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { G } from '../core/g';
+import { insetQuartz } from '../render/coreBed';
+import { CoreMineral } from '../render/coreMineral';
 import { CELL, X0, Z0, TOE, ridgeHeight, ridgeSurvey } from './ridge';
 import { ridgeBreak } from '../render/ridgeBreak';
 import { shedSlab } from '../boss/shellFall';
@@ -397,27 +399,6 @@ export interface CoreDef {
   radius: number;
 }
 
-let _coreHalo: THREE.Texture | null = null;
-/** Radial falloff for the cores' halo (one shared texture). */
-function coreHalo(): THREE.Texture {
-  if (_coreHalo) return _coreHalo;
-  const n = 64;
-  const data = new Uint8Array(n * n * 4);
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      const d = Math.hypot(x - (n - 1) / 2, y - (n - 1) / 2) / (n / 2);
-      const v = Math.pow(Math.max(0, 1 - d), 2.2);
-      const o = (y * n + x) * 4;
-      data[o] = data[o + 1] = data[o + 2] = Math.round(v * 255);
-      data[o + 3] = 255;
-    }
-  }
-  _coreHalo = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
-  _coreHalo.magFilter = _coreHalo.minFilter = THREE.LinearFilter;
-  _coreHalo.needsUpdate = true;
-  return _coreHalo;
-}
-
 /**
  * The six signal cores, in bone-local space, ids and order matching the quest contract
  * (quests/content/mainQuest.ts SLEEPER_CORES). It knuckle-walks, so the "legs" are the forearms
@@ -450,7 +431,7 @@ export class SleeperRig {
   shellIntact = true;
   ground?: {solidWhileAsleep(sleeping:boolean):void};
   /** `open`: the fight says this core can be hurt right now (it burns signal-blue; a shut one is a dull ember). */
-  readonly cores: { def: CoreDef; mesh: THREE.Mesh; light: THREE.Mesh; alive: boolean; open: boolean; mat: THREE.MeshBasicMaterial; lit: number }[] = [];
+  readonly cores: CoreMineral[] = [];
   readonly spire: THREE.Group;
   private eyeMat: THREE.MeshBasicMaterial;
   /** 0 = stone-dead mountain, 1 = fully awake (veins, eyes, cores lit). */
@@ -481,6 +462,7 @@ export class SleeperRig {
       this.root.updateMatrixWorld(true);
       this.stone.push(new StoneBatch(this.root,this.material,'Sleeper • body'));
       this.stone.push(new StoneBatch(this.root,this.shellMaterial,'Sleeper • shell'));
+      insetQuartz(this.root,this.stone[0].mesh,this.cores);
     }
   }
 
@@ -689,70 +671,10 @@ export class SleeperRig {
   }
 
   private buildCores() {
-    for (const def of SLEEPER_CORES) {
-      const bone = this.bones[def.bone];
-      // A cluster of crystal shards around a bright heart.
-      const g = new THREE.Group();
-      g.position.set(def.pos[0], def.pos[1], def.pos[2]);
-      bone.add(g);
-      const shard = new THREE.OctahedronGeometry(def.radius * 0.62, 0);
-      shard.scale(0.55, 1.5, 0.55);
-      shard.computeVertexNormals();
-      {
-        // Cut-crystal facets: each face its own brightness, white-hot toward the tips. Baked into
-        // vertex colours, so the unlit glow material still reads as a faceted stone.
-        const pos = shard.getAttribute('position'), nor = shard.getAttribute('normal');
-        const col = new Float32Array(pos.count * 3);
-        const tipY = def.radius * 0.62 * 1.5;
-        for (let i = 0; i < pos.count; i++) {
-          const f = Math.floor(i / 3);
-          const facet = 0.42 + 0.5 * Math.max(0, nor.getX(i) * 0.45 + nor.getY(i) * 0.6 + nor.getZ(i) * 0.66) + ((f * 7) % 5) * 0.05;
-          const tip = Math.pow(Math.abs(pos.getY(i)) / tipY, 2);
-          const v = facet * (1 - tip) + 1.9 * tip;
-          col[i * 3] = v + tip * 0.6; col[i * 3 + 1] = v + tip * 0.3; col[i * 3 + 2] = v;
-        }
-        shard.setAttribute('color', new THREE.BufferAttribute(col, 3));
-      }
-      const rng = mulberry32(def.id.length * 131 + def.radius * 10);
-      // The cores sit deep in the limbs. Drawn a few metres nearer than they are, they show through
-      // their own stone (and still hide behind a dune, another limb or the rifle in your hands).
-      const mat = new THREE.MeshBasicMaterial({ color: 0x000000, fog: false, vertexColors: true });
-      mat.onBeforeCompile = (shader) => {
-        shader.vertexShader = shader.vertexShader.replace(
-          '#include <project_vertex>',
-          /* glsl */ `#include <project_vertex>
-          {
-            float coreNear = 1.0 - min(0.85, ${(def.radius * 6).toFixed(1)} / max(1.0, -mvPosition.z));
-            vec4 corePulled = projectionMatrix * vec4(mvPosition.xyz * coreNear, 1.0);
-            gl_Position.z = corePulled.z / corePulled.w * gl_Position.w;
-          }`,
-        );
-      };
-      mat.customProgramCacheKey = () => `sleeper-core:${def.radius}`;
-      // A core moves and dims as one. Bake its seven facet orientations once.
-      const facets: THREE.BufferGeometry[] = [];
-      const m = new THREE.Object3D();
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2;
-        const tilt = i === 0 ? 0 : 0.5 + rng() * 0.5;
-        m.rotation.set(Math.cos(a) * tilt, rng() * 3, Math.sin(a) * tilt);
-        const sc = i === 0 ? 1 : 0.45 + rng() * 0.35;
-        m.scale.setScalar(sc);
-        m.updateMatrix();
-        facets.push(shard.clone().applyMatrix4(m.matrix));
-      }
-      const crown = new THREE.Mesh(mergeGeometries(facets, false), mat);
-      crown.name = 'Sleeper • ' + def.id;
-      g.add(crown);
-      // The light it throws: a soft halo, not a ball.
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: coreHalo(), color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true,
-      }));
-      glow.scale.setScalar(def.radius * 4.2);
-      glow.name = 'Sleeper • halo';
-      g.add(glow);
-      g.visible = false;
-      this.cores.push({ def, mesh: g as unknown as THREE.Mesh, light: glow as unknown as THREE.Mesh, alive: true, open: false, mat, lit: 0 });
+    for(const def of SLEEPER_CORES){
+      const mineral=new CoreMineral(def,this.cores.length);
+      this.bones[def.bone].add(mineral.mesh);
+      this.cores.push(mineral);
     }
   }
 
@@ -876,7 +798,7 @@ export class SleeperRig {
 
   /** World position of a core (for hit zones, aim assist, VFX). */
   corePos(i: number, out: THREE.Vector3): THREE.Vector3 {
-    return (this.cores[i].mesh as unknown as THREE.Object3D).getWorldPosition(out);
+    return this.cores[i].mesh.getWorldPosition(out);
   }
 
   /** Intact: the mountain. Not intact: slabs are free to fall and the body is drawn. */
@@ -918,18 +840,12 @@ export class SleeperRig {
     this.root.updateMatrixWorld(true);
     for (const batch of this.stone) batch.update();
     const a = this.awake;
-    this.material.uniforms.uVeinGlow.value = a * (0.75 + 0.25 * Math.sin(time * 1.7));
-    const flick = 0.85 + 0.15 * Math.sin(time * 9.0);
-    this.eyeMat.color.setRGB(9 * a * flick, 3.2 * a * flick, 0.7 * a);
-    // The veins and eyes are fire; a core you can break is the one cold thing on it, so it reads
-    // across the zone as the place to hit.
-    const pulse = 0.78 + 0.22 * Math.sin(time * 4.2);
-    for (const c of this.cores) {
-      (c.mesh as unknown as THREE.Object3D).visible = a > 0.02 && c.alive;
-      c.lit += ((c.open ? 1 : 0) - c.lit) * Math.min(1, _dt * 3);
-      const k = c.lit;
-      c.mat.color.setRGB((1.6 * (1 - k) + 0.5 * k * pulse) * a, (0.55 * (1 - k) + 3.6 * k * pulse) * a, (0.16 * (1 - k) + 5.4 * k * pulse) * a);
-      ((c.light as unknown as THREE.Sprite).material as THREE.SpriteMaterial).color.copy(c.mat.color).multiplyScalar(0.3 + 0.25 * k);
-    }
+    const flash=G.ui?.settings?.flash??1;
+    const signal=this.material.uniforms.uStoneFlash;
+    if(signal)signal.value=flash;
+    this.material.uniforms.uVeinGlow.value = a * (0.62 + flash*0.069*Math.sin(time*1.7));
+    const flick = 1 + flash*.052*Math.sin(time*6.5);
+    this.eyeMat.color.setRGB(3.8*a*flick,1.48*a*flick,.42*a);
+    for(const c of this.cores)c.update(_dt,time,a,flash);
   }
 }
