@@ -13,6 +13,7 @@ import { onTop } from '../runtime';
 const dryRun: QuestDef = {
   id: 'side_dry_run', kind: 'side', level: 4, region: 'erg', giver: 'hask',
   title: 'The Dry Run',
+  repeatable: true, repeatRewards: { gold: 0, xp: 0 },
   summary: 'Hask wants to know if you can ride, or if you just sit on camels.',
   requires: { flag: ['unlock:camel', 'camel_first_ride'] },
   offer: {
@@ -94,6 +95,7 @@ const gutAndGlass: QuestDef = {
         { do: 'take', item: 'strider_horn', count: 2 },
         { do: 'give', item: 'whip_ninebraid', once: true },
         { do: 'flag', flag: 'nettle_tier', value: 2 },
+        { do: 'flag', flag: 'braid_shown' },
         { do: 'unlock', id: 'nettle_singergut', text: 'Nettle now braids the Singergut Lash.' },
       ],
     },
@@ -222,7 +224,7 @@ const lostString: QuestDef = {
     pages: [
       ['Five of my string are alive. Drovers have seen them. Thistle, Brine, Ash, Salt-Eye.'],
       ['And Old Salt, the lead. Twenty years on the roads. If she is out there, she is waiting for me.'],
-      ['Bring them in and I can run a caravan again. Without them I am a woman with a limp and a whip.'],
+      ['Bring them in and this string can run its own road again. I can keep going on a borrowed camel. Old Salt knows the way.'],
     ],
     accept: 'I will find them.',
     decline: 'Not yet.',
@@ -251,7 +253,7 @@ const lostString: QuestDef = {
         talk('imra', [
           ['Old Salt found a pool in Redwall. Twenty years on the roads and she never told me.'],
           ['Five camels. It is a string. A short one. It will grow.'],
-          ['We ride the Salt Road at first light. Here. My lucky coin. It never worked for me.'],
+          ['Here. My lucky coin. It never worked for me.'],
         ], { prompt: 'Your camels are home.' }),
       ],
     },
@@ -451,7 +453,7 @@ const vigil: QuestDef = {
   offer: {
     pages: [
       ['The stones lean toward the mountain. They are listening. So am I.'],
-      ['It breathes. Once a year, my mother said. I have heard it three times this month.'],
+      ['It breathed. Once a year, my mother said. I heard it three times in a month before the Voices changed.'],
       ['Sit the night with me. Things come down off the slopes in the dark. I am not a fighter.'],
     ],
     accept: 'I will sit with you.',
@@ -480,7 +482,7 @@ const vigil: QuestDef = {
     },
     {
       id: 'breath', title: 'It Breathes', setPiece: true,
-      journal: 'The stones hum. The mountain draws one long breath.',
+      journal: 'The stones hum. Stay long enough to hear what the slope gives back.',
       onStart: [{ do: 'cue', id: 'mountain_breath' }],
       objectives: [{ type: 'wait', seconds: 6, text: 'Listen' }],
     },
@@ -490,9 +492,11 @@ const vigil: QuestDef = {
       objectives: [
         talk('pilgrim', [
           ['You felt it. In your teeth. In the stones.'],
-          ['Mountains do not breathe. I have sat here twenty years, telling myself that.'],
-          ['Take my bell. Ring it near the mountain and listen to what comes back.'],
-        ], { prompt: 'It breathed.' }),
+          ['Take my bell. Ring it here and listen to what comes back.'],
+        ], { prompt: 'The Vigil is done.', choices: [
+          { text: 'The slope breathed.', tag: 'quest', when: { noFlag: 'sleeper_defeated' }, pages: [['Mountains do not breathe. I have sat here twenty years, telling myself that.']] },
+          { text: 'I heard the wind between the stones.', tag: 'quest', when: { flag: 'sleeper_defeated' }, pages: [['That is what it used to sound like. Now I can hear my own steps again.']] },
+        ] }),
       ],
       onComplete: [{ do: 'mood', mood: 'day' }],
     },

@@ -344,7 +344,7 @@ export class QuestSystem {
     st.status = 'done';
     st.runs++;
     st.pending = [];
-    const r = d.rewards ?? {};
+    const r = (st.runs > 1 ? d.repeatRewards ?? d.rewards : d.rewards) ?? {};
     const xp = r.xp ?? (d.kind === 'main' ? mainChapterXp(d.chapter ?? 1) : d.kind === 'side' ? sideXp(d.level) : 0);
     grantRewards({ ...r, xp }, `quest:${d.id}`);
     if (d.kind !== 'main') this.track(d.id, false);
@@ -853,12 +853,12 @@ export class QuestSystem {
     const act = [...this.states.values()].filter((s) => s.status === 'active');
     const kindOf = (s: QState) => this.defs.get(s.id)!.kind;
     const out: QState[] = [];
-    out.push(...act.filter((s) => kindOf(s) === 'happening'));
     if (this.mainTracked) out.push(...act.filter((s) => kindOf(s) === 'main'));
     for (const id of [...this.tracked].reverse()) {
       const s = this.states.get(id);
       if (s && s.status === 'active') out.push(s);
     }
+    out.push(...act.filter((s) => kindOf(s) === 'happening'));
     return out;
   }
 

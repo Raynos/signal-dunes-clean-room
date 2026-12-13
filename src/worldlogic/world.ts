@@ -343,6 +343,7 @@ export class WorldScript {
         this.poiFx('the_sleeper', 'sand_burst', 8, 0);
         break;
       case 'mountain_breath':
+        if (G.story?.has('sleeper_defeated')) { this.poiFx('listeners', 'sand_puff', 0.8, 0); break; }
         this.shake(0.35, 3);
         this.poiFx('listeners', 'signal', 1.5, 2);
         break;

@@ -23,6 +23,7 @@ import { Routes } from './routes';
 import { LastwaterLife } from './life';
 import { DesertSocial } from './social';
 import { Memories } from '../rpg/trials';
+import { SideScenes } from './sideScenes';
 
 export { debugJump } from './cheat';
 export type { InteractDef, Interactable } from './interact';
@@ -45,6 +46,7 @@ export interface WorldLogic {
   life: LastwaterLife;
   social: DesertSocial;
   trials: Memories;
+  sideScenes: SideScenes;
   cheat: Cheats;
 }
 
@@ -67,7 +69,8 @@ export function initWorldLogic(): WorldLogic {
   const life = new LastwaterLife(routes, npcs, weather);
   const social = new DesertSocial(interact, routes);
   const trials = new Memories();
-  wl = { interact, gate, npcs, discovery, weather, targets, world, routes, life, social, trials, cheat };
+  const sideScenes = new SideScenes(interact, routes);
+  wl = { interact, gate, npcs, discovery, weather, targets, world, routes, life, social, trials, sideScenes, cheat };
 
   G.interact = interact;
   G.npcs = npcs;
@@ -79,6 +82,7 @@ export function initWorldLogic(): WorldLogic {
   G.life = life;
   G.social = social;
   G.trials = trials;
+  G.sideScenes = sideScenes;
   G.cheat = cheat;
   G.debugJump = debugJump;
 
@@ -97,6 +101,7 @@ export function initWorldLogic(): WorldLogic {
       weather.deserialize(d?.weather);
       gate.invalidate();
       life.reset();
+      sideScenes.reset();
       social.deserialize(d?.social);
       // The story is loaded by now (sections load in registration order; quests register first).
       queueMicrotask(() => {
@@ -108,6 +113,7 @@ export function initWorldLogic(): WorldLogic {
       discovery.reset();
       weather.reset();
       life.reset();
+      sideScenes.reset();
       social.reset();
       gate.invalidate();
       npcs.resync();
@@ -181,6 +187,7 @@ export function updateWorldLogic(dt: number): void {
   w.npcs.update(dt);
   w.life.update(dt);
   w.social.update(dt);
+  w.sideScenes.update(dt);
   w.targets.update(dt);
   w.discovery.update(dt);
   w.weather.update(dt);

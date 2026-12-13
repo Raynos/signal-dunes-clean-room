@@ -307,6 +307,22 @@ export class Dialogue {
         });
       }
     }
+    const bench = G.rpg?.crafting;
+    if (bench?.vendor(npc)) {
+      choices.push({ text: 'Work at the bench.', tag: 'shop', run: () => bench.menu(npc) });
+    }
+    if (npc === 'fenn' && G.rpg?.rewardDeliveries?.().length > 0) {
+      choices.push({ text: 'Collect my held gear.', tag: 'shop', run: () => {
+        const deliveries: { id: string; name: string; count: number }[] = G.rpg.rewardDeliveries();
+        this.setFrame(this.pages([['I put these by the cistern, where the sand cannot get at them.']]), [
+          ...deliveries.map((d) => ({ text: `${d.name} ×${d.count}`, tag: 'shop' as const, run: () => {
+            if (!G.rpg.claimDelivery(d.id)) emit('ui:toast', { text: 'Make room in your pack first.', kind: 'warn' });
+            hub();
+          } })),
+          { text: 'Back.', tag: 'leave', run: hub },
+        ], 'fenn:deliveries');
+      } });
+    }
     for (const t of s?.topics ?? []) {
       if (!evalCond(t.when)) continue;
       choices.push({ text: t.text, tag: t.tag, run: () => this.playTopic(t, hub) });
