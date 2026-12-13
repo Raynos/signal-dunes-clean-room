@@ -169,6 +169,53 @@ function duelKit(A,level) {
   }
   r.heal(r.maxHp);
 }
+// The low, standing answer at the west gate in the night rematch.
+// Run to the foot of the post, keep the captain locked and wait for
+// his exposed saddle. All movement after staging uses the input API.
+MEDIA_SHOTS.push({
+  id:'play/redGate',hour:'night',story:'main_07_hollow_banner:rusk',shake:true,keep:true,
+  sequence:[15,60,102,162,184,202,214,218,227,238,242,249,255,263,268,278,294,318,357,401,443,512],
+  async setup(M,A){
+    const g=A.g,c=g.combat,m=g.motor,i=g.input;
+    A.level(15,false);
+    for(const id of ['scimitar_longsignal','bow_banner','whip_thundercrack','garb_bannerbreaker']){
+      g.rpg.addItem(id);g.rpg.equip(id);
+    }
+    g.rpg.heal(g.rpg.maxHp);
+    const x=175,z=-3.7,yaw=-Math.PI/2;
+    A.place(x,z,yaw,g.terrain.heightAt(x,z)+.08);
+    g.cam.snap(yaw,-.04);
+    const r=this.rider=A.spawn('captain_rusk',190,-2,{level:12,yaw:Math.PI/2,aggro:true,rank:'elite',leash:34,tag:'memory_rusk'});
+    this.start=g.time.frame;
+    const calls=this.calls=[];
+    let lock=false,braced=false,pulled=false;
+    g.events.on('fx:spawn',ev=>{
+      if(/^rusk|sand_burst|slide_stop/.test(ev.kind))calls.push([g.time.frame-this.start,ev.kind,ev.y]);
+    });
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const frame=g.time.frame-this.start;
+      if(!lock)lock=c.lockOn(r);
+      const dx=181.04-m.pos.x,dz=-6.43-m.pos.z;
+      const len=Math.hypot(dx,dz),yaw=g.cam.yaw;
+      if(len<.17&&!braced){braced=true;calls.push([frame,'brace']);}
+      const scale=braced||frame<24?0:Math.min(1,len/.64)/Math.max(.01,len);
+      i.virtualMove(scale*(dx*Math.cos(yaw)-dz*Math.sin(yaw)),scale*(-dx*Math.sin(yaw)-dz*Math.cos(yaw)));
+      const cast=!pulled&&r.mounted&&c.lashHint==='Unseat';
+      if(cast){calls.push([frame,'Unseat']);pulled=true;}
+      i.virtualPress('alt',cast);
+    });
+    await M.frames(4);
+  },
+  async take(frame,M,A){
+    const g=A.g,e=this.rider,n=frame-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    return {clock:g.time.now,action:e.atk?.id,beat:e.pose.beat,stage:e.atkPh,rider:e.pos,
+      camel:e.mounted,foot:e.groundY,fall:e.bs.fall,cuirass:e.lashSocket,player:g.motor.pos,
+      view:[g.cam.yaw,g.cam.pitch],arm:g.cam.arm.reach,eye:g.camera.position,calls:this.calls};
+  },
+});
+
 MEDIA_SHOTS.push({
   id:'play/gate',hour:'golden',shake:true,keep:true,
   sequence:[18,36,52,94,145,194,242,315,372,412,444,464,477,488,501,516,530,573,614,677,721],
