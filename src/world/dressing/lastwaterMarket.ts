@@ -5,7 +5,8 @@ import { MarketPaving } from './marketPaving';
 import { FENN_CUP, FENN_STALL } from '../townTrades';
 import { type Area, Batch, latheGeo, M, makePropMaterial, S, tubeGeo } from './kit';
 import { loomPanel } from './shelter';
-import { earthenware, JARS } from './lastwaterCeramics';
+import { earthenware } from './lastwaterCeramics';
+import { waterJars, type WaterJar } from './marketJars';
 import { oilLantern } from './lastwaterFixtures';
 import { makeServingStream } from './fennWater';
 
@@ -20,25 +21,23 @@ const pi = Math.PI;
 
 const FIRES = [0xb3653a, 0xb8764c, 0x9b5237, 0xae6546];
 
-/** Keep the old sequence of cluster rolls so the remaining market and the palm grove stay seeded. */
-function vesselCluster(A: Area, b: Batch, r: Rng, x: number, z: number, count: number, spread: number, detail: boolean) {
-  for (let i = 0; i < count; i++) {
-    const a = r() * 2 * pi, d = Math.sqrt(r()) * spread;
-    const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+function vesselCluster(A: Area, b: Batch, r: Rng, jars: WaterJar[], detail: boolean) {
+  for (const [i, jar] of jars.entries()) {
+    const { x, z, kind, scale, yaw, tilt, seat, braid } = jar;
+    // Keep the same seven draws for this firing. The glaze still varies
+    // by the kiln roll and the town beyond keeps its previous seed.
+    r(); r();
     const finish = Math.floor(r() * FIRES.length);
-    const kind = Math.floor(r() * JARS.length), scale = .7 + r() * .5;
-    const tilt = r() < .12 ? 1.45 : 0, yaw = r() * 6;
-    const y = A.h(px, pz) + (detail ? .018 : 0);
-    if (detail && !tilt && kind !== 2) {
-      // The base sits on a low woven ring that can be carried under a jar.
-      const mat = new THREE.TorusGeometry(([.161, .121, .18, .216][kind]) * scale, .031 * scale, 5, 16);
-      b.add(mat, M(px, y + .005, pz, yaw, Math.PI / 2), { ...hemp, color: 0x8f6c44 });
+    r(); r(); r(); r();
+    if (detail && braid) {
+      const mat = new THREE.TorusGeometry(braid, .029 * scale, 6, 18);
+      b.add(mat, M(x, seat - .016 * scale, z, yaw, Math.PI / 2), { ...hemp, color: 0x634125 });
       mat.dispose();
     }
-    earthenware(b, px, y, pz, {
-      kind, scale, base: FIRES[finish], tilt, yaw, detail, footing: A,
+    earthenware(b, x, seat, z, {
+      kind, scale, base: FIRES[finish], tilt, yaw, detail, footing: A, seat,
       finish: finish === 0 && kind !== 2 ? 'glazed' : finish === 2 ? 'bare' : 'painted',
-      water: kind === 2 && !tilt && i % 2 === 1,
+      water: i === 5 || i === 8,
     });
   }
 }
@@ -93,7 +92,7 @@ function counter(b: Batch, detail: boolean) {
   b.box(0, -.08, .75, 2.7, .92, .70, {
     ...plaster, color: 0x8c5136, color2: 0xab643e, tint: .1, ao: .28,
   });
-  b.box(STALL_X - FENN_CUP.x, .853, .266, .94, .061, .25,
+  b.box(STALL_X - FENN_CUP.x, .853, .222, .94, .061, .331,
     { ...wood, color: 0x997b53, color2: 0xc3a376, ry: -.008 });
   if (!detail) {
     b.box(0, .85, .75, 2.90, .061, .817, { ...wood, color: 0xb49162 });
@@ -145,7 +144,7 @@ const { x: STALL_X, z: STALL_Z } = FENN_STALL;
 const DETAIL_DISTANCE = 12.4;
 const VIEW_DISTANCE = 142;
 
-function marketView(A: Area, b: Batch, r: Rng, detail: boolean) {
+function marketView(A: Area, b: Batch, r: Rng, detail: boolean, jars: WaterJar[]) {
   const y = A.h(STALL_X, STALL_Z);
   const roofY = (u: number, v: number) =>
     2.758 - .238 * v - Math.sin(pi * v) * (.256 + .087 * Math.sin(pi * u) -
@@ -212,7 +211,7 @@ function marketView(A: Area, b: Batch, r: Rng, detail: boolean) {
       const serving = i === 2;
       earthenware(b, serving ? STALL_X - FENN_CUP.x : px, FENN_CUP.surface, serving ? STALL_Z - FENN_CUP.z : pz, {
         kind: serving || i === 3 ? 2 : kind, scale: serving ? .52 : scale, base: FIRES[(i + 1) % FIRES.length],
-        yaw: angle, detail, finish: i % 2 === 0 ? 'painted' : 'bare', water: serving,
+        seat: serving ? FENN_CUP.surface - .001 : i === 1 ? .916 : .910, yaw: angle, detail, finish: i % 2 === 0 ? 'painted' : 'bare', water: serving,
       });
     }
     for (const hx of [-.48, .52]) {
@@ -222,8 +221,7 @@ function marketView(A: Area, b: Batch, r: Rng, detail: boolean) {
       b.beam(hx, 2.45, 1.26, hx, 2.11, 1.237, .006, { ...hemp, round: true });
     }
   });
-  vesselCluster(A, b, r, -14.6, 31.4, 7, .9, detail);
-  vesselCluster(A, b, r, -9.6, 31.2, 4, .6, detail);
+  vesselCluster(A, b, r, jars, detail);
 }
 
 export function fennMarket(A: Area, parent: THREE.Object3D) {
@@ -232,6 +230,8 @@ export function fennMarket(A: Area, parent: THREE.Object3D) {
 
   // The legacy town streams continue after the same placement and tint rolls.
   // Reuse those rolls at both distances so jars never shuffle during the cut.
+  const floor = new Batch();
+  const jars = waterJars(new MarketPaving(A, floor));
   const layout: number[] = [], tints: number[] = [];
   const local = new Batch();
   local.rng = () => {
@@ -243,15 +243,12 @@ export function fennMarket(A: Area, parent: THREE.Object3D) {
     const roll = A.rng();
     layout.push(roll);
     return roll;
-  }, true);
+  }, true, jars);
 
   const broad = new Batch();
   let li = 0, ti = 0;
   broad.rng = () => tints[ti++];
-  marketView(A, broad, () => layout[li++], false);
-
-  const floor = new Batch();
-  new MarketPaving(A, floor);
+  marketView(A, broad, () => layout[li++], false, jars);
 
   const material = makePropMaterial(A.dust);
   const paving = floor.build(material, 'lastwater:market-flagstones');

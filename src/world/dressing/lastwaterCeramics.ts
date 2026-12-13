@@ -26,10 +26,16 @@ type Ware = {
   finish?: KilnFinish;
   detail?: boolean;
   footing?: Area;
+  /** Height at the centre of the wheel foot, already fitted to a support. */
+  seat?: number;
   water?: boolean;
 };
 
 const FINISH_U: Record<KilnFinish, number> = { bare: 0, painted: 2, glazed: 4 };
+
+export function wheelRadius(angle: number, height: number, yaw: number) {
+  return 1 + .0125 * Math.cos(9 * angle + yaw) + .0131 * Math.cos(angle * 6 + height * 9);
+}
 
 export function earthenware(b: Batch, x: number, y: number, z: number, ware: Ware) {
   const { kind, scale, base, yaw, tilt = 0, finish = 'bare', detail = true, footing, water } = ware;
@@ -46,7 +52,7 @@ export function earthenware(b: Batch, x: number, y: number, z: number, ware: War
     const mineral = .96 + .077 * Math.cos(angle * 2 + h * 7 + yaw) + .071 * Math.sin(angle * 11 + h * 23);
     color.copy(clay).multiplyScalar(mineral);
     if (detail && h > .095) {
-      const wheel = 1 + .0125 * Math.cos(9 * angle + yaw) + .0131 * Math.cos(angle * 6 + vy * 9);
+      const wheel = wheelRadius(angle, vy, yaw);
       const chipped = h > .96 ? -.014 * Math.max(0, Math.cos(angle * 9 + yaw) - .56) : 0;
       position.setXYZ(i, vx * wheel, vy + chipped, vz * wheel);
     }
@@ -71,8 +77,8 @@ export function earthenware(b: Batch, x: number, y: number, z: number, ware: War
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   const foot = full.reduce((low, [radius, height]) =>
     Math.min(low, height * Math.cos(tilt) - radius * Math.abs(Math.sin(tilt))), 0);
-  let seat = y - .016 - foot * scale;
-  if (footing && tilt) {
+  let seat = ware.seat ?? y - .016 - foot * scale;
+  if (footing && tilt && ware.seat === undefined) {
     const axis = new THREE.Euler(tilt, yaw, 0, 'YXZ');
     const sample = new THREE.Vector3();
     for (const [radius, height] of profile) for (let i = 0; i < 12; i++) {
