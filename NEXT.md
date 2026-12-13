@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Five new public photographs](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#latest) · [Field Notes 05 gallery](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#gallery) · [Over the Singer](docs/look/critic/r27/dive.jpg) · [Passing the string](docs/look/critic/r27/passing.jpg) · [Through the eye](docs/look/critic/r28/eye.jpg)
+
+A detached checkout at `0b37bef` passed 979 tests and timed out setting up the Erg. All 23 remaining tests passed unchanged on the same checkout in a separate run. Type checking and bundling passed. The 5,278.22 kB kit warning remains. Through `21f0f36`, 22 caravan checks and 52 arch, route, Rusk and save checks passed. Solid world `dea19675e15f5f68` changes which old positions can be trusted. Test Continue from a named rest, the camel pen, both sides of the crown and the missed descent. Keep independent play and target phones open.
+
+## First reel
+
 [Ten playable crossings](docs/look/critic/r26/README.md) · [100-second chapter reel](docs/look/critic/r26/crossings.mp4) · [Photos](docs/look/critic/r26/ten.jpg)
 
 Every §8 crossing has 600 ticks of ordinary input, prepared starting conditions and 300 verified pairs. At `c5e9a96` the shared branch includes the pierced gate, the closing hand over Lastwater and the left-handed Singer hook correction. Test the weather change at the Cradle and Sink in both orientations, the dive visibility and the camel crossing the opening shot. Check independent play and target hardware separately.

@@ -34,6 +34,8 @@
 
 **Ten playable crossings.** [Motion reel, photos and checks](look/critic/r26/README.md). The breadth pass covers all ten §8 moments with active controls. Eight stayed within the borrowed phone guard in the 402 × 874 takes. Watch the Cradle and Sink on a changing sky. At the gate the stage can cross the edge of the camera, and the dive can hide the rider. An authored run leaves the two independent journeys and hardware gates open.
 
+**After the first reel.** [Recent photographs](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#latest) include the close riding arm and thrown sand. [The clearing at First Sight](LOOK.md#passing-the-kettle-string--95b) and [the eye](look/critic/r28/eye.jpg) use ordinary movement. The change at `21f0f36` affects [fixed terrain checks](SAVES.md). The last broad run at `0b37bef` covered 1,002 tests in 104 files in two runs. The first timed out setting up 23 Erg tests. All 23 passed on immediate isolated retry. Type check and build passed, with the 5,278.22 kB warning. Keep physical phones, ordinary play between the ten authored routes and independent review open.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.
