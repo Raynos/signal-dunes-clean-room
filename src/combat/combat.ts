@@ -467,7 +467,7 @@ export class Combat implements CombatApi {
         this.charge = 0;
       }
       this.drawLock = s === 'melee' ? T.drawMeleeTime : 0;
-      try { G.cam?.setMode(G.camels?.riding?'mount':'third'); } catch { /* optional */ }
+      try { G.cam?.setMode(G.camels?.riding||G.singer?.riding?'mount':'third'); } catch { /* optional */ }
     }
     const w = s === 'none' ? null : this.weapon(s);
     emit('rpg:weapon', { itemId: w?.id ?? null, holstered: s === 'none', ranged: s === 'ranged' });

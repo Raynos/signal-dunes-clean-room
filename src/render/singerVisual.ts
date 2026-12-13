@@ -40,7 +40,7 @@ export class SingerVisual {
       for(let i=0;i<s.crossingCount;i++) {
         const speed=cr[i*5+3];
         if(speed<.15)continue;
-        G.fx.spawn('sand_burst',cr[i*5],cr[i*5+1],cr[i*5+2],{scale:1.6+speed*1.6});
+        G.fx.spawn(s.riding?'singer_wash':'sand_burst',cr[i*5],cr[i*5+1],cr[i*5+2],{scale:1.6+speed*1.6});
       }
     }
   }
