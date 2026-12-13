@@ -317,7 +317,7 @@ export interface WalkerAppearance {
   head: 'wrap' | 'hood' | 'turban';
   garment: 'shawl' | 'sash' | 'apron' | 'jacket';
   gear: 'pole' | 'patch' | 'jug' | 'snuffer' | 'spear' | 'reel' | 'waterskin' | 'slate' | 'visor' |
-    'spade' | 'rubbing' | 'basket' | 'lever' | 'cup' | 'reeds' | 'trace' | 'shears' | 'pouch';
+    'spade' | 'rubbing' | 'basket' | 'lever' | 'cup' | 'reeds' | 'trace' | 'shears' | 'pouch' | 'hammer' | 'brush';
   veil?: boolean;
   carrySide?: 'left' | 'right';
 }

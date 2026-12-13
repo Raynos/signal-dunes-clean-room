@@ -212,6 +212,10 @@ const ch3: QuestDef = {
   summary: 'The Erg Spire stands half drowned in the dune sea, past the Razor. Carry the Voice-Key to it.',
   next: 'main_04_bones',
   rewards: { gold: mainChapterGold(3), items: ['scimitar_saltsteel', 'garb_saltcutter'] },
+  extras: [{
+    type: 'reach', at: { x: -112, z: 110, r: 6 }, state: ['air','slide'], optional: true,
+    text: 'Launch through the eye of the arch', bonus: { xp: optionalXp(4), text: 'Through the eye.' },
+  }],
   steps: [
     {
       id: 'camel', title: 'A Camel from Hask',
@@ -252,10 +256,6 @@ const ch3: QuestDef = {
       objectives: [
         { type: 'event', on: { event: 'player:slide', match: { active: true } }, text: 'Drop into a slide down the slip face' },
         { type: 'reach', at: { poi: 'threadneedle', r: 18 }, text: 'Slide to Threadneedle Arch' },
-        {
-          type: 'reach', at: { x: -112, z: 110, r: 6 }, state: ['air', 'slide'], optional: true,
-          text: 'Launch through the eye of the arch', bonus: { xp: optionalXp(4), text: 'Through the eye.' },
-        },
       ],
     },
     {
@@ -419,7 +419,7 @@ const ch5: QuestDef = {
       journal: 'Set the hook behind the crest plates, where the skin is soft. If the Singer passes you, hold Interact on loose sand to plant the Caller again.',
       objectives: [
         { type: 'event', on: { event: 'singer:hook', match: { phase: 'hooked' } }, text: 'Hook the Singer as it breaches', marker: { poi: 'singers_cradle' } },
-        { type: 'ride', mount: 'singer', text: 'Climb onto its back', at: { x: -196, z: 30 } },
+        { type: 'ride', mount: 'singer', text: 'Climb onto its back' },
       ],
       onComplete: [{ do: 'toast', text: 'Lean to steer. Do not let go.', kind: 'info' }],
     },
@@ -480,8 +480,8 @@ const ch6: QuestDef = {
         { do: 'cue', id: 'storm_start' },
         { do: 'weather', kind: 'lightning', intensity: 0.8 },
         { do: 'music', state: 'storm' },
-        { do: 'spawn', enemy: 'golem', count: 3, x: 118, z: 188, r: 18, level: 9, tag: 'ms06_golems', near: 90 },
-        { do: 'spawn', enemy: 'glassling', count: 4, x: 112, z: 176, r: 14, level: 9, tag: 'ms06_golems', near: 90 },
+        { do: 'spawn', enemy: 'golem', count: 3, x: 118, z: 188, r: 18, level: 9, tag: 'ms06_golems', near: 90, aggro: false },
+        { do: 'spawn', enemy: 'glassling', count: 4, x: 112, z: 176, r: 14, level: 9, tag: 'ms06_golems', near: 90, aggro: false },
       ],
       drops: [{ from: ['golem'], item: 'fulgurite_core', chance: 1, max: 3 }],
       objectives: [

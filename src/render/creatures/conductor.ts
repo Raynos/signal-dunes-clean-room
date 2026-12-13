@@ -26,11 +26,88 @@ function span(b:THREE.Bone, from:THREE.Vector3, to:THREE.Vector3) {
   frame(b,along);
 }
 
+// Keep the last planted heel in world space. A short turn on the spot
+// leads with the outside foot. The dash can outrun a step, in which
+// case the shoes skim the ground inside the flared hem.
+class Footwork {
+  private last=new V();
+  private sample=[new V(),new V()];
+  private land=[new V(),new V()];
+  private turn=[0,0];
+  private from=new V();
+  private to=new V();
+  private startYaw=0;
+  private endYaw=0;
+  private age=0;
+  private free=-1;
+  private previous=0;
+  private length=.22;
+  private ready=false;
+  update(dt:number,root:THREE.Group,shoes:THREE.Bone[],drop:number){
+    root.updateWorldMatrix(true,false);
+    const pos=H.setFromMatrixPosition(root.matrixWorld);
+    const m=root.matrixWorld.elements;
+    const a=Math.atan2(m[8],m[10]), velocity=side.subVectors(pos,this.last).setY(0);
+    const d=velocity.length();
+    const speed=d/Math.max(.001,dt);
+    velocity.multiplyScalar(1/Math.max(.001,d));
+    const snap=!this.ready||d>.84||speed>7.2||drop>1.24;
+    let next=-1, far=.14;
+    for(let i=0;i<2;i++) {
+      const s=2*i-1;
+      const target=this.sample[i].set(.313*s,0,-.312+.075*s).applyMatrix4(root.matrixWorld);
+      if(snap) {
+        this.land[i].copy(target);
+        this.turn[i]=a;
+        this.free=-1;
+      } else {
+        const score=this.land[i].distanceTo(target)+.38*(1-Math.cos(this.turn[i]-a))+(i===this.previous?0:.057);
+        if(score>far){far=score;next=i;}
+      }
+    }
+    if(this.free<0&&next>=0){
+      this.free=this.previous=next;
+      this.age=0;
+      this.length=THREE.MathUtils.clamp(.29-.064*speed,.112,.261);
+      this.from.copy(this.land[next]);
+      this.to.copy(this.sample[next]).addScaledVector(velocity,Math.min(.337,speed*this.length*1.36));
+      this.startYaw=this.turn[next];
+      this.endYaw=this.startYaw+Math.atan2(Math.sin(a-this.startYaw),Math.cos(a-this.startYaw));
+    }
+    this.age+=dt;
+    const t=ramp(this.age,0,this.length);
+    for(let i=0;i<2;i++) {
+      const s=2*i-1, shoe=shoes[rig.feet[i]],heel=this.land[i];
+      const lift=this.free===i?Math.sin(t*Math.PI):0;
+      if(this.free===i){
+        heel.lerpVectors(this.from,this.to,t);
+        this.turn[i]=this.startYaw+t*(this.endYaw-this.startYaw);
+      }
+      const target=this.sample[i];
+      // A step must stay connected under a sudden switch of attack.
+      if(heel.distanceToSquared(target)>.059)heel.sub(target).setLength(.242).add(target);
+      root.worldToLocal(shoe.position.copy(heel));
+      const angle=this.turn[i]-a;
+      const yaw=THREE.MathUtils.clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-.225,.225)-.087*s;
+      shoe.rotation.set(lift*.136,yaw,0,'YXZ');
+      shoe.position.y=.064*lift;
+      const travel=shoe.position.z+.313;
+      shoe.position.x=s*THREE.MathUtils.clamp(s*shoe.position.x,.247,.477);
+      shoe.position.z=THREE.MathUtils.clamp(travel,-.107,.113)-.305;
+      shoe.position.addScaledVector(tip.set(Math.sin(yaw),0,Math.cos(yaw)),.313);
+    }
+    if(t>=.9999)this.free=-1;
+    this.ready=true;
+    this.last.copy(pos);
+  }
+}
+
 // Four coplanar keys slide into the bezel. Read the opening directly
 // from the attack, so a hit cannot be valid before the colour arrives.
 export class Conductor extends Beast {
   readonly score=new CantorPose();
   readonly song={value:new THREE.Vector4()};
+  private feet=new Footwork();
   private lastSink=0;
   private motion=new Float32Array(6);
   private velocity=new Float32Array(6);
@@ -51,12 +128,13 @@ export class Conductor extends Beast {
     this.song.value.set(ready,q.anchor+1,p.broken??0,time);
     chest.position.set(0,2.55+dy,0);
     chest.rotation.set(-fall*.58,0,rolling);
+    this.feet.update(dt,this.root,b,sink);
     const hem=b[rig.skirt];
     hem.scale.set(1+.18*sink,1+dy/2.05,1+.195*sink);
     hem.rotation.y=.028*Math.sin(time*1.48)+p.aimYaw*.19;
     const mask=b[rig.head];
-    mask.position.set(.028*Math.sin(time*1.83),3.586+dy,-.136-.06*sink-.42*fall);
-    mask.rotation.set(-.15+p.aimPitch*.37+.12*cue-.34*sink,p.aimYaw*.52,rolling*.62);
+    mask.position.set(.028*Math.sin(time*1.83),3.601+dy,-.262-.06*sink-.42*fall);
+    mask.rotation.set(-.08+p.aimPitch*.27+.14*cue-.19*sink,p.aimYaw*.52,rolling*.62);
     const crown=b[rig.collar];
     crown.position.set(0,3.55+dy,.08);
     crown.rotation.set(.055-.21*sink,p.aimYaw*.14,rolling*.52);
@@ -113,14 +191,14 @@ export class Conductor extends Beast {
         wand.position.copy(H);
         frame(wand,stick);
         hand.quaternion.copy(wand.quaternion);
-        hand.rotateY(.5*Math.PI);
+        hand.rotateZ(.5*Math.PI);
       } else {
         side.set(s*(.86-.42*close),high?.61+.42*cue:.17+.48*cue,-.193-.55*close);
         side.lerp(aim,.26);
         frame(hand,side);
         hand.rotateY(s*(high?.35:1.01));
       }
-      fingers.position.set(0,.158,0).applyQuaternion(hand.quaternion).add(H);
+      fingers.position.set(0,bearer?.052:.158,bearer?.092:0).applyQuaternion(hand.quaternion).add(H);
       fingers.quaternion.copy(hand.quaternion);
       fingers.rotateX(bearer?-.17:-.07+.16*Math.sin(time*2+i*2)-.59*close+.095*cue);
       hook.position.copy(H);
@@ -154,13 +232,15 @@ function bronze(mat:THREE.MeshStandardMaterial,song:{value:THREE.Vector4}) {
       float castMetal=smoothstep(.017,.14,diffuseColor.r-diffuseColor.b);
       // Woven lozenges on outer pleats. Preserve the coarser course
       // when the individual diagonal threads have gone subpixel.
-      float thread=atan(rest.x,-rest.z+.05)*7.63944;
+      float thread=atan(rest.x,-rest.z+.05)*10.1859;
       float hem=rest.y*7.3+.07*sin(thread*5.);
       float motif=abs(abs(fract(thread)-.5)+abs(fract(hem)-.5)-.4);
       float sharp=1.-smoothstep(.09,.45,max(fwidth(thread),fwidth(hem)));
       float textile=(1.-min(1.,vBell.x))*(1.-castMetal);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.36,.15),textile*sharp*.46*(1.-smoothstep(.021,.075,motif)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.36,.15),textile*sharp*.112*(1.-smoothstep(.021,.075,motif)));
       float polish=smoothstep(.25,.58,bnA.g+.27*(bnC.r-.5));
+      diffuseColor.rgb*=1.+(.22*bnC.r+.23*bgA.b-.227)*bgK;
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.,1.08,1.016),textile);
       roughnessFactor=mix(.89,mix(.49,.27,polish),bellMetal);
       roughnessFactor=mix(roughnessFactor,.48,bellIvory);
     `);
@@ -178,7 +258,9 @@ function bronze(mat:THREE.MeshStandardMaterial,song:{value:THREE.Vector4}) {
         outgoingLight+=diffuseColor.rgb*bounced*(.35+bellMetal*.22+bellIvory*.61);
         outgoingLight+=bellMetal*shine*(.05+sqrt(diffuseColor.rgb))*(.42+.65*polish);
         outgoingLight=max(vec3(0.),outgoingLight)*.82;
-        outgoingLight+=vec3(.108,.26,.28)*edge*(.26+textile*.63);
+        outgoingLight+=vec3(.123,.287,.29)*edge*(.16+textile*.42);
+        outgoingLight+=textile*(vec3(.011,.022,.029)*(.17+.83*side)+diffuseColor.rgb*(.39+1.16*side));
+        outgoingLight+=bellIvory*diffuseColor.rgb*vec3(.73,.91,1.07)*(.62+.41*side);
         if(vBell.y>4.5) {
           outgoingLight=mix(vec3(.002,.002,.003),vec3(.43,3.81,3.67)*vGlow,uSong.x);
         } else if(vBell.y>.5) {

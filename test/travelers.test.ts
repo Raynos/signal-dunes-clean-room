@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { HumanVisual, makeHumanKind } from '../src/render/humans';
+import { HumanVisual, makeHumanKind, makeNpc } from '../src/render/humans';
 import type { WalkerAppearance } from '../src/core/contracts';
 
 const jarRunner: WalkerAppearance = { color: 0xaa793b, trim: 0x864639, head: 'turban', garment: 'sash', gear: 'jug' };
@@ -51,5 +51,29 @@ it('extends the hand during a map signal and transfers a jug continuously into a
     expect(jar.parent).toBe(worker.body.bones.spine);
   } finally {
     guide.dispose(); worker.dispose();
+  }
+});
+
+it('fits the named heads, takes up work tools, and sets them aside to speak', () => {
+  const guard = makeNpc('rahe') as HumanVisual;
+  const smith = makeNpc('brask') as HumanVisual;
+  try {
+    expect(guard.body.outfit.resident?.headwear).toBe('watch-cap');
+    expect(smith.body.outfit.resident?.headwear).toBe('forge-band');
+    expect(guard.body.outfit.resident?.face.jaw).not.toBe(smith.body.outfit.resident?.face.jaw);
+    const tally = guard.root.getObjectByName('Walker kit · slate')!;
+    const hammer = smith.root.getObjectByName('Walker kit · hammer')!;
+    expect(tally.parent).toBe(guard.body.bones.spine);
+    expect(hammer.parent).toBe(smith.body.bones.spine);
+    set(guard, { action: 'work', task: 'check_names', taskTime: 1.7 });
+    set(smith, { action: 'work', task: 'tend_forge', taskTime: .45 });
+    expect(tally.parent).toBe(guard.body.bones.handL);
+    expect(hammer.parent).toBe(smith.body.bones.handR);
+    set(guard, { action: 'talk', taskTime: .7 });
+    set(smith, { action: 'talk', taskTime: .7 });
+    expect(tally.parent).toBe(guard.body.bones.spine);
+    expect(hammer.parent).toBe(smith.body.bones.spine);
+  } finally {
+    guard.dispose(); smith.dispose();
   }
 });

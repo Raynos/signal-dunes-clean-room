@@ -343,3 +343,17 @@ All 21 desktop-browser exposures ran without console errors. No guard breach in 
 [Current proxy](look/baseline/choir.jpg) and [concept study](look/targets/choir.jpg) with [prompt and provenance](look/targets/README.md#the-choir-loft). Play the entrance of movement one. Left chime centre holds near x=35%, its plinth near x=38%, the wall terminates at x=69%, right pillar at x=93%, floor contact at x=51%, y=89%. Allow the performer its actual height of 4.3 m. The target's right pillar has shifted about 2% and the lens is a guide. The first upper hand in the target is high, the grip is on its own arm.
 
 On the 1440 px source, the proxy hood starts at y=446. Aim for the mask near y=235 with its pipes extending higher. The torso lacks an opening. A roughly 60 px black circle should remain separate from the collar, the right grip and every hand at rest. The other two hands are absent, the baton crosses the wrong palm, and the free swing label can hang in space. Measure the aperture and the four wrists against gameplay coordinates. Behind the figure, the wall symbols are flat paint. Resolve the carved edge, the structure holding the light and individual wear in the stone floor in the same shot.
+
+## Riding the roar
+
+[Progress board and failed camera frames](look/critic/r10/README.md). The desktop retry in the dusk pictures starts from a six-core save and uses real controls. A high throw from sand below the elbow clipped the lens against the coat as the shoulder gained height. The arm dropped to 0.34 m. The revised pull uses the changing height of the landing, accepts a small alignment adjustment at takeoff, and lets a new look interrupt follow. The shutter caught a second failure when leaving a hook. Draw each distant crystal above and below the lip and settle it on approach by *both* camera and player distance. See `7f1e79b`.
+
+For daylight run `node tools/look/lenses.mjs --views d,p,l --profile --out shots/rise proof/roar` at `05442e2`. Each cast reached the eastern elbow. The contact gained 19.99 m, measured to the final exposure. Each row samples 166 frames of the pull for clearance. Column two measures camera to the centre segment from 22 cm to 172 cm above the feet. This check excludes cloth, limbs and gear. Review the images too. Calls and triangles are maxima over 15 photographed beats including the turn. Mobile here describes a browser layout and graphics tier.
+
+| View | Minimum clearance | Shortest boom | Draws | Triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 0.718 m | 1.008 m | 155 | 699,515 |
+| Portrait | 0.802 m | 1.098 m | 106 | 444,524 |
+| Landscape | 0.764 m | 1.012 m | 147 | 604,818 |
+
+A surface normal makes a poor input for an unbroken signal. Cut across the whole block in rest coordinates, seat the bronze centre on the moving contact and let the same piece receive the courier’s shadow (`f45e3fd`). The line follows the hook even as its eligibility changes (`ca388ea`). A seven-sided braid with gravity sag, cut bindings and a travelling bend follows the real hand (`7f4243d`). Over the edge draw the right fist down and toward the hip as the free hand reaches ahead (`50a447c`). Check transitions on both flanks, especially if the player lets go early or a shrug dislodges them.

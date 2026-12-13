@@ -5,7 +5,7 @@ import { smoothstep } from '../core/math';
 
 export const reflection = { value:new THREE.Vector4(0,0,0,0) };
 
-function heartCut() {
+export function heartCut() {
   const data:number[]=[], pigment:number[]=[];
   const vertex=(i:number,r:number,y:number,turn:number,intensity:number,metal=false)=>{
     const a=i*Math.PI/3+turn;

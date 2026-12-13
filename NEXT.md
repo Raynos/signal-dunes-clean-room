@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[The climb in the roar](docs/look/critic/r10/README.md) and [camera measurements](docs/LOOK.md#riding-the-roar). The moving grip, braid, shifting ledge and player’s hands share the landing. The [earned touch run](docs/look/ui.md) completed all ten chapters with a knockback and recovery, credits, Continue, the same saved journey record and a return to Lastwater. It took just under 104 active minutes across development builds with 20 defeats. This is automated touch input in a desktop browser. The [postgame checks](docs/look/story.md) use the completed save. A separate full desktop run, a clean finale, actual phone measurements and human review remain open. At `05442e2` all 574 tests passed and the production build retained a 5.23 MB chunk warning.
+
+The Cantor now has four driven hands. Recheck that fight at game distance under stage lighting. Follow with Rusk, the courier's first-person hands, the moving streets, the underground and weather reads, startup and performance. Track all remaining review IDs against the [build sequence](docs/REMASTER-PLAN.md).
+
+## Earlier checkpoints
+
 [Fire on the salt road](docs/media/v2/redwall/README.md). The mobile route defeated Rusk, lit High, came down on the windlass and reached the Hall. This was scripted touch on a desktop browser. The landing needed the patrols moved and a visible return ride in case someone stepped underneath. A desktop continuation from the earned delivery reached all three chords. Preserve the distinction between a continuation and a second independent fresh journey. At `14cb71c` all 459 tests and the production build passed in a detached checkout. The [camps and cost breakdown](docs/LOOK.md#camps-on-the-salt-road) cover the subsequent flame and terrain changes. Inspect the hero at night, framing through the Cradle, bearings through the underground galleries, the Cantor’s hand and Rusk’s saddle.
 
 
@@ -26,6 +32,9 @@ The first [hand and Heart pass](docs/LOOK.md#the-fifth-note) follows a moving so
 The [boots, wet hem and moving sand](docs/LOOK.md#salt-and-water) pass also corrects the Hidden Pool’s surface and deep return checks at `3b8d885`. The wide road lens has only 14,634 triangles of room left in the phone budget. Check mid-distance people before adding more skin. Current terrain, water and clothing remain in progress. Compare the ordinary play camera as well as hero close-ups. The first Erg guard group was cleared on the ongoing touch route. 310 tests and the production build passed.
 
 ## Bible: what was wrong or missing
+
+- On moving ground, an initially clear grip can rise another 20 m during one cast. Check the minimum clearance through the entire pull at 30, 60 and 120 Hz, then photograph the edge and what the camera sees on the following turn. Compare `7f1e79b` and [the rising arm](docs/look/critic/r10/README.md).
+- At a distance, clustering by dominant bone and position can replace the outside of a coat with its lining. Compare at a fixed camera with reduction off. `0dbabf5` keeps separate stitched surfaces in the same spatial cell.
 
 - §1.6 and §11.4. The bridge in `d8f3ed4` initialized both new backends on this Mac. ShaderMaterial and compile hooks fail to carry this game's actual lighting, displaced terrain and post. The device supports WebGPU. This material stack is the constraint. Continue testing WebGLRenderer. Keep the V1 build separate. The interim `?look=old` compares the light and sky only, and can go after an on-device comparison.
 - §5.2 and §5.9. Stable seeding has to cover the rejection test too. A local height edit shifted distant obstacle placement and broke one no-progress test. `008be72` bases those rolls on the original dune survey and grounds the result on current terrain.

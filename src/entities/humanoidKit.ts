@@ -63,6 +63,24 @@ export interface OutfitColors {
   scarf: number; head: number; skin: number; metal: number; cloak: number;
 }
 
+export type Headwear = 'watch-cap' | 'knot-wrap' | 'veil-band' | 'forge-band' | 'lens-wrap' | 'archive-roll' | 'road-hood';
+
+/** Rest-space fitting for a named resident. The eye and jaw pivots stay on the shared rig. */
+export interface FaceFit {
+  jaw: number;
+  cheeks: number;
+  nose: number;
+  mouth: number;
+  brow: number;
+  eyes: number;
+  weathering: number;
+  hair: number;
+  iris: number;
+  beard?: 'trimmed' | 'stubble';
+  jewelry?: 'left' | 'right' | 'both';
+  scar?: -1 | 1;
+}
+
 export interface Outfit {
   seed: number;
   /** Overall bulk: 1 = lean adult. */
@@ -81,6 +99,7 @@ export interface Outfit {
   bracers: boolean;
   /** Body armour worn over the tunic: a quilted jack, rib plates on a jack, or scale. */
   armour?: { kind: 'jack' | 'ribs' | 'scale'; col: number; plate?: number };
+  resident?: { face: FaceFit; headwear: Headwear };
 }
 
 export interface Ring {

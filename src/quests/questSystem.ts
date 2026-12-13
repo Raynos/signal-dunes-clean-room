@@ -774,6 +774,7 @@ export class QuestSystem {
         if (o.type === 'wait') {
           if (st.prog[i] < o.seconds) this.setProg(st, 's', i, Math.min(o.seconds, st.stepTime));
         } else if (o.type === 'defend' && st.prog[i] < o.seconds) {
+          if (G.dialog?.isOpen && G.dialog.npcId) continue;
           const inside = !p || Math.hypot(p.x - o.at.x, p.z - o.at.z) <= o.at.r;
           if (inside) {
             st.defendOut = 0;
@@ -1147,6 +1148,12 @@ export class QuestSystem {
         stepTime: Number(q.stepTime) || 0, defendOut: 0, waves: {}, bonus: q.bonus ?? {}, runs: Number(q.runs) || 0,
         misses: q.misses ?? {}, pending: [], stepTags: new Set(), tags: new Set(), lastSecond: -1,
       };
+      // Threadneedle's optional launch used to expire as soon as the slide reached
+      // the outer arch. Carry a previously paid launch into its new chapter slot.
+      if (d.id === 'main_03_first_voice' && st.bonus[`s${d.steps.findIndex((s) => s.id === 'surf')}:2`]) {
+        st.xprog[0] = 1;
+        st.bonus = { ...st.bonus, 'x:0': true };
+      }
       // Interrupted defends and timed steps start over rather than resuming mid-fight.
       const s = d.steps[step];
       if (s.timeLimit) st.stepTime = 0;

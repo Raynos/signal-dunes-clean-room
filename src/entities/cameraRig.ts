@@ -114,7 +114,7 @@ export class CameraRig implements CameraRigApi {
    * asker picks the spot from a plan view, so lift it clear of any rock it landed in and of
    * anything standing between it and the subject.
    */
-  playShot(e: { dur: number; x: number; y: number; z: number; tx: number; ty: number; tz: number; fov?: number }) {
+  playShot(e: { id?: string; dur: number; x: number; y: number; z: number; tx: number; ty: number; tz: number; fov?: number }) {
     const c = this.cine;
     // (under the dunes the room is the room: there is nothing above to climb out to)
     const open = !G.dungeon?.inside;
@@ -130,6 +130,17 @@ export class CameraRig implements CameraRigApi {
     c.pos.set(e.x, y, e.z);
     c.look.set(e.tx, e.ty, e.tz);
     c.fov = e.fov ?? 50;
+    if(e.id==='cantor_awakens') {
+      // All four hands need to fit during the answer. Back up inside
+      // the surveyed gap between the two metronomes. Let the original
+      // horizontal framing take over again on a wider canvas.
+      const aspect=this.cam.aspect;
+      const arm=1+.21*(1-smoothstep(.4,1,aspect));
+      c.pos.x=e.tx-dx*arm;
+      c.pos.z=e.tz-dz*arm;
+      const half=Math.atan2(2.55,Math.max(.1,aspect*(Math.hypot(dx,dz)*arm-.6)));
+      c.fov=clamp(half*360/Math.PI,c.fov,89);
+    }
     c.active = true;
     this.shotT = Math.max(0.5, e.dur);
   }
