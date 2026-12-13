@@ -108,6 +108,23 @@ From the inside of the south gate, the last clear line to Rahe crosses the open 
 | §5.9 and §6.2 | Close seams use the hall or masonry batch, with low shadow counts. Fit decorative markers flush to the forecourt outside running lines. Preserve all site random streams. |
 | §7.8 and §11.9 | Rahe retains the real slate and gesture. Compare fixed views of arrival, tally, porch, both flanks, the turn back to the plaza and night. Verify the actual quest handover at both normal input scales. |
 
+The finished porch uses subdued indigo and flax, pegged rails, tooth-cut limestone at the stair edge and a roof horn in its timber frame. The closed public board carries the first three entries. Rahe’s split-reed stylus follows her actual writing hand. After the welcome she marks her own slate and the fourth public scratch appears when the count ends. The sheltered slabs follow the ground near the door. The original route from the south gate stays open.
+
+[South approach](story-proof/warden/arrival.jpg) · [porch before](story-proof/warden/porch-before.jpg) and [after](story-proof/warden/porch-after.jpg) · [stairs](story-proof/warden/stairs.jpg) · [public tally](story-proof/warden/ledger.jpg). The same standalone module draws the static objects into the existing town batches. The field prop adds one near scene draw and casts no extra shadow. The world test matched every Rapier collider, the opaque camera volumes and both seeded prop streams, including the shade and vessel rolls.
+
+| Fixed landscape phone view | Previous draws / triangles | Hall draws / triangles |
+|---|---:|---:|
+| Last approach from the south | 102 / 403,128 | 103 / 412,854 |
+| Tally at normal distance | 76 / 287,308 | 77 / 296,916 |
+| Porch | 71 / 222,253 | 72 / 231,861 |
+| Turn back toward the plaza | 118 / 488,830 | 119 / 495,535 |
+| Grove reverse | 148 / 578,798 | 148 / 582,408 |
+| Grove across | 144 / 625,566 | 144 / 632,440 |
+
+Run `proof/warden-hall proof/grove zone/lastwater-south-gate` with `--views d,l --profile`. The table uses the common `d01027d` town base. Six staged takes completed per comparison without browser errors. The southern opening was 106 / 448,711 with the hall rebake.
+
+[Rahe writing in landscape](story-proof/warden/count-landscape-input.jpg) · [the recorded handover in portrait](story-proof/warden/count-portrait-input.jpg) · [native trace](story-proof/warden/native.trace.json). Two copies of the earned Warden checkpoint continued at the actual Lastwater arrival. Each native touch run walked to Rahe, closed the conversation, observed the stylus while she wrote and then saw the fourth mark. Both walked the normal west approach to Nettle, spoke to her and reached Take the Weight with 145 health, three drinks and no browser exceptions.
+
 ## Lastwater workers and road crews
 
 Sun-faded indigo, madder, fern, flax and ochre mark occupations from the opposite side of the well. Use existing golden daylight for the fixed comparisons. A small copper edge may catch the strongest highlight on a worker, and the worn cloth stays matte. At hand height the slate, sling, snuffer and traces have seams and actual attachment points. The palette, posture and tools tell the same story in sun and under the market awning.
