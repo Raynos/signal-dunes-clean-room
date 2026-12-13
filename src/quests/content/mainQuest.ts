@@ -405,7 +405,7 @@ const ch5: QuestDef = {
   steps: [
     {
       id: 'cradle', title: 'Singer\'s Cradle',
-      journal: 'A bowl of fine sand on the Erg\'s western edge. It hums. The great Singer surfaces there.',
+      journal: 'The great Singer surfaces in a bowl on the Erg’s western edge. Follow the shallow draw from Marrow, then turn west under the Cradle’s bank.',
       objectives: [{ type: 'reach', at: { poi: 'singers_cradle', r: 24 }, text: 'Go to Singer\'s Cradle' }],
     },
     {
