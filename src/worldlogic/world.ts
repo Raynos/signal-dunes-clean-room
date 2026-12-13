@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import type { CombatApi } from '../core/contracts';
 import { findOpenGround, onTerrain, type Spot } from '../core/openGround';
-import { POI } from '../world/zone';
+import { POI, SPIRE_IDS } from '../world/zone';
 import { GLASSFALL_LINE, GLASSFALL_PAN } from '../quests/content/happenings';
 import { isPulpitHoistStop } from '../world/pulpitHoist';
 import { saveGame } from '../rpg/save';
@@ -26,7 +26,6 @@ const NETTLE_LOAD = { x: -27, z: -1 };
 const GLASS_SITE = POI.spire_glass;
 type LessonAnchor = { id: string; pos: THREE.Vector3; label: string; catch: () => boolean; available?: () => boolean; radius?: number; range?: number };
 const combatWithLessons = () => G.combat as CombatApi & { addAnchor?: (anchor: LessonAnchor) => () => void };
-const SPIRE_IDS = ['spire_erg', 'spire_wormgrave', 'spire_glass', 'spire_redwall'];
 const STRIKE_RADIUS = 2.75;
 const STRIKE_WARNING = 1.45;
 
