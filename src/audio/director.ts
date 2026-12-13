@@ -708,6 +708,9 @@ export function installAudioDirector(): void {
       }
       case 'rusk_fall':
         play('rusk_fall', e);
+        break;
+      case 'rusk_land':
+        play('rusk_land', e);
         caption('Rusk hits the ground', e, 'danger');
         break;
       case 'chitin':
