@@ -268,3 +268,76 @@ describe('two answers at the Red Gate', () => {
     else expect(Math.min(heels,feints)).toBeGreaterThan(0);
   },20000);
 });
+
+describe('the answering howl', () => {
+  it('a rib splits one flank and the player cuts the answer short with the lash', () => {
+    d = new Duel(-202.5,-196,8);
+    const e = d.spawn({id:'marrowjaw',x:-206,z:-206,yaw:Math.PI});
+    e.aimPoint(d.aim);
+    d.until(()=>e.busy==='howl',3.2);
+    expect(e.bs.listeners).toHaveLength(2);
+    expect(e.canStand(-206,-199.5,-206,-201)).toBe(false);
+    const pack = e.bs.listeners.slice();
+    d.frame(7);
+    d.aim.copy(e.weak!.center);
+    d.frame(4);
+    if(process.env.DUEL_TRACE) console.log('howl',G.time.now,e.pose.beat,e.pos,d.motor.pos,d.combat.lashHint,d.aim,pack.map((p:any)=>[p.mode,p.pos]));
+    expect(e.pose.beat).toBe('pack_call');
+    expect(d.combat.lashHint).toBe('Silence');
+    d.tap('alt');
+    d.frame(10);
+    expect(e.reactA).toBe('down');
+    expect(e.exposedT).toBeGreaterThan(2.7);
+    expect(pack.every((h:any)=>h.bs.backoff>2)).toBe(true);
+    d.frame(50);
+    expect(e.buffT).toBeLessThanOrEqual(0);
+    expect(d.received).toBe(0);
+    e.startReturn();
+    d.frame(2);
+    expect(pack.every((h:any)=>!h.alive)).toBe(true);
+  });
+
+  it('a completed Pale Howler call gives two real answers under the same attack cap', () => {
+    d = new Duel(-209,-201,8);
+    const e = d.spawn({id:'jackal_pale',x:-206,z:-206,yaw:Math.PI});
+    d.until(()=>e.pose.beat==='pack_call');
+    d.until(()=>e.buffT>0);
+    const pack = G.actors.list.filter((a:any)=>a.summoned && a.packId===e.packId);
+    expect(pack).toHaveLength(2);
+    let peak=0;
+    for(let i=0;i<180;i++){ d.frame(); peak=Math.max(peak,G.threats.count); }
+    expect(peak).toBe(2);
+  });
+});
+
+describe('the shadow through the Skull', () => {
+  it.each([true,false])('keeps the committed outline on the landing while the player swings = %s', swing => {
+    d = new Duel(-182,-157,9);
+    addHuntGrips();
+    const socket = G.grapplePoints.list.find((p:any)=>p.src==='skull_eye')!;
+    const e = d.spawn({id:'mother_carrion',x:-182,z:-172});
+    d.aim.copy(socket.pos);
+    d.until(()=>e.bs.cast.alpha>0.22);
+    const spot = {...e.bs.cast};
+    expect(Math.hypot(d.motor.pos.x-spot.x,d.motor.pos.z-spot.z)).toBeLessThan(0.25);
+    expect(d.combat.lashHint).toBe('Eye socket');
+    if(swing)d.tap('alt');
+    let high = 0;
+    d.until(()=>{
+      high=Math.max(high,d.motor.pos.y-G.terrain.heightAt(d.motor.pos.x,d.motor.pos.z));
+      if(e.atkPh===1)expect(e.bs.cast.z).toBe(spot.z);
+      return e.atkPh===3;
+    });
+    if(process.env.DUEL_TRACE)console.log('swing',swing,high,d.received,d.motor.pos,d.latches,e.pos);
+    expect(e.bs.cast.alpha).toBe(0);
+    expect(e.weak?.active).toBe(true);
+    if(swing){
+      expect(d.latches).toBe(1);
+      expect(high).toBeGreaterThan(5.6);
+      expect(d.received).toBe(0);
+    } else expect(d.received).toBeGreaterThan(0);
+    d.until(()=>e.atk?.id==='dive');
+    d.until(()=>e.atkPh===3);
+    expect(e.bs.passes).toBe(2);
+  });
+});

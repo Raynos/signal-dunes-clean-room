@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { U, ATMO_PARS } from './atmosphere';
+import { DiveShadows } from './diveShadow';
 import { WakeMesh } from './wakeMesh';
 import { groundYBelow } from '../core/physics';
 import { clamp01, lerp } from '../core/math';
@@ -13,6 +14,7 @@ import { clamp01, lerp } from '../core/math';
 // Particles
 // ---------------------------------------------------------------------------------------------
 
+const uFlash = { value: 1 };
 const STRIDE = 16;
 /** Sprite shapes. */
 const PUFF = 0, STREAK = 1, CHIP = 2, GLOW = 3;
@@ -74,7 +76,7 @@ class ParticleBatch {
     this.geo = geo;
 
     const mat = new THREE.ShaderMaterial({
-      uniforms: U as any,
+      uniforms: { ...U, uFlash },
       transparent: true,
       depthWrite: false,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -108,6 +110,7 @@ class ParticleBatch {
       fragmentShader: /* glsl */ `
         ${ATMO_PARS}
         uniform sampler2D uNoiseTex;
+        uniform float uFlash;
         varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; varying vec3 vWorld;
         void main() {
           float kind = vMisc.x;
@@ -138,7 +141,8 @@ class ParticleBatch {
           a *= vCol.a;
           if (a < 0.004) discard;
           #ifdef ADDITIVE
-            vec3 col = vCol.rgb * a;
+            float nearLens = smoothstep(0.28, 1.45, length(vWorld - cameraPosition));
+            vec3 col = vCol.rgb * a * nearLens * mix(0.15, 1.0, uFlash);
             // fade with fog so distant glows do not punch through haze
             float keep = 1.0 - clamp(length(vWorld - cameraPosition) * uFogParams.x * 0.6, 0.0, 0.85);
             gl_FragColor = vec4(col * keep, 1.0);
@@ -326,10 +330,12 @@ const RING_FRAG = /* glsl */ `
 const TG_N = 32;
 const TG_FRAG = /* glsl */ `
   uniform float uT; uniform vec3 uColor; uniform vec4 uShape; // x: 0 circle 1 cone 2 line, y: arc/2, z: width/length
-  uniform float uTime;
+  uniform float uTime; uniform float uFlash;
   varying vec2 vUv;
   void main() {
-    vec2 q = vUv * 2.0 - 1.0; // forward is -y
+    // First row of PlaneGeometry has V=1 at local -Z. Keep the cone and
+    // the fill aligned with the physical sweep, whose local forward is -Z.
+    vec2 q = vec2(vUv.x, 1.0 - vUv.y) * 2.0 - 1.0;
     float d;      // 0 centre .. 1 edge, the fill coordinate
     float inside; // signed distance-ish to the border (positive inside), in uv units
     if (uShape.x < 0.5) {
@@ -351,10 +357,10 @@ const TG_FRAG = /* glsl */ `
     float border = (1.0 - smoothstep(0.0, 0.05 * thin, inside));
     float fill = step(d, uT);
     float front = (1.0 - smoothstep(0.0, 0.07 * thin, abs(d - uT))) * step(d, uT + 0.02);
-    float pulse = 0.75 + 0.25 * sin(uTime * 14.0);
-    float a = (0.1 + fill * 0.26) * wash + border * 0.75 * pulse + front * 0.55;
+    float pulse = 0.9 + 0.1 * uFlash * sin(uTime * 6.8);
+    float a = (0.064 + fill * 0.16) * wash + border * 0.66 * pulse + front * 0.48;
     // flash as it lands, then gone
-    a *= 1.0 + smoothstep(0.86, 1.0, uT) * 1.6;
+    a *= 1.0 + smoothstep(0.86, 1.0, uT) * 0.64 * uFlash;
     a *= smoothstep(0.0, 0.06, uT + 0.03);
     gl_FragColor = vec4(uColor * (0.75 + 0.6 * border + 0.5 * front), clamp(a * 1.25, 0.0, 0.9));
   }`;
@@ -444,6 +450,7 @@ export class Fx {
   private arcs: Timed[] = [];
   private rings: Timed[] = [];
   private tgs: Timed[] = [];
+  readonly diveShadows = new DiveShadows(G.scene);
   readonly wakeMesh = new WakeMesh(G.scene);
   private shots: Shot[] = [];
   private shotGeo: Record<string, THREE.BufferGeometry> = {};
@@ -485,7 +492,7 @@ export class Fx {
       const g = new THREE.PlaneGeometry(2, 2, TG_N, TG_N);
       g.rotateX(-Math.PI / 2);
       const mesh = new THREE.Mesh(g, addMat(TG_FRAG, {
-        uT: { value: 0 }, uColor: { value: new THREE.Color() }, uShape: { value: new THREE.Vector4() }, uTime: U.uTime,
+        uT: { value: 0 }, uColor: { value: new THREE.Color() }, uShape: { value: new THREE.Vector4() }, uTime: U.uTime, uFlash,
       }, false));
       mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 9;
       scene.add(mesh);
@@ -609,7 +616,10 @@ export class Fx {
   }
 
   flash(x: number, y: number, z: number, size: number, r: number, g: number, b: number, life = 0.09) {
-    this.glow.add(x, y, z, 0, 0, 0, life, size, size * 1.7, r, g, b, 1, GLOW, 0, 0);
+    const k = G.ui?.settings?.flash ?? 1;
+    if (k <= 0) return;
+    size *= 0.32 + 0.68*k;
+    this.glow.add(x, y, z, 0, 0, 0, life, size, size * 1.7, r, g, b, k, GLOW, 0, 0);
   }
 
   ring(x: number, y: number, z: number, radius: number, dur: number, r: number, g: number, b: number, soft = 0) {
@@ -618,7 +628,7 @@ export class Fx {
     e.mesh.position.set(x, y, z);
     e.mesh.scale.set(radius, 1, radius);
     const u = (e.mesh.material as THREE.ShaderMaterial).uniforms;
-    u.uColor.value.setRGB(r, g, b);
+    u.uColor.value.setRGB(r, g, b).multiplyScalar(0.14 + 0.86*(G.ui?.settings?.flash ?? 1));
     u.uSoft.value = soft;
   }
 
@@ -628,7 +638,7 @@ export class Fx {
     e.mesh.position.set(x, y, z);
     e.mesh.rotation.set(pitch, yaw, tilt, 'YXZ');
     e.mesh.scale.setScalar(scale);
-    (e.mesh.material as THREE.ShaderMaterial).uniforms.uColor.value.setRGB(r, g, b);
+    (e.mesh.material as THREE.ShaderMaterial).uniforms.uColor.value.setRGB(r, g, b).multiplyScalar(0.38 + 0.62*(G.ui?.settings?.flash ?? 1));
   }
 
   private take(pool: Timed[]): Timed {
@@ -958,7 +968,11 @@ export class Fx {
   }
 
   update(dt: number) {
-    if (dt > 0) this.wakeMesh.update(G.wakes);
+    uFlash.value = G.ui?.settings?.flash ?? 1;
+    if (dt > 0) {
+      this.wakeMesh.update(G.wakes);
+      this.diveShadows.update();
+    }
     this.playerSand(dt);
     this.dust.update(dt);
     this.glow.update(dt);

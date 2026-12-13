@@ -96,6 +96,7 @@ export class LashAim {
       const guarded = rider && (actor as Actor & { saddleOpen?: boolean }).saddleOpen === false;
       if (rider) end.y = actor.pos.y + actor.height * 0.76;
       const d = hand.distanceTo(end);
+      const heavy = (actor as Actor & { whipYankable?: boolean }).whipYankable === false;
       const pull = !guarded && d <= pullRange + actor.radius && (rider || d > reach + actor.radius);
       if (!pull && d > reach + actor.radius) continue;
       const ang = angle(origin, aim, end);
@@ -105,7 +106,7 @@ export class LashAim {
       if (cost >= score || !unobstructed(hand, end, actor.radius)) continue;
       this.actorGrip.copy(end);
       selected = {
-        kind: pull ? 'pull' : 'strike', label: guarded ? 'Guarded' : rider && pull ? 'Unseat' : pull ? 'Pull' : 'Crack',
+        kind: pull ? 'pull' : 'strike', label: guarded ? 'Guarded' : rider && pull ? 'Unseat' : pull && heavy && T.whipPullHeavyZip ? 'Ride in' : pull ? 'Pull' : 'Crack',
         actor, pos: this.actorGrip,
       };
       score = cost;
