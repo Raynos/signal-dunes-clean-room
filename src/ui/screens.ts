@@ -178,7 +178,9 @@ export class Screens {
   }
 
   onLayout() {
-    if (this.cur !== null) this.render();
+    // Each of these already responds to CSS or its own ResizeObserver. Keep its active
+    // paragraph, search field or credits roll alive through a change of orientation.
+    if (this.cur !== null && this.cur !== 'dialog' && this.cur !== 'map' && this.cur !== 'credits') this.render();
   }
 
   // ============================================================================== open / close
@@ -261,6 +263,7 @@ export class Screens {
     const c = this.cur;
     G.titleActive = c === 'title' || this.fromTitle;
     this.ui.root.dataset.hud = c === null ? 'on' : 'off';
+    this.ui.root.toggleAttribute('data-dialogue', c === 'dialog');
     G.input?.setGameplayEnabled(c === null);
     const paused = PAUSES.has(c);
     if (paused !== this.paused) {
@@ -846,12 +849,12 @@ export class Screens {
     this.dlgShown = -1;
     this.dlgDone = false;
     const you = /^you$/i.test(v.speaker) || v.speaker === G.player?.name;
-    const s = this.show('dlg', `<div class="dim"></div><div class="dbox paper typing" data-act="dlg-next"><div class="who${you ? ' you' : ''}">${esc(v.speaker)}${v.title && !you ? `<small>${esc(v.title)}</small>` : ''}</div><div class="txt"><span class="a"></span><span class="rest" aria-hidden="true"></span></div><div class="choices"></div><div class="more"></div><div class="dialogue-nav"><button type="button" data-act="dlg-next">Continue ${icon('next')}</button><button type="button" data-act="dlg-skip">Skip to choice</button></div></div>`);
+    const hasChoice = (v.choices?.length ?? 0) > 1 || v.choices?.some((choice: { tag?: string; text: string }) => choice.tag || choice.text !== 'Continue');
+    const s = this.show('dlg', `<div class="dim"></div><div class="dbox paper" data-act="dlg-next"><h2 class="who${you ? ' you' : ''}"><span>${esc(v.speaker)}</span>${v.title && !you ? `<small>${esc(v.title)}</small>` : ''}</h2><div class="dialogue-body"><div class="txt"><span class="dialogue-line">${esc(v.text)}</span><span aria-hidden="true"><span class="a"></span><span class="rest"></span></span></div><div class="dialogue-options"><div class="choices" role="group" aria-label="Responses"></div></div><div class="dialogue-nav"><button type="button" data-act="dlg-next">Continue ${icon('next')}</button>${hasChoice ? '<button type="button" data-act="dlg-skip">Skip to choice</button>' : ''}</div></div></div>`);
     this.dlgBox = s.querySelector('.dbox');
     this.dlgA = s.querySelector('.a');
     this.dlgRest = s.querySelector('.rest');
     this.dlgRest!.textContent = v.text;
-    this.dlgA!.style.whiteSpace = this.dlgRest!.style.whiteSpace = 'pre-line';
     if (this.ui.settings.dialogueInstant) this.dlgFinish();
   }
 
@@ -880,12 +883,15 @@ export class Screens {
     const v = this.dlgView, box = this.dlgBox!;
     this.dlgA!.textContent = this.dlgText;
     this.dlgRest!.textContent = '';
-    box.classList.remove('typing');
     const ch: { text: string; tag?: string }[] = v.choices ?? [];
     const plain = ch.length === 0 || (ch.length === 1 && !ch[0].tag && ch[0].text === 'Continue');
     if (!plain) {
       box.classList.add('pick');
-      box.querySelector('.choices')!.innerHTML = ch.map((c, i) => `<button type="button" class="choice ${c.tag ?? ''}" data-act="dlg-choice" data-arg="${i}"><span class="n" aria-hidden="true">${i + 1}</span>${icon(CHOICE_ICON[c.tag ?? ''] ?? 'talk')}<span>${esc(c.text)}</span></button>`).join('');
+      const choices = box.querySelector('.choices')!;
+      choices.innerHTML = ch.map((c, i) => `<button type="button" class="choice ${esc(c.tag ?? '')}" data-act="dlg-choice" data-arg="${i}"><span class="n" aria-hidden="true">${i + 1}</span>${icon(CHOICE_ICON[c.tag ?? ''] ?? 'talk')}<span>${esc(c.text)}</span></button>`).join('');
+      if (G.input?.device !== 'touch' && box.querySelector('.dialogue-nav')?.contains(document.activeElement)) {
+        choices.querySelector('button')?.focus({ preventScroll: true });
+      }
     }
   }
 
