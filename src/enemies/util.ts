@@ -86,7 +86,12 @@ export function refreshCtx(): void {
   if (m) {
     ctx.invulnerable = !!m.invulnerable;
     ctx.sprinting = !!m.sprinting;
-    if (m.pos && !p) ctx.yaw = m.yaw;
+    // ActorManager runs later. Use the motor's *current* sweep, not last frame's mirror.
+    if (m.pos) {
+      ctx.px = m.pos.x; ctx.py = m.pos.y; ctx.pz = m.pos.z;
+      ctx.pvx = m.vel?.x ?? 0; ctx.pvz = m.vel?.z ?? 0;
+      ctx.yaw = m.yaw;
+    }
     if (m.state === 'dead') ctx.dead = true;
   } else {
     ctx.invulnerable = !!(p as any)?.invulnerable;

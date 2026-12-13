@@ -2,6 +2,7 @@
 // glass, splits when Prism), Torspawn (curled rock that gets up; slams; Heartstone explodes).
 
 import type { AttackDef, Brain, Enemy } from '../enemy';
+import { WRECK } from '../director';
 import { addHazard } from '../hazards';
 import { fx, rnd, telegraph } from '../util';
 import { attack, disengage, engage, looseSand, reachOf, spawnNear } from './common';
@@ -75,7 +76,7 @@ export const crawlerBrain: Brain = {
     e.turnRate = 9;
     e.maxStepUp = 1.0;
     if (isSkitter(e)) {
-      s.sleeper = rnd() < 0.75 || e.isElite;
+      s.sleeper = e.tag !== WRECK && (rnd() < 0.75 || e.isElite);
       if (s.sleeper && looseSand(e.pos.x, e.pos.z)) {
         s.under = true;
         e.buried = 1;
@@ -88,6 +89,12 @@ export const crawlerBrain: Brain = {
 
   idle(e, dt) {
     const s = st(e);
+    if (e.tag === WRECK) {
+      e.stop();
+      e.act = 'work';
+      e.actT = (e.sinceAggro * 0.8 + e.id * 0.29) % 1;
+      return;
+    }
     if (isTor(e)) {
       e.act = 'sit';
       e.stop();
@@ -158,7 +165,7 @@ export const crawlerBrain: Brain = {
       e.ring(3.2 + (e.id % 3) * 0.6, e.stats.walk, 0.5);
       s.waitT += dt;
       // Skitters get bored circling and dig in to come up somewhere else.
-      if (isSkitter(e) && s.waitT > 3.5 && rnd() < dt && looseSand(e.pos.x, e.pos.z)) {
+      if (e.tag !== WRECK && isSkitter(e) && s.waitT > 3.5 && rnd() < dt && looseSand(e.pos.x, e.pos.z)) {
         s.waitT = 0;
         goUnder(e);
       }

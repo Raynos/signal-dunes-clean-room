@@ -3,6 +3,8 @@
 // telegraphed (fx:telegraph) when it is created. Ticked by the spawner.
 
 import type { DamageKind } from '../core/events';
+import { protectedRide } from './director';
+import { retainContact, type ContactLease } from './tokens';
 import type { Enemy } from './enemy';
 import { ctx, fx } from './util';
 
@@ -33,10 +35,13 @@ export interface Hazard {
   jumpable?: boolean;
 }
 
-const list: Hazard[] = [];
+const list: (Hazard & { lease: ContactLease })[] = [];
 
 export function addHazard(h: Omit<Hazard, 't' | 'hit' | 'w' | 'yaw'> & { w?: number; yaw?: number }): void {
-  list.push({ w: 1, yaw: 0, ...h, t: 0, hit: false });
+  if (protectedRide()) return;
+  const lease = retainContact(h.src, 'ranged');
+  if (!lease) return;
+  list.push({ lease, w: 1, yaw: 0, ...h, t: 0, hit: false });
 }
 
 export function hazardCount(): number {
@@ -44,6 +49,7 @@ export function hazardCount(): number {
 }
 
 export function clearHazards(): void {
+  for (const h of list) h.lease.finish();
   list.length = 0;
 }
 
@@ -60,6 +66,11 @@ export function ringRadius(h: Hazard): number {
 export function updateHazards(dt: number): void {
   for (let i = list.length - 1; i >= 0; i--) {
     const h = list[i];
+    if (!h.lease.live || protectedRide()) {
+      h.lease.finish();
+      list.splice(i, 1);
+      continue;
+    }
     const was = h.t;
     h.t += dt;
     if (h.t < h.delay) continue;
@@ -67,7 +78,10 @@ export function updateHazards(dt: number): void {
     if (!h.hit && ctx.has && inside(h)) {
       if (h.src.hitPlayer(h.mult, h.kind, h.knockback, h.stagger, ctx.px - h.x, ctx.pz - h.z)) h.hit = true;
     }
-    if (h.t >= h.delay + h.life) list.splice(i, 1);
+    if (h.hit || h.t >= h.delay + h.life) {
+      h.lease.finish();
+      list.splice(i, 1);
+    }
   }
 }
 

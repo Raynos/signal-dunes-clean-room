@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import type { DamageKind } from '../core/events';
 import { raycastWorld } from '../core/physics';
+import { protectedRide } from './director';
+import { retainContact, type ContactLease } from './tokens';
 import type { Enemy } from './enemy';
 import { ctx } from './util';
 
@@ -29,6 +31,7 @@ interface LocalShot {
   life: number;
   radius: number;
   o: ShotOpts;
+  lease: ContactLease;
 }
 
 const local: LocalShot[] = [];
@@ -58,11 +61,15 @@ export function fireAt(e: Enemy, sx: number, sy: number, sz: number, tx: number,
     vy = (dy / d) * o.speed;
     vz = (dz / d) * o.speed;
   }
+  if (protectedRide()) return;
+  const lease = retainContact(e, 'ranged');
+  if (!lease) return;
   shotStats.fired++;
   const amount = Math.max(1, Math.round(e.stats.damage * o.mult * e.dmgMult));
   const pj = G.projectiles;
   if (pj && typeof pj.spawn === 'function') {
-    pj.spawn({
+    const id = pj.spawn({
+      lease,
       kind: o.kind, owner: e, hostile: true, x: sx, y: sy, z: sz, vx, vy, vz, gravity: o.gravity,
       radius: o.radius ?? 0.12, life: o.life ?? 3,
       hit: { attacker: e, amount, kind: o.dmgKind, knockback: o.knockback ?? 2, stagger: o.stagger ?? 0.4 },
@@ -70,10 +77,11 @@ export function fireAt(e: Enemy, sx: number, sy: number, sz: number, tx: number,
         if (target && target.faction === 'player') shotStats.landed++;
       },
     });
+    if (id === 0) lease.finish();
     return;
   }
   const id = nextLocalId++;
-  local.push({ id, src: e, x: sx, y: sy, z: sz, vx, vy, vz, g: o.gravity, life: o.life ?? 3, radius: o.radius ?? 0.12, o });
+  local.push({ id, lease, src: e, x: sx, y: sy, z: sz, vx, vy, vz, g: o.gravity, life: o.life ?? 3, radius: o.radius ?? 0.12, o });
   G.events?.emit('fx:projectile', { id, kind: o.kind, x: sx, y: sy, z: sz, vx, vy, vz, gravity: o.gravity, hostile: true });
 }
 
@@ -83,6 +91,12 @@ const _a = new THREE.Vector3();
 export function updateLocalShots(dt: number): void {
   for (let i = local.length - 1; i >= 0; i--) {
     const s = local[i];
+    if (!s.lease.live || protectedRide()) {
+      s.lease.finish();
+      G.events?.emit('fx:projectileEnd', { id: s.id, x: s.x, y: s.y, z: s.z, hit: 'none' });
+      local.splice(i, 1);
+      continue;
+    }
     s.life -= dt;
     const ox = s.x, oy = s.y, oz = s.z;
     s.vy -= s.g * dt;
@@ -115,6 +129,7 @@ export function updateLocalShots(dt: number): void {
     } else if (!end && G.terrain && s.y < G.terrain.heightAt(s.x, s.z)) end = 'world';
     if (!end && s.life <= 0) end = 'none';
     if (end) {
+      s.lease.finish();
       _a.set(s.x, s.y, s.z);
       G.events?.emit('fx:projectileEnd', { id: s.id, x: s.x, y: s.y, z: s.z, hit: end });
       local.splice(i, 1);

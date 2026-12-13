@@ -29,12 +29,12 @@ const P = (id: string, enemy: string, n: number, x: number, z: number, r: number
 
 export const SPAWN_POINTS: SpawnPointDef[] = [
   // --- The Salt Road and the south (start, L1-3) --------------------------------------------
-  P('sk_start_a', 'skitter', 3, 26, 232, 6, 1, 1),
-  P('sk_start_b', 'skitter', 2, -13, 200, 5, 1, 2),
+  P('sk_start_a', 'skitter', 3, 46, 232, 5, 1, 1),
+  P('sk_start_b', 'skitter', 2, -36, 203, 5, 1, 2),
   P('sk_road_1', 'skitter', 3, 38, 178, 6, 1, 2),
-  P('jk_road_1', 'jackal', 2, -12, 162, 6, 2, 2),
+  P('jk_road_1', 'jackal', 1, -13, 162, 1, 2, 2),
   P('sk_road_2', 'skitter', 3, 44, 140, 6, 2, 3),
-  P('jk_road_2', 'jackal', 3, -16, 124, 7, 2, 3),
+  P('jk_road_2', 'jackal', 3, -46, 124, 5, 2, 3),
   P('sk_road_3', 'skitter', 3, 34, 104, 6, 2, 3),
   P('ray_south', 'duneray', 1, -52, 186, 4, 3, 3),
   P('sk_south_e', 'skitter', 3, 58, 211, 6, 2, 3),
@@ -62,7 +62,7 @@ export const SPAWN_POINTS: SpawnPointDef[] = [
   P('sk_erg_3', 'skitter', 3, -89, 210, 6, 3, 4),
   P('ray_erg_2', 'duneray', 2, -140, 206, 6, 4, 5),
   P('bur_erg_2', 'burrower', 1, -200, 169, 6, 5, 6),
-  P('jk_erg_2', 'jackal', 3, -216, 117, 8, 4, 5),
+  P('jk_erg_2', 'jackal', 3, -202, 96, 5, 4, 5),
   P('sk_erg_4', 'skitter', 3, -196, 234, 6, 4, 4),
   P('str_erg_sw', 'strider', 1, -228, 210, 6, 6, 7),
   P('bur_cradle', 'burrower', 2, -193, 51, 8, 5, 6, true),
