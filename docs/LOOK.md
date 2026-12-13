@@ -99,3 +99,5 @@ Independent matrices per rock, original scene graph for simulation, bounded draw
 ### Camera and the charge
 
 `LENS_TRACE=1 pnpm exec vitest run test/lens.test.ts test/clatter-lens.test.ts --silent=false`. The camera follows an actual locked actor. Manual look, aiming and lash windup override. A lens ball protects the near-plane corners. Four rotations through two walls presented 0 intersections at a 0.16 m probe. In the initial 5 seconds in the full bowl, jump the cut at its first active update. Each of three automated runs followed a charge through to the far side. 0 projected aim points and 0 player torsos out of frame, 0 lens contacts, 0 damage, 0 unasked slides. Portrait 30 Hz, desktop 60 Hz, wide landscape 120 Hz. Programmatic input and projection, independent of rendering and human timing. Art occlusion needs separate review.
+
+Greyfin's ridge at (−64,196) reached 70.17° inside the old 14 m hunting radius. The shared heightfield and Rapier surface now give 25.58° at most inside it, with walkable routes east and south. The long fall to the north remains a slide.
