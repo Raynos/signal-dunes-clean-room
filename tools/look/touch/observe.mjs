@@ -42,6 +42,7 @@ export function observe() {
   const camelTarget = g.camels.target;
   const skill = g.rpg.skillsFor(g.combat.stance === 'ranged' ? 'ranged' : 'melee')[0];
   const mountain = g.boss?.active && g.boss.id === 'sleeper' ? g.uzur : null;
+  const cantor = g.dungeon?.cantor?.engaged ? g.dungeon.cantor : null;
   return {
     x: player.x, y: player.y, z: player.z, cam: g.cam.yaw, pitch: g.cam.pitch,
     touch: g.input.settings.touchSensitivity * g.input.lookScale, mode: g.motor.state, grounded: g.motor.grounded,
@@ -67,6 +68,14 @@ export function observe() {
     singerDiving: Boolean(g.singer?.riderDucked), singerSurging: Boolean(g.singer?.surging),
     nests: mainStep?.id === 'barbs' ? (g.worldState?.barbNests ?? []).filter((n) => !g.story.has(`picked:${n.id}`)) : [],
     boss: g.boss?.active ? { id: g.boss.id, phase: g.boss.phase, name: g.boss.name, hp: g.boss.hpFrac } : null,
+    cantor: cantor ? {
+      id: cantor.id, phase: cantor.phase, attack: cantor.attack, stage: cantor.stage, state: cantor.state, silence: cantor.score.silence,
+      windupLeft: cantor.stage === 1 ? cantor.windup(cantor.atk) - cantor.progress : null,
+      aisle: cantor.score.conducting ? { x: cantor.score.lane, safe: cantor.score.safe(player.x),
+        min: cantor.arena.x - cantor.arena.hw + 1, max: cantor.arena.x + cantor.arena.hw - 1 } : null,
+      rings: cantor.hazards.list.filter((ring) => ring.shape === 'ring' && !ring.hit && ring.life > 0 && ring.r > ring.r0)
+        .map((ring) => ((Math.hypot(player.x - ring.x, player.z - ring.z) - ring.r0) / (ring.r - ring.r0)) * ring.life - ring.t + ring.delay),
+    } : null,
     mountain: mountain ? {
       root: point(mountain.root), move: mountain.move, support: mountain.supportId, transferring: Boolean(mountain.shoulder.transfer),
       sweep: mountain.sweep.active ? {

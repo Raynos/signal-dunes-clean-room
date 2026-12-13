@@ -29,6 +29,7 @@ const RAZOR_STOPS = [[-156, 78], [-154, 76], [-152, 78], [-152, 83], [-152, 90],
 const SHOULDER_AROUND = [{ x: -149, z: 70 }, { x: -158, z: 75 }];
 const ERG_CAIRNS = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149, 162], [-164, 179]]
   .map(([x, z]) => ({ x, z }));
+const CANTOR_AISLE_SPACING = 10.8;
 let lastRecovery = 0;
 let lastStrike = 0;
 let lastDodge = 0;
@@ -355,6 +356,7 @@ async function step(s) {
     else await ridePass(s, target);
     return;
   }
+  if (s.step === 'cantor' && s.cantor && target) { await fightCantor(s, target); return; }
   const fighting = target ?? (s.step === 'barbs' ? threats.sort((a, b) => a.hp - b.hp)[0] : threats[0]);
   if (fighting) { await fight(s, fighting); return; }
   if (s.step === 'razor' && !s.rider && (razorStation || dist(s, RAZOR_STOPS[0]) <= 12)) { await climbRazor(s); return; }
@@ -560,6 +562,45 @@ async function fightGolem(s, golem) {
   await rangedFight(s, golem);
 }
 
+async function fightCantor(s, target) {
+  const cantor = s.cantor;
+  if (cantor.state === 'transition' || cantor.state === 'awaken' || s.mode === 'grapple') { await delay(170); return; }
+  if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(275); return; }
+  const bearing = wrapped(direction(s, target) - s.cam);
+  const ring = cantor.rings.find((seconds) => seconds >= .03 && seconds <= .33);
+  if (s.grounded && ring !== undefined && Date.now() - lastDodge > 1100) {
+    lastDodge = Date.now();
+    await phone.walk(-Math.sin(bearing) * .52, Math.cos(bearing) * .52, 360, 'jump');
+    phone.log('cantor-ring-jump', { layout: s.layout, remaining: ring });
+    return;
+  }
+  if (cantor.aisle && !cantor.aisle.safe) {
+    if (s.grip?.id === `cantor_hand_${cantor.id}` && !s.action) { await castLash(s); return; }
+    const centre = cantor.aisle.x;
+    const aisle = Math.round((s.x - centre) / CANTOR_AISLE_SPACING);
+    const x = Math.max(cantor.aisle.min, Math.min(cantor.aisle.max, centre + aisle * CANTOR_AISLE_SPACING));
+    const a = wrapped(direction(s, { x, z: s.z }) - s.cam);
+    await phone.walk(-Math.sin(a), Math.cos(a), Math.min(485, Math.abs(x - s.x) * 150 + 75), 'dash');
+    return;
+  }
+  if (cantor.aisle && cantor.stage < 3) { await delay(135); return; }
+  const sweep = cantor.attack === 'baton_sweep' || cantor.attack === 'quad_slash';
+  const step = cantor.attack === 'tempo_step';
+  if ((sweep || step) && cantor.stage === 1 && cantor.windupLeft < .73 && target.d < (step ? 13.4 : 6.4)
+    && Date.now() - lastDodge > 1000) {
+    lastDodge = Date.now();
+    const dodge = bearing + (step ? Math.PI * .5 : Math.PI);
+    await phone.walk(-Math.sin(dodge), Math.cos(dodge), 380, 'dash');
+    return;
+  }
+  if (cantor.phase === 3 && !cantor.silence) {
+    if (target.d > 2.6 && cantor.attack === 'crescendo') await drive(s, target, 260);
+    else await delay(125);
+    return;
+  }
+  await fight(s, target);
+}
+
 async function fightMountain(s) {
   if (!s.rider && !s.grounded) { await delay(135); return; }
   const sweep = s.mountain.sweep;
@@ -594,9 +635,37 @@ async function fightMountain(s) {
   }
   if (!s.ads) { await phone.pad('alt'); await delay(220); return; }
   if (!await aim(s, core, .052)) return;
-  if (!await phone.pad('attack', 1080)) throw new Error('A mounted or ground Draw action is unavailable at an exposed core.');
+  const released = s.rider ? await drawOnSinger(core.id) : await phone.pad('attack', 1080);
+  if (!released) throw new Error('The Draw control is unavailable at an exposed core.');
   phone.log('mountain-shot', { id: core.id, health: core.health, mounted: Boolean(s.rider), phase: s.boss.phase, layout: s.layout });
   await delay(365);
+}
+
+async function drawOnSinger(id) {
+  const button = await phone.point('.sd-ui [data-action="attack"][data-look]');
+  if (!button) return false;
+  let finger = { x: button.x, y: button.y, id: 1 };
+  await phone.release();
+  await phone.start([finger]);
+  const finish = Date.now() + 1080;
+  const nudge = (step, lo, hi) => Math.max(lo, Math.min(hi, Math.max(-18, Math.min(18, step))));
+  try {
+    while (Date.now() < finish) {
+      await delay(125);
+      const live = await read();
+      const core = live.mountain?.cores.find((target) => target.id === id);
+      if (!core?.open || !live.rider || live.panel) break;
+      const error = aimError(live, core);
+      if (!error || Math.hypot(error.yaw, error.pitch) < .018) continue;
+      const delta = phone.lookPixels(error.yaw, error.pitch, live.touch);
+      finger = { x: finger.x + nudge(delta.x, 12 - finger.x, phone.w - 12 - finger.x),
+        y: finger.y + nudge(delta.y, 12 - finger.y, phone.h - 12 - finger.y), id: 1 };
+      await phone.move([finger]);
+    }
+  } finally {
+    await phone.release();
+  }
+  return true;
 }
 
 async function climbMountain(s) {
@@ -726,14 +795,20 @@ function distanceFromTrail(s) {
 }
 
 async function aim(s, target, tolerance) {
-  if (!s.aimOrigin || !s.aimDir) return false;
+  const error = aimError(s, target);
+  if (!error) return false;
+  if (Math.hypot(error.yaw, error.pitch) <= tolerance) return true;
+  await phone.look(error.yaw, error.pitch, s.touch);
+  return false;
+}
+
+function aimError(s, target) {
+  if (!s.aimOrigin || !s.aimDir) return null;
   const origin = s.aimOrigin;
   const ray = s.aimDir;
   const yaw = wrapped(direction(origin, target) - Math.atan2(-ray.x, -ray.z));
-  const pitch = Math.atan2(target.y - origin.y, dist(origin, target)) - Math.asin(ray.y);
-  if (Math.hypot(yaw, pitch) <= tolerance) return true;
-  await phone.look(yaw, pitch, s.touch);
-  return false;
+  const pitch = Math.atan2(target.y - origin.y, dist(origin, target)) - Math.asin(Math.max(-1, Math.min(1, ray.y)));
+  return { yaw, pitch };
 }
 
 async function castLash(s) {

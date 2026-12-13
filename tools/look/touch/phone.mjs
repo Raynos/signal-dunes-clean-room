@@ -125,9 +125,9 @@ export class Phone {
 
   async look(yaw, pitch, touch) {
     const limit = (v, max) => Math.max(-max, Math.min(max, v));
-    const k = (Math.PI * 170) / (180 * Math.min(this.w, this.h));
-    const dx = limit(-yaw / (k * touch), 145);
-    const dy = limit(-pitch / (k * touch * .72), 78);
+    const delta = this.lookPixels(yaw, pitch, touch);
+    const dx = limit(delta.x, 145);
+    const dy = limit(delta.y, 78);
     if (Math.hypot(dx, dy) < 1.6) return false;
     const field = await this.point('[data-touch="look"]');
     if (!field) return false;
@@ -137,6 +137,11 @@ export class Phone {
     if (!ok) return false;
     await this.drag({ x, y }, dx, dy, Math.max(140, Math.hypot(dx, dy) * 3.6));
     return true;
+  }
+
+  lookPixels(yaw, pitch, touch) {
+    const radiansPerPixel = (Math.PI * 170) / (180 * Math.min(this.w, this.h));
+    return { x: -yaw / (radiansPerPixel * touch), y: -pitch / (radiansPerPixel * touch * .72) };
   }
 
   /** Axes are camera-relative: x right, y forward. An optional pad is held with the stick. */
