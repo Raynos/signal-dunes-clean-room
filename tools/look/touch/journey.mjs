@@ -57,6 +57,7 @@ let lastRuskLash = 0;
 let ruskUnseated = false;
 let windlassBlocked = false;
 let routeAdvances = 0;
+let recordOnContinue = false;
 let warned = false;
 let interrupted = false;
 process.on('SIGINT', () => { interrupted = true; });
@@ -67,6 +68,7 @@ try {
   await phone.open(options.url);
   await enter();
   if (options.reload && options.until === 'ending' && await phone.page.eval('!!G.journey.completed && G.story.has("game_complete")')) {
+    recordOnContinue = true;
     await openJourneyRecord();
   }
   if (options.equip?.length) await equipOwned(options.equip);
@@ -260,11 +262,11 @@ async function endCredits() {
   phone.log('journey-record', { record, layout: (await read()).layout });
   if (!await tapScrolling('.scr.on [data-act="end-credits"]', '.scr.on .end-inner')) throw new Error('The earned journey record cannot open Credits.');
   await phone.waitFor('G.ui.panel === "credits"');
-  await delay(650);
+  await delay(4200);
   await phone.screenshot('credits');
-  if (!await phone.act('close', 'Return to Lastwater')) throw new Error('Credits cannot return to the settlement.');
-  await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled');
-  phone.log('credits-return', { state: await read() });
+  if (recordOnContinue && !await phone.act('close', 'Return to Lastwater')) throw new Error('Credits cannot return to the settlement.');
+  await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled', 33000);
+  phone.log('credits-return', { method: recordOnContinue ? 'button' : 'finished roll', state: await read() });
   await openJourneyRecord();
   const revisited = await phone.page.eval(snapshot);
   if (JSON.stringify(record) !== JSON.stringify(revisited)) throw new Error('Reopening the ledger changed the recorded journey.');
@@ -296,7 +298,8 @@ async function modal(s) {
     return;
   }
   if (s.panel === 'death') {
-    phone.log('death', { quest: s.quest, step: s.step, position: [s.x, s.y, s.z] });
+    const cause = await phone.page.eval(`document.querySelector('.scr.on .death-cause')?.textContent ?? ''`);
+    phone.log('death', { quest: s.quest, step: s.step, position: [s.x, s.y, s.z], cause });
     await phone.screenshot(`death-${s.step}`);
     if (!await phone.act('rise')) throw new Error('The checkpoint button is unavailable.');
     razorStation = 0;
@@ -733,6 +736,24 @@ async function fightCantor(s, target) {
 
 async function fightMountain(s) {
   if (!s.rider && !s.grounded) { await delay(135); return; }
+  const danger = imminentMountainImpact(s);
+  if (danger && Date.now() - lastDodge > 730) {
+    lastDodge = Date.now();
+    const ring = danger.shape === 'ring';
+    const away = wrapped(direction(s, danger) + (ring ? Math.PI / 2 : Math.PI) - s.cam);
+    await phone.walk(-Math.sin(away), Math.cos(away), ring ? 385 : 505, ring ? 'jump' : 'dash');
+    phone.log('mountain-evade', { shape: danger.shape, remaining: danger.left, layout: s.layout });
+    return;
+  }
+  const front = s.mountain.cores.filter(core => /^leg_f/.test(core.id));
+  const rear = s.mountain.cores.some(core => /^leg_b/.test(core.id));
+  if (s.rider && s.boss.phase === 1 && !rear && front.some(core => core.d < 79)) {
+    if (!await phone.pad('jump', 780)) throw new Error('The mount cannot leap off for the next approach.');
+    const after = await read();
+    phone.log('mountain-leap', { dismounted: !after.rider, position: [after.x, after.y, after.z], layout: s.layout });
+    await delay(600);
+    return;
+  }
   const sweep = s.mountain.sweep;
   if (sweep && Date.now() - lastDodge > 1250) {
     const x = s.x - sweep.centre.x, z = s.z - sweep.centre.z;
@@ -757,6 +778,17 @@ async function fightMountain(s) {
     else await delay(220);
     return;
   }
+  if (!s.rider && s.boss.phase === 1 && /^leg_f/.test(core.id)) {
+    const dx = core.x - s.mountain.root.x, dz = core.z - s.mountain.root.z;
+    const span = Math.hypot(dx, dz) || 1;
+    const exterior = ((s.x - core.x) * dx + (s.z - core.z) * dz) / span;
+    if (exterior < -5) {
+      const flank = { x: core.x + dx * 32 / span, z: core.z + dz * 32 / span };
+      const next = await phone.page.eval(`G.routes.walk(G.motor.pos, ${JSON.stringify(flank)})[0] ?? null`);
+      await drive(s, next ?? flank, 725, 'dash');
+      return;
+    }
+  }
   if (core.d > 62) { await drive(s, core, 720, 'dash'); return; }
   if (s.stance !== 'ranged') {
     if (!await phone.pad('swap')) throw new Error('The armed mount layout cannot draw the bow.');
@@ -764,14 +796,29 @@ async function fightMountain(s) {
     return;
   }
   if (!s.ads) { await phone.pad('alt'); await delay(220); return; }
-  if (!await aim(s, core, .052)) return;
-  const released = s.rider ? await drawOnSinger(core.id) : await phone.pad('attack', 1080);
+  if (!await aim(s, bowArc(core), .052)) return;
+  const released = await drawMountainCore(core.id);
   if (!released) throw new Error('The Draw control is unavailable at an exposed core.');
   phone.log('mountain-shot', { id: core.id, health: core.health, mounted: Boolean(s.rider), phase: s.boss.phase, layout: s.layout });
   await delay(365);
 }
 
-async function drawOnSinger(id) {
+function imminentMountainImpact(s) {
+  if (s.rider || !s.grounded) return undefined;
+  return s.mountain?.dangers.filter(danger => danger.left >= -.025 && danger.left <= (danger.shape === 'ring' ? .37 : .9))
+    .sort((a, b) => a.left - b.left)[0];
+}
+
+function bowArc(core, sample, seconds = 0) {
+  const point = { x: core.x, y: core.y + .00095 * core.d * core.d, z: core.z };
+  if (!sample || seconds < .035 || seconds > .32) return point;
+  const dx = core.x - sample.x, dy = core.y - sample.y, dz = core.z - sample.z;
+  if (Math.hypot(dx, dy, dz) > 1.5) return point;
+  const lead = .66 * Math.min(core.d / 72, .73) / seconds;
+  return { x: point.x + dx * lead, y: point.y + dy * lead, z: point.z + dz * lead };
+}
+
+async function drawMountainCore(id) {
   const button = await phone.point('.sd-ui [data-action="attack"][data-look]');
   if (!button) return false;
   let finger = { x: button.x, y: button.y, id: 1 };
@@ -779,13 +826,17 @@ async function drawOnSinger(id) {
   await phone.start([finger]);
   const finish = Date.now() + 1080;
   const nudge = (step, lo, hi) => Math.max(lo, Math.min(hi, Math.max(-18, Math.min(18, step))));
+  let sample;
+  let sampledAt = 0;
   try {
     while (Date.now() < finish) {
       await delay(125);
       const live = await read();
       const core = live.mountain?.cores.find((target) => target.id === id);
-      if (!core?.open || !live.rider || live.panel) break;
-      const error = aimError(live, core);
+      if (!core?.open || !live.canPlay || live.panel || imminentMountainImpact(live)) break;
+      const error = aimError(live, bowArc(core, sample, live.time - sampledAt));
+      sample = core;
+      sampledAt = live.time;
       if (!error || Math.hypot(error.yaw, error.pitch) < .018) continue;
       const delta = phone.lookPixels(error.yaw, error.pitch, live.touch);
       finger = { x: finger.x + nudge(delta.x, 12 - finger.x, phone.w - 12 - finger.x),

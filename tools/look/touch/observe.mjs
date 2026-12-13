@@ -43,6 +43,19 @@ export function observe() {
   const skill = g.rpg.skillsFor(g.combat.stance === 'ranged' ? 'ranged' : 'melee')[0];
   const mountain = g.boss?.active && g.boss.id === 'sleeper' ? g.uzur : null;
   const cantor = g.dungeon?.cantor?.engaged ? g.dungeon.cantor : null;
+  const dangers = mountain?.hazards.list.filter(hazard => !hazard.hit).flatMap((hazard) => {
+    const { x, z, shape, r, r0, life, t, delay } = hazard;
+    const d = distance(hazard);
+    if (shape === 'circle' && d < r + 1.5) return [{ x, z, shape, left: delay - t }];
+    if (shape !== 'ring' || life <= 0 || d < r0 - 1 || d > r + 1) return [];
+    return [{ x, z, shape, left: (Math.max(d - r0 - 1.4, 0) / (r - r0)) * life - t + delay }];
+  }) ?? [];
+  if (mountain?.move === 'stomp' || mountain?.move === 'slam') {
+    const stamp = mountain.stompAt;
+    const slam = mountain.move === 'slam';
+    const left = (slam ? 2.8 : 1.9) - mountain.moveT;
+    if (left > 0 && distance(stamp) < (slam ? 24 : 18)) dangers.push({ ...point(stamp), left, shape: 'circle' });
+  }
   return {
     x: player.x, y: player.y, z: player.z, cam: g.cam.yaw, pitch: g.cam.pitch,
     touch: g.input.settings.touchSensitivity * g.input.lookScale, mode: g.motor.state, grounded: g.motor.grounded,
@@ -78,7 +91,7 @@ export function observe() {
         .map((ring) => ((Math.hypot(player.x - ring.x, player.z - ring.z) - ring.r0) / (ring.r - ring.r0)) * ring.life - ring.t + ring.delay),
     } : null,
     mountain: mountain ? {
-      root: point(mountain.root), crown: point(mountain.crown), move: mountain.move, support: mountain.supportId,
+      root: point(mountain.root), crown: point(mountain.crown), move: mountain.move, support: mountain.supportId, dangers,
       transferring: Boolean(mountain.shoulder.transfer), braced: mountain.shoulder.braced,
       sweep: mountain.sweep.active ? {
         centre: point(mountain.sweep.centre), dx: mountain.sweep.dx, dz: mountain.sweep.dz,
