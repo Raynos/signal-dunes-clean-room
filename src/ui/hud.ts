@@ -538,10 +538,11 @@ export class Hud {
     if (!m) return;
     this.currentNotice = m;
     const kind = m.kind ?? 'info';
+    const chapter = kind === 'quest' ? /^The Long Signal · (Chapter \d+)$/.exec(m.sub ?? '')?.[1] : undefined;
     this.banner.dataset.kind = kind;
-    this.cBk.set(KICKER[kind] ?? '');
+    this.cBk.set(chapter ?? KICKER[kind] ?? '');
     this.cBh.set(m.count && m.count > 1 ? `${m.title} ×${m.count}` : m.title);
-    this.cBs.set(m.sub ?? '');
+    this.cBs.set(chapter ? '' : m.sub ?? '');
     this.toasts.textContent = m.title;
     replay(this.banner, 'go');
     this.rootF.set('has-banner', true);
@@ -607,6 +608,7 @@ export class Hud {
       this.root.dataset.cine = cine ? '1' : '0';
     }
     this.stepBanner(dt);
+    this.captionT = Math.max(0, this.captionT - dt);
     if (!r || ui.screens.hidesHud) {
       this.skillTray.hidden = true;
       return;
@@ -637,7 +639,7 @@ export class Hud {
     this.updateReticle();
     this.updateTracker(dt);
     this.updateMap(dt, slow);
-    this.updateThreat(dt);
+    this.updateThreat();
     if (slow) this.updateTips();
 
     if (inp && inp.device === 'touch') {
@@ -1144,8 +1146,7 @@ export class Hud {
     this.captionT = cue === 'scene' ? 3.4 : 2.4;
   }
 
-  private updateThreat(dt: number) {
-    this.captionT -= dt;
+  private updateThreat() {
     const visible = this.captionT > 0 && this.ui.settings.subtitles && (!this.cine || this.captionCue === 'scene');
     this.captions.hidden = !visible;
     const point = visible ? this.captionPoint : undefined;
