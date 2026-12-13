@@ -582,3 +582,76 @@ describe('Break away',()=>{
     expect(d.motor.rescues).toBe(0);
   });
 });
+
+describe('Envelope',()=>{
+  it('checks all 24 limb orders with both first chest sides',async()=>{
+    start([]);
+    const {surveyBody}=await import('./mountainEnvelope');
+    const bounds=surveyBody(u);
+    const orderings=(xs:number[]):number[][]=>xs.length?
+      xs.flatMap(x=>orderings(xs.filter(y=>y!==x)).map(seq=>[x,...seq])):[[]];
+    const limbs=orderings([0,1,2,3]);
+    const legs=new Set<string>();
+    const ang=Math.PI/2;
+    const run=(done:()=>boolean,limit=300)=>{
+      let i=0;
+      while(!done()&&i++<limit){
+        G.time.now+=.1;
+        G.time.frame++;
+        G.time.dt=.1;
+        if(i%10===0)G.physics.step();
+        u.update(.1);
+        bounds.sample();
+      }
+      if(!done())throw new Error([u.state,u.move,u.moveT,point(u.root)].join(' '));
+    };
+    try{
+      G.trials={current:{fight:'uzur'}};
+      d.player.invulnTime=10000;
+      for(const order of limbs)for(const first of [4,5]){
+        u.endMemory();
+        const side=first===4?-1:1;
+        const site={x:side*25,z:-137,yaw:-side*ang};
+        const px=side*126,pz=-156+order[0]*18;
+        d.motor.teleport(px,G.terrain.heightAt(px,pz)+.15,pz);
+        d.motor.setExternal(true);
+        u.restore({state:'awake',broken:[],...site});
+        u.startFight();
+        const take=(i:number)=>{
+          const c=u.cores[i];
+          expect(c.exposed).toBe(true);
+          c.forceDamage(c.maxHp);
+          expect(c.broken).toBe(true);
+        };
+        for(const id of order){
+          const broken=u.brokenLegs;
+          const next=u.fightT+(broken===0?7.4:12.6)+id*.23;
+          run(()=>u.fightT>=next);
+          take(id);
+          legs.add(u.serialize().broken.join());
+          expect(u.brokenLegs).toBe(broken+1);
+        }
+        expect(u.phase).toBe(2);
+        run(()=>u.move==='vent'&&u.moveT>=.9);
+        take(first);
+        run(()=>u.move==='beam',365);
+        run(()=>u.move==='vent'&&u.moveT>=.9);
+        expect(u.shoulder.beds.filter(b=>b.active).map(b=>b.id)).toEqual([first===4?'rib_l':'rib_r']);
+        take(9-first);
+        run(()=>u.move==='kneel'&&u.moveT>=1.6);
+        expect(u.shoulder.beds.filter(b=>b.active)).toHaveLength(17);
+        run(()=>u.move==='shrug',365);
+        run(()=>u.move==='kneel'&&u.moveT>=1.6);
+        expect(u.serialize().broken).toEqual(ids);
+        u.driveHeart();
+        run(()=>u.state==='dead'&&u.stateT>=.5);
+        trace('sequence',...order,first,bounds.maxima.rock.toFixed(2),bounds.worst.rock,point(u.root));
+      }
+      trace('survey',bounds.samples,bounds.maxima,bounds.worst,bounds.limbs,bounds.phases);
+      expect(legs.size).toBe(15);
+      expect(bounds.inside,JSON.stringify(bounds.worst)).toBe(true);
+      for(const frames of bounds.limbs)expect(frames).toBeGreaterThan(0);
+      for(const phase of ['walk','stomp','slam','vent','beam','roar','kneel','shrug','heart','collapse'])expect(bounds.phases.has(phase),phase).toBe(true);
+    }finally{G.trials=undefined;}
+  },180_000);
+});
