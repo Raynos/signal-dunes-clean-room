@@ -76,7 +76,7 @@ export function updateHazards(dt: number): void {
     if (h.t < h.delay) continue;
     if (was < h.delay && h.fxKind) fx(h.fxKind, h.x, h.src.groundY + 0.2, h.z, h.shape === 'circle' ? h.r / 2 : 1, h.yaw);
     if (!h.hit && ctx.has && inside(h)) {
-      if (h.src.hitPlayer(h.mult, h.kind, h.knockback, h.stagger, ctx.px - h.x, ctx.pz - h.z)) h.hit = true;
+      if (h.src.hitPlayer(h.mult, h.kind, h.knockback, h.stagger, ctx.px - h.x, ctx.pz - h.z) || ctx.invulnerable) h.hit = true;
     }
     if (h.hit || h.t >= h.delay + h.life) {
       h.lease.finish();

@@ -2,6 +2,7 @@
 // telegraphs, fx and camera requests. No per-frame allocations.
 
 import * as THREE from 'three';
+import { evaded } from '../combat/evade';
 import { G } from '../core/g';
 import type { Actor } from '../entities/actor';
 import type { DamageKind } from '../core/events';
@@ -80,6 +81,7 @@ export function hurtPlayer(
 ): boolean {
   if (!P.has || !P.alive) return false;
   if (P.invulnerable) {
+    if (amount>0) evaded(attacker);
     bossStats.dodged++;
     return false;
   }

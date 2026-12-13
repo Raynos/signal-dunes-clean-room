@@ -1,6 +1,7 @@
 // A single transverse cut. Its bearing is chosen before the tell and never
 // follows the player. The mouth can sway. The strip on the ground cannot.
 import { Vector3 } from 'three';
+import { evaded } from '../combat/evade';
 import { G } from '../core/g';
 import { clamp, clamp01 } from '../core/math';
 import { wakeSample } from '../combat/wakes';
@@ -105,7 +106,6 @@ export class SignalSweep {
       along > (u*2-1)*this.halfLength+.54)return;
     this.crossed=true;
     if(G.singer?.riding && G.singer?.riderInvulnerable){this.result='dive';return;}
-    if(P.invulnerable){this.result='dodge';return;}
     const bank=G.wakes?.sample(P.x,P.z,this.sample);
     const rise=P.y-G.terrain.heightAt(P.x,P.z);
     if(rise< -1.1)return;
@@ -113,6 +113,7 @@ export class SignalSweep {
       if(bank?.sheltered && rise<1.14){this.result='lee';return;}
       if(rise>1.24){this.result='back';return;}
     }
+    if(P.invulnerable){evaded(this.u.body);this.result='dodge';return;}
     const damage=UZUR_TOR.attacks.signal_beam*(this.caravan?.7:1.1);
     if(hurtPlayerPercent(this.u.body,damage,'shock',this.u.body.level,
       {dirX:this.dx,dirZ:this.dz,knockback:5,stagger:.36}))this.result='hit';
