@@ -217,6 +217,7 @@ export interface CameraRigApi {
   readonly aimOrigin: THREE.Vector3;
   readonly aimDir: THREE.Vector3;
   setMode(mode: CameraMode): void;
+  snap?(yaw: number, pitch?: number): void;
   shake(amount: number, duration?: number): void;
   /** Recoil kick in radians (pitch up, random yaw). Recovers automatically. */
   kick(pitch: number, yaw?: number): void;
