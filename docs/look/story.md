@@ -35,6 +35,7 @@ An inhabited desert seen at walking height. At first sight the white road and th
 
 - [Razor from normal desktop inputs](story-proof/razor-input.jpg). The run continued from a saved first ride, remounted at the pen, took the windward trail at full health, then slid below the crest to Threadneedle.
 - [Staged contour after Threadneedle](story-proof/runout-staged.jpg). The surviving cairns lead toward Erg before the camp comes into view. The image predates the move of the optional Gilded and jackal nests away from the marked line.
+- [Staged wayfarer’s fire](story-proof/erg-rest-staged.jpg). The fire in the lee of the last cairn opens after reaching the spire grounds. A normal interact press and Continue returned to the supported slope at (−151.65, 47.84, 160.14) at full health. Four live guards remained and the quest kept its 4/6 tally. There was no local enemy pressure.
 - [Staged range before impact](story-proof/range-staged-before.jpg) and [staged range during the fall](story-proof/range-staged-hit.jpg). The fixture holds position while the actor receives hits. The posts lean on their hinges, and the hit kite loses its line before it reaches the ground.
 - [Staged Red Road during a toll](story-proof/toll-staged.jpg). The local event starts while the Kesh objective stays tracked. The rails define the centre opening and the riders can approach on either side.
 - [Staged west branch before the strike](story-proof/glass-staged.jpg). The seated glass and path stay local to the branch the player grounded.

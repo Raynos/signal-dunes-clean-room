@@ -3,6 +3,8 @@ import { G } from '../src/core/g';
 import { SPAWN_POINTS } from '../src/enemies/spawnTable';
 import { POOL, POI } from '../src/world/zone';
 import { inWater, validSpawn } from '../src/enemies/util';
+import { MAIN_QUEST } from '../src/quests/content/mainQuest';
+import { ERG_REST } from '../src/worldlogic/sites';
 import { Duel } from './duel';
 import { buildWorld } from './world';
 
@@ -53,3 +55,21 @@ it('checks both water lines for spawn, fallback and pursuit, and leaves the near
     expect(d.spawner.spawnGroup(p.enemy,1,p.x,p.z,0)).toHaveLength(1);
   }finally{d.close();}
 });
+
+it.each([5, 55, 817])('the fire stays outside actual guard and roaming aggro, seed %i', seed => {
+  const { x, z } = ERG_REST;
+  const duel = new Duel(x, z, 4, [], 30, seed);
+  duel.spawner.suppressed = false;
+  const alerted = new Set<string>();
+  G.events.on('actor:aggro', ({ actor }) => alerted.add(actor.packId));
+  const guardStep = MAIN_QUEST.find(q => q.id === 'main_03_first_voice')!.steps.find(s => s.id === 'spire_fight')!;
+  try {
+    const guards = guardStep.onStart!.flatMap(a => a.do === 'spawn'
+      ? duel.spawner.spawnGroup(a.enemy, a.count, a.x, a.z, a.r, { tag: a.tag, level: a.level, aggro: a.aggro ?? true }) : []);
+    expect(guards).toHaveLength(8);
+    duel.frame(220);
+    expect(Array.from(alerted)).toEqual([]);
+    expect(duel.received).toBe(0);
+    expect(duel.motor.grounded).toBe(true);
+  } finally { duel.close(); }
+}, 30000);
