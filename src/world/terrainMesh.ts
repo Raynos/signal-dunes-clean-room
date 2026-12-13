@@ -8,7 +8,7 @@ import { skipCut, tilesFor, VisibleTiles } from '../render/visibility';
 import { ReliefBounds } from '../render/reliefBounds';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { GRID_N, rawHeight, type TerrainData } from './height';
-import { ZONE_HALF } from './zone';
+import { POOL, TOWN, ZONE_HALF } from './zone';
 
 const FAR_N = 384;
 const FAR_HALF = 1536; // far height texture covers +-1536 m at 8 m per texel
@@ -360,8 +360,16 @@ void main() {
   // Light and dark fragments collect in pockets. Fine grain continues across
   // a trodden road, but the larger clasts are pushed to the hard shoulders.
   float scuff = smoothstep(.39,.76,n1.g*.44+n2.b*.49+n3.r*.24);
+  // Cart wheels and the sweep of the reed broom push the loose lag
+  // away from the market. Shadows here receive light from warm clay.
+  float town=soil*(1.-smoothstep(32.,49.,length(wp.xz-vec2(${TOWN.x.toFixed(3)},${TOWN.z.toFixed(3)}))));
+  float poolR=length(wp.xz-vec2(${POOL.x.toFixed(3)},${POOL.z.toFixed(3)}));
+  float tide=wp.y-(${POOL.waterY})+.31*(n2.a-.53)+.119*(n3.r-.46);
+  float apron=1.-smoothstep(10.7,13.9,poolR);
+  float damp=apron*(1.-smoothstep(.048,.36,tide));
   float lag = clamp((scuff*scuff*.43 + scree*.84 + soil*.75 + rock*.84 + red*.42)
     + .57*smoothstep(1.82,2.68,roadD)*(1.-smoothstep(3.25,4.1,roadD))-.22*crest-.23*leeFace,0.,1.);
+  lag*=1.-town*(.73-.46*smoothstep(.56,.8,n2.a*.61+n3.g*.58));
   vec4 gravel = texture2D(uMinerals,wp.xz*.085+(n2.bg-.5)*.19);
   vec4 grains = texture2D(uMinerals,wp.zx*.391+(n3.gr-.5)*.059);
   vec4 quartz = texture2D(uMinerals,mat2(.93,-.37,.37,.93)*wp.xz*1.41);
@@ -369,6 +377,7 @@ void main() {
   float dry = 1.-salt*.72;
   vec2 rough = ((gravel.rg-.5)*lag*1.78+(grains.gr-.5)*(.54+lag*1.29)
     +(quartz.rg-.5)*nearK*.91)*dry*(1.-leeFace*.48);
+  rough*=1.-town*.21;
   vec3 Nd = normalize(N - vec3(sandSlope.x+rough.x,0.,sandSlope.y+rough.y));
   float sunward = clamp(dot(N,uSunDir)*2.5,0.,1.);
   float scour = (comb.a-.36)*rippleMask;
@@ -377,6 +386,8 @@ void main() {
   float toneGrain = (gravel.a-.51)*lag+(grains.a-.51)*(.73+lag*.37)
      +(quartz.a-.51)*nearK*.73;
 
+  toneGrain*=1.-.39*town;
+  cavity*=1.-.36*town;
   // ---- tracks ----
   float track = 0.0;
   if (uTrackRect.w > 0.5) {
@@ -416,6 +427,21 @@ void main() {
     soilC = mix(soilC, soilC * 1.4 + 0.02, pebble);
     float drift = smoothstep(0.48, 0.7, n1.g + n2.r * 0.3);
     alb = mix(alb, soilC, soil * (0.9 - 0.55 * drift));
+    // Unfired earth and powder abrade into long thin bands, with a few
+    // pale fossil chips still visible in the trodden surface.
+    float seep=(1.-smoothstep(.012,.061,abs(.22-tide)))*apron;
+    float ochre=smoothstep(.28,.76,.63*n2.g+.26*n1.r+.21*n3.a);
+    vec3 clay=mix(vec3(.341,.176,.078),vec3(.547,.357,.189),ochre);
+    vec3 mud=clay*(.68+.53*n4.g+.37*(n3.b-.44)-.45*crack);
+    mud+=vec3(.18,.123,.075)*smoothstep(.62,.77,n4.b*.55+n3.r*.51)*pebble;
+    mud*=mix(vec3(1.),vec3(.34,.395,.406),damp);
+    mud=mix(mud,mud*vec3(.63,.98,.54),smoothstep(.34,.7,n3.g)*damp);
+    float mineralK=smoothstep(.41,.66,n4.b*.32+gravel.a*.39+n2.b*.46);
+    float lay=abs(fract((tide+n3.g*.062)*8.)-.5);
+    float seam=1.-smoothstep(.012,.134,lay);
+    mud*=1.-apron*mineralK*(.13+.36*seam)*(1.-smoothstep(.06,.69,abs(tide-.3)));
+    mud+=vec3(.125,.104,.071)*seep*(.19+n4.a)*mineralK;
+    alb=mix(alb,mud,town*(.92-.35*drift));
   }
 
   // rock massif tops: banded stone with sand collecting on the flats
@@ -523,6 +549,8 @@ void main() {
   amb *= mix(vec3(1.),vec3(.88,.86,1.036),sandy*(1.-sunward*sh));
   // bounce: shadowed faces that look toward sunlit sand pick up warm fill
   amb += uSunColor * uColSand * 0.05 * (1.0 - sh) * max(dot(Nd, -L * vec3(1.0, 0.0, 1.0)) * 0.5 + 0.5, 0.0);
+  // The warm underlight survives a stall roof, but goes with the day.
+  amb+=uSunColor*vec3(.093,.047,.026)*town*(1.-sh*sunward)*(.44+.56*ao);
   vec3 col = alb * (uSunColor * ndl * sh + amb);
 
   vec3 Hh = normalize(L + V);
@@ -532,6 +560,7 @@ void main() {
   // The dry bed has a dull, broad lobe. Bright mica sits at a fixed point
   // on the surface and glances only when its facet turns toward the eye.
   float spec = pow(ndh,18.)*.019 + pow(ndh,84.)*(.016+.081*fres);
+  col+=damp*(uSunColor*sh*(.012+.25*pow(ndh,51.))+uAmbSky*(.018+.091*fres));
   float flake = smoothstep(.79,.93,quartz.a)*.77+smoothstep(.845,.93,grains.a)*.54;
   float glit = flake*pow(ndh,10.)*(.45+.55*nearK);
   col += uSunColor * (spec + glit) * sh * (sandy * (1.0 - ash * 0.4) + salt) * (1.0 - track * 0.7);
