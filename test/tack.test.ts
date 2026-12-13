@@ -65,6 +65,10 @@ it.each([{saddled:false},{saddled:true},{packs:true},{armoured:true},{armoured:t
     const levels=[.014,.028,.059,.123].map(step=>reducedSkin(geo,step).index!.count/3);
     expect(levels[0]).toBeLessThan(idx.length*.15);
     expect(levels[0]).toBeGreaterThan(levels[1]);
+    // The well and the stranded wagons can show a whole string at once.
+    // A richer close skin must not multiply the intermediate profile.
+    if(options.saddled)expect(levels[0]).toBeLessThan(3750);
+    if(options.packs)expect(levels[0]).toBeLessThan(3250);
     const shadow=[.014,.028].map(step=>reducedSkin(geo,step,false).index!.count/3);
     expect(levels[2]).toBeLessThan(idx.length*.12);
     if(process.env.TACK_TRACE)console.log({options,vertices:surface.count,triangles:idx.length/3,levels,shadow});

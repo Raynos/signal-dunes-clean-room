@@ -39,13 +39,13 @@ export function travellingRug(g:MountSkin, body:QuadSpec, prof:Profile, T:TackPa
     });
     // Both faces of the turned hem share the edge. The knots come through
     // the facing rather than starting below the cloth.
-    g.use('weave').sheet(rows,4,(i,j)=>{
-      const u=i/(rows-1),{p,skin}=anchor(u,0);
-      p[0]+=side*[.011,.008,-.011,-.015][j];
-      p[1]+=[.024,-.003,-.007,.026][j];
-      return {p,col:j===1?THREAD:selvedge,skin};
-    });
     g.fine(()=>{
+      g.use('weave').sheet(rows,4,(i,j)=>{
+        const u=i/(rows-1),{p,skin}=anchor(u,0);
+        p[0]+=side*[.011,.008,-.011,-.015][j];
+        p[1]+=[.024,-.003,-.007,.026][j];
+        return {p,col:j===1?THREAD:selvedge,skin};
+      });
       for(const edge of [0,1]){
         const list=Array.from({length:cols},(_,i)=>anchor(edge,i/(cols-1)));
         g.use('weave').limb(list.map(t=>t.p),.009,.005,FLAX,i=>list[i].skin,{radial:5});
