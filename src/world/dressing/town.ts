@@ -19,7 +19,7 @@ import {
 } from './furniture';
 import { makeWater } from './water';
 import { fennMarket } from './lastwaterMarket';
-import { finishMasons, tradeCanopy, type HouseStyle } from './lastwaterArchitecture';
+import { approachBands, finishTownDetail, gatePier, gateTextile, tradeCanopy, type HouseStyle } from './lastwaterArchitecture';
 import { braskForge, nettleBench } from './lastwaterTrades';
 
 const WALL_R = 46.5;
@@ -29,6 +29,8 @@ export function buildTown(parent: THREE.Object3D): Area {
   const A = new Area('lastwater', 101, DUST.sand, 'tan');
   const b = A.props, r = A.rng;
   const masonry = new Batch(0x1a57c);
+  const leatherwork = new Batch(0x37b8a1de);
+  const smithy = new Batch(0x5a177e);
   const finish = (style: HouseStyle) => ({ style, details: masonry });
   const E = Math.PI / 2, W = -Math.PI / 2, SO = 0;
 
@@ -55,7 +57,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   tradeCanopy(A, -19.5, ny, 1, W, 5.4, 2.25, 2.75, 3.3, 'nettle');
   rack(A, -23.4, -2.6, W, 'whips');
   rack(A, -23.6, 4.9, W + 0.25, 'hides');
-  nettleBench(A, masonry);
+  nettleBench(A, leatherwork);
   // a long hide stretched to dry on a frame
   b.frame(-26.4, A.h(-26.4, -3.5), -3.5, 0.5, () => {
     for (const sx of [-1, 1]) b.beam(sx * 1.1, -0.2, 0, sx * 1.0, 2.3, 0.3, 0.04, { color: PAL.woodDark, surf: S.WOOD, round: true });
@@ -69,7 +71,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   tradeCanopy(A, 3.6, fy, 22, E, 5.2, 2.1, 2.9, 3.2, 'forge');
   rack(A, 7.6, 18.4, E, 'weapons');
   rack(A, 6.4, 25.9, E - 0.2, 'weapons');
-  braskForge(A, masonry);
+  braskForge(A, smithy);
   // lean-to roof over the smithy on four posts
   {
     const y0 = A.h(4.6, 28);
@@ -292,7 +294,13 @@ export function buildTown(parent: THREE.Object3D): Area {
       A.solid(mx + Math.cos(am) * 0.5, y0 + wh / 2 + 0.7, mz + Math.sin(am) * 0.5, 1.3, wh / 2 + 1.1, 1.3, yaw);
     }
   }
-  gates.forEach((g, gi) => townGate(A, g.x, g.z, g.yaw, [PAL.indigo, PAL.madder, PAL.saffron, PAL.teal][gi % 4]));
+  gates.forEach((g, gi) => {
+    const dye = [PAL.indigo, PAL.madder, PAL.saffron, PAL.teal][gi % 4];
+    const pierDressing = new Batch(0x6a7e + gi);
+    townGate(A, pierDressing, g.x, g.z, g.yaw, dye);
+    if (gi === 0) approachBands(A, pierDressing, g.x, g.z, g.yaw);
+    finishTownDetail(A, pierDressing, parent, `gate ${gi + 1}`, { x: g.x, y: A.h(g.x, g.z), z: g.z }, 36);
+  });
 
   // ---- ring-road dressing: lamps, hitching rails and troughs where the caravans rest ---------------------
   for (let i = 0; i < 18; i++) {
@@ -361,13 +369,15 @@ export function buildTown(parent: THREE.Object3D): Area {
   crate(b, -7.2, A.h(-7.2, 23.4), 23.4, 0.6, 0.3);
 
   A.finish(parent);
-  finishMasons(A, masonry, parent);
+  finishTownDetail(A, masonry, parent);
+  finishTownDetail(A, leatherwork, parent, 'braiding bench', { x: -22.6, y: A.h(-22.6, .2), z: .2 }, 25);
+  finishTownDetail(A, smithy, parent, 'smithy', { x: 4.4, y: A.h(4.4, 27.6), z: 27.6 }, 30);
   void curve; void tubeGeo; void latheGeo; void G;
   return A;
 }
 
 /** A gate in the town wall: two battered towers, a timber lintel hung with banners and lanterns. */
-function townGate(A: Area, x: number, z: number, yaw: number, color: number) {
+function townGate(A: Area, detail: Batch, x: number, z: number, yaw: number, color: number) {
   const b = A.props;
   const y = A.h(x, z);
   const cs = Math.cos(yaw), sn = Math.sin(yaw);
@@ -382,27 +392,18 @@ function townGate(A: Area, x: number, z: number, yaw: number, color: number) {
       b.box(0, -0.8, 0, 3.4, 6.6, 3.6, { color: 0xcfaa7e, surf: S.PLASTER, taper: 0.18, ao: 0.25, tint: 0.05 });
       b.box(0, 5.8, 0, 3.1, 0.5, 3.3, { color: 0xc49c70, surf: S.PLASTER, ground: null });
       for (const [cx2, cz2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(cx2 * 1.25, 6.3, cz2 * 1.35, 0.6, 0.55, 0.6, { color: 0xcfaa7e, surf: S.PLASTER, taper: 0.25, ground: null });
-      b.box(0, 3.4, 1.72, 0.5, 0.9, 0.12, { color: 0x1a1410, surf: S.VOID });
-      b.box(0, 3.4, -1.72, 0.5, 0.9, 0.12, { color: 0x1a1410, surf: S.VOID });
+      for (const face of [-1, 1]) b.box(0, 3.4, face * 1.564, 0.427, 0.877, 0.13, {
+        color: 0x1a1410, surf: S.VOID, ry: face < 0 ? Math.PI : 0,
+      });
       for (let k = 0; k < 3; k++) b.add(cylGeo(0.08, 0.08, 4.4, 6), M(-0.9 + k * 0.9, 5.3, -2.2, 0, Math.PI / 2), { color: PAL.woodDark, surf: S.WOOD, ground: null });
       lanternBody(b, -s * 1.75, 3.0, 1.2, 1.3);
       b.box(-s * 1.6, 3.38, 1.2, 0.4, 0.05, 0.05, { color: PAL.iron, surf: S.METAL, ground: null });
     });
+    const seed = (Math.round(tx * 100) | 0) ^ Math.imul(Math.round(tz * 100), 619);
+    detail.frame(tx, ty, tz, yaw, () => gatePier(detail, s, color, seed));
     A.solid(tx, ty + 3, tz, 1.6, 3.4, 1.7, yaw);
   }
   b.ground = null;
-  b.frame(x, y, z, yaw, () => {
-    b.beam(-half + 0.6, 5.5, 0, half - 0.6, 5.5, 0, 0.16, { color: PAL.woodDark, surf: S.WOOD, round: true });
-    b.beam(-half + 0.6, 4.9, 0, half - 0.6, 4.9, 0, 0.1, { color: PAL.wood, surf: S.WOOD, round: true });
-    for (let i = 0; i < 5; i++) {
-      const px = -2.4 + i * 1.2;
-      const len = i === 2 ? 2.2 : 1.5 - Math.abs(i - 2) * 0.2;
-      const a = new THREE.Vector3(px - 0.42, 4.85, 0), bb = new THREE.Vector3(px + 0.42, 4.85, 0);
-      const c = new THREE.Vector3(px + 0.42, 4.85 - len, 0), d = new THREE.Vector3(px - 0.42, 4.85 - len, 0);
-      b.add(sheetGeo(a, bb, c, d, 2, 6, { sag: 0, stripes: [i % 2 ? PAL.cream : color, color, 2] }), null, {
-        surf: S.CLOTH, double: true, sway: (_lx, ly) => Math.pow(Math.max(0, (4.85 - ly) / len), 1.4) * 0.6,
-      });
-    }
-  });
+  b.frame(x, y, z, yaw, () => gateTextile(b, color));
   b.ground = prevG;
 }
