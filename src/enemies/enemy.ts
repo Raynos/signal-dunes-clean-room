@@ -19,7 +19,7 @@ import { POISE_DECAY } from '../rpg/combatMath';
 import { inView, onFirstRoad, protectedRide, sleepingHunt, WRECK } from './director';
 import { abortToken, releaseToken, tryToken, type TokenKind } from './tokens';
 import {
-  ctx, enemies, fx, inBounds, inSleeper, inTownKeepOut, massifAt, massifNear, refreshCtx, rnd, rndRange, telegraph, yawTo,
+  ctx, enemies, fx, inBounds, inWater, inSleeper, inTownKeepOut, massifAt, massifNear, refreshCtx, rnd, rndRange, telegraph, yawTo,
 } from './util';
 import { brainFor } from './brains';
 
@@ -1192,6 +1192,7 @@ export class Enemy extends Actor {
     } else if (massifNear(x, z, 6.5) >= 0) return false;
     const t = G.terrain;
     if (!t) return true;
+    if (!this.flyer && inWater(x,z)) return false;
     if (this.buried > 0.5 && !t.isLooseSand(x, z)) return false;
     if (this.flyer) return true;
     const h = this.surf(x, z);

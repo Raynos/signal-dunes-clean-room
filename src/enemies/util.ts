@@ -7,7 +7,8 @@ import type { Actor } from '../entities/actor';
 import type { Enemy } from './enemy';
 import { mulberry32, type Rng } from '../core/math';
 import { massifD } from '../world/height';
-import { MASSIFS, PLAY_HALF, POOL, SLEEPER, TOWN, type MassifDef } from '../world/zone';
+import { waterLevel } from '../world/waterLevel';
+import { MASSIFS, PLAY_HALF, SLEEPER, TOWN, type MassifDef } from '../world/zone';
 
 // ---------------------------------------------------------------------------------------------
 // Rng (seedable for headless tests)
@@ -174,11 +175,10 @@ export function inBounds(x: number, z: number, pad = 2): boolean {
   return Math.abs(x) < PLAY_HALF - pad && Math.abs(z) < PLAY_HALF - pad;
 }
 
-/** Under the well-pool water line. */
+/** Both pools. Keep the edge of a grounded creature's foot out of the water. */
 export function inWater(x: number, z: number): boolean {
-  const dx = x - POOL.x, dz = z - POOL.z;
-  if (dx * dx + dz * dz > (POOL.r + 3) * (POOL.r + 3)) return false;
-  return (G.terrain?.heightAt(x, z) ?? 0) < POOL.waterY + 0.2;
+  const y = waterLevel(x,z,G.terrain);
+  return Number.isFinite(y) && (G.terrain?.heightAt(x, z) ?? 0) < y + 0.2;
 }
 
 /**

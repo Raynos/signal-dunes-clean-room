@@ -16,7 +16,7 @@ import { ELITE_POINTS, SPAWN_POINTS, type SpawnPointDef } from './spawnTable';
 import { ThreatDirector, WRECK, sleepingHunt } from './director';
 import { recountTokens, resetTokens } from './tokens';
 import { massifD } from '../world/height';
-import { ctx, enemies, inBounds, inTownKeepOut, massifAt, refreshCtx, rnd, rndRange, validSpawn } from './util';
+import { ctx, enemies, inBounds, inWater, inTownKeepOut, massifAt, refreshCtx, rnd, rndRange, validSpawn } from './util';
 
 export const SPAWNER_TUNING = {
   /** Instantiate spawn points whose centre is within this of the player. */
@@ -238,6 +238,7 @@ export class Spawner {
     const sand = base.archetype === 'burrower';
     for (let i = 0; i < p.remaining; i++) {
       const spot = this.findSpot(d.x, d.z, d.r, flyer, sand, i);
+      if (!flyer && inWater(spot.x,spot.z)) continue;
       const lvl = clampLv(Math.round(rndRange(d.lv[0] - 0.49, d.lv[1] + 0.49)), base.levels, !!d.elite, d.lv[0]);
       let rare = false;
       if (!d.elite) {
@@ -347,6 +348,7 @@ export class Spawner {
         }
       }
       if (!inBounds(sx, sz, 3) || inTownKeepOut(sx, sz)) continue;
+      if (!flyer && opts.y === undefined && inWater(sx,sz)) continue;
       const e = this.make({
         id: enemyId, level: opts.level, rare: opts.rare, rank: opts.rank, x: sx, z: sz, y: opts.y,
         tag: opts.tag, packId, leash: opts.leash ?? Math.max(radius + 30, 40),
