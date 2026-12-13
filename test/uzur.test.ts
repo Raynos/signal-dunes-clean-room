@@ -7,6 +7,8 @@ import { isOpenGround } from "../src/core/openGround";
 import { seedBoss } from '../src/boss/util';
 import { UzurTor, UZUR_CORES } from '../src/boss/uzurTor';
 import { SleeperRig } from '../src/entities/sleeperRig';
+import { ridgeYaw } from '../src/entities/ridge';
+import { surveyBody } from './mountainEnvelope';
 import { Duel } from './duel';
 import { buildWorld } from './world';
 
@@ -131,12 +133,24 @@ describe('Pilgrim',()=>{
   it.each(['hit','lee','dive','back','dodge'])('a call facing out queues all four answers and the first sweep, response %s',how=>{
     const rig=G.sleeperRig as SleeperRig;
     rig.root.position.set(138,G.terrain.heightAt(138,-178),-178);
-    rig.root.rotation.y=Math.atan2(132,-404)+0.5;
+    rig.root.rotation.y=ridgeYaw;
+    rig.setShellIntact(true);
     d=new Duel(-22,-86,15);
     d.aim.set(-22,0,-55);
     u=G.uzur=new UzurTor();
     u.init();
-    d.beforeActors=dt=>u.update(dt);
+    const pass=how==='lee'?surveyBody(u):null;
+    let airborne=0,landed=0;
+    if(pass){
+      const faces=rig.shell.reduce((n,c)=>n+c.mesh.geometry.index!.count,0);
+      rig.update(0,0);
+      expect(rig.stone[1].mesh.geometry.drawRange.count).toBe(faces);
+      G.events.on('fx:spawn',e=>{
+        if(e.kind==='uzur_shale')airborne++;
+        if(e.kind==='uzur_scree')landed++;
+      });
+    }
+    d.beforeActors=dt=>{u.update(dt);pass?.sample()};
     G.boss={active:true,id:'sleeper'};
     const replies:string[]=[];
     let shots=0;
@@ -173,6 +187,17 @@ describe('Pilgrim',()=>{
     expect(nearest).toBeGreaterThan(22);
     expect(cross).toBeCloseTo(62,0);
     expect(u.sweep.result).toBe(how);
+    if(pass){
+      trace('wakeBounds',pass.samples,pass.maxima,pass.worst,pass.slip,airborne,landed);
+      expect(airborne).toBeGreaterThan(100);
+      expect(landed).toBeGreaterThan(4);
+      expect(pass.slip.gone).toBe(rig.shell.length);
+      expect(pass.slip.atLast).toBeLessThan(-5.99);
+      expect(pass.slip.lateral).toBeLessThan(2.5);
+      expect(pass.slip.drop).toBeLessThan(5.5);
+      expect(pass.maxima.shell).toBeGreaterThan(0);
+      expect(pass.inside,JSON.stringify(pass.worst)).toBe(true);
+    }
   },30000);
 });
 describe('stride',()=>{
@@ -588,9 +613,8 @@ describe('Break away',()=>{
 });
 
 describe('Envelope',()=>{
-  it('checks all 24 limb orders with both first chest sides',async()=>{
+  it('checks all 24 limb orders with both first chest sides',()=>{
     start([]);
-    const {surveyBody}=await import('./mountainEnvelope');
     const bounds=surveyBody(u);
     const orderings=(xs:number[]):number[][]=>xs.length?
       xs.flatMap(x=>orderings(xs.filter(y=>y!==x)).map(seq=>[x,...seq])):[[]];

@@ -158,6 +158,34 @@ function boots(g) {
   }
   return {feet:[left,right],state:g.motor.state,y:g.motor.pos.y,depth};
 }
+
+// Free look from the road. At 60 Hz the exposed upper fault comes into
+// profile just left of the summit on frame 200, before the first piece sinks.
+for(const [id,x,z,pitch] of [
+  ['proof/slabs',-71,-64,.314],['proof/slabs-low',76,-118,.683],['proof/slabs-side',-10,-215,.426],
+]) MEDIA_SHOTS.push({
+  id,hour:'golden',shake:true,keep:true,
+  sequence:id==='proof/slabs'?[63,107,142,169,189,200,213,229,244,257,285,320,350,405]:[133,185,200,244,275,311],
+  async setup(M,A){
+    const g=A.g;
+    A.place(x,z);
+    g.cam.snap(Math.atan2(x-138,z+178),pitch);
+    await M.frames(14);
+    this.start=g.time.frame;
+    g.uzur.wake();
+    await M.frames(2);
+  },
+  async take(f,M,A){
+    const g=A.g,s=g.sleeperRig;
+    const n=f-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    return {seconds:g.uzur.stateT,remaining:s.shell.filter(c=>!c.gone).length,hero:g.motor.pos,
+      exterior:s.shell.reduce((n,c)=>n+c.mesh.geometry.index.count/3,0),
+      interior:s.shell.reduce((n,c)=>n+c.inside.geometry.index.count/3,0),
+      range:s.stone[1].mesh.geometry.drawRange};
+  },
+});
+
 MEDIA_SHOTS.push({
   id:'proof/contact', hour:'dawn', story:'main_01_dead_air:imra',
   sequence:['heel','right','walk','trail','bank','uphill','downhill'],

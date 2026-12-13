@@ -697,6 +697,24 @@ export class Fx {
     const hasC = e.color !== undefined;
     if (hasC) _c.setHex(e.color!);
     switch (kind) {
+      case 'uzur_shale': {
+        // The fines separate first in the wind. Shards keep some of the
+        // downward velocity and fall through the trailing dust.
+        const sand=this.sand;
+        for(let i=0;i<7;i++){
+          const r=rnd(-2.43,2.43),q=rnd(-1.56,1.56);
+          const vx=dx*(3.6+7*s)+r*1.9, vz=dz*(3.6+7*s)+q*1.9;
+          if(i<2){
+            this.dust.add(x+r,y+q-2,z+q,vx,rnd(-12,-4)-27*s,vz,
+              rnd(1.05,1.36),rnd(.37,1.31),rnd(4.1,9.7),sand.r*.54,sand.g*.48,sand.b*.49,rnd(.09,.17),PUFF,4,.56,.047);
+          }else{
+            const size=rnd(.11,.51);
+            this.dust.add(x+r,y+q,z+q,vx,rnd(-5,2)-43*s,vz,
+              rnd(1.35,2.36),size,.41*size,.29,.17,.09,1,CHIP,21,.08,.009);
+          }
+        }
+        break;
+      }
       case 'uzur_grit':
       case 'uzur_scree': {
         const falling=kind==='uzur_grit',n=falling?16:12;
