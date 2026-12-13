@@ -401,6 +401,13 @@ describe('lightning glass and the Listeners', () => {
   it('three different Listeners return a single marked chord and the stone opens', () => {
     d=new Duel(64,-140,14);
     const e=d.spawn({id:'heartstone',x:62,z:-148,yaw:Math.PI});
+    // The Pilgrim's fire shelters the old approach. The pulse should
+    // still reach the exposed shoulder of the ring once we leave cover.
+    d.frame(105);
+    expect(e.inCombat).toBe(false);
+    expect(d.received).toBe(0);
+    d.motor.teleport(70,G.terrain.heightAt(70,-148),-148);
+    d.frame(2);
     const lines:any[]=[];
     G.events.on('fx:telegraph',p=>lines.push(p));
     d.until(()=>e.atkPh===2);
