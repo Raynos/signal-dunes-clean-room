@@ -20,6 +20,8 @@ import { WorldScript } from './world';
 import { TARGETS } from './sites';
 import { debugJump, makeCheats, type Cheats } from './cheat';
 import { Routes } from './routes';
+import { LastwaterLife } from './life';
+import { DesertSocial } from './social';
 
 export { debugJump } from './cheat';
 export type { InteractDef, Interactable } from './interact';
@@ -39,6 +41,8 @@ export interface WorldLogic {
   targets: Targets;
   world: WorldScript;
   routes: Routes;
+  life: LastwaterLife;
+  social: DesertSocial;
   cheat: Cheats;
 }
 
@@ -58,7 +62,9 @@ export function initWorldLogic(): WorldLogic {
   const targets = new Targets(TARGETS);
   const cheat = makeCheats(discovery);
   const routes = new Routes();
-  wl = { interact, gate, npcs, discovery, weather, targets, world, routes, cheat };
+  const life = new LastwaterLife(routes, npcs, weather);
+  const social = new DesertSocial(interact, routes);
+  wl = { interact, gate, npcs, discovery, weather, targets, world, routes, life, social, cheat };
 
   G.interact = interact;
   G.npcs = npcs;
@@ -67,6 +73,8 @@ export function initWorldLogic(): WorldLogic {
   G.targets = targets;
   G.worldState = world;
   G.routes = routes;
+  G.life = life;
+  G.social = social;
   G.cheat = cheat;
   G.debugJump = debugJump;
 
@@ -79,11 +87,13 @@ export function initWorldLogic(): WorldLogic {
   }
 
   registerSave('worldlogic', {
-    save: () => ({ discovery: discovery.serialize(), weather: weather.serialize() }),
+    save: () => ({ discovery: discovery.serialize(), weather: weather.serialize(), social: social.serialize() }),
     load: (d: any) => {
       discovery.deserialize(d?.discovery);
       weather.deserialize(d?.weather);
       gate.invalidate();
+      life.reset();
+      social.deserialize(d?.social);
       // The story is loaded by now (sections load in registration order; quests register first).
       queueMicrotask(() => {
         npcs.resync();
@@ -93,6 +103,8 @@ export function initWorldLogic(): WorldLogic {
     reset: () => {
       discovery.reset();
       weather.reset();
+      life.reset();
+      social.reset();
       gate.invalidate();
       npcs.resync();
     },
@@ -161,6 +173,8 @@ export function updateWorldLogic(dt: number): void {
   }
 
   w.npcs.update(dt);
+  w.life.update(dt);
+  w.social.update(dt);
   w.targets.update(dt);
   w.discovery.update(dt);
   w.weather.update(dt);
