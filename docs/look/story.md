@@ -127,6 +127,16 @@ Run `proof/warden-hall proof/grove zone/lastwater-south-gate` with `--views d,l 
 
 [Bayu’s first arrival](story-proof/warden/bayu-first-arrival.jpg) · [leaving for Nettle](story-proof/warden/bayu-leads-west.jpg) · [native guide trace](story-proof/warden/bayu.native.trace.json). Originally Bayu still had more than 30 m to walk at Rahe’s handover after Continue. On the new cold portrait route he walked toward Rahe while the courier crossed First Sight, then waited 5.11 m from her when the courier reached Lastwater. The player completed the wreck, Imra, Rahe and Nettle at full health with three drinks. A separate landscape Continue put Bayu 4.97 m from Rahe before the first input. He walked to the workshop and pointed at Nettle’s real position even after her dialogue closed and the load objective appeared. The courier caught it and reached Lastwater Rock at 145 health with three drinks. The water delivery resumes after the point.
 
+## Onnoway’s archive
+
+The Archivist’s first handover happens in the same court to which the courier comes back after the mountain. Preserve the house, reading stops and ordinary west access. The first wall has shelves, original fragments and paper still to be filled. The collected rubbings and the new memory wall read from the actual expedition state.
+
+| Section | API and starting values |
+|---|---|
+| §4.7 and §4.9 | Low basalt fragments, rubbed marks and ruled paper attached to cedar battens. Reuse the real voice colours only for learned or lit Voices. Keep the fifth place quiet until the expedition has earned its conclusion. |
+| §5.9 and §6.2 | Work to the 7 × 6 × 3.6 m archive shell. Keep the existing closed house and table volumes, stop positions and town roll stream. Near scene state uses the same batched prop material. |
+| §7.8 and §11.9 | Read the old stone at eye level before the first Key, then compare the actual side handover and return to the new wall. The surrounding street remains the same walk. |
+
 ## Lastwater workers and road crews
 
 Sun-faded indigo, madder, fern, flax and ochre mark occupations from the opposite side of the well. Use existing golden daylight for the fixed comparisons. A small copper edge may catch the strongest highlight on a worker, and the worn cloth stays matte. At hand height the slate, sling, snuffer and traces have seams and actual attachment points. The palette, posture and tools tell the same story in sun and under the market awning.
