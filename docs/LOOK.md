@@ -4,7 +4,7 @@ A wind-carved desert kept alive by hand. Low dawn for First Sight, clear midday 
 
 ## Read receipts
 
-The remaster note, ten laws, §§1–5, 7–9 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
+The remaster note, ten laws, §§1–9 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
 
 | Section | Interface | Initial values and traps |
 |---|---|---|
@@ -33,6 +33,9 @@ The remaster note, ten laws, §§1–5, 7–9 and 11 and reference notes on rend
 | §5.4–5.6 | Tilted shelves and spurs | Share CPU and shader dip, 7.5–11 m beds, 10–20 m outcrops, keep routes and climbing anchors clear. |
 | §5.7–5.8 | Blended normals and curvature | 40% face on sides, 10% top. Reject over 2.4 m second differences at 3/6/9 m. |
 | §5.9, §5.11–5.13 | Buildings, cave and detail | 0.21 m courses, independent hashes, 0.02–0.11 m veins. No new draws for courses. |
+| §6.1–6.5 | Clumps on soil, bent crown normals and wind | Individual seeds for each species, at least six kinds visible around the wet basin, coherent gust across about 29 m. Rooted 0.5 m plants flex 5 cm at the tip. Check the shaded side under backlight. |
+| §6.6–6.8 | Bed, caustic ripples and wet travel | Reflect the actual well. Couple ripples and fading wet marks to visits. Use the local waterline. Do not repeat a pattern of white crests, or tint the entire garment. |
+| §6.9–6.12 | Planar mirror, ripple field and cutouts | Compare 0.35 and 0.5 resolution, a 128² field and a dry control. Count the second draw. Remove cards inside 3 m. Inspect thin tips at mips 3–5. [Water and foliage trials](reference/max-ladders.md#7-water), [reflection paths](reference/threejs-ecosystem.md#24-reflections) and §§3.4–3.6 read. |
 | §7.1–7.4 | Parameterised weighted head and hands | Shared skeleton, 14+ sides on curved sleeves, 4 influences, dark irises. Inspect deformation and back. |
 | §7.5–7.9 | Skin, lid and expression material | Separate eye regions, 0.3 s attention, weighted corners. Inspect in side light and dialogue. |
 | §7.10 | Bounded skinned mesh | Bind sphere ×1.5 + 1.5 m in object space. Check every gait and projected shadow. |
