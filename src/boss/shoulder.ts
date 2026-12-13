@@ -7,7 +7,17 @@ import { G } from '../core/g';
 import { GROUPS_STATIC, raycastWorld } from '../core/physics';
 import type { PlayerMotor } from '../entities/playerMotor';
 import type { Combat } from '../combat/combat';
+import { ShoulderStone } from '../render/shoulderStone';
+import { smooth } from './uzurPose';
 import type { UzurTor } from './uzurTor';
+
+// Anchored in a neighbouring mass, never a floating platform. Steps around the
+// front of the neck stay out of the air corridor from the previous grip.
+const ROOTS:Record<string,number[]>={
+  rib:[24,18,-13],cleft:[34,33,-9],cheek:[10,44,-2],
+  brow:[21,29,11],elbow:[39,29,-8],band:[37,24,2],
+  shoulder:[31,24,7],saddle:[12,23,12],gap:[0,32,12],
+};
 
 const BEDS = [
   // key, prompt, centre, horizontal half extents, grip direction (in the XY plane)
@@ -36,7 +46,12 @@ export class Stratum {
   readonly grip=new Vector3();
   readonly top:Vector3[]=[];
   readonly baseRing:Vector3[]=[];
+  readonly keel:Vector3[]=[];
+  readonly joint:Vector3[]=[];
+  readonly heel:Vector3[]=[];
   readonly hull:number[]=[];
+  readonly anchorHull:number[]=[];
+  anchorCol:Collider|null=null;
   col:Collider|null=null;
   active=false;
   remove?:()=>void;
@@ -47,6 +62,13 @@ export class Stratum {
     this.gripLocal.set(this.base.x+edge*side*w,this.base.y+fore*h,z+0.38);
     // A hewn face with an irregular, bevelled lower edge. Its simple convex
     // outline matches the physical solid. The full upper area is walkable.
+    // The rib hangs from its rear edge. A full-width root would fill the
+    // lens when looking across to the heart, and obstruct the diagonal.
+    const [ax,ay,az]=ROOTS[key];
+    const root=new Vector3(ax*side,ay,az);
+    const anchor=this.base.clone();
+    const hanging=key==='rib' || key==='cleft';
+    if(hanging)anchor.add(key==='rib'?new Vector3(1.7*side,-4.26,-1.4):new Vector3(5.1*side,-.8,-1.4));
     for(let i=0;i<outline.length;i++){
       const [x,y]=outline[i],t=Math.sin(i*5.3+index*3+side);
       const dx=x*w,dy=y*h;
@@ -54,7 +76,15 @@ export class Stratum {
       const b=this.base.clone().add(new Vector3(dx*0.81-side*0.75,dy*0.83+0.42,-2.35+0.55*t));
       this.top.push(a);
       this.baseRing.push(b);
-      this.hull.push(a.x,a.y,a.z,b.x,b.y,b.z);
+      const bottom=b.clone().lerp(this.base,.52+.13*t);
+      bottom.z=b.z-1.02-.42*t;
+      this.keel.push(bottom);
+      const j=hanging?b.clone().sub(this.base).multiplyScalar(.26).add(anchor):b.clone().lerp(this.base,.18);
+      const foot=b.clone().sub(this.base).multiplyScalar((hanging?.3:.69)+t*.061).add(root);
+      this.joint.push(j);
+      this.heel.push(foot);
+      this.hull.push(a.x,a.y,a.z,b.x,b.y,b.z,bottom.x,bottom.y,bottom.z);
+      this.anchorHull.push(j.x,j.y,j.z,foot.x,foot.y,foot.z);
     }
   }
   update(m:Matrix4) {
@@ -86,6 +116,8 @@ export class Stratum {
 
 export class Shoulder {
   readonly beds:Stratum[]=[];
+  private artist?:ShoulderStone;
+  fold=0;
   readonly normal=new Vector3(0,1,0);
   readonly velocity=new Vector3();
   readonly feet=new Vector3();
@@ -116,6 +148,7 @@ export class Shoulder {
   find(id:string) {return this.beds.find(b=>b.id===id)!;}
 
   init() {
+    if(G.sleeperRig?.root?.parent)this.artist=new ShoulderStone(G.sleeperRig,this);
     const world=G.physics,R=G.RAPIER;
     if(R && world)this.body=world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());
     const combat=G.combat as Combat|undefined;
@@ -125,6 +158,11 @@ export class Shoulder {
         if(!hull)throw new Error('Missing bed '+bed.id);
         bed.col=world.createCollider(hull.setCollisionGroups(GROUPS_STATIC),this.body);
         bed.col.setEnabled(false);
+        const anchor=R.ColliderDesc.convexHull(new Float32Array(bed.anchorHull));
+        if(anchor){
+          bed.anchorCol=world.createCollider(anchor.setCollisionGroups(GROUPS_STATIC),this.body);
+          bed.anchorCol.setEnabled(false);
+        }
       }
       bed.remove=combat?.addAnchor?.({
         id:'uzur_'+bed.id,label:bed.def[1],pos:bed.grip,landing:bed.landing,
@@ -156,7 +194,8 @@ export class Shoulder {
    * Before the next motor tick its queries must see this new transformation. */
   update(dt:number) {
     const u=this.owner,m=G.motor as PlayerMotor;
-    const on=u.state==='fight' && u.phase>=2 && (u.move!=='enter2' || u.moveT>6);
+    this.fold=u.move==='shrug'?smooth(u.moveT/.96)*smooth((3.9-u.moveT)/1.18):0;
+    const on=(u.state==='fight' || u.state==='heart') && u.phase>=2 && (u.move!=='enter2' || u.moveT>6);
     if(!on) {
       if(this.enabled)this.clear();
       return;
@@ -170,10 +209,11 @@ export class Shoulder {
     this.body?.setRotation(rotation,true);
     for(const b of this.beds) {
       b.update(this.matrix);
-      const active=u.phase===3 || (b.index<2 && u.cores[b.side===-1?4:5].broken);
+      const active=u.phase===3 || (b.index===0 && u.cores[b.side===-1?4:5].broken);
       if(active!==b.active) {
         b.active=active;
         b.col?.setEnabled(active);
+        b.anchorCol?.setEnabled(active);
       }
     }
     this.enabled=true;
@@ -202,6 +242,7 @@ export class Shoulder {
       this.support=null;
       this.velocity.set(0,0,0);
     }
+    this.artist?.update();
   }
   detach(){
     this.transfer=this.support=null;
@@ -210,13 +251,15 @@ export class Shoulder {
   clear() {
     this.detach();
     this.enabled=false;
+    this.artist?.update();
     for(const b of this.beds) {
-      if(b.active)b.col?.setEnabled(false);
+      if(b.active){b.col?.setEnabled(false); b.anchorCol?.setEnabled(false);}
       b.active=false;
     }
   }
   dispose() {
     this.clear();
+    this.artist?.dispose();
     for(const b of this.beds)b.remove?.();
     if(this.body)G.physics?.removeRigidBody(this.body);
     this.body=null;
