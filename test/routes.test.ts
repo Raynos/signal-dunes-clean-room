@@ -4,6 +4,7 @@ import { Routes } from '../src/worldlogic/routes';
 import { Discovery } from '../src/worldlogic/discovery';
 import { Interactables } from '../src/worldlogic/interact';
 import { Npcs } from '../src/worldlogic/npcs';
+import { DesertSocial } from '../src/worldlogic/social';
 import { raycastWorld } from '../src/core/physics';
 import { QuestGate } from '../src/worldlogic/questGate';
 import { Weather } from '../src/worldlogic/weather';
@@ -33,6 +34,42 @@ const place = (x: number, z: number, y = G.terrain.heightAt(x, z)) => {
 };
 
 describe('route service', () => {
+  test('keeps the people off the opening fight line and guides the courier back to Imra', () => {
+    const previous = { ...G };
+    const id = 'main_01_dead_air';
+    const quests = G.quests = new QuestSystem(MAIN_QUEST.filter(q => q.id === id));
+    G.story = new Story();
+    const registry = new Interactables();
+    const routes = new Routes();
+    const imra = new Npcs(registry).get('imra')!;
+    const social = new DesertSocial(registry, routes);
+    const outrider = social.people.find(row => row.id === 'orun')!;
+    const lookout = outrider.pos.clone();
+    try {
+      quests.deserialize({v:2, quests:[{id,status:'active',stepId:'wreck'}]});
+      place(9, 210);
+      for (let i = 0; i < 24; i++) social.update(.34);
+      expect(imra.pos.x).toBeLessThan(3);
+      expect(outrider.pos.toArray()).toEqual(lookout.toArray());
+      expect(outrider.actor.path.moving).toBe(false);
+
+      quests.deserialize({v:2, quests:[{id,status:'active',stepId:'imra'}]});
+      const prompt = registry.get('npc_imra')!;
+      const result = routes.routeTo({x: prompt.x, y: prompt.gy, z: prompt.z, near: 2.3, name: prompt.prompt})!;
+      expect(result.blocked).toBe(false);
+      const end = result.path.at(-1)!;
+      const d = Math.hypot(imra.pos.x - end.x, imra.pos.z - end.z);
+      expect(d).toBeLessThan(2.8);
+      expect(registry.score(prompt, end.x, end.y, end.z, (imra.pos.x-end.x)/d, (imra.pos.z-end.z)/d)).toBeGreaterThanOrEqual(0);
+      for (let i = 0; i < 5; i++) social.update(.34);
+      expect(outrider.actor.path.moving).toBe(true);
+      expect(outrider.pos.x).toBeLessThan(0);
+    } finally {
+      quests.dispose();
+      Object.assign(G, previous);
+    }
+  });
+
   test('approaches Nettle from outside the town wall', () => {
     const routes = new Routes();
     place(-4, 68);

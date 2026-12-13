@@ -2,6 +2,20 @@
 
 An inhabited desert seen at walking height. At first sight the white road and the well catch low light beneath the forked summit. Lastwater’s work is made of cloth, rope, clay and water, with night lamps showing the work under roofs. Beneath the town’s roads, the four Voices lead down into cut basalt and worn bronze. The missing fifth note leaves one empty socket and a physical stillness.
 
+## The Broken Caravan
+
+The fixed Broken Caravan lens holds the original tent ridges, three wagon silhouettes, foreground cairn and the broad way to the Salt Road saddle. The [registered concept](targets/wreck.jpg) guides material and form. [Before this pass](story-proof/wreck/before.jpg), the tent faces read as blue carpet panels at 200–250 pixels across, the right-hand cairn as a tower of sharp prisms, and the cart floors as continuous rectangles. The work is in the stitched and patched panels, slopes of the wheel rims and planks, and the points where the loads ended in the sand. A narrow old flag draws the eye to the wreck without crossing the camera line of the skitter fight.
+
+| Section | Wreck application |
+|---|---|
+| §4.3 and §4.9 | Layer actual flat stone surfaces and worn edges. Draw each wagon plank and its cracks independently, with the thickness left from its fall. |
+| §5.8 and §5.9 | The tent’s cloth meets measured feet and pegs. Keep the original three hulls and the swept route clear of new collision. |
+| §6.2 | Gather small stones, ties and fragments close to the objects that dropped them. Keep the open uphill footprint and separate the dressing’s dice from the rest of the zone. |
+| §7.2 and §7.8 | Imra braces her side on the shelter bank before the handover. Browse nearby camera passes and her normal talk pose before changing the weight again. |
+| §11.9 | Compare at the fixed dawn lens and at ordinary camera height after New. Include the phone layouts and note the performance of the visible wreck. |
+
+[Imra at the shelter-side handover](story-proof/wreck/imra-first-route.jpg). At (1.12,217.69) she stands outside the first skitter camera line and beyond the fire approach. Orun waits on the western shoulder during the fight and leaves along that same edge after it clears. A fresh desktop input run killed all four skitters, reached Imra, took the waterskin and advanced to First Sight in 15.8 simulation seconds at 120 health with three drinks. The route fixture also finds a visible conversation and keeps Orun still for the fight.
+
 ## Lastwater workers and road crews
 
 Sun-faded indigo, madder, fern, flax and ochre mark occupations from the opposite side of the well. Use existing golden daylight for the fixed comparisons. A small copper edge may catch the strongest highlight on a worker, and the worn cloth stays matte. At hand height the slate, sling, snuffer and traces have seams and actual attachment points. The palette, posture and tools tell the same story in sun and under the market awning.

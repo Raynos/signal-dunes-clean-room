@@ -169,12 +169,21 @@ const SERVE_WATER = defineClip('resident:serve-water', [
   [1, { hR: [.23,-.36,-.18], hL: [-.14,-.33,-.28], dR: [.17,-.99,-.08], spineX: 0, headX: -.12 }],
 ]);
 
+const HOLD_INJURED_RIBS = defineClip('resident:wreck-recovery', [
+  [0, { hipsX: -.052, hipsY: -.064, spineX: -.172, spineY: -.04, chestX: -.057, headX: -.095,
+    hL: [.087,-.267,-.238], dL: [.72,-.24,-.64], hR: [.228,-.422,-.148], dR: [-.09,-.92,-.374] }],
+  [.34, { hipsY: -.069, spineX: -.191, headX: -.121, hL: [.096,-.267,-.232], hR: [.23,-.419,-.146] }],
+  [.75, { hipsY: -.063, spineX: -.158, headX: -.068, hL: [.087,-.263,-.235], hR: [.228,-.414,-.145] }],
+  [1, { hipsX: -.052, hipsY: -.064, spineX: -.172, spineY: -.04, chestX: -.057, headX: -.095,
+    hL: [.087,-.267,-.238], dL: [.72,-.24,-.64], hR: [.228,-.422,-.148], dR: [-.09,-.92,-.374] }],
+]);
+
 const TASKS: Record<string, string | undefined> = {
   check_names: 'n_work@write', scratch_name: 'n_work@write', count_evacuation: 'n_work@write',
   copy_wall: 'n_work@write', carry_ledger: 'n_work@write',
   braid_lash: 'n_work@braid', test_knot: 'n_work@braid',
   tend_forge: FORGE_STRIKE.name, hold_flank: 'pose:crossed',
-  brush_camel: INSPECT.name, calm_camel: INSPECT.name, pour_cups: SERVE_WATER.name,
+  brush_camel: INSPECT.name, calm_camel: INSPECT.name, pour_cups: SERVE_WATER.name, steady_wreck: HOLD_INJURED_RIBS.name,
 };
 
 export function poseResident(id: string, drive: HumanoidDrive, pose: CreaturePose, seed: number): void {
