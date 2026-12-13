@@ -493,3 +493,7 @@ The [left turn and returning sun](look/critic/r21/README.md#looking-back-through
 ### The captain at eye level
 
 [The missing diamond and the Pulpit Key](look/critic/r25/README.md) · §§5.9, 8.2 and 11.9. Compare the helmet and the shape of the shoulder in the same flat light, then look back from the returning road. The brass ring and its leather remain aligned across 150 attack poses. The staging resolves the fit of the plate and the award on defeat. Use the night and daylight passes for motion and pressure. Red Gate still shows a hard cut at the cliff base and a dark road at night.
+
+### Ten seconds under control
+
+[The Cradle, the Glass Flats and the return from the Sink](look/critic/r26/README.md) · §§4.4, 5.9, 9.1b, 9.5 and 11.9. Compare the instant the whip becomes available, the instant the storm chooses an arm and the instant a peak breaks free of the skyline. The new motion option records thirty paired frames per second and the controls for every simulation tick.
