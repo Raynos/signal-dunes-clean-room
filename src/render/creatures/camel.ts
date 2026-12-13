@@ -1,7 +1,7 @@
 // The camel: riding dromedary with a desert saddle, pack camel with a caravan load, and the
 // raiders' armoured war camel. Same rig and gait as the other quadrupeds (it paces, then gallops).
 
-import { MountSkin, folds, hollowBanner } from './bridle';
+import { MountSkin, barding, folds, hollowBanner } from './bridle';
 import { R, cachedModel, hash, lerp, mixc, shadec, type BeastModel, type Ring, type Skin, type V3 } from './beastKit';
 import { QB, Quad, quadLeg, quadRig, spineSkin, type QuadSpec } from './quad';
 
@@ -257,29 +257,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     g.blob([0.02, 2.56, 0.78], 0.045, 0.06, 0.045, 0xffc060, QB.body, 6, 4, { glow: () => 1 });
   }
   if (mode === 'armoured') {
-    g.use('brass');
-    // chamfron: an iron face with a brow spike
-    g.tube([
-      R([0, 2.3, -1.2], 0.08, 0.04, IRON, QB.head),
-      R([0, 2.3, -1.3], 0.094, 0.05, 0x5c5a60, QB.head),
-      R([0, 2.255, -1.44], 0.075, 0.045, IRON, QB.head),
-      R([0, 2.215, -1.56], 0.066, 0.04, 0x3a393e, QB.head),
-    ], { radial: 8, cap0: 0.3, cap1: 0.4, flat: true });
-    g.shard([0, 2.33, -1.3], [0, 2.46, -1.5], 0.03, 0x5c5a60, QB.head, { sides: 4, col1: 0x1b1a1e });
-    // lamellar collar down the neck
-    for (let i = 0; i < 4; i++) {
-      const k = i / 3;
-      const p: V3 = [0, lerp(1.46, 2.0, k), lerp(-0.98, -1.24, Math.sqrt(k))];
-      const rr = lerp(0.15, 0.1, k);
-      g.tube([R([p[0], p[1] - 0.07, p[2] + 0.02], rr + 0.012, rr * 1.25 + 0.012, IRON, i < 2 ? QB.neck1 : QB.neck2), R([p[0], p[1] + 0.07, p[2] - 0.03], rr + 0.004, rr * 1.2 + 0.004, 0x38373c, i < 2 ? QB.neck2 : QB.neck3)], { radial: 8, cap0: -1, cap1: -1, flat: true });
-    }
-    // peytral: a studded chest plate
-    g.tube([
-      R([0, 1.42, -0.6], 0.3, 0.36, 0x3a393e, QB.chest),
-      R([0, 1.4, -0.74], 0.24, 0.31, IRON, QB.chest),
-      R([0, 1.38, -0.86], 0.14, 0.2, 0x5c5a60, QB.chest),
-    ], { radial: 10, cap0: -1, cap1: 0.6, flat: true });
-    for (const s of [-1, 1]) g.shard([s * 0.2, 1.36, -0.8], [s * 0.3, 1.34, -0.98], 0.035, 0x5c5a60, QB.chest, { sides: 4, col1: 0x1b1a1e });
+    barding(g,captain);
     if(captain)hollowBanner(g,rig);
   }
   const tall = mode === 'pack' || mode === 'armoured';

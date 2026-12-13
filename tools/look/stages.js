@@ -1347,7 +1347,7 @@ MEDIA_SHOTS.push({
 // play/gate keeps the chase camera and the actual time between these poses.
 MEDIA_SHOTS.push({
   id:'proof/rusk',hour:'noon',
-  sequence:['wait','profile','crown','tack','before','turn','straight','catch','stand','stare','guard','feint','heel','return','open','hit'],
+  sequence:['wait','profile','crown','tack','bridle','chest','fly','before','turn','straight','catch','stand','stare','guard','feint','heel','return','open','hit'],
   async setup(M,A){
     A.clear(); A.god(true);
     const g=A.g;
@@ -1390,6 +1390,9 @@ MEDIA_SHOTS.push({
     if(key==='wait')this.look(2.41,1.83,-6.56,2.36,-.09,[49,67]);
     if(key==='profile')this.look(6.28,2.14,-.85,2.28,-.58,[54,92]);
     if(key==='crown')this.look(.69,2.994,-1.42,2.928,-.13,[39,72]);
+    if(key==='bridle')this.look(1.08,2.276,-2.14,2.23,-1.32,[38,66]);
+    if(key==='chest')this.look(-1.64,1.48,-2.12,1.55,-.569,[47,76]);
+    if(key==='fly')this.look(1.83,3.365,1.46,3.302,1.19,[41,72]);
     if(key==='tack')this.look(-2.17,2.14,-2.93,1.8,-.62,[47,81]);
     if(['before','turn','straight','catch'].includes(key))this.look(4.63,1.55,-4.1,1.974,-.89,[47,79]);
     if(foot)this.look(3.837,1.24,-4.83,1.26,-.834,[39,67]);
@@ -1411,7 +1414,7 @@ MEDIA_SHOTS.push({
 // action. Compare the pelvis to the top of the moving cushion all the way.
 MEDIA_SHOTS.push({
   id:'proof/seat',hour:'noon',story:'main_04_bones',
-  sequence:['side','back','belt','lift','step','trot','lope','reach','far','sun','stop'],
+  sequence:['side','back','belt','bridle','eye','lift','step','trot','lope','reach','far','sun','stop'],
   async setup(M,A){
     const g=A.g,a=A.face(-60,14,-120,20);
     this.c=await MS.camel(M,A,-60,14,a);
@@ -1440,6 +1443,8 @@ MEDIA_SHOTS.push({
     const lens=(x,y,z,h,v,w)=>M.cam({pos:at(x,y,z),at:at(0,h,v),fov:g.camera.aspect<.8?w*1.65:w});
     if(key==='side')lens(5.2,1.79,-.63,1.94,-.2,51);
     if(key==='back')lens(-3.96,2.5,4.1,1.91,.05,51);
+    if(key==='bridle')lens(1.08,2.276,-2.14,2.23,-1.32,38);
+    if(key==='eye')lens(-.57,2.289,-1.58,2.25,-1.32,31);
     if(key==='belt')lens(-2.5,2,.21,2,.08,37);
     if(key==='lift'){this.drive=true;this.h=[];}
     if(this.drive)M.cam({yaw:a,pitch:-.15});
