@@ -42,6 +42,10 @@ function sandMaterial() {
     .replace(normal, /* glsl */ `
       float raised = smoothstep(0.0, 0.34, vCrest.x);
       N = normalize(mix(N, normalize(vFarN), raised * 0.94));`)
+    // Fresh sand carried up onto the ridge covers the older marks on the bed.
+    .replace('rippleMask *= 1.0 - scar.r * 0.83;', /* glsl */ `
+      scar *= (1.0 - raised * 0.88);
+      rippleMask *= 1.0 - scar.r * 0.83;`)
     .replace('col *= footsteps(wp);', /* glsl */ `
       // A crest sheds pale loose sand, the slumped face below it is
       // compressed. Keep the two values distinct even out of direct sun.
