@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Through the returning string](docs/look/critic/r21/README.md) · [Clear prompts](docs/look/ui.md) · [Recoil at the wrist](docs/look/combat-proof/rematch.md#returning-along-the-right-arm) · [Field Notes 04, public](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/)
+
+Through `8a32d35`, a clean checkout passed **907 checks in 92 files**, TypeScript and production bundling. A 5,263.52 kB chunk still triggers a warning. At the west gate the staged return now costs 174 draws and 656,603 triangles by day on the landscape phone tier. Do a real mounted return past a moving string. The 130.91-second keyboard rematch retained full health through the ram, crossing and ascent. The unloaded Singer's spines can still rise above the landing as the courier comes down. Check the revised approach from the actual cast before closing it. Keep improving Lastwater's ordinary material, light and movement, the first enemies, walls and cliffs. The final independent and physical-device checks are still open.
+
+## Earlier in Lastwater
+
 [Through the watch-post slot](docs/look/critic/r20/README.md) · [New cues and conversations](docs/look/ui.md#first-visit--read-the-diamond-and-the-route) · [Riding past the mountain](docs/look/combat-proof/rematch.md#passing-a-broken-joint) · [Field Notes 04](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/)
 
 In the initial slot pass the sand classifier lost Rusk’s heel counter at three tick rates. Separating the contact normal from the footing preserved the counter. A clean checkout of `42c4f48` passed 855 checks in 85 files. Through `0d84ef5` all 870 tests in 87 files, type checking and production build passed in a clean checkout. The 5,253.64 kB bundle warning remains. In the assisted replay the descent now gave 3 m to the gate while the full route to Brask was still 96.75 m. Three stored inputs through phase two found 164 earlier intersections of feet with the mountain and zero on replay. Verify the full approach and the committed strike in the preceding phase.
