@@ -396,6 +396,99 @@ for(const indoors of [true,false]) MEDIA_SHOTS.push({
   }
 });
 
+// Count courier pixels twice from the same camera, with and without
+// the Singer. Measure just the skinned body, excluding gear, particles
+// and loose cloth. This separates apparent size from occlusion.
+async function crestMask(g,back){
+  const T=g.THREE,renderer=g.renderer,rider=g.playerRig.body.mesh;
+  const w=innerWidth*2,h=innerHeight*2;
+  const rt=new T.WebGLRenderTarget(w,h);
+  const oldTarget=renderer.getRenderTarget(),oldShadow=renderer.shadowMap.enabled;
+  const oldCamera=g.camera.layers.mask,oldBackground=g.scene.background;
+  const clear=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha(),auto=renderer.autoClear;
+  const objects=[rider,back],masks=objects.map(o=>o.layers.mask);
+  const materials=objects.map(o=>o.material);
+  const colors=[0xffffff,0].map(color=>new T.MeshBasicMaterial({color,fog:false,toneMapped:false}));
+  const pass=()=>{
+    renderer.setRenderTarget(rt);
+    renderer.render(g.scene,g.camera);
+    return renderer.readRenderTargetPixelsAsync(rt,0,0,w,h,new Uint8Array(w*h*4));
+  };
+  let alone,both;
+  try {
+    renderer.shadowMap.enabled=false;
+    renderer.setClearColor(0,0);
+    renderer.autoClear=true;
+    g.scene.background=null;
+    g.camera.layers.set(27);
+    rider.layers.set(27);
+    rider.material=colors[0];
+    alone=pass();
+    back.layers.set(27);
+    back.material=colors[1];
+    both=pass();
+  } finally {
+    objects.forEach((o,i)=>{o.layers.mask=masks[i];o.material=materials[i];});
+    g.scene.background=oldBackground;
+    g.camera.layers.mask=oldCamera;
+    renderer.setRenderTarget(oldTarget);
+    renderer.setClearColor(clear,alpha);
+    renderer.shadowMap.enabled=oldShadow;
+    renderer.autoClear=auto;
+  }
+  const extent=bytes=>{
+    let n=0,y0=h,y1=-1;
+    for(let i=0;i<bytes.length;i+=4)if(bytes[i]>127){
+      const y=Math.floor(i/(w*4));
+      n++;
+      y0=Math.min(y0,y);y1=Math.max(y1,y);
+    }
+    return {area:n/4,height:n?(1+y1-y0)/2:0};
+  };
+  try {
+    const total=extent(await alone),visible=extent(await both);
+    if(!total.area)throw Error('Courier absent in measuring pass');
+    return {total,visible,fraction:visible.area/total.area};
+  } finally {
+    rt.dispose();
+    colors.forEach(c=>c.dispose());
+  }
+}
+
+// A recorded fourth-gate approach, including the steep descent while the
+// plated back is still above the rider. Keep the game's own follow camera.
+MEDIA_SHOTS.push({
+  id:'proof/crest',hour:'golden',story:'main_05_undertow:ride',keep:true,
+  sequence:[61,145,190,214,232,255,278,305,339,363,397,426,473],
+  async setup(M,A){
+    const g=A.g,S=g.singer;
+    await MEDIA_SHOTS.find(v=>v.id==='proof/undertow').setup.call(this,M,A);
+    for(let i=0;i<30&&!S.riding;i++)await M.frames(12);
+    if(!S.riding)throw Error('No saddle on the approach to the fourth gate');
+    S.placeHead(-39.9,201.4,-2.014,false);
+    S.speed=15;
+    S.rideBreachT=.52;
+    g.cam.snap(-2.014,-.46);
+    this.start=g.time.frame;
+    g.stage.update.push(dt=>{
+      if(dt<=0||!S.riding)return;
+      const angle=Math.atan2(S.headPos.x-26,S.headPos.z-163)-g.cam.yaw;
+      g.input.virtualMove(-Math.sin(angle),Math.cos(angle));
+    });
+  },
+  async take(key,M,A){
+    const g=A.g;
+    await M.step(Math.max(0,key+this.start-g.time.frame));
+    const p=g.motor.pos,eye=g.camera.position;
+    const S=g.singer, T=g.THREE;
+    const body=g.scene.getObjectByName('singer');
+    const h=p.clone();h.y+=1.3;
+    const ray=new T.Raycaster(eye,h.clone().sub(eye).normalize(),0,h.distanceTo(eye));
+    return {seat:p,head:S.headPos,eye,heading:S.heading,aim:g.cam.aimDir,rider:await crestMask(g,body),
+      hit:ray.intersectObjects([body],false)[0]?.point,screen:h.project(g.camera)};
+  },
+});
+
 // Free look from the road. At 60 Hz the exposed upper fault comes into
 // profile just left of the summit on frame 200, before the first piece sinks.
 for(const [id,x,z,pitch] of [
@@ -1442,7 +1535,8 @@ MEDIA_SHOTS.push({
     const at=(x,y,z)=>[f.x+Math.sin(a)*z+Math.cos(a)*x,f.y+y,f.z+Math.cos(a)*z-Math.sin(a)*x];
     const lens=(x,y,z,h,v,w)=>M.cam({pos:at(x,y,z),at:at(0,h,v),fov:g.camera.aspect<.8?w*1.65:w});
     if(key==='side')lens(5.2,1.79,-.63,1.94,-.2,51);
-    if(key==='back')lens(-3.96,2.5,4.1,1.91,.05,51);
+    // Stay inside the newly dressed western gatepost.
+    if(key==='back')lens(-2.68,2.51,2.22,1.91,.05,61);
     if(key==='bridle')lens(1.08,2.276,-2.14,2.23,-1.32,38);
     if(key==='eye')lens(-.718,2.501,-1.535,2.36,-1.32,36);
     if(key==='belt')lens(-2.5,2,.21,2,.08,37);
@@ -1651,4 +1745,35 @@ for(const hour of ['dawn','golden','dusk']) MEDIA_SHOTS.push({
     await M.step(12);
     return {key,eye,at,fov,hero:p.toArray()};
   }
+});
+
+// One walk around the market palm and the light under it. Include a
+// reverse view of the stall and a wide orbit away from the target view.
+MEDIA_SHOTS.push({
+  id:'proof/grove',hour:'golden',story:'main_02_lastwater',
+  sequence:['step','bank','trunk','spray','bend','higher','down','reverse','across','bird'],
+  async setup(M,A) {
+    await MS.lens(M,A,[-4,3,34],[-28,1,16],{fov:50});
+    this.height=A.g.terrain.heightAt(-12.8,24.6);
+  },
+  async take(key,M,A) {
+    const shots={
+      step:[[-9.16,1.68,22.1],[-22,1.26,20],55],
+      bank:[[-10.035,1.65,25.53],[-13.4,2.8,24.6],61],
+      trunk:[[-11.8,1.68,24.97],[-12.82,1.53,24.59],42],
+      spray:[[-10.9,2.61,26.5],[-13.5,7.57,24.91],54],
+      bend:[[-10.9,2.61,26.5],[-13.5,7.57,24.91],54],
+      higher:[[-11.21,7.38,25.1],[-13.57,7.48,24.94],53],
+      down:[[-18,9.93,22.3],[-13,4.9,24.6],65],
+      reverse:[[-17,1.14,15.68],[-7,1.66,27.2],57],
+      across:[[-28,1.12,20],[-9.6,1.65,26.2],51],
+      bird:[[-4,18.16,10],[-21,2,20],59],
+    };
+    const [p,t,f]=shots[key];
+    const eye=([x,y,z])=>[x,this.height+y,z];
+    const pos=eye(p),at=eye(t),fov=f*(M.v==='p'?1.35:1);
+    M.cam({pos,at,fov});await M.step(key==='bend'?42:4);
+    const a=A.g;
+    return {pos,at,fov,ground:a.terrain.heightAt(p[0],p[2]),time:a.time.frame};
+  },
 });

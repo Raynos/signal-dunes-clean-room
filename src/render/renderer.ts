@@ -5,6 +5,8 @@ import { G, type Quality } from '../core/g';
 import { snapLight } from './sunDepth';
 import { markSightline } from '../world/dressing/kit';
 import { crowdDetail } from './crowd';
+import { skipEmptyBatches } from './facing';
+import { movingSunReach } from './visibility';
 import { U, patchShaderChunks, mood } from './atmosphere';
 import { Post } from './post';
 import { Sky } from './sky';
@@ -90,6 +92,7 @@ export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
   sun.shadow.mapSize.set(sm, sm);
   const ext = 34;
   const sc = sun.shadow.camera;
+  skipEmptyBatches(renderer,movingSunReach(sc,camera));
   sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext;
   sc.near = 1; sc.far = 260;
   sun.shadow.bias = -0.0006;

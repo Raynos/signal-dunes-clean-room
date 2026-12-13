@@ -2,11 +2,18 @@
 // independently for each lens and each shadow. Vertex attributes, topology and collision stay
 // untouched. A cell contains full triangles, including their extents outside the nominal cell.
 import * as THREE from 'three';
+import { faceCode, Facing } from './facing';
 import { cliffIndices, cuts, propCuts, propIndices } from './geology';
 
 type Indices = Uint16Array | Uint32Array;
-type Tile = { bounds: THREE.Box3; start: number; end: number; cuts?: Indices[]; hidden?: boolean };
-export interface Table { source: Indices; tiles: Tile[]; errors?: readonly number[] }
+type Tile = { bounds: THREE.Box3; start: number; end: number; cuts?: Indices[]; hidden?: boolean; facing?:Facing };
+export interface Table {
+  source: Indices;
+  tiles: Tile[];
+  errors?: readonly number[];
+  /** Distance to the nearest part of the bound, in world metres. */
+  protect?: readonly [number,number];
+}
 
 /** An open sheet needs its own distant silhouette. Local topology uses
  * vertices from the near panel, with matching normals, colour and wind. */
@@ -29,10 +36,11 @@ const bypass = new URLSearchParams(globalThis.location?.search).get('nocull');
 export const skipCut = (name: string) => bypass === 'all' || bypass === name;
 
 /** Reorder triangles by the cell containing their centroid once, during construction. */
-export function tilesFor(geometry: THREE.BufferGeometry, width: number, sway = 0, indices?: Indices): Table {
+export function tilesFor(geometry: THREE.BufferGeometry, width: number, sway = 0, indices?: Indices, classify=false): Table {
   const pos = geometry.getAttribute('position');
   const input = indices ? new THREE.BufferAttribute(indices, 1) : geometry.index!;
-  const sorted = new Map<number, { bounds: THREE.Box3; ids: number[] }>();
+  const normal=new THREE.Vector3();
+  const sorted = new Map<number, { bounds: THREE.Box3; ids: number[]; facing?:Facing }>();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   const step = 1 / (3 * width);
   for (let i = 0; i < input.count; i += 3) {
@@ -43,21 +51,24 @@ export function tilesFor(geometry: THREE.BufferGeometry, width: number, sway = 0
     const x = Math.floor((a.x + b.x + c.x) * step);
     const y = Math.floor((a.y + b.y + c.y) * step);
     const z = Math.floor((a.z + b.z + c.z) * step);
-    const key = x * 1048576 + y * 1024 + z;
+    const code=classify?faceCode(a,b,c,normal):62;
+    const key = (x * 1048576 + y * 1024 + z)*128+code;
     let entry = sorted.get(key);
     if (!entry) {
       entry = { bounds: new THREE.Box3(), ids: [] };
+      if(code!==62)entry.facing=new Facing(code,a.clone());
       sorted.set(key, entry);
     }
+    entry.facing?.include(a,normal);
     entry.ids.push(ai, bi, ci);
     entry.bounds.expandByPoint(a).expandByPoint(b).expandByPoint(c);
   }
   const source: Indices = input.array instanceof Uint32Array ? new Uint32Array(input.count) : new Uint16Array(input.count);
   let start = 0;
   const tiles: Tile[] = [];
-  for (const { bounds, ids } of sorted.values()) {
+  for (const { bounds, ids, facing } of sorted.values()) {
     source.set(ids, start);
-    tiles.push({ bounds: bounds.expandByScalar(sway), start, end: start + ids.length });
+    tiles.push({ bounds: bounds.expandByScalar(sway), start, end: start + ids.length, facing });
     start += ids.length;
   }
   return {source, tiles};
@@ -214,17 +225,19 @@ export class VisibleTiles {
   select(camera: THREE.Camera, world: THREE.Matrix4, eye?: THREE.Vector3, footprint = 0, reach?:SunReach) {
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(world);
     const f = this.frustum.setFromProjectionMatrix(this.matrix);
-    const { source, tiles, errors=propCuts } = this.table;
+    const { source, tiles, errors=propCuts, protect } = this.table;
+    const enter=protect?.[0]??28, leave=protect?.[1]??24;
     let changed = false;
     for (let i = 0; i < tiles.length; i++) {
       const tile = tiles[i];
       let v = !tile.hidden && f.intersectsBox(tile.bounds) && (!reach || reach.reaches(tile.bounds)) ? 1 : 0;
+      if(v && eye && tile.facing?.away(eye))v=0;
       if (v && eye && tile.cuts) {
         const d = tile.bounds.distanceToPoint(eye);
         const m = d * footprint;
         v = Math.max(1,this.mask[i]);
-        while (v <= tile.cuts.length && d > 28 && m > errors[v-1]*1.1) v++;
-        while (v > 1 && (d < 24 || m < errors[v-2]*.91)) v--;
+        while (v <= tile.cuts.length && d > enter && m > errors[v-1]*1.1) v++;
+        while (v > 1 && (d < leave || m < errors[v-2]*.91)) v--;
       }
       if (v !== this.mask[i]) { this.mask[i] = v; changed = true; }
     }
@@ -246,6 +259,26 @@ export class VisibleTiles {
   }
 }
 
+/** Reuse the same swept test for moving characters and small fittings.
+ * Three already tested the light's frustum when we see the command.
+ * A culling sphere belongs to the object for skins and instances. */
+export function movingSunReach(light:THREE.Camera,eye:THREE.Camera){
+  const sweep=new SunReach(),identity=new THREE.Matrix4();
+  const sphere=new THREE.Sphere(),bounds=new THREE.Box3();
+  const disabled=skipCut('reach')||skipCut('movingSun');
+  return (camera:THREE.Camera,obj:THREE.Object3D,g:THREE.BufferGeometry)=>{
+    if(disabled || camera!==light || !obj.frustumCulled)return true;
+    const mesh=obj as THREE.SkinnedMesh;
+    const source='boundingSphere' in obj?mesh.boundingSphere:g.boundingSphere;
+    if(!source || source.radius>12)return true;
+    sphere.copy(source).applyMatrix4(obj.matrixWorld);
+    if(obj.userData.liesOnCoat && eye.position.distanceToSquared(sphere.center)>16*16)return false;
+    if(!mesh.isSkinnedMesh)sphere.radius+=1.2;
+    sphere.getBoundingBox(bounds);
+    return sweep.set(eye,light,identity).reaches(bounds);
+  };
+}
+
 /** Only install on a static mesh with its own index. Restore the original for solid queries. */
 export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff' | number[], panels?: Panels) {
   const geo = mesh.geometry;
@@ -256,7 +289,8 @@ export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff'
   if (table.tiles.length < 3) return;
   const levels = [table];
   if (shape === 'cliff' && !skipCut('cliffs')) {
-    for (const indices of cliffIndices(geo)) levels.push(tilesFor(geo, width, sway, indices));
+    const front=!Array.isArray(mesh.material) && mesh.material.side===THREE.FrontSide && !skipCut('faces');
+    for (const indices of cliffIndices(geo)) levels.push(tilesFor(geo, front?Math.max(36,width):width, sway, indices,front));
   }
   if (levels.length > 1 && !geo.boundingBox) geo.computeBoundingBox();
   const views = new WeakMap<THREE.Camera, {level: number; select: VisibleTiles[]}>();
@@ -287,7 +321,8 @@ export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff'
     const v = view.select[view.level] ??= new VisibleTiles(levels[view.level]);
     const reach = receiver && !skipCut('reach') && (camera as THREE.OrthographicCamera).isOrthographicCamera
       ? sun.set(receiver,camera,mesh.matrixWorld) : undefined;
-    v.select(camera, mesh.matrixWorld, props && perspective ? eye : undefined, footprint, reach);
+    const facing=view.level>0&&!Array.isArray(mesh.material)&&mesh.material.side===THREE.FrontSide;
+    v.select(camera, mesh.matrixWorld, (props||facing) && perspective ? eye : undefined, footprint, reach);
     geo.setIndex(v.attribute);
     geo.setDrawRange(0,v.count);
   }

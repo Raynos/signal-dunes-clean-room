@@ -39,11 +39,15 @@ export class MountSkin extends Geo {
     super.sheet(rows,cols,at);
     if(cols<8)return;
     const out:number[]=[];
-    for(let i=0;i<rows-1;i+=rows>10?2:1){
-      const next=Math.min(rows-1,i+(rows>10?2:1));
-      for(let j=0;j<cols-1;j+=2){
+    // The large unbroken flank can follow the back with seven ribs.
+    // Let the shader keep the woven edge even on the long profile.
+    const along=this.material==='rug'?4:rows>10?2:1;
+    const across=this.material==='rug'?4:2;
+    for(let i=0;i<rows-1;i+=along){
+      const next=Math.min(rows-1,i+along);
+      for(let j=0;j<cols-1;j+=across){
         const a=base+i*cols+j,c=base+next*cols+j;
-        const d=Math.min(2,cols-j-1);
+        const d=Math.min(across,cols-j-1);
         out.push(a,c,a+d,a+d,c,c+d);
       }
     }
@@ -58,12 +62,16 @@ export class MountSkin extends Geo {
     const out:number[]=[];
     const flip=this.idx[start+1]===base+1;
     const triangle=(a:number,b:number,c:number)=>flip?out.push(a,c,b):out.push(a,b,c);
-    const step=n>9?2:1, rows=rings.length;
+    const rows=rings.length;
+    const roll=this.material==='carpet' && n>=18;
+    const strap=this.material==='leather' && n>=6 && rings.every(r=>r.ry<.012);
+    const step=roll?3:n>9||strap?2:1;
+    const along=roll?5:rows>5?2:1;
     const end=base+(rows-1)*n;
     for(let j=0;j<n;j+=step){
       const k=j+step>=n?0:j+step;
-      for(let i=0;i<rows-1;i+=rows>5?2:1){
-        const a=base+i*n,b=base+n*Math.min(rows-1,i+(rows>5?2:1));
+      for(let i=0;i<rows-1;i+=along){
+        const a=base+i*n,b=base+n*Math.min(rows-1,i+along);
         triangle(a+j,b+j,a+k);
         triangle(a+k,b+j,b+k);
       }

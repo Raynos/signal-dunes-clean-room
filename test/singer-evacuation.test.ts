@@ -21,9 +21,13 @@ const APPROACHES = [
   { name:'first desktop expedition', hz:60, x:31.824, z:109.56, head:FIRST_DESKTOP },
   { name:'resumed supply rope', hz:30, x:33.12787, z:108.17429, head:SUPPLY_CONTINUE },
   { name:'resumed supply rope', hz:60, x:33.12787, z:108.17429, head:SUPPLY_CONTINUE },
+  { name:'first desktop with late steering', hz:60, x:31.824, z:109.56, cadence:.28,
+    head:{...FIRST_DESKTOP, x:17.5469, z:81.09212, yaw:.850665} },
+  { name:'resumed supply with early steering', hz:30, x:33.12787, z:108.17429, cadence:.20,
+    head:{...SUPPLY_CONTINUE, x:22.68542, z:83.40994, yaw:.544653} },
 ];
 
-it.each(APPROACHES)('guides a real Singer wake past the wagon from $name at $hz Hz', ({hz, x, z, head}) => {
+it.each(APPROACHES)('guides a real Singer wake past the wagon from $name at $hz Hz', ({hz, x, z, head, cadence = .24}) => {
   const previous = { singer: G.singer, happenings: G.happenings, quests: G.quests, story: G.story, dungeon: G.dungeon };
   const d = new Duel(x, z, 15, [], hz);
   const singer = G.singer = new Singer(), p = d.motor.pos;
@@ -63,7 +67,7 @@ it.each(APPROACHES)('guides a real Singer wake past the wagon from $name at $hz 
     expect(initial.final).toMatchObject(wagon.site);
     let next = initial.next;
     for (let frame = 0; frame < hz * 44 && wagon.status === 'moving'; frame++) {
-      if (frame % Math.ceil(hz * .24) === 0) {
+      if (frame % Math.ceil(hz * cadence) === 0) {
         const route = routes.routeTo(pin)!;
         expect(route.blocked).toBe(false);
         next = route.next;
@@ -76,7 +80,7 @@ it.each(APPROACHES)('guides a real Singer wake past the wagon from $name at $hz 
       clearance = Math.min(clearance, singer.nav.rideClear(singer.headPos.x, singer.headPos.z));
       townMargin = Math.min(townMargin, Math.hypot(singer.headPos.x - TOWN.x, singer.headPos.z - TOWN.z) - TOWN.r);
     }
-    expect(wagon).toMatchObject({ status: 'saved', sheltered: true });
+    expect(wagon, `last guidance: ${next.name} from ${singer.headPos.toArray()}`).toMatchObject({ status: 'saved', sheltered: true });
     expect(story.has('intercept_sheltered')).toBe(true);
     expect(G.time.now + REVEAL_SECONDS, `minimum ride clearance ${clearance}`).toBeLessThan(52);
     expect(singer.riding).toBe(true);
@@ -108,6 +112,24 @@ it('keeps the evacuation route ahead after passing Bone Road wide', () => {
     Object.assign(G.motor.pos,{x:-98,z:-47});
     const onward = routes.routeTo(target)!;
     expect(onward.next.name).toBe('Aim across the wagon’s trough');
+    expect(onward.next.z).toBeLessThan(G.motor.pos.z);
+  } finally { Object.assign(G, previous); }
+});
+
+it('keeps the road ahead when the Singer has already passed the saddle on its low side', () => {
+  const previous = { singer:G.singer, motor:G.motor, happenings:G.happenings };
+  const head = { x:-78, y:0, z:81 };
+  G.singer = { id:75, riding:true, nav:{built:true}, headPos:head };
+  G.motor = { pos:{x:-78, y:0, z:91} } as typeof G.motor;
+  G.happenings = { intercept:{ status:'moving' } };
+  const target = { x:-22, z:-86, name:'Shelter the wagon', id:'hap_caravan_intercept' };
+  const routes = new Routes();
+  try {
+    expect(routes.routeTo(target)?.next.name).toMatch(/saddle|Threadneedle/);
+    Object.assign(head, { x:-86, z:69 });
+    Object.assign(G.motor.pos,{x:-86,z:79});
+    const onward = routes.routeTo(target)!;
+    expect(onward.next.name).toBe('Turn north past the Dry Sister');
     expect(onward.next.z).toBeLessThan(G.motor.pos.z);
   } finally { Object.assign(G, previous); }
 });

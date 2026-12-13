@@ -39,13 +39,13 @@ export function travellingRug(g:MountSkin, body:QuadSpec, prof:Profile, T:TackPa
     });
     // Both faces of the turned hem share the edge. The knots come through
     // the facing rather than starting below the cloth.
-    g.use('weave').sheet(rows,4,(i,j)=>{
-      const u=i/(rows-1),{p,skin}=anchor(u,0);
-      p[0]+=side*[.011,.008,-.011,-.015][j];
-      p[1]+=[.024,-.003,-.007,.026][j];
-      return {p,col:j===1?THREAD:selvedge,skin};
-    });
     g.fine(()=>{
+      g.use('weave').sheet(rows,4,(i,j)=>{
+        const u=i/(rows-1),{p,skin}=anchor(u,0);
+        p[0]+=side*[.011,.008,-.011,-.015][j];
+        p[1]+=[.024,-.003,-.007,.026][j];
+        return {p,col:j===1?THREAD:selvedge,skin};
+      });
       for(const edge of [0,1]){
         const list=Array.from({length:cols},(_,i)=>anchor(edge,i/(cols-1)));
         g.use('weave').limb(list.map(t=>t.p),.009,.005,FLAX,i=>list[i].skin,{radial:5});
@@ -89,35 +89,36 @@ function stirrup(g:MountSkin,s:number,leather:number){
 
 function pannier(g:MountSkin,s:number,leather:number,war:boolean) {
   const bone=s<0?QB.bagL:QB.bagR;
-  const umber=war?0x44231f:0x6b3823, edge=war?0x742622:0x9d592b;
+  const umber=war?0x301a16:0x542e1a, edge=war?0x6d231f:0x84401f;
   const z=.335;
   // A separate folded lid rolls over the mouth. Ends of both straps
   // return to the rail above the swinging bag.
   g.use('leather').tube([
-    R([s*.402,1.659,z],.071,.184,leather,bone,0,4),
-    R([s*.431,1.612,z],.105,.212,umber,bone,0,5),
-    R([s*.453,1.471,z+.012],.117,.221,umber,bone,0,5),
+    R([s*.411,1.641,z],.06,.174,leather,bone,0,4),
+    R([s*.426,1.591,z],.092,.202,umber,bone,0,5),
+    R([s*.447,1.46,z+.012],.111,.216,umber,bone,0,5),
     R([s*.447,1.287,z+.02],.119,.217,umber,bone,0,5),
     R([s*.435,1.217,z+.014],.108,.21,edge,bone,0,5),
     R([s*.413,1.18,z+.016],.083,.173,leather,bone,0,4),
   ],{radial:16,side:[1,0,0],cap0:.14,cap1:.19,
     disp:(i,a)=>[s*.004*Math.sin(7*a+i),.009*Math.cos(3*a+i),.003*Math.cos(i*2+a)]});
-  const path=[[.348,1.64],[.393,1.684],[.473,1.691],[.532,1.649],
-    [.568,1.581],[.584,1.482],[.59,1.414]];
+  const path=[[.334,1.573],[.36,1.661],[.469,1.689],[.541,1.639],
+    [.573,1.571],[.58,1.49],[.582,1.414]];
   const flap=(r:number,u:number):V3=>{
     const [x,y]=path[r];
     const end=u**6;
-    return [s*(x-.042*end+.005*Math.cos(9*u+r)), y+.019*u*u-.038*(1-end)*((r/6)**4)-.022*end,
-      z+.217*u+.009*r/6];
+    return [s*(x-.026*end+.004*Math.cos(9*u+r)), y+.019*u*u-.038*(1-end)*((r/6)**4)-.022*end,
+      z+.223*u+.009*r/6];
   };
   g.use('leather').sheet(7,15,(i,j)=>({
-    p:flap(i,j/7-1),col:i===6?leather:edge,skin:bone,shade:.83+.15*hash(i*31.3+j*7.3),
+    p:flap(i,j/7-1),col:i===6?leather:edge,skin:bone,
+    shade:(.79+.23*hash(i*31.3+j*7.3))*(j===3||j===11?.59:1),
   }));
   for(const t of [-1,1]){
     const at=z+.13*t;
     const toss:Skin=[QB.body,bone,.46];
-    g.use('leather').limb([[s*.184,1.984,at-.04],[s*.254,1.926,at],
-      [s*.329,1.786,at],[s*.367,1.65,at]],.024,.023,leather,
+    g.use('leather').limb([[s*.167,1.95,at-.034],[s*.241,1.907,at],
+      [s*.317,1.796,at],[s*.361,1.645,at]],.024,.023,leather,
       j=>j===0?QB.body:j===3?bone:toss,{radial:6,side:[0,0,1],squash:.3});
     g.fine(()=>{
       const lane=path.map((_,i)=>{
@@ -126,12 +127,18 @@ function pannier(g:MountSkin,s:number,leather:number,war:boolean) {
         p[1]+=.009;
         return p;
       });
-      lane.push([s*.595,1.355,at+.012],[s*.579,1.307,at+.016]);
+      lane.push([s*.59,1.371,at+.012],[s*.575,1.339,at+.016],[s*.566,1.303,at+.016]);
       g.use('leather').limb(lane,.023,.016,leather,bone,{radial:7,side:[0,0,1],squash:.34});
       const band:V3[]=[];
-      for(let i=0;i<=12;i++)band.push([s*.607,1.388+.029*Math.cos(i*TAU/12),at+.011+.031*Math.sin(i*TAU/12)]);
+      for(let i=0;i<=12;i++)band.push([s*.598,1.388+.029*Math.cos(i*TAU/12),at+.011+.031*Math.sin(i*TAU/12)]);
       g.use('brass').limb(band,.005,.005,GOLD,bone,{radial:5,side:[1,0,0]});
-      g.blob([s*.603,1.47,at+.009],.009,.012,.012,COPPER,bone,7,4);
+      g.limb([[s*.599,1.359,at+.01],[s*.604,1.394,at+.01]],.004,.003,COPPER,bone,{radial:5});
+      g.blob([s*.597,1.47,at+.009],.009,.012,.012,COPPER,bone,7,4);
+      const fold=path.map((_,i)=>flap(i,t));
+      g.use('leather').limb(fold,.008,.005,umber,bone,{radial:5,col1:TWINE});
+      for(const j of [0,1]){
+        g.use('brass').blob([s*.582,1.351-j*.02,at+.016],.003,.004,.004,0x26170c,bone,5,3);
+      }
       // Return piping goes across the bag under the turned hem.
       const seam:V3[]=[];
       for(let i=0;i<11;i++){
@@ -151,20 +158,21 @@ function pannier(g:MountSkin,s:number,leather:number,war:boolean) {
       g.use('weave').limb([[x+s*.004,y+.017,w-.005],[x+s*.005,y+.017,w+.005]],.0025,.0025,
         FLAX,bone,{radial:4});
     }
-    g.use('brass').blob([s*.6,1.504,z+.013],.011,.045,.046,COPPER,bone,12,6);
-    g.use('leather').blob([s*.611,1.504,z+.013],.005,.034,.035,leather,bone,10,4);
-    g.use('brass').blob([s*.617,1.504,z+.013],.004,.017,.016,GOLD,bone,8,5);
+    g.use('leather').blob([s*.579,1.504,z+.013],.012,.057,.055,umber,bone,12,6);
+    g.use('brass').blob([s*.59,1.504,z+.013],.011,.045,.046,COPPER,bone,12,6);
+    g.use('leather').blob([s*.601,1.504,z+.013],.005,.034,.035,leather,bone,10,4);
+    g.use('brass').blob([s*.606,1.504,z+.013],.004,.017,.016,GOLD,bone,8,5);
   });
 }
 
 function bedroll(g:MountSkin, T:TackPalette, leather:number, war:boolean) {
   const core=QB.body, z=.618;
-  const yarn=war?0x4d2824:mixc(T.field,0x973623,.47);
+  const yarn=war?0x4d2824:mixc(T.field,0x7b291b,.47);
   const center=(x:number)=>1.997-.026*(x/.362)**2;
   const radius=(x:number)=>.113-.016*Math.exp(-((Math.abs(x)-.231)**2)/.00059);
   const rings=Array.from({length:27},(_,i)=>{
     const x=(i/26-.5)*.704,r=radius(x);
-    return R([x,center(x),z],r,r*.952,i===0||i===26?shadec(yarn,.38):yarn,core);
+    return R([x,center(x),z],r,r*.952,i===0||i===26?shadec(yarn,.17):yarn,core);
   });
   g.use('carpet').tube(rings,{radial:18,side:[0,0,1],cap0:.018,cap1:.018});
   for(const s of [-1,1]){
@@ -172,11 +180,14 @@ function bedroll(g:MountSkin, T:TackPalette, leather:number, war:boolean) {
     g.fine(()=>{
       const turns:V3[]=[];
       for(let i=0;i<=48;i++){
-        const t=i/48, a=TAU*t*3.5;
-        const r=.011+.09*t;
-        turns.push([s*(.354+.003*Math.sin(a*.63)),center(.35)+.93*r*Math.sin(a),z+r*Math.cos(a)]);
+        const t=i/48, a=TAU*t*3.21+1.14;
+        const r=.016+.085*t+.002*Math.sin(a*4.623);
+        turns.push([s*(.354+.003*Math.sin(a*.63)+t*t*.004),center(.35)+.93*r*Math.sin(a),z+r*Math.cos(a)]);
       }
-      g.use('weave').limb(turns,.008,.013,T.tassel,core,{radial:5,side:[1,0,0],col1:yarn});
+      g.use('weave').limb(turns,.008,.015,shadec(yarn,.46),core,{radial:6,side:[1,0,0],
+        col1:mixc(yarn,T.tassel,.086),squash:.84,shade:(i,a)=>.72+.27*hash(i+18*Math.sin(a))});
+      const rim=turns.slice(33).map(([x,y,z]):V3=>[x+s*.012,y,z]);
+      g.limb(rim,.002,.003,mixc(yarn,T.tassel,.24),core,{radial:5});
     });
     {
       const x=.229;
@@ -189,13 +200,69 @@ function bedroll(g:MountSkin, T:TackPalette, leather:number, war:boolean) {
       g.use('leather').limb(cord,.022,.022,leather,core,{radial:6,squash:.39,side:[1,0,0]});
       g.fine(()=>{
         g.use('brass').limb([[s*(x-.024),anchorY,z+.112],[s*(x+.024),anchorY,z+.112]],.01,.01,COPPER,core,{radial:6});
-        g.use('leather').limb([[s*x,anchorY-.011,z+.112],[s*x,anchorY-.072,z+.102],[s*x,anchorY-.143,z+.116]],
+        g.use('leather').limb([[s*x,anchorY-.011,z+.112],[s*x,anchorY-.062,z+.098],[s*x,anchorY-.097,z+.066],[s*x,anchorY-.119,z+.031]],
           .018,.014,leather,core,{radial:6,squash:.31,side:[1,0,0]});
       });
-      g.use('leather').limb([[s*x,anchorY-.09,z+.045],[s*.203,1.85,.55],[s*.163,1.867,.406],[s*.116,2.132,.47]],
+      g.use('leather').limb([[s*x,anchorY-.09,z+.045],[s*.203,1.85,.55],[s*.163,1.867,.406],[s*.109,2.124,.467]],
         .029,.024,leather,core,{radial:6,squash:.43,side:[1,0,0]});
     }
   }
+}
+
+/** A low saddle with a raised rear rail. The centre of the padding still
+ * bears the seat at 2.05 m. All the edge work is outside the sitting area. */
+function saddle(g:MountSkin,T:TackPalette,leather:number,war:boolean) {
+  const skin=QB.body;
+  const wood=war?0x361a14:0x4f2916;
+  const cloth=mixc(T.cushion,0x39241b,.18);
+  const welt=mixc(cloth,0x110d16,.6);
+  const seam=[
+    [.5,1.86,.14,.05],[.411,1.893,.212,.091],
+    [.33,1.913,.257,.105],[.20,1.926,.273,.119],
+    [.1,1.93,.28,.125],[-.16,1.93,.27,.12],
+    [-.3,1.913,.24,.109],[-.398,1.889,.196,.088],[-.46,1.86,.12,.044],
+  ];
+  g.use('weave').tube(seam.map(([z,y,w,h])=>R([0,y,z],w,h,cloth,skin,0,2.44)),{
+    radial:16,cap0:.4,cap1:.4,
+    shade:(i,a)=>.74+.16*hash(i*7.21+a*3.27)+.15*Math.sin(a),
+    color:(_i,a)=>Math.abs(Math.sin(a))<.2?welt:null,
+  });
+  g.fine(()=>{
+    for(const s of [-1,1]){
+      const edge=(lift:number,nudge:number)=>seam.map(([z,y,w,h]):V3=>[s*(w+nudge),y+lift*h,z]);
+      g.use('leather').limb(edge(-.23,-.012),.017,.022,wood,skin,{radial:6,squash:1.2,side:[1,0,0]});
+      g.use('weave').limb(edge(.026,.001),.007,.009,war?0x883421:TWINE,skin,{radial:6});
+      g.limb(edge(.132,-.002),.003,.005,FLAX,skin,{radial:5});
+      g.limb(edge(.185,-.003),.004,.008,welt,skin,{radial:5});
+      // A sling holds the forward panel of the pad against the saddle.
+      const strip:V3[]=[[s*.197,1.889,-.398],[s*.2,1.928,-.398],[s*.171,1.957,-.399],
+        [s*.105,1.979,-.4],[s*.039,1.984,-.4]];
+      g.use('leather').limb(strip,.032,.025,leather,skin,{radial:6,side:[0,0,1],squash:.34});
+      g.use('brass').blob([s*.205,1.918,-.399],.008,.014,.014,GOLD,skin,7,4);
+    }
+  });
+
+  g.use('leather').tube([
+    R([0,1.9,-.4],.065,.056,wood,skin), R([0,2.007,-.431],.053,.052,wood,skin),
+    R([0,2.142,-.458],.039,.034,leather,skin), R([0,2.25,-.448],.031,.032,leather,skin),
+    R([0,2.307,-.441],.039,.044,wood,skin),
+  ],{side:[1,0,0],radial:10,cap1:.17});
+  g.use('brass').blob([0,2.329,-.44],.047,.036,.047,war?0x535058:COPPER,skin,10,5);
+  g.use('leather').limb([[0,1.9,.4],[0,2.08,.48],[0,2.171,.47]],.05,.03,wood,skin,{radial:8});
+  g.limb([[-.128,2.121,.47],[0,2.171,.47],[.128,2.121,.47]],.026,.026,wood,skin,{radial:7,side:[0,0,1]});
+  g.fine(()=>{
+    for(const [y,z,r] of [[2.282,-.444,.042],[2.154,-.456,.043],[2.06,-.442,.055]]){
+      g.use('brass').tube([R([0,y-.009,z],r,r,COPPER,skin),
+        R([0,y,z],r+.003,r+.003,GOLD,skin),R([0,y+.009,z],r,r,COPPER,skin)],
+        {side:[1,0,0],radial:12,cap0:-1,cap1:-1});
+    }
+    const grip:V3[]=[];
+    for(let i=0;i<=60;i++){
+      const t=i/60,r=.037-.004*t,a=t*TAU*6;
+      grip.push([Math.cos(a)*r,2.158+.117*t,-.457+t*.014+Math.sin(a)*r]);
+    }
+    g.use('weave').limb(grip,.009,.01,war?0x59191a:TWINE,skin,{radial:5,col1:leather});
+  });
 }
 
 export function travelKit(g:MountSkin,T:TackPalette,leather:number,war:boolean) {
@@ -203,5 +270,6 @@ export function travelKit(g:MountSkin,T:TackPalette,leather:number,war:boolean) 
     stirrup(g,side,leather);
     pannier(g,side,leather,war);
   }
+  saddle(g,T,leather,war);
   bedroll(g,T,leather,war);
 }

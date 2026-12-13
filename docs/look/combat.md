@@ -502,3 +502,43 @@ On the second run, 1797184094307-004-rusk.jpg showed the courier's face passing 
 ### R1 repair and review register
 
 [Review rows and outstanding evidence](combat-proof/review.md). The fresh idle, pause, title Continue and Salt Road trace all held the attack limit. With the same final loadout as the second journey, standing attacks could deal significant damage on the southern sand but failed to finish either phase.
+
+### The Salt Road dive, camera brief
+
+Sections 8–9. At the fourth marker on the real 9e53422 landscape ride, the eye entered the Singer. In the last two stills the horizon vanished altogether. Pilot telemetry at +69.274 records the rider at (13.16, −7.20, 182.00), the head at (17.12, −11.93, 172.95) and camera yaw −0.443, pitch −0.46. One second earlier the rider had dropped more than 22 m from a breach. The lens sweeps against fixed ground. The plated back continues the earlier arc through the space behind the rider.
+
+Inspect the descent from the shore side with the legitimate on-screen rider and the attack controls. Keep the camera outside the moving scales and ground, leave a line to the upright rider, and preserve the steering bearing and free bow sight. Check both tower approaches, releases over steep walls, a flat ride, dive and breach separately. Reuse the moving skin's world-space segments in the same frame as the feet.
+
+### Release and plate clearance
+
+The follow camera can rise over the back without changing the yaw the rider uses to steer. A section's upper tangent and both tines from the same quadratic profiles used in the skinned shell determine the rise. The next saddle gives advance warning. It comes in toward 12 m on a steep descent and trails the body briefly after release. First person keeps the requested pitch. Swapping back while still aboard restores the mounted view. Swapping out after a leap restores the normal walking view.
+
+A player diving while the head was high could fall five metres in one tick, through an intact saddle. Keep the player on the third scale while it travels downward. A second defect emerged at the first trough. The back of the fourth and fifth scales folded through the third one. In the original 60 Hz dive the ray to the rider at frame 216 entered the fifth keel 2.37 m before reaching the body. Relax only the upward bends where the vertical second difference of consecutive scales exceeds .74 m, before finding the surface normals. The segment centres retain their horizontal path. A shallower tangent still moves the rider's feet sideways and thus affects steering. On the resumed supply ride at 60 Hz, time +1 s, the rider moved from (21.69, 83.65) to (22.16, 84.33) on that bend. The difference in heading entering the next turn at +6.5 s was .008 rad. This exposed a detour at Threadneedle and requires the western guide repair together with the saddle change.
+
+On the 975a1da world, 12bc001 plus the view changes, the two 30 Hz chase runs in singer-view.test.ts stayed at least 2.30 m outside the section radii after twelve settling ticks. The 60 Hz dive held the feet on or above the moving deck. Peak descent in the crouch was 13.4 cm in one frame, with 90 protected ticks of 96 ducked. Peak elevation change along the dive course went from 14.0° to 1.65° per tick. Six approach variants tested point clearance every tick and intersected the posed triangles at intervals. No triangle blocked a sampled ray to the upright torso. Controls include two weapon swaps with actual swap edges, a leap with the bow out, and a leap in third person. Both 30 and 60 Hz active ring checks and the two lift checks in uzur.test.ts still passed.
+
+singer-view.test.ts also builds the original Gilt Finback, an engaged marksman, an in-flight bolt and an area scheduled at the feet. A fresh tagged raider pack requests immediate attack at each beat. The existing lock survived one frame of the call before the repair. The director also started landing grace a tick after the lost event, allowing one new lock before input returned. Cancel the ordinary enemy assist immediately on both edges. Boss cores remain eligible. At 30 and 60 Hz the following eight probes all passed after the repair. Call, hook, climb, ride, dive, rising breach and release all refused a hostile lock and a new attack, as did ground contact. A new raider locked and damaged the player after grace expired.
+
+Run `SINGER_TRACE=1 pnpm exec vitest run --maxWorkers=1 --disableConsoleIntercept test/singer-view.test.ts` for the measurements. The full pass covers eight cases. The headless world drives the actual motor and attack state with supplied button edges, target coordinates and a measured initial heading.
+
+### Crest frames
+
+The `proof/crest` lens takes over from a real catch in the staged Undertow scene and sets the head to (−39.9, 201.4) on bearing −2.014 with 15 m/s start speed. It steers toward (26, 163) with the usual follow camera. This fixture bypasses the first marks, so the tracker stays at 0/4. A separate assisted campaign completed them. The sequence is for sight lines, not quest progression or rendering budgets.
+
+Compare the original [frame 339](combat-proof/crest-before.jpg), the [plated descent](combat-proof/crest-after.jpg) and the [portrait composition](combat-proof/crest-portrait.jpg). The first image uses the camera on decb796. The last two use 975a1da plus the saddle and view changes. The prompt is still over the right side of the courier in portrait at that revision. That affects what the player sees beyond what the measurement below can show. A follow-up was requested from the interface owner.
+
+At each of thirteen beats the lens counts the skinned courier's pixels at twice CSS resolution, first without the Singer and then with the Singer writing depth. This includes neither loose clothing and equipment nor the interface or particles. The two extra draws make the frame totals in this sequence unsuitable for performance comparison. A separate direct ray test to the torso found zero blocked samples out of all 39. Heights are CSS pixels. The lowest body visibility occurs on the first slope at frame 214 and includes the rider's feet.
+
+| Frame and measurement | 874 × 402 | 402 × 874 | 1440 × 900 |
+| --- | ---: | ---: | ---: |
+| 214 visible area | 84.18% | 90.75% | 84.28% |
+| 255 visible area | 97.30% | 97.48% | 97.21% |
+| 339 visible area | 98.65% | 98.84% | 98.50% |
+| 339 visible height | 40.5 | 54 | 90.5 |
+| 363 visible area | 91.13% | 91.38% | 91.11% |
+
+The paired plumes originate on either side of the segment that actually crosses the ground. That leaves the rider visible between them at 363. Three takes, zero capture errors. Desktop uses the high tier at pixel ratio 1. The phones are emulated on the middle tier at pixel ratio 2.
+
+### Rematch and the six targets
+
+The [first rematch](combat-proof/rematch.md) on a27afd0 ended at full health with seven confirmed support transfers. It also exposed three view defects in the flight to the rib, the chest sight and the first sight line from the memory arrival.
