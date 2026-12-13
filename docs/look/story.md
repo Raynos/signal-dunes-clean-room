@@ -51,7 +51,7 @@ An inhabited desert seen at walking height. At first sight the white road and th
 - [Staged saved evacuation after Continue](story-proof/evacuation-restored.jpg) and [staged wreck after Continue](story-proof/evacuation-wreck-restored.jpg). Reload restored the live holder with the drovers sheltered or standing according to the actual save branch. A missed intercept restored the broken axle and jar trail with no live holder on the wreck.
 
 - The normal desktop Continue from the earned Banner delivery cleared all three Undercroft rooms, tuned the three chords, and beat all three Cantor phases in one attempt. The courier had 191 of 485 health and zero drinks at the fall. The run used surveyed turn points through the two gallery turns and took the actual Keeper rope to the surface.
-- Native landscape input planted the first Caller from (30.89,110.03) and reached Chapter X in 16 seconds at level 15 and full health. Separate 30 and 60 Hz runtime motor checks walked from the actual supply exit, rejected the unsafe footing, then caught and climbed the clear broadside. They include maintaining a local pass when the Sleeper asks for a distant summon.
+- Native touch input planted the first Caller from (30.89,110.03) and reached Chapter X in 16 seconds at level 15 and full health. Separate 30 and 60 Hz runtime motor checks walked from the actual supply exit, rejected the unsafe footing, then caught and climbed the clear broadside. They include maintaining a local pass when the Sleeper asks for a distant summon.
 
 ## Presentation handoffs
 
