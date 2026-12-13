@@ -2,6 +2,7 @@
 // baked height texture, plus the sand shader (the look of the whole game lives here).
 
 import * as THREE from 'three';
+import { sandCombs, sandMinerals } from '../render/sandBed';
 import { skipCut, tilesFor, VisibleTiles } from '../render/visibility';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { GRID_N, rawHeight, type TerrainData } from './height';
@@ -202,6 +203,7 @@ ${HEIGHT_FN}
 uniform vec3 uCenter;     // snapped level centre (x, z) + cell size in .y
 uniform float uCell;
 uniform sampler2D uTracks;
+uniform float uTrackDepth;
 uniform vec4 uTrackRect;  // centre x, centre z, size, enabled
 varying vec3 vWorld;
 varying vec3 vFarN;
@@ -233,7 +235,7 @@ void main() {
     if (tuv.x > 0.0 && tuv.x < 1.0 && tuv.y > 0.0 && tuv.y < 1.0) {
       vec2 ed = min(tuv, 1.0 - tuv);
       float fade = smoothstep(0.0, 0.08, min(ed.x, ed.y));
-      h -= texture2D(uTracks, tuv).r * 0.22 * fade;
+      h -= texture2D(uTracks, tuv).r * uTrackDepth * fade;
     }
   }
 
@@ -255,6 +257,8 @@ precision highp float;
 #include <shadowmask_pars_fragment>
 ${ATMO_PARS}
 uniform sampler2D uNormalTex;
+uniform sampler2D uComb;
+uniform sampler2D uMinerals;
 uniform sampler2D uSplatA;
 uniform sampler2D uSplatB;
 uniform sampler2D uNoiseTex;
@@ -329,24 +333,37 @@ void main() {
   float road = (1.0 - smoothstep(roadEdge - 0.7, roadEdge + 0.5, roadD)) * inside;
   float sandy = (1.0 - salt) * (1.0 - rock) * (1.0 - road * 0.85) * (1.0 - soil * 0.55);
 
-  // ---- ripples (two scales), aligned across the wind ----
-  float warp = (n2.g - 0.5) * 7.0 + (n3.r - 0.5) * 1.6;
-  float rippleMask = sandy * (1.0 - leeFace) * (1.0 - scree * 0.7) * smoothstep(0.25, 0.55, n1.b + n2.a * 0.3);
-  // fine ripples, ~0.3 m
-  float p1 = wq.x * 21.0 + warp * 2.2 + (n3.b - 0.5) * 3.0;
-  float aa1 = 1.0 - smoothstep(0.7, 2.2, fwidth(p1));
-  float r1 = cos(p1 + 0.55 * cos(p1)) * aa1;
-  // broad ripples, ~1.7 m
-  float p2 = wq.x * 3.7 + warp;
-  float aa2 = 1.0 - smoothstep(0.7, 2.2, fwidth(p2));
-  float r2 = cos(p2 + 0.5 * cos(p2)) * aa2;
-  float rip = (r1 * 0.16 + r2 * 0.2) * rippleMask;
-  vec3 wind3 = vec3(w.x, 0.0, w.y);
-  vec3 Nd = normalize(N + wind3 * rip);
-  // grain-scale roughness near the camera
-  float nearK = 1.0 - smoothstep(4.0, 26.0, dist);
-  vec4 g1 = texture2D(uNoiseTex, wp.xz * 1.9);
-  Nd = normalize(Nd + vec3(g1.r - 0.5, 0.0, g1.g - 0.5) * 0.22 * nearK * sandy);
+  // Broad and fine windrows. Low gusts can scour around a knot of rock.
+  // The wind frame never scrolls so a foot can stay planted on its marks.
+  vec2 crossWind = vec2(-w.y,w.x);
+  vec2 wrap = wq + (n1.rg-.5)*6.4 + (n2.gr-.5)*.93;
+  vec4 comb = texture2D(uComb,wrap/vec2(10.8,14.7));
+  vec4 broad = texture2D(uComb,wrap*vec2(.026,-.021)+.127);
+  float silky = 1.-.87*leeFace;
+  float rippleMask = silky * (1.-salt) * (1.-rock) * (1.-soil*.88)
+      * (1.-road*.91) * (1.-scree*.71) * (.3+.7*smoothstep(.32,.74,n1.b+n2.r*.23));
+  float rip = mix(.51,1.24,smoothstep(.23,.73,n2.a));
+  vec2 bed = ((comb.rg-.5)*vec2(3.53,2.35)*rip + (broad.rg-.5)*vec2(1.65,-1.24))*rippleMask;
+  vec2 sandSlope = w*bed.x + crossWind*bed.y;
+  // Light and dark fragments collect in pockets. Fine grain continues across
+  // a trodden road, but the larger clasts are pushed to the hard shoulders.
+  float scuff = smoothstep(.39,.76,n1.g*.44+n2.b*.49+n3.r*.24);
+  float lag = clamp((scuff*scuff*.43 + scree*.84 + soil*.75 + rock*.84 + red*.42)
+    + .57*smoothstep(1.82,2.68,roadD)*(1.-smoothstep(3.25,4.1,roadD))-.22*crest-.23*leeFace,0.,1.);
+  vec4 gravel = texture2D(uMinerals,wp.xz*.085+(n2.bg-.5)*.19);
+  vec4 grains = texture2D(uMinerals,wp.zx*.391+(n3.gr-.5)*.059);
+  vec4 quartz = texture2D(uMinerals,mat2(.93,-.37,.37,.93)*wp.xz*1.41);
+  float nearK = 1.-smoothstep(4.,23.,dist);
+  float dry = 1.-salt*.72;
+  vec2 rough = ((gravel.rg-.5)*lag*1.78+(grains.gr-.5)*(.54+lag*1.29)
+    +(quartz.rg-.5)*nearK*.91)*dry*(1.-leeFace*.48);
+  vec3 Nd = normalize(N - vec3(sandSlope.x+rough.x,0.,sandSlope.y+rough.y));
+  float sunward = clamp(dot(N,uSunDir)*2.5,0.,1.);
+  float scour = (comb.a-.36)*rippleMask;
+  float cavity = (1.-comb.b)*rippleMask*1.67+(1.-broad.b)*rippleMask*.81
+     +(1.-gravel.b)*lag*1.46+(1.-grains.b)*(.53+.75*lag);
+  float toneGrain = (gravel.a-.51)*lag+(grains.a-.51)*(.73+lag*.37)
+     +(quartz.a-.51)*nearK*.73;
 
   // ---- tracks ----
   float track = 0.0;
@@ -355,12 +372,12 @@ void main() {
     if (tuv.x > 0.0 && tuv.x < 1.0 && tuv.y > 0.0 && tuv.y < 1.0) {
       vec2 ed = min(tuv, 1.0 - tuv);
       float fade = smoothstep(0.0, 0.08, min(ed.x, ed.y));
-      float e = 1.0 / 512.0;
+      float e = 1.0 / float(textureSize(uTracks,0).x);
       float tc = texture2D(uTracks, tuv).r;
       float tx = texture2D(uTracks, tuv + vec2(e, 0.0)).r - texture2D(uTracks, tuv - vec2(e, 0.0)).r;
       float tz = texture2D(uTracks, tuv + vec2(0.0, e)).r - texture2D(uTracks, tuv - vec2(0.0, e)).r;
       track = tc * fade;
-      Nd = normalize(Nd + vec3(tx, 0.0, tz) * 2.6 * fade);
+      Nd = normalize(mix(Nd,N,track*.76) + vec3(tx, 0.0, tz) * .69 * fade);
     }
   }
 
@@ -380,7 +397,7 @@ void main() {
   // town ground: packed earth, cracked where it dried, pebbled, with sand blown into the low spots
   if (soil > 0.01) {
     vec4 n4 = texture2D(uNoiseTex, wp.xz * 0.53);
-    float crack = 1.0 - smoothstep(0.0, 0.03, abs(n4.g - 0.5));
+    float crack = (1.0 - smoothstep(.002, .041, abs(n4.g-.5+.09*(gravel.g-.5)))) * smoothstep(.22,.62,n2.g);
     float pebble = smoothstep(0.6, 0.68, n4.b * n3.r * 2.0);
     vec3 soilC = uColSoil * (0.9 + tone * 0.4);
     soilC = mix(soilC, soilC * 0.5, crack * 0.75);
@@ -450,19 +467,24 @@ void main() {
   wisp *= (0.35 + uWind.y) * (1.0 - leeFace * 0.6) * (sandy * (1.0 - scree) + salt * 0.5 + road * 0.5);
   alb = mix(alb, alb * 1.16 + vec3(0.05, 0.04, 0.03), wisp * 0.55);
 
-  // compressed sand in tracks is a touch darker
-  alb *= 1.0 - track * 0.16;
-  // contact occlusion in troughs
-  alb *= mix(0.86, 1.0, ao);
+  float sediment = mix(.72,1.,sandy);
+  float deposit = (n1.b-.5)*.32+(n2.g-.5)*.38+(n3.g-.5)*.15;
+  float grainValue = clamp(.956+scour*.33+toneGrain*dry+deposit*sediment,.35,1.7);
+  alb *= grainValue * (1.-.22*track) * mix(.88,1.,ao);
+  alb *= mix(vec3(1.),vec3(.81,.74,.72),sandy*lag);
+  alb *= mix(vec3(1.),vec3(.55,.48,.49),clamp(cavity,0.,.89));
+  alb *= mix(vec3(1.),vec3(1.02,.897,.846),sandy);
+
 
   // ---- lighting ----
   vec3 L = uSunDir;
   // Flattened normal gives the crisp terminator that makes dunes read as dunes.
-  vec3 Ns = normalize(Nd * vec3(1.0, 0.7, 1.0));
+  vec3 Ns = normalize(Nd * vec3(1.0, 0.88, 1.0));
   float ndl = max(dot(Ns, L), 0.0);
   float shNear = getShadowMask();
   float sh = min(shNear, surfaceShadow(wp,N,wp.y));
-  vec3 amb = atmoAmbient(Nd) * (0.55 + 0.45 * ao);
+  vec3 amb = atmoAmbient(Nd) * (0.60 + 0.43 * ao);
+  amb *= mix(vec3(1.),vec3(.88,.86,1.036),sandy*(1.-sunward*sh));
   // bounce: shadowed faces that look toward sunlit sand pick up warm fill
   amb += uSunColor * uColSand * 0.05 * (1.0 - sh) * max(dot(Nd, -L * vec3(1.0, 0.0, 1.0)) * 0.5 + 0.5, 0.0);
   vec3 col = alb * (uSunColor * ndl * sh + amb);
@@ -471,19 +493,17 @@ void main() {
   float ndh = max(dot(Nd, Hh), 0.0);
   float ndv = max(dot(Nd, V), 0.0);
   float fres = pow(1.0 - ndv, 4.0);
-  // soft sheen + grazing "ocean" highlight
-  float spec = pow(ndh, 22.0) * 0.07 + pow(ndh, 140.0) * 0.28 * (0.3 + fres * 2.2);
-  // glitter: view-dependent sparkle grains
-  vec2 guv = wp.xz * 1.37 + V.xz * 0.21;
-  float gn = texture2D(uNoiseTex, guv).a * 0.7 + texture2D(uNoiseTex, guv * 2.7 + 0.4).r * 0.3;
-  float glit = smoothstep(0.69, 0.76, gn) * pow(ndh, 5.0) * 2.4;
-  glit += smoothstep(0.73, 0.78, gn) * pow(max(dot(Nd, normalize(L + V * 0.6)), 0.0), 3.0) * 0.5;
-  glit *= 1.0 - smoothstep(18.0, 70.0, dist);
-  col += uSunColor * (spec + glit * (0.25 + salt * 0.6)) * sh * (sandy * (1.0 - ash * 0.4) + salt) * (1.0 - track * 0.7);
+  // The dry bed has a dull, broad lobe. Bright mica sits at a fixed point
+  // on the surface and glances only when its facet turns toward the eye.
+  float spec = pow(ndh,18.)*.019 + pow(ndh,84.)*(.016+.081*fres);
+  float flake = smoothstep(.79,.93,quartz.a)*.77+smoothstep(.845,.93,grains.a)*.54;
+  float glit = flake*pow(ndh,10.)*(.45+.55*nearK);
+  col += uSunColor * (spec + glit) * sh * (sandy * (1.0 - ash * 0.4) + salt) * (1.0 - track * 0.7);
   // powdery rim: fine sand forward-scatters at grazing angles
   float back = max(dot(-V, L), 0.0);
-  col += alb * uSunColor * fres * (0.04 + 0.3 * back * back) * (0.2 + 0.8 * sh) * sandy;
-  col += alb * uAmbSky * fres * 0.18;
+  col += alb * uSunColor * fres * (.034 + .17 * back * back) * (0.2 + 0.8 * sh) * sandy;
+  col += alb * uAmbSky * fres * .16;
+  col += uSunColor * rippleMask * max(0.,comb.a-.6) * (.04+.22*fres) * sh;
 
   // salt pan mirror: the sky lies down on it
   if (gloss > 0.01) {
@@ -537,7 +557,12 @@ export class TerrainMesh {
       uNormalTex: { value: this.textures.normal },
       uSplatA: { value: this.textures.splatA },
       uSplatB: { value: this.textures.splatB },
+      // Half-metre clipmap vertices cannot resolve the sole. Keep its broad
+      // depression shallow and resolve the actual edge in the shading normal.
+      uTrackDepth: { value: .008 },
       uTracks: { value: null },
+      uComb: { value: sandCombs() },
+      uMinerals: { value: sandMinerals() },
       uTrackRect: { value: this.trackRect },
       uCenter: { value: new THREE.Vector3() },
       uCell: { value: 1 },

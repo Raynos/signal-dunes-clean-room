@@ -4,11 +4,12 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 
-const N = 512;
-const SIZE = 64; // metres covered
+// A 5 cm texel leaves room for a heel, a narrower waist and the ball.
+const N = 1024;
+const SIZE = 51.2; // metres covered
 const CELL = SIZE / N;
 /** Re-centre when the player is this far from the middle of the window. */
-const RECENTER = 12;
+const RECENTER = 9;
 
 export class Tracks {
   readonly texture: THREE.DataTexture;
@@ -19,6 +20,8 @@ export class Tracks {
   private dirty = false;
   private decayT = 0;
   private decayRow = 0;
+  private decayDirty = false;
+  private uploadAge = 0;
   private lastX = 0;
   private lastZ = 0;
   private hasLast = false;
@@ -37,17 +40,33 @@ export class Tracks {
 
     const ev = G.events;
     ev.on('player:footstep', (e) => {
-      if (e.surface === 'rock' || e.surface === 'road' || e.surface === 'water') return;
-      // a print: heel and ball along the direction of travel
-      const mm = G.motor;
-      const fx = -Math.sin(mm.yaw) * 0.1, fz = -Math.cos(mm.yaw) * 0.1;
-      const d = 0.5 + Math.min(0.4, e.speed * 0.04);
-      this.stamp(e.x - fx, e.z - fz, 0.09, d);
-      this.stamp(e.x + fx, e.z + fz, 0.11, d);
+      if (e.surface === 'rock' || e.surface === 'water') return;
+      const m=G.motor;
+      if (G.dungeon?.inside || G.uzur?.onBoard || m.state==='external') return;
+      const yaw=m.yaw, side=e.foot===0 ? -1:1;
+      const dx=-Math.sin(yaw), dz=-Math.cos(yaw);
+      const x=e.x-dz*side*.108, z=e.z+dx*side*.108;
+      const soft=e.surface==='sand'||e.surface==='ash';
+      const d=(.57+Math.min(.37,e.speed*.043))*(soft ? 1 : e.surface==='road' ? .45 : .62);
+      this.stamp(x-dx*.083,z-dz*.083,.059,d);
+      this.stamp(x,z,.042,d*.76);
+      this.stamp(x+dx*.066,z+dz*.066,.071,d*.94);
+      this.stamp(x+dx*.113,z+dz*.113,.058,d*.81);
     });
     ev.on('player:land', (e) => {
       const mm = G.motor;
-      if (e.impact > 0.15) this.stamp(mm.pos.x, mm.pos.z, 0.3 + e.impact * 0.5, Math.min(1, 0.5 + e.impact));
+      if (e.surface==='rock' || e.surface==='water'|| G.dungeon?.inside || G.uzur?.onBoard) return;
+      if (e.impact > .15) {
+        // Two landings with a fan of displaced grains, never a single crater.
+        const kick=Math.min(1,e.impact*.12);
+        const sx=Math.cos(mm.yaw)*.113, sz=-Math.sin(mm.yaw)*.113;
+        const loose=e.surface==='sand'||e.surface==='ash';
+        for(const s of [-1,1]) {
+          const x=mm.pos.x+sx*s,z=mm.pos.z+sz*s;
+          this.stamp(x,z,.113+.115*kick,loose ? .77 : .26);
+          if(loose) this.stamp(x-sz*s,z+sx*s,.137+.12*kick,.46);
+        }
+      }
     });
     ev.on('player:respawn', () => {
       this.hasLast = false;
@@ -120,7 +139,8 @@ export class Tracks {
 
     // Continuous marks: the surf groove, a dodge roll, a mount's hooves.
     const moved = this.hasLast ? Math.hypot(px - this.lastX, pz - this.lastZ) : 0;
-    if (this.hasLast && moved > 0.02 && moved < 4 && m.grounded) {
+    if (this.hasLast && moved > .02 && moved < 4 && m.grounded && !G.dungeon?.inside
+        && !G.uzur?.onBoard && m.surface !== 'water' && m.surface !== 'rock') {
       if (m.state === 'slide') {
         this.line(this.lastX, this.lastZ, px, pz, 0.26 + Math.min(0.2, Math.abs(m.carve) * 0.12), 0.85);
       } else if (m.state === 'dodge') {
@@ -142,7 +162,8 @@ export class Tracks {
     // Wind fills the tracks in: a band of rows at a time, so the cost is spread out.
     const wind = G.U?.uWind?.value;
     const rate = 1 + (wind ? wind.y * 1.5 + wind.w * 14 : 0);
-    this.decayT += dt * rate * 46;
+    this.uploadAge+=dt;
+    this.decayT += dt * rate * 185;
     if (this.decayT >= 1) {
       const rows = Math.min(N, Math.floor(this.decayT));
       this.decayT -= rows;
@@ -154,13 +175,14 @@ export class Tracks {
         const o = row * N;
         for (let i = o; i < o + N; i++) {
           const v = d[i];
-          if (v) { d[i] = v > 2 ? v - 2 : 0; any = true; }
+          if (v) { d[i] = v > 8 ? v - 8 : 0; any = true; }
         }
       }
-      if (any) this.dirty = true;
+      if (any) this.decayDirty = true;
     }
-    if (this.dirty) {
-      this.dirty = false;
+    if (this.dirty || (this.decayDirty && this.uploadAge>.32)) {
+      this.dirty = this.decayDirty = false;
+      this.uploadAge=0;
       this.texture.needsUpdate = true;
     }
   }

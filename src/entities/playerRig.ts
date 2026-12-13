@@ -30,6 +30,7 @@ export class PlayerRig {
   private spheres: ClothSphere[] = [];
   private lastYaw = 0;
   private visY = 0;
+  private support = new THREE.Vector3();
   private started = false;
   private turn = 0;
 
@@ -123,6 +124,14 @@ export class PlayerRig {
     d.tuck = (m as any).tuck ?? 0;
     const n = m.groundNormal;
     d.slope = m.grounded && n.y > 0.3 ? clamp(-(n.x * -sy + n.z * -cy) / n.y, -0.8, 0.8) : 0;
+    d.support=undefined;
+    if (m.grounded && (mode==='ground'||mode==='stagger')) {
+      const normal=G.uzur?.onBoard ? G.uzur.supportNormal : n;
+      if(normal && normal.y>.48) {
+        d.support=this.support.set(cy*normal.x-sy*normal.z,normal.y,sy*normal.x+cy*normal.z).normalize();
+        d.floorOffset=clamp(m.pos.y-this.visY,-.115,.115);
+      }
+    }
     d.sprint = m.sprinting ? 1 : 0;
     const combat = G.combat;
     driveFromCombat(d, combat as any);
