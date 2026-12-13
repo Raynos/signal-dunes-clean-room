@@ -46,9 +46,10 @@ const NODES = UNDERCROFT_LAYOUT;
 const SINK = NODES.surface;
 const SINK_CALL_SAND = { x: 30.3, z: 110.3 };
 const SINGER_WAGON_TURNS = [
-  { x: -25, z: 92, name: 'Ride west of Lastwater' },
-  { x: -104, z: 94, name: 'Keep Threadneedle on your left' },
-  { x: -119, z: 52, name: 'Turn north past the Dry Sister' },
+  { x: -25, z: 92, name: 'Ride west of Lastwater', reach: 18 },
+  { x: -86, z: 90, name: 'Cross the shallow saddle', reach: 14 },
+  { x: -101, z: 81, name: 'Keep Threadneedle on your left', reach: 12 },
+  { x: -113, z: 51, name: 'Turn north past the Dry Sister', reach: 16 },
   { x: -102, z: 4, name: 'Cross the Bone Road' },
   { x: -82, z: -30, name: 'Curve toward the evacuation road' },
   { x: -55, z: -64, name: 'Aim across the wagon’s trough' },
@@ -284,8 +285,30 @@ export class Routes {
       final,
       point(final.x + 24, final.z - 14, 'Ride through to lay a wake beside the wagon'),
     ];
-    while (route.turn < path.length - 1 && dist2(from, path[route.turn]) < SINGER_TURN_REACH) route.turn++;
-    return this.finishRoute(from, final, path.slice(route.turn), false, path[route.turn]);
+    while (route.turn < path.length - 1 && this.passedWagonTurn(from, path, route.turn)) route.turn++;
+    const next = path[route.turn], rider = G.motor?.pos;
+    // The rider sits behind the head. Aim from that saddle along the head's desired line.
+    const guide = rider && route.turn < SINGER_WAGON_TURNS.length
+      ? { ...next, x:next.x + rider.x-from.x, z:next.z + rider.z-from.z }
+      : next;
+    return this.finishRoute(from, final, path.slice(route.turn), false, guide);
+  }
+
+  private passedWagonTurn(from: RoutePoint, path: RoutePoint[], index: number): boolean {
+    const arrival = path[index];
+    const turn = SINGER_WAGON_TURNS[index];
+    const reach = turn && 'reach' in turn ? turn.reach : SINGER_TURN_REACH;
+    if (dist2(from, arrival) < reach) return true;
+    // Advance on crossing the turn even when the rider skirted the point on one side.
+    const start = path[index-1] ?? { x:arrival.x + 35, z:arrival.z };
+    const end = path[index+1];
+    const incoming = dist2(start, arrival), outgoing = dist2(arrival, end);
+    const dx = (arrival.x-start.x)/incoming + (end.x-arrival.x)/outgoing;
+    const dz = (arrival.z-start.z)/incoming + (end.z-arrival.z)/outgoing;
+    const length = Math.hypot(dx, dz);
+    const x = from.x-arrival.x, z = from.z-arrival.z;
+    const width = turn && 'reach' in turn ? 19 : 40;
+    return x*dx + z*dz > 2*length && Math.abs(x*dz - z*dx) < width*length;
   }
 
   /** Find sand broad enough for the Singer's pass and reachable from the Sink rim. */
