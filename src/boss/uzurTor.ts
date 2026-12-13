@@ -1751,6 +1751,10 @@ export class UzurTor {
       this.beamOff();
       this.setPhase(3);
     }
+    // Intermediate breaks advance the objective without a new quest step.
+    // Mark the combined snapshot dirty after the core and phase events so
+    // page-hide and the normal autosave agree on the same set of cores.
+    if(!G.trials?.current)G.rpg?.requestSave?.();
   }
 
   // -------------------------------------------------------------------------------------------
