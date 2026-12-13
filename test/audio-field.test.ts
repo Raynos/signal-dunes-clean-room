@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { threatTell, wakePoint } from '../src/audio/fieldAudio';
 import { FIELD_SOUNDS } from '../src/audio/fieldSounds';
-import { crossedBeat } from '../src/audio/lifeAudio';
+import { crossedBeat, LifeAudio } from '../src/audio/lifeAudio';
 import { SFX, renderRecipe } from '../src/audio/sfx';
 import { signalBurstSound } from '../src/audio/signalSounds';
+import { G } from '../src/core/g';
+import { BRASK_ANVIL, BRASK_FURNACE } from '../src/world/townTrades';
 
 function activity(data: Float32Array, sampleRate: number) {
   let velocity = 0;
@@ -76,5 +78,27 @@ describe('anchored work', () => {
     expect(crossedBeat(.45, .45, .45)).toBe(false);
     expect(crossedBeat(.81, .13, .92)).toBe(true);
     expect(crossedBeat(.81, .13, .45)).toBe(false);
+  });
+
+  it('rings the anvil at its striking face without replaying the old pose beat', () => {
+    const play = vi.fn();
+    const heightAt = vi.fn(() => 12);
+    const keep = { audio: G.audio, terrain: G.terrain, npcs: G.npcs };
+    const smith = { id: 5, task: 'tend_forge', pos: { x: 6.08, y: 12, z: 29.7 }, body: { pose: { actionT: .54 } } };
+    Object.assign(G, { audio: { play }, terrain: { heightAt }, npcs: { get: (id: string) => id === 'brask' ? smith : null } });
+    try {
+      const life = new LifeAudio();
+      life.update(.16, smith.pos, false);
+      smith.body.pose.actionT = .65;
+      life.update(.16, smith.pos, false);
+      expect(play.mock.calls.filter(([id]) => id === 'work_anvil')).toHaveLength(0);
+      life.braskStrike();
+      expect(heightAt).toHaveBeenCalledWith(BRASK_FURNACE.x, BRASK_FURNACE.z);
+      expect(play.mock.calls.filter(([id]) => id === 'work_anvil')).toEqual([['work_anvil', {
+        x: BRASK_ANVIL.strikeX, y: 12 + BRASK_ANVIL.surface, z: BRASK_ANVIL.strikeZ, vol: 1.02,
+      }]]);
+    } finally {
+      Object.assign(G, keep);
+    }
   });
 });
