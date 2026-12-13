@@ -416,3 +416,62 @@ describe('lightning glass and the Listeners', () => {
     } finally{G.quests=old;}
   });
 });
+
+describe('Deadeye Vane above the Kestrel rim', () => {
+  it.each([true,false])('uses two glints and a finite crossing window, in shade = %s', covered => {
+    d=new Duel(covered?208:214,68,12);
+    addHuntGrips();
+    const e=d.spawn({id:'deadeye_vane',x:214,z:60});
+    e.aimPoint(d.aim);
+    let glints=0;
+    G.events.on('fx:spawn',p=>{if(p.kind==='glint')glints++;});
+    d.until(()=>e.atkPh===3);
+    d.frame(4);
+    if(process.env.DUEL_TRACE)console.log('rim',covered,e.pos,d.player.pos,glints,d.received,e.bs);
+    expect(e.atk?.id).toBe('deadeye_glint');
+    expect(glints).toBe(2);
+    expect(e.weak!.active).toBe(true);
+    expect(e.bs.shots).toBe(covered?0:1);
+    expect(d.received===0).toBe(covered);
+    d.until(()=>e.bs.relocT>0);
+    d.frame(22);
+    expect(e.pos.x).toBeLessThan(212.5);
+    expect(e.weak!.active).toBe(true);
+  });
+
+  it('swings over the solid shade roof during the release', () => {
+    d=new Duel(208,73,12);
+    addHuntGrips();
+    const e=d.spawn({id:'deadeye_vane',x:214,z:60});
+    const hook=G.grapplePoints.list.find((p:any)=>p.src==='rim_shade')!;
+    d.aim.copy(hook.pos);
+    d.until(()=>e.atkPh===1 && e.actT>0.65);
+    if(process.env.DUEL_TRACE)console.log('rim grip',d.motor.pos,e.pos,hook.pos,d.combat.lashHint);
+    expect(d.combat.lashHint).toBe('Ledge');
+    d.tap('alt');
+    let peak=0;
+    d.until(()=>{
+      peak=Math.max(peak,d.motor.pos.y);
+      return e.atkPh===3;
+    });
+    expect(d.latches).toBe(1);
+    expect(peak).toBeGreaterThan(hook.pos.y);
+    expect(d.received).toBe(0);
+  });
+});
+
+describe('the gilded shield', () => {
+  it('stops the frontal approach, allows the rear approach and drops after a slam', () => {
+    d=new Duel(208,217,11);
+    const e=d.spawn({id:'warden_gilded',x:208,z:210,yaw:Math.PI});
+    d.until(()=>e.pose.beat==='ward_guard');
+    const strike=()=>e.takeDamage({kind:'arrow',amount:100,attacker:d.player});
+    expect(strike().blocked).toBe(true);
+    d.motor.teleport(208,G.terrain.heightAt(208,207),207);
+    d.frame(2);
+    expect(strike().dealt).toBe(100);
+    d.until(()=>e.atkPh===3 && e.atk?.id==='slam',30);
+    expect(e.pose.opening).toBe(1);
+    expect(e.weak?.active).toBe(true);
+  });
+});
