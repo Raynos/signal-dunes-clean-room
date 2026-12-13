@@ -1208,7 +1208,7 @@ export class Combat implements CombatApi {
     if (a.type === 'ult') reachScale = this.ultRadius / Math.max(0.1, shape.reach);
     const path=this.footwork;
     if(path.crossing) reachScale=path.sweep(a,a.ticks)/shape.reach;
-    const hits = this.shapeTest(shape, reachScale, path.crossing?path.from:m.pos, a.yaw, _list);
+    const hits = this.shapeTest(shape, reachScale, path.crossing?path.from:m.pos, a.yaw, _list, a.type==='ult');
     if (!hits.length) return;
     const n = Math.max(1, a.hits);
     let hitStopMs = step.hitStopMs;
@@ -1239,7 +1239,8 @@ export class Combat implements CombatApi {
         const oy=m.pos.y+1.06;
         const dy=clamp(oy,t.pos.y+.12,t.pos.y+t.height-.12)-oy;
         const length=Math.hypot(d,dy);
-        if(raycastWorld(m.pos.x,oy,m.pos.z,dx/length,dy/length,dz/length,length*(1-t.radius/d)).hit)continue;
+        if(raycastWorld(m.pos.x,oy,m.pos.z,dx/length,dy/length,dz/length,length*(1-t.radius/d)).hit &&
+            !this.signalPath(m.pos,t,d))continue;
       }
       const o = this.resetHo();
       o.slot = a.slot;
@@ -1457,7 +1458,7 @@ export class Combat implements CombatApi {
   // =============================================================================================
 
   /** Actors inside a hit shape at `origin` facing `yaw` (player-hittable only). */
-  shapeTest(shape: HitShape, reachScale: number, origin: THREE.Vector3, yaw: number, out: Actor[]): Actor[] {
+  shapeTest(shape: HitShape, reachScale: number, origin: THREE.Vector3, yaw: number, out: Actor[], signal=false): Actor[] {
     out.length = 0;
     const actors = G.actors;
     if (!actors) return out;
@@ -1467,10 +1468,12 @@ export class Combat implements CombatApi {
     const h = shape.height ?? T.shapeHeightDefault;
     for (const a of actors.list) {
       if (!isPlayerTarget(a, T.hitNeutral)) continue;
-      if (a.pos.y + a.height < origin.y - T.shapeBelow || a.pos.y > origin.y + h) continue;
+      const aboveOrBelow=a.pos.y + a.height < origin.y - T.shapeBelow || a.pos.y > origin.y + h;
+      if (aboveOrBelow && !signal) continue;
       const dx = a.pos.x - origin.x, dz = a.pos.z - origin.z;
       const d = Math.hypot(dx, dz);
       if (d > reach + a.radius) continue;
+      if (aboveOrBelow && !this.sameBank(origin,a,d)) continue;
       if (shape.kind === 'arc') {
         if (d > a.radius + 0.25) {
           const c = (dx * fx_ + dz * fz) / d;
@@ -1486,6 +1489,35 @@ export class Combat implements CombatApi {
       out.push(a);
     }
     return out;
+  }
+
+  // The ring follows open ground. Airborne targets, cores and other
+  // floors keep their ordinary vertical range and cover checks.
+  private sameBank(p: THREE.Vector3, t: Actor, d: number) {
+    const land=G.terrain;
+    return land && t.kind==='enemy' && Math.abs(t.pos.y-p.y)<=Math.min(3,d*.85+.15) &&
+      Math.abs(p.y-land.heightAt(p.x,p.z))<=.38 &&
+      Math.abs(t.pos.y-land.heightAt(t.pos.x,t.pos.z))<=.38;
+  }
+
+  // A straight ray to the feet can hit a convex bank. Follow the slope
+  // in short segments instead. Cover still stops the wave at each step.
+  private signalPath(p: THREE.Vector3, t: Actor, d: number) {
+    if(!this.sameBank(p,t,d))return false;
+    const land=G.terrain;
+    const count=Math.ceil(d);
+    const dx=(t.pos.x-p.x)/count,dz=(t.pos.z-p.z)/count;
+    let y=p.y;
+    const lift=Math.min(.76,t.height*.55);
+    for(let i=0;i<count;i++){
+      const x=p.x+i*dx,z=p.z+i*dz;
+      const next=land.heightAt(x+dx,z+dz);
+      const dy=next-y,len=Math.hypot(dx,dy,dz);
+      if(Math.abs(dy)>.92*d/count || Math.abs(next-p.y)>3 ||
+          raycastWorld(x,y+lift,z,dx/len,dy/len,dz/len,len).hit)return false;
+      y=next;
+    }
+    return true;
   }
 
   private resetHo(): StrikeOpts {
