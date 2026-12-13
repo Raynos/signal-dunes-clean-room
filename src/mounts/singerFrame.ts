@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { smoothstep } from '../core/math';
+import type { Singer } from './singer';
 import type { SingerSegment } from '../core/contracts';
 export const footHeight = .95;
 
@@ -43,4 +44,24 @@ export function singerCrest(i:number,side:number,seat:number,r:number,interval:n
     tip:new THREE.Vector3(x+side*k*.75,r*.953+k,k*.65+.31),
     ledge:new THREE.Vector3(x+side*r*.15,r*.906,.51*interval),
   };
+}
+
+export function singerComb(s:Pick<Singer,'tuning'|'segments'>) {
+  const t=s.tuning;
+  return s.segments.map(({radius},i)=>[-1,1].map(side=>{
+    const {rootAt,third,tip}=singerCrest(i,side,t.riderSeg,radius,t.length/(t.segments-1));
+    return [.49,.79,1].map(u=>rootAt.clone().multiplyScalar((1-u)**2)
+      .addScaledVector(third,2*u*(1-u)).addScaledVector(tip,u*u));
+  }).flat());
+}
+
+// Upper tangent to a sphere cut by a vertical plane. Camera and
+// boots follow the same spine, with different reach and clearance.
+export function topOfSection(x:number,y:number,z:number,sx:number,sz:number,radius:number,reach:number) {
+  const along=x*sx+z*sz,lateral=x*sz-z*sx;
+  const cut=radius*radius-lateral*lateral;
+  if(cut<=0||along<=0)return -1.5;
+  const r=Math.sqrt(cut),d=Math.sqrt(along*along+y*y);
+  if(d-r>reach)return -1.5;
+  return Math.atan2(y,along)+Math.asin(Math.min(1,r/d));
 }
