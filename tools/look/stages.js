@@ -416,6 +416,61 @@ MEDIA_SHOTS.push({
   }
 });
 
+// Same right-rib landing and eye from the desktop memory at +112.712 s.
+// Compare the recorded wake to the turn under the moving weight, then look
+// alongside the passing dorsal plates. Only the local pose is reconstructed.
+MEDIA_SHOTS.push({
+  id:'proof/underpass',hour:'golden',keep:true,
+  sequence:['cross','landing','under','tail'],
+  async setup(M,A){
+    const g=A.g,u=g.uzur,s=g.singer;
+    this.rows=(await import('/test/right-rib.json')).default;
+    const r=this.rows[0];
+    A.place(r.p.x,r.p.z);
+    u.restore({state:'awake',broken:u.cores.filter(c=>c.index!==4).map(c=>c.def.id),
+      x:r.root.x,z:r.root.z,yaw:r.angles[1]});
+    u.startFight();
+    await M.frames(3);
+    g.paused=true;
+    s.mode='boss';
+    u.phase=2;
+    u.move='slump';
+    u.moveT=3.253;
+  },
+  async take(key,M,A){
+    const g=A.g,T=g.THREE,u=g.uzur,s=g.singer,m=g.motor;
+    const r=this.rows[key==='tail'?3:0];
+    [u.pitch,u.yaw,u.roll]=r.angles;
+    u.root.copy(r.root);Object.assign(u.final,r.pose);
+    u.skel.applyPose(u.final);
+    u.place();u.syncRig();
+    u.shoulder.update(1/60);
+    const b=u.shoulder.find('rib_r');
+    m.plantFeet(new T.Vector3().copy(r.p),u.shoulder.normal,-.36);
+    u.shoulder.update(1/60);
+    for(let i=0;i<15;i++)g.playerRig.update(1/60);
+    g.stage.focus.copy(m.pos);
+    s.bank=r.bank;
+    s.segments.forEach(({pos},i)=>pos.fromArray(r.loc[i]));
+    s.headPos.copy(s.segments[0].pos);
+    s.segments[0].dir.fromArray(r.head);
+    s.underpass.reset();
+    if(key!=='cross'){
+      s.underpass.release();
+      s.underpass.apply(s.segments,s.segLen,u.shoulder,true,1);
+    }
+    s.segments.forEach(({pos,dir},i)=>{if(i)dir.subVectors(s.segments[i-1].pos,pos).normalize();});
+    const eye=new T.Vector3().copy(r.e);
+    const dir=new T.Vector3(0,0,-1).applyQuaternion(new T.Quaternion().fromArray(r.q));
+    if(key==='under'||key==='tail') {
+      const from=b.centre.clone().add(new T.Vector3(-13,-3,-11));
+      M.cam({pos:from.toArray(),at:b.centre.clone().add(new T.Vector3(0,-2,0)).toArray(),fov:53});
+    }else M.cam({pos:eye.toArray(),at:eye.add(dir).toArray(),fov:r.f});
+    await M.step(4);
+    return {t:r.t,bed:b.centre,feet:m.pos,back:s.segments[10].pos,eye:g.camera.position};
+  },
+});
+
 // Vertebrae, eye and aim from the live keyboard relay at
 // +195.777, +211.306 and +229.485 s. Reconstruct the local skin only.
 // The camera turns around the same eye to inspect the two edges of the crest.

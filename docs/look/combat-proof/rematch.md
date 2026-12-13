@@ -105,3 +105,13 @@ For the third run use the same completed desktop profile and `tools/look/desktop
 | 110.31–112.63 | From (3.52, 6.92, −144.16), turn W and D to S and D. Hold Space for 656 ms, switch to melee with 1, release movement and cast on the airborne approach. Land on [the right rib](right-rib-before.jpg). The empty mount’s dorsal fins intruded through the platform at this instant. The actor checks above do not measure that. |
 | 116.58–126.58 | From Cleft, catch Cheek and Brow. Reach [the shoulder during the roar](right-shoulder.jpg), cross to Saddle and catch the Gap at height 55.11 m. |
 | 131.31–146.36 | Complete the Heart animation, the fall and the return to the wall. |
+
+### Under the loose rib
+
+The previous recording includes a transfer to a slab that the Singer was already moving through. At 110.88 s the rider held the saddle. At 110.93 s she was in the air. At 111.91 s she was on the line, with the crest of the back streaming under the loose rib. By 112.71 s the body had cleared the actor's feet but the long dorsal comb was visible above the slab. The old pose at this instant puts vertices 4.61 m above the lip.
+
+After the rider leaves, the Singer bends under the keel during its return turn. Its head, the path in plan, the launch, and the stone’s cast and landing anchors stay in place. The bend settles over 0.85 s and unwinds when hooked. It starts after release. It does not prevent a rider from deliberately crossing a rising platform before jumping, or promise instantaneous clearance during the departure.
+
+[The same instant with the new turn](right-rib-after.jpg) reconstructs the pose and view at 112.71 s with a neutral idle rider and daylight. The highest skinned vertex inside the landing outline is now 5.69 m below it. [The view alongside](right-rib-side.jpg) shows the gap as the back turns into the sand. The nearby camera and distant model both cleared the solid at six observed instants, starting at 111.91 s. These are sampled poses. The paired test also checks 30, 60 and 120 Hz transitions between the straight pass, the turn and rehook.
+
+Reproduce the controls above in the desktop rematch. For the fixed view, use `node tools/look/lenses.mjs --views d --out /tmp/rib proof/underpass`. The first frame replays the obstruction and the second renders the same instant with the bend. The last two are lateral views. The same six poses drive `test/singer-underpass.test.ts`.
