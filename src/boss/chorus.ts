@@ -87,14 +87,12 @@ export class Chorus {
     toWorld(this.chest,pose.chest,p,c.yaw);
     this.landing.set(p.x-x*1.48-z*s*1.82,p.y+1.92,p.z-z*1.48+x*s*1.82);
 
-    // Resolve a voice after the current frame's gesture and transform.
-    // These transient cords start on a real wrist, even across a yaw wrap.
+    // Resolve each note after the current frame's gesture and transform.
+    // The final answer is drawn by the live wrist-to-chest curves.
     if(this.sounded<this.chord){
       this.sounded=this.chord;
       this.origin.copy(this.wrist[this.chord-1]);
       this.cue(this.voice,this.origin);
-      const a=this.origin,b=this.chest;
-      G.events.emit('fx:spawn',{kind:'echo_cord',x:a.x,y:a.y,z:a.z,tx:b.x,ty:b.y,tz:b.z});
     }
     if(this.inhale){
       this.inhale=false;

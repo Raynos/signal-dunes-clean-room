@@ -1,3 +1,16 @@
+// Fixture levelling and skipped chapters produce the ordinary notifications.
+// Discard that feed before the live encounter starts. The fight can still
+// publish captions, warnings, quest updates and earned rewards.
+function clearReelSetupNotices(g) {
+  const hud = g.ui.hud;
+  hud.bannerQ.length = 0;
+  hud.bannerT = 0;
+  hud.currentNotice = null;
+  hud.banner.classList.remove('go');
+  hud.rootF.set('has-banner', false);
+  hud.toasts.textContent = '';
+}
+
 // Start from an ordinary third-movement checkpoint. Wake and advance
 // under the real fight clock, then use the normal movement and attack input.
 export const CANTOR_REEL = [{
@@ -5,11 +18,13 @@ export const CANTOR_REEL = [{
   hour: 'night',
   keep: true,
   shake: true,
-  sequence: [0, 43, 86, 129, 169, 193, 205, 240, 276, 312, 360, 422, 510, 600],
+  sequence: [0, 49, 92, 135, 169, 193, 205, 240, 276, 312, 360, 422, 510, 600],
 
   async setup(M, A) {
     const g = A.g;
-    const { dungeon, motor, input, rpg, events, combat } = g;
+    const { dungeon, motor, input, rpg, events } = g;
+    if (!g.cheat.jump('main_08_undercroft:cantor')) throw Error('Cannot stage the Cantor quest.');
+    A.clear();
     A.level(12, false);
     for (const id of ['scimitar_duskfang', 'whip_drover', 'garb_saltcutter']) {
       rpg.addItem(id);
@@ -28,6 +43,7 @@ export const CANTOR_REEL = [{
     this.notes = [];
     this.hits = [];
     this.controls = [];
+    let wounds = 0;
     events.on('fx:spawn', ({ kind, x, y, z }) => {
       if (!/^cantor_(erg|marrow|glass|high|silence)$/.test(kind)) return;
       if (this.start === undefined) this.start = g.time.frame;
@@ -35,29 +51,35 @@ export const CANTOR_REEL = [{
     });
     events.on('combat:hit', hit => {
       if (hit.target !== cantor && hit.target !== g.player) return;
+      if (hit.target === cantor && hit.amount > 0) wounds++;
       this.hits.push({
         frame: g.time.frame - this.start, target: hit.target === cantor ? 'cantor' : 'courier',
         amount: hit.amount, weak: !!hit.weak, silence: cantor.silent,
       });
     });
+    clearReelSetupNotices(g);
     cantor.awaken();
     const ready = await M.freezeWhen(() => this.start !== undefined && cantor.attack === 'crescendo', 360);
     if (!ready) throw Error('The Cantor did not begin the four Voices.');
 
     let lastControl = '';
     let retreat = false;
-    let closeAt = -1;
+    let opened = false;
     g.stage.update.push(dt => {
       const f = g.time.frame - this.start;
+      if (f === 601) {
+        input.virtualMove(null);
+        input.virtualPress('lock', false);
+        input.virtualPress('attack', false);
+      }
       if (dt <= 0 || f < 1 || f > 600) return;
       const d = Math.hypot(cantor.pos.x - motor.pos.x, cantor.pos.z - motor.pos.z);
       const angle = A.face(motor.pos.x, motor.pos.z, cantor.pos.x, cantor.pos.z) - g.cam.yaw;
       const lock = f === 4;
       let stride = 0;
       let strike = false;
-      if (cantor.silent && closeAt < 0) closeAt = f;
-      if (closeAt >= 0) {
-        const wounds = this.hits.filter(hit => hit.target === 'cantor' && hit.amount > 0).length;
+      opened ||= cantor.silent;
+      if (opened) {
         if (wounds >= 3 || !cantor.silent) retreat = true;
         if (retreat && d < 6.5) stride = -.82;
         if (!retreat && d > 2.52) stride = .94;

@@ -125,7 +125,10 @@ export class Conductor extends Beast {
     const breath=Math.sin(time*2.9+.7)*.025;
     const sink=q.sink+fall*1.5, dy=breath-sink, chest=b[rig.coat];
     const rolling=.026*Math.sin(this.t*1.68);
-    this.song.value.set(ready,q.anchor+1,p.broken??0,time);
+    const voice=p.broken??0;
+    const voiceAge=(p.progress??0)*4-voice+1;
+    const pulse=stage==='crescendo'&&p.gesture==='windup'&&voice>0?1-ramp(voiceAge,.08,.96):0;
+    this.song.value.set(ready,q.anchor+1,voice,pulse);
     chest.position.set(0,2.55+dy,0);
     chest.rotation.set(-fall*.58,0,rolling);
     this.feet.update(dt,this.root,b,sink);
@@ -266,7 +269,7 @@ function bronze(mat:THREE.MeshStandardMaterial,song:{value:THREE.Vector4}) {
         } else if(vBell.y>.5) {
           float free=1.-step(.33,abs(vBell.y-uSong.y));
           float note=1.-step(.33,abs(vBell.y-uSong.z));
-          outgoingLight+=vec3(.53,2.14,2.)*vGlow*note;
+          outgoingLight+=vec3(.53,2.14,2.)*vGlow*note*uSong.w;
           outgoingLight+=vec3(3.82,1.96,.38)*free*(vGlow*3.+.14+.62*edge);
         }
       }
