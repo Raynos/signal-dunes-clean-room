@@ -1,0 +1,977 @@
+{
+  "input": "Desktop keyboard and mouse through Chrome DevTools. The incoming checkpoint was copied from an earned expedition.",
+  "oldWorld": "9238be05fc565b43",
+  "currentWorld": "03581f64c3a1fb64",
+  "stop": "rest_erg_runout",
+  "chapterStep": "spire_fight",
+  "objectiveProgress": [
+    1,
+    6,
+    0
+  ],
+  "samples": [
+    {
+      "label": "continue",
+      "t": 0.23339999999999966,
+      "p": [
+        -151.64508030285285,
+        47.83714027611702,
+        160.13652557608714
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Follow the shallow runout toward the Erg Spire",
+        -149,
+        48.14893740991212,
+        162
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "continue",
+      "t": 0.8499999999999983,
+      "p": [
+        -151.6462916312366,
+        47.836115753836815,
+        160.13802391980119
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Follow the shallow runout toward the Erg Spire",
+        -149,
+        48.14893740991212,
+        162
+      ],
+      "prompt": {
+        "id": "rest_erg_runout",
+        "text": "Rest at the Erg wayfarer’s fire"
+      },
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "approach",
+      "t": 1.0833999999999997,
+      "p": [
+        -151.64691336375014,
+        47.8356809459058,
+        160.13854172424965
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Follow the shallow runout toward the Erg Spire",
+        -149,
+        48.14893740991212,
+        162
+      ],
+      "prompt": {
+        "id": "rest_erg_runout",
+        "text": "Rest at the Erg wayfarer’s fire"
+      },
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "approach",
+      "t": 1.8999999999999977,
+      "p": [
+        -152.85312208239245,
+        47.1648985236591,
+        160.6330281531524
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Follow the shallow runout toward the Erg Spire",
+        -149,
+        48.14893740991212,
+        162
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "approach",
+      "t": 2.1332999999999984,
+      "p": [
+        -154.6579659998815,
+        45.51588453498541,
+        163.00800310430043
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "dodge",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Follow the shallow runout toward the Erg Spire",
+        -164,
+        37.265361962402345,
+        179
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "approach",
+      "t": 2.5999999999999956,
+      "p": [
+        -156.52617620755242,
+        43.384039844915854,
+        166.38243054208272
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Follow the shallow runout toward the Erg Spire",
+        -164,
+        37.265361962402345,
+        179
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "approach",
+      "t": 4.166599999999993,
+      "p": [
+        -164.7231308080654,
+        36.87553041760682,
+        180.27684930321686
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "dodge",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Expose the buried keyway",
+        -171.12,
+        32.10360695574706,
+        193.24
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "approach",
+      "t": 4.549965999999994,
+      "p": [
+        -166.33063241545366,
+        36.05627547350584,
+        182.96560311672204
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        "main_03_first_voice",
+        "Expose the buried keyway",
+        -171.12,
+        32.10360695574706,
+        193.24
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "approach",
+      "t": 5.58316799999999,
+      "p": [
+        -168.5675465558588,
+        32.57648109045683,
+        191.52658161875718
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Expose the buried keyway",
+        -171.12,
+        32.10360695574706,
+        193.24
+      ],
+      "prompt": {
+        "id": "erg_foundation",
+        "text": "Pry open the packed keyway"
+      },
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "approach",
+      "t": 5.749767999999988,
+      "p": [
+        -168.31018632426182,
+        31.242655789077862,
+        194.07486857083552
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "dodge",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Expose the buried keyway",
+        -171.12,
+        32.10360695574706,
+        193.24
+      ],
+      "prompt": {
+        "id": "erg_foundation",
+        "text": "Pry open the packed keyway"
+      },
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "approach",
+      "t": 5.8497679999999885,
+      "p": [
+        -168.15461611523548,
+        30.478276518703087,
+        195.4654002299618
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "dodge",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Expose the buried keyway",
+        -171.12,
+        32.10360695574706,
+        193.24
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "approach",
+      "t": 6.1663679999999905,
+      "p": [
+        -167.96714512884407,
+        29.398279884428366,
+        197.4561107119631
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Expose the buried keyway",
+        -171.12,
+        32.10360695574706,
+        193.24
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "approach",
+      "t": 6.416267999999992,
+      "p": [
+        -168.9619202657768,
+        28.283876267791374,
+        200.0580464115452
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "dodge",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Reach the marked area",
+        -168.37073666601646,
+        31.300505951141766,
+        193.97956752255203
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "slide",
+      "t": 6.865967999999996,
+      "p": [
+        -170.39799832246987,
+        27.019749836594446,
+        203.5091105362486
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "slide",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Reach the marked area",
+        -168.90092188322063,
+        30.799816161777123,
+        195.02356421572955
+      ],
+      "prompt": null,
+      "grip": {
+        "x": -171.45,
+        "y": 28.953722496346646,
+        "z": 204.08,
+        "kind": "lip",
+        "src": "erg_haul_crown"
+      },
+      "rung": 0
+    },
+    {
+      "label": "slide",
+      "t": 7.799167999999998,
+      "p": [
+        -174.03342467985837,
+        19.3310400880581,
+        210.16237242874615
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "air",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Follow the path",
+        -169,
+        26.391529418090833,
+        204.75
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "slide",
+      "t": 8.132568000000001,
+      "p": [
+        -176.1961538463065,
+        12.646418575168237,
+        213.37817953881734
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "slide",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Round the obstruction",
+        -183,
+        16.763042348632798,
+        210
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "slide",
+      "t": 8.665868,
+      "p": [
+        -180.54008268259255,
+        -1.617643740057364,
+        220.3185101335954
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "air",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_foot",
+        "Reach the striped posts in the wash",
+        -197,
+        -1.3797941368453983,
+        222.8
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "slide",
+      "t": 8.799167999999998,
+      "p": [
+        -182.1754898621866,
+        -1.6220987741196304,
+        224.42716463264935
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "slide",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_foot",
+        "Reach the striped posts in the wash",
+        -197,
+        -1.3797941368453983,
+        222.8
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "foot",
+      "t": 9.365768000000003,
+      "p": [
+        -186.22421546906023,
+        1.6429257575130314,
+        233.48200235125535
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Round the obstruction",
+        -208,
+        1.2715641980323733,
+        224.25
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "foot",
+      "t": 10.098968000000003,
+      "p": [
+        -189.01822421714402,
+        0.19328788878762793,
+        229.50968773340776
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "dodge",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_foot",
+        "Reach the striped posts in the wash",
+        -197,
+        -1.3797941368453983,
+        222.8
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "foot",
+      "t": 10.548868000000008,
+      "p": [
+        -191.807008531091,
+        -0.5020265502259724,
+        227.10443375682428
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_foot",
+        "Reach the striped posts in the wash",
+        -197,
+        -1.3797941368453983,
+        222.8
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "lash",
+      "t": 11.431836000000017,
+      "p": [
+        -197.05285731717683,
+        -1.4204791942481543,
+        222.6557481089045
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_survey",
+        "Lash to the survey ring",
+        -194.5,
+        16.94046242424318,
+        210.4
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "lash",
+      "t": 11.94843600000002,
+      "p": [
+        -197.09883063839058,
+        -1.4098952199508212,
+        222.61321082694542
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_survey",
+        "Lash to the survey ring",
+        -194.5,
+        16.94046242424318,
+        210.4
+      ],
+      "prompt": null,
+      "grip": {
+        "x": -194.5,
+        "y": 16.94046242424318,
+        "z": 210.4,
+        "kind": "lip",
+        "src": "erg_haul_survey"
+      },
+      "rung": 0
+    },
+    {
+      "label": "lash",
+      "t": 12.614936000000027,
+      "p": [
+        -196.9099013810937,
+        0.11470116168481692,
+        221.72647296331036
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "grapple",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_survey",
+        "Lash to the survey ring",
+        -194.5,
+        16.94046242424318,
+        210.4
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "lash",
+      "t": 13.447936000000023,
+      "p": [
+        -194.4984266651754,
+        17.180791611375636,
+        210.39260536871063
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "air",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_sling",
+        "Lash to the haulers’ deck",
+        -185.1708037753898,
+        27.164986153884758,
+        202.83085741307283
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "lash",
+      "t": 14.08117000000003,
+      "p": [
+        -194.0380506743613,
+        15.23057688551332,
+        208.22046549555728
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_sling",
+        "Lash to the haulers’ deck",
+        -185.1708037753898,
+        27.164986153884758,
+        202.83085741307283
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 0
+    },
+    {
+      "label": "lash",
+      "t": 14.431170000000035,
+      "p": [
+        -194.03839737407904,
+        15.229814713710104,
+        208.22162833578898
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_sling",
+        "Lash to the haulers’ deck",
+        -185.1708037753898,
+        27.164986153884758,
+        202.83085741307283
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 1
+    },
+    {
+      "label": "lash",
+      "t": 14.88107000000004,
+      "p": [
+        -194.03884938717144,
+        15.228828508150647,
+        208.22314548724592
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_sling",
+        "Lash to the haulers’ deck",
+        -185.1708037753898,
+        27.164986153884758,
+        202.83085741307283
+      ],
+      "prompt": null,
+      "grip": {
+        "x": -185.1708037753898,
+        "y": 27.164986153884758,
+        "z": 202.83085741307283,
+        "kind": "lip",
+        "src": "erg_haul_sling"
+      },
+      "rung": 1
+    },
+    {
+      "label": "lash",
+      "t": 15.464304000000043,
+      "p": [
+        -193.71309767347972,
+        15.804057853914738,
+        208.02646552081626
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "grapple",
+      "rescues": 0,
+      "pin": [
+        "erg_haul_sling",
+        "Lash to the haulers’ deck",
+        -185.1708037753898,
+        27.164986153884758,
+        202.83085741307283
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 1
+    },
+    {
+      "label": "lash",
+      "t": 16.09750400000005,
+      "p": [
+        -185.40152896066408,
+        27.431485990680695,
+        203.00199053491872
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "air",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Round the obstruction",
+        -182,
+        31.30726978515627,
+        191.75
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 1
+    },
+    {
+      "label": "lash",
+      "t": 16.58070400000006,
+      "p": [
+        -183.66035012841436,
+        26.384986316776367,
+        201.9429825065605
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Round the obstruction",
+        -182,
+        31.30726978515627,
+        191.75
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 1
+    },
+    {
+      "label": "lash",
+      "t": 16.88057200000006,
+      "p": [
+        -183.6282522090242,
+        26.384985622591802,
+        201.92346276923783
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Round the obstruction",
+        -182,
+        31.30726978515627,
+        191.75
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 2
+    },
+    {
+      "label": "lash",
+      "t": 17.11387200000006,
+      "p": [
+        -183.6282516203364,
+        26.38498634101258,
+        201.92346314320827
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Round the obstruction",
+        -182,
+        31.30726978515627,
+        191.75
+      ],
+      "prompt": null,
+      "grip": {
+        "x": -171.45,
+        "y": 28.953722496346646,
+        "z": 204.08,
+        "kind": "lip",
+        "src": "erg_haul_crown"
+      },
+      "rung": 2
+    },
+    {
+      "label": "lash",
+      "t": 17.847008000000073,
+      "p": [
+        -183.2858222714429,
+        26.499627115655922,
+        201.98410166266737
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "grapple",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Round the obstruction",
+        -182,
+        31.30726978515627,
+        191.75
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 2
+    },
+    {
+      "label": "lash",
+      "t": 18.313508000000077,
+      "p": [
+        -172.01108393732358,
+        29.556759456157916,
+        203.98064273341922
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "air",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Round the obstruction",
+        -169,
+        27.722229195434565,
+        201.5
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 2
+    },
+    {
+      "label": "lash",
+      "t": 19.26340800000009,
+      "p": [
+        -168.1959789646997,
+        26.60485935609019,
+        204.66138809955416
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Reach the marked area",
+        -168.69316510298782,
+        30.934136986038386,
+        194.72858368345345
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 2
+    },
+    {
+      "label": "tally",
+      "t": 19.513408000000094,
+      "p": [
+        -168.19573434475734,
+        26.60455166865565,
+        204.66169281400514
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Reach the marked area",
+        -168.69316510298782,
+        30.934136986038386,
+        194.72858368345345
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 3
+    },
+    {
+      "label": "tally",
+      "t": 20.196708000000104,
+      "p": [
+        -165.49837581314097,
+        26.51752011772466,
+        202.3848167809451
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Reach the marked area",
+        -168.69316510298782,
+        30.934136986038386,
+        194.72858368345345
+      ],
+      "prompt": {
+        "id": "erg_haulers_tally",
+        "text": "Read the haulers’ tally"
+      },
+      "grip": null,
+      "rung": 3
+    },
+    {
+      "label": "tally",
+      "t": 20.66330800000011,
+      "p": [
+        -165.24369137080686,
+        26.605902448818842,
+        202.0913462170433
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Reach the marked area",
+        -168.3293671824525,
+        31.39052206394737,
+        193.80371755128508
+      ],
+      "prompt": null,
+      "grip": null,
+      "rung": 3
+    },
+    {
+      "label": "complete",
+      "t": 21.446574000000112,
+      "p": [
+        -165.2427428988911,
+        26.604477986800948,
+        202.09372376267535
+      ],
+      "hp": 195,
+      "water": 3,
+      "mode": "ground",
+      "rescues": 0,
+      "pin": [
+        null,
+        "Reach the marked area",
+        -168.3293671824525,
+        31.39052206394737,
+        193.80371755128508
+      ],
+      "prompt": {
+        "id": "erg_haulers_tally",
+        "text": "Read the haulers’ tally"
+      },
+      "grip": null,
+      "rung": 3
+    }
+  ],
+  "exceptions": 0
+}
