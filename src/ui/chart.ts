@@ -11,7 +11,7 @@ const FLOORS = ['surface', 'hall', 'stair', 'loft', 'cantor'] as const;
 type Floor = typeof FLOORS[number];
 const DEPTH: Record<Floor, number> = { surface: 0, hall: -38, stair: -54, loft: -68, cantor: -86 };
 const FLOOR_ROOMS: Record<Floor, string[]> = {
-  surface: [], hall: ['landing', 'descent', 'hall', 'passage', 'reliquary'], stair: ['stair'], loft: ['loft'], cantor: ['chamber'],
+  surface: [], hall: ['landing', 'descent', 'hall', 'passage', 'reliquary'], stair: ['stair'], loft: ['loft'], cantor: ['chamber', 'supply'],
 };
 const INK = '#233346';
 const ACCENT = '#9c6632';
@@ -162,7 +162,7 @@ export class Chart {
 
   private dungeonPlaces(): Place[] {
     const allowed = FLOOR_ROOMS[this.floor];
-    return UNDERCROFT_LAYOUT.rooms.filter((r) => allowed.includes(r.id) && r.id !== 'passage' && r.id !== 'reliquary').map((r) => ({
+    return UNDERCROFT_LAYOUT.rooms.filter((r) => allowed.includes(r.id) && r.id !== 'passage' && r.id !== 'reliquary' && (r.id !== 'supply' || G.dungeon?.doorOpen?.('supply'))).map((r) => ({
       id: r.id, x: r.anchor?.x ?? (r.min.x + r.max.x) / 2, z: r.anchor?.z ?? (r.min.z + r.max.z) / 2, y: r.floorY,
       name: r.name, kind: 'dungeon', floor: this.floor,
     }));
@@ -382,7 +382,7 @@ export class Chart {
     c.textAlign = 'center';
     c.font = '600 15px "Cormorant Garamond", Georgia, serif';
     for (const room of UNDERCROFT_LAYOUT.rooms) {
-      if (!allowed.includes(room.id) || (room.id === 'reliquary' && !G.dungeon?.doorOpen?.('door1'))) continue;
+      if (!allowed.includes(room.id) || (room.id === 'reliquary' && !G.dungeon?.doorOpen?.('door1')) || (room.id === 'supply' && !G.dungeon?.doorOpen?.('supply'))) continue;
       const x = this.px(room.min.x), y = this.py(room.min.z);
       const w = (room.max.x - room.min.x) * this.scale, h = (room.max.z - room.min.z) * this.scale;
       c.fillStyle = room.id === 'descent' ? '#ae9d83' : '#c7b79b';

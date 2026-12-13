@@ -1,0 +1,290 @@
+// The gate's long axis is east/west. The first pass holds the road, the return
+// bows towards one shoulder. After the catch, two hoofbeats become heel taps.
+import { G } from '../../core/g';
+import { clamp } from '../../core/math';
+import type { Brain, Enemy } from '../enemy';
+import { ctx, fx, telegraph, yawTo } from '../util';
+import { attack } from './common';
+import { dismount, drive, riderBrain, type CamelLike } from './rider';
+
+const STRAIGHT = attack({
+  id: 'rusk_pass', windup: 1.35, active: 3.2, recover: 2.32, action: 'charge', recoverAction: 'ride',
+  lockAt: 0.32, hold: true, noHit: true, heavy: true,
+  kind: 'pierce', mult: 1.24, knockback: 8, pStagger: 1.05, weapon: 'lance',
+});
+const WIDE = attack({ ...STRAIGHT, id: 'rusk_hook', windup: 1.65 });
+const PRESS = attack({
+  id: 'rusk_return', windup: 1.22, active: 0.48, recover: 1.84,
+  range: 2.35, arc: 1.24, lockAt: 0.47, hitDelay: 0.19, lunge: 5.6, noHit: true,
+  tele: { shape: 'line', r: 8.45, w: 2.6 }, action: 'attack2', recoverAction: 'stagger',
+  kind: 'pierce', knockback: 5, pStagger: 0.7, weapon: 'lance',
+});
+const HEEL = attack({
+  id: 'rusk_heel', windup: 1.2, active: 0.34, recover: 1.71, range: 2.83, arc: 1.5,
+  lockAt: 0.54, hitDelay: 0.11, lunge: 1.35, noHit: true, tele: { shape: 'cone', r: 4.5, arc: 1.5 },
+  action: 'attack', recoverAction: 'stagger', kind: 'pierce', mult: 0.94, knockback: 5, pStagger: 0.74,
+  weapon: 'lance',
+});
+const FEINT = attack({
+  id: 'rusk_feint', windup: 1.66, active: 0.37, recover: 2.1,
+  range: 3.12, arc: 2.68, lockAt: 0.66, hitDelay: 0.12, lunge: 1.24, noHit: true,
+  tele: { shape: 'cone', r: 4.34, arc: 2.68 }, action: 'attack3', recoverAction: 'block',
+  kind: 'slash', mult: 1.28, knockback: 7, pStagger: 1, heavy: true, weapon: 'lance',
+});
+
+interface Captain {
+  camel: CamelLike | null;
+  saddle: import('three').Vector3;
+  stray: CamelLike | null;
+  side: number;
+  pass: number;
+  steps: number;
+  fall: number;
+  rise: number;
+  heel: number;
+  sx: number; sz: number;
+  tx: number; tz: number;
+  bend: number;
+  openGrace: number;
+  returning: boolean;
+  dust: number;
+  committed: boolean;
+}
+const state = (e: Enemy): Captain => e.bs;
+const memory = (e: Enemy) => e.tag === 'memory_rusk';
+
+function mount(e: Enemy) {
+  e.yaw = Math.PI / 2;
+  e.altitude = 0;
+  e.rootOverride = null;
+  riderBrain.init(e);
+  const s = state(e);
+  s.stray = null;
+  s.side = 1;
+  s.steps = s.fall = s.rise = s.pass = s.heel = s.openGrace = s.dust = 0;
+  s.returning = s.committed = false;
+  e.saddleOpen = false;
+  e.atkSpeed = 1;
+  e.critChance = 0;
+  e.aggroR = 16;
+  e.leashR = 22;
+  if (e.weak) e.weak.radius = 0.32;
+}
+
+function unhorse(e: Enemy, dx: number, dz: number, lash: boolean) {
+  if (!e.mounted) return;
+  const s = state(e);
+  s.stray = s.camel;
+  s.rise = s.camel ? Math.max(1.4, s.saddle.y - e.groundY) : 2;
+  s.fall = 0.001;
+  dismount(e, dx, dz);
+  if (memory(e) && s.stray) s.stray.remove = true;
+  e.saddleOpen = false;
+  e.altitude = s.rise;
+  e.rootOverride = e.pos;
+  e.vel.set(0, 0, 0);
+  e.turnRate = 6;
+  e.accel = 24;
+  e.react('down', 1.8);
+  e.pose.beat = 'rusk_return';
+  if (lash && !memory(e)) G.events?.emit('story:flag', { flag: 'rusk_unseated', value: true });
+}
+
+function steer(e: Enemy, dx: number, dz: number, gait: number) {
+  const s = state(e);
+  const len = Math.hypot(dx, dz) || 1;
+  const yaw = yawTo(dx, dz);
+  e.face(yaw, 3.4);
+  e.moveDir(yaw, gait === 3 ? 11.5 : gait === 2 ? 5.5 : gait === 1 ? 2.4 : 0);
+  if (!gait && s.camel) s.camel.steer(dx / len, dz / len, 0);
+  else drive(e, gait);
+}
+
+function reset(e: Enemy) {
+  const s = state(e);
+  if (!e.mounted) {
+    // A dismounted stray the player took is theirs to keep.
+    if (s.stray && !s.stray.playerRiding && (s.stray as any).role === 'stray') s.stray.remove = true;
+    mount(e);
+  }
+  const rider = state(e);
+  rider.pass = 0;
+  rider.returning = false;
+  rider.camel?.placeAt?.(e.home.x, e.home.z, Math.PI / 2);
+  e.pos.x = e.home.x;
+  e.pos.z = e.home.z;
+  e.yaw = Math.PI / 2;
+  e.snapGround();
+}
+
+function pathZ(s: Captain, k: number) {
+  return s.sz + (s.tz - s.sz) * k + s.bend * Math.sin(k * Math.PI);
+}
+
+function commit(e: Enemy, wide: boolean) {
+  const s = state(e);
+  s.committed = true;
+  s.sx = e.pos.x; s.sz = e.pos.z;
+  const side = s.sx < e.home.x - 3 ? 1 : s.sx > e.home.x + 3 ? -1 : Math.sign(ctx.px - e.home.x) || -1;
+  s.tx = e.home.x + side * 13.5;
+  s.tz = e.home.z + (wide ? 0 : clamp(ctx.pz - e.home.z, -0.42, 0.42));
+  s.bend = wide ? s.side * 2.48 : 0;
+  const n = wide ? 4 : 1;
+  for (let i = 0; i < n; i++) {
+    const x = s.sx + (s.tx - s.sx) * i / n, z = pathZ(s, i / n);
+    const dx = (s.tx - s.sx) / n, dz = pathZ(s, (i + 1) / n) - z;
+    const yaw = yawTo(dx, dz);
+    if (!i) e.atkYaw = yaw;
+    telegraph('line', x, z, Math.hypot(dx, dz), e.windupDur(e.atk!) - e.atkT, yaw, { w: 2.62 });
+  }
+}
+
+function pass(e: Enemy, dt: number) {
+  const s = state(e);
+  const k = clamp((e.pos.x - s.sx) / (s.tx - s.sx), 0, 1);
+  e.actT = k;
+  const aim = Math.min(1, k + 4.3 / Math.abs(s.tx - s.sx));
+  const x = s.sx + (s.tx - s.sx) * aim, z = pathZ(s, aim);
+  const left = Math.abs(e.pos.x - s.tx);
+  steer(e, x - e.pos.x, z - e.pos.z, left < 5.5 ? 2 : 3);
+  if ((s.dust -= dt) <= 0 && e.speedH > 2.3) {
+    s.dust = 0.085;
+    fx('sand_puff', e.pos.x - e.fwdX * 0.8, e.pos.y, e.pos.z - e.fwdZ * 0.8, 0.72, e.yaw);
+  }
+  const fwd = e.tdx * e.fwdX + e.tdz * e.fwdZ;
+  const across = Math.abs(e.tdx * -e.fwdZ + e.tdz * e.fwdX);
+  if (!e.atkHit && fwd > -0.6 && fwd < 3.15 && across < 1.31 + ctx.pRadius && Math.abs(e.tdy) < 2.3) {
+    e.atkHit = true;
+    const a = e.atk!;
+    e.hitPlayer(a.mult, a.kind, a.knockback, a.pStagger, e.fwdX, e.fwdZ);
+  }
+  if (k >= 1 || left < 2.3 || e.atkT > 4.5 || (Math.abs(e.pos.z - e.home.z) > 5.1 && left < 7)) {
+    steer(e, -e.fwdX, -e.fwdZ, 0);
+    e.endActive();
+  }
+}
+
+export const ruskBrain: Brain = {
+  init: mount,
+  idle(e) {
+    if (state(e).returning || state(e).pass || !e.mounted) reset(e);
+    e.act = e.mounted ? 'ride' : 'idle';
+    if (e.mounted) steer(e, -1, 0, 0);
+  },
+  onAggro(e) {
+    const s = state(e);
+    if (s.returning) reset(e);
+    return true;
+  },
+  fight(e) {
+    const s = state(e);
+    if (e.mounted) {
+      const dir = e.pos.x < e.home.x - 3 ? 1 : e.pos.x > e.home.x + 3 ? -1 : Math.sign(e.tdx) || -1;
+      steer(e, dir, 0, 0);
+      if (e.canAttack() && e.fwdX * dir > 0.9) e.startAttack(s.pass % 2 ? WIDE : STRAIGHT);
+      e.act = 'ride';
+      return;
+    }
+    e.facePlayer(5);
+    if (e.canAttack() && e.tdist < 8 && Math.cos(e.tyaw - e.yaw) > 0.66) {
+      const close = s.steps % 2 ? HEEL : FEINT;
+      if (e.startAttack(e.tdist < 4.1 ? close : PRESS)) return;
+    }
+    if (e.tdist > 3.5) e.moveTo(ctx.px, ctx.pz, 6.2, 2.9);
+    else e.ring(2.6, 3.4, 0.4);
+  },
+  attackEvent(e, a, ev) {
+    const s = state(e);
+    if (ev === 'windup') {
+      s.heel = 0;
+      s.committed = false;
+      if (e.mounted) {
+        if (a === WIDE) s.side = ctx.pz >= e.home.z ? 1 : -1;
+        s.pass++;
+      } else { s.side *= -1; s.steps++; }
+    }
+    if (ev === 'commit' && e.mounted) commit(e, a === WIDE);
+    if (ev === 'active' && e.mounted) e.ghost = true;
+    if (ev === 'end') e.cooldown = 0.3;
+    if (ev === 'recover') fx('sand_puff', e.pos.x, e.pos.y, e.pos.z, e.mounted ? 1.3 : 0.58);
+  },
+  attackTick(e, a, phase, dt) {
+    const s = state(e);
+    if (e.mounted) {
+      if (phase === 1) {
+        const yaw = s.committed ? e.atkYaw : e.yaw;
+        steer(e, -Math.sin(yaw), -Math.cos(yaw), 0);
+      } else if (phase === 2) pass(e, dt);
+      else {
+        const x = e.home.x - e.pos.x, z = e.home.z - e.pos.z;
+        steer(e, x, z, 0);
+      }
+      return;
+    }
+    if (phase === 1) {
+      if ((s.heel === 0 && e.atkT >= 0.22) || (s.heel === 1 && e.atkT >= 0.61)) {
+        s.heel++;
+        G.audio?.play('camel_step', { x: e.pos.x, y: e.pos.y, z: e.pos.z, vol: 0.6, pitch: 1.24 });
+        fx('sand_puff', e.pos.x + 0.35 * e.fwdX, e.pos.y, e.pos.z + 0.35 * e.fwdZ, 0.38);
+      }
+      if (a === FEINT && e.actT > 0.27 && e.actT < 0.59) {
+        const recoil = Math.sin((e.actT - 0.27) / 0.32 * Math.PI * 2);
+        e.moveDir(e.tyaw, recoil * 2.8);
+      }
+    } else if (phase === 2 && !e.atkHit && e.atkT >= a.hitDelay!) {
+      if (a === PRESS && e.atkT + dt < a.active && e.tdist > 3) return;
+      e.atkHit = true;
+      e.meleeCheck(a);
+    }
+  },
+  tick(e, dt) {
+    const s = state(e);
+    if (e.mode === 'return') {
+      s.returning = true;
+      if (e.mounted) steer(e, e.home.x - e.pos.x, e.home.z - e.pos.z, e.returnT < 4 ? 2 : 1);
+    }
+    if (e.mounted) riderBrain.tick?.(e, dt);
+    if (s.fall > 0) {
+      s.fall += dt;
+      e.altitude = Math.max(0, s.rise + 1.8 * s.fall - 13 * s.fall * s.fall);
+      if (e.altitude > 0) {
+        e.act = 'stagger';
+        e.actT = Math.min(1, s.fall / 0.46);
+      } else {
+        e.rootOverride = null;
+        s.fall = 0;
+        fx('sand_burst', e.pos.x, e.groundY, e.pos.z, 0.97);
+        G.audio?.play('hit_armor', { x: e.pos.x, y: e.pos.y, z: e.pos.z, pitch: 0.72, vol: 0.83 });
+      }
+    }
+    const passing = e.mounted && e.atkPh === 2;
+    const level = Math.abs(e.tdy) < 2.4;
+    const past = passing && (e.tdx * e.fwdX + e.tdz * e.fwdZ < 0.9 || !level);
+    e.saddleOpen = e.mounted && (past || e.atkPh === 3);
+    s.openGrace = e.saddleOpen ? 0.31 : Math.max(0, s.openGrace - dt);
+    e.pose.beat = e.atk?.id ?? (e.mounted ? undefined : 'rusk_return');
+    e.pose.side = s.side;
+    e.pose.opening = e.mounted ? +e.saddleOpen : +(e.atkPh === 3 || !!e.reactA);
+    e.weakOpen = !!e.pose.opening;
+  },
+  onWhip(e, p) {
+    if (!e.mounted || state(e).openGrace <= 0) return false;
+    const x = p.pos.x - e.pos.x, z = p.pos.z - e.pos.z;
+    const d = Math.max(0.1, Math.hypot(x, z));
+    unhorse(e, x / d, z / d, true);
+    return true;
+  },
+  onMountLost(e) { unhorse(e, e.fwdX, e.fwdZ, false); },
+  modifyHit(e, hit, res) {
+    if (!e.pose.opening && !(e.mounted && hit.attacker && hit.attacker.pos.y > e.pos.y + 2.1)) {
+      res.dealt *= e.mounted ? 0.34 : 0.57;
+      res.blocked = true;
+    }
+  },
+  onStagger() { return true; },
+  onDeath(e, hit) {
+    const s = state(e);
+    if (memory(e) && s.camel) s.camel.remove = true;
+    riderBrain.onDeath?.(e, hit);
+  },
+};

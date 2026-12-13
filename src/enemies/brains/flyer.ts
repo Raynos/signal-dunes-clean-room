@@ -3,6 +3,9 @@
 // on (ground line decal), then commit to a straight dive through where you stood and out the far
 // side, climbing back slowly (punish window). Whip or poise break brings them down to the sand.
 
+import { G } from '../../core/g';
+import { clamp01 } from '../../core/math';
+import { EYE } from '../huntSites';
 import type { AttackDef, Brain, Enemy } from '../enemy';
 import { addHazard } from '../hazards';
 import { tryToken } from '../tokens';
@@ -18,7 +21,19 @@ const SWOOP_KITE = attack({
   ...SWOOP_RAY, id: 'dive', windup: 0.95, recover: 1.4, lockAt: 0.5, mult: 1.1, knockback: 7, weapon: 'dive',
 });
 
+const STOOP = attack({
+  ...SWOOP_KITE, id: 'stoop', windup: 1.85, recover: 2.75,
+  recoverAction: 'down', lockAt: 0.36, mult: 1.35,
+});
+const PLUNGE = attack({ ...STOOP, id: 'dive', windup: 1.35, lockAt: 0.53, mult: 1.08 });
+export interface DiveCast { x: number; z: number; yaw: number; span: number; spread: number; alpha: number }
+
 interface S {
+  cast: DiveCast;
+  perched: boolean;
+  passes: number;
+  endAlt: number;
+  reset: boolean;
   baseAlt: number;
   alt: number;
   ang: number;
@@ -36,6 +51,7 @@ function st(e: Enemy): S {
 const isKite = (e: Enemy) => e.baseId === 'kite';
 
 function swoopOf(e: Enemy): AttackDef {
+  if (e.isElite) return st(e).passes % 2 ? PLUNGE : STOOP;
   return isKite(e) ? SWOOP_KITE : SWOOP_RAY;
 }
 
@@ -50,9 +66,39 @@ function bringDown(e: Enemy, downFor: number): void {
   const s = st(e);
   e.interruptAttack();
   s.grounded = downFor;
+  s.cast.alpha = 0;
   s.alt = 0;
   e.react('down', downFor);
   fx('sand_burst', e.pos.x, e.groundY, e.pos.z, 1);
+}
+
+function perch(e: Enemy) {
+  const s = st(e);
+  s.perched = true;
+  s.passes = 0;
+  s.grounded = 0;
+  s.reset = false;
+  e.vel.set(0, 0, 0);
+  e.pos.x = EYE.x;
+  e.pos.z = EYE.z;
+  e.yaw = Math.PI;
+  e.snapGround();
+  e.altitude = s.alt = EYE.h + 0.12;
+}
+
+function shadow(e: Enemy) {
+  const s = st(e);
+  const c = s.cast;
+  const read = e.atkPh === 1 && e.actT >= (e.atk?.lockAt ?? 1), diving = e.atkPh === 2;
+  if (!read && !diving) { c.alpha = 0; return; }
+  const aim = read ? s.hitDist : Math.max(s.trav, s.hitDist);
+  const near = diving ? Math.min(1, s.trav / Math.max(1, s.hitDist)) : 0;
+  c.x = s.sx - Math.sin(e.atkYaw) * aim;
+  c.z = s.sz - Math.cos(e.atkYaw) * aim;
+  c.yaw = e.atkYaw;
+  c.span = (e.isElite ? 2.52 : 1.82) * (1 - 0.34 * near);
+  c.spread = clamp01(near * 0.8 + e.actT * 0.25);
+  c.alpha = (read ? clamp01((e.actT - e.atk!.lockAt!) * 7) : 1) * (0.68 + near * 0.17);
 }
 
 export const flyerBrain: Brain = {
@@ -60,6 +106,7 @@ export const flyerBrain: Brain = {
     const kite = isKite(e);
     const base = kite ? 11 : 6.5;
     const s: S = {
+      cast: { x: 0, z: 0, yaw: 0, span: 0, spread: 0, alpha: 0 }, perched: false, passes: 0, endAlt: 0, reset: false,
       baseAlt: base, alt: base, ang: rnd() * Math.PI * 2, dir: rnd() < 0.5 ? 1 : -1, orbitR: kite ? 15 : 12,
       sx: 0, sz: 0, len: 0, trav: 0, startAlt: base, hitDist: 0, wakeT: 0, grounded: 0,
     };
@@ -68,15 +115,38 @@ export const flyerBrain: Brain = {
     e.altitude = base;
     e.accel = kite ? 10 : 14;
     e.turnRate = 4;
+    if (e.isElite) {
+      e.atkSpeed = 1;
+      e.aggroR = 14;
+      e.home.x = EYE.x;
+      e.home.z = EYE.z;
+      s.orbitR = 10.5;
+      e.weak!.radius = 0.66;
+      perch(e);
+    }
   },
 
   idle(e, dt) {
     const s = st(e);
+    if (e.isElite) {
+      if (!s.perched || s.reset) perch(e);
+      e.stop();
+      e.act = 'idle';
+      return;
+    }
     s.alt = s.baseAlt;
     orbit(e, e.home.x, e.home.z, isKite(e) ? 14 : 10, e.stats.walk * (isKite(e) ? 0.8 : 1), dt);
   },
 
   onAggro(e) {
+    const s = st(e);
+    if (e.isElite) {
+      s.perched = false;
+      s.alt = EYE.h + 1.26;
+      e.startBusy('alert','hover',0.66);
+      e.facePlayer();
+      return true;
+    }
     // A cry and a wheel overhead (no ground alert pose).
     e.startBusy('alert', 'hover', 0.4);
     return true;
@@ -85,7 +155,14 @@ export const flyerBrain: Brain = {
   fight(e, dt) {
     const s = st(e);
     s.alt = s.baseAlt;
-    orbit(e, ctx.px, ctx.pz, s.orbitR, e.stats.walk * 1.3, dt);
+    if (e.isElite && s.passes === 0) {
+      e.facePlayer(4);
+      if (e.canAttack()) e.startAttack(STOOP);
+      return;
+    }
+    const x = e.isElite ? e.home.x * 0.66 + ctx.px * 0.34 : ctx.px;
+    const z = e.isElite ? e.home.z * 0.66 + ctx.pz * 0.34 : ctx.pz;
+    orbit(e, x, z, s.orbitR, e.stats.walk * 1.3, dt);
     if (e.canAttack() && e.tdist < s.orbitR + 8 && e.tdist > 5) {
       if (tryToken(e, 'melee')) e.startAttack(swoopOf(e));
     }
@@ -101,14 +178,16 @@ export const flyerBrain: Brain = {
       e.yaw = e.atkYaw;
       s.sx = e.pos.x;
       s.sz = e.pos.z;
-      s.hitDist = d;
-      s.len = d + (isKite(e) ? 10 : 9);
+      s.hitDist = Math.max(0.3,d);
+      s.endAlt = clamp01(ctx.pAir / 5.6) * Math.min(5.6, Math.max(0, ctx.py-G.terrain.heightAt(ctx.px,ctx.pz)));
+      s.len = s.hitDist + (e.isElite ? 4 : isKite(e) ? 10 : 9);
       s.trav = 0;
       s.startAlt = e.altitude;
       const remain = Math.max(0.3, e.windupDur(a) - e.atkT);
-      telegraph('line', s.sx, s.sz, s.len, remain, e.atkYaw, { w: 2.6 });
+      telegraph('line', s.sx, s.sz, s.len, remain, e.atkYaw, { w: e.isElite ? 1.24 : 1.56 });
     }
     if (ev === 'active') {
+      s.passes++;
       e.ghost = true;
       fx('sand_puff', e.pos.x, e.groundY + e.altitude, e.pos.z, 0.6);
       // Stormwing: the dive leaves a line of static behind it.
@@ -117,14 +196,23 @@ export const flyerBrain: Brain = {
         addHazard({ shape: 'line', x: s.sx, z: s.sz, r: s.len, w: 1.6, yaw: e.atkYaw, delay: 0.6, life: 2, src: e, mult: 0.5, kind: 'shock', knockback: 1, stagger: 0.4, fxKind: 'shock' });
       }
     }
-    if (ev === 'recover' || ev === 'interrupt') e.ghost = false;
+    if (ev === 'recover' || ev === 'interrupt') {
+      e.ghost = false;
+      if (e.isElite) {
+        e.vel.multiplyScalar(0.1);
+        s.dir *= -1;
+        s.alt = 0;
+        fx('sand_burst', e.pos.x,e.groundY,e.pos.z,1.4);
+      }
+    }
+    if (ev === 'end' && e.isElite) e.cooldown = 1.2;
   },
 
   attackTick(e, a, phase, dt) {
     const s = st(e);
     if (phase === 1) {
       // Hover and rise a little: the tell.
-      s.alt = s.baseAlt + 1;
+      s.alt = e.isElite && !s.passes ? EYE.h + 1.36 : s.baseAlt + 1;
       return;
     }
     if (phase === 2) {
@@ -136,20 +224,35 @@ export const flyerBrain: Brain = {
       // Altitude: down to chest height at the locked point, then climb out.
       const k = s.trav / Math.max(1, s.hitDist);
       const low = 0.7;
-      if (k < 1) e.altitude = low + (s.startAlt - low) * (1 - k) * (1 - k);
+      if (e.isElite) {
+        const u = clamp01(k);
+        const through = Math.abs(e.pos.x - EYE.x) < 3 && Math.abs(e.pos.z - EYE.z) < 1.45;
+        const above = through ? EYE.h + 0.28 : 0;
+        const start = s.startAlt - low;
+        const y = k <= 1 ? low + start * (1 - u*u*(3-2*u)) + s.endAlt*u
+          : low + s.endAlt * clamp01((s.len-s.trav) / 4);
+        e.altitude = Math.max(above,y);
+      } else if (k < 1) e.altitude = low + (s.startAlt - low) * (1 - k) * (1 - k);
       else e.altitude = low + (s.trav - s.hitDist) * 0.35;
       s.alt = e.altitude;
       e.pitch = k < 1 ? -0.45 : 0.3;
       // Contact: body passes through the player.
-      if (!e.atkHit) {
+      // Folded talons until the downstroke. A climber escaping through the
+      // socket passes over the back before the ground attack starts.
+      if (!e.atkHit && k >= 0.6) {
         const dx = ctx.px - e.pos.x, dz = ctx.pz - e.pos.z;
         const dy = (ctx.py + ctx.pHeight * 0.5) - (e.groundY + e.altitude);
         const reach = e.radius * 0.7 + ctx.pRadius + 0.3;
         if (dx * dx + dz * dz < reach * reach && Math.abs(dy) < 1.4) {
-          if (e.hitPlayer(a.mult, a.kind, a.knockback, a.pStagger, e.fwdX, e.fwdZ)) e.atkHit = true;
+          e.atkHit = true;
+          e.hitPlayer(a.mult, a.kind, a.knockback, a.pStagger, e.fwdX, e.fwdZ);
         }
       }
-      // Sunback ray: a wake of blinding sand.
+      // A Sunback displaces a strip of sand that can take a sliding landing.
+      if (e.rare && !isKite(e) && s.wakeT===0) {
+        G.wakes?.cut({ source:e.id, kind:'shallow', x:s.sx, z:s.sz, yaw:e.atkYaw,
+          length:s.len, speed, width:2.2, height:0.62, linger:2.1 });
+      }
       if (e.rare && !isKite(e)) {
         s.wakeT -= dt;
         if (s.wakeT <= 0) {
@@ -162,11 +265,19 @@ export const flyerBrain: Brain = {
     }
     // Recovery: climbing back, still low enough to hit.
     e.pitch *= 0.9;
-    s.alt = s.baseAlt;
+    s.alt = e.isElite ? 0 : s.baseAlt;
   },
 
   tick(e, dt) {
     const s = st(e);
+    shadow(e);
+    e.pose.beat = e.atk?.id;
+    e.pose.side = s.dir;
+    e.pose.opening = +(e.atkPh === 3 || s.grounded > 0);
+    if (e.isElite) {
+      if (e.mode === 'return') { s.reset = true; s.alt = 9; }
+      e.weakOpen = !!e.pose.opening;
+    }
     if (s.grounded > 0) {
       s.grounded -= dt;
       e.altitude = Math.max(0, e.altitude - 18 * dt);
@@ -181,6 +292,7 @@ export const flyerBrain: Brain = {
   },
 
   onStagger(e) {
+    if (e.isElite && !e.weakOpen) return true;
     // Shot down: drop to the sand.
     if (e.altitude > 1.5) {
       bringDown(e, e.isElite ? 1.4 : 2.0);
@@ -190,6 +302,7 @@ export const flyerBrain: Brain = {
   },
 
   onWhip(e, puller) {
+    if (e.isElite && (e.atkPh !== 2 || e.altitude > 3.2)) return false;
     // Whipped out of the sky: yanked down in front of the player.
     bringDown(e, e.isElite ? 1.6 : 2.4);
     if (!e.isElite) e.yankToward(puller);
@@ -197,6 +310,14 @@ export const flyerBrain: Brain = {
     e.reactT = 0;
     e.reactDur = e.isElite ? 1.6 : 2.4;
     return true;
+  },
+
+  modifyHit(e, hit, res) {
+    if (!e.isElite) return;
+    if (e.pose.opening && (hit.attacker?.pos.y ?? 0) > e.groundY + 1.7) {
+      res.weak = true;
+      res.dealt *= 1.5;
+    } else if (!e.pose.opening) res.dealt *= 0.58;
   },
 
   onDeath(e) {

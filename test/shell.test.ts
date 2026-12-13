@@ -1,0 +1,77 @@
+import { Vector3, Group } from 'three';
+import { beforeAll, test, expect } from 'vitest';
+import { G } from '../src/core/g';
+import { Clatter } from '../src/render/creatures/clatter';
+import { Duel } from './duel';
+import { buildWorld } from './world';
+
+beforeAll(buildWorld,120_000);
+test('the level-five encounter catches a moving shoulder, including its physical skin', () => {
+  const d=new Duel(-222,136);
+  const old=G.visuals;
+  const visual=new Clatter();
+  G.visuals={enemy:()=>visual} as any;
+  try {
+    const e=d.spawn({id:'old_clatter',x:-222,z:128,yaw:Math.PI});
+    expect(e.visual).toBe(visual);
+    e.aimPoint(d.aim);
+    d.combat.lockOn(e);
+    d.until(()=>e.atkPh===2);
+    d.hold('jump',true);
+    d.until(()=>e.atkPh===3);
+    d.hold('jump',false);
+    expect(d.received).toBe(0);
+    const mark = new Vector3();
+    expect(visual.point('plate_r',mark)).toBe(true);
+    expect(mark.distanceTo(e.weak!.center)).toBeLessThan(1e-4);
+    d.aim.copy(mark);
+    d.frame(3);
+    expect(d.combat.lashHint).toBe('Shell seam');
+    d.tap('alt');
+    d.frame(20);
+    expect(d.latches).toBe(1);
+    expect(d.motor.pos.distanceTo(e.pos)).toBeLessThan(3.3);
+    d.tap('attack');
+    d.frame(13);
+    expect(e.pose.broken).toBe(2);
+    expect(visual.bones.find(b=>b.name==='shield_r')!.scale.x).toBeLessThan(.001);
+    expect(visual.bones.find(b=>b.name==='shield_l')!.scale.x).toBe(1);
+  } finally { G.visuals=old;d.close(); }
+});
+test('the lash grip is held at the correct paw and six toes find sand at every compass heading', () => {
+  const e=new Clatter(), root=new Group();
+  const h=(x:number,z:number)=>G.terrain.heightAt(x,z);
+  root.position.set(-222,h(-222,128),128);
+  root.add(e.root);
+  const v=new Vector3();
+  let min=10, max=-10, slip=0, miss=0, low=10, high=-10;
+  try {
+    for(let k=0;k<16;k++){
+      root.rotation.y=Math.PI*k/8;
+      const s=k%2?1:-1;
+      Object.assign(e.pose,{beat:'shell_rake',side:s,action:'block',actionT:.48,opening:1});
+      for(let i=0;i<50;i++) e.update(1/60);
+      for (const side of ['l','r']) for(let i=0;i<3;i++){
+        expect(e.point('foot_'+side+i,v)).toBe(true);
+        const gap=v.y-h(v.x,v.z);
+        min=Math.min(min,gap);max=Math.max(max,gap);
+      }
+      expect(e.point(s>0?'claw_r':'claw_l',v)).toBe(true);
+      const gap=v.y-h(v.x,v.z);
+      low=Math.min(low,gap);high=Math.max(high,gap);
+      const p=v.clone();
+      root.worldToLocal(v);
+      miss=Math.max(miss,Math.hypot(v.x-s*1.45,v.z+2.1));
+      for(let i=0;i<13;i++) e.update(1/60);
+      e.point(s>0?'claw_r':'claw_l',v);
+      slip=Math.max(slip,p.distanceTo(v));
+    }
+    if(process.env.SHELL_TRACE)console.log({min,max,low,high,miss,slip,tri:e.mesh.geometry.index!.count/3});
+    expect(min).toBeGreaterThan(-.055);
+    expect(max).toBeLessThan(.06);
+    expect(low).toBeGreaterThan(.18);
+    expect(high).toBeLessThan(.85);
+    expect(miss).toBeLessThan(.45);
+    expect(slip).toBeLessThan(.055);
+  } finally { e.dispose(); }
+});

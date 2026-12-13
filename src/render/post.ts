@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { U, mood } from './atmosphere';
+import { G } from '../core/g';
 
 const FS_VERT = /* glsl */ `
 varying vec2 vUv;
@@ -243,7 +244,7 @@ export class Post {
       uSceneTexel: { value: new THREE.Vector2() },
       uBloom: { value: 0.1 }, uExposure: { value: 1 }, uSaturation: { value: 1 }, uContrast: { value: 1 },
       uTint: { value: new THREE.Vector3(1, 1, 1) }, uTime: { value: 0 }, uSharpen: { value: 0.35 },
-      uVignette: { value: 0.55 }, uFlash: { value: this.flash }, uDesat: { value: 0 }, uAberration: { value: 0 },
+      uVignette: { value: 0.55 }, uFlash: { value: new THREE.Vector4() }, uDesat: { value: 0 }, uAberration: { value: 0 },
       uAspect: { value: 1 },
     });
     this.quad = new THREE.Mesh(geo, this.compMat);
@@ -370,6 +371,8 @@ export class Post {
     // --- composite ---
     this.flash.w = Math.max(0, this.flash.w - dt * this.flashDecay * Math.max(0.15, this.flash.w));
     const cu = this.compMat.uniforms;
+    cu.uFlash.value.copy(this.flash);
+    cu.uFlash.value.w *= G.ui?.settings?.flash ?? 1;
     cu.tScene.value = this.rtScene.texture;
     cu.tBloom.value = bloomTex;
     cu.tRays.value = this.rtRays.texture;

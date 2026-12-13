@@ -164,7 +164,7 @@ void main() {
   float ndl = max(dot(Nd, L), 0.0);
   float wrap = max(dot(N, L) * 0.5 + 0.5, 0.0);
   float sh = getShadowMask();
-  sh *= mix(1.0, terrainShadow(wp, wp.y - 0.6), uGroundShadow);
+  sh = min(sh,objectShadow(wp,N));
   // crevice occlusion from the detail noise
   float occ = 0.6 + 0.4 * smoothstep(0.2, 0.6, nMid.r) ;
   occ *= 1.0 - seam * 0.25;

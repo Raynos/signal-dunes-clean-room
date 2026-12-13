@@ -364,6 +364,7 @@ export class Hud {
     ev.on('ui:prompt', (p) => {
       if (p.text) this.cPrompt.set(p.text);
       this.promptText = p.text ?? '';
+      this.promptF.set('actionable', /caller|crown|heart|hook|hold on|mount|dismount|leap off/i.test(this.promptText));
       this.trackerDirty = true;
       this.promptF.set('on', !!p.text);
     });
@@ -682,14 +683,15 @@ export class Hud {
     const ranged = this.stance === 'ranged';
     const ride = G.singer?.hasPlayer ? 'singer' : G.camels?.riding ? 'camel' : null;
     const desktop = this.ui.layout === 'desktop';
+    const essential = this.prompt.classList.contains('actionable');
     const key = [desktop, ranged, ride, this.combatOn, this.lashReady, this.rangeReady, this.skillTrayKey, !!ws.max,
-      !!G.camels?.unlocked, !!this.promptText, inp?.device].join(',');
+      !!G.camels?.unlocked, essential, !!this.promptText, inp?.device].join(',');
     if (key !== this.padKey) {
       this.padKey = key;
       this.root.dataset.ride = ride ?? '';
       const pads = touchPads({ danger: this.combatOn, ride, whip: this.lashReady, bow: this.rangeReady, ranged,
         skill: this.skillIds.slice(0, 2).some(Boolean) || !!r.ultimateUnlocked, water: !!ws.max,
-        call: !!G.camels?.unlocked, context: !!this.promptText });
+        call: !!G.camels?.unlocked && !this.promptText, context: essential });
       for (const [name, b] of Object.entries(B)) b.f.set('on', desktop
         ? (this.combatOn || ranged) && (name !== 'slide' && name !== 'mount') && (!b.el.classList.contains('off-state') || name === 'heal')
         : pads.has(name as TouchPad));
@@ -777,7 +779,7 @@ export class Hud {
   private updateTarget() {
     const c = G.combat;
     let t = c ? c.lockTarget ?? (c.inCombat || this.stance === 'ranged' ? c.softTarget : null) : null;
-    if (t && (!t.alive || (t.rank === 'boss' && G.boss?.active))) t = null;
+    if (t && (!t.alive || (G.boss?.active && (t.rank === 'boss' || G.boss?.name === t.name)))) t = null;
     this.tgtF.set('on', !!t);
     if (!t) {
       this.tgtId = -1;
@@ -898,7 +900,8 @@ export class Hud {
     const detail = cart?.flank ? String(cart.flank) + ' flank' : event?.objectives?.find((o: any) => !o.done)?.text ?? '';
     const condition = Number(cart?.condition);
     const wagon = Number.isFinite(condition) ? `<small>Wagon ${Math.round(condition)}%</small><meter aria-label="Wagon condition" min="0" max="100" value="${Math.max(0, Math.min(100, condition))}"></meter>` : '';
-    const eventHtml = eventTitle ? `<strong>${esc(eventTitle)}</strong>${event?.timeLeft !== undefined ? `<time>${this.clock(event.timeLeft)}</time>` : ''}${detail ? `<div>${esc(detail)}</div>` : ''}${wagon}${participants > 0 ? `<small>${participants} defending</small>` : ''}` : '';
+    const defending = participants > 0 ? `<small>${participants} defending${this.ui.layout === 'desktop' && Array.isArray(cart?.participants) ? ` · ${cart.participants.slice(0, 2).map((p: { name: string }) => esc(p.name)).join(', ')}` : ''}</small>` : '';
+    const eventHtml = eventTitle ? `<strong>${esc(eventTitle)}</strong>${event?.timeLeft !== undefined ? `<time>${this.clock(event.timeLeft)}</time>` : ''}${detail ? `<div>${esc(detail)}</div>` : ''}${wagon}${defending}` : '';
     if (eventHtml !== this.eventKey) {
       this.eventKey = eventHtml;
       this.eventCard.innerHTML = eventHtml;
@@ -1085,28 +1088,42 @@ export class Hud {
   }
 
   private updateTips() {
-    if (!this.ui.settings.hints || this.cine || G.boss?.active || !G.input?.gameplayEnabled) return;
-    const input = G.input as Input;
+    if (G.journey || !this.ui.settings.hints || this.cine || G.boss?.active || !G.input?.gameplayEnabled) return;
     const r = G.rpg, c = G.combat;
+    const starter = r.level <= 2;
+    const candidates: [string, boolean][] = [
+      ['move', starter && this.activeTime > 0.25],
+      ['attack', starter && (this.activeTime > 5 || this.combatOn)],
+      ['dodge', starter && (this.combatOn || !!G.threats?.warnings?.length)],
+      ['lock', starter && !!c?.softTarget],
+      ['drink', r.hp < r.maxHp * 0.76 && r.waterskin.charges > 0],
+      ['lash', this.lashReady && !!(c as any)?.grappleCandidate],
+    ];
+    for (const [id, when] of candidates) if (when && this.lesson(id)) break;
+  }
+
+  lesson(id: string): boolean {
+    if (!this.ui.settings.hints || this.cine || this.seenTips.has(id)) return false;
+    const input = G.input as Input;
     const touch = input.device === 'touch';
     const pad = input.device === 'gamepad';
     const key = (action: Action) => input.controlHint?.(action) ?? ACTION_NAMES[action];
-    const starter = r.level <= 2;
-    const candidates: [string, boolean, string][] = [
-      ['move', starter && this.activeTime > 0.25, touch || pad ? 'Move with the left stick.' : 'Move with W A S D.'],
-      ['attack', starter && (this.activeTime > 5 || this.combatOn), touch ? 'Tap Strike. Hold it for a heavy attack.' : `${key('attack')} strikes. Hold it for a heavy attack.`],
-      ['dodge', starter && (this.combatOn || !!G.threats?.warnings?.length), touch ? 'Tap Dodge as the attack comes.' : `${key('dash')} dodges as the attack comes.`],
-      ['lock', starter && !!c?.softTarget, touch ? 'Tap a foe to lock on. Tap again to release.' : `${key('lock')} locks on. Press again to release.`],
-      ['drink', r.hp < r.maxHp * 0.76 && r.waterskin.charges > 0, touch ? 'Tap the flask to drink.' : `${key('heal')} drinks from the flask.`],
-      ['lash', this.lashReady && !!(c as any)?.grappleCandidate, touch ? 'Drag Lash to choose a lip, then release.' : `Frame a lip with the lash marker, then release ${key('alt')}.`],
-    ];
-    for (const [id, when, text] of candidates) {
-      if (!when || this.seenTips.has(id)) continue;
-      this.seenTips.add(id);
-      this.pushBanner({ title: text, kind: 'tip' });
-      try { localStorage.setItem('signal-dunes.hints', JSON.stringify([...this.seenTips])); } catch { /* optional storage */ }
-      break;
-    }
+    const lines: Record<string, string> = {
+      move: touch || pad ? 'Move with the left stick.' : 'Move with W A S D.',
+      attack: touch ? 'Tap Strike. Hold to charge.' : `${key('attack')} strikes. Hold it for a heavy attack.`,
+      dodge: touch ? 'Tap Dodge as the attack comes.' : `${key('dash')} dodges as the attack comes.`,
+      lock: touch ? 'Tap a foe to lock on. Tap again to release.' : `${key('lock')} locks on. Press again to release.`,
+      drink: touch ? 'Tap the flask to drink.' : `${key('heal')} drinks from the flask.`,
+      lash: touch ? 'Drag Lash to choose a lip, then release.' : `Frame a lip with the lash marker, then release ${key('alt')}.`,
+      draw: touch ? 'Tap Swap. Hold Draw, drag to aim, then release.' : `${key('swap')} draws. Hold ${key('attack')}, aim, and release.`,
+      holster: touch ? 'Hold Swap to put the weapons away.' : `Hold ${key('swap')} to put the weapons away.`,
+    };
+    const line = lines[id];
+    if (!line) return false;
+    this.seenTips.add(id);
+    this.pushBanner({ title: line, kind: 'tip' });
+    try { localStorage.setItem('signal-dunes.hints', JSON.stringify([...this.seenTips])); } catch { /* optional storage */ }
+    return true;
   }
 
   /** Inspect visible touch controls at the current resolution, including mirrored controls. */

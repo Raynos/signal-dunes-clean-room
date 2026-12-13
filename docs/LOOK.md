@@ -4,7 +4,7 @@ A wind-carved desert kept alive by hand. Low dawn for First Sight, clear midday 
 
 ## Read receipts
 
-The remaster note, ten laws, §§1–3, 5, 7, 9 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
+The remaster note, ten laws, §§1–5, 7–9 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
 
 | Section | Interface | Initial values and traps |
 |---|---|---|
@@ -22,6 +22,12 @@ The remaster note, ten laws, §§1–3, 5, 7, 9 and 11 and reference notes on re
 | §3.1–3.2 | Shared sky radiance and extinction | Clear first 12 m. Azimuth-driven horizon, height scale 46 m, 0.86 cap before distant merge. |
 | §3.3–3.4 | Wind-combed deck and billow formations | 512² noise, drift 0.0022, two extinction steps, torn edges. No radial streaks or unlit cells. |
 | §3.5–3.7 | Shaft strength, storm and night | Use open sky, near-dark and far-light dust, cold gap at height. Dim additive particles instead of colouring. |
+| §4.1–4.2 | Smoothed normals and beds | Pool at 1/16 m on cliffs, blend 60–90%. Break joints with real ledges. |
+| §4.3–4.4 | Relief texture and surface masks | 512² over 21/8/5.1/2.7 m, far patches 10–100 m, roads follow surveyed routes. |
+| §4.5–4.6 | Roughness, wet edge and reflections | Dry F0 near 1%, wet band 2.6 m at most. Local reflections from visible sources only. |
+| §4.7–4.8 | Marks and strokes | Merged strokes 0.17 cap height, raised bands 0.02 × 0.14 m. Check at game camera. |
+| §4.9–4.10 | Local wear, interior and emitters | Seed at the prop, grain by growth direction. Bright core, dim edge, no even emissive band. |
+| §4.11–4.12 | Scale, wear, coverage and filtering | Sample 2.3 and 0.47 m mottles first, filter subpixel ridges, cavity masks in rest space. See max-ladders §§4,8,11, procedural-authoring §§1,5 and threejs-ecosystem §§2.13,2.16. |
 | §5.1, §5.3, §5.10 | Far silhouette | 3 m normals, bend ridges, 4 m rows at the edge. Filter out frequencies under two cells. |
 | §5.2 | Height data and collision | Probe each slope at 500/1024 m. Keep voluntary slides and reject forced slides in the hunt. |
 | §5.4–5.6 | Tilted shelves and spurs | Share CPU and shader dip, 7.5–11 m beds, 10–20 m outcrops, keep routes and climbing anchors clear. |
@@ -31,6 +37,10 @@ The remaster note, ten laws, §§1–3, 5, 7, 9 and 11 and reference notes on re
 | §7.5–7.9 | Skin, lid and expression material | Separate eye regions, 0.3 s attention, weighted corners. Inspect in side light and dialogue. |
 | §7.10 | Bounded skinned mesh | Bind sphere ×1.5 + 1.5 m in object space. Check every gait and projected shadow. |
 | §7.11–7.12 | Code bodies and garment construction | Model silhouettes first. Layered cloth, thick lids. Test against actual rig. |
+| §8.1 | Gaze in the current head frame | 86% head yaw, ±0.8 radians. Eyes max ±0.4, focus beyond 3 m. |
+| §8.2 | Stride and planted contacts | 0.2–0.62 duty, two-link reach under 0.995, pelvis correction ≤0.1 m. Test rock and moving support. |
+| §8.3 | Breathing and hits | Start at 1.7 radians/s and weight shift every 9 s. Preserve the held pose under the hit rim. |
+| §8.4 | Secondary motion and anatomy | Distance phase, 0.05–0.10 s hand half-life, 60 Hz cloth. Vary contacts and pit stops. See max-ladders §13 and procedural-authoring §7. |
 | §9.1–9.1b | Hot rim | 2.6 power, 0.9 gain, 0.015 centre. Verify coverage before intensities. |
 | §9.2–9.3 | Dust and rings | 0.5–1.6 m lens fade, 420 px cap. Same warning within 0.5 m, 15% scale only once. |
 | §9.4 | Blocker fade | Mask posts and foliage in a 0.45–0.8 m cone. Keep walls solid and leave shadows. |
@@ -103,3 +113,29 @@ Independent matrices per rock, original scene graph for simulation, bounded draw
 Greyfin's ridge at (−64,196) reached 70.17° inside the old 14 m hunting radius. The shared heightfield and Rapier surface now give 25.58° at most inside it, with walkable routes east and south. The long fall to the north remains a slide.
 
 **Regression.** The Greyfin grade changed a rejection test on scattered objects. Reusing that random sequence relocated a solid rock near Kite-Mother's Roost. The original no-progress regression walked 13.1 m through its former location. Sampling the ungraded dune survey for distribution and the final height for placement restored the original collision case. All 30 escape cases and both terrain cases passed unchanged. Future scatter gets a separate stream.
+
+### Sun beyond the boom
+
+[Heightfield and near shadow → add the plateau and Sleeper](look/baseline/long-shadows.jpg). Directional terms take the minimum of the four visibilities. Snap on the actual light plane. Use `--q shadows=near`, `shadows=static`, `shadows=mountain` and the default for comparison. The 724 m static depth and 268 m walking shadow cache independently. At normal desktop resolution use 4096 and 2048. The phone uses 2048 and 1024. In the static eight of the nine samples, both caches held after warmup. First Sight and the Pulpit gain long shadows at zero extra draws on those frames. Boss Dusk added 2/133,012 draws/triangles. Compare `shadows=full` to the reduced moving shadow through identical matrix indices. Phone portrait 721,796 → 638,852 triangles and landscape 757,925 → 674,981. Moving shadow cost 50,068. JPEG RMSE zero for all four phone comparisons including First Sight. Landscape and cold rebuilds still need work. The actual geometry still determines foot and camera contact.
+
+### Ground behind the lens
+
+Use `--q nocull=rings` to submit the full seven levels. With 10-cell tiles and a 1.1-cell margin, 15 matched views saved 74,276–144,996 triangles with unchanged call counts. Boss Dusk landscape now costs 171/598,245 and portrait 166/533,316. First Sight portrait 110/471,222, landscape **136/832,147** remains over. This is a viewport test on the Mac.
+
+One early comparison had a 0.00773 normalized JPEG difference outlining the water seller. A repeat at the same setting matched exactly. The number of geometry UUIDs consumed by Three changed the seeded random sequence used by idle motions. Giving both paths identical allocations isolated the effect. The Well-Pool triple then matched exactly, and in nine corrected checks the largest difference was 0.000177 at First Sight landscape, also seen on a same-setting repeat.
+
+### Title and settings
+
+The first frame used to hold the courier at the world origin. Compose from the actual start for every save and animate the visual rig separately. Seven aspect ratios passed projected spire, hood and boot checks across a 32 s drift. In the running desktop browser the clock stayed at zero across a rotation and the title settings. At 393 × 852 the spire started behind the S of Signal. The revised shot puts it on the open right. The lowest deformed boot vertex was 6 mm above the CPU floor. Two directional contact areas now follow the feet on sand. Revisit foot contact on steps, the moving shell and moving sand.
+
+The mono control changed the live master from two channels to one and back. Reduce Motion fixed the lens across two readings 0.83 s apart. Triggering the room's silent beat directly set the world gain to zero while leaving the UI bus at the master setting. New Game restored the gameplay lens, motor and sound. This is a graph and input check, not a listening test. At this checkpoint 171 tests, type checking and the production build passed. The existing physics chunk still triggers a size warning.
+
+### Old Clatter · first render pass
+
+[Old and new body, side, mask and shoulder](look/critic/r1/clatter.jpg) · [a playable crossing](look/critic/r1/crossing.jpg) · [portrait](look/critic/r1/portrait.jpg). Desktop browser at all three viewports. The first sheet isolates poses on the actual slope. The other two use a level-five kit and isolate the encounter from other packs. Normal camera, button inputs, live motor, skinned boss, shared wake and combat. These are instrumented runs. They cannot establish how someone discovers the move or reacts under pressure.
+
+Run `node tools/look/lenses.mjs --session shell-review --out shots/shell --views d,p proof/shell` and `node tools/look/lenses.mjs --session crossing-review --out shots/cross --views d,p,l --hud play/clatter`. The scripted summon prevents the streaming suppressor from removing the bountied actor. The uncaught version swung through the start of recovery. Waiting to attack until the grapple gave a clean handoff. At 60 fixed steps/s in each layout, the throw starts on 178, latch and pull on 188 and release on 200. The right plate is gone by 228 and player health remains 240 through 572. Of 21 sampled frames per layout, desktop and wide have all five aim points in bounds throughout. Portrait briefly clips one or two at the edge on the crossing.
+
+`SHELL_TRACE=1 pnpm exec vitest run test/shell.test.ts --silent=false` runs against the physical heightfield with the mesh active. At 16 headings the six foot sockets sit 25 mm up, with the tips extending into sand. The held grip is 35–39 cm up and at most 13 cm from the intended horizontal mark. The chosen seam takes a real lash and breaks. The model costs one draw, 29,728 triangles in each pass. The 181-test integrated suite and production build passed with the physics bundle warning.
+
+**Open.** At the turn toward the mountain the portrait take peaks at 710,240 triangles and wide at 859,776. Improve the far side of the view. The bank reads like a grey extrusion on the slope. The shell needs sand shedding, stronger occlusion at its joints, less uniform gills, a broken fragment in motion and a second look at noon. The courier, distant terrain and ground are interim. No human, handset or release judgement here.

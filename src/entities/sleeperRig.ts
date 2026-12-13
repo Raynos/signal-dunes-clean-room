@@ -528,6 +528,7 @@ export class SleeperRig {
     const n = this.chunkCount++;
     const src = this.geos[n % this.geos.length];
     const geo = src.clone();
+    geo.userData.gridFaces = 12;
     geo.scale(sx / 2, sy / 2, sz / 2);
     geo.computeVertexNormals();
     const count = geo.getAttribute('position').count;

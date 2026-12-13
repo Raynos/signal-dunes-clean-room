@@ -74,3 +74,29 @@ Static dressing builds at enemy boot through `buildHuntSites`. One group per are
 | Salt pillars | 118, 91 and 127, 79 and 109, 80 |
 | Kestrel shade roofs | 208, 68 and 222, 65 |
 | Red Gate shelters | 187, 3.4 and 193, −7.3 |
+
+## Red Gate drill
+
+In the working tree after 0c5d34d I staged a level-ten rider at (182, −2), facing east. The live q=1 desktop run used the lock camera, a virtual move and attack script and the original rider model. A slash against a guarded saddle did not register a dismount. The framed catch fired the story flag once at 3.45 s. The first win was too short and another pack reached the hero within six seconds. This led to alternating heel strikes, the exposed pause after the second hoofbeat and a brief quiet period to collect the key. A lash during a memory strips the saddle without keeping the stray or issuing the story flag.
+
+Repeat with `DUEL_TRACE=1 pnpm exec vitest run test/hunts.test.ts --disableConsoleIntercept`. The long bow case found a stall at the south gate post on the fourth pass. Limit the bowed approach to 2.48 m and commit its end to the centre line. At 30 simulation updates per second the pass ends now fall on the opposite side of the gate, at least ten metres from centre. A moving archer crosses to each shoulder during the second windup. The quiet interval is 7.5 s and ends on the first new fight. A defeat instead uses a one-time position on open ground beyond detection range, facing back into the gate. Test these returns at all nine sites. The prior rest point remains unchanged.
+
+| Model | Pose hooks |
+|---|---|
+| Rusk | rusk_pass and rusk_hook while riding, then rusk_feint, rusk_heel and rusk_return on foot. Two foot plants at 0.22 and 0.61 s. Outside shoulder follows side. Opening on the pass marks the saddle. |
+| Howler | pack_call, opening on the throat |
+| Kite | dive and stoop, side at bank |
+| Longhorn | horn_charge, broken side and opening |
+| Tyrant | prism_charge, side gives the lit branch |
+| Vane | deadeye_glint |
+| Heartstone | listener_pulse |
+
+Both level-ten answers ended cleanly on seeded gear in this fixture. The first-pass lash followed by heel escapes and slashes took 82.80 s. The archer took 135.87 s with nine straight passes, eight wide hooks and thirteen weak hits. These are scripted simulations without human delays or the camera. The faster route comes in below the 90 s first target.
+
+## The wing, the throat and the floor
+
+Follow §§8 and 9. Test two clear silhouettes without relying on colour alone. The Howler swells its throat before the call and distributes the threat across a pair of visible flanks. Track the actual swollen throat with a lash endpoint. For a dive, draw one ink-dark paired wing with asymmetric primary feathers at the committed landing. Tighten it on the final descent and let it travel with the body after the crossing. Both quality tiers get the planform. Drive it by the combat simulation, place its edge on terrain and avoid another light or texture. Confirm the telegraph grows along travel, from the attacker. Honour the flash slider while preserving the line, countdown and contact.
+
+On the branch after ae844f9, the real Skull grip at (−182, −167.02) from (−182, −157) carried the level-nine motor to +7.04 m and over the committed dive. The stationary control took 101 HP. In a separate staged browser comparison, pitch −0.24, yaw 0, pause with the first dive locked and cast.alpha ≥ 0.65. Toggle only G.fx.diveShadows.mesh.visible. On a desktop DPR 1 the silhouette changed 13,302 pixels above 4% grey at 402 × 874 q=1 and 50,027 at 1440 × 900 q=2. One 392-triangle draw for one shadow. Repeat after the HUD fade settles. An earlier comparison measuring 242,314 included a tutorial fade on the left, so I discarded it. An earlier cast was too wide for portrait. The narrower silhouette and ochre edge now read across both dark shade and the hot line. The old carrier model and first-quest HUD remain in these staged checks.
+
+The old cone and sweep fill sampled the PlaneGeometry V axis in reverse. The first vertex row has V=1, and the floor drape places it at local −Z. The shaded front now travels away from the enemy. A zero flash setting skips the impact glow entirely and preserves the travelling edge and a low-intensity trace of sparks. The noise-driven puff lighting is untouched.

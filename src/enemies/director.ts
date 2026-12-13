@@ -1,5 +1,6 @@
 // Decide who can join a fight, independently of who can commit a blow. This gate is read
 // a second time at contact, including shots released just before the Singer took the rider.
+import { findOpenGround, onTerrain } from '../core/openGround';
 import { G } from '../core/g';
 import { ctx, enemies } from './util';
 import { abortToken, attackLimit, enforceLimit, tokensHeld } from './tokens';
@@ -48,6 +49,36 @@ export function inView(e: Enemy) {
     && Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) <= h + e.height * 0.25;
 }
 
+// A single walk back, outside the detection radius. Never overwrite a camp or a
+// dungeon checkpoint with a temporary retry. The actual landing uses today's collision.
+const approaches: Record<string, [number, number]> = {
+  old_clatter: [-205, 130], greyfin: [-79.5, 196], captain_rusk: [170, -5],
+  marrowjaw: [-209, -223], mother_carrion: [-183, -191], old_longhorn: [103, 97],
+  prism_tyrant: [190, 207], deadeye_vane: [210, 79], heartstone: [65, -130],
+};
+
+export function huntApproach(e: Enemy | null) {
+  if (!e?.eliteId || !e.alive || G.trials?.current || G.dungeon?.inside || G.boss?.active || e.tag?.startsWith('memory_')) return;
+  const p = approaches[e.eliteId];
+  if (!p || !G.terrain || !G.physics) return;
+  const [x,z] = p;
+  const s = findOpenGround(x, G.terrain.heightAt(x,z), z, 7, 0, q =>
+    onTerrain(q) && G.terrain.slopeAt(q.x,q.z) < 0.55 && Math.hypot(q.x - e.home.x, q.z - e.home.z) > e.aggroR + 1);
+  if (s) return { ...s, yaw: Math.atan2(s.x - e.home.x, s.z - e.home.z) };
+}
+
+export const huntHints: Record<string, string> = {
+  old_clatter: 'Jump the rush. Lash the buried claw as the bank rises.',
+  greyfin: 'Reach the flat rock. The false ripple can cross it, the fin has to turn.',
+  captain_rusk: 'Step off the road. Catch the rider as the saddle passes.',
+  marrowjaw: 'Split the pack at a rib and lash the throat as it swells.',
+  mother_carrion: 'Watch the shadow. Swing out of the socket as she dives.',
+  old_longhorn: 'Line the horn up with a salt pillar, then move across the charge.',
+  prism_tyrant: 'Cross to the dark branch as the lightning strikes.',
+  deadeye_vane: 'Reach shade before the second glint. Move while the barrel dips.',
+  heartstone: 'Look for dust at the feet of the Listeners. Strike between pulses.',
+};
+
 const warningSounds: Record<string, string> = {
   crawler: 'skitter_chitter', hound: 'jackal_growl', flyer: 'kite_screech', humanoid: 'human_shout',
   shooter: 'human_shout', rider: 'human_shout', brute: 'torspawn_grind', charger: 'torspawn_grind',
@@ -60,6 +91,7 @@ export class ThreatDirector {
   landingGrace = 0;
   private wasRiding = false;
   private retreat = 0;
+  private respite = 0;
   get count() { return tokensHeld(); }
   get limit() { return attackLimit(); }
 
@@ -81,7 +113,7 @@ export class ThreatDirector {
   }
 
   get safe() {
-    return !ctx.has || ctx.dead || ctx.inTown || protectedRide() || this.retreat > 0;
+    return !ctx.has || ctx.dead || ctx.inTown || protectedRide() || this.retreat > 0 || this.respite > 0;
   }
 
   /** Boss-created adds can be enabled by their encounter, ambient bystanders cannot. */
@@ -108,6 +140,7 @@ export class ThreatDirector {
 
   update(dt: number) {
     this.landingGrace = Math.max(0, this.landingGrace - dt);
+    this.respite = Math.max(0, this.respite - dt);
     this.retreat = Math.max(0, this.retreat - dt);
     const riding = !!G.singer?.hasPlayer || G.singer?.mode === 'called' || G.singer?.mode === 'boss';
     if (this.wasRiding && !riding) this.landingGrace = 2;
@@ -129,7 +162,19 @@ export class ThreatDirector {
     }
   }
 
+  finishDuel(e: Enemy) {
+    if (this.duel !== e || !e.eliteId || e.tag?.startsWith('memory_')) return;
+    this.withdraw(0);
+    this.respite = 7.5;
+  }
+
+  // An attack on the next group breaks the quiet. Let the killing swing finish first.
+  challenge() {
+    if (this.respite < 7.05) this.respite = 0;
+  }
+
   withdraw(seconds: number) {
+    this.respite = 0;
     this.retreat = seconds;
     this.duel = null;
     for (const e of enemies) {

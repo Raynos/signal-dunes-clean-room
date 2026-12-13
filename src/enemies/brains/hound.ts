@@ -2,14 +2,22 @@
 // and sends one or two in at a time with a committed leaping bite. The Pale Howler (and
 // Marrowjaw) howls on aggro: the pack speeds up and two more answer.
 
+import { G } from '../../core/g';
+import { segClosest } from '../../core/math';
+import type { Combat } from '../../combat/combat';
+import { RIBS } from '../huntSites';
 import type { Brain, Enemy } from '../enemy';
 import { ctx, enemies, fx, rnd } from '../util';
-import { attack, engage, reachOf, spawnNear } from './common';
+import { attack, disengage, engage, reachOf, spawnNear } from './common';
 
 const LEAP = attack({
   id: 'leap', windup: 0.45, active: 0.38, recover: 0.5, windupAction: 'windup', action: 'leap', range: 0.8,
   arc: 1.8, mult: 1, kind: 'slash', knockback: 3, pStagger: 0.45, lunge: 4.6, hitDelay: 0.1, lockAt: 0.7,
   weapon: 'leap',
+});
+const POUNCE = attack({
+  ...LEAP, id: 'pack_pounce', windup: 1.34, lockAt: 0.42, active: 0.59, recover: 1.32,
+  lunge: 6.2, hitDelay: 0.13, mult: 1.22, knockback: 6, tele: { shape: 'line', r: 7.5, w: 2.35 },
 });
 const SNAP = attack({
   id: 'snap', windup: 0.4, active: 0.16, recover: 0.45, range: 0.9, arc: 1.6, mult: 0.8, kind: 'slash',
@@ -23,6 +31,11 @@ interface S {
   size: number;
   howled: boolean;
   backoff: number;
+  side: number;
+  callCD: number;
+  caller?: Enemy;
+  listeners?: Enemy[];
+  dispose?: () => void;
 }
 
 function st(e: Enemy): S {
@@ -45,16 +58,81 @@ function refreshPack(e: Enemy): void {
   s.leaderT = 2;
 }
 
+const inGrave = (x: number, z: number) => Math.abs(x + 206) < 21 && Math.abs(z + 206) < 21;
+
+function divided(e: Enemy) {
+  if (!inGrave(e.pos.x, e.pos.z)) return;
+  for (const p of RIBS) {
+    const q = segClosest(p.x, p.z, e.pos.x, e.pos.z, ctx.px, ctx.pz);
+    if (q.d < p.r + e.radius * 0.44) return p;
+  }
+}
+
+function scatter(e: Enemy) {
+  const s = st(e);
+  for (const h of s.listeners ?? []) if (h.alive) h.despawn();
+  s.listeners = undefined;
+}
+
+function howl(e: Enemy) {
+  const s = st(e);
+  s.howled = true;
+  s.callCD = e.isElite ? 9.1 : 14;
+  disengage(e);
+  e.startBusy('howl', 'taunt', e.isElite ? 2.15 : 1.62);
+  e.stop();
+  e.facePlayer();
+  G.audio?.play('jackal_growl', { x: e.pos.x, y: e.pos.y, z: e.pos.z, pitch: 0.74, vol: 0.84 });
+}
+
+function cutShort(e: Enemy) {
+  if (e.busy !== 'howl') return false;
+  e.react('down', e.isElite ? 2.7 : 1.65);
+  e.exposedT = e.isElite ? 3.35 : 1.7;
+  for (const h of st(e).listeners ?? []) {
+    if (!h.alive) continue;
+    h.react('stagger', 0.7);
+    disengage(h);
+    st(h).backoff = 2.6;
+  }
+  fx('sand_puff', e.pos.x, e.groundY, e.pos.z, 0.8);
+  return true;
+}
+
 export const houndBrain: Brain = {
   init(e) {
-    const s: S = { leader: null, leaderT: 0, index: 0, size: 1, howled: false, backoff: 0 };
+    const s: S = { leader: null, leaderT: 0, index: 0, size: 1, howled: false, backoff: 0, side: 1, callCD: 0 };
     e.bs = s;
     e.accel = 26;
     e.turnRate = 9;
     e.maxStepUp = 1.0;
+    if (e.isElite || e.rare) {
+      const grip = (G.combat as Combat | undefined)?.addAnchor?.({
+        id: 'throat_' + e.id, label: 'Silence', pos: e.weak!.center,
+        available: () => e.alive && e.busy === 'howl' && e.weak!.active,
+        catch: () => cutShort(e),
+      });
+      s.dispose = () => { grip?.(); scatter(e); };
+      if (e.isElite) {
+        e.atkSpeed = 1;
+        e.weak!.radius = 0.43;
+      }
+    }
+  },
+
+  blocked(e, x, z) {
+    return inGrave(x, z) && RIBS.some(p => (x-p.x)**2 + (z-p.z)**2 < (p.r + e.radius * 0.59)**2);
   },
 
   idle(e, dt) {
+    if (e.isElite) {
+      const s = st(e);
+      if (s.listeners) scatter(e);
+      e.stop();
+      e.act = 'work';
+      e.actT = ((G.time?.now ?? 0) / 3) % 1;
+      return;
+    }
     if (e.pointId === 'jk_road_1') {
       e.stop();
       e.act = 'work';
@@ -78,9 +156,29 @@ export const houndBrain: Brain = {
 
   onAggro(e) {
     const s = st(e);
-    if ((e.rare || e.isElite) && !s.howled) {
-      s.howled = true;
-      e.startBusy('howl', 'taunt', 1.2);
+    if (e.isElite) {
+      // The pack emerges from opposite sides. A rib between any pair and the
+      // player turns the call into a long, interruptible answer.
+      scatter(e);
+      s.listeners = [];
+      s.side = e.tdx < 0 ? -1 : 1;
+      s.callCD = 0.5;
+      for (const side of [-1,1]) {
+        const h: Enemy | undefined = G.spawner?.spawnGroup('jackal',1,e.home.x+side*5.6,e.home.z+2,0,{
+          level: e.level, aggro: true, packId: e.packId, summoned: true,
+        })?.[0];
+        if (!h) continue;
+        s.listeners.push(h);
+        st(h).caller = e;
+        st(h).side = side;
+        h.cooldown = side === s.side ? 0.96 : 2.36;
+      }
+      e.cooldown = 2;
+      e.startBusy('alert','alert',0.76);
+      return true;
+    }
+    if (e.rare && !s.howled) {
+      howl(e);
       return true;
     }
     return false;
@@ -98,13 +196,30 @@ export const houndBrain: Brain = {
       o.buffT = 12;
       if (o.mode === 'idle') o.aggro(false);
     }
-    if (!e.summoned) spawnNear('jackal', 2, e.pos.x - e.fwdX * 10, e.pos.z - e.fwdZ * 10, 4, e);
+    if (!e.summoned && !e.isElite) spawnNear('jackal', 2, e.pos.x - e.fwdX * 10, e.pos.z - e.fwdZ * 10, 4, e);
+    if (e.isElite) {
+      e.cooldown = 0;
+      st(e).side *= -1;
+    }
     fx('dust_ring', e.pos.x, e.groundY, e.pos.z, 1);
   },
 
   fight(e, dt) {
     const s = st(e);
     if ((s.leaderT -= dt) <= 0) refreshPack(e);
+    const bone = divided(e);
+    if (e.isElite && s.callCD <= 0 && (bone || s.listeners?.some(h => h.alive && divided(h)) || s.callCD <= -3.6)) {
+      howl(e);
+      return;
+    }
+    if (bone) {
+      // Contour the rib on the chosen side. Never lunge through solid ivory.
+      disengage(e);
+      const a = Math.atan2(e.pos.x - bone.x, e.pos.z - bone.z) + s.side * 1.18;
+      e.moveTo(bone.x + Math.sin(a)*(bone.r+2.1), bone.z + Math.cos(a)*(bone.r+2.1), e.stats.run * 0.63);
+      e.facePlayer();
+      return;
+    }
     if (s.backoff > 0) {
       s.backoff -= dt;
       // Peel away after a bite before circling back in.
@@ -113,10 +228,15 @@ export const houndBrain: Brain = {
       e.moveTo(ctx.px + (ax / d) * 7, ctx.pz + (az / d) * 7, e.stats.run * 0.8, 1);
       return;
     }
+    if (s.caller && (s.caller.busy === 'howl' || e.cooldown > 0)) {
+      disengage(e);
+      e.ring(6.5, e.stats.run * 0.85, 0, ctx.yaw + s.side * 1.85);
+      return;
+    }
     const close = e.tdist < reachOf(e, SNAP) + 0.2;
     const r = engage(e, 'melee', close ? reachOf(e, SNAP) + 0.3 : 5.2, e.stats.run, dt, 3);
     if (r === 'ready') {
-      e.startAttack(e.tdist < 2.6 ? SNAP : LEAP);
+      e.startAttack(e.tdist < 2.6 ? SNAP : e.isElite ? POUNCE : LEAP);
       return;
     }
     if (r === 'wait') {
@@ -132,7 +252,39 @@ export const houndBrain: Brain = {
     if (a === LEAP && ev === 'active') fx('sand_puff', e.pos.x, e.groundY, e.pos.z, 0.5);
   },
 
+  tick(e, dt) {
+    const s = st(e);
+    if (!e.isElite && !e.rare) return;
+    if (e.mode === 'return' && s.listeners) scatter(e);
+    s.callCD -= dt;
+    const swelling = e.busy === 'howl';
+    e.weakOpen = swelling || e.exposedT > 0 || e.atkPh === 3;
+    e.pose.beat = swelling ? 'pack_call' : e.atk?.id;
+    e.pose.side = s.side;
+    e.pose.opening = swelling ? Math.min(1, e.busyT * 2.2) : +e.weakOpen;
+    if (swelling) e.facePlayer(3);
+  },
+
+  posed(e) {
+    if (!e.weak?.active || e.busy !== 'howl') return;
+    const w = e.weak.center;
+    if (!e.visual?.point('throat', w)) {
+      const r = e.radius * 0.79;
+      w.set(e.pos.x + e.fwdX*r, e.pos.y + e.height*0.92, e.pos.z + e.fwdZ*r);
+    }
+  },
+
+  onStagger(e) { return cutShort(e); },
+  onWhip(e) { return cutShort(e); },
+  onHurt(e, hit, res) {
+    if (res.weak || hit.kind === 'whip') cutShort(e);
+  },
+  modifyHit(e, hit, res) {
+    if (e.exposedT > 0) { res.dealt *= 1.46; res.weak = true; }
+  },
+
   onDeath(e) {
+    scatter(e);
     fx('blood', e.pos.x, e.groundY + 0.5, e.pos.z, e.isElite ? 1.6 : 0.8);
   },
 };

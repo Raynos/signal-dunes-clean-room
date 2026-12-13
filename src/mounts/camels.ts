@@ -239,6 +239,30 @@ export class Camels {
     return this.unlocked;
   }
 
+  /** The quest owns the retry flag and interactions. Settle both bodies and the lens before
+   * announcing the ride, so the clock and camera never see the journey back to the pen. */
+  restartRace(): boolean {
+    const m = G.motor, c = this.owned;
+    if (!c?.alive || !m || !this.unlocked || c.rider || this.phase === 'mounting' ||
+        m.state === 'dead' || m.state === 'grapple' || (m.state === 'external' && !this.riding)) return false;
+    const [x, z] = PEN.slots[0];
+    const spot = findOpenGround(x, G.terrain.heightAt(x, z), z, 5, 0, onTerrain);
+    if (!spot) return false;
+    if (this.riding) this.dismount('none');
+    if (!this.startMount(c)) return false;
+    const yaw = Math.atan2(spot.x + 84, spot.z - 62); // Dry Sister
+    c.sitting = c.exhausted = false;
+    c.stamina = 1;
+    c.bank = c.pitch = c.bob = 0;
+    c.placeAt(spot.x, spot.z, yaw);
+    this.hopFrom.copy(c.saddlePoint(_a));
+    this.hopFromYaw = yaw;
+    this.updateHop(CAMEL_TUNING.mountTime);
+    this.writeRider(c);
+    G.cam?.snap?.(yaw, -0.12);
+    return true;
+  }
+
   /** Begin the hop into the saddle (0.5 s). */
   startMount(c: Camel): boolean {
     const m = G.motor;

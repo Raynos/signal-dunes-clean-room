@@ -2,6 +2,7 @@
 // baked height texture, plus the sand shader (the look of the whole game lives here).
 
 import * as THREE from 'three';
+import { skipCut, tilesFor, VisibleTiles } from '../render/visibility';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { GRID_N, rawHeight, type TerrainData } from './height';
 import { ZONE_HALF } from './zone';
@@ -259,6 +260,9 @@ uniform sampler2D uSplatB;
 uniform sampler2D uNoiseTex;
 uniform sampler2D uTracks;
 uniform vec4 uTrackRect;
+uniform vec3 uLeftHeel;
+uniform vec3 uRightHeel;
+uniform vec2 uHeelDir;
 uniform vec3 uColSand;
 uniform vec3 uColSandLight;
 uniform vec3 uColAsh;
@@ -272,6 +276,22 @@ uniform float uSleeperAwake;
 varying vec3 vWorld;
 varying vec3 vFarN;
 varying float vOutside;
+
+// Two attached, anisotropic areas of blocked sky. The vertical separation is measured
+// from the actual displaced floor so the contact goes away as the foot steps through.
+float soleOcclusion(vec3 p) {
+  vec2 h = vec2(dot(p.xz, uHeelDir), dot(p.xz, vec2(-uHeelDir.y, uHeelDir.x)));
+  float air = max(0., abs(p.y) - 0.04);
+  vec2 q = h / (vec2(.18,.082) + air * .66);
+  return exp2(-dot(q,q) * 1.3 - air * 13.);
+}
+float footsteps(vec3 point) {
+  vec3 d = point - (uLeftHeel + uRightHeel) * .5;
+  if (dot(d,d) > 2.56) return 1.;
+  float k = exp2(-4.2*dot(d,d));
+  float foot = max(soleOcclusion(point - uLeftHeel),soleOcclusion(point - uRightHeel));
+  return (1. - .38*k) * (1. - .78*foot);
+}
 
 void main() {
   vec3 wp = vWorld;
@@ -440,9 +460,8 @@ void main() {
   // Flattened normal gives the crisp terminator that makes dunes read as dunes.
   vec3 Ns = normalize(Nd * vec3(1.0, 0.7, 1.0));
   float ndl = max(dot(Ns, L), 0.0);
-  float sh = terrainShadow(wp, wp.y);
   float shNear = getShadowMask();
-  sh *= shNear;
+  float sh = min(shNear, surfaceShadow(wp,N,wp.y));
   vec3 amb = atmoAmbient(Nd) * (0.55 + 0.45 * ao);
   // bounce: shadowed faces that look toward sunlit sand pick up warm fill
   amb += uSunColor * uColSand * 0.05 * (1.0 - sh) * max(dot(Nd, -L * vec3(1.0, 0.0, 1.0)) * 0.5 + 0.5, 0.0);
@@ -477,6 +496,7 @@ void main() {
     col = mix(col, skyR, fr * gloss * 0.85);
   }
 
+  col *= footsteps(wp);
   col = atmoFog(col, wp);
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -489,6 +509,21 @@ export class TerrainMesh {
   readonly textures: TerrainTextures;
   private levels: { mesh: THREE.Mesh; cell: number; center: THREE.Vector3 }[] = [];
   readonly trackRect = new THREE.Vector4(0, 0, 64, 0);
+
+  readonly heelL = new THREE.Vector3(0, -999, 0);
+  readonly heelR = new THREE.Vector3(0, -999, 0);
+  readonly heelDir = new THREE.Vector2(0, -1);
+
+  contact(rig: {group: THREE.Group, body: {bones: {footL: THREE.Bone, footR: THREE.Bone}}}) {
+    if (!rig.group.visible) {
+      this.heelL.y = this.heelR.y = -999;
+      return;
+    }
+    const b = rig.body.bones;
+    this.heelDir.set(-Math.sin(rig.group.rotation.y), -Math.cos(rig.group.rotation.y));
+    this.heelL.set(0,-.075,-.035).applyMatrix4(b.footL.matrixWorld);
+    this.heelR.set(0,-.075,-.035).applyMatrix4(b.footR.matrixWorld);
+  }
 
   constructor(t: TerrainData, noiseTex: THREE.Texture) {
     this.textures = buildTerrainTextures(t);
@@ -506,6 +541,9 @@ export class TerrainMesh {
       uTrackRect: { value: this.trackRect },
       uCenter: { value: new THREE.Vector3() },
       uCell: { value: 1 },
+      uLeftHeel: {value: this.heelL},
+      uRightHeel: {value: this.heelR},
+      uHeelDir: {value: this.heelDir},
       uColSand: { value: srgb(0xc69a6a) },
       uColSandLight: { value: srgb(0xdcb888) },
       uColAsh: { value: srgb(0x574a4c) },
@@ -528,16 +566,35 @@ export class TerrainMesh {
     const M = 64;
     const full = makeGrid(M, 0);
     const ring = makeGrid(M, 31);
+    // The xz displacement is entirely described by the centre, cell size and at most
+    // one coarse-grid rounding step. Give each cell a conservative full height interval.
+    const tables = skipCut('rings') ? null : [full,ring].map(g => {
+      const table = tilesFor(g,10,1.1);
+      for (const {bounds} of table.tiles) { bounds.min.y = -128; bounds.max.y = 360; }
+      return table;
+    });
     const levelCount = 7;
     for (let l = 0; l < levelCount; l++) {
       const cell = 0.5 * Math.pow(2, l);
-      const mat = l === 0 ? this.material : this.material; // shared program; per-level uniforms set in onBeforeRender
-      const mesh = new THREE.Mesh(l === 0 ? full : ring, mat);
+      const base = l === 0 ? full : ring;
+      const visible = tables && new VisibleTiles(tables[l===0?0:1]);
+      // Allocate the same number of geometry UUIDs for the uncut reference. The review
+      // harness seeds Math.random and later actors otherwise start at a different gait.
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', base.attributes.position);
+      geometry.setIndex(visible ? visible.attribute : base.index);
+      const matrix = new THREE.Matrix4().makeScale(cell,1,cell);
+      const mesh = new THREE.Mesh(geometry,this.material);
+      mesh.name = 'Sand • ' + cell + ' m';
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       mesh.castShadow = false;
       const center = new THREE.Vector3();
-      mesh.onBeforeRender = () => {
+      mesh.onBeforeRender = (_r,_s,camera) => {
+        if (visible) {
+          visible.select(camera,matrix.setPosition(center));
+          geometry.setDrawRange(0,visible.count);
+        }
         this.material.uniforms.uCenter.value.copy(center);
         this.material.uniforms.uCell.value = cell;
         this.material.uniformsNeedUpdate = true;

@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import type { CreaturePose, CreatureVisual, CreatureAction } from '../../core/contracts';
 import { boundRig } from '../visibility';
 import { atmo } from '../atmosphere';
+import { G } from '../../core/g';
+import { calcite } from './calcite';
 
 export type V3 = [number, number, number];
 /** Skin binding: one bone, or [boneA, boneB, weightOfB]. */
@@ -420,6 +422,8 @@ export interface BeastMatOpts {
   detailAmt?: number;
   /** Dust gathers on parts below this rest height (m). 0 = none. */
   dustY?: number;
+  /** Rib and growth coordinates for the white valves. */
+  calcite?: boolean;
 }
 
 export interface BeastFx {
@@ -491,10 +495,10 @@ export function makeBeastMaterial(o: BeastMatOpts): { material: THREE.MeshStanda
         ${hide ? `diffuseColor.rgb *= 1.0 + bgK * (0.34 * (bgA.r - 0.5) + 0.26 * (bgB.g - 0.5));` : ''}
         ${shell ? `float bgLine = smoothstep(0.42, 0.5, abs(fract(bgUv.y * 9.0 + bgA.b * 0.6) - 0.5));
         diffuseColor.rgb *= 1.0 + bgK * (0.3 * (bgB.r - 0.5) - 0.3 * bgLine);` : ''}
-        ${dustY > 0 ? `float bDust = smoothstep(${dustY.toFixed(3)}, 0.0, vRest.y) * (0.35 + 0.5 * bnB.r);
+        ${dustY > 0 ? `float bDust = (1.0-smoothstep(0.0, ${dustY.toFixed(3)}, vRest.y)) * (0.35 + 0.5 * bnB.r);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.44, 0.27), bDust * 0.55);` : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.46, 0.3), smoothstep(0.0, 1.0, uFade) * 0.8);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.3, 0.08), uTele * 0.16);`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.3, 0.08), uTele * 0.049);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -540,17 +544,15 @@ export function makeBeastMaterial(o: BeastMatOpts): { material: THREE.MeshStanda
           outgoingLight += bSky2 * bFres * 0.35 * (0.4 + diffuseColor.rgb);
           ` : ''}
           #endif
-          outgoingLight += vec3(4.0, 0.9, 0.15) * uTele * bFres * 0.55;
+          outgoingLight += vec3(2.5, 0.62, 0.09) * uTele * bFres * 0.47;
+          float strike = .015 + .985 * pow(1.0-bNdv,2.6);
+          outgoingLight += vec3(3.8,1.76,.73)*strike*uFlash*.9;
         }
         #include <opaque_fragment>`,
-      )
-      .replace(
-        '#include <tonemapping_fragment>',
-        /* glsl */ `gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(3.4, 3.0, 2.4), uFlash * 0.8);
-        #include <tonemapping_fragment>`,
       );
+    if (o.calcite) calcite(shader);
   };
-  mat.customProgramCacheKey = () => `beast:${o.kind}:${detail}:${detailAmt}:${dustY}:${gBase}:${gPow}`;
+  mat.customProgramCacheKey = () => `beast:${o.kind}:${detail}:${detailAmt}:${dustY}:${gBase}:${gPow}:${!!o.calcite}`;
   atmo(mat, { rim: K.rim });
   return { material: mat, fx };
 }
@@ -782,7 +784,7 @@ export abstract class Beast implements CreatureVisual {
     // hit flash: gameplay sets it to 1, we decay it
     if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * 7);
     this.flashV = Math.max(p.flash, this.flashV - dt * 9);
-    this.fx.uFlash.value = this.flashV;
+    this.fx.uFlash.value = this.flashV * (G.ui?.settings?.flash ?? 1);
     this.fx.uTele.value = damp(this.fx.uTele.value, p.telegraph, 18, dt);
     this.fx.uPower.value = damp(this.fx.uPower.value, p.power, 4, dt);
     this.resetBones();

@@ -663,6 +663,7 @@ export class Area {
     g.name = this.name;
     if (this.props.count) g.add(this.props.build(makePropMaterial(this.dust), this.name + ':props'));
     if (!this.rocks.empty) g.add(this.rocks.build(rockMaterial(this.rockPalette), this.name + ':rocks'));
+    for (const mesh of g.children) mesh.userData.sunCaster = true;
     parent.add(g);
     return g;
   }

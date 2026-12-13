@@ -429,6 +429,34 @@ describe('camels: mount, ride and step off', () => {
     expect(s.z).toBeGreaterThan(Z + 0.4); // her side of the wall
   });
 
+  test('the Dry Run restart settles Patience and rider on clear ground, facing Dry Sister', () => {
+    const camels = new Camels();
+    try {
+      const c = camels.owned!;
+      c.placeAt(X, Z);
+      motor.teleport(X, y0 + 0.02, Z);
+      c.stamina = 0;
+      c.exhausted = true;
+      c.speed = 12;
+      const count: number[] = [];
+      const off = G.events.on('mount:on', () => count.push(motor.pos.x));
+      try {
+        for (let tries = 1; tries <= 2; tries++) {
+          expect(camels.restartRace()).toBe(true);
+          expect(count.length).toBe(tries);
+          expect(count.at(-1)).toBeCloseTo(motor.pos.x);
+          expect(spotProblem(c.pos.x, c.pos.y, c.pos.z)).toBeNull();
+          expect(Math.hypot(c.pos.x - PEN.x, c.pos.z - PEN.z)).toBeLessThan(6);
+          expect(Math.sin(c.yaw)).toBeGreaterThan(0.8);
+          expect(camels.phase).toBe('riding');
+          expect(c.saddlePoint(new THREE.Vector3()).distanceTo(motor.pos)).toBeLessThan(0.001);
+          expect(c.stamina).toBe(1);
+          expect(motor.vel.length()).toBe(0);
+        }
+      } finally { off(); }
+    } finally { camels.dismount('none'); camels.dispose(); }
+  });
+
   test('mount, ride and step off a real camel by a wall: the rider lands on open ground', () => {
     const camels = new Camels();
     try {

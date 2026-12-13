@@ -427,7 +427,7 @@ export class DungeonVisual {
     const want = D.inside || inBox ? 1 : 0;
     this.under += (want - this.under) * Math.min(1, dt * 3);
     if (this.under < 0.002 && !want) this.under = 0;
-    U.uUnderground.value = this.under;
+    U.uUnderground.value = G.titleActive ? 0 : this.under;
     this.root.visible = this.under > 0 || this.nearSink(p.x, p.z);
     this.lantern.intensity = 11 * this.under;
     this.fill.intensity = 0.55 * this.under;

@@ -2,7 +2,8 @@
 
 import * as THREE from 'three';
 import { G, type Quality } from '../core/g';
-import { U, patchShaderChunks, updateAtmosphere, mood } from './atmosphere';
+import { snapLight } from './sunDepth';
+import { U, patchShaderChunks, mood } from './atmosphere';
 import { Post } from './post';
 import { Sky } from './sky';
 
@@ -129,7 +130,6 @@ export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
       G.events?.emit('game:resize', { w, h, portrait: h > w });
     },
     render(dt: number) {
-      updateAtmosphere(dt, G.time.now);
       sky.update();
       // Lights mirror the atmosphere uniforms so built-in materials match the custom shaders.
       const sd = U.uSunDir.value;
@@ -141,10 +141,7 @@ export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
       hemi.intensity = Math.PI * (1 - U.uUnderground.value * 0.94);
       // Snap the shadow focus to shadow texels so the map does not shimmer as the player moves.
       const texel = (ext * 2) / sm;
-      _v.copy(shadowFocus);
-      _v.x = Math.round(_v.x / texel) * texel;
-      _v.y = Math.round(_v.y / texel) * texel;
-      _v.z = Math.round(_v.z / texel) * texel;
+      snapLight(shadowFocus,sd,texel,_v);
       sun.target.position.copy(_v);
       sun.position.copy(_v).addScaledVector(sd, 130);
       sun.target.updateMatrixWorld();
