@@ -396,3 +396,46 @@ MEDIA_SHOTS.push({
       grip:(left?rig.body.bones.knuckleL:rig.body.bones.knuckleR).rotation.z};
   }
 });
+
+// Compare the dry, sanded, submerged and wet versions from the same lens.
+// The locations are staged. No garment state is edited.
+MEDIA_SHOTS.push({
+  id:'proof/wear',hour:'dawn',
+  sequence:['fresh','dust','pool','washed','other','damp'],
+  async setup(M,A) {
+    A.place(4,230,0);
+    await M.frames(30);
+    this.lens=()=>{
+      const p=A.g.motor.pos;
+      const h=A.g.playerRig.wear.state.w;
+      if(h>.02) M.cam({pos:[p.x-1.73,p.y+h+1.28,p.z+1.94],at:[p.x,p.y+h+.43,p.z],fov:47});
+      else M.cam({pos:[p.x+.74,p.y+.39,p.z+.87],at:[p.x,p.y+.39,p.z],fov:53});
+    };
+    this.lens();
+  },
+  async take(key,M,A) {
+    const g=A.g;
+    if(key==='dust'){
+      M.cam({yaw:0,pitch:-.22});
+      A.place(52,215,0);
+      A.stick({x:0,y:1});
+      await M.step(284);
+      A.stick(null);
+    }
+    if(key==='other')A.place(212,-54,0);
+    if(key==='pool'){
+      // Pick the margin from the loaded terrain.
+      let best=Infinity, x=-22,z=20;
+      for(let i=15;i<47;i++) {
+        const h=g.terrain.heightAt(-22+i*.2,20);
+        if(Math.abs(-14.8-h)<best){best=Math.abs(-14.8-h); x=-22+i*.2;}
+      }
+      A.place(x,z,0);
+    }
+    if(['dust','damp','washed'].includes(key))A.place(4,230,0);
+    await M.step(33);
+    this.lens();
+    await M.step(2);
+    return {wear:g.playerRig.wear.state.toArray(),hero:g.motor.pos,surface:g.motor.surface};
+  }
+});
