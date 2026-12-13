@@ -41,7 +41,7 @@ export interface SocialPerson {
   id: string; name: string; role: string; status: string; kit: string; color: number;
   pos: THREE.Vector3; companion: boolean; known: boolean; actor: Walker;
 }
-interface Traveller { view: SocialPerson; def: Adventurer; stop: number; assigned: boolean; hold: number; check: number; tired: number; drinkT: number }
+interface Traveller { view: SocialPerson; def: Adventurer; stop: number; assigned: boolean; hold: number; check: number; tired: number; drinkT: number; emergency: string }
 
 const sqDist = (a: { x: number; z: number }, b: { x: number; z: number }) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 const point = (p: { x: number; z: number; name: string }) => ({ x: p.x, z: p.z, name: p.name });
@@ -73,7 +73,7 @@ export class DesertSocial {
       this.interact.add({ id: `traveler_${def.id}`, kind: 'npc', group: 'social', x: actor.pos.x, z: actor.pos.z, y: actor.pos.y,
         radius: 2.65, prompt: `Talk to ${def.name}`, enabled: () => !this.quiet(), onUse: () => this.meet(def.id),
       });
-      return { view, def, stop: 0, assigned: false, hold: 0, check: i * 0.18, tired: 0, drinkT: 0 };
+      return { view, def, stop: 0, assigned: false, hold: 0, check: i * 0.18, tired: 0, drinkT: 0, emergency: '' };
     });
     this.people = this.travelers.map((w) => w.view);
     G.events?.on('world:happening', ({ id, phase, name }) => {
@@ -219,6 +219,7 @@ export class DesertSocial {
     const a = t.view.actor;
     if (G.dialog?.npcId === t.view.id) return;
     if (p && !quiet && sqDist(a.pos, p) < 7.5 ** 2 && Math.abs(a.pos.y - p.y) < 3) this.meetInPassing(t);
+    if (!quiet && !t.view.companion && this.respond(t)) return;
     if (t.view.companion && p && !quiet && !G.singer?.riding) { this.follow(t, p, dt); return; }
     t.tired = Math.max(0, t.tired - dt);
     if (a.path.moving) return;
@@ -244,6 +245,36 @@ export class DesertSocial {
     if (!ready) { t.stop++; return; }
     a.task = 'travel'; a.gesture = ''; a.stance = 'idle';
     t.view.status = `Heading to ${s.name}`;
+  }
+
+  private respond(t: Traveller): boolean {
+    const event = G.happenings?.active;
+    const responder = t.def.id === 'adel' || t.def.id === 'mira';
+    if (!responder || !event || event.id !== 'caravan_attack' || sqDist(t.view.pos, event.site) > 125 ** 2) {
+      if (t.emergency) { t.emergency = ''; t.assigned = false; t.check = 0; }
+      return false;
+    }
+    const a = t.view.actor;
+    const key = `${event.id}:${event.site.x},${event.site.z}`;
+    if (t.emergency !== key) {
+      t.emergency = key;
+      const x = event.site.x + (t.def.id === 'adel' ? 7 : -7);
+      const z = event.site.z + 6;
+      a.path.start(a, standNear(x, z, 6), this.routes);
+      a.speed = 3.7;
+    }
+    if (a.path.moving) {
+      a.stance = 'idle'; a.task = 'travel'; a.gesture = '';
+      t.view.status = 'Hurrying to the stranded wagon';
+      return true;
+    }
+    if (sqDist(a.pos, event.site) > 26 ** 2) return false;
+    a.stance = t.def.id === 'adel' ? 'block' : 'work';
+    a.gesture = t.def.id === 'adel' ? 'hold_flank' : 'offer_water';
+    a.task = a.gesture;
+    a.facing = event.site;
+    t.view.status = t.def.id === 'adel' ? 'Watching the wagon’s flank' : 'Passing water to the drovers';
+    return true;
   }
 
   private follow(t: Traveller, p: { x: number; y: number; z: number }, dt: number): void {
@@ -322,6 +353,7 @@ export class DesertSocial {
       t.view.status = 'On the road';
       t.view.known = t.view.actor.companion = t.view.companion = t.assigned = false;
       t.stop = t.hold = t.check = t.tired = t.drinkT = 0;
+      t.emergency = '';
     }
     this.version++;
   }

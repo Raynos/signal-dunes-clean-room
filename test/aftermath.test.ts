@@ -1,0 +1,81 @@
+import { beforeEach, expect, test, vi } from 'vitest';
+import { Events } from '../src/core/events';
+import { G } from '../src/core/g';
+import { Happenings } from '../src/quests/happenings';
+import { QuestSystem } from '../src/quests/questSystem';
+import { Story } from '../src/quests/story';
+import { Interactables } from '../src/worldlogic/interact';
+
+const SITE = { x: 19, z: 133 };
+let events: Happenings;
+let quests: QuestSystem;
+let interact: Interactables;
+
+beforeEach(() => {
+  G.events = new Events();
+  G.story = new Story();
+  G.motor = { pos: { x: -4, y: 0, z: 58 } } as typeof G.motor;
+  G.interact = interact = new Interactables();
+  quests = G.quests = new QuestSystem();
+  events = G.happenings = new Happenings(quests, () => 0);
+});
+
+test('joining late preserves a usable wagon with adjustable condition and a saved road', () => {
+  expect(events.trigger('caravan_attack', SITE)).toBe(true);
+  events.update(50);
+  const c = events.caravan!;
+  expect(c.condition).toBe(76);
+  Object.assign(G.motor.pos, SITE);
+  quests.update(0.3);
+  events.update(0.3);
+  expect(c.arrived).toBe(true);
+  expect(interact.use('caravan_snag')).toBe(true);
+  expect(interact.use('caravan_snag')).toBe(false);
+  expect(interact.use('caravan_wheel')).toBe(true);
+  expect(c.condition).toBeGreaterThan(90);
+  quests.update(70);
+  events.update(0.1);
+  expect(events.caravan).toBeNull();
+  expect(events.aftermath[0].outcome).toBe('saved');
+  expect(G.story.get('caravans_saved')).toBe(1);
+  expect(G.story.has('caravan_shade_repaired')).toBe(true);
+});
+
+test('lost wagons leave a recoverable trail across a save and credit survivors once', () => {
+  events.trigger('caravan_attack', SITE);
+  Object.assign(G.motor.pos, SITE);
+  quests.update(0.3);
+  events.update(0.3);
+  G.story.set('happening_caravan_lost', true);
+  expect(events.aftermath[0].outcome).toBe('lost');
+  expect(events.aftermath[0].markers.filter((m) => m.kind === 'broken_jar')).toHaveLength(3);
+  expect(interact.use('after_caravan_attack_0')).toBe(true);
+  const data = events.serialize();
+  events.deserialize(data);
+  expect(interact.use('after_caravan_attack_0')).toBe(false);
+  expect(interact.use('after_caravan_attack_1')).toBe(true);
+  expect(interact.use('after_caravan_attack_2')).toBe(true);
+  expect(interact.use('after_caravan_attack_2')).toBe(false);
+  expect(events.aftermath[0].outcome).toBe('rescued');
+  expect(G.story.get('caravans_saved')).toBe(1);
+});
+
+test('a missed call resolves once and returns to normal after the road crew’s next shift', () => {
+  events.trigger('caravan_attack', SITE);
+  quests.update(76);
+  expect(events.aftermath[0].outcome).toBe('ignored');
+  events.update(174);
+  expect(events.aftermath[0].outcome).toBe('resumed');
+  expect(G.story.has('caravans_saved')).toBe(false);
+});
+
+test('wake diverts the ongoing string through the evacuation and suppresses fresh calls', () => {
+  const seen = vi.fn();
+  G.events.on('story:cue', seen);
+  events.trigger('caravan_attack', SITE);
+  G.story.set('sleeper_awake', true);
+  expect(events.aftermath[0].outcome).toBe('evacuation');
+  expect(events.intercept?.status).toBe('moving');
+  expect(events.trigger('caravan_attack', SITE)).toBe(false);
+  expect(seen).toHaveBeenCalledWith({ id: 'caravan_intercept', arg: '-22,-86' });
+});
