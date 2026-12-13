@@ -12,6 +12,8 @@ export interface LashAnchor {
   id: string;
   pos: THREE.Vector3;
   label: string;
+  /** A live joint can replace a cast at the centre of its locked body. */
+  jointOf?: Actor;
   /** A load can be pulled to the player instead of the player going up. */
   catch?(): boolean;
   available?(): boolean;
@@ -127,8 +129,9 @@ export class LashAim {
       if (Math.hypot(p.x - hand.x, p.z - hand.z) > (a.range ?? grappleRange) || p.y - hand.y > T.grappleMaxRise) continue;
       const ang = angle(origin, aim, p);
       const edge = Math.atan2(a.radius ?? 0.8, origin.distanceTo(p));
-      if (ang > 19 * DEG + edge) continue;
-      const cost = ang - edge - (previous?.anchor === a ? 0.045 : 0) - (ang < edge ? 0.15 : 0.02);
+      const joint = a.jointOf && lock === a.jointOf && selected?.actor === lock;
+      if (ang > (joint ? 38 : 19) * DEG + edge) continue;
+      const cost = joint ? score - .01 : ang - edge - (previous?.anchor === a ? 0.045 : 0) - (ang < edge ? 0.15 : 0.02);
       if (cost >= score || !(a.visible?.() ?? unobstructed(hand, p, 0.6))) continue;
       selected = previous?.anchor === a ? previous : { kind: 'custom', label: a.label, pos: p, anchor: a };
       score = cost;

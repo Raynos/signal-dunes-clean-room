@@ -298,7 +298,8 @@ describe.each([30,60,120])('the Cantor’s crossing at %d Hz',hz=>{
     const start=d.motor.pos.clone().sub(boss.pos);
     const tick=()=>{
       const old=boss.yaw;
-      d.aim.copy(boss.score.arm);
+      // Stay locked to the body as the hand travels across the frame.
+      boss.aimPoint(d.aim);
       if(!cast && boss.progress>1.82 && d.combat.lashHint==='Free arm'){
         d.tap('alt');cast=true;
       }
