@@ -156,8 +156,12 @@ export function mountArrival() {
       arrival.classList.add('arrived');
       listeners.abort();
       cancelAnimationFrame(frame);
-      if (moving.matches) arrival.remove();
-      else setTimeout(() => { arrival.remove(); }, 460);
+      const expose = () => {
+        arrival.remove();
+        delete document.body.dataset.startup;
+      };
+      if (moving.matches) expose();
+      else setTimeout(expose, 430);
     },
     fail() {
       arrival.classList.add('failed');
