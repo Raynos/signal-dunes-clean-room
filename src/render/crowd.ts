@@ -150,6 +150,10 @@ export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height
     while(level<steps.length&&size>steps[level]*.91) level++;
     while(level>0&&size<steps[level-1]*.77) level--;
     if(!tailored && level<=GENERAL)level=0;
+    // Once the figure falls below the 28 mm image threshold, a phone
+    // shadow texel spans roughly the same width as a whole costume seam.
+    // Keep the same pose but omit the silhouette's internal surfaces.
+    if(phone && level>=2 && !skipCut('sunSeam'))pick.shadowLevel=3;
     if(level===pick.level)return;
     mesh.geometry=pick.active=levelFor(pick.source,level);
     pick.level=level;

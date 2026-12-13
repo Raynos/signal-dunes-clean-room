@@ -259,6 +259,25 @@ export class VisibleTiles {
   }
 }
 
+/** Reuse the same swept test for moving characters and small fittings.
+ * Three already tested the light's frustum when we see the command.
+ * A culling sphere belongs to the object for skins and instances. */
+export function movingSunReach(light:THREE.Camera,eye:THREE.Camera){
+  const sweep=new SunReach(),identity=new THREE.Matrix4();
+  const sphere=new THREE.Sphere(),bounds=new THREE.Box3();
+  const disabled=skipCut('reach')||skipCut('movingSun');
+  return (camera:THREE.Camera,obj:THREE.Object3D,g:THREE.BufferGeometry)=>{
+    if(disabled || camera!==light || !obj.frustumCulled)return true;
+    const mesh=obj as THREE.SkinnedMesh;
+    const source='boundingSphere' in obj?mesh.boundingSphere:g.boundingSphere;
+    if(!source || source.radius>12)return true;
+    sphere.copy(source).applyMatrix4(obj.matrixWorld);
+    if(!mesh.isSkinnedMesh)sphere.radius+=1.2;
+    sphere.getBoundingBox(bounds);
+    return sweep.set(eye,light,identity).reaches(bounds);
+  };
+}
+
 /** Only install on a static mesh with its own index. Restore the original for solid queries. */
 export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff' | number[], panels?: Panels) {
   const geo = mesh.geometry;

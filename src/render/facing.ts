@@ -41,12 +41,14 @@ export class Facing {
  * instance or shadow selection can be empty. Three r187 still binds the
  * program and submits a count-zero draw in that case. Skip the command,
  * keeping the renderer's paired cleanup callbacks intact. */
-export function skipEmptyBatches(renderer:THREE.WebGLRenderer) {
+export function skipEmptyBatches(renderer:THREE.WebGLRenderer,
+  reaches?:(camera:THREE.Camera,obj:THREE.Object3D,geo:THREE.BufferGeometry)=>boolean) {
   const direct=renderer.renderBufferDirect.bind(renderer);
   renderer.renderBufferDirect=(camera,scene,geo,material,obj,group)=>{
     if(geo.drawRange.count===0 || group?.count===0)return;
     if((obj as THREE.InstancedMesh).isInstancedMesh && (obj as THREE.InstancedMesh).count===0)return;
     if(geo.index?.count===0)return;
+    if(reaches&&!reaches(camera,obj,geo))return;
     direct(camera,scene,geo,material,obj,group);
   };
 }
