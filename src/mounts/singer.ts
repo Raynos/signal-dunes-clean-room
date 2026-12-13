@@ -21,6 +21,7 @@ import { SingerNav } from './singerNav';
 import { haptic } from '../core/input';
 import { angleDelta, clamp, clamp01, damp, lerp, mulberry32, smoothstep, type Rng } from '../core/math';
 import { PLAY_HALF, POI, BIOMES } from '../world/zone';
+import { singerFooting } from './singerFrame';
 
 const DEG = Math.PI / 180;
 
@@ -131,8 +132,8 @@ export const SINGER_TUNING = {
   shakeSlam: 0.9,
   shakeBreachNear: 0.5,
   /** Camera framing while on it (CameraRig.follow / roll, when the rig has them). */
-  camDist: 30,
-  camHeight: 6.5,
+  camDist: 21,
+  camHeight: 3.25,
   /** Camera roll per radian of body bank: the horizon tilts in a turn. */
   camRollK: 0.6,
   /** Hold interact in loose sand to plant the Caller when it is needed (the finale), else HUD only. */
@@ -291,6 +292,12 @@ export class Singer extends Actor {
 
   get riding(): boolean {
     return this.mode === 'riding';
+  }
+
+  get towSegment() { return this.hookSeg; }
+  get towSide() { return this.hookSide; }
+  get climbProgress() {
+    return this.riding?1:this.mode==='climb'?clamp01(this.modeT/SINGER_TUNING.climbTime):0;
   }
 
   /** Call it to a point in loose sand (the Caller). It arrives in ~12-20 s and passes alongside. */
@@ -1184,13 +1191,7 @@ export class Singer extends Actor {
 
   /** Feet point on the back at segment k (with bank). */
   private backPoint(k: number, out: THREE.Vector3): THREE.Vector3 {
-    const s = this.segments[k];
-    const yaw = this.segYaw(k);
-    // Left (horizontal) = (-cos, 0, sin). Up' = up*cos(bank) + left*sin(bank).
-    const sb = Math.sin(this.bank), cb = Math.cos(this.bank);
-    const r = s.radius * 0.95;
-    out.set(s.pos.x - Math.cos(yaw) * sb * r, s.pos.y + cb * r, s.pos.z + Math.sin(yaw) * sb * r);
-    return out;
+    return singerFooting(this.segments[k],this.bank,out);
   }
 
   private riderUpdate(dt: number) {
@@ -1339,13 +1340,20 @@ export class Singer extends Actor {
     } else this.goLost();
   }
 
-  private readonly camFollow = { dist: SINGER_TUNING.camDist, height: SINGER_TUNING.camHeight, yaw: 0 };
+  private readonly camFollow = { dist: SINGER_TUNING.camDist, height: SINGER_TUNING.camHeight, yaw: 0, tow: 0 };
 
   private camFrame(on: boolean) {
     const c = G.cam as any;
     if (!c) return;
     if (on) {
-      this.camFollow.yaw = this.heading;
+      // Come round outside the hooked flank while the rider is still
+      // skiing. Cross back to the centre only when both boots clear the lip.
+      const tow = 1-smoothstep(.64,1,this.climbProgress);
+      const side = this.segYaw(this.hookSeg)+this.hookSide*.94;
+      this.camFollow.tow = tow;
+      this.camFollow.yaw = this.heading+angleDelta(this.heading,side)*tow;
+      this.camFollow.dist = lerp(SINGER_TUNING.camDist,this.mode==='hooked'?12.8:15.7,tow);
+      this.camFollow.height = lerp(SINGER_TUNING.camHeight,1.82,tow);
       if ('follow' in c) c.follow = this.camFollow;
       if ('roll' in c) c.roll = this.bank * SINGER_TUNING.camRollK;
     } else {
