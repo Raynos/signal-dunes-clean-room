@@ -87,6 +87,8 @@ export class Input implements InputApi, TouchHost, PadHost {
   private lastMouseClientY = Number.NaN;
   private contextKey = '';
   private contextTimer = 0;
+  private padContext = false;
+  private padContextTimer = 0;
 
   get aimAssist(): number { return this.settings.aimAssist; }
   /** Set by the camera while in first person; gyro aim only applies when this is true. */
@@ -219,7 +221,9 @@ export class Input implements InputApi, TouchHost, PadHost {
     this.dropGameplayEdges();
     if (!on) {
       clearTimeout(this.contextTimer);
+      clearTimeout(this.padContextTimer);
       this.contextTimer = 0;
+      this.padContextTimer = 0;
       this.touch.releaseAll();
       this.cancelCombat();
     }
@@ -388,6 +392,27 @@ export class Input implements InputApi, TouchHost, PadHost {
     return new Map([...resolvedKeys(bindings)].map(([key, action]) => [key, IDX[action]]));
   }
   setPadAction(a: number, on: boolean): void {
+    if (a === IDX.interact) {
+      if (this.padContext) {
+        if (!on) {
+          this.padContext = false;
+          if (this.padContextTimer) {
+            clearTimeout(this.padContextTimer);
+            this.padContextTimer = 0;
+            if (this._enabled) this.tap(a);
+          }
+        }
+        return;
+      }
+      if (on && this._enabled && this.cnt[SRC_PAD * NA + a] === 0 && G.ui?.hud?.contextAvailable) {
+        this.padContext = true;
+        this.padContextTimer = window.setTimeout(() => {
+          this.padContextTimer = 0;
+          if (this._enabled) G.ui?.hud?.openContext();
+        }, 390);
+        return;
+      }
+    }
     this.setSrc(SRC_PAD, a, on);
   }
   padActivity(): void {
@@ -510,7 +535,9 @@ export class Input implements InputApi, TouchHost, PadHost {
   /** Physical holds cannot be re-fired just because a background tab regains focus. */
   private clearHeld = (): void => {
     clearTimeout(this.contextTimer);
+    clearTimeout(this.padContextTimer);
     this.contextTimer = 0;
+    this.padContextTimer = 0;
     this.contextKey = '';
     this.keysDown.clear();
     this.moveKeys.fill(0);

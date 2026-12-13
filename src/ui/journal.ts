@@ -88,7 +88,9 @@ function voiceStrip(voices: readonly number[]): string {
 }
 
 function fieldNotes(state: JournalState): [string, string] {
-  const encounters = [...state.observations].map(([name, text]) => `<article class="field-entry"><h4>${esc(name)}</h4><p>${esc(text)}</p></article>`).join('');
+  const notes: { id: string; name: string; tell: string; answer: string }[] = G.fieldJournal?.notes?.() ?? [];
+  const encounters = notes.length ? notes.map((note) => `<article class="field-entry"><h4>${esc(note.name)}</h4><p>${esc(note.tell)}</p><p>${esc(note.answer)}</p></article>`).join('')
+    : [...state.observations].map(([name, text]) => `<article class="field-entry"><h4>${esc(name)}</h4><p>${esc(text)}</p></article>`).join('');
   const read = state.conversations.slice(-24).reverse().map((line) => `<article class="field-entry"><h4>${esc(line.speaker)}</h4><p>${esc(line.text)}</p></article>`).join('');
   return [
     `<h3 class="h2">Controls</h3>${controlGuide()}${encounters ? `<h3 class="h2">Observed creatures</h3>${encounters}` : ''}`,
@@ -113,5 +115,6 @@ export function controlGuide() {
     line('Skills', touch ? 'Tap the skill pad, drag up and inward for the second skill, outward for Signal Burst.' : `${key('skill1')}, ${key('skill2')}, ${key('skill3')}`),
     line('Drink', touch ? 'Tap the flask.' : key('heal')),
     line('Interact', touch ? 'Tap the prompt. Hold when several options are nearby.' : key('interact') + ' or hold for alternatives.'),
+    ...(touch || pad ? [] : [line('Road Channel', 'L')]),
   ].join('')}</dl>`;
 }
