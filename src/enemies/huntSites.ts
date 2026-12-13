@@ -4,7 +4,8 @@ import { Vector3, type Object3D } from 'three';
 import { G } from '../core/g';
 import { addStaticGeometry } from '../core/physics';
 import { Area, DUST, M, S, boulder, curve, sheetGeo, tubeGeo } from '../world/dressing/kit';
-import { PAL, lanternBody } from '../world/dressing/furniture';
+import { PAL } from '../world/dressing/furniture';
+import { stageDeck } from '../world/dressing/redStandard';
 
 export const TONGUE = { x: -64, z: 203 };
 export const RIBS = [
@@ -144,16 +145,7 @@ function shade(a: Area, p: Post) {
       b.beam(side * 1.63, h - 1.22, -0.92, side * 1.63, h - 0.23, 0.38, 0.15, { color: PAL.wood, surf: S.WOOD });
       b.beam(-1.9, h - 0.26, side * 0.92, 1.9, h - 0.26, side * 0.92, 0.19, { color: PAL.woodDark, surf: S.WOOD });
     }
-    for (let i = 0; i < 12; i++) {
-      b.box(-1.815 + 0.33 * i, h - 0.17, 0, 0.317, 0.17, 2.65 + a.rng() * 0.12,
-        { surf: S.WOOD, color: PAL.woodDark, color2: i % 4 ? PAL.wood : PAL.woodPale, ry: (a.rng() - 0.5) * 0.036 });
-    }
-    for (let i = 0; i < 5; i++) {
-      const px = -1.76 + i * 0.71;
-      const len = i === 2 ? 1.2 : 0.25 + a.rng() * 0.43;
-      b.box(px + 0.33, h - len, -1.45, 0.68, len, 0.04, { color: i === 2 ? 0xe0a14f : 0x781c1c, surf: S.CLOTH, sway: 0.1 });
-    }
-    lanternBody(b, 1.66, h - 0.88, -1.09, 0.89);
+    stageDeck(b,h,a.rng);
   });
   a.solid(x, y + h - 0.13, z, 1.97, 0.13, 1.31, yaw);
 }

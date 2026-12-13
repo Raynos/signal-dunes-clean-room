@@ -11,6 +11,7 @@ import { raycastWorld } from '../../core/physics';
 import { Area, M, S, DUST, curve, cylGeo, sheetGeo, tubeGeo } from './kit';
 import { PAL, banner, cairn, campfire, fence, goods, lanternBody, palm, rack, reeds, signpost, tent } from './furniture';
 import { buildRoostDescent } from './roostDescent';
+import { underGate } from './redStandard';
 import { buildPulpitHoist } from './pulpitHoist';
 import { buildErgHaulway } from './ergHaulway';
 import { makeWater } from './water';
@@ -168,6 +169,7 @@ function listeners(A: Area) {
 }
 
 function redGate(A: Area) {
+  underGate(A);
   const b = A.props, n = { x: 190, z: -14 }, s = { x: 191, z: 10 };
   for (const p of [n, s]) { const y = A.h(p.x, p.z); b.cyl(p.x, y - 1, p.z, 0.18, 0.34, 15, { seg: 6, color: PAL.woodDark, surf: S.WOOD, ground: y }); A.post(p.x, y, p.z, 6, 0.4); }
   const y0 = A.h(n.x, n.z) + 13.6, y1 = A.h(s.x, s.z) + 13.6;

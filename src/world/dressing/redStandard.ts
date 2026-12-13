@@ -1,0 +1,183 @@
+// The Hollow Banner has an actual hole. From across the pass you can see
+// the opposite wall (or the sun) through the same mark as the rider’s flag.
+import * as THREE from 'three';
+import { type Batch, type Area, M, S, tubeGeo } from './kit';
+import { oilLantern } from './lastwaterFixtures';
+import { plank } from './wreckWood';
+import { loomPanel } from './shelter';
+
+const {sin,cos,abs,PI}=Math;
+const wine=0x701924, madder=0xad2c1a, coal=0x241e27, straw=0xeab860, flax=0xffe1a4;
+const yarn={surf:S.CLOTH,ground:null,double:true};
+const cord={surf:S.WOOD,ground:null,color:0x9a6439,color2:0xd5a566,round:true};
+const binding={surf:S.CLOTH,ground:null,color:0x4b2822,color2:0x9e3a1c,close:true};
+type P=[number,number,number];
+
+export function lashPost(b:Batch,x:number,y:number,z:number,r:number,turns=3,red=false){
+  const n=turns*9;
+  const tie=Array.from({length:n+1},(_,i)=>{
+    const a=PI*2*i/9+1.4;
+    const d=r+.003*cos(a+6*i);
+    return new THREE.Vector3(x+d*cos(a),y+.026*i/9+.006*sin(a),z+d*sin(a));
+  });
+  const g=tubeGeo(tie,.015,5);
+  b.add(g,null,red?binding:{...cord,close:true});
+  g.dispose();
+  const end=tie[n];
+  b.beam(end.x,end.y,end.z,end.x+.02,y-.077,end.z+.046,.018,{...cord,close:true});
+}
+
+function dyedSheet(b:Batch,cols:number,rows:number,drop:number,cut:(u:number,v:number)=>P,
+  dye:(u:number,v:number)=>number,light:(u:number,v:number)=>number,wind:number){
+  const g=loomPanel(cols,rows,cut);
+  const uv=g.attributes.uv, colors=new Float32Array(uv.count*3);
+  const c=new THREE.Color();
+  for(let i=0;i<uv.count;i++){
+    const u=uv.getX(i),v=uv.getY(i);
+    c.setHex(dye(u,v)).multiplyScalar(light(u,v)).toArray(colors,i*3);
+  }
+  g.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  b.add(g,null,{...yarn,shadowLevel:0,sway:(_,h)=>Math.min(1,Math.max(0,-h/drop))**1.3*wind});
+  g.dispose();
+}
+
+const opening=[[.5,.165],[.765,.39],[.5,.615],[.235,.39],[.5,.165]];
+const edge=[[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5],[0,0],[.5,0]];
+const warp=[straw,flax,coal,wine,madder,madder,wine,madder,coal,straw,wine];
+
+/** Local origin at the middle of the rope. The four gores meet at
+ * identical knots from the cut to the hem, including at reduced detail. */
+export function hollowBanner(b:Batch,w:number,h:number,seed:number,wind=.39){
+  for(let q=0;q<4;q++){
+    const a=opening[q],z=opening[q+1];
+    const cut=(u:number,v:number):P=>{
+      const side=u<.5?0:1;
+      const start=edge[q*2+side],end=edge[q*2+side+1],t=2*u-side;
+      const depth=[0,.052,.11,.17,.34,.56,.68,.77,.834,.89,1][Math.round(v*10)];
+      const at=(k:number)=>(a[k]*(1-u)+z[k]*u)*(1-depth)+depth*(start[k]*(1-t)+end[k]*t);
+      const across=at(0),fall=at(1);
+      const fold=sin(16*across+.72*fall+seed)+.39*cos(27*across+seed+fall*3.7);
+      const tip=fall**7*(.175*abs(2*across-1)+.044*sin(62*across+seed)**6);
+      return [w*(across-.5+.038*fold*fall**2+.045*sin(seed)*fall),
+        -h*(fall-tip+.014*fold*fall),w*(.052*fold-.069*fall-.105*fall**3)];
+    };
+    dyedSheet(b,12,10,h,cut,(_,v)=>warp[Math.round(10*v)],
+      (u,v)=>.8+.14*cos(15*u+q+2*v)+.12*sin(47*u+v*31+seed)+.1*v,wind);
+  }
+  for(let i=-2;i<=2;i++){
+    const x=i*w*.212;
+    b.beam(x,-.086,0,x,.043,.008,.014,{...cord,close:true});
+    b.beam(x-.012,.027,.016,x+.017,-.058,-.042,.009,{...cord,close:true});
+  }
+}
+
+/** Shorter strips flanking the uncut approach to a roof. */
+export function gateRibbon(b:Batch,w:number,h:number,seed:number,colour=wine,wind=.4){
+  const at=(u:number,v:number):P=>{
+    const fold=sin(15*u+seed+v*.9)+.37*cos(38*u+seed+v*1.6);
+    const hem=.14*v**6*(1-abs(2*u-1))+.105*v**8*sin(11*u+seed)**8;
+    return [w*((u-.5)*(1-.08*v)+.062*v*sin(seed)),-h*(v-hem+.014*v*fold),
+      .059*w*fold-.079*h*v*v+.063*v*sin(seed+v*4)];
+  };
+  dyedSheet(b,12,12,h,at,(u,v)=>{
+    const i=Math.round(u*12),j=Math.round(v*12);
+    if(i===0||i===12||j===0||j===12)return coal;
+    if(i===1||i===11||j===10)return straw;
+    return j<2?wine:colour;
+  },(u,v)=>.74+.13*sin(u*27+seed+v*2)+.15*cos(u*13-v)+.19*v,wind);
+}
+
+const brass={surf:S.METAL,color:0xac6b35,color2:0xffc976,ground:null};
+const iron={surf:S.METAL,color:0x352836,color2:0x705041,ground:null};
+const timber={surf:S.WOOD,color:0x47261c,color2:0x865238,ground:null};
+const cap={surf:S.WOOD,color:0x573326,color2:0xa76a42,ground:null};
+const planks=[0x875432,0x70432d,0x925c3c,0x603b29,0x855a39];
+
+/** The four legs and the roof use the existing hunt solid. The bright
+ * rising ring sits on the grapple point shared by the two pass stages. */
+export function stageDeck(b:Batch,h:number,rand:()=>number){
+  for(let i=0;i<12;i++){
+    const x=-1.815+.33*i, reach=1.325+rand()*.06, skew=(rand()-.5)*.046;
+    plank(b,[x-skew,h-.085,-reach],[x+skew,h-.085,reach],[0,1,0],.327,.17,planks[i%5],9183+i*43,i%5===2 ? .216 : 0);
+    for(const z of [-.92,.92])b.cyl(x,h-.01,z,.027,.027,.024,{...iron,seg:6,close:true});
+  }
+  plank(b,[-2.024,h-.188,-1.396],[2.024,h-.188,-1.396],[0,0,-1],.233,.102,0x52271d,3314);
+  for(const side of [-1,1]){
+    const x=1.63*side;
+    for(const j of [-.92,.92]){
+      lashPost(b,x,h-.54,j,.141,4,true);
+      lashPost(b,x,.48+.077*side,j,.171,3);
+      b.cyl(x,h+.344,j,.114,.133,.084,{...brass,seg:8});
+      b.cyl(x,h+.408,j,.018,.106,.155,{...iron,seg:7});
+    }
+    b.beam(x,.41,-.92,x,h-.273,.92,.078,timber);
+    b.beam(x,.41,.92,x,h-.273,-.92,.078,timber);
+    b.beam(x,h-.95,-.92,x,h-.192,-1.447,.081,cap);
+    b.beam(x,h-.789,-1.27,x,h-.216,-1.27,.024,iron);
+  }
+  for(let i=0;i<5;i++){
+    const x=(i-2)*.748;
+    const len=i===2?1.31:.43+rand()*.51;
+    b.frame(x,h-.116,-1.44,PI,()=>{
+      if(i===2)hollowBanner(b,.744,len,1.7,.24);
+      else gateRibbon(b,.65,len,i*.74,i%2===0?wine:madder,.23);
+    });
+  }
+  const grip=new THREE.TorusGeometry(.134,.034,6,16);
+  b.add(grip,M(0,h+.16,-.73),{...brass,glow:.105});
+  grip.dispose();
+  for(const s of [-1,1])b.beam(s*.19,h-.01,-.73,s*.082,h+.073,-.73,.043,brass);
+  oilLantern(b,1.63,h-1.217,-1.28,1.23,true);
+}
+
+/** The old high line remains visible on the mesa. These lower ropes
+ * span the real gap between the walls where the road bends into shade.
+ * Keep the central hem above a mounted pass and outside the two throws. */
+export function underGate(A:Area) {
+  const b=A.props;
+  const bed=A.h(190,-2);
+  const span=(x:number,lo:number,hi:number,h:number,dip:number,main:boolean)=>{
+    const pts:THREE.Vector3[]=[];
+    const at=(u:number)=>new THREE.Vector3(x+.116*sin(PI*u),bed+h-dip*u*(1-u)*4+.58*u,lo+(hi-lo)*u);
+    for(let j=0;j<=32;j++)pts.push(at(j/32));
+    const rope=tubeGeo(pts,main ? .057 : .043,6);
+    b.add(rope,null,{...cord,color:0x573929});
+    rope.dispose();
+    for(const i of [-2,-1,0,1,2]){
+      const u=.5+i*.142,p=at(u);
+      const half=main&&i===0?1.026:main ? .529 : .392;
+      const riseA=at(u-half/(hi-lo)),riseB=at(u+half/(hi-lo));
+      // A short wooden spreading bar, tied at both ends to the loaded catenary.
+      const drop=Math.max(p.y-riseA.y,p.y-riseB.y,.045)+.237;
+      b.beam(p.x,p.y-drop,p.z-half-.075,p.x,p.y-drop,p.z+half+.075,main ? .047 : .032,timber);
+      for(const q of [riseA,riseB])b.beam(q.x,q.y+.02,q.z,p.x,p.y-drop-.034,q.z,.025,cord);
+      b.frame(p.x,p.y-drop,p.z,PI/2,()=>{
+        if(main&&i===0)hollowBanner(b,2.09,2.76,.39,.54);
+        else gateRibbon(b,2*half,main?(i%2?1.85:2.12):1.37+.33*sin(i*1.42+2),i+2,
+          i%2===0?wine:main?madder:0x492733,.48);
+      });
+    }
+  };
+  span(189.82,-7.71,3.54,9.93,1.24,true);
+  span(183.64,-9.6,2.68,11.52,1.21,false);
+
+  // Driven wall pins, doubled braces and an oil cup in each of the two
+  // dark pockets between the stages. The lights use the campfire budget.
+  const bracket=(x:number,z:number,sign:number,offset:number)=>{
+    b.frame(x,bed+offset,z,sign>0?PI:0,()=>{
+      b.beam(0,.12,.87,0,.12,-.8,.095,timber);
+      b.beam(0,-.74,.8,0,.12,-.4,.077,cap);
+      b.beam(0,.54,.28,0,-.72,.28,.116,timber);
+      for(const h of [-.64,.42]){
+        b.beam(0,h,.92,0,h,.12,.069,iron);
+        b.cyl(0,h,.107,.103,.113,.047,{...brass,seg:7,rx:PI/2});
+      }
+      b.beam(0,.137,-.695,0,-.14,-.695,.024,iron);
+      oilLantern(b,0,-.72,-.695,1.71,true);
+      lashPost(b,0,.203,.28,.129,5,true);
+      b.frame(.045,.04,-.242,PI/2,()=>gateRibbon(b,.36,1.09,4.6,wine,.16));
+    });
+  };
+  bracket(188,.27,-1,2.965);
+  bracket(192,-5.55,1,3.17);
+}

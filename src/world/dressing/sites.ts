@@ -278,6 +278,11 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
       if (r.id === 'south' && i === 1) {
         wreckFirstCairn(A, x, z);
         preserveSiteRolls(A, 32, 8);
+      } else if(r.id==='east' && i===3) {
+        // The original post sat in the centre of the charge. Mark the
+        // light edge of the cut, outside Rusk's approach and both grips.
+        wreckFirstCairn(A,179.15,2.21);
+        preserveSiteRolls(A,32,8);
       } else cairn(A, x, z, 1.5, PAL.saffron);
     }
   }
