@@ -319,3 +319,27 @@ All six sequences across desktop, portrait and landscape gave 1,074 sample frame
 The initial two-hand fit reduced the error between the left socket and shaft to under a millimetre. The original lunge left 154 mm of air. The first overhead put the head 592 mm below the floor. Also test the opposite failure. Across a downhill plane the first correction still missed by 272 mm. Now the deliberate plant seeks the plane through the loaded hip and follows the rebound. `test/palm.test.ts` samples every vertex in the held mesh against the contact plane, with 181 poses for each of ten clips on five grades, and separately tests the first active attack frame at 30, 60 and 120 Hz. This models a local plane. Stairs, ledges and fast changes of grade need separate play checks.
 
 Frame 319 of the new rope shot on the landscape browser phone tier at `b79310c` submits 225 draws and 878,405 triangles. Of those, 59,924 belong to the mountain's independent sun pass and 183,639 to the close shadow map. That is over the 184 / 671,000 guard. `tools/look/lenses.mjs --profile` now reports the passes and largest contributors at every recorded beat.
+
+### 13 Dec · The weight of a moving mountain · §§1, 4 and 7
+
+The landscape phone layout at the rope exceeded the guard even after the first hand and crowd pass. Measurements include driver calls for color, the sun over the Sleeper, local shadow and post. A beat is one exposure at the indicated fixed step. Peaks are per column.
+
+| Revision and change | Peak calls | Peak triangles |
+|---|---:|---:|
+| Rope at `6f63a71`, ten beats of `proof/supply` | 228 | 878,405 |
+| One cluster of seven original facets per heart | 192 | 878,405 |
+| Fit seven displaced sand rings to the two height surveys | 192 | 822,385 |
+| Cull each rigid third-person fitting against the lens and light | 171 | 815,234 |
+| Rejected first cut of the moving mass | 171 | 864,720 |
+| Lock fracture rims, start cuts from the original survey and retain the earlier body shadow grid | 171 | 723,986 |
+| Sweep local shadow casters toward the shot, `5e3c314` | 171 | 658,180 |
+
+Reproduce with `node tools/look/lenses.mjs --profile --views d,l,p --out shots/mass proof/supply proof/narrows golden/first-sight golden/the-pulpit golden/well-pool golden/boss-dusk golden/erg-from-above`. Compare `--q nocull=reach`, `--q nocull=pieces` or `--q nocull=relief` one at a time. The original positions, body collision queries and attachment palette remain live. Under the local sun we reject a box only when it cannot cast into the camera at *any* point along the sun ray. The previous reach run of the same sequence peaked at 658,130. Dust, shake and the step of the giant change slightly across boots. The sequence is useful for shape review and work counts, unsuitable for a strict pixel equality claim.
+
+All 21 desktop-browser exposures ran without console errors. No guard breach in the stills, the sampled sequence beats or the twelve extra frames recorded at the end of each. The heaviest initial landscape view of `proof/narrows` took 176 draws and 657,484 triangles. This leaves little room for additional work. No handheld timings, exhaustive sweep through the plateau shadow refresh, sustained play or thermal test established by these checks. 551 tests and the production build passed on `5e3c314`. The large compressed physics payload is still outstanding.
+
+### The four hands · §§7, 8 and 11
+
+[Current proxy](look/baseline/choir.jpg) and [concept study](look/targets/choir.jpg) with [prompt and provenance](look/targets/README.md#the-choir-loft). Play the entrance of movement one. Left chime centre holds near x=35%, its plinth near x=38%, the wall terminates at x=69%, right pillar at x=93%, floor contact at x=51%, y=89%. Allow the performer its actual height of 4.3 m. The target's right pillar has shifted about 2% and the lens is a guide. The first upper hand in the target is high, the grip is on its own arm.
+
+On the 1440 px source, the proxy hood starts at y=446. Aim for the mask near y=235 with its pipes extending higher. The torso lacks an opening. A roughly 60 px black circle should remain separate from the collar, the right grip and every hand at rest. The other two hands are absent, the baton crosses the wrong palm, and the free swing label can hang in space. Measure the aperture and the four wrists against gameplay coordinates. Behind the figure, the wall symbols are flat paint. Resolve the carved edge, the structure holding the light and individual wear in the stone floor in the same shot.

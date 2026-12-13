@@ -53,6 +53,9 @@ An inhabited desert seen at walking height. At first sight the white road and th
 - The normal desktop Continue from the earned Banner delivery cleared all three Undercroft rooms, tuned the three chords, and beat all three Cantor phases in one attempt. The courier had 191 of 485 health and zero drinks at the fall. The run used surveyed turn points through the two gallery turns and took the actual Keeper rope to the surface.
 - Native touch input planted the first Caller from (30.89,110.03) and reached Chapter X in 16 seconds at level 15 and full health. Separate 30 and 60 Hz runtime motor checks walked from the actual supply exit, rejected the unsafe footing, then caught and climbed the clear broadside. They include maintaining a local pass when the Sleeper asks for a distant summon. Separate 30 and 60 Hz mounted input checks followed the west evacuation route from that broadside. The Singer crossed Bone Road and the live WakeField sheltered the wagon before 52 s of the 62 s window, with all health retained.
 
+- [Staged postgame memory return](story-proof/memory-return-staged.jpg). Desktop inputs walked from the Kettle House to Onnoway’s wall, entered the Rusk memory and left through Pause. A second entry followed by browser reload reached the ordinary title, then Continue returned to the wall at (−14.10, −12.95, −7.14). The game kept both attempts, the Kettle checkpoint, 535 health and three drinks. The staged world retained its dead mountain.
+- [Staged postgame rescue](story-proof/north-rescue-staged.jpg). From the Kettle House the courier walked to the north wreck and used all three prompts at full health. Salek and Nadi advanced toward Lastwater after the rescue. The save held the repaired shade and the wagon pulled off the road.
+
 ## Presentation handoffs
 
 | Moment | Live input |

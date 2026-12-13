@@ -212,22 +212,24 @@ describe('the owned camel (the place this room saves)', () => {
 });
 
 describe('the Sleeper', () => {
-  function fakeUzur() {
-    return {
-      cores: [0, 1, 2, 3].map((i) => ({ def: { id: 'c' + i }, index: i, broken: false, alive: true, hp: 1, maxHp: 1 })), limbWeak: [false, false, false, false], root: { x: 138, z: -178 }, yaw: 0, phase: 0,
-      mixer: { snap() {} }, entered: '' as string, enterState(s: string) { this.entered = s; }, startMove() {},
-    } as any;
-  }
-  test('where it stood loads only in the same world; unknown states stay dormant', () => {
-    const a = fakeUzur();
-    UzurTor.prototype.restore.call(a, { broken: [], state: 'awake', x: 100, z: -150, yaw: 2 }, true);
-    expect([a.root.x, a.root.z, a.yaw, a.entered]).toEqual([100, -150, 2, 'roam']);
-    const b = fakeUzur();
-    UzurTor.prototype.restore.call(b, { broken: [], state: 'awake', x: 100, z: -150, yaw: 2 }, false);
-    expect([b.root.x, b.root.z, b.yaw, b.entered]).toEqual([138, -178, 0, 'roam']);
-    const c = fakeUzur();
-    UzurTor.prototype.restore.call(c, { broken: 'x', state: 'bogus', x: 1e9, z: 0 } as any, true);
-    expect([c.root.x, c.entered]).toEqual([138, '']);
+  test('where it stood loads only in the same world and unknown states stay dormant', () => {
+    // The controller can restore a save before actor registration. Use its
+    // real pose mixer and all six cores, including the fallen checkpoint.
+    const standing = { broken: [], state: 'awake', x: 100, z: -150, yaw: 2 };
+    const a = new UzurTor();
+    a.restore(standing, true);
+    expect([a.root.x, a.root.z, a.yaw, a.state, a.move]).toEqual([100,-150,2,'roam','walk']);
+    const b = new UzurTor();
+    const initial = [b.root.x,b.root.z,b.yaw];
+    b.restore(standing, false);
+    expect([b.root.x,b.root.z,b.yaw,b.state,b.move]).toEqual([...initial,'roam','walk']);
+    const c = new UzurTor();
+    c.restore({ broken: 'x', state: 'bogus', x: 1e9, z: 0 } as any, true);
+    expect([c.root.x,c.root.z,c.yaw,c.state]).toEqual([...initial,'dormant']);
+    const d = new UzurTor();
+    const broken = d.cores.slice(0,4).map(c=>c.def.id);
+    d.restore({...standing,broken}, true);
+    expect([d.root.x,d.root.z,d.yaw,d.state,d.move,d.brokenLegs]).toEqual([100,-150,2,'roam','none',4]);
   });
 });
 

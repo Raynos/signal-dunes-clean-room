@@ -24,6 +24,8 @@ Select portrait or landscape with `--orientation`. `--verifyMenus` checks the ac
 
 `--until ending` follows the final storyline through its completion record, opens the credits and returns to Lastwater. The pilot opens the record again from Pause and checks the same completed summary. After a natural finish, `--reload --until ending` verifies that the existing title Continue restores that saved record and repeats the same checks.
 
+Use `--until chest` or `--until crown` to pause at the next Uzur-Tor phase. Add `--ram-legs` to call and climb the Singer before steering through leg contacts, or `--ram-chest` to line up a chest ram and shoot while the mountain slumps. The regular path shoots from the ground if the two rear legs are already down. The pilot reads world collision and available core positions to pick a firing position. It then walks, aims, draws and releases normally. Continue using the same profile and the same earned equipment when switching approaches.
+
 The pilot can also be driven by individual touches. Run one command at a time while the automated route is stopped. `state` reads the live trace and `tap close Resume` continues from a pause. `look` takes yaw and pitch radians. `walk` takes horizontal and forward stick axes and a duration in milliseconds. An optional fourth argument is a pad to hold alongside the stick. `press` uses visible screen coordinates and a duration. `shot` saves the complete frame.
 
 ```sh

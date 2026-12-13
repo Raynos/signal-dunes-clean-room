@@ -42,6 +42,7 @@ export function observe() {
   const camelTarget = g.camels.target;
   const skill = g.rpg.skillsFor(g.combat.stance === 'ranged' ? 'ranged' : 'melee')[0];
   const mountain = g.boss?.active && g.boss.id === 'sleeper' ? g.uzur : null;
+  const ram = mountain?.phase === 2 ? mountain.cores[4].center.clone().lerp(mountain.cores[5].center, .5) : null;
   const cantor = g.dungeon?.cantor?.engaged ? g.dungeon.cantor : null;
   const dangers = mountain?.hazards.list.filter(hazard => !hazard.hit).flatMap((hazard) => {
     const { x, z, shape, r, r0, life, t, delay } = hazard;
@@ -70,7 +71,8 @@ export function observe() {
     pin, route: route ? { next: route.next, final: route.final, distance: route.distance, blocked: route.blocked } : null,
     nearby, prompt: g.interact?.nearest ? { id: g.interact.nearest.id, text: g.interact.nearest.prompt } : null,
     enemy, lock: g.combat.lockTarget?.id, duel: g.threats?.duel?.id, inCombat: g.combat.inCombat, action: g.combat.action?.anim,
-    stance: g.combat.stance, ads: g.combat.adsOn, lash: target ? screen(target) : null, lashHint: g.combat.lashHint,
+    stance: g.combat.stance, ads: g.combat.adsOn, drawCharge: g.combat.charge,
+    lash: target ? screen(target) : null, lashHint: g.combat.lashHint,
     grip: target ? { ...point(target), id: rig?.choice?.anchor?.id, actor: rig?.choice?.actor?.id,
       kind: rig?.choice?.kind, src: rig?.choice?.lip?.src } : null,
     grips, targets, aimOrigin: point(g.cam.aimOrigin), aimDir: point(g.cam.aimDir),
@@ -79,6 +81,8 @@ export function observe() {
     camel: point(g.camels.owned?.pos), camelPrompt: camelTarget ? g.camels.promptFor(camelTarget) : null,
     camelCalled: Boolean(g.camels.called),
     singer: g.singer?.mode,
+    singerHead: point(g.singer?.headPos), singerHeading: g.singer?.heading, singerStamina: g.singer?.stamina,
+    singerPassHere: Boolean(g.singer?.finalePass && g.singer.callPt && distance(g.singer.callPt) < 38),
     singerDiving: Boolean(g.singer?.riderDucked), singerSurging: Boolean(g.singer?.surging),
     nests: mainStep?.id === 'barbs' ? (g.worldState?.barbNests ?? []).filter((n) => !g.story.has(`picked:${n.id}`)) : [],
     boss: g.boss?.active ? { id: g.boss.id, phase: g.boss.phase, name: g.boss.name, hp: g.boss.hpFrac } : null,
@@ -92,6 +96,7 @@ export function observe() {
     } : null,
     mountain: mountain ? {
       root: point(mountain.root), crown: point(mountain.crown), move: mountain.move, support: mountain.supportId, dangers,
+      ram: point(ram),
       transferring: Boolean(mountain.shoulder.transfer), braced: mountain.shoulder.braced,
       sweep: mountain.sweep.active ? {
         centre: point(mountain.sweep.centre), dx: mountain.sweep.dx, dz: mountain.sweep.dz,
@@ -100,11 +105,21 @@ export function observe() {
       } : null,
       cores: mountain.cores.filter((c) => !c.broken).map((c) => {
         const pos = c.aimPoint(player.clone());
-        return { ...point(pos), id: c.def.id, d: distance(pos), health: c.frac, open: c.exposed, draw: screen(pos) };
+        const station = c.index >= 4 && mountain.phase === 2
+          ? mountain.skel.point('chest', c.index === 4 ? -16 : 16, 40, -29.5, player.clone()) : null;
+        if (station) station.y = g.terrain.heightAt(station.x, station.z);
+        return { ...point(pos), id: c.def.id, d: distance(pos), health: c.frac, open: c.exposed, planted: mountain.planted[c.index],
+          contact: c.index < 4 ? point(mountain.contacts[c.index]) : null, station: point(station), draw: screen(pos) };
       }),
-      ledges: mountain.phase === 3 ? mountain.shoulder.beds.filter((b) => b.active).map((b) => ({
-        id: b.id, grip: point(b.grip), centre: point(b.centre), d: distance(b.grip),
-      })) : [],
+      ledges: mountain.phase >= 2 ? mountain.shoulder.beds.filter((b) => b.active).map((b) => {
+        const station = b.id.startsWith('elbow_')
+          ? mountain.skel.point('chest', b.id.endsWith('_l') ? -77 : 77, 44, -15, player.clone()) : null;
+        const rib = b.id.startsWith('rib_')
+          ? mountain.skel.point('chest', b.id.endsWith('_l') ? -19 : 19, 42, -29.5, player.clone()) : null;
+        const footing = station ?? rib;
+        if (footing) footing.y = g.terrain.heightAt(footing.x, footing.z);
+        return { id: b.id, grip: point(b.grip), centre: point(b.centre), station: point(footing), d: distance(b.grip) };
+      }) : [],
     } : null,
   };
 }

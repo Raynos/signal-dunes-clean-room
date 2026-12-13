@@ -885,12 +885,16 @@ export class Hud {
     if (!this.trackerDirty && this.trackerT > 0) return;
     this.trackerDirty = false;
     this.trackerT = 0.24;
+    const memories = G.trials;
+    const memory = memories?.current;
+    this.root.toggleAttribute('data-memory', Boolean(memory));
     const q = G.quests;
-    const list: any[] = q?.getTracker?.() ?? [];
+    const list: any[] = memory ? [] : q?.getTracker?.() ?? [];
     try {
-      const authored: Pin[] = q?.getWaypoints?.() ?? [];
-      const pins = this.ui.chartPin ? [this.ui.chartPin, ...authored] : authored;
-      const first = this.ui.chartPin ?? primaryPin(pins);
+      const authored: Pin[] = memory ? [] : q?.getWaypoints?.() ?? [];
+      const chart = memory ? undefined : this.ui.chartPin;
+      const pins = chart ? [chart, ...authored] : authored;
+      const first = chart ?? primaryPin(pins);
       this.route = first ? routeTo(first) : undefined;
       this.waypoints = first ? distinctPins([first, ...pins]) : [];
       if (first && this.route) this.waypoints[0] = { ...first, x: this.route.next.x, y: this.route.next.y, z: this.route.next.z };
@@ -904,13 +908,20 @@ export class Hud {
     const count = next?.need > 1 ? `<span class="track-count">${Math.min(next.have, next.need)} / ${next.need}</span>` : '';
     const time = main?.timeLeft !== undefined ? `<span class="track-count">${this.clock(main.timeLeft)}</span>` : '';
     const floor = floorName(this.route?.final.floor);
-    const html = line ? `<div class="q ${esc(main?.kind ?? 'side')}"><span class="track-mark" aria-hidden="true"></span><span class="track-line">${esc(line)}${floor && floor !== 'Surface' ? ` <small>· ${esc(floor)}</small>` : ''}</span>${count}${time}</div>` : '';
+    let html = line ? `<div class="q ${esc(main?.kind ?? 'side')}"><span class="track-mark" aria-hidden="true"></span><span class="track-line">${esc(line)}${floor && floor !== 'Surface' ? ` <small>· ${esc(floor)}</small>` : ''}</span>${count}${time}</div>` : '';
+    if (memory) {
+      const water = Math.min(memory.waterBudget, G.rpg.waterskin.charges);
+      const detail = memory.stage === 'handoff'
+        ? `${memory.won} of ${memory.total} cleared`
+        : memory.total > 1 ? `Fight ${memory.won + 1} of ${memory.total}` : '';
+      html = `<div class="q memory-track"><span class="memory-meta"><strong>Memory</strong>${detail ? `<span>${detail}</span>` : ''}<time>${this.clock(memory.elapsed)}</time></span><span class="memory-name">${esc(memories.names[memory.fight])}</span><span class="memory-water">Water ${water} / ${memory.waterBudget}</span></div>`;
+    }
     this.flashQuest = '';
     if (html !== this.trackerHtml) {
       this.trackerHtml = html;
       this.tracker.innerHTML = html;
     }
-    const roadVisible = !G.dungeon?.inside && !G.happenings?.frozen;
+    const roadVisible = !memory && !G.dungeon?.inside && !G.happenings?.frozen;
     const event = roadVisible ? list.find((e) => e.kind === 'happening') : undefined;
     const cart = roadVisible ? G.happenings?.caravan : undefined;
     const eventTitle = event?.title ?? (cart ? 'Caravan Under Attack' : '');

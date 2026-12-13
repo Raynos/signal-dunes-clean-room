@@ -169,6 +169,15 @@
 .track-line { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .track-line small, .track-count { font-size: 10px; color: var(--hud-accent); }
 .track-count { white-space: nowrap; margin-inline-start: 4px; }
+.sd-ui[data-layout] .w-tracker .memory-track {
+  display: grid; gap: 2px; padding-block: 6px; border-inline-start: 2px solid #b4c7b7;
+}
+.memory-meta { display: flex; align-items: baseline; gap: 9px; color: #e5eadb; }
+.memory-meta, .memory-water { font-size: clamp(11px, calc(11px * var(--text-scale, 1)), 15px); }
+.memory-meta time { margin-inline-start: auto; min-width: 3ch; font-variant-numeric: tabular-nums; }
+.memory-name { font-size: clamp(13px, calc(13px * var(--text-scale, 1)), 18px); font-weight: 650; }
+.memory-water { color: #c8d8d2; }
+.sd-ui[data-layout="portrait"][data-memory] .w-target { top: calc(145px + var(--sat)); }
 
 .sd-ui .w-vitals, .sd-ui .w-orb, .sd-ui .w-xp { opacity: 0; transition: opacity .28s ease; }
 .sd-ui.show-health .w-vitals, .sd-ui.show-health .w-orb, .sd-ui.show-health .w-xp { opacity: 1; }
@@ -192,7 +201,8 @@
 .sd-ui .w-boss .ph { font: 550 12px/1.2 system-ui, sans-serif; }
 .sd-ui[data-layout="portrait"] .w-target { top: calc(118px + var(--sat)); }
 .sd-ui[data-layout="landscape"] .w-target { top: calc(67px + var(--sat)); }
-.sd-ui[data-boss="1"] .w-tracker, .sd-ui[data-boss="1"] .compass-route, .sd-ui[data-boss="1"] .w-banner[data-kind="boss"] { display: none; }
+.sd-ui[data-boss="1"]:not([data-memory]) .w-tracker, .sd-ui[data-boss="1"] .compass-route, .sd-ui[data-boss="1"] .w-banner[data-kind="boss"] { display: none; }
+.sd-ui[data-boss="1"][data-memory]:not([data-layout="desktop"]) .w-tracker { top: calc(116px + var(--sat)); }
 .sd-ui:not([data-layout="desktop"]) .w-boss {
   top: calc(62px + var(--sat)); width: min(76vw, 380px); padding: 5px 9px 6px;
   display: grid; grid-template-columns: minmax(65px, 1fr) minmax(50px, auto); align-items: center; column-gap: 8px; row-gap: 3px;
@@ -285,6 +295,12 @@
 .sd-ui .w-prompt .pic, .sd-ui .w-prompt .pkey { animation: none; border-radius: 1px; box-shadow: none; color: #192637; background: #e9c896; }
 .sd-ui .w-prompt .pt { font: 620 clamp(13px, 1.4rem, 16px)/1.2 system-ui, sans-serif; }
 .sd-ui[data-layout="portrait"] .w-prompt, .sd-ui[data-layout="portrait"][data-stance="ranged"] .w-prompt { bottom: calc(28.5rem + var(--sab)); }
+.sd-ui[data-layout="portrait"] .w-prompt[data-action="alt"],
+.sd-ui[data-layout="portrait"][data-ride="singer"] .w-prompt[data-action="jump"] {
+  top: 50%; bottom: auto; left: 65%; max-width: min(61vw, 255px);
+}
+.sd-ui[data-layout="portrait"][data-lefty="1"] .w-prompt[data-action="alt"],
+.sd-ui[data-layout="portrait"][data-lefty="1"][data-ride="singer"] .w-prompt[data-action="jump"] { left: 35%; }
 .sd-ui[data-layout="landscape"] .w-prompt, .sd-ui[data-lefty="1"][data-layout="landscape"] .w-prompt { top: auto; bottom: calc(11rem + var(--sab)); left: 50%; }
 .sd-ui[data-layout="desktop"][data-ride="singer"] .w-prompt[data-action="jump"] {
   top: auto; bottom: calc(13rem + var(--sab)); left: calc(50% + min(22vw, 19rem));
