@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import type { Actor } from '../entities/actor';
 import { angleDelta, clamp01, damp, smoothstep } from '../core/math';
+import { canFocus } from './util';
 import { raycastWorld } from '../core/physics';
 
 const DEG = Math.PI / 180;
@@ -168,7 +169,7 @@ export class AimAssist {
     const c = cone ?? Math.max(p.frictionConeDeg, p.magnetConeDeg) * DEG;
     if (c <= 0) return null;
     const r = actors.inCone(cam.aimOrigin, cam.aimDir, AIM_ASSIST.maxRange, Math.min(AIM_ASSIST.maxConeDeg * DEG, c * 3),
-      (a) => a.faction === 'hostile');
+      (a) => a.faction === 'hostile' && canFocus(a));
     if (!r) return null;
     // Distance-aware cone: a fixed world radius near the target, never wider than maxConeDeg.
     const allowed = Math.min(AIM_ASSIST.maxConeDeg * DEG, Math.max(c, Math.atan2(AIM_ASSIST.assistRadius, r.dist)));

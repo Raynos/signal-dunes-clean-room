@@ -1,10 +1,30 @@
 import { describe,expect,test } from 'vitest';
-import { PerspectiveCamera, Scene } from 'three';
+import { OrthographicCamera, PerspectiveCamera, Scene, WebGLRenderer, MeshDepthMaterial, Group } from 'three';
 import { buildHumanoid, OUTFITS } from '../src/entities/humanoidBody';
 import { Clatter } from '../src/render/creatures/clatter';
 import { crowdDetail,reducedSkin } from '../src/render/crowd';
 
 describe('distant skin',()=>{
+  test('a shadow uses the live pose but restores the full costume before the eye draw',()=>{
+    const hero=buildHumanoid(OUTFITS.wanderer,{hero:true});
+    const scene=new Scene(), eye=new PerspectiveCamera(60,1,.1,400);
+    const sun=new OrthographicCamera(-34,34,34,-34,1,260), material=new MeshDepthMaterial();
+    scene.add(hero.group);
+    eye.position.z=5;
+    const mesh=hero.mesh, g=mesh.geometry, original=g.index!;
+    const args=[{} as WebGLRenderer,mesh,eye,sun,g,material,new Group()] as const;
+    try {
+      crowdDetail(scene,eye,804);
+      for(let i=0;i<2;i++) {
+        mesh.onBeforeShadow(...args);
+        expect(g.index!.count).toBeLessThan(original.count*.7);
+        expect(mesh.geometry).toBe(g);
+        mesh.onAfterShadow(...args);
+        expect(mesh.geometry.index).toBe(original);
+      }
+      expect(mesh.geometry.drawRange.count).toBe(Infinity);
+    }finally{material.dispose();hero.dispose();}
+  });
   test('coarsens the existing skin without touching the bind samples or collapsing across moving joints',()=>{
     const actor=new Clatter();
     try {

@@ -6,17 +6,22 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
 import { tileMesh, type Panels } from '../../render/visibility';
+import { weaving } from '../../render/weaving';
 import { U, atmo } from '../../render/atmosphere';
 import { mulberry32, type Rng } from '../../core/math';
 import { addStaticBox, addStaticCylinder, addStaticTrimesh } from '../../core/physics';
 import { makeRockMaterial, buildBoulderGeometry, ROCK_PALETTES, type RockPalette } from '../rocks';
 
-export const S = { PLASTER: 0, WOOD: 1, STONE: 2, BONE: 3, CLOTH: 4, METAL: 5, GLASS: 6, LEAF: 7, VOID: 8, FULGURITE: 9 } as const;
+export const S = { PLASTER: 0, WOOD: 1, STONE: 2, BONE: 3, CLOTH: 4, METAL: 5, GLASS: 6, LEAF: 7, VOID: 8, FULGURITE: 9, RUG: 10, FLY: 11, CHERT: 12, CARBON: 13 } as const;
 
 export interface AddOpts {
   color?: number;
   /** Colour at the top of the piece (gradient along local y). */
   color2?: number;
+  /** Second yarn on patterned panels, in place of glow and sand level. */
+  dye?: number;
+  /** Cords and ties that fall below a pixel at the first detail change. */
+  close?: boolean;
   surf?: number;
   /** Emissive strength (0..7.9); the vertex colour is the light colour. */
   glow?: number;
@@ -114,12 +119,15 @@ export class Batch {
     // Mark just fabric, leaves and narrow supports for camera cutaway.
     // A broad timber wall, stone and plaster always remain opaque.
     const pole = surf === S.WOOD && (bb.max.x-bb.min.x)<.21 && (bb.max.z-bb.min.z)<.21;
-    const cover = pole || surf === S.CLOTH || surf === S.LEAF;
+    const woven = surf === S.RUG || surf === S.FLY;
+    const cover = pole || surf === S.CLOTH || surf === S.LEAF || surf===S.FLY;
+    const dye=o.dye??0x9d3427;
+    const yarn=((dye>>8)&0xf800) | ((dye>>5)&0x07e0) | ((dye>>3)&0x001f);
     const glow = Math.min(255, Math.round((o.glow ?? 0) * 32));
     const ground = o.ground === undefined ? this.ground : o.ground;
     const ao = o.ao ?? 0;
     const base = this.count;
-    const levels = geo.userData.panelLevels;
+    const levels = o.close ? [[]] : geo.userData.panelLevels;
     if (levels) this.panels.set(base,{vertices:nv,back:dbl,levels});
     for (let pass = 0; pass < (dbl ? 2 : 1); pass++) {
       const sgn = pass ? -1 : 1;
@@ -141,6 +149,10 @@ export class Batch {
         const sw = typeof o.sway === 'function' ? o.sway(lx, ly, lz) : (o.sway ?? 0);
         this.surf[k * 4] = surf+(cover ? 16 : 0); this.surf[k * 4 + 1] = glow; this.surf[k * 4 + 2] = Math.max(0, Math.min(255, Math.round(sw * 255)));
         this.surf[k * 4 + 3] = ground === null ? 255 : Math.max(0, Math.min(255, Math.round((_v.y - ground) * 64)));
+        if (woven) {
+          this.surf[k*4+1]=yarn>>8;
+          this.surf[k*4+3]=yarn&255;
+        }
         this.count++;
       }
       const off = base + pass * nv;
@@ -431,6 +443,7 @@ export function makePropMaterial(dust = 0xcfa06a): THREE.MeshLambertMaterial {
   const uDust = { value: new THREE.Color(dust) };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uDustCol = uDust;
+    shader.uniforms.uWeaving = { value: weaving() };
     shader.uniforms.uSightline = avoid;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', /* glsl */ `#include <common>
@@ -460,6 +473,7 @@ varying vec4 vSurf;
 varying vec2 vPUv;
 uniform sampler2D uNoiseTex;
 uniform vec3 uDustCol;
+uniform sampler2D uWeaving;
 uniform vec4 uSightline;`)
       .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
 {
@@ -486,6 +500,9 @@ uniform vec4 uSightline;`)
   }
   vec3 c = diffuseColor.rgb;
   float dustK = 1.0;
+  bool yarn = st>9.5 && st<11.5;
+  vec2 printUv = vec2((clamp(vPUv.x,.002,.998)+step(10.5,st))*.5, vPUv.y);
+  vec2 dX = dFdx(printUv), dY = dFdy(printUv);
   vec3 Vw = normalize(cameraPosition - wp);
   if (st < 0.5) {
     // plaster / mudbrick: mottled, streaked below the roofline, hairline cracks, brick showing through
@@ -551,6 +568,48 @@ uniform vec4 uSightline;`)
     float thru = max(dot(-wN, uSunDir), 0.0);
     totalEmissiveRadiance += c * uSunColor * thru * 0.4 * vec3(1.0, 1.05, 0.6);
     dustK = 0.0;
+  } else if (st>12.5) {
+    vec2 fibres=vec2(vPUv.x*.67,vPUv.y*.43);
+    vec4 cell=texture2D(uNoiseTex,fibres+wp.xz*.014);
+    vec4 bark=texture2D(uNoiseTex,vec2(vPUv.x*3.73,vPUv.y*1.53)+wp.xz*.27);
+    float split=abs(fract(14.*vPUv.x+cell.b*2.4+bark.r*.81)-.5);
+    float charMix=1.-smoothstep(.23,.54,abs(vPUv.y-.5)+(cell.g-.5)*.48);
+    float crack=(1.-smoothstep(.028,.165,split))*smoothstep(.46,.71,bark.g);
+    float coals=smoothstep(.56,.73,.62*bark.r+.48*cell.b)*.42+1.36*crack;
+    float flick=.87+.12*sin(wp.z*13.+uTime*5.4+4.*cell.b);
+    c *= (.21+.41*cell.b+.96*bark.g)*(1.-charMix*.81);
+    c += vec3(.18,.168,.14)*smoothstep(.53,.79,bark.a)*charMix;
+    totalEmissiveRadiance+=vec3(2.72,.24,.013)*coals*charMix*flick;
+    dustK=0.;
+  } else if (st>11.5) {
+    vec4 flint = texture2D(uNoiseTex,vec2(wp.x+wp.z,wp.y*2.7)*2.65+nB.rb*.21);
+    vec3 quartz = texture2D(uNoiseTex,vec2(wp.x+wp.z*.63,wp.y*1.54-wp.z*.7)*17.).rgb;
+    float seam=1.-smoothstep(.007,.062,abs(.58*flint.b+.42*nB.r-.39));
+    float feldspar=smoothstep(.61,.75,flint.g*.65+.35*nB.b);
+    c *= (.19+.6*quartz.b+.49*nB.r+.59*flint.g)*(1.-.37*seam);
+    c *= .73+smoothstep(.56,.77,quartz.r)*.39;
+    c += .116*feldspar*vec3(.81,.68,.52);
+    c *= 1.-.48*smoothstep(.53,.75,nA.b);
+    dustK=.08;
+  } else if (yarn) {
+    float code = floor(vSurf.y+.5)*256. + floor(vSurf.w+.5);
+    vec3 rgb = vec3(floor(code/2048.),mod(floor(code/32.),64.),mod(code,32.))/vec3(31.,63.,31.);
+    vec3 dye = pow(rgb,vec3(2.2));
+    vec4 loom=textureGrad(uWeaving,printUv,dX,dY);
+    c = c*max(0.,1.-dot(loom.rgb,vec3(1.))) + loom.r*dye
+      + loom.g*vec3(.82,.622,.339) + loom.b*vec3(.03,.017,.027);
+    // Silvery lint along the grazing edge, and a thin amber layer
+    // where the light comes through the roof and tied-back curtains.
+    float wear=smoothstep(.38,.78,nB.b*.61+nA.g*.39);
+    c *= (.34+loom.a*.81)*(.8+.42*nB.g);
+    c = mix(c,vec3(.48,.344,.198),.102*wear);
+    float thread = pow(1.-max(0.,dot(wN,Vw)),3.);
+    c += thread*vec3(.027,.021,.017);
+    if(st>10.5){
+      float shine = max(dot(-wN,uSunDir),0.)*terrainShadow(wp,wp.y-.4);
+      totalEmissiveRadiance += c*uSunColor*shine*.22;
+    }
+    dustK=0.;
   } else if (st > 8.5) {
     // The glass has a dark passage down its centre. Use the facet's own
     // thickness and trapped inclusions to break up the sky and sand seen
@@ -587,7 +646,7 @@ uniform vec4 uSightline;`)
   float ledge = smoothstep(0.75, 0.97, wN.y) * smoothstep(0.35, 0.7, nA.g + nB.r * 0.3) * 0.55;
   c = mix(c, uDustCol * (0.82 + 0.3 * nB.g), clamp(max(foot * 0.9, ledge) * dustK, 0.0, 0.92));
   diffuseColor.rgb = c;
-  float gl = vSurf.y / 32.0;
+  float gl = yarn ? 0. : vSurf.y / 32.0;
   if (gl > 0.0) {
     float fl = 0.86 + 0.14 * sin(uTime * 9.0 + wp.x * 3.1 + wp.z * 4.7) * sin(uTime * 5.3 + wp.y * 2.0);
     totalEmissiveRadiance += vColor.rgb * gl * fl;

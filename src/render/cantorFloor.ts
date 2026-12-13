@@ -3,7 +3,8 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, MeshBasicMaterial, type Object3D } from 'three';
 import { G } from '../core/g';
 import { HazardField } from '../boss/hazards';
-import { AISLE, HALF_AISLE } from '../boss/chorus';
+import { VOICE_COLOR } from '../dungeon/signals';
+import { ANSWERS, AISLE, HALF_AISLE } from '../boss/chorus';
 import type { Cantor } from '../boss/cantor';
 
 const N = 2400;
@@ -83,6 +84,32 @@ export class CantorFloor {
     }
   }
 
+  // Dust detaches from the four bezels and moves into the empty fifth
+  // socket. Arcs shorten as the wrists close. A held breath has no trails.
+  private inhale(c:Cantor,k:number) {
+    const s=c.score,to=s.chest;
+    if(!s.chord || c.silent)return;
+    const clock=c.stage===1?(c.pose.progress??0)*4:4+(c.pose.progress??0);
+    for(let j=0;j<s.chord;j++){
+      const from=s.wrist[j];
+      const a=clock-j;
+      const fade=Math.min(1,a*5,Math.max(0,5-clock)*2.6);
+      const dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z;
+      voice.setHex(VOICE_COLOR[ANSWERS[j]]).multiplyScalar(1.7);
+      for(let i=0;i<9;i++) {
+        const q=(i*.618+a*(.86+.072*i))%1;
+        const tail=Math.max(0,q-.04-.032*(i%3));
+        const theta=i*2.4+j*.92;
+        const bow=.13+(i%4)*.055;
+        const u=Math.sin(q*Math.PI)*bow,v=Math.sin(tail*Math.PI)*bow;
+        const rx=Math.sin(theta),rz=Math.cos(theta);
+        this.stroke(from.x+tail*dx+rx*v,from.y+tail*dy+v,from.z+tail*dz+rz*v,
+                    from.x+q*dx+rx*u,from.y+q*dy+u,from.z+q*dz+rz*u,
+                    .022+.013*(i%3),voice,fade*k*(.58+.23*Math.sin(q*Math.PI)),Math.abs(dy)<.42);
+      }
+    }
+  }
+
   update(c:Cantor|undefined) {
     this.mesh.visible=false;
     if(!c?.alive || !c.engaged)return;
@@ -97,14 +124,23 @@ export class CantorFloor {
       this.circle(h.x,f+0.03,h.z,Math.max(0.2,r-h.w),0.17,warm,0.78,96,4);
     }
     if(c.attack==='hymn_ring' && c.stage===1) {
-      const v=Math.max(0,1-c.progress/1.63);
+      const v=1-(c.pose.progress??0);
       this.circle(p.x,f,p.z,1.45+v*5.5,0.08+v*0.18,line,0.66,72,3);
       for(let i=0;i<18;i++) {
         const a=i*2.4,r=1.6+((i*0.618+c.progress*0.43)%1)*6*v;
         this.stroke(p.x+Math.sin(a)*r,f,p.z+Math.cos(a)*r,p.x+Math.sin(a)*(r+0.48*v),f+0.08,p.z+Math.cos(a)*(r+0.48*v),0.074,line,0.48);
       }
     }
-    if(c.attack==='hymn_ring' && c.stage===3)this.circle(s.baton.x,f,s.baton.z,0.84,0.108,path,0.73,28,4);
+    if(c.attack==='hymn_ring' && c.stage>1 && s.baton.y-f<.3) {
+      const tip=s.baton;
+      this.circle(tip.x,f,tip.z,.84,.108,path,.73,28,4);
+      // Delineate the real landing radius around the staff.
+      this.circle(tip.x,f,tip.z,2.4,.065,path,c.counter ? .85 : .48,60,3);
+    }
+    if(c.counter && c.open) {
+      const v=1-(c.pose.progress??0);
+      this.circle(p.x,f,p.z,1.83+.32*v,.17*v,seam,.85*k,72,4);
+    }
     if(s.conducting) {
       const a=c.arena, lo=a.z-a.hd, hi=a.z+a.hd;
       for(let n=-2;n<=3;n++){
@@ -157,6 +193,7 @@ export class CantorFloor {
       this.danger=false;
     }
     if(s.chord) {
+      this.inhale(c,k);
       for(let i=0;i<s.chord;i++){
         const angle=i*Math.PI/2,pull=c.silent?0:1;
         const dx=Math.sin(angle),dz=Math.cos(angle);

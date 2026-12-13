@@ -2,6 +2,7 @@
 // Everything goes into an Area's prop batch; solid pieces add their own colliders.
 
 import * as THREE from 'three';
+import { carpet, pitch } from './shelter';
 import { Area, Batch, M, S, boxGeo, curve, cylGeo, latheGeo, panelGrid, sheetGeo, tubeGeo, rnd } from './kit';
 import type { Rng } from '../../core/math';
 
@@ -265,16 +266,7 @@ export function goods(A: Area, x: number, z: number, n: number, spread = 1.1) {
   }
 }
 
-/** A woven rug on the ground (follows the slope loosely). */
-export function rug(A: Area, x: number, z: number, w: number, l: number, yaw: number, cols: [number, number]) {
-  const b = A.props, y = A.h(x, z) + 0.03;
-  b.frame(x, y, z, yaw, () => {
-    b.box(0, 0, 0, w, 0.025, l, { color: cols[0], surf: S.CLOTH, ground: null });
-    b.box(0, 0.006, 0, w * 0.72, 0.025, l * 0.8, { color: cols[1], surf: S.CLOTH, ground: null });
-    b.box(0, 0.012, 0, w * 0.36, 0.025, l * 0.5, { color: cols[0], surf: S.CLOTH, ground: null, ry: Math.PI / 4 });
-    for (const s of [-1, 1]) b.box(0, 0, s * (l / 2 + 0.05), w, 0.02, 0.1, { color: PAL.cream, surf: S.CLOTH, ground: null });
-  });
-}
+export const rug = carpet;
 
 /** A market stall: four posts, a draped canopy, a counter with goods. */
 export function stall(A: Area, x: number, z: number, yaw: number, cols: [number, number], ware: 'pots' | 'fruit' | 'cloth' | 'tools' | 'water' = 'pots', w = 3.0, d = 2.2) {
@@ -442,61 +434,11 @@ function bladeGeo(h: number, w: number, bend: number): THREE.BufferGeometry {
 
 /** A low tent: ridge pole, two A-frames, draped cloth, guy ropes. */
 export function tent(A: Area, x: number, z: number, yaw: number, w = 3.2, l = 3.6, h = 2.1, cols: [number, number] = [PAL.cream, PAL.madder]) {
-  const b = A.props, y = A.h(x, z), r = A.rng;
-  const prevG = b.ground;
-  b.ground = y;
-  b.frame(x, y, z, yaw, () => {
-    for (const sz of [-1, 1]) {
-      b.beam(-w * 0.32, 0, sz * l / 2, 0, h, sz * l / 2, 0.035, { color: PAL.woodPale, surf: S.WOOD, round: true });
-      b.beam(w * 0.32, 0, sz * l / 2, 0, h, sz * l / 2, 0.035, { color: PAL.woodPale, surf: S.WOOD, round: true });
-    }
-    b.beam(0, h - 0.02, -l / 2 - 0.3, 0, h - 0.02, l / 2 + 0.3, 0.035, { color: PAL.woodPale, surf: S.WOOD, round: true, ground: null });
-    for (const sx of [-1, 1]) {
-      _a.set(0, h, -l / 2 - 0.15); _b.set(0, h, l / 2 + 0.15); _c.set(sx * w / 2, 0.06, l / 2 + 0.25); _d.set(sx * w / 2, 0.06, -l / 2 - 0.25);
-      b.add(sheetGeo(_a, _b, _c, _d, 6, 5, { sag: 0.18, stripes: [cols[0], cols[1], 5] }), null, { surf: S.CLOTH, double: true, sway: (_lx, ly) => Math.sin(Math.max(0, Math.min(1, ly / h)) * Math.PI) * 0.12 });
-      for (const sz of [-1, 0, 1]) b.beam(sx * w / 2, 0.08, sz * l / 2, sx * (w / 2 + 0.7), 0, sz * (l / 2 + 0.2), 0.012, { color: PAL.rope, surf: S.WOOD });
-    }
-    // back wall cloth
-    _a.set(0, h, -l / 2); _b.set(0, h, -l / 2); _c.set(w / 2, 0.05, -l / 2 - 0.2); _d.set(-w / 2, 0.05, -l / 2 - 0.2);
-    b.add(sheetGeo(_a, _b, _c, _d, 4, 4, { sag: 0 }), null, { color: cols[0], surf: S.CLOTH, double: true });
-    rugInside(b, 0, 0.03, 0, w * 0.6, l * 0.75, r);
-  });
-  b.ground = prevG;
-}
-function rugInside(b: Batch, x: number, y: number, z: number, w: number, l: number, r: Rng) {
-  const c = CLOTHS[Math.floor(r() * CLOTHS.length)];
-  b.box(x, y, z, w, 0.02, l, { color: c, surf: S.CLOTH, ground: null });
-  b.box(x, y + 0.005, z, w * 0.7, 0.02, l * 0.8, { color: PAL.cream, surf: S.CLOTH, ground: null });
-  b.box(x + w * 0.2, y + 0.02, z - l * 0.2, 0.5, 0.14, 0.34, { color: PAL.saffron, surf: S.CLOTH, ground: null, ry: 0.4 });
+  const lining = CLOTHS[Math.floor(A.rng() * CLOTHS.length)];
+  pitch(A,x,z,yaw,w,l,h,cols,lining);
 }
 
-/** The timber pile is static. Its fire is animated in render/firebed. */
-export function campfire(A: Area, x: number, z: number, lit = true) {
-  const b = A.props, r = A.rng, y = A.h(x, z);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * 6.28 + r() * 0.2;
-    const px=x+Math.cos(a)*.62, pz=z+Math.sin(a)*.62;
-    const bed=A.h(px,pz);
-    b.add(new THREE.DodecahedronGeometry(.16+r()*.07, 0), M(px,bed+.035,pz,r()*6,r(),0,[1.14,.77,1]), { color: 0x695345, color2: 0x8e7664, surf: S.STONE, ground: null, tint: .2 });
-  }
-  b.cyl(x, y, z, 0.5, 0.55, 0.05, { color: 0x1c1816, surf: S.STONE, seg: 9, ground: null });
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI + 0.3;
-    b.beam(x - Math.cos(a) * 0.42, y + 0.06, z - Math.sin(a) * 0.42, x + Math.cos(a) * 0.42, y + 0.2, z + Math.sin(a) * 0.42, 0.06, { color: 0x2a1e18, surf: S.WOOD, round: true, ground: null });
-  }
-  b.cyl(x, y + .04, z, .22, .34, .07, { color: 0xb53912, surf: S.STONE, seg: 7, glow: lit ? 2.7 : .23, ground: null });
-  if(lit) {
-    A.hearths.push(new THREE.Vector3(x,y,z));
-    // Same sixteen draws from the camp stream as the old four cones.
-    // Otherwise the rest of the camp slides around after an art change.
-    for(let i=0;i<8;i++){
-      const a=r()*Math.PI*2, d=.15+r()*.29;
-      b.add(new THREE.IcosahedronGeometry(.054,0),
-        M(x+Math.cos(a)*d,y+.098,z+Math.sin(a)*d,a,a*.37,.09,[1.8,.6,1]),
-        { color:i%2?0xe3400e:0xe47031,surf:S.STONE,glow:i%3?1.24:2.41,ground:null });
-    }
-  }
-}
+export { hearth as campfire } from './hearth';
 
 /** A two-wheeled cart. `wreck` tips it, breaks a wheel and spills the load. */
 export function cart(A: Area, x: number, z: number, yaw: number, o: { wreck?: boolean; load?: 'water' | 'goods' | 'none'; collide?: boolean } = {}) {

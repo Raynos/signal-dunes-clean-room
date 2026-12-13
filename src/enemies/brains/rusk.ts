@@ -54,9 +54,14 @@ interface Captain {
   returning: boolean;
   dust: number;
   committed: boolean;
+  window: number;
   outsideT: number;
   warnCd: number;
   edging: boolean;
+  mark: number;
+  lane: number;
+  approach: number;
+  crossing: 'gate' | 'leap' | 'cross' | 'slide' | null;
 }
 const state = (e: Enemy): Captain => e.bs;
 const memory = (e: Enemy) => e.tag === 'memory_rusk';
@@ -70,8 +75,11 @@ function mount(e: Enemy) {
   s.body = new RuskPose();
   s.tip = new Vector3();
   s.outside = 1;
+  e.lashSocket = new Vector3();
+  s.window = s.lane = s.approach = s.mark = 0;
   s.outsideT = s.warnCd = 0;
   s.edging = false;
+  s.crossing = null;
   s.stray = null;
   s.side = 1;
   s.steps = s.fall = s.rise = s.pass = s.heel = s.openGrace = s.dust = 0;
@@ -89,17 +97,31 @@ function unhorse(e: Enemy, dx: number, dz: number, lash: boolean) {
   const s = state(e);
   s.stray = s.camel;
   fx('rusk_fall',e.pos.x,e.pos.y+1.84,e.pos.z,1);
-  s.rise = s.camel ? Math.max(1.4, s.saddle.y - e.groundY) : 2;
+  // Riding shoulders are 1.04 m lower in local space than standing
+  // shoulders. Carry the tack's offset and velocity through the release.
+  if(s.camel) {
+    e.pos.x=s.saddle.x;
+    e.pos.z=s.saddle.z;
+    e.groundY=G.terrain.heightAt(e.pos.x,e.pos.z);
+  }
+  s.rise = s.camel ? Math.max(.32, s.saddle.y - e.groundY - 1.04) : .96;
+  const vx=e.vel.x,vz=e.vel.z;
+  const high = lash && s.window>0;
+  if(high)s.crossing='gate';
   s.fall = 0.001;
   dismount(e, dx, dz);
   if (memory(e) && s.stray) s.stray.remove = true;
   e.saddleOpen = false;
   e.altitude = s.rise;
+  e.pos.y=e.groundY+s.rise;
+  e.kbX+=vx*.46;
+  e.kbZ+=vz*.46;
   e.rootOverride = e.pos;
   e.vel.set(0, 0, 0);
   e.turnRate = 6;
   e.accel = 24;
-  e.react('down', 1.8);
+  e.react('down', high ? 2.72 : 1.8);
+  if(high)fx('rusk_break',e.pos.x,e.pos.y+.58,e.pos.z,.94);
   e.pose.beat = 'rusk_return';
   if (lash && !memory(e)) G.story?.set('rusk_unseated');
 }
@@ -138,6 +160,7 @@ function pathZ(s: Captain, k: number) {
 function commit(e: Enemy, wide: boolean) {
   const s = state(e);
   s.committed = true;
+  s.mark = 0;
   s.sx = e.pos.x; s.sz = e.pos.z;
   const side = s.sx < e.home.x - 3 ? 1 : s.sx > e.home.x + 3 ? -1 : Math.sign(ctx.px - e.home.x) || -1;
   s.tx = e.home.x + side * 13.5;
@@ -150,6 +173,21 @@ function commit(e: Enemy, wide: boolean) {
     const yaw = yawTo(dx, dz);
     if (!i) e.atkYaw = yaw;
     telegraph('line', x, z, Math.hypot(dx, dz), e.windupDur(e.atk!) - e.atkT, yaw, { w: 2.62 });
+  }
+}
+
+// Wind stirs the shoulder he has already chosen. The moving streak
+// ends at the outside apex before the actual charge begins.
+function turnDust(e:Enemy) {
+  const s=state(e);
+  const k=clamp((e.actT-.32)/.56,0,1);
+  const dir=Math.sign(s.tx-s.sx);
+  while(s.mark<12 && s.mark/12<=k){
+    const at=.05+.53*s.mark++/11;
+    const x=s.sx+(s.tx-s.sx)*at;
+    const z=pathZ(s,at)+1.14*s.side;
+    const yaw=yawTo(dir,.62*s.side);
+    fx('rusk_skid',x,G.terrain.heightAt(x,z),z,.6,yaw);
   }
 }
 
@@ -238,6 +276,7 @@ export const ruskBrain: Brain = {
     const s = state(e);
     if (ev === 'windup') {
       s.heel = 0;
+      s.crossing = null;
       s.committed = false;
       if (e.mounted) {
         if (a === WIDE) s.side = ctx.pz >= e.home.z ? 1 : -1;
@@ -245,16 +284,29 @@ export const ruskBrain: Brain = {
         s.pass++;
       } else { s.side *= -1; s.steps++; }
     }
-    if (ev === 'commit' && e.mounted) commit(e, a === WIDE);
+    if (ev === 'commit') {
+      if(e.mounted)commit(e,a===WIDE);
+      else {
+        s.lane=e.tdx*-e.fwdZ+e.tdz*e.fwdX;
+        s.approach=e.tdx*e.fwdX+e.tdz*e.fwdZ;
+      }
+    }
     if (ev === 'active' && e.mounted) e.ghost = true;
     if (ev === 'end') e.cooldown = 0.3;
-    if (ev === 'recover') fx('sand_puff', e.pos.x, e.pos.y, e.pos.z, e.mounted ? 1.3 : 0.58);
+    if (ev === 'recover') {
+      if(!e.mounted && s.crossing) {
+        e.recoverOverride=a.recover+.76;
+        fx('rusk_break',e.pos.x,e.pos.y+1.32,e.pos.z,.72);
+      }
+      fx('sand_puff', e.pos.x, e.pos.y, e.pos.z, e.mounted ? 1.3 : 0.58);
+    }
   },
   attackTick(e, a, phase, dt) {
     const s = state(e);
     if (e.mounted) {
       if (phase === 1) {
         const yaw = s.committed ? e.atkYaw : e.yaw;
+        if(a===WIDE && s.committed)turnDust(e);
         steer(e, -Math.sin(yaw), -Math.cos(yaw), 0);
       } else if (phase === 2) pass(e, dt);
       else {
@@ -276,6 +328,24 @@ export const ruskBrain: Brain = {
     } else if (phase === 2 && !e.atkHit && e.atkT >= a.hitDelay!) {
       if (a === PRESS && e.atkT + dt < a.active && e.tdist > 3) return;
       e.atkHit = true;
+      // Play under the crosscut, over the low thrust, or cross the lane
+      // he committed to. Retreat and a normal dodge still work.
+      const forward=e.tdx*e.fwdX+e.tdz*e.fwdZ;
+      const across=e.tdx*-e.fwdZ+e.tdz*e.fwdX;
+      const close=e.tdist<a.range+e.radius+ctx.pRadius && forward>.1;
+      if(a===HEEL && ctx.pAir>.84 && e.tdy>.68) {
+        if(close && e.facingPlayer(a.arc))s.crossing='leap';
+        return;
+      }
+      if(a===FEINT && G.motor?.state==='slide' && e.tdy<.4) {
+        if(close && e.facingPlayer(a.arc))s.crossing='slide';
+        return;
+      }
+      if(a===PRESS && Math.abs(across)>1.3+ctx.pRadius) {
+        if(Math.abs(across)<3.65 && Math.abs(s.lane)<1.31 && s.approach>3.4 &&
+            forward>-.96 && forward<3.2 && Math.abs(e.tdy)<1.56)s.crossing='cross';
+        return;
+      }
       e.meleeCheck(a);
     }
   },
@@ -302,12 +372,15 @@ export const ruskBrain: Brain = {
     const passing = e.mounted && e.atkPh === 2;
     const level = Math.abs(e.tdy) < 2.4;
     const past = passing && (e.tdx * e.fwdX + e.tdz * e.fwdZ < 0.9 || !level);
-    e.saddleOpen = e.mounted && (past || e.atkPh === 3);
+    const high=passing && ctx.pAir>2.16 && e.tdy>1.76 && e.tdx*e.fwdX+e.tdz*e.fwdZ>1;
+    s.window=high ? .36 : Math.max(0,s.window-dt);
+    e.saddleOpen = e.mounted && (past || high || e.atkPh === 3);
     s.openGrace = e.saddleOpen ? 0.31 : Math.max(0, s.openGrace - dt);
     e.pose.beat = e.atk?.id ?? (e.mounted ? undefined : 'rusk_return');
     e.pose.side = e.mounted ? s.outside : s.side;
     const a=e.atk;
-    const duration=!a?1:e.atkPh===1?e.windupDur(a):e.atkPh===2?a.active:a.recover;
+    const duration=!a?1:e.atkPh===1?e.windupDur(a):e.atkPh===2?a.active:
+      Number.isNaN(e.recoverOverride)?a.recover:e.recoverOverride;
     gesture(e.pose,e.atkPh,e.atkPh===2 && e.mounted ? (e.atkT>0?e.actT:0) : e.atkT/duration);
     e.pose.opening = e.mounted ? +e.saddleOpen : +(e.atkPh === 3 || !!e.reactA);
     e.weakOpen = !!e.pose.opening;
@@ -315,6 +388,9 @@ export const ruskBrain: Brain = {
   posed(e) {
     const s=state(e), pose=s.body.solve(e.pose);
     toWorld(s.tip,pose.tip,e.root.position,e.yaw);
+    if(e.mounted || s.fall>0) {
+      toWorld(e.lashSocket!,pose.shoulderR,e.root.position,e.yaw);
+    }else e.lashSocket=undefined;
     if(e.weak?.active)toWorld(e.weak.center,pose.weak,e.root.position,e.yaw);
   },
   onWhip(e, p) {
@@ -326,6 +402,7 @@ export const ruskBrain: Brain = {
   },
   onMountLost(e) { unhorse(e, e.fwdX, e.fwdZ, false); },
   modifyHit(e, hit, res) {
+    if(!e.mounted && e.pose.opening && state(e).crossing)res.dealt*=1.32;
     if (!e.pose.opening && !(e.mounted && hit.attacker && hit.attacker.pos.y > e.pos.y + 2.1)) {
       res.dealt *= e.mounted ? 0.34 : 0.57;
       res.blocked = true;

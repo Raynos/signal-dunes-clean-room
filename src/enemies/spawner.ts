@@ -158,11 +158,16 @@ export class Spawner {
     // The high nest empties while the migration crosses Wormgrave. The
     // event owns its distant flock. Don't pull a kite out of a live fight.
     const migration = G.happenings?.active?.id === 'kite_migration';
+    // Taking the key ends the live gate encounter. A wanted poster
+    // accepted before the main hunt still permits the captain's return.
+    // Memories are separate tagged groups and never refill this slot.
+    const taken = G.story?.has?.('rusk_defeated');
     // Stream out / refill.
     for (const p of this.points) {
       const dx = p.def.x - px, dz = p.def.z - pz;
       const d = Math.sqrt(dx * dx + dz * dz);
       if (p.live) {
+        if (taken && p.def.enemy==='captain_rusk') { this.streamOut(p); continue; }
         const leaving = d > T.spawnOut || (migration && p.def.id === 'kite_roost');
         if (this.suppressed || sleepingHunt(p.def.enemy) || (leaving && !p.members.some((e) => e.mode === 'combat'))) this.streamOut(p);
         continue;
@@ -181,6 +186,7 @@ export class Spawner {
     const cands: { p: PointState; d: number }[] = [];
     for (const p of this.points) {
       if (migration && p.def.id === 'kite_roost') continue;
+      if (taken && p.def.enemy==='captain_rusk') continue;
       if (p.live || sleepingHunt(p.def.enemy) || p.remaining <= 0 || p.blockUntil > this.time) continue;
       const dx = p.def.x - px, dz = p.def.z - pz;
       const d = Math.sqrt(dx * dx + dz * dz);
@@ -377,6 +383,7 @@ export class Spawner {
 
   /** Spawn one elite at its fixed position now (bounties). Returns the live elite if present. */
   spawnElite(id: string): Enemy | null {
+    if(id==='captain_rusk' && G.story?.has?.('rusk_defeated'))return null;
     const p = this.points.find((q) => q.def.id === `elite:${id}`);
     if (!p) {
       const el = ELITES.find((e) => e.id === id);

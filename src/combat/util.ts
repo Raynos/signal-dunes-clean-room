@@ -100,6 +100,15 @@ export function isMountedRider(a: Actor): boolean {
   return x.mounted === true || (a.kind === 'rider' && x.mounted !== false);
 }
 
+/** Bystanders sent home during a named duel must not divert an assisted
+ * attack or a lock flick. Free aim, projectiles and area strikes stay physical. */
+export function canFocus(a: Actor): boolean {
+  const rival = G.threats?.duel;
+  if (!rival?.alive || rival.mode !== 'combat' || rival === a) return true;
+  const pack = (a as Actor & { packId?: string }).packId;
+  return !pack || pack === rival.packId;
+}
+
 /** Can the player hit this actor at all? */
 export function isPlayerTarget(a: Actor, hitNeutral: boolean): boolean {
   if (!a.alive || !a.targetable) return false;
