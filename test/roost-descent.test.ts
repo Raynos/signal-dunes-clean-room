@@ -1,6 +1,7 @@
 import { beforeAll, expect, it } from 'vitest';
 import { G } from '../src/core/g';
 import { findOpenGround, groundBelow, isOpenGround } from '../src/core/openGround';
+import { Actor } from '../src/entities/actor';
 import { HAPPENINGS } from '../src/quests/content/happenings';
 import { Story } from '../src/quests/story';
 import { PULPIT_HOIST } from '../src/world/pulpitHoist';
@@ -159,6 +160,25 @@ it('takes the High Spire windlass down its checked arc and keeps an interrupted 
     duel.frame(4);
     expect(duel.motor.grounded && isOpenGround(duel.motor.pos.x, duel.motor.pos.y, duel.motor.pos.z)).toBe(true);
     expect(Math.hypot(duel.motor.pos.x - board.x, duel.motor.pos.z - board.z)).toBeLessThan(1.35);
+    expect(interact.useNearby(useId)).toBe(true);
+    const patrol = new class extends Actor {
+      readonly kind = 'enemy';
+      update(): void { /* The patrol stays on the delivery point for this transit. */ }
+    }();
+    patrol.pos.set(landing.x, G.terrain.heightAt(landing.x, landing.z), landing.z);
+    G.actors.add(patrol);
+    duel.frame(240);
+    expect(hoist.inTransit).toBe(true);
+    expect(duel.motor.pos.y).toBeLessThan(0);
+    expect(save.save()).toMatchObject({ stop: upperStop });
+    duel.frame(110);
+    expect(duel.motor.pos.y).toBeGreaterThan(20);
+    expect(duel.motor.pos.y).toBeLessThan(y - 4);
+    duel.until(() => !hoist.inTransit, 10);
+    expect(duel.motor.pos.y).toBeCloseTo(y, 1);
+    expect(save.save()).toMatchObject({ stop: upperStop });
+    patrol.remove = true;
+    duel.frame(2);
     expect(interact.useNearby(useId)).toBe(true);
     duel.until(() => duel.motor.state !== 'external', 10);
     expect(Math.hypot(duel.motor.pos.x - landing.x, duel.motor.pos.z - landing.z)).toBeLessThan(2.65);

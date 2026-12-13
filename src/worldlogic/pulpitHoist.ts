@@ -13,7 +13,7 @@ const ROLL_OUT = 2.2;
 const TOTAL = ROLL_OUT + 5.7;
 
 type Motion = {
-  start: Vector3; dock: Vector3; edge: Vector3; to: Vector3; age: number; visible: boolean; returning: boolean;
+  start: Vector3; dock: Vector3; edge: Vector3; to: Vector3; age: number; visible: boolean; returning: 'empty' | 'rider' | null;
 };
 
 const vector = (p: Spot) => new Vector3(p.x, p.y, p.z);
@@ -36,7 +36,7 @@ export class PulpitHoist {
         Math.hypot(a.pos.x - board.x, a.pos.z - board.z) < 8) && !G.trials?.current && !G.dungeon?.inside;
   }
 
-  get inTransit(): boolean { return !!this.motion && !this.motion.returning; }
+  get inTransit(): boolean { return !!this.motion && this.motion.returning !== 'empty'; }
 
   private checkpoint(id: string): void {
     G.events?.emit('world:interact', { id, kind: 'rest' });
@@ -73,7 +73,7 @@ export class PulpitHoist {
     const start = m.pos.clone(), dock = vector(upper), to = vector(foot);
     const edge = new Vector3(overhang.x, dock.y + 0.12, overhang.z);
     const visible = this.clear(start, dock) && this.clear(dock, edge) && this.clear(edge, to);
-    this.motion = { start, dock, edge, to, age: 0, visible, returning: false };
+    this.motion = { start, dock, edge, to, age: 0, visible, returning: null };
     this.checkpoint(upperStop);
     m.vel.set(0, 0, 0);
     m.setExternal(true);
@@ -87,7 +87,8 @@ export class PulpitHoist {
     const motion = this.motion;
     if (!motion) return;
     const m = G.motor;
-    if (!motion.returning && (!m || m.state !== 'external' || G.player?.alive === false)) {
+    const aboard = motion.returning !== 'empty';
+    if (aboard && (!m || m.state !== 'external' || G.player?.alive === false)) {
       this.reset();
       return;
     }
@@ -101,13 +102,14 @@ export class PulpitHoist {
       const k = first ? smoothstep(BOARDING, ROLL_OUT, t) : smoothstep(ROLL_OUT, TOTAL, t);
       this.carriage.lerpVectors(first ? motion.dock : motion.edge, first ? motion.edge : motion.to, k);
       this.moveVisual?.(this.carriage);
-      if (!motion.returning) {
-        if (t < BOARDING) m.pos.lerpVectors(motion.start, motion.dock, smoothstep(0, BOARDING, t));
+      if (aboard) {
+        if (!motion.returning && t < BOARDING) m.pos.lerpVectors(motion.start, motion.dock, smoothstep(0, BOARDING, t));
         else m.pos.copy(this.carriage);
       }
     }
     if (motion.age < (motion.visible ? TOTAL : 0.44)) return;
     if (motion.returning) {
+      if (aboard) m.setExternal(false);
       this.reset();
       return;
     }
@@ -116,6 +118,12 @@ export class PulpitHoist {
       m.pos.set(spot.x, spot.y, spot.z);
       m.setExternal(false);
       this.checkpoint(lowerStop);
+    } else if (motion.visible) {
+      motion.age = 0;
+      motion.returning = 'rider';
+      if (G.player) G.player.invulnTime = Math.max(G.player.invulnTime, TOTAL + 0.5);
+      G.events?.emit('ui:toast', { text: 'The landing filled while you were on the line. The windlass is carrying you back.', kind: 'warn' });
+      return;
     } else {
       m.pos.copy(motion.dock);
       m.setExternal(false);
@@ -123,7 +131,7 @@ export class PulpitHoist {
     }
     if (motion.visible && spot) {
       motion.age = 0;
-      motion.returning = true;
+      motion.returning = 'empty';
     } else this.reset();
   }
 
