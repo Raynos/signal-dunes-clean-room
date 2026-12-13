@@ -694,14 +694,16 @@ export class Hud {
     B.lock.f.set('act', !!c?.lockTarget);
     const ranged = this.stance === 'ranged';
     const ride = G.singer?.hasPlayer ? 'singer' : G.camels?.riding ? 'camel' : null;
+    const boss = G.boss;
+    const singerFight = !!(ride === 'singer' && G.singer?.riding && boss?.active && boss.id === 'sleeper' && (boss.phase === 1 || boss.phase === 2));
     const desktop = this.ui.layout === 'desktop';
     const essential = this.prompt.classList.contains('actionable');
-    const key = [desktop, ranged, ride, this.combatOn, this.lashReady, this.rangeReady, this.skillTrayKey, !!ws.max,
+    const key = [desktop, ranged, ride, singerFight, this.combatOn, this.lashReady, this.rangeReady, this.skillTrayKey, !!ws.max,
       !!G.camels?.unlocked, essential, !!this.promptText, inp?.device].join(',');
     if (key !== this.padKey) {
       this.padKey = key;
       this.root.dataset.ride = ride ?? '';
-      const pads = touchPads({ danger: this.combatOn, ride, whip: this.lashReady, bow: this.rangeReady, ranged,
+      const pads = touchPads({ danger: this.combatOn, ride, singerFight, whip: this.lashReady, bow: this.rangeReady, ranged,
         skill: this.skillIds.slice(0, 2).some(Boolean) || !!r.ultimateUnlocked, water: !!ws.max,
         call: !!G.camels?.unlocked && !this.promptText, context: essential });
       for (const [name, b] of Object.entries(B)) b.f.set('on', desktop

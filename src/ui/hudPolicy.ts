@@ -2,6 +2,7 @@ export type TouchPad = 'attack' | 'alt' | 'dodge' | 'jump' | 'swap' | 'heal' | '
 export interface TouchState {
   danger: boolean;
   ride: 'camel' | 'singer' | null;
+  singerFight: boolean;
   whip: boolean;
   bow: boolean;
   ranged: boolean;
@@ -15,8 +16,16 @@ export interface TouchState {
 export function touchPads(state: TouchState): ReadonlySet<TouchPad> {
   const pads = new Set<TouchPad>(['dodge', 'jump']);
   if (state.ride) {
-    if (state.ride === 'singer') pads.add('slide');
-    else pads.add('dismount');
+    if (state.ride === 'camel') pads.add('dismount');
+    else {
+      pads.add('slide');
+      if (state.singerFight) {
+        pads.add('attack');
+        if (state.bow) pads.add('swap');
+        if (state.ranged) pads.add('alt');
+        if (state.water) pads.add('heal');
+      }
+    }
     return pads;
   }
   pads.add('attack');
