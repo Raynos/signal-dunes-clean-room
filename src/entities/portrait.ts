@@ -68,7 +68,7 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
     return middle*clamp((shape(y)-side+1)/6);
   };
   const rows = hero || fit ? skull : skull.filter((_,i) => i%2 === 0 || i === 13 || i === 19);
-  const frontSteps = hero ? 48 : fit ? 36 : 28, backSteps = hero ? 16 : 12;
+  const frontSteps = hero || o.captain ? 48 : fit ? 36 : 28, backSteps = hero ? 16 : 12;
   panel(m,frontSteps+backSteps,rows.length-1,(_u,_v,i,j) => {
     const [y,,z0,z1] = rows[j], w = shape(y);
     const back = i > frontSteps;
@@ -85,7 +85,15 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
     const crease = (fit?.weathering ?? 0)*(.22*oval(ax,y,48,1656,14,6)
       +.13*oval(ax,y,27,1702+ax*.08,25,2.5)+.09*oval(ax,y,21,1712,31,2.8));
     const shadow = .28*lids+.42*oval(ax,y,4,1621,15,5)+.22*oval(ax,y,5,1587,17,4)+crease;
-    const lum = back ? .76 : (1.08 - shadow)*(1-.22*clamp((y-1682)/52))*(1-.18*clamp((ax-48)/20));
+    let lum = back ? .76 : (1.08 - shadow)*(1-.22*clamp((y-1682)/52))*(1-.18*clamp((ax-48)/20));
+    if (o.captain && !back) {
+      // Occlusion from the low brass rim, gaunt planes beneath it and
+      // worn kohl still in the crease. Let the lit cheek roll into both.
+      const brow=clamp((y-1655)/39), side=clamp((ax-39)/26);
+      lum*=(1-.52*brow)*(1-.31*side)*(1-.27*clamp((1647-y)/18));
+      const soot=.51*oval(ax,y,31,1669,22,8)+.32*oval(ax,y,47,1664,15,5);
+      col=ink(col,0x381d26,soot);
+    }
     return { p:[x,y,z], pin:[B.head,B.jaw,seal], col, light:lum, finish:3 };
   },true);
   for (const s of [-1,1]) {
@@ -111,16 +119,17 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
       const z = front(x,y) - 1.7 - (5.9-2*v*v)*curve(u);
       return [x,y,z];
     };
-    const n = hero ? 16 : 10;
-    panel(m,n,4,(u,v) => ({p:eye(u*2-1,v*2-1),col:fit ? 0xcdbaa4 : 0xdcc5ab,pin:blink,finish:5,
-      light:(1-.38*v*v)*(.78+.17*Math.sin(u*Math.PI))}),false,s<0);
+    const n = hero || o.captain ? 16 : 10;
+    panel(m,n,4,(u,v) => ({p:eye(u*2-1,v*2-1),col:o.captain?0xb59b89:fit ? 0xcdbaa4 : 0xdcc5ab,pin:blink,finish:5,
+      light:(1-.38*v*v)*(.78+.17*Math.sin(u*Math.PI))*(o.captain?.86-.35*v:1)}),false,s<0);
     for (const dir of [-1,1]) {
       panel(m,n,3,(u,v,_,j) => {
         const q=u*2-1, [x,y0,z0]=eye(q,dir);
         const y = y0 + dir*v*(3.7 + 6*curve(q));
         const z = mix(z0 - .6, front(x,y) + .8, v) - Math.sin(Math.PI*v)*1.55;
         const col = ink(skin,dir>0 ? 0x603329 : 0x77352e,j===0 ? .64 : j===1 ? .28 : .08);
-        return { p:[x,y,z],col,light:dir>0 ? .82 : 1,pin:[blink,B.head,v],finish:3 };
+        const light=o.captain ? (dir>0?.43:.82)-.12*curve(q) : dir>0 ? .82 : 1;
+        return { p:[x,y,z],col,light,pin:[blink,B.head,v],finish:3 };
       },false,dir*s<0);
       const r = (dir>0 ? 1.05 : .44)*(fit ? .78 : 1);
       const edge: [number,number,number,number][] = [];
@@ -140,17 +149,36 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
     const irisColors = [0x130f12,0x151116,fit?.iris ?? 0x553629,
       fit ? ink(fit.iris,0xb98454,.27) : hero ? 0x895f3a : 0x684436,0x38231c,0x1b1517];
     const radii=[.04,.49,.57,.78,.91,1];
-    panel(m,hero?20:12,5,(u,v,_,j)=>{
+    panel(m,hero||o.captain?20:12,5,(u,v,_,j)=>{
       const t = u*Math.PI*2, h = Math.cos(t)*radii[j], k = Math.sin(t)*radii[j];
-      const [x,y,z] = eye(h*.413,k*.99);
+      const [x,y,z] = eye(h*(o.captain?.376:.413),k*.99);
       return { p:[x,y,z-1.44+v*.43],col:irisColors[j],pin:gaze,finish:5,
         light:(1-.26*k)*(1+.15*Math.sin(t*9)) };
     },true,s>0);
+    if (o.captain) {
+      // One small upper glint on the moving cornea, two creases at the
+      // outside corner and a pale interruption in the right brow.
+      const [x,y,z]=eye(-s*.119,.43);
+      const glow=0xc5b693;
+      m.finish.set(glow,5);
+      bead(m,[x,y,z-1.52],[.68,.56,.28],glow,gaze,7,4);
+      for(const dir of [-1,1]){
+        const ridge:[number,number,number,number][]=[];
+        for(let k=0;k<9;k++){
+          const t=k/8;
+          const wave=Math.sin(Math.PI*t);
+          const x=s*(41+19*t),y=1665+dir*(2+5*t)+(dir<0?-2*wave:.3);
+          ridge.push([x,y,front(x,y)-.27,.08+.42*wave]);
+        }
+        cord(m,ridge,ink(skin,0x29141e,.42),B.head,4,3);
+      }
+    }
     panel(m,n,2,(u,v)=>{
       const x=s*(13+u*44);
       const y=1681+8*Math.sin(2.56*u)-1.6*u+u*s*1.55+(.5-v)*(2.7+3.15*Math.sin(4*u)+strong)
         +(fit?.brow ?? 0)*(u*.8 + .4);
-      const dye = fit ? ink(hair,skin,.17+.43*Math.abs(2*v-1)+.29*u*u) : hair;
+      let dye = fit ? ink(hair,skin,.17+.43*Math.abs(2*v-1)+.29*u*u) : hair;
+      if(o.captain && s===1 && u>.68 && u<.79)dye=ink(dye,skin,.71);
       return {p:[x,y,front(x,y)-1.45-.7*Math.sin(v*Math.PI)],pin:brow,col:dye,light:.68+.44*u,finish:0};
     },false,s>0);
     if (hero) {

@@ -51,7 +51,7 @@ export function coat(m:MeshBuilder,o:Outfit,hero:boolean) {
   if(!o.skirt)return;
   for(const s of [-1,1]) {
     const th=s<0?B.thighL:B.thighR, shin=s<0?B.shinL:B.shinR;
-    const n=hero?24:14, rows=hero?12:8;
+    const n=hero||o.captain?24:14, rows=hero||o.captain?12:8;
     const low=hero?max(440,938-o.skirt*1000):920-o.skirt*1000;
     const outer=hero?ink(c.cloak,ar?.col??c.trousers,keeper?.71:.17):c.tunic;
     const darker=ink(outer,0x0e1018,.31);
@@ -83,6 +83,22 @@ export function coat(m:MeshBuilder,o:Outfit,hero:boolean) {
     // The liner must read from under the knee during a vault. Reusing
     // all the border samples avoids meeting the outside along a chord.
     panel(m,n,rows,(u,v)=>({...cut(u,v,-2),col:lining,light:.52}),false,s<0);
+    if(o.captain){
+      // Overlapping red folds ride with the knee, leaving the inner seam
+      // open in the saddle. The short gold bars stop at the vent.
+      panel(m,24,9,(u,v,i,j)=>{
+        const q=cut(.031+.933*u,.79+v*.18,4.5);
+        q.col=[hem,c.cloak,trim,c.cloak,hem,darker,c.cloak,trim,hem,darker][j];
+        q.light=(q.light??1)*(.84+.17*cos(29*u));
+        return q;
+      },false,s>0);
+      panel(m,9,12,(u,v,i,j)=>{
+        const q=cut(.18+.135*u+.036*v,.13+.727*v,5);
+        q.col=[darker,c.cloak,trim,c.cloak,c.tunic,hem,c.cloak,trim,hem,darker][i];
+        if(j>5&&j%2===1&&i>2&&i<7)q.col=trim;
+        return q;
+      },false,s>0);
+    }
     for(const bottom of [false,true]) {
       const cuts=bottom?n:rows;
       const bands=hero?[0,.006,.014,.019,.041,.049,.054]:[0,.018,.038];

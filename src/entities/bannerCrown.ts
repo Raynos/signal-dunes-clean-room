@@ -30,8 +30,8 @@ function skullCap(m: MeshBuilder) {
   for(let i=0;i<12;i++) {
     const centre=i*tau/12;
     panel(m,4,6,(u,v,k,j)=>{
-      const q=shape(centre+(u-.5)*(.078+.094*v),j+2,2.9+1.7*sin(PI*u));
-      q.col=[age,brass,k%2?brass:bronze,wire,age][k];
+      const q=shape(centre+(u-.5)*(.078+.094*v),j+2,-1.8+5.7*sin(PI*u));
+      q.col=[age,brass,bronze,wire,age][k];
       q.light=.83+.13*cos(i*3+j*.4);
       return q;
     });
@@ -54,7 +54,7 @@ function skullCap(m: MeshBuilder) {
   for (let i=1;i<24;i++) {
     const a=tau*i/24;
     const p=brow(a,7,2).p;
-    bead(m,[p[0],p[1]+5,p[2]],[3.9,3.8,3.9],i%3?brass:wire,pin,6,4);
+    bead(m,[p[0],p[1]+5,p[2]],[3.9,3.8,3.9],i%3?brass:wire,pin,8,6);
   }
   // Four hammered faces on each side of a hollow lozenge.
   const ring=[[-24,1716],[0,1755],[24,1716],[0,1686]];

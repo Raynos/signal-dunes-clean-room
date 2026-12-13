@@ -1751,7 +1751,7 @@ MEDIA_SHOTS.push({
 // play/gate keeps the chase camera and the actual time between these poses.
 MEDIA_SHOTS.push({
   id:'proof/rusk',hour:'noon',
-  sequence:['wait','profile','crown','tack','bridle','chest','fly','before','turn','straight','catch','stand','stare','guard','feint','heel','return','open','hit'],
+  sequence:['wait','profile','crown','tack','bridle','chest','fly','before','turn','straight','catch','stand','stare','guard','feint','heel','return','open','hit','back','eyes','shoulder','visor'],
   async setup(M,A){
     A.clear(); A.god(true);
     const g=A.g;
@@ -1777,7 +1777,7 @@ MEDIA_SHOTS.push({
   },
   async take(key,M,A){
     const e=this.e,c=this.c,vis=e.visual;
-    const foot=['stand','stare','guard','feint','heel','return','open','hit'].includes(key);
+    const foot=['stand','stare','guard','feint','heel','return','open','hit','back','eyes','shoulder','visor'].includes(key);
     c.root.visible=!foot;
     e.root.position.copy(foot?this.base:this.seat);
     const [beat,gesture,t,open=0]=({
@@ -1801,6 +1801,10 @@ MEDIA_SHOTS.push({
     if(['before','turn','straight','catch'].includes(key))this.look(4.63,1.55,-4.1,1.974,-.89,[47,79]);
     if(foot)this.look(3.837,1.24,-4.83,1.26,-.834,[39,67]);
     if(key==='stare')this.look(.53,1.994,-1.26,1.942,-.13,[36,73]);
+    if(key==='back')this.look(-1.47,1.98,2.51,1.61,.038,[41,76]);
+    if(key==='eyes')this.look(.19,2.02,-.716,2.02,-.115,[35,61]);
+    if(key==='shoulder')this.look(-1.21,1.91,-1.24,1.74,-.08,[39,71]);
+    if(key==='visor')this.look(.119,1.87,-2.37,1.81,-.17,[38,66]);
     if(key==='stand'||key==='guard'||key==='hit')this.look(.951,1.31,-3.52,1.27,.02,[43,77]);
     if(key==='return')this.look(5.78,1.563,-1.79,1.151,-1.47,[38,81]);
     await M.step(3);

@@ -3,6 +3,7 @@
 import { B, type MeshBuilder, type Outfit } from './humanoidKit';
 import { ink, mix, panel, type Pin, type Sample } from './tailor';
 import { bodyPin } from './travellingCoat';
+import { bannerCape } from './bannerCoat';
 import { smoothstep } from '../core/math';
 const {sin,cos,abs,PI,max}=Math;
 const tau=2*PI;
@@ -17,7 +18,7 @@ export function mantle(m:MeshBuilder,o:Outfit,hero:boolean) {
   const line=hero?gold:ink(top,c.trim,.67);
   const warm=ink(line,c.leather,.26);
   const light=ink(line,0xffe4a8,.26);
-  const n=hero?64:32;
+  const n=hero||o.captain?64:32;
   function shell(a:number,t:number,h=0):Sample{
     const x=sin(a),z=cos(a),front=z>0;
     const cap=abs(x)**2.8,shoulder=abs(x)**7;
@@ -42,7 +43,7 @@ export function mantle(m:MeshBuilder,o:Outfit,hero:boolean) {
     const light=(.89+.138*roll+.048*sin(4*a+9*t))*(.55+.45*smoothstep(.04,.52,t));
     return {p,col:base,pin,light,finish:0};
   }
-  const rows=hero?[0,.105,.19,.27,.32,.372,.44,.53,.63,.74,.82,.89,.95,.99,1]:[0,.21,.36,.54,.72,.89,1];
+  const rows=hero||o.captain?[0,.105,.19,.27,.32,.372,.44,.53,.63,.74,.82,.89,.95,.99,1]:[0,.21,.36,.54,.72,.89,1];
   panel(m,n,rows.length-1,(u,_,i,j)=>{
     const t=rows[j],sample=shell(u*tau,t,j===4&&hero?-5:0);
     if(j===rows.length-1)sample.col=shade;
@@ -59,6 +60,7 @@ export function mantle(m:MeshBuilder,o:Outfit,hero:boolean) {
     const q=shell(u*tau,t,h);
     return {...q,col,light:(q.light??1)*(j>=edge.length-2?.43:1)};
   },true,true);
+  if(o.captain)bannerCape(m,shell);
   if(!hero)return;
   // A broken fret follows the scalloped hem round the back to the chest.
   // Small crosses lean with the warp, brighter along their sun-facing leg.

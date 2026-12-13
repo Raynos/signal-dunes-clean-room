@@ -1,7 +1,34 @@
 import { expect, it } from 'vitest';
-import { Vector3, Mesh } from 'three';
+import { Vector3, Mesh, Ray } from 'three';
 import { makeHumanEnemy, HumanVisual } from '../src/render/humans';
 import { gesture, RuskPose } from '../src/combat/duelPose';
+
+it('keeps the captain’s chased shins outside both boot fronts, even on the simpler skin',()=>{
+  const v=makeHumanEnemy('captain_rusk') as HumanVisual;
+  try {
+    const g=v.body.mesh.geometry;
+    const p=g.getAttribute('position'),f=g.getAttribute('aFin');
+    const a=new Vector3(),b=new Vector3(),c=new Vector3(),hit=new Vector3();
+    const ray=new Ray(new Vector3(),new Vector3(0,0,1));
+    for (const index of [g.index!.array, g.userData.street]) {
+      for (const s of [-1,1]) for (const h of [.207,.258,.319,.348,.38]) for(const dx of [-.024,0,.024]){
+        ray.origin.set(.1*s+dx,h,-.3);
+        let iron=Infinity,boot=Infinity;
+        for(let k=0;k<index.length;k+=3) {
+          const i=index[k],j=index[k+1],l=index[k+2];
+          if(p.getY(i)>.55)continue;
+          a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,j);c.fromBufferAttribute(p,l);
+          if(!ray.intersectTriangle(a,b,c,true,hit))continue;
+          if(f.getX(i)===6)iron=Math.min(iron,hit.z);
+          else boot=Math.min(boot,hit.z);
+        }
+        const side=[s,h,dx,index.length].join(' ');
+        expect(boot-iron,side).toBeGreaterThan(.001);
+        expect(boot-iron,side).toBeLessThan(.065);
+      }
+    }
+  }finally{v.dispose();}
+});
 
 it.each(['pass','hook','return','feint','heel'])('shows the actual captain contact throughout %s',attack=>{
   const v=makeHumanEnemy('captain_rusk',{elite:true}) as HumanVisual;
