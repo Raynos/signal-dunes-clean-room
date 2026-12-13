@@ -9,7 +9,7 @@ export interface Pin {
   questId: string;
 }
 
-export interface RoutePoint { x: number; y: number; z: number; name: string }
+export interface RoutePoint { x: number; y: number; z: number; name: string; floor?: string }
 export interface RouteView {
   next: RoutePoint;
   final: RoutePoint & { floor: string };
@@ -44,5 +44,5 @@ export function routeTo(pin?: Pin): RouteView | undefined {
 }
 
 export function floorName(id: string | undefined): string {
-  return ({ surface: 'Surface', hall: 'Hall of Wardens', stair: 'Resonant Stair', loft: 'Choir Loft', cantor: 'Cantor’s Chamber' } as Record<string, string>)[id ?? ''] ?? '';
+  return ({ surface: 'Surface', hall: 'Hall of Wardens', stair: 'Echoing Stair', loft: 'Choir Loft', cantor: 'Cantor’s Chamber' } as Record<string, string>)[id ?? ''] ?? '';
 }
