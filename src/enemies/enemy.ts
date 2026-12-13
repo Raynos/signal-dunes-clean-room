@@ -78,6 +78,8 @@ export type AttackEv = 'windup' | 'commit' | 'active' | 'recover' | 'end' | 'int
 
 export interface Brain {
   init(e: Enemy): void;
+  /** Local hunt obstacles shared by route choice, body motion and the attack sweep. */
+  blocked?(e: Enemy, x: number, z: number): boolean;
   /** Unaware life (wander, graze, patrol, sleep under the sand...). */
   idle(e: Enemy, dt: number): void;
   /** Engaged, free to act (no attack / reaction / busy action running). */
@@ -398,6 +400,7 @@ export class Enemy extends Actor {
   /** Read by combat: may the whip pull this enemy (unseat / yank / bring down)? */
   get whipYankable(): boolean {
     if (!this.alive || this.buried > 0.5) return false;
+    if (this.eliteId === 'mother_carrion') return this.atkPh === 2 && this.altitude <= 3.2;
     return (this.mounted && this.saddleOpen) || (this.flyer && this.altitude > 1) || this.isLight;
   }
   get inCombat(): boolean {
@@ -1172,6 +1175,7 @@ export class Enemy extends Actor {
 
   /** Can this enemy step from (fx, fz) to (x, z)? */
   canStand(x: number, z: number, fx: number, fz: number): boolean {
+    if (this.brain.blocked?.(this, x, z)) return false;
     if (!inBounds(x, z, 2)) return false;
     if (inTownKeepOut(x, z)) return false;
     if (this.groundMode === 'ray') return this.canStandRay(x, z, fx, fz);
