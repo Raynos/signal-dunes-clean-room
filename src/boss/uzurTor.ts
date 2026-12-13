@@ -18,6 +18,7 @@
 // (> UZUR.leaveDist) for UZUR.leaveTime s the fight resets (unbroken cores heal, adds go).
 
 import * as THREE from 'three';
+import type { Ball } from '@dimforge/rapier3d-compat';
 import { evaded } from '../combat/evade';
 import { G } from '../core/g';
 import { findOpenGround, isOpenGround, onTerrain, type Spot } from '../core/openGround';
@@ -483,6 +484,7 @@ export class UzurTor {
   private readonly knuckles = [new KnuckleRoll(false),new KnuckleRoll(true)];
   private readonly segs: Seg[] = [];
   private collidersOn = false;
+  private crest?:Ball;
   private readonly plates: Plate[] = [];
   private readonly plateOf = new Map<number, Plate>();
   /** How far the rock of each planted hand or foot reaches from its contact point at ground level (0: not measured). */
@@ -2764,6 +2766,24 @@ export class UzurTor {
     if (!on) return;
     if (!this.plates.length) this.carryPlayer(dt);
     else if (was) this.rideRock();
+  }
+
+  /** A high breach can hit the knuckle well before the low sand ram.
+   * Query the last solid placement, in the same frame as the crest. */
+  wristContact(i:number,head:THREE.Vector3,radius:number,out:THREE.Vector3) {
+    if(!this.collidersOn || !this.plates.length || head.distanceToSquared(this.contacts[i])>76*76)return false;
+    if(!this.crest || this.crest.radius!==radius)this.crest=new G.RAPIER.Ball(radius);
+    const hand=i?'handR':'handL',wrist=i?'foreR':'foreL';
+    // Bound the search to the moving mouth before locating the contact.
+    const hit=G.physics.intersectionWithShape(head,IDENTITY,this.crest,undefined,QUERY_WORLD,undefined,undefined,c=>{
+      const bone=this.plateOf.get(c.handle)?.bone;
+      return bone===hand || bone===wrist;
+    });
+    if(!hit)return false;
+    const near=G.physics.projectPoint(head,true,undefined,QUERY_WORLD,undefined,undefined,c=>c.handle===hit.handle);
+    if(!near)return false;
+    out.copy(near.point);
+    return head.distanceToSquared(out)<=radius*radius;
   }
 
   /** On the rock: go where the stone underfoot goes, and get out of any that swept into you. */
