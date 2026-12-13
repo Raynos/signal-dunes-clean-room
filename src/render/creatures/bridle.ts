@@ -2,13 +2,26 @@ import { Uint8BufferAttribute } from 'three';
 import { Geo, R, hash, lerp, type RigDef, type Ring, type TubeOpts, type Skin, type V3 } from './beastKit';
 import { QB } from './quad';
 
-const SURFACES = { coat:0, leather:1, weave:2, brass:3, glass:4 };
+const SURFACES = { coat:0, leather:1, weave:2, brass:3, glass:4, rug:5, carpet:6 };
 type Surface=keyof typeof SURFACES;
 
 /** One binding and one pose. Seams remain separate all the way down
  * to the last visible index so a strap doesn't melt into the coat. */
 export class MountSkin extends Geo {
   private finishes:number[]=[];
+  private weave:number[]=[];
+
+  /** Two short coordinates follow the loom rather than the world axes.
+   * Only the patterned panels need a chart. A turned edge keeps its binding. */
+  textile(rows:number,cols:number,at:Parameters<Geo['sheet']>[2]) {
+    const start=this.weave.length;
+    this.sheet(rows,cols,at);
+    for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
+      const v=start+2*(i*cols+j);
+      this.weave[v]=Math.round(i*255/(rows-1));
+      this.weave[v+1]=Math.round(j*255/(cols-1));
+    }
+  }
   private ranges:[number,number,number[]][]=[];
 
   /** Hide a whole sewn piece once its width is subpixel. This runs once
@@ -69,11 +82,13 @@ export class MountSkin extends Geo {
 
   override vert(x:number,y:number,z:number,col:number,skin:Skin,shade=1,glow=0){
     this.finishes.push(SURFACES[this.material]);
+    this.weave.push(0,0);
     return super.vert(x,y,z,col,skin,shade,glow);
   }
 
   protected override copyVertex(v:number){
     this.finishes.push(this.finishes[v]);
+    this.weave.push(this.weave[v*2],this.weave[v*2+1]);
     super.copyVertex(v);
   }
 
@@ -82,6 +97,7 @@ export class MountSkin extends Geo {
     if(result.attributes.position.count!==this.finishes.length)
       throw Error('MountSkin needs a finish for every vertex, including faceted pieces');
     result.setAttribute('finish',new Uint8BufferAttribute(this.finishes,1));
+    result.setAttribute('weft',new Uint8BufferAttribute(this.weave,2,true));
     result.userData.tailored=true;
     const low:number[]=[];
     let cursor=0;

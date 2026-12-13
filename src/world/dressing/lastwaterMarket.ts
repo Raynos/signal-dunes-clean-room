@@ -265,7 +265,6 @@ function marketView(A: Area, b: Batch, r: Rng, detail: boolean) {
   });
   vesselCluster(A, b, r, -14.6, 31.4, 7, .9, detail);
   vesselCluster(A, b, r, -9.6, 31.2, 4, .6, detail);
-  if (detail) marketStone(A, b);
 }
 
 export function fennMarket(A: Area, parent: THREE.Object3D) {
@@ -292,16 +291,21 @@ export function fennMarket(A: Area, parent: THREE.Object3D) {
   broad.rng = () => tints[ti++];
   marketView(A, broad, () => layout[li++], false);
 
+  const floor = new Batch();
+  marketStone(A, floor);
+
   const material = makePropMaterial(A.dust);
+  const paving = floor.build(material, 'lastwater:market-flagstones');
+  paving.castShadow = false;
   const craft = local.build(material, 'lastwater:fenn-craft');
   const distant = broad.build(material, 'lastwater:fenn-distant');
   craft.userData.sunCaster = distant.userData.sunCaster = true;
-  parent.add(craft, distant);
+  parent.add(craft, distant, paving);
   G.stage?.late.push(() => {
     const p = G.camera.position;
     const limit = DETAIL_DISTANCE + (craft.visible ? 4 : -4);
     const distance = (p.x - STALL_X) ** 2 + (p.y - y) ** 2 + (p.z - STALL_Z) ** 2;
-    craft.visible = distance < limit ** 2;
+    paving.visible = craft.visible = distance < limit ** 2;
     distant.visible = !craft.visible && distance < VIEW_DISTANCE ** 2;
   });
   distant.visible = false;
