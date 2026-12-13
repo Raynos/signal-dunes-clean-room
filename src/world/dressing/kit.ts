@@ -4,6 +4,7 @@
 // gathers at the foot of things are all per-vertex, so a whole town is a couple of draw calls.
 
 import * as THREE from 'three';
+import { finishGrove } from './dateGrove';
 import { G } from '../../core/g';
 import { tileMesh, type Panels } from '../../render/visibility';
 import { weaving } from '../../render/weaving';
@@ -800,6 +801,7 @@ export class Area {
     if (this.props.count) g.add(this.props.build(makePropMaterial(this.dust), this.name + ':props'));
     if (!this.rocks.empty) g.add(this.rocks.build(rockMaterial(this.rockPalette), this.name + ':rocks'));
     for (const mesh of g.children) mesh.userData.sunCaster = true;
+    finishGrove(this,g);
     parent.add(g);
     return g;
   }
