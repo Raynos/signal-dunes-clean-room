@@ -1837,3 +1837,42 @@ MEDIA_SHOTS.push({
     return {pos,at,fov,ground:a.terrain.heightAt(p[0],p[2]),time:a.time.frame};
   },
 });
+
+// A portrait player walking to Tamsin met a brass lantern as wide as
+// half the display. Keep the game lens and cutaway enabled for the test.
+MEDIA_SHOTS.push({
+  id:'proof/lantern',hour:'noon',story:'main_02_lastwater:warden',keep:true,
+  sequence:['south','approach','lamp','pass','door'],
+  async setup(M,A) {
+    A.story('main_02_lastwater:warden');
+    const g=A.g,t=18/29;
+    const x=3.8-t*14.4,z=19.4-t*14;
+    const y=g.terrain.heightAt(3.8,19.4)*(1-t)+g.terrain.heightAt(-10.6,5.4)*t+
+      4.4-(.35+Math.hypot(14.4,14)*.035)*Math.sin(t*Math.PI)-.21;
+    this.lamp=g.motor.pos.clone().set(x,y,z);
+    this.yaw=A.face(x,z,-4,4);
+    let px=x+.67,pz=z-4.6;
+    this.pitch=-.302;
+    // Starting marks only. Centre the original obstacle at the height
+    // of the normal follow boom and let the player walk past on camera.
+    for(let j=0;j<4;j++){
+      A.place(px,pz,this.yaw,g.terrain.heightAt(px,pz)+.03);
+      M.cam({yaw:this.yaw,pitch:this.pitch});
+      await M.step(12);
+      const eye=g.camera.position;
+      px+=x-eye.x+Math.sin(this.yaw)*.39-.046;
+      pz+=z-eye.z+Math.cos(this.yaw)*.39;
+      this.pitch+=(eye.y-y-.12)/5;
+    }
+    this.start=g.motor.pos.clone().setX(px).setZ(pz);
+  },
+  async take(key,M,A) {
+    const g=A.g,d={south:-2.5,approach:-.54,lamp:0,pass:.34,door:1.08}[key],origin=this.start;
+    const x=origin.x-Math.sin(this.yaw)*d,z=origin.z-Math.cos(this.yaw)*d;
+    A.place(x,z,this.yaw,g.terrain.heightAt(x,z)+.03);
+    M.cam({yaw:this.yaw,pitch:this.pitch});
+    await M.step(14);
+    return {origin:g.motor.pos.toArray(),eye:g.camera.position.toArray(),target:this.lamp.toArray(),
+      range:this.lamp.distanceTo(g.camera.position),uv:this.lamp.clone().project(g.camera).toArray(),pitch:this.pitch};
+  },
+});
