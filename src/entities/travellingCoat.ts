@@ -92,12 +92,21 @@ export function coat(m:MeshBuilder,o:Outfit,hero:boolean) {
         q.light=(q.light??1)*(.84+.17*cos(29*u));
         return q;
       },false,s>0);
-      panel(m,9,12,(u,v,i,j)=>{
-        const q=cut(.18+.135*u+.036*v,.13+.727*v,5);
-        q.col=[darker,c.cloak,trim,c.cloak,c.tunic,hem,c.cloak,trim,hem,darker][i];
-        if(j>5&&j%2===1&&i>2&&i<7)q.col=trim;
+      const selvedge=[0,.071,.09,.135,.146,.24,.5,.76,.854,.865,.91,.929,1];
+      panel(m,12,12,(_,v,i)=>{
+        const q=cut(.18+.135*selvedge[i]+.036*v,.13+.727*v,5);
+        q.col=[darker,c.cloak,trim,trim,c.cloak,hem,c.tunic,hem,c.cloak,trim,trim,c.cloak,darker][i];
         return q;
       },false,s>0);
+      for(let k=0;k<3;k++){
+        panel(m,4,3,(u,v,i,j)=>{
+          const t=.54+k*.097+.023*v;
+          const q=cut(.221+.053*u+.036*t,t,7.1);
+          q.col=j===0||j===3?hem:i===0||i===4?c.cloak:trim;
+          q.light=1.09;
+          return q;
+        },false,s>0);
+      }
     }
     for(const bottom of [false,true]) {
       const cuts=bottom?n:rows;

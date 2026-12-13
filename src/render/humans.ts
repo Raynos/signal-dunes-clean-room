@@ -17,6 +17,7 @@ import { TravelerGear, travelerOutfit } from './travelers';
 import { pourWater } from './fennPose';
 import { poseTraveler } from './travelerGestures';
 import { BannerPose } from './bannerPose';
+import { PulpitKey } from './pulpitKey';
 import { poseResident, residentLook } from './residents';
 import { FieldHandProp } from './fieldPerformances';
 import { makeHeldWeapon, makeViewWeapon, viewArm, viewArrow, viewForeHand, viewTrigHand, VIEW_ARMS, BOW_STRING } from './viewmodel';
@@ -198,6 +199,7 @@ export class HumanVisual implements CreatureVisual {
   private readonly fieldProp?: FieldHandProp;
   private readonly leftPorter: boolean;
   private readonly banner?:BannerPose;
+  private readonly key?:PulpitKey;
 
   constructor(outfit: Outfit, o: HumanOpts = {}) {
     this.scale = o.scale ?? 1;
@@ -250,6 +252,7 @@ export class HumanVisual implements CreatureVisual {
       this.weapon = makeWeapon(this.cls);
       if(o.captain){
         this.banner=new BannerPose();
+        this.key=new PulpitKey(this.body);
         this.weapon.name='captain · pennant';
         this.weapon.userData.reach=2.24;
       }
@@ -295,6 +298,7 @@ export class HumanVisual implements CreatureVisual {
     this.anim.update(dt, d);
     if(this.banner)this.banner.update(p,this.body,this.anim,this.weapon!,this.root,this.scale);
     else if(p.mounted&&p.dead<0)this.anim.sitOnCamel(1,this.scale);
+    this.key?.update(p);
     if (this.resident === 'fenn' && a === 'work' && p.gesture === 'pour_cups') pourWater(this.anim, d.actionT);
     this.traveler?.update(p, dt);
     this.fieldProp?.update(p);
@@ -318,6 +322,7 @@ export class HumanVisual implements CreatureVisual {
   dispose(): void {
     this.traveler?.dispose();
     this.fieldProp?.dispose();
+    this.key?.dispose();
     this.body.dispose();
     this.root.removeFromParent();
   }

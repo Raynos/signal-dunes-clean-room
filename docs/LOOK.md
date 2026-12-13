@@ -489,3 +489,7 @@ The [left turn and returning sun](look/critic/r21/README.md#looking-back-through
 ### What the oil reaches
 
 [Light on the serving hand and the drying rack](look/critic/r24/README.md) follows the clay from the turned wheel through the inside of a drinking bowl, the first ring on the water, and a late shift in Lastwater. The light uses the actual glass centres. The town and actors read the same radial visibility maps. The second light on Nettle’s rack brought the west return to 174 draws and 639,524 triangles on the landscape phone tier. The lamp can warm a passing hand, though the hand does not cast a new shadow into the oil map. Check real handset frame time on cold approach. Keep the two camp slots independent and the bowl’s surface bound to its own profile.
+
+### The captain at eye level
+
+[The missing diamond and the Pulpit Key](look/critic/r25/README.md) · §§5.9, 8.2 and 11.9. Compare the helmet and the shape of the shoulder in the same flat light, then look back from the returning road. The brass ring and its leather remain aligned across 150 attack poses. The staging resolves the fit of the plate and the award on defeat. Use the night and daylight passes for motion and pressure. Red Gate still shows a hard cut at the cliff base and a dark road at night.

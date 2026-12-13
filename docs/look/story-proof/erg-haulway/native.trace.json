@@ -1,0 +1,38 @@
+{
+  "input": "Desktop keyboard and mouse through Chrome DevTools. Each cast waited for the actual compass turn and selected ring. The incoming checkpoint was copied from an earned expedition.",
+  "oldWorld": "9238be05fc565b43",
+  "currentWorld": "03581f64c3a1fb64",
+  "stop": "rest_erg_runout",
+  "chapterStep": "spire_fight",
+  "objectiveProgress": [
+    1,
+    6,
+    0
+  ],
+  "exceptions": 0,
+  "samples": [
+    {"at": 0.317, "event": "continue", "rung": 0, "feet": [-151.645, 47.837, 160.137], "mode": "ground", "guide": "Follow the shallow runout toward the Erg Spire", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 8.799, "event": "slide", "rung": 0, "feet": [-171.525, 25.788, 204.496], "mode": "slide", "guide": "Reach the marked area", "grip": "erg_haul_crown", "hp": 195, "water": 3, "rescues": 0},
+    {"at": 9.549, "event": "slide", "rung": 0, "feet": [-176.145, 16.507, 211.595], "mode": "air", "guide": "Follow the path", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 10.866, "event": "foot", "rung": 0, "feet": [-186.135, 2.939, 235.64], "mode": "slide", "guide": "Reach the striped posts in the wash", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 13.449, "event": "lash", "rung": 0, "feet": [-196.979, -1.425, 222.579], "mode": "ground", "guide": "Lash to the survey ring", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 13.932, "event": "lash", "rung": 0, "feet": [-197.013, -1.416, 222.527], "mode": "ground", "guide": "Lash to the survey ring", "grip": "erg_haul_survey", "hp": 195, "water": 3, "rescues": 0},
+    {"at": 14.632, "event": "lash", "rung": 0, "feet": [-196.876, -0.279, 221.873], "mode": "grapple", "guide": "Lash to the survey ring", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 15.315, "event": "lash", "rung": 0, "feet": [-194.623, 16.407, 210.994], "mode": "air", "guide": "Lash to the haulers’ deck", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 16.098, "event": "lash", "rung": 0, "feet": [-194.042, 15.257, 208.174], "mode": "ground", "guide": "Lash to the haulers’ deck", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 16.681, "event": "lash", "rung": 1, "feet": [-194.043, 15.256, 208.176], "mode": "ground", "guide": "Lash to the haulers’ deck", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 17.098, "event": "lash", "rung": 1, "feet": [-194.043, 15.255, 208.177], "mode": "ground", "guide": "Lash to the haulers’ deck", "grip": "erg_haul_sling", "hp": 195, "water": 3, "rescues": 0},
+    {"at": 17.647, "event": "lash", "rung": 1, "feet": [-193.559, 16.073, 207.887], "mode": "grapple", "guide": "Lash to the haulers’ deck", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 17.964, "event": "lash", "rung": 1, "feet": [-188.582, 23.296, 204.887], "mode": "grapple", "guide": "Lash to the survey ring", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 18.197, "event": "lash", "rung": 1, "feet": [-185.661, 27.1, 203.157], "mode": "air", "guide": "Round the obstruction", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 18.73, "event": "lash", "rung": 1, "feet": [-183.657, 26.385, 201.949], "mode": "ground", "guide": "Lash to the upper bank", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 19.18, "event": "lash", "rung": 2, "feet": [-183.611, 26.385, 201.921], "mode": "ground", "guide": "Lash to the upper bank", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 19.297, "event": "lash", "rung": 2, "feet": [-183.611, 26.385, 201.921], "mode": "ground", "guide": "Lash to the upper bank", "grip": "erg_haul_crown", "hp": 195, "water": 3, "rescues": 0},
+    {"at": 20.197, "event": "lash", "rung": 2, "feet": [-180.12, 27.491, 202.541], "mode": "grapple", "guide": "Lash to the upper bank", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 20.397, "event": "lash", "rung": 2, "feet": [-174.377, 28.866, 203.56], "mode": "grapple", "guide": "Follow the path", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 20.53, "event": "lash", "rung": 2, "feet": [-172.197, 29.553, 203.947], "mode": "air", "guide": "Round the obstruction", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 21.447, "event": "lash", "rung": 2, "feet": [-168.362, 26.636, 204.653], "mode": "ground", "guide": "Reach the marked area", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 21.68, "event": "tally", "rung": 3, "feet": [-168.361, 26.636, 204.654], "mode": "ground", "guide": "Reach the marked area", "grip": null, "hp": 195, "water": 3, "rescues": 0},
+    {"at": 23.563, "event": "complete", "rung": 3, "feet": [-165.314, 26.687, 201.962], "mode": "ground", "guide": "Reach the marked area", "grip": null, "hp": 195, "water": 3, "rescues": 0}
+  ]
+}

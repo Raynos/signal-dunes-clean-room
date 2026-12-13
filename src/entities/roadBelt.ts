@@ -8,6 +8,20 @@ const {cos,sin,PI,abs,max}=Math;
 const tau=2*PI;
 type Knot=[number,number,number,number];
 
+function belt(k:number,a:number,h:number,depth:number):V{
+  const crease=1.4*sin(5*a+.025*h)+.78*cos(13*a-.08*h);
+  const radius=(1032-h)*.066+depth+crease, y=h+6*sin(a-.47)+4*sin(2*a+.6);
+  const shape=1+.046*sin(2*a)**2;
+  return [k*(162+radius)*sin(a)*shape,y,5-k*(121+radius)*cos(a)*shape];
+}
+
+const tabAngle=.53, tabHem=987;
+/** The key hangs on the last row of leather, which bends with the sash. */
+export function keyRing(k:number){
+  const pin=bodyPin(tabHem);
+  return {at:belt(k,tabAngle,tabHem,26),spine:typeof pin==='number'?0:pin[2]};
+}
+
 export function roadBelt(m:MeshBuilder,o:Outfit,hero:boolean){
   const c=o.colors, k=o.build, leather=ink(c.leather,0x8f4925,.26);
   const grain=ink(c.leather,0xa06035,.43), deep=ink(c.leather,0x210e0b,.35);
@@ -16,12 +30,7 @@ export function roadBelt(m:MeshBuilder,o:Outfit,hero:boolean){
   const n=hero?40:20;
   // The upper edge pinches the waist. The lower wrap disappears into
   // the pouch and returns in a slack diagonal under the opposite hip.
-  function sample(a:number,h:number,depth:number):V{
-    const crease=1.4*sin(5*a+.025*h)+.78*cos(13*a-.08*h);
-    const radius=(1032-h)*.066+depth+crease, y=h+6*sin(a-.47)+4*sin(2*a+.6);
-    const shape=1+.046*sin(2*a)**2;
-    return [k*(162+radius)*sin(a)*shape,y,5-k*(121+radius)*cos(a)*shape];
-  }
+  const sample=(a:number,h:number,depth:number)=>belt(k,a,h,depth);
   const sash=hero?ink(c.cloak,c.scarf,.28):c.scarf;
   const weave=ink(sash,0xe7ba72,.26);
   const folds=[[919,-5,deep],[934,2,sash],[944,6,weave],[951,4,sash],[961,7,sash],
@@ -42,6 +51,19 @@ export function roadBelt(m:MeshBuilder,o:Outfit,hero:boolean){
   }
   strap(12,false);
   if(hero)strap(19,true);
+
+  if(o.captain) {
+    const rows=[[tabHem,26],[992,29],[1001,22],[1026,20],[1044,18],[1052,3]];
+    panel(m,8,rows.length-1,(u,_,i,j)=>{
+      const [h,d]=rows[j];
+      return {p:sample(tabAngle+(u-.5)*.135,h,d-.17*(i-4)**2),pin:bodyPin(h),
+        col:i===1||i===7?piping:j===0?deep:grain,finish:1,light:j===1?1:.83};
+    });
+    for (const s of [-1,1]) {
+      const a=tabAngle+.032*s;
+      cord(m,[[...sample(a,1026,15),3.4],[...sample(a,1026,21),3.8],[...sample(a,1026,24),.3]],metal,bodyPin(1026),7,6);
+    }
+  }
 
   // Short retainers compressed over the main strap.
   for(const a of (hero?[-2.63,-2.24,-1.66,-1.01,-.65,.42,1.13,1.8,2.71]:[-1.22,.79,2.4])) {
