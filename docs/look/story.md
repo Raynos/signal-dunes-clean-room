@@ -32,6 +32,8 @@ The Chart and compass now follow the named road, camp turn and low nose of the d
 
 [Native touch dismount](story-proof/razor/dismount-input.jpg) · [Native progress beyond the switchback](story-proof/razor/runout-input.jpg). A genuine level 3 save continued at Lastwater. Touch input mounted Patience, followed each live compass turn and stepped down at (−156.90,71.70). The same compass led the courier on foot through the switchback and Razor surf to the Erg runout in 85.75 simulation seconds. Health stayed at 170 with no browser errors. The 30 and 60 Hz player and camel motors both cleared the pen, took the road, dismounted and handed control back. The same motor recovered from five reproduced toe and slip-face positions, including the exact point where the first test camel lost traction.
 
+A separate landscape touch run deliberately rode back into the loose face. Patience slowed to 0.46 m/s at (−168.60,81.67). The live compass changed to “Turn downhill to the low sand” and the return reached the last 3.5 m of the Bone Road fire in under 19 simulation seconds, with full 170 health and three drinks. The Dismount control returned the courier to supported ground beside the camp. The trace ends before the camp rest save. [Traction loss](story-proof/razor/escape-input.jpg) · [return](story-proof/razor/return-input.jpg) · [native trace](story-proof/razor/return-input.trace.json).
+
 | Section | Approach waymarks |
 |---|---|
 | §5.6 and §6.2 | Four independently bedded stone chocks hold each narrow timber. The placement reads the real slope under every chock and uses its own fixed prop seeds. The pennant follows the same points as the compass. |

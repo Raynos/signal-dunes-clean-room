@@ -1,0 +1,215 @@
+[
+  {
+    "at": "2026-12-13T19:58:36.750Z",
+    "kind": "milestone",
+    "label": "uphill error",
+    "tt": 58.52423600000005,
+    "x": -168.59825886423064,
+    "y": -5.5872731368476005,
+    "z": 81.6419121647818,
+    "state": "external",
+    "grounded": false,
+    "hp": 170,
+    "water": 3,
+    "rider": true,
+    "camel": {
+      "x": -168.60113111323642,
+      "y": -7.5975755122568085,
+      "z": 81.66704288577145,
+      "speed": 0.4644174460642405,
+      "yaw": 3.0364503127928497
+    },
+    "next": {
+      "x": -168.60113111323642,
+      "y": -7.226083579982847,
+      "z": 74,
+      "name": "Turn downhill to the low sand",
+      "floor": "surface",
+      "id": "razor_downhill"
+    }
+  },
+  {
+    "at": "2026-12-13T19:58:36.921Z",
+    "kind": "return-compass",
+    "label": null,
+    "tt": 58.72423600000005,
+    "x": -168.59792581309057,
+    "y": -5.632944241237239,
+    "z": 81.57410979681026,
+    "state": "external",
+    "grounded": false,
+    "hp": 170,
+    "water": 3,
+    "rider": true,
+    "camel": {
+      "x": -168.60102141502736,
+      "y": -7.632944240116748,
+      "z": 81.60288519546216,
+      "speed": 0,
+      "yaw": 3.0367399321776483
+    },
+    "next": {
+      "x": -168.60102141502736,
+      "y": -7.226094880704114,
+      "z": 74,
+      "name": "Turn downhill to the low sand",
+      "floor": "surface",
+      "id": "razor_downhill"
+    }
+  },
+  {
+    "at": "2026-12-13T19:58:37.277Z",
+    "kind": "return-compass",
+    "label": null,
+    "tt": 59.07413600000003,
+    "x": -168.96518500539065,
+    "y": -5.544377602355827,
+    "z": 81.60859344640163,
+    "state": "external",
+    "grounded": false,
+    "hp": 170,
+    "water": 3,
+    "rider": true,
+    "camel": {
+      "x": -168.69075075473333,
+      "y": -7.5014461792291485,
+      "z": 81.84753912142716,
+      "speed": 1.3339026524398823,
+      "yaw": 2.5283788764688486
+    },
+    "next": {
+      "x": -168.69075075473333,
+      "y": -7.216851281685347,
+      "z": 74,
+      "name": "Turn downhill to the low sand",
+      "floor": "surface",
+      "id": "razor_downhill"
+    }
+  },
+  {
+    "at": "2026-12-13T19:58:37.735Z",
+    "kind": "return-compass",
+    "label": null,
+    "tt": 59.540636000000035,
+    "x": -169.4335144834473,
+    "y": -5.261880838236445,
+    "z": 81.67553705958319,
+    "state": "external",
+    "grounded": false,
+    "hp": 170,
+    "water": 3,
+    "rider": true,
+    "camel": {
+      "x": -169.63967645082968,
+      "y": -7.192358022458132,
+      "z": 82.29640448680618,
+      "speed": 3.199902652439882,
+      "yaw": 1.5072116492247234
+    },
+    "next": {
+      "x": -169.63967645082968,
+      "y": -7.035774800947528,
+      "z": 74,
+      "name": "Turn downhill to the low sand",
+      "floor": "surface",
+      "id": "razor_downhill"
+    }
+  },
+  {
+    "at": "2026-12-13T19:58:38.183Z",
+    "kind": "return-compass",
+    "label": null,
+    "tt": 59.99073600000002,
+    "x": -170.59188331618972,
+    "y": -5.570340702724606,
+    "z": 81.22095018765332,
+    "state": "external",
+    "grounded": false,
+    "hp": 170,
+    "water": 3,
+    "rider": true,
+    "camel": {
+      "x": -171.2184365750046,
+      "y": -7.4496403873307555,
+      "z": 81.39860395352572,
+      "speed": 5.0003026524398475,
+      "yaw": 0.5740589988175057
+    },
+    "next": {
+      "x": -171.2184365750046,
+      "y": -6.873074212737332,
+      "z": 74,
+      "name": "Turn downhill to the low sand",
+      "floor": "surface",
+      "id": "razor_downhill"
+    }
+  },
+  {
+    "at": "2026-12-13T19:58:57.150Z",
+    "kind": "milestone",
+    "label": "return in reach of camp",
+    "tt": 78.95563599999933,
+    "x": -122.3208293813073,
+    "y": -7.3536957843784885,
+    "z": 29.451039106613575,
+    "state": "external",
+    "grounded": false,
+    "hp": 170,
+    "water": 3,
+    "rider": true,
+    "camel": {
+      "x": -122.18990602322087,
+      "y": -9.318818886137434,
+      "z": 29.402090524918123,
+      "speed": 4.464720047358046,
+      "yaw": -1.158453821800148
+    },
+    "next": {
+      "id": "rest_camp_bone",
+      "kind": "campfire",
+      "x": -119,
+      "z": 28,
+      "y": -9.215209906860348,
+      "radius": 2.6,
+      "prompt": "Rest at the Bone Road Camp",
+      "group": "world",
+      "onUse": {},
+      "gy": -9.215209906860348,
+      "removed": false,
+      "name": "Rest at the Bone Road Camp",
+      "near": 2.6,
+      "floor": "surface"
+    }
+  },
+  {
+    "at": "2026-12-13T19:58:57.507Z",
+    "kind": "camp-underfoot",
+    "label": null,
+    "tt": 79.2887359999993,
+    "x": -122.41792340894487,
+    "y": -9.421608138964512,
+    "z": 27.864472830281862,
+    "state": "ground",
+    "grounded": true,
+    "hp": 170,
+    "water": 3,
+    "rider": false,
+    "camel": null,
+    "next": {
+      "id": "rest_camp_bone",
+      "kind": "campfire",
+      "x": -119,
+      "z": 28,
+      "y": -9.215209906860348,
+      "radius": 2.6,
+      "prompt": "Rest at the Bone Road Camp",
+      "group": "world",
+      "onUse": {},
+      "gy": -9.215209906860348,
+      "removed": false,
+      "name": "Rest at the Bone Road Camp",
+      "near": 2.6,
+      "floor": "surface"
+    }
+  }
+]
