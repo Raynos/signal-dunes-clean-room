@@ -31,11 +31,11 @@ const VISTA_ROUTES: Record<string, { to: string; clue: string }> = {
   vista_kite_perch: { to: 'spire_wormgrave', clue: 'Keep the three long ribs between you and the low ash.' },
 };
 const PHRASE = [
-  { voice: 'Erg', tablets: [3, 4], pitch: 0.82 },
-  { voice: 'Marrow', tablets: [5, 6, 7], pitch: 1.0 },
-  { voice: 'Glass', tablets: [8, 10], pitch: 1.26 },
-  { voice: 'High', tablets: [2, 9, 11], pitch: 1.52 },
-  { voice: 'Heart', tablets: [12], pitch: 0.62 },
+  { voice: 'Erg', tablets: [3, 4] },
+  { voice: 'Marrow', tablets: [5, 6, 7] },
+  { voice: 'Glass', tablets: [8, 10] },
+  { voice: 'High', tablets: [2, 9, 11] },
+  { voice: 'Heart', tablets: [12] },
 ];
 
 export class Collectibles {
@@ -107,7 +107,7 @@ export class Collectibles {
     const pos = G.motor?.pos;
     if (!pos) return false;
     PHRASE.forEach((note, i) => {
-      if (learned[i].learned) G.audio?.play('town_chime', { x: pos.x, y: pos.y + 1.35, z: pos.z, delay: i * 0.75, pitch: note.pitch, vol: 0.67 });
+      if (learned[i].learned) G.audio?.play(`voice_${note.voice.toLowerCase()}`, { x: pos.x, y: pos.y + 1.35, z: pos.z, delay: i * 0.75, vol: 0.75 });
     });
     emit('story:cue', { id: 'rubbing_voice_fragment', arg: learned.map((p) => p.learned ? p.voice : 'hollow').join(',') });
     toast(learned.map((p) => p.learned ? p.voice : '…').join('  ·  '), 'info');
