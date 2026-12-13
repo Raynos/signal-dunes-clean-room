@@ -24,6 +24,8 @@
 
 **First uncoached approach.** [The collision with the lantern line](look/critic/r18/README.md) and [relay](look/combat-proof/rematch.md#relay) separate an independent agent’s early play from the endgame regression. In a clean worktree at `1f68885`, 815 tests across 80 files, type checking and the production build passed. A large 5,241.43 kB chunk still warrants attention. Primary open tests include input after closing the Chart, the blind ascent to the watch-post, both finale exits with a new camera, and device and outside review.
 
+**Through the well and into the storm.** The [first independent agent's full record](look/critic/r18/README.md#beyond-the-market) adds the climb, bow, saddle and two returns from the Erg. [The water](look/critic/r19/README.md) shows the adjacent market, the moving traveler and an actual landing and crossing. In a detached checkout at `db130a3`, 839 tests across 83 files, type checking and the production build passed with a 5,251.47 kB chunk warning. Recheck both highest-priority visual failures, the lake margin, first enemy read, the Chart and the high shoulder of the western route before the next blind visit.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.
