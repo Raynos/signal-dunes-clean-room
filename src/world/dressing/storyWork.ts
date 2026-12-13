@@ -81,7 +81,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   scoutCord.position.set(UZUR_SCOUT.x, h(UZUR_SCOUT.x, UZUR_SCOUT.z), UZUR_SCOUT.z);
   scoutCord.updateMatrix();
   scoutCord.visible = false;
-  prop(mesh, 'wind-frayed cairns along Threadneedle’s runout', (b) => {
+  const cairns = prop(mesh, 'wind-frayed cairns along Threadneedle’s runout', (b) => {
     for (const i of [1, 3, 5]) {
       const [px, pz] = ERG_RUNOUT[i];
       const x = px - 2.8, z = pz + 0.25, y = h(x, z);
@@ -183,6 +183,8 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   let age = 0;
   return (dt) => {
     age += dt;
+    const eye = G.camera?.position;
+    cairns.visible = !eye || Math.hypot(eye.x + 134, eye.z - 138) < 120;
     lead.update(dt);
     scoutCord.visible = world.canReturnToUzur;
     fire.visible = world.ergRestReached;
