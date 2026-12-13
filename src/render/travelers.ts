@@ -279,11 +279,13 @@ export class TravelerGear {
     if (this.cloth) {
       // Thin belts lie against the clothed body. Keep their own shadows
       // at conversation distance, then let the body carry the outline.
+      this.cloth.userData.walkerKit=true;
       this.cloth.userData.liesOnCoat=true;
       body.bones.spine.add(this.cloth);
     }
     this.prop = look.gear === 'patch' ? null : toolMesh(body.outfit.seed, look);
     if (this.prop) {
+      this.prop.userData.walkerKit=true;
       this.prop.matrixAutoUpdate = true;
       this.mount('body', false);
     }

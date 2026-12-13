@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { G, type Quality } from '../core/g';
 import { snapLight } from './sunDepth';
 import { markSightline } from '../world/dressing/kit';
+import { Carried } from './carried';
 import { crowdDetail } from './crowd';
 import { skipEmptyBatches } from './facing';
 import { projectBuildings } from './occlusion';
@@ -93,7 +94,9 @@ export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
   sun.shadow.mapSize.set(sm, sm);
   const ext = 34;
   const sc = sun.shadow.camera;
-  skipEmptyBatches(renderer,movingSunReach(sc,camera));
+  const reach=movingSunReach(sc,camera);
+  const kits=skipCut('kits')?undefined:new Carried(scene,camera,sc,reach);
+  skipEmptyBatches(renderer,kits?.draw??reach);
   sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext;
   sc.near = 1; sc.far = 260;
   sun.shadow.bias = -0.0006;
@@ -154,7 +157,9 @@ export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
       markSightline(!G.titleActive && !G.view?.on,G.motor?.pos);
       if(!skipCut('buildings'))projectBuildings(scene,camera);
       const playing=!G.titleActive && !G.view?.on && G.ui?.panel!=='dialog' && G.cam?.mode!=='cinematic';
-      crowdDetail(scene,camera,post.sceneTarget.height,quality.isMobile,playing?G.motor?.pos:undefined,dt);
+      kits?.prepare();
+      crowdDetail(scene,camera,post.sceneTarget.height,quality.isMobile,playing?G.motor?.pos:undefined,dt,kits?.gather);
+      kits?.finish();
       post.render(scene, camera, dt, G.time.now);
     },
   };

@@ -126,11 +126,12 @@ function sunDetail(mesh:THREE.SkinnedMesh) {
 
 /** Pixel footprint with hysteresis on both transitions. Evaluate once before the shadow
  * and colour passes so they agree. Re-arm if the player changes outfit. */
-export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height:number,phone=false,focus?:THREE.Vector3,dt=0) {
+export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height:number,phone=false,focus?:THREE.Vector3,dt=0,kit?:(obj:THREE.Object3D)=>void) {
   if(skipCut('crowd'))return;
   const footprint=2*Math.tan(cam.fov*Math.PI/360)/height;
   const shadowLevel=phone?2:1;
   scene.traverseVisible(obj=>{
+    kit?.(obj);
     const mesh=obj as THREE.SkinnedMesh;
     if(!mesh.isSkinnedMesh||!mesh.frustumCulled)return;
     let pick=picks.get(mesh);
