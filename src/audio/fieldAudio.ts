@@ -28,7 +28,9 @@ const BY_KIND: Record<string, Tell> = {
   prism_charge: prism, listener_pulse: ['tell_listener', 'A hollow pulse from the Listeners', 105],
   deadeye_glint: ['tell_glint', 'The rifle lock clicks twice', 112],
   aimshot: ['tell_glint', 'A rifle bolt closes', 104],
-  javelin: draw, ambush: fin, pulses: prism, ring: prism, rockslam: stone,
+  javelin: draw, ambush: fin, rockslam: stone,
+  pulses: ['tell_echo_volley', 'The Echo gathers three notes', 84],
+  ring: ['tell_echo_ring', 'Sound spreading across the floor', 84],
 };
 
 const BY_BODY: Record<string, Tell> = {

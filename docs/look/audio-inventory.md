@@ -38,6 +38,8 @@ Wreck at starting level, Old Clatter, Greyfin, Rusk, Tyrant, Vane and the Listen
 | `tell_snort` | 2 | 0.59 |  |
 | `tell_wing` | 2 | 0.67 |  |
 | `tell_prism` | 2 | 0.73 |  |
+| `tell_echo_volley` | 2 | 0.62 |  |
+| `tell_echo_ring` | 2 | 0.80 |  |
 | `tell_listener` | 2 | 0.74 |  |
 | `tell_glint` | 2 | 0.67 |  |
 | `tell_draw` | 2 | 0.62 |  |
