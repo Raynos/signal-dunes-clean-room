@@ -7,6 +7,7 @@
 // Local space: faces -z, y up, x to its right. All sizes in metres.
 
 import * as THREE from 'three';
+import { CELL, X0, Z0, TOE, ridgeHeight, ridgeSurvey } from './ridge';
 import { StoneBatch } from '../render/stoneBatch';
 import { skipCut } from '../render/visibility';
 import { mulberry32, lerp, clamp01, easeInOutCubic, smoothstep, noise2, fbm2, ridged2 } from '../core/math';
@@ -428,18 +429,6 @@ export const SLEEPER_CORES: CoreDef[] = [
   { id: 'chest_r', bone: 'chest', pos: [10 * S, DIM.chest * 0.42, -13.5 * S], radius: 5 * S },
 ];
 
-/** Mountain shell lobes: [cx, cz, rx, rz, height, power]. Faces -z; heights before the -50 drop. */
-const LOBES: number[][] = [
-  [0, 8, 112, 118, 128, 1.5],    // the mass
-  [3, 14, 70, 66, 182, 1.5],     // summit: the bowed back
-  [-3, -30, 36, 32, 150, 1.3],   // the brow
-  [-46, 6, 44, 46, 156, 1.4],    // left shoulder
-  [50, 0, 44, 48, 143, 1.4],     // right shoulder
-  [-36, -60, 38, 38, 96, 1.4],   // knees / hands
-  [34, -64, 38, 38, 88, 1.4],
-  [6, 70, 60, 52, 112, 1.4],     // heels and the long back slope
-];
-
 export class SleeperRig {
   readonly root = new THREE.Group();
   readonly stone: StoneBatch[] = [];
@@ -455,6 +444,7 @@ export class SleeperRig {
   /** The ruined Fifth Voice as it shows on the dormant summit. */
   readonly summitSpire = new THREE.Group();
   shellIntact = true;
+  ground?: {solidWhileAsleep(sleeping:boolean):void};
   /** `open`: the fight says this core can be hurt right now (it burns signal-blue; a shut one is a dull ember). */
   readonly cores: { def: CoreDef; mesh: THREE.Mesh; light: THREE.Mesh; alive: boolean; open: boolean; mat: THREE.MeshBasicMaterial; lit: number }[] = [];
   readonly spire: THREE.Group;
@@ -761,40 +751,12 @@ export class SleeperRig {
 
   /** Height of the mountain shell above the root at a local point (metres; may be negative). */
   static shellHeight(x: number, z: number): number {
-    let y = -1e9;
-    for (let i = 0; i < LOBES.length; i++) {
-      const L = LOBES[i];
-      const d = Math.hypot((x - L[0]) / L[2], (z - L[1]) / L[3]);
-      const v = d < 1 ? L[4] * Math.pow(1 - d * d, L[5]) : L[4] * (1 - d) * 0.7;
-      // polynomial smooth max
-      const k = 22;
-      const hh = Math.max(k - Math.abs(y - v), 0) / k;
-      y = Math.max(y, v) + hh * hh * k * 0.25;
-    }
-    y -= 50;
-    // Erosion: ridged spurs and gullies running down the fall line, stronger higher up.
-    const up = clamp01((y + 20) / 150);
-    const ang = Math.atan2(z - 8, x);
-    const rad = Math.hypot(x, z - 8);
-    const spur = ridged2(ang * 2.6 + fbm2(x / 60, z / 60, 2, 7) * 1.2, rad / 150, 3, 11) - 0.45;
-    y += spur * 24 * (0.35 + up * 0.65) * smoothstep(-45, -10, y) * (1 - smoothstep(95, 128, y) * 0.8);
-    y += fbm2(x / 30, z / 30, 4, 13) * 9 + noise2(x / 7, z / 7, 17) * 1.2;
-    // Bedded cliffs: benches and risers, as on any desert peak.
-    const step = 17;
-    const t = (y + noise2(x / 90, z / 90, 19) * 5) / step;
-    const f = t - Math.floor(t);
-    const yT = (Math.floor(t) + smoothstep(0.5, 0.95, f)) * step;
-    y = lerp(y, yT, 0.42 * smoothstep(-25, 10, y));
-    return y;
+    return ridgeHeight(x,z);
   }
 
   private buildShell() {
-    const cell = 1.9;
-    const x0 = -122, x1 = 122, z0 = -118, z1 = 134;
-    const nx = Math.round((x1 - x0) / cell) + 1;
-    const nz = Math.round((z1 - z0) / cell) + 1;
-    const H = new Float32Array(nx * nz);
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) H[j * nx + i] = SleeperRig.shellHeight(x0 + i * cell, z0 + j * cell);
+    const cell=CELL, x0=X0, z0=Z0;
+    const {nx,nz,h:H}=ridgeSurvey();
     const hAt = (i: number, j: number) => H[Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))];
 
     // Fracture pattern: Voronoi cells, smaller near the summit.
@@ -805,7 +767,7 @@ export class SleeperRig {
       const r = Math.pow(rng(), 0.75) * 100;
       seeds.push({ x: Math.cos(a) * r, z: 8 + Math.sin(a) * r * 1.05, quads: [] });
     }
-    const FLOOR = -46;
+    const FLOOR = TOE;
     for (let j = 0; j < nz - 1; j++) {
       for (let i = 0; i < nx - 1; i++) {
         if (Math.max(hAt(i, j), hAt(i + 1, j), hAt(i, j + 1), hAt(i + 1, j + 1)) < FLOOR) continue;
@@ -835,7 +797,7 @@ export class SleeperRig {
         const gx = (hAt(i + 1, j) - hAt(i - 1, j)) / (2 * cell), gz = (hAt(i, j + 1) - hAt(i, j - 1)) / (2 * cell);
         const il = 1 / Math.hypot(gx, 1, gz);
         nor.push(-gx * il, il, -gz * il);
-        dust.push(1 - smoothstep(-34, -6, y + noise2(x / 14, z / 14, 29) * 9));
+        dust.push((1-smoothstep(-56,-24,y+noise2(x/14,z/14,29)*12))*.46);
         sx += x; sy += y; sz += z;
         map.set(key, id);
         return id;
@@ -909,6 +871,7 @@ export class SleeperRig {
   /** Intact: the mountain. Not intact: slabs are free to fall and the body is drawn. */
   setShellIntact(v: boolean) {
     this.shellIntact = v;
+    this.ground?.solidWhileAsleep(v);
     this.bones.pelvis.visible = !v;
     this.summitSpire.visible = v;
     if (v) {

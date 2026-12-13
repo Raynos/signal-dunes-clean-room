@@ -162,7 +162,12 @@ export function inTownKeepOut(x: number, z: number, pad = 0): boolean {
 export function inSleeper(x: number, z: number, pad = 0): boolean {
   const dx = x - SLEEPER.x, dz = z - SLEEPER.z;
   const r = SLEEPER_KEEP_OUT + pad;
-  return dx * dx + dz * dz < r * r;
+  const d2=dx*dx+dz*dz;
+  if(d2<r*r)return true;
+  if(!G.ridge?.solid || d2>71*71)return false;
+  const scale = 1 - Math.max(0,pad)/Math.sqrt(d2);
+  const sx = SLEEPER.x+dx*scale, sz = SLEEPER.z+dz*scale;
+  return G.ridge.surface(sx,sz)>G.terrain.heightAt(sx,sz)-.5;
 }
 
 export function inBounds(x: number, z: number, pad = 2): boolean {

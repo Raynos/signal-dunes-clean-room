@@ -16,6 +16,8 @@ import { AudioEngine } from './audio';
 import type { ReverbSpace } from './audio';
 import { ROAD_VOICES, VOICE_SPIRE, spireVoice } from './voices';
 import { FieldAudio } from './fieldAudio';
+import { LIFE_WARM, LifeAudio } from './lifeAudio';
+import type { Camel, HoofListener } from '../mounts/camel';
 
 // ---------------------------------------------------------------------------------------------
 // State
@@ -46,11 +48,9 @@ const S = {
   thunderTimer: 8,
   lastMusic: '' as MusicState | '',
   slide: null as LoopHandle | null,
-  gallop: null as LoopHandle | null,
   rumble: null as LoopHandle | null,
-  mountX: NaN,
-  mountZ: NaN,
-  mountSpeed: 0,
+  singerSurge: false,
+  singerDive: false,
   burrows: new Map<number, LoopHandle>(),
   lastShot: new Map<number, { cls: string; t: number }>(),
   baseCache: new Map<number, string>(),
@@ -59,6 +59,7 @@ const S = {
 
 const amb = { wind: 0, storm: 0, town: 0, cave: 0, water: 0, night: 0, heat: 0 };
 const field = new FieldAudio();
+const life = new LifeAudio();
 
 // ---------------------------------------------------------------------------------------------
 // Helpers
@@ -274,6 +275,22 @@ export function installAudioDirector(): void {
   S.installed = true;
   if (!G.audio) G.audio = new AudioEngine();
   const on = G.events.on.bind(G.events);
+  const hoof: HoofListener = (camel, foot, power, surface, x, y, z) => {
+    const side = foot % 2 ? .21 : -.21, along = foot < 2 ? .56 : -.6;
+    const s = Math.sin(camel.yaw), c = Math.cos(camel.yaw);
+    const pos = { x: x + c * side - s * along, y, z: z - s * side - c * along };
+    const hard = surface === 'road' || surface === 'rock' || surface === 'salt' || surface === 'scree';
+    const close = camel.playerRiding ? 1 : .78;
+    play(hard ? 'hoof_hard' : 'hoof_soft', pos, close * clamp(power * .74, .42, 1.1), 1 + (foot - 1.5) * .052);
+  };
+  G.camels?.onHoof?.push(hoof);
+  G.camels?.onWhistle?.push((camel: Camel | null) => {
+    play('camel_whistle', playerPos());
+    if (camel) {
+      play('camel_grunt', camel.pos, .65, 1.05, .28);
+      caption('A camel answers', camel.pos);
+    }
+  });
 
   // --- player movement ---------------------------------------------------------------------
   on('player:footstep', (e) => {
@@ -284,12 +301,14 @@ export function installAudioDirector(): void {
   on('player:jump', (e) => {
     play('jump', playerPos(), e.double ? 0.8 : 1, e.double ? 1.15 : 1);
     if (e.double) play('cloth', null, 0.6);
+    else play('hero_effort', playerPos(), .62, 1.14);
   });
   on('player:land', (e) => {
     const p = playerPos();
     if (S.t - S.grappleRelease < 1.5) play('grapple_land', p);
     else if (e.impact > 9) play('land_hard', p, clamp(e.impact / 16, 0.6, 1.2));
     else if (e.impact > 2) play('land_soft', p, clamp(e.impact / 8, 0.4, 1));
+    if (e.impact > 8) play('hero_effort', p, .81, .92, .06);
     play('step_' + (e.surface || 'sand'), p, clamp(0.4 + e.impact / 10, 0.4, 1));
   });
   on('player:dodge', () => play('dodge', playerPos()));
@@ -328,6 +347,7 @@ export function installAudioDirector(): void {
         return;
       }
       play(swingFor(cls, !!e.heavy, e.combo), p);
+      if (e.heavy) play('hero_effort', p, .96, .95);
       return;
     }
     enemySwing(e.attacker, e.weapon, !!e.heavy);
@@ -452,7 +472,7 @@ export function installAudioDirector(): void {
 
   // --- rpg / quests ------------------------------------------------------------------------
   on('rpg:xp', (e) => {
-    if (e.amount > 0) play('xp_tick');
+    if (e.amount > 0 && !S.inCombat) play('xp_tick', null, .55);
   });
   on('rpg:levelup', () => play('level_up'));
   on('rpg:loot', (e) => {
@@ -461,7 +481,16 @@ export function installAudioDirector(): void {
     else play(r === 'epic' || r === 'legend' || r === 'legendary' ? 'loot_epic' : r === 'rare' ? 'loot_rare' : 'loot_common');
   });
   on('rpg:gold', (e) => play(e.amount < 0 ? 'ui_buy' : 'coin'));
-  on('rpg:equip', () => play('ui_equip'));
+  on('rpg:equip', (e) => {
+    if (!e.itemId) { play('kit_fastener', null, .68, .92); return; }
+    const id = e.itemId;
+    const cls = weaponClass(id);
+    const tone = /glass|mirr|signal|prism/.test(id) ? 'kit_glass'
+      : cls === 'bow' || cls === 'whip' || e.slot === 'cloak' || e.slot === 'boots' ? 'kit_fastener'
+        : cls || /iron|ward|strata|steel/.test(id) ? 'kit_metal' : 'kit_fastener';
+    const level = WEAPON[id]?.level ?? 1;
+    play(tone, null, .95, 1.06 - Math.min(.21, level * .014));
+  });
   on('rpg:weapon', (e) => {
     const cls = e.itemId ? weaponClass(e.itemId) : '';
     const wasHolstered = S.holstered;
@@ -535,6 +564,9 @@ export function installAudioDirector(): void {
   on('world:timeOfDay', (e) => {
     S.mood = (e.mood || 'day').toLowerCase();
   });
+  on('player:area', (e) => {
+    if (e.biome === 'oasis') engine()?.prewarmSounds(LIFE_WARM);
+  });
   on('dialog:open', () => {
     play('ui_open', null, .68);
     engine()?.focusCue(2.3);
@@ -542,7 +574,6 @@ export function installAudioDirector(): void {
   on('dialog:close', () => play('ui_close', null, 0.8));
   on('shop:open', () => {
     play('ui_open');
-    play('coin', null, 0.5, 1, 0.12);
   });
   on('shop:close', () => play('ui_close'));
   on('ui:open', (e) => {
@@ -590,10 +621,8 @@ export function installAudioDirector(): void {
   // --- mounts, the Singer ------------------------------------------------------------------
   on('mount:on', (e) => {
     S.riding = e.kind;
-    S.mountX = NaN;
     if (e.kind === 'camel') {
       play('camel_grunt', playerPos());
-      S.gallop = G.audio?.loop('camel_gallop', 'dir:gallop', { vol: 0 }) ?? null;
     } else if (e.kind === 'singer') {
       S.rumble = G.audio?.loop('singer_rumble', 'dir:singer', { vol: 0.8 }) ?? null;
       play('singer_song', null, 0.8);
@@ -602,7 +631,6 @@ export function installAudioDirector(): void {
   });
   on('mount:off', (e) => {
     S.riding = 'none';
-    S.gallop = stopLoop(S.gallop, 0.4);
     S.rumble = stopLoop(S.rumble, 1.5);
     if (e.thrown) {
       play('land_hard', playerPos());
@@ -745,7 +773,7 @@ function resolveMusic(force = false) {
       e.setScoreScene({
         biome: p ? biomeAt(p.x, p.z) : 'road', voices,
         room: G.dungeon?.room?.id ?? '', cantor: !!G.dungeon?.cantor?.engaged,
-        encounter: G.threats?.duel?.eliteId ?? '', cores: G.boss?.brokenLegs ?? 0,
+        encounter: G.threats?.duel?.eliteId ?? '', cores: G.uzur?.brokenLegs ?? 0,
       });
     }
     if (!force && state === S.lastMusic) return;
@@ -769,7 +797,7 @@ function updateAmbience() {
   const a = G.audio;
   const p = playerPos();
   if (!a || !p) return;
-  const dun = inDungeon();
+  const dun = !G.titleActive && inDungeon();
   const biome = biomeAt(p.x, p.z);
   const m = S.mood;
   const night = m.includes('night') ? 0.8 : /dusk|dawn|evening|twilight/.test(m) ? 0.35 : 0;
@@ -789,7 +817,7 @@ function updateAmbience() {
     const alt = clamp((p.y - 5) / 40, 0, 0.3);
     amb.wind = clamp((WIND_BASE[biome] ?? 0.4) + alt + (S.weather === 'wind' ? 0.35 * S.weatherI : 0) + 0.3 * stormy, 0, 1);
     amb.storm = stormy;
-    amb.town = 1 - smooth(28, 70, Math.hypot(p.x - TOWN.x, p.z - TOWN.z));
+    amb.town = .46 * (1 - smooth(22, 67, Math.hypot(p.x - TOWN.x, p.z - TOWN.z)));
     let w = 0;
     for (const [x, z] of WATER_SPOTS) w = Math.max(w, 1 - smooth(6, 30, Math.hypot(p.x - x, p.z - z)));
     amb.water = w;
@@ -825,23 +853,26 @@ export function directorUpdate(dt: number): void {
     if (m && m.pos) a.setListener(m.pos.x, m.pos.y + 1.6, m.pos.z, yaw);
     else if (G.camera) a.setListener(G.camera.position.x, G.camera.position.y, G.camera.position.z, yaw);
 
-    if (m?.pos && !G.titleActive && !G.paused && !silent) field.update(m.pos, G.threats?.warnings ?? [], G.wakes?.list ?? []);
+    if (m?.pos && !G.titleActive && !G.paused && !silent) {
+      field.update(m.pos, G.threats?.warnings ?? [], G.wakes?.list ?? []);
+      if (!inDungeon()) life.update(dt, m.pos, S.inCombat || !!G.boss?.active || !!G.dialog?.isOpen || S.riding === 'singer');
+    }
 
     if (S.slide && m) {
       const sp = m.speed || 0;
       S.slide.set(clamp(0.25 + sp / 16, 0, 1.2), 0.75 + clamp(sp / 25, 0, 0.7));
     }
-    if (S.gallop && m && m.pos && dt > 0) {
-      if (Number.isFinite(S.mountX)) {
-        const v = Math.hypot(m.pos.x - S.mountX, m.pos.z - S.mountZ) / dt;
-        S.mountSpeed += (Math.min(v, 30) - S.mountSpeed) * Math.min(1, dt * 4);
-      }
-      S.mountX = m.pos.x;
-      S.mountZ = m.pos.z;
-      const v = S.mountSpeed;
-      S.gallop.set(clamp((v - 1.5) / 7, 0, 1), 0.8 + clamp(v / 30, 0, 0.6));
-    }
-    if (S.rumble && S.riding === 'singer') S.rumble.set(0.9);
+    const singer = G.singer;
+    if (S.rumble && S.riding === 'singer' && singer?.headPos) {
+      const p = singer.headPos;
+      const speed = singer.speed ?? 12;
+      S.rumble.setPos(p.x, p.y, p.z);
+      S.rumble.set(clamp(.45 + speed * .036, .4, 1.1), singer.riderDucked ? .69 : .77 + speed * .014);
+      if (singer.surging && !S.singerSurge) play('singer_surge', p);
+      if (singer.riderDucked && !S.singerDive) play('singer_dive', p, .83);
+      S.singerSurge = !!singer.surging;
+      S.singerDive = !!singer.riderDucked;
+    } else S.singerSurge = S.singerDive = false;
 
     // Burrowers: their rumble follows the fin under the sand.
     if (S.burrows.size && S.t - lastBurrowCheck > 0.1) {

@@ -2,6 +2,7 @@
 // boulders and big blocky chunks (also used to build the Sleeper).
 
 import * as THREE from 'three';
+import { LEDGES, sandstone } from '../render/sandstone';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { mulberry32, noise2, fbm2, ridged2, smoothstep, clamp01, lerp, type Rng } from '../core/math';
 import { massifD, massifTopY, type TerrainData } from './height';
@@ -25,11 +26,11 @@ export interface RockPalette {
 }
 
 export const ROCK_PALETTES = {
-  red: { dark: 0x8e5e48, light: 0xcf9c78, dust: 0xc69a6a, strata: 1, dustAmount: 0.8 },
+  red: { dark: 0x70503f, light: 0xbe906b, dust: 0xd19e70, strata: 1, dustAmount: 0.8 },
   tan: { dark: 0x8d7458, light: 0xcfb28c, dust: 0xc69a6a, strata: 1.2, dustAmount: 0.9 },
   bone: { dark: 0x9a927e, light: 0xe2dccb, dust: 0x6a5c5c, strata: 0.5, dustAmount: 0.5 },
   ash: { dark: 0x62565a, light: 0x9c8e90, dust: 0x8a7a78, strata: 0.8, dustAmount: 0.7 },
-  sleeper: { dark: 0x4f4034, light: 0x9a7f66, dust: 0xb08a62, strata: 1.6, dustAmount: 0.75 },
+  sleeper: { dark: 0x55473d, light: 0xae8f71, dust: 0xc59663, strata: .78, dustAmount: 0.75 },
   vault: { dark: 0x3d3a44, light: 0x77727f, dust: 0x8a7a66, strata: 0.6, dustAmount: 0.3 },
 } satisfies Record<string, RockPalette>;
 
@@ -44,8 +45,11 @@ varying vec3 vTex;
 varying vec3 vNTex;
 varying vec3 vN;
 varying float vDust;
+varying vec3 vEast;
+varying vec3 vUp;
 void main() {
   vec4 wp = vec4(position, 1.0);
+  mat3 rest = mat3(modelMatrix);
   vec3 n = normal;
   vDust = aDust;
   #ifdef USE_INSTANCING
@@ -59,6 +63,8 @@ void main() {
   // Moving things (the Sleeper) texture in their own space so the stone does not swim.
   vTex = uLocalTex > 0.5 ? position + aTexOff : wp.xyz;
   vNTex = uLocalTex > 0.5 ? normal : n;
+  vEast = uLocalTex > 0.5 ? normalize(rest[0]) : vec3(1.,0.,0.);
+  vUp = uLocalTex > 0.5 ? normalize(rest[1]) : vec3(0.,1.,0.);
   vec4 worldPosition = wp;
   vec4 mvPosition = viewMatrix * wp;
   gl_Position = projectionMatrix * mvPosition;
@@ -74,6 +80,7 @@ precision highp float;
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${ATMO_PARS}
+${LEDGES}
 uniform sampler2D uNoiseTex;
 uniform vec3 uDark;
 uniform vec3 uLight;
@@ -108,77 +115,64 @@ void main() {
   vec3 bw = pow(abs(NT), vec3(5.0));
   bw /= (bw.x + bw.y + bw.z);
 
-  vec4 nLo = tri(tp, bw, 0.021);
-  vec4 nMid = tri(tp, bw, 0.11);
-  vec4 nHi = tri(tp, bw, 0.63);
-
-  float nearK = 1.0 - smoothstep(30.0, 140.0, dist);
-  // ---- strata: warped horizontal beds of differing hardness / colour ----
-  float sy = tp.y + (texture2D(uNoiseTex, tp.xz * 0.017).r - 0.5) * 3.0 + dot(tp.xz, vec2(0.035, 0.022));
-  sy *= uStrata;
-  float b1 = texture2D(uNoiseTex, vec2(sy * 0.017, 0.31)).r;
-  float b2 = texture2D(uNoiseTex, vec2(sy * 0.071, 0.57)).g;
-  float b3 = texture2D(uNoiseTex, vec2(sy * 0.29, 0.83)).b;
-  float steep = 1.0 - abs(NT.y);
-  // broad colour beds, then thin contrasting bands inside them
-  vec3 alb = mix(uDark, uLight, smoothstep(0.38, 0.62, b1));
-  alb = mix(alb, uLight * 1.05, smoothstep(0.52, 0.7, b2) * 0.25);
-  alb = mix(alb, uDark * 0.8, (1.0 - smoothstep(0.34, 0.42, b2)) * 0.4);
-  // fine laminations
-  float lam = sin(sy * 5.5 + b3 * 9.0) * 0.5 + 0.5;
-  float lamAA = 1.0 - smoothstep(0.6, 2.0, fwidth(sy * 5.5));
-  alb *= 1.0 - (lam * lam) * 0.16 * steep * lamAA;
-  // bedding-plane partings: thin dark horizontal grooves
-  float part = smoothstep(0.0, 0.06, abs(fract(sy * 0.42 + b2 * 1.5) - 0.5) - 0.43);
-  alb *= 1.0 - part * 0.26 * steep;
-  // desert varnish: dark vertical streaks down the faces
-  vec2 sv = vec2(dot(tp.xz, normalize(vec2(-NT.z, NT.x) + 1e-4)) * 0.23, tp.y * 0.014);
-  float streak = texture2D(uNoiseTex, sv).a * 0.6 + texture2D(uNoiseTex, sv * vec2(3.1, 1.0) + 0.2).r * 0.4;
-  alb *= 1.0 - smoothstep(0.5, 0.74, streak) * 0.24 * steep;
-  // mottling + close-up grain
-  vec4 nFine = tri(tp, bw, 2.3);
-  alb *= 0.8 + nMid.g * 0.22 + nHi.r * 0.2;
-  alb *= 1.0 + (nFine.g - 0.5) * 0.3 * nearK;
-
-  // ---- normal detail: bed ledges + grain ----
-  vec3 Nd = N;
-  Nd.y += ((b2 - 0.5) * 0.7 + (lam - 0.5) * 0.3 * lamAA - part * 0.5) * steep;
-  Nd += (vec3(nMid.r, nMid.g, nMid.b) - 0.5) * 0.3;
-  Nd += (vec3(nHi.g, nHi.b, nHi.a) - 0.5) * 0.5 * nearK;
-  Nd += (vec3(nFine.r, nFine.b, nFine.a) - 0.5) * 0.35 * (1.0 - smoothstep(8.0, 40.0, dist));
-  Nd = normalize(Nd);
-  float seam = part;
-
-  // ---- wind-blown sand settles on anything flat ----
-  float dustK = smoothstep(0.55, 0.86, N.y + (nMid.b - 0.5) * 0.35 + (nHi.g - 0.5) * 0.12) * uDustAmount;
-  // talus aprons are mostly drifted sand with rubble showing through
-  dustK = max(dustK, smoothstep(0.36, 0.5, vDust + (nMid.r - 0.5) * 0.16 + (nHi.b - 0.5) * 0.3 + (nFine.r - 0.5) * 0.16));
-  vec3 dustC = uDust * (0.86 + nHi.r * 0.2 + nFine.g * 0.12);
-  // rock fragments scattered through the drift
-  dustC = mix(dustC, uDark * 0.9, smoothstep(0.7, 0.78, nFine.a) * smoothstep(0.45, 0.6, nHi.a) * 0.7 * nearK);
-  alb = mix(alb, dustC, dustK);
-  Nd = normalize(mix(Nd, N, dustK * 0.7));
-
-  // ---- lighting ----
+  vec4 nLo = tri(tp, bw, .017);
+  vec4 nMid = tri(tp, bw, .066);
+  vec4 nHi = tri(tp, bw, .47);
+  vec4 nFine = tri(tp, bw, 2.71);
+  float nearK = 1.-smoothstep(24.,118.,dist);
+  float steep = 1.-abs(NT.y);
+  // Follow the same dipping bed in each projection. Coarse strata should
+  // continue around the corner, the small faults should stop and restart.
+  float drift = dot(tp.xz, vec2(.034,.019));
+  float sy = (tp.y + drift + (texture2D(uNoiseTex,tp.xz*.021).r-.5)*3.6) * uStrata;
+  float b1 = texture2D(uNoiseTex,vec2(sy*.018,.31)).r;
+  float b2 = texture2D(uNoiseTex,vec2(sy*.074,.57)).g;
+  vec3 bed = vec3(tp.x,sy,tp.z);
+  vec3 vein = (nLo.rgb-.5) * vec3(5.67,.84,4.03) + (nMid.brg-.5)*vec3(.91,.25,.75);
+  vec3 g0,g1,g2;
+  vec2 mainSeam = layerRelief((bed+vein)*vec3(.024,.030,.024),bw,NT,g0);
+  vec2 chip = layerRelief((bed+vein*.34)*vec3(.083,.106,.083)+.37,bw,NT,g1);
+  vec2 grit = layerRelief((bed+(nMid.gbr-.5)*.24)*vec3(.419,.37,.419)+.74,bw,NT,g2);
+  float key = .55*b1 + .45*b2 + .29*(nMid.r-.5) + .19*(nLo.g-.5);
+  vec3 alb = mix(uDark,uLight,smoothstep(.245,.754,key));
+  // Ledges hold pale grit. Oxide streaks are narrow across the face but
+  // broad vertically. A third scale appears at hand distance.
+  vec2 mineral = mix(mainSeam,chip,.42);
+  float lichen = .97 + (mineral.y-.5)*1.32 + (chip.y-.54)*.51 +
+                 (grit.y-.55)*.59*nearK + (nHi.g-.5)*.27;
+  float run = mix(texture2D(uNoiseTex,tp.zy*vec2(.17,.011)).a,
+                  texture2D(uNoiseTex,tp.xy*vec2(.17,.011)).a,bw.z);
+  float streak = smoothstep(.53,.82,run + (nMid.a-.5)*.26)*steep;
+  alb = mix(alb,alb*vec3(.4,.47,.6),streak);
+  alb *= max(.25,lichen)*(1.+(nFine.b-.5)*.39*nearK);
+  float cavity = clamp(mainSeam.x*.78+chip.x*.41+.21*grit.x-.29,.06,1.);
+  float raised = clamp(.11+(mainSeam.y+chip.y-1.)*.68,0.,.73);
+  vec3 detail = g0*.94 + g1*.64 + g2*(.21+.32*nearK) + (nFine.bgr-.5)*nearK*.32;
+  vec3 Nd = normalize(N-orientRelief(detail)*(.48+.42*steep));
+  // Keep sand in pockets and at the toe. Do not bury an entire table top.
+  float dustK = smoothstep(.64,.97,N.y+(nMid.b-.5)*.39+(nHi.g-.5)*.26 - raised*.22)*uDustAmount;
+  dustK = max(dustK,smoothstep(.36,.69,vDust+(nMid.r-.5)*.41+(nHi.b-.5)*.38+(nFine.r-.5)*.14));
+  vec3 dustC = uDust*(.71+nHi.r*.34+nFine.g*.19);
+  dustC = mix(dustC,uDark*.81,smoothstep(.66,.76,nFine.a)*smoothstep(.45,.6,nHi.a)*.7*nearK);
+  alb = mix(alb,dustC,dustK);
+  Nd = normalize(mix(Nd,N,dustK*.74));
+  // Open faces pick up cooler sky. Suppress both the ground bounce and
+  // the sheen in a joint, retaining a warm grazed leading edge.
   vec3 L = uSunDir;
-  float ndl = max(dot(Nd, L), 0.0);
-  float wrap = max(dot(N, L) * 0.5 + 0.5, 0.0);
-  float sh = getShadowMask();
-  sh = min(sh,objectShadow(wp,N));
-  // crevice occlusion from the detail noise
-  float occ = 0.6 + 0.4 * smoothstep(0.2, 0.6, nMid.r) ;
-  occ *= 1.0 - seam * 0.25;
-  vec3 amb = atmoAmbient(Nd) * occ;
-  // warm bounce off the surrounding sand onto downward / shadowed faces
-  amb += uSunColor * vec3(0.55, 0.3, 0.14) * 0.07 * (1.0 - N.y * 0.5) * (0.4 + 0.6 * wrap) * (1.0 - uUnderground);
-  vec3 col = alb * (uSunColor * ndl * sh + amb);
-  // dull stone sheen
-  vec3 Hh = normalize(L + V);
-  float fres = pow(1.0 - max(dot(Nd, V), 0.0), 4.0);
-  col += uSunColor * pow(max(dot(Nd, Hh), 0.0), 26.0) * 0.07 * sh * (1.0 - dustK);
-  float back = max(dot(-V, L), 0.0);
-  col += alb * uSunColor * fres * (0.05 + 0.4 * back * back) * (0.15 + 0.85 * sh);
-  col += alb * uAmbSky * fres * 0.22;
+  float sh = min(getShadowMask(),objectShadow(wp,N));
+  float ndl = max(dot(Nd,L),0.) * smoothstep(-.36,.14,dot(N,L));
+  float occ = mix(cavity,.93,dustK);
+  float occluded = smoothstep(.21,.91,occ);
+  vec3 amb = atmoAmbient(Nd) * (occ*.88+.16);
+  amb += uSunColor*vec3(.59,.30,.14)*.075*(1.-N.y*.4)*(1.-uUnderground);
+  vec3 direct = uSunColor * ndl*sh * (.42+.72*occluded);
+  vec3 col = alb*(amb+direct)*(.51+.58*occ);
+  vec3 Hh = normalize(L+V);
+  float fres = pow(1.-clamp(dot(Nd,V),0.,1.),4.);
+  float back = max(dot(-V,L),0.);
+  col += uSunColor*pow(max(dot(Nd,Hh),0.),32.)*.084*sh*occ*(1.-dustK);
+  col += alb*uSunColor*fres*(.044+.37*back*back)*(.13+.87*sh)*occ;
+  col += alb*uAmbSky*fres*.19*occ;
 
   // ---- signal veins (emissive) ----
   if (uVeinGlow > 0.001) {
@@ -201,6 +195,7 @@ export function makeRockMaterial(p: RockPalette, opts: { groundShadow?: boolean;
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       ...U,
+      uBeds: { value: sandstone() },
       uDark: { value: new THREE.Color(p.dark) },
       uLight: { value: new THREE.Color(p.light) },
       uDust: { value: new THREE.Color(p.dust) },

@@ -31,6 +31,7 @@ async function build(g: Gt): Promise<void> {
   await initPhysics();
   buildTerrainCollider(terrain);
   g.landforms = buildLandforms();
+  g.ridge = (await import('../src/world/sleepingGround')).sleepingGround();
   g.physics.step();
   buildTown(g.scene);
   buildWatchChute(g.scene);
