@@ -158,6 +158,26 @@ describe('Captain Rusk, his camel and the Red Gate', () => {
     expect(flags).toHaveLength(1);
   });
 
+  it.each([30,60,120])('the dropped camel clears Rusk’s first opening at %i Hz',hz=>{
+    const {r,until,tick}=gate(180.68,-6.52,undefined,hz);
+    G.story?.set('unlock:camel',true);
+    until(()=>d.combat.lashHint==='Unseat');
+    d.tap('alt');
+    until(()=>!r.mounted,hz);
+    const camel=r.bs.stray;
+    expect(camel.role).toBe('stray');
+    expect(camel.rider).toBeNull();
+    expect(camel.state).toBe('flee');
+    const start=camel.pos.clone();
+    for(let i=0;i<1.45*hz;i++)tick();
+    if(process.env.DUEL_TRACE)console.log('stray',start,camel.pos,r.pos,camel.home);
+    expect(camel.pos.distanceTo(start)).toBeGreaterThan(6);
+    expect(camel.pos.distanceTo(r.pos)).toBeGreaterThan(5);
+    expect(camel.remove).toBeFalsy();
+    until(()=>camel.state!=='flee',5*hz);
+    expect(G.camels!.canRide(camel)).toBe(true);
+  });
+
   it('sees the falling captain and his trailing arm from the west unseat',()=>{
     // Actual first-person eye after tabbing out of a whip pull. Sample
     // a fan across the unseated rider and the shelf side of his saddle.
