@@ -127,6 +127,56 @@ test('material proof is consumed once and completed repeats cannot print marks',
   expect(G.rpg.countItem('kite_feather')).toBe(0);
 });
 
+test('field contract credit needs the evaded opponent or physical support from a hostile wake', () => {
+  const previous = { wakes: G.wakes, motor: G.motor };
+  const bounties = new Bounties(G.quests, () => 0);
+  const ledger = () => (bounties.serialize() as { attempts: Record<string, { clause: boolean }> }).attempts;
+  const pos = G.motor.pos;
+  const player = { id: 1, kind: 'player', name: 'Courier', pos, level: 12 };
+  const raider = { id: 11, kind: 'enemy', enemyId: 'raider', name: 'Raider', pos, level: 11 };
+  const other = { ...raider, id: 12 };
+  const skitter = { ...raider, id: 13, enemyId: 'skitter', name: 'Sand Skitterer' };
+  const strike = (target: typeof raider) => G.events.emit('combat:hit', {
+    attacker: player, target, amount: 10, crit: false, kind: 'slash', x: pos.x, y: pos.y, z: pos.z, killed: false,
+  });
+  bounties.offers = ['r_banner', 'r_skitterers'];
+  try {
+    expect(bounties.accept('r_banner')).toBe(true);
+    G.events.emit('player:dodge', { dirX: 1, dirZ: 0 });
+    strike(raider);
+    expect(ledger().r_banner.clause).toBe(false);
+    G.events.emit('combat:evaded', { attacker: raider });
+    strike(other);
+    expect(ledger().r_banner.clause).toBe(false);
+    bounties.update(1.6);
+    strike(raider);
+    expect(ledger().r_banner.clause).toBe(false);
+    G.events.emit('combat:evaded', { attacker: raider });
+    strike(raider);
+    expect(ledger().r_banner.clause).toBe(true);
+
+    expect(bounties.accept('r_skitterers')).toBe(true);
+    const bank = { id: 4, cut: { kind: 'singer' } };
+    G.motor = { pos, state: 'slide', ridingWake: true } as typeof G.motor;
+    G.wakes = { list: [bank], sample: (_x: number, _z: number, out: object) => Object.assign(out, { id: bank.id, height: 0.5 }) };
+    bounties.update(2);
+    strike(skitter);
+    expect(ledger().r_skitterers.clause).toBe(false);
+    bank.cut.kind = 'shell';
+    G.motor = { pos, state: 'slide', ridingWake: false } as typeof G.motor;
+    bounties.update(0.1);
+    strike(skitter);
+    expect(ledger().r_skitterers.clause).toBe(false);
+    G.motor = { pos, state: 'slide', ridingWake: true } as typeof G.motor;
+    bounties.update(0.1);
+    strike(skitter);
+    expect(ledger().r_skitterers.clause).toBe(true);
+  } finally {
+    bounties.dispose();
+    Object.assign(G, previous);
+  }
+});
+
 test('race checks the start circle, waits for movement and sends a failure to the pen', () => {
   G.quests.register(SIDE_QUESTS);
   const j = new Journey();

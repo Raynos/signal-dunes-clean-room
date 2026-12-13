@@ -231,7 +231,9 @@ export class Player extends Actor {
     if (hit.attacker?.kind === 'enemy' && protectedRide()) return { dealt: 0, killed: false };
     if (this.iframes) {
       if (hit.attacker) {
-        if (G.motor?.invulnerable && hit.amount > 0) emit('combat:evaded', { attacker: hit.attacker });
+        if (G.motor?.invulnerable && this.invulnTime <= 0 && !G.combat?.iframes && hit.amount > 0) {
+          emit('combat:evaded', { attacker: hit.attacker });
+        }
         this.perfectDodge();
       }
       return { dealt: 0, killed: false };
