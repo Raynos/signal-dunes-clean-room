@@ -80,6 +80,9 @@ export class CameraRig implements CameraRigApi {
   private rollS = 0;
   private started = false;
   private fpTarget = 0;
+  private landingY = -Infinity;
+  private crestSpeed = 0;
+  private crestTime = 0;
 
   constructor() {
     this.cam = G.camera;
@@ -92,6 +95,15 @@ export class CameraRig implements CameraRigApi {
       this.shake(a, e.duration);
     });
     G.events.on('boss:cine', (e) => this.playShot(e));
+    G.events.on('player:grapple', ({phase,y}) => {
+      if (phase === 'pull') {
+        this.landingY = this.pitch > .48 && y-G.motor.pos.y > 4 ? y : -Infinity;
+        this.crestSpeed = this.crestTime = 0;
+      } else if (phase === 'release' && Number.isFinite(this.landingY)) {
+        // An early jump or an interrupted pull should preserve the aim.
+        this.landingY = Math.abs(G.motor.pos.y-y)<1.8 ? y : -Infinity;
+      } else if (phase === 'throw') this.landingY = -Infinity;
+    });
   }
 
   /** Seconds left on a scripted shot (boss:cine). */
@@ -147,6 +159,7 @@ export class CameraRig implements CameraRigApi {
     this.yaw = yaw;
     this.pitch = pitch;
     this.started = false;
+    this.landingY = -Infinity;
     this.arm.reset();
     this.duel.reset();
   }
@@ -182,6 +195,21 @@ export class CameraRig implements CameraRigApi {
     const reduced = !!settings?.reduceMotion;
     const followLock = !G.paused && !cine.active && this.mode === 'third' && !this.follow && !this.adsOn;
     this.duel.update(this,dt,followLock,Math.abs(look.yaw)+Math.abs(look.pitch),reduced);
+    if (Number.isFinite(this.landingY)) {
+      // Roll over the lip on a high cast. Preserve the heading and yield
+      // immediately to a new look, lock, cast or first-person aim.
+      const pulling = m.state === 'grapple';
+      if (!pulling) this.crestTime += dt;
+      if (!followLock || this.sinceLook === 0 || this.crestTime > .86 ||
+          (G.combat as {aimingLash?:boolean})?.aimingLash || (!pulling && G.combat?.lockTarget)) {
+        this.landingY = -Infinity;
+      } else {
+        const approach = 1-smoothstep(0,10,this.landingY-m.pos.y);
+        const rate = Math.min(reduced ? 1.55 : 2.45, (this.pitch+.27)*7);
+        this.crestSpeed = damp(this.crestSpeed,rate*approach,16,dt);
+        this.pitch = Math.max(-.27,this.pitch-this.crestSpeed*dt);
+      }
+    }
     const speed = m.speed;
     const sliding = m.state === 'slide';
     // Long boom (the Singer): with thumbs busy, settle high and look down the length of the thing.
@@ -251,7 +279,8 @@ export class CameraRig implements CameraRigApi {
     const frame = lerp(T.framePortrait, T.frameLandscape, land) * (1-this.duel.weight*.65);
     // Raise the orbit point so the hero sits below centre and the world ahead fills the screen.
     const lift = this.dist * Math.tan((fovBase * Math.PI) / 360) * frame * Math.max(0.25, Math.cos(pitch));
-    const shoulder = lerp(T.shoulderPortrait, T.shoulderLandscape, land) * (fol ? 0 : 1);
+    const overhead = mounted ? 0 : smoothstep(.32,.78,sp);
+    const shoulder = fol ? 0 : lerp(T.shoulderPortrait, T.shoulderLandscape, land) + overhead*lerp(.13,.33,land);
     _anchor.copy(this.pivot);
     _anchor.y += lift;
     const rise = this.arm.solve(_piv,_anchor,_f,_r,shoulder,this.dist,dt,_p);
