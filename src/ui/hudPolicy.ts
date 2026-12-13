@@ -1,3 +1,6 @@
+import type { Action } from '../core/contracts';
+import type { InteractDef } from '../worldlogic/interact';
+
 export type TouchPad = 'attack' | 'alt' | 'dodge' | 'jump' | 'swap' | 'heal' | 'skill1' | 'slide' | 'mount' | 'dismount';
 export interface TouchState {
   danger: boolean;
@@ -36,6 +39,12 @@ export function touchPads(state: TouchState): ReadonlySet<TouchPad> {
   else if (!state.danger) pads.add('slide');
   if (state.call && !state.danger && !state.context && pads.size < 7) pads.add('mount');
   return pads;
+}
+
+export function isEssentialPrompt(action: Action, text: string, site?: Pick<InteractDef, 'prompt' | 'group' | 'requiredTalk'> | null): boolean {
+  if (!text) return false;
+  if (action !== 'interact' || /caller|crown|heart|hook|hold on|mount|dismount|leap off/i.test(text)) return true;
+  return site?.prompt === text && (site.group === 'quest' || site.requiredTalk?.() === true);
 }
 
 export function threatBand(delta: number): 'trivial' | 'lower' | 'even' | 'higher' | 'danger' {

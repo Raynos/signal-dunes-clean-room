@@ -13,7 +13,7 @@ import { ICONS, icon, iconKey } from './icons';
 import { POI_COLOR, drawIcon } from './zoneMap';
 import { Cell, Flags, clamp01, el, esc, replay } from './dom';
 import type { UI } from './index';
-import { NOTICE_DURATION, enqueueNotice, noticePriority, threatBand, touchPads, type Notice, type TouchPad } from './hudPolicy';
+import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, threatBand, touchPads, type Notice, type TouchPad } from './hudPolicy';
 import { distinctPins, floorName, primaryPin, routeTo, type Pin, type RouteView } from './guidance';
 
 interface Btn {
@@ -376,7 +376,7 @@ export class Hud {
         if (action !== 'interact') delete this.prompt.dataset.gesture;
       }
       this.promptText = p.text ?? '';
-      this.promptF.set('actionable', action !== 'interact' || /caller|crown|heart|hook|hold on|mount|dismount|leap off/i.test(this.promptText));
+      this.promptF.set('actionable', isEssentialPrompt(action, this.promptText, G.interact?.nearest));
       this.trackerDirty = true;
       this.promptF.set('on', !!p.text);
     });
