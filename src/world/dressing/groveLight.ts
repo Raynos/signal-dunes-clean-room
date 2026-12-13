@@ -120,6 +120,15 @@ const pigment=/* glsl */`
   }
   diffuseColor.rgb=c;`;
 
+// A stopped close camera isolates the cut-out and the direction of
+// the broken face. Neither overlay is included in an ordinary program.
+const inspect=new URLSearchParams(globalThis.location?.search).get('palmStudy');
+const overlay=inspect==='normal'
+  ? 'diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=.5+.5*normalize((vec4(normal,0.)*viewMatrix).xyz);'
+  : inspect==='fibre'
+    ? 'diffuseColor.rgb=vec3(0.);totalEmissiveRadiance=vKind<1.5?vec3(fract(vLeaf.x*5.),fract(vLeaf.y*3.),vKind*.7):vec3(.1);'
+    : '';
+
 type Shader=Parameters<THREE.Material['onBeforeCompile']>[0];
 function hook(shader:Shader,depth:boolean) {
   Object.assign(shader.uniforms,{uPinnae:{value:dateAtlas()},uWind:U.uWind,uTime:U.uTime,uNoiseTex:U.uNoiseTex});
@@ -131,7 +140,7 @@ function hook(shader:Shader,depth:boolean) {
     '\nif(ink<.48)discard;':
     '\nif(ink<.045)discard; diffuseColor.a=ink;'));
   if(!depth){
-    shader.fragmentShader=replaceChunk(shader.fragmentShader,'#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{'+pigment+'\n}');
+    shader.fragmentShader=replaceChunk(shader.fragmentShader,'#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{'+pigment+overlay+'\n}');
   }
 }
 

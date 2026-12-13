@@ -65,14 +65,14 @@ class Grove {
     return i;
   }
 
-  part(cuts:Cut,shadow=1) {
+  part(cuts:Cut,shadow=1,near=cuts[0]) {
     const [full,mid,far]=cuts;
     const bounds=this.bounds.clone().expandByScalar(.42);
     this.bounds.makeEmpty();
-    this.visible.push({bounds,start:this.detail.length,end:this.detail.length+full.length,
-      cuts:[new Uint32Array(mid),new Uint32Array(far)]});
+    this.visible.push({bounds,start:this.detail.length,end:this.detail.length+near.length,
+      cuts:[new Uint32Array(full),new Uint32Array(mid),new Uint32Array(far)]});
     this.casters.push({bounds,start:this.light.length,end:this.light.length+cuts[shadow].length});
-    this.detail.push(...full);
+    this.detail.push(...near);
     this.light.push(...cuts[shadow]);
     return this.visible[this.visible.length-1];
   }
@@ -95,7 +95,7 @@ class Grove {
     mesh.customDepthMaterial=canopyShade();
     mesh.matrixAutoUpdate=false;
 
-    const view:Table={source:original.array as Uint32Array,tiles:this.visible,errors:[.011,.038],protect:[4,3]};
+    const view:Table={source:original.array as Uint32Array,tiles:this.visible,errors:[.0048,.011,.038],protect:[3.75,3]};
     const sun=new VisibleTiles({source:new Uint32Array(this.light),tiles:this.casters});
     const lenses=new WeakMap<THREE.Camera,VisibleTiles>();
     const sunReach=new SunReach(),eye=v(),size=new THREE.Vector2();
@@ -164,6 +164,8 @@ function bark(g:Grove,tree:Palm,r:Rng) {
       }
     }
   }
+  const close=trunk[0].slice();
+  const cut=mulberry32(tree.seed^0x7e5c);
   // Stagger old cut ends. The top lip faces the light, the bottom
   // disappears into a much darker layer of dried fibres.
   const cutColors=[0xbf8754,0x875b3b,0x99613c,0xc79861,0xb28d5d];
@@ -188,14 +190,50 @@ function bark(g:Grove,tree:Palm,r:Rng) {
       };
       const low=point(.02,-.171,-.011,.34,-.49);
       const left=point(-1,.046,.011,.68,.13);
-      const tip=point(-.31+r()*.62,.082+.22*top+r()*.057,length,1.16,.23);
+      const peak=-.31+r()*.62,high=.082+.22*top+r()*.057;
+      const tip=point(peak,high,length,1.16,.23);
       const right=point(1,.019,.002,.69,.04);
       const inset=point(.11,.088+.12*top,-.05,.72,1.42);
       trunk[0].push(low,right,tip,low,tip,left,tip,right,inset,tip,inset,left);
       if(top>.34)trunk[1].push(low,right,tip,low,tip,left);
+
+      // At the base of a leaf torn away from the trunk, the outside
+      // fibres continue past a paler, sanded cut. Bow the rim in both
+      // axes. The middle of each base begins inside the old trunk.
+      const tilt=(cut()-.5)*.069;
+      const width=.87+cut()*.35;
+      const notch=cut()<.54?Math.floor(cut()*4):5;
+      let prev:number[]=[];
+      for(let k=0;k<5;k++){
+        const e=k*.5-1,slide=k>0&&k<4?(cut()-.5)*.19:0;
+        const s=e+slide,bow=1.-s*s;
+        const lip=high*(.44+.56*bow)+tilt*s+.034*(cut()-.48)-(notch===k?.047:0);
+        const thick=length*(.46+.54*bow);
+        const far=width*s+peak*.7*bow;
+        const trail=.039*cut();
+        const row=[
+          point(.61*s,-.09-bow*.107+trail,-.044,.19,-.74),
+          point(s*.93,-.037-.058*bow+trail,thick*.38-.016,.4+cut()*.19,-.46),
+          point(far*1.035,lip-.026,thick*.98,.74+cut()*.34,.04),
+          point(far,lip,thick+.005,1.21+cut()*.37,.76),
+          point(s*.81,lip+.019,-.034,.51,2.4),
+        ];
+        if(k)for(let j=0;j<4;j++)band(close,prev[j],prev[j+1],row[j],row[j+1]);
+        prev=row;
+        if(k<1||k>3||cut()<.35)continue;
+        const fibers=1+Math.floor(cut()*4);
+        for(let f=0;f<fibers;f++){
+          const s=far+(cut()-.5)*.265;
+          const reach=.014+cut()**2*.099;
+          const l=point(s-.011,lip-.038,thick*.97,.59,-.19);
+          const m=point(s+.029,lip-.038,thick*.97,.96,-.03);
+          const b=point(s+(cut()-.5)*.17,lip+reach,thick+.019+reach*cut(),1.31,.68);
+          close.push(l,m,b);
+        }
+      }
     }
   }
-  g.part(trunk);
+  g.part(trunk,1,close);
   return stem(1);
 }
 
