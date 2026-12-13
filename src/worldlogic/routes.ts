@@ -119,6 +119,22 @@ function stairIndex(p: RoutePoint): number {
   return closest;
 }
 
+/** Continuous position along the authored stair junctions, including the current ramp. */
+function stairProgress(p: RoutePoint): number {
+  if (p.floor === 'surface') return -1;
+  const [first, last] = SLOT_BY_FLOOR[p.floor];
+  let best = first;
+  let distance = Infinity;
+  for (let i = Math.max(first - 1, 0); i <= Math.min(last, STAIRS.length - 2); i++) {
+    const a = STAIRS[i], b = STAIRS[i + 1];
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz)));
+    const gap = Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t, p.z - a.z - dz * t);
+    if (gap < distance) { distance = gap; best = i + t; }
+  }
+  return best;
+}
+
 function within(p: Place, q: Place, metres: number): boolean {
   return Math.abs(p.x - q.x) < metres && Math.abs(p.z - q.z) < metres && Math.abs(p.y - q.y) < metres;
 }
@@ -514,15 +530,13 @@ export class Routes {
     }
     if (from.floor === 'hall' && from.x < 45.5 && final.x >= 45.5) path.push(...[...VAULT_ROUTE].reverse());
     if (from.floor === 'stair' && from.x < 39 && final.x >= 39) path.push(...[...HIDDEN_ROUTE].reverse());
-    const a = stairIndex(from);
+    const a = stairProgress(path.at(-1) ?? from);
     const b = stairIndex(final);
     const sameRoom = from.floor === final.floor && from.floor !== 'surface' && Math.abs(from.y - final.y) < 2.5;
-    const inHall = sameRoom && final.floor === 'hall' && from.z > 102 && final.z > 102 && from.x > 45.5 && final.x > 45.5;
-    const nextToVault = sameRoom && final.floor === 'hall' && from.z > 102 && final.x < 45.5;
-    const nextToHidden = sameRoom && final.floor === 'stair' && final.x < 39;
     const dir = a <= b ? 1 : -1;
-    if (!inHall && !nextToVault && !nextToHidden && !sameRoom) {
-      for (let i = Math.max(0, a); dir > 0 ? i <= b : i >= Math.max(b, 0); i += dir) {
+    if (!sameRoom) {
+      const next = dir > 0 ? Math.ceil(a) : Math.floor(a);
+      for (let i = next; dir > 0 ? i <= b : i >= Math.max(b, 0); i += dir) {
         const s = STAIRS[i];
         path.push(s);
         if (s.door && !doorOpen(s.door)) return { path, blocked: true };
@@ -603,6 +617,13 @@ export class Routes {
 
   private walkInside(from: RoutePoint, goal: RoutePoint): RoutePoint[] | null {
     if (this.clearInside(from, goal)) return [goal];
+    const dx = goal.x - from.x, dz = goal.z - from.z;
+    const metres = Math.hypot(dx, dz);
+    if (G.physics && goal.near && metres > 0.05 && metres < goal.near && Math.abs(from.y - goal.y) < 0.9) {
+      // A raised pedestal blocks a walking route to its centre, but the prompt wants the player facing it.
+      const sight = raycastWorld(from.x, from.y + 1.34, from.z, dx / metres, 0, dz / metres, metres);
+      if (!sight.hit || metres - sight.t < 0.35) return [goal];
+    }
     const r = Math.min(8, goal.near ?? 0) * 0.65;
     const angle = Math.atan2(from.z - goal.z, from.x - goal.x);
     const edges: RoutePoint[] = [];

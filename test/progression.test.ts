@@ -278,6 +278,32 @@ test('an open main conversation wins over the counter when both prompts are usab
   expect(interact.pick()).not.toBe(brask);
 });
 
+test('the real Rusk defeat and earlier earned gate saves both preserve proof for one bounty', () => {
+  const chapter = 'main_07_hollow_banner';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: chapter, stepId: 'rusk', status: 'active' }] });
+  new Journey().deserialize(null);
+  expect(G.story.has('rusk_defeated')).toBe(false);
+  G.events.emit('actor:died', { actor: { id: 91, kind: 'enemy', enemyId: 'captain_rusk', name: 'Captain Rusk', level: 10, pos: G.motor.pos }, killer: null, xp: 0 });
+  expect(G.quests.currentStep(chapter)?.id).toBe('gate');
+  expect(G.story.has('rusk_defeated')).toBe(true);
+  expect(G.rpg.countItem('pulpit_key')).toBe(1);
+
+  G.story.clear('rusk_defeated');
+  new Journey().deserialize(null);
+  expect(G.story.has('rusk_defeated')).toBe(true);
+  G.rpg.grantXp(70_000);
+  const bounties = new Bounties(G.quests, () => 0);
+  try {
+    expect(bounties.accept('captain_rusk')).toBe(true);
+    expect(bounties.list().find(b => b.id === 'captain_rusk')?.state).toBe('ready');
+    expect(bounties.turnIn('captain_rusk')).toBe(true);
+    expect(bounties.turnIn('captain_rusk')).toBe(false);
+  } finally {
+    bounties.dispose();
+  }
+});
+
 test('the Mural can be closed or reread and only advances the story once', () => {
   const quest = 'main_08_undercroft';
   G.quests.register(MAIN_QUEST);

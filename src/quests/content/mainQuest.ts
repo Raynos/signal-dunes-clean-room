@@ -574,6 +574,7 @@ const ch7: QuestDef = {
         { type: 'kill', target: 'captain_rusk', count: 1, text: 'Defeat Captain Rusk' },
       ],
       onComplete: [
+        { do: 'flag', flag: 'rusk_defeated' },
         { do: 'give', item: 'pulpit_key', once: true },
         { do: 'toast', text: 'Pulpit Key taken from Rusk\'s belt.', kind: 'loot' },
       ],
