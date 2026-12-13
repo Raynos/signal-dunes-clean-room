@@ -81,6 +81,8 @@ export class Camels {
   /** The camel answering a whistle, while it runs to you. */
   called: Camel | null = null;
 
+  /** Imra holds this string at the last hand-off. It never replaces Patience. */
+  storyLead: Camel | null = null;
   private hopT = 0;
   private readonly hopFrom = new THREE.Vector3();
   private hopFromYaw = 0;
@@ -104,6 +106,9 @@ export class Camels {
       this.offs.push(ev.on('player:respawn', () => { if (this.phase !== 'none') this.dismount('step'); }));
       this.offs.push(ev.on('story:cue', (p) => {
         if (p.id === 'camels_home') this.sendLostHome();
+        else if (p.id === 'epilogue_old_salt'||p.id === 'old_salt_reunion') this.offerLead(true);
+        else if (p.id === 'epilogue_borrowed_camel') this.offerLead(false);
+        else if (p.id === 'epilogue') this.offerLead(!!G.story?.has?.('caravans_return'));
       }));
     }
   }
@@ -184,6 +189,12 @@ export class Camels {
     if (this.slowT >= 0.5) {
       this.updateStrays(this.slowT);
       this.updateLost();
+      if (!G.trials?.current) {
+        const s=G.story;
+        if (s?.has?.('game_complete') || (s?.has?.('sleeper_defeated') && !s.has('lastwater_evacuating'))) {
+          this.offerLead(s.has('caravans_return'));
+        } else if(this.storyLead) this.removeLead();
+      }
       this.slowT = 0;
     }
     // Headless / pre-actor-manager boot: drive the camels ourselves.
@@ -680,6 +691,47 @@ export class Camels {
     this.lost.delete(id);
   }
 
+  getLeadHalter(out:THREE.Vector3):boolean {
+    const c=this.storyLead;
+    if(!c?.alive || c.remove) return false;
+    if(!c.body?.point('halter',out)) {
+      out.copy(c.pos);
+      out.x-=1.52*Math.sin(c.yaw);
+      out.y+=2.13;
+      out.z-=1.52*Math.cos(c.yaw);
+    }
+    return true;
+  }
+
+  private removeLead() {
+    if(this.storyLead) {
+      this.storyLead.remove=true;
+      if(!G.actors)this.storyLead.dispose();
+      this.storyLead=null;
+    }
+  }
+
+  private offerLead(found:boolean) {
+    const seed=hashString(found?'lost_camel_oldsalt':'hask_gate_loan');
+    if(this.storyLead?.seed===seed&&this.storyLead.alive&&!this.storyLead.remove)return;
+    // Reconcile a found stray still resident in the world, including a find
+    // finished after the credits. Never take a living mount from under a rider.
+    if(found) {
+      for(const c of this.list) if(c.seed===seed&&!c.remove) {
+        if (c===this.mounted || c.playerRiding) return;
+        c.remove=true;
+      }
+      this.lost.delete('lost_camel_oldsalt');
+    }
+    this.removeLead();
+    const x=-10.7,z=54.5,yaw=Math.atan2(x+11.25,z-51.45);
+    const lead=this.storyLead=this.spawn({x,z,yaw,seed,role:'caravan',packs:true,
+      saddled:false,name:found?'Old Salt':'Hask’s loan'});
+    lead.external=true;
+    lead.state='caravan';
+    lead.playAction('alert',.85);
+  }
+
   private sendLostHome() {
     for (const c of this.list) if (c.homeRole === 'lost') c.strayT = CAMELS_TUNING.strayTime;
   }
@@ -732,6 +784,7 @@ export class Camels {
   }
 
   resetState() {
+    this.removeLead();
     const c = this.owned;
     if (!c) return;
     if (this.phase !== 'none') this.dismount('none');
@@ -740,6 +793,7 @@ export class Camels {
   }
 
   dispose() {
+    this.removeLead();
     for (const f of this.offs) f();
     this.offs.length = 0;
   }
