@@ -127,6 +127,33 @@ Run `proof/warden-hall proof/grove zone/lastwater-south-gate` with `--views d,l 
 
 [Bayu’s first arrival](story-proof/warden/bayu-first-arrival.jpg) · [leaving for Nettle](story-proof/warden/bayu-leads-west.jpg) · [native guide trace](story-proof/warden/bayu.native.trace.json). Originally Bayu still had more than 30 m to walk at Rahe’s handover after Continue. On the new cold portrait route he walked toward Rahe while the courier crossed First Sight, then waited 5.11 m from her when the courier reached Lastwater. The player completed the wreck, Imra, Rahe and Nettle at full health with three drinks. A separate landscape Continue put Bayu 4.97 m from Rahe before the first input. He walked to the workshop and pointed at Nettle’s real position even after her dialogue closed and the load objective appeared. The courier caught it and reached Lastwater Rock at 145 health with three drinks. The water delivery resumes after the point.
 
+## Onnoway’s archive
+
+The Archivist’s first handover happens in the same court to which the courier comes back after the mountain. Preserve the house, reading stops and ordinary west access. The first wall has shelves, original fragments and paper still to be filled. The collected rubbings and the new memory wall read from the actual expedition state.
+
+| Section | API and starting values |
+|---|---|
+| §4.7 and §4.9 | Low basalt fragments, rubbed marks and ruled paper attached to cedar battens. Reuse the real voice colours only for learned or lit Voices. Keep the fifth place quiet until the expedition has earned its conclusion. |
+| §5.9 and §6.2 | Work to the 7 × 6 × 3.6 m archive shell. Keep the existing closed house and table volumes, stop positions and town roll stream. Near scene state uses the same batched prop material. |
+| §7.8 and §11.9 | Read the old stone at eye level before the first Key, then compare the actual side handover and return to the new wall. The surrounding street remains the same walk. |
+
+The old shell has a banded dome, a pegged canopy and cut slabs with the original traces. Per’s desk carries a ruled folio, closed volumes, a split reed and a small ink cup. Drawn letters sit on the actual curling paper. The four Voices get their own leaves and pigments as they are discovered. The new wall appears above the same desk once the ending is earned. The fifth leaf carries a quiet outline. The archive uses real tablet, spire and story progress after the same reload as the rest of town.
+
+[Court before](story-proof/archive/court-before.jpg) and [after](story-proof/archive/court-after.jpg) · [the desk](story-proof/archive/desk.jpg) · [the completed tablet rubbings](story-proof/archive/rubbings.jpg) · [the new wall](story-proof/archive/new-wall.jpg). These are staged cameras. The town check matched the registered collisions, camera volumes and both seeded streams. The old freestanding side quest display is represented by the new rubbings at the same reading stop. The playable audio and memory prompts still use their original coordinates and conditions.
+
+| Landscape phone view | Earlier draws / triangles | Archive draws / triangles |
+|---|---:|---:|
+| Approach | 95 / 269,581 | 95 / 274,399 |
+| Archive court | 64 / 155,600 | 64 / 160,418 |
+| Desk | 50 / 90,753 | 50 / 95,571 |
+| New wall | 52 / 120,728 | 53 / 127,698 |
+| Grove across | 144 / 603,090 | 144 / 604,586 |
+| West Arch day | 174 / 637,151 | 174 / 638,571 |
+
+Run `proof/onnoway-archive` with `--views d,l,p --profile` and the two crowded `proof/grove proof/west-arch` looks with `--views l --profile`. The figures use a paired comparison against `41d0843`, with reflection, shadows and post included. The portrait arrival took 75 draws and 225,968 triangles. All five final takes completed without browser errors.
+
+[First Erg Key in hand](story-proof/archive/voice-key-input.jpg) · [earned memory entry](story-proof/archive/memory-entry-input.jpg) and [return](story-proof/archive/memory-return-input.jpg) · [native trace](story-proof/archive/native.trace.json). Landscape touch Continue from the actual Archivist checkpoint let Per show the Erg Key in his right hand. It was absent from inventory during the line. The courier chose to light Erg, received the key, walked to Hask and reached Mount with 170 health and three drinks. From a separate copy of the completed native expedition, desktop inputs walked to the same new wall, entered Captain Rusk’s memory and left through Pause. The returned courier had the ending, the settled mountain, 535 health, three drinks and one recorded attempt, with the wall still present.
+
 ## Lastwater workers and road crews
 
 Sun-faded indigo, madder, fern, flax and ochre mark occupations from the opposite side of the well. Use existing golden daylight for the fixed comparisons. A small copper edge may catch the strongest highlight on a worker, and the worn cloth stays matte. At hand height the slate, sling, snuffer and traces have seams and actual attachment points. The palette, posture and tools tell the same story in sun and under the market awning.

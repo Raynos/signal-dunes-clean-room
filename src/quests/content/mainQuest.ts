@@ -187,8 +187,8 @@ const ch2: QuestDef = {
       journal: 'Per Onnoway has been translating one wall for eleven years. He thinks the spires are the answer.',
       objectives: [
         talk('onnoway', [
-          ['Sit. No, stand. That mark on the kite is Erg. Four spires, four Voices: Erg, Marrow, Glass and High.'],
-          ['The Singers hunt the roads now that the spires are silent. Here is a Voice-Key. Take it to the Erg Spire.'],
+          { s: 'onnoway', t: ['Sit. No, stand. That mark on the kite is Erg. Four spires, four Voices: Erg, Marrow, Glass and High.'], gesture: 'show_stones' },
+          { s: 'onnoway', t: ['The Singers hunt the roads now that the spires are silent. Here is a Voice-Key. Take it to the Erg Spire.'], gesture: 'give_voice_key' },
         ], {
           choices: [
             { text: 'Why me?', returnToChoices: true, pages: [['Because you lived. Most do not.']] },
@@ -853,7 +853,7 @@ const ch10: QuestDef = {
         talk('onnoway', [
           ['Eleven years on one wall, and I had it backwards the whole time.'],
           ['Five Voices, and none of them for the Singers. For the mountain. The Singers were singing along.'],
-          ['I will start again. A new wall. You will come and tell me what I have got wrong.'],
+          { s: 'onnoway', t: ['I will start again. A new wall. You will come and tell me what I have got wrong.'], gesture: 'show_stones' },
         ]),
         talk('imra', [
           ['Heard the mountain lay down. Heard you were riding the thing that put it there.'],
