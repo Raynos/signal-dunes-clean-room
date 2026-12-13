@@ -281,20 +281,20 @@ export const NPC_SCRIPTS: NpcScript[] = [
   {
     npc: 'ysolde',
     greet: [
-      { when: AFTER, say: 'You rode one at the mountain and came back. Now there are two of us. I do not like company.' },
-      { when: WALKS, say: 'The Singers are rising all over the zone. They are going to it. They always go to it.' },
-      { when: { done: 'main_04_bones' }, say: 'Still alive. Still got both legs. Good start.' },
-      { say: 'Nobody climbs up here unless they want something.' },
+      { when: AFTER, say: 'You rode one at the mountain and came back. Now there are two of us. I do not like company.', gesture: 'recall_singer' },
+      { when: WALKS, say: 'The Singers are rising all over the zone. They are going to it. They always go to it.', gesture: 'watch_kites' },
+      { when: { done: 'main_04_bones' }, say: 'Still alive. Still got both legs. Good start.', gesture: 'watch_kites' },
+      { say: 'Nobody climbs up here unless they want something.', gesture: 'watch_kites' },
     ],
     again: 'Well?',
     topics: [
       {
         id: 'ride', text: 'What is it like, riding one?',
-        pages: [['Like standing on a storm that has decided to like you. For a while.'], ['It sings the whole time. Through your feet. One long note. You never stop hearing it.']],
+        pages: [{ s: 'ysolde', t: ['Like standing on a storm that has decided to like you. For a while.'], gesture: 'recall_singer' }, ['It sings the whole time. Through your feet. One long note. You never stop hearing it.']],
       },
       {
         id: 'kites', text: 'Why live with the kites?',
-        pages: [['Kites eat the dead. They do not lie, and they do not visit. Ideal neighbours.']],
+        pages: [{ s: 'ysolde', t: ['Kites eat the dead. They do not lie, and they do not visit. Ideal neighbours.'], gesture: 'watch_kites' }],
       },
     ],
     barks: [{ lines: ['Hsst. Off.', 'Good bird.', 'Wind is turning.', 'Do not touch the eggs.'] }],
@@ -303,15 +303,15 @@ export const NPC_SCRIPTS: NpcScript[] = [
   {
     npc: 'jun',
     greet: [
-      { when: AFTER, say: 'Clear sky three days running. My cutters do not know what to do with themselves.' },
-      { when: { done: 'main_06_third_voice' }, say: 'Seven, eight. Strike. Oh. You. The spire still sings. The lightning goes to it like dogs to a door.' },
-      { say: 'Six, seven. Strike. Stand still while I count.' },
+      { when: AFTER, say: 'Clear sky three days running. My cutters do not know what to do with themselves.', gesture: 'check_sky' },
+      { when: { done: 'main_06_third_voice' }, say: 'Seven, eight. Strike. Oh. You. The spire still sings. The lightning goes to it like dogs to a door.', gesture: 'count_strikes' },
+      { say: 'Six, seven. Strike. Stand still while I count.', gesture: 'count_strikes' },
     ],
     again: 'Four, five...',
     topics: [
       {
         id: 'count', text: 'Why do you count?',
-        pages: [['Flash, then crack. Count between. Under three, the next one is yours. Lie flat.'], ['My father counted. His father counted. The ones who did not count are under the salt.']],
+        pages: [{ s: 'jun', t: ['Flash, then crack. Count between. Under three, the next one is yours. Lie flat.'], gesture: 'count_strikes' }, { s: 'jun', t: ['My father counted. His father counted. The ones who did not count are under the salt.'], gesture: 'check_sky' }],
       },
     ],
     barks: [{ lines: ['One, two, three...', 'Strike.', 'Cut, stack, count.', 'Flat! Flat!'] }],
@@ -320,15 +320,15 @@ export const NPC_SCRIPTS: NpcScript[] = [
   {
     npc: 'kesh',
     greet: [
-      { when: { flag: 'banner_burned' }, say: 'I can see the rim from here. No flag. I look at it every morning.' },
-      { when: { done: 'main_07_hollow_banner' }, say: 'Rusk is down. The gate is open. I keep waiting for it to feel like something.' },
-      { say: 'Hands where I can see them.' },
+      { when: { flag: 'banner_burned' }, say: 'I can see the rim from here. No flag. I look at it every morning.', gesture: 'check_banner_rim' },
+      { when: { done: 'main_07_hollow_banner' }, say: 'Rusk is down. The gate is open. I keep waiting for it to feel like something.', gesture: 'fold_banner' },
+      { say: 'Hands where I can see them.', gesture: 'check_hands' },
     ],
     again: 'What?',
     topics: [
       {
         id: 'hole', text: 'Why cut the hole out of the flag?',
-        pages: [['The Banner cut the middle out when the spires went quiet. Nothing left worth flying for, Rusk said.'], ['I cut out the rest. Same reason.']],
+        pages: [{ s: 'kesh', t: ['The Banner cut the middle out when the spires went quiet. Nothing left worth flying for, Rusk said.'], gesture: 'fold_banner' }, { s: 'kesh', t: ['I cut out the rest. Same reason.'], gesture: 'check_banner_rim' }],
       },
     ],
     barks: [{ lines: ['Watch the rim.', 'Glint. Down.', 'Nobody followed you?'] }],
@@ -337,16 +337,16 @@ export const NPC_SCRIPTS: NpcScript[] = [
   {
     npc: 'pilgrim',
     greet: [
-      { when: AFTER, say: 'The stones are leaning again. All of them. Toward where it lies now.' },
-      { when: WALKS, say: 'The stones are standing straight.' },
-      { when: { done: 'side_vigil' }, say: 'You heard it too. I am glad. It is lonely, being the only one.' },
-      { say: 'Shh. Listen.' },
+      { when: AFTER, say: 'The stones are leaning again. All of them. Toward where it lies now.', gesture: 'show_stones' },
+      { when: WALKS, say: 'The stones are standing straight.', gesture: 'show_stones' },
+      { when: { done: 'side_vigil' }, say: 'You heard it too. I am glad. It is lonely, being the only one.', gesture: 'cup_ear' },
+      { say: 'Shh. Listen.', gesture: 'hush' },
     ],
     again: 'Listen.',
     topics: [
       {
         id: 'stones', text: 'Why do the stones lean?',
-        pages: [['Someone set them leaning toward the mountain, long ago. So they would know if it moved.'], ['It has not moved. It breathes. That is a different thing. I hope.']],
+        pages: [{ s: 'pilgrim', t: ['Someone set them leaning toward the mountain, long ago. So they would know if it moved.'], gesture: 'show_stones' }, { s: 'pilgrim', t: ['It has not moved. It breathes. That is a different thing. I hope.'], gesture: 'hush' }],
       },
     ],
     barks: [{ lines: ['Shh.', 'Do you hear it?', 'Once a year, my mother said.'] }],

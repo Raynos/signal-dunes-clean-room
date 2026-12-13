@@ -19,6 +19,7 @@ import { Screens, type Panel } from './screens';
 import { readSettings, SETTINGS_KEY, type UISettings } from './settings';
 import type { Input } from '../core/input';
 import type { Pin } from './guidance';
+import type { AudioEngine } from '../audio/audio';
 
 export type { UISettings } from './settings';
 
@@ -129,13 +130,15 @@ export class UI {
       inp.setKeyboardBindings?.(s.keyBindings);
       inp.gamepad?.setBindings(s.padBindings);
     }
-    const au = G.audio;
+    const au = G.audio as AudioEngine | undefined;
     if (au?.volumes) {
       au.volumes.master = s.master;
       au.volumes.music = s.music;
       au.volumes.sfx = s.sfx;
       au.applyVolumes?.();
-      (au as any).setMono?.(s.mono);
+      au.setMono?.(s.mono);
+      au.setPeakProtection?.(s.protectPeaks);
+      au.setPlayInSilentMode?.(s.playInSilentMode);
     }
     if (this.root.dataset.lefty !== (s.lefty ? '1' : '0')) inp?.touch?.releaseAll();
     this.root.dataset.lefty = s.lefty ? '1' : '0';

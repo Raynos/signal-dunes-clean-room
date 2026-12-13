@@ -5,12 +5,14 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { NPCS, type NpcDef } from '../world/cast';
+import { POI } from '../world/zone';
 import type { CreatureAction, CreatureVisual } from '../core/contracts';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import { NPC_MOVES } from '../quests/runtime';
 import { angleDelta, clamp, dampAngle } from '../core/math';
 import type { Interactables } from './interact';
 import { Footpath, type JobPose } from './walkers';
+import type { DialogView } from '../quests/dialogue';
 
 export type NpcMarker = 'quest' | 'turnin' | 'shop' | 'talk' | null;
 
@@ -34,6 +36,23 @@ const FACE_R = 5;
 const MOVES = Object.entries(NPC_MOVES);
 const BARK_R = 6;
 
+interface FieldHabit {
+  period: number;
+  lookFor: number;
+  offset: number;
+  lookout: string;
+  work: string;
+  toward: { x: number; z: number };
+  elevation: number;
+}
+
+const FIELD_HABITS: Record<string, FieldHabit | undefined> = {
+  ysolde: { period:16, lookFor:4.1, offset:1.3, lookout:'watch_kites', work:'mend_kite_tether', toward:POI.the_skull, elevation:.22 },
+  jun: { period:10.5, lookFor:2.9, offset:1.7, lookout:'check_sky', work:'count_strikes', toward:POI.spire_glass, elevation:.23 },
+  kesh: { period:14.2, lookFor:8, offset:3.3, lookout:'check_banner_rim', work:'fold_banner', toward:POI.spire_redwall, elevation:.02 },
+  pilgrim: { period:18, lookFor:11.6, offset:5, lookout:'listen_stones', work:'cup_ear', toward:POI.spire_redwall, elevation:.065 },
+};
+
 export class Npc extends Actor {
   kind = 'npc';
   readonly def: NpcDef;
@@ -47,6 +66,7 @@ export class Npc extends Actor {
   private actT = 0;
   private barkCd = 8 + Math.random() * 10;
   private wasNear = false;
+  private page: DialogView | null = null;
 
   constructor(def: NpcDef) {
     super();
@@ -87,11 +107,17 @@ export class Npc extends Actor {
   update(dt: number): void {
     const m = G.motor;
     const talking = G.dialog?.npcId === this.def.id;
+    const page: DialogView | null = talking ? G.dialog?.current ?? null : null;
     if (!talking) this.path.walk(this, dt, 1.45);
     if (this.reactT > 0) this.reactT = Math.max(0, this.reactT - dt);
     else this.reaction = '';
     let want = this.restYaw;
     let near = false;
+    const habit = FIELD_HABITS[this.def.id];
+    const lookingOut = !!habit && ((G.time?.now ?? 0) + habit.offset) % habit.period < habit.lookFor;
+    const fieldWork = habit ? lookingOut ? habit.lookout : habit.work : '';
+    const lookout = lookingOut && habit && !this.task ? habit.toward : null;
+    if (lookout) want = Math.atan2(this.pos.x - lookout.x, this.pos.z - lookout.z);
     if (m && m.pos) {
       const dx = m.pos.x - this.pos.x, dz = m.pos.z - this.pos.z;
       const d2 = dx * dx + dz * dz;
@@ -109,18 +135,22 @@ export class Npc extends Actor {
     if (!this.path.moving || talking) this.yaw = dampAngle(this.yaw, bodyTurn, talking ? 7.2 : 3, dt);
     const p = this.body?.pose as JobPose | undefined;
     if (p) {
+      const walking = this.path.moving;
+      const job = this.task || fieldWork;
+      const gesture = this.reaction || (talking ? (page?.speaker === this.name ? page.gesture ?? '' : 'listen_to_courier') : walking ? '' : job);
       p.speed = talking ? 0 : this.path.pace;
       p.strafe = 0;
-      p.aimYaw = near || talking ? clamp(angleDelta(this.yaw, want) * 0.86, -0.8, 0.8) : 0;
-      p.aimPitch = 0;
-      p.task = this.path.moving ? 'moving' : this.task;
-      p.gesture = this.reaction || (talking || this.path.moving ? '' : this.task);
+      p.aimYaw = near || talking || lookout ? clamp(angleDelta(this.yaw, want) * 0.86, -0.8, 0.8) : 0;
+      p.aimPitch = !near && !talking && lookout ? habit?.elevation ?? 0 : 0;
+      p.task = walking ? 'moving' : job;
       p.progress = this.reaction ? 1 - this.reactT / 2 : 0;
-      const act: CreatureAction = talking ? 'talk' : this.path.moving ? 'idle' : this.task ? 'work' : (IDLE[this.def.id] ?? 'idle');
-      if (p.action !== act) {
+      const act: CreatureAction = talking ? 'talk' : walking ? 'idle' : this.def.id === 'pilgrim' ? 'sit' : job ? 'work' : (IDLE[this.def.id] ?? 'idle');
+      if (p.action !== act || p.gesture !== gesture || page !== this.page) {
         p.action = act;
         this.actT = 0;
       }
+      this.page = page;
+      p.gesture = gesture;
       this.actT += dt;
       p.actionT = (this.actT % 4) / 4;
       p.taskTime = this.actT;

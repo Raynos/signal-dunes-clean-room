@@ -36,6 +36,9 @@ export const CAM_TUNING = {
   boomOut: 5,
   // mounts
   distMount: 7.6,
+  distCamel: 6.48,
+  distCamelPortrait: 5.68,
+  eyeMount: 1.01,
   distSinger: 27,
 };
 
@@ -281,7 +284,11 @@ export class CameraRig implements CameraRigApi {
 
     // ---- pivot: follows the feet, heavily smoothed in y so steps and bumps do not jitter ----
     const fol = this.follow;
-    const baseH = fol ? fol.height : T.pivotHeight + (this.mode === 'mount' ? .53 : 0);
+    // The motor climbs to the camel's saddle. Counter only the change
+    // in reference level, so feet, the road and a rider all fit the frame.
+    const camel=G.camels?.riding&&!fol;
+    const seated=camel?smoothstep(.08,.9,G.camels.saddleProgress??1):0;
+    const baseH = fol ? fol.height : camel ? lerp(T.pivotHeight,.013,seated) : T.pivotHeight + (this.mode === 'mount' ? .53 : 0);
     const starting = !this.started;
     _piv.set(m.pos.x, m.pos.y + baseH, m.pos.z);
     if (!this.started) {
@@ -294,11 +301,13 @@ export class CameraRig implements CameraRigApi {
     this.pivot.y = Math.abs(dyv) > 4 ? _piv.y : damp(this.pivot.y, _piv.y, m.grounded ? 11 : 16, dt);
 
     // ---- third-person boom ----
-    const mounted = this.mode === 'mount';
-    const want = fol ? fol.dist : (mounted ? T.distMount : lerp(T.distPortrait, T.distLandscape, land)) * (1 + this.speedK * 0.22);
+    const mounted = camel||this.mode === 'mount';
+    const walk=lerp(T.distPortrait,T.distLandscape,land);
+    const distance=camel?lerp(T.distCamelPortrait,T.distCamel,land):mounted?T.distMount:walk;
+    const want = fol ? fol.dist : distance * (1 + this.speedK * 0.22);
     this.dist = starting ? want : damp(this.dist, want + this.duel.extra, 6, dt);
     const fovBase = lerp(T.fovPortrait, T.fovLandscape, land);
-    const frame = lerp(T.framePortrait, T.frameLandscape, land) * (1-this.duel.weight*.65);
+    const frame = lerp(lerp(T.framePortrait,T.frameLandscape,land),lerp(.178,.116,land),seated) * (1-this.duel.weight*.65);
     // Raise the orbit point so the hero sits below centre and the world ahead fills the screen.
     const lift = this.dist * Math.tan((fovBase * Math.PI) / 360) * frame * Math.max(0.25, Math.cos(pitch));
     const overhead = mounted ? 0 : smoothstep(.32,.78,sp);
@@ -311,7 +320,7 @@ export class CameraRig implements CameraRigApi {
     if (rise > .001) _f.applyAxisAngle(_r,-rise*(1-e)*(1-smoothstep(-.13,.07,pitch)));
 
     // ---- first person eye ----
-    _eye.set(m.pos.x + _f.x * 0.1, this.pivot.y - (fol?baseH:T.pivotHeight) + T.eyeHeight, m.pos.z + _f.z * 0.1);
+    _eye.set(m.pos.x + _f.x * 0.1, this.pivot.y - (fol||camel?baseH:T.pivotHeight) + lerp(T.eyeHeight,T.eyeMount,seated), m.pos.z + _f.z * 0.1);
     _p.lerp(_eye, e);
 
     // ---- fov ----

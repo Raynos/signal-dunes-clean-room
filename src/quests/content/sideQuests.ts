@@ -452,9 +452,9 @@ const vigil: QuestDef = {
   requires: { done: 'main_06_third_voice', level: 11 },
   offer: {
     pages: [
-      ['The stones lean toward the mountain. They are listening. So am I.'],
-      ['It breathed. Once a year, my mother said. I heard it three times in a month before the Voices changed.'],
-      ['Sit the night with me. Things come down off the slopes in the dark. I am not a fighter.'],
+      { s: 'pilgrim', t: ['The stones lean toward the mountain. They are listening. So am I.'], gesture: 'show_stones' },
+      { s: 'pilgrim', t: ['It breathed. Once a year, my mother said. I heard it three times in a month before the Voices changed.'], gesture: 'cup_ear' },
+      { s: 'pilgrim', t: ['Sit the night with me. Things come down off the slopes in the dark. I am not a fighter.'], gesture: 'hush' },
     ],
     accept: 'I will sit with you.',
     decline: 'Not tonight.',
@@ -491,10 +491,10 @@ const vigil: QuestDef = {
       journal: 'The night is over. The Pilgrim has not moved.',
       objectives: [
         talk('pilgrim', [
-          ['You felt it. In your teeth. In the stones.'],
-          ['Take my bell. Ring it here and listen to what comes back.'],
+          { s: 'pilgrim', t: ['You felt it. In your teeth. In the stones.'], gesture: 'cup_ear' },
+          { s: 'pilgrim', t: ['Take my bell. Ring it here and listen to what comes back.'], gesture: 'offer_bell' },
         ], { prompt: 'The Vigil is done.', choices: [
-          { text: 'The slope breathed.', tag: 'quest', when: { noFlag: 'sleeper_defeated' }, pages: [['Mountains do not breathe. I have sat here twenty years, telling myself that.']] },
+          { text: 'The slope breathed.', tag: 'quest', when: { noFlag: 'sleeper_defeated' }, pages: [{ s: 'pilgrim', t: ['Mountains do not breathe. I have sat here twenty years, telling myself that.'], gesture: 'hush' }] },
           { text: 'I heard the wind between the stones.', tag: 'quest', when: { flag: 'sleeper_defeated' }, pages: [['That is what it used to sound like. Now I can hear my own steps again.']] },
         ] }),
       ],

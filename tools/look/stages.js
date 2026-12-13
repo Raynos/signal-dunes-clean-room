@@ -1452,3 +1452,117 @@ MEDIA_SHOTS.push({
     return info;
   }
 });
+
+// Mount, draw, aim, put away, turn onto the road, step off, turn
+// back into the saddle, then jump clear. Only the loadout and opening
+// position are staged. Keep the real chase and first person transitions.
+MEDIA_SHOTS.push({
+  id:'play/post',hour:'golden',story:'main_04_bones',keep:true,
+  sequence:[28,45,73,103,142,181,224,258,288,351,376,392,408,428,458,524,548,553,570,602,651,693,741],
+  async setup(M,A){
+    const g=A.g,i=g.input;
+    A.clear();
+    duelKit(A,10);
+    g.cheat.mounts();
+    const a=A.face(-67,13,-127,26);
+    const c=this.c=g.camels.owned;
+    A.place(-67,13,a);
+    c.placeAt(-67+Math.cos(a)*1.5,13-Math.sin(a)*1.5,a);
+    g.cam.snap(a,-.125);
+    this.start=g.time.frame;
+    this.events=[];
+    for(const name of ['mount:on','mount:off','combat:shoot','camera:mode'])
+      g.events.on(name,ev=>this.events.push([g.time.frame-this.start,name,ev.mode]));
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const n=g.time.frame-this.start;
+      i.virtualPress('interact',n===10||n===355||n===381||n===662||n===711);
+      i.virtualPress('swap',n===77||n===110||(n>=172&&n<217)||n===608||n===637);
+      i.virtualPress('attack',n>137&&n<162);
+      A.stick(n>=198&&n<284?{x:n<248?-.39:.61,y:1}:n>422&&n<510?{x:0,y:1}:null);
+      i.virtualPress('dash',n>=220&&n<267);
+      i.virtualPress('jump',n>=522&&n<553);
+    });
+    await M.frames(21);
+  },
+  async take(frame,M,A){
+    const g=A.g,c=this.c,rig=g.playerRig;
+    const dn=frame-(g.time.frame-this.start);
+    if(dn>0)await M.step(dn);
+    const v=c.pos.clone(),head=rig.body.bones.head.localToWorld(v.set(0,.083,-.079));
+    const low=c.pos.clone().project(g.camera);
+    const eye=head.distanceTo(g.camera.position),crown=head.project(g.camera).toArray();
+    return {time:g.time.frame-this.start,mounted:g.camels.phase,motor:g.motor.state,speed:c.speed,
+      mode:g.cam.mode,stance:g.combat.stance,fp:g.cam.fpBlend,head:crown,step:low.y,eye,
+      loops:rig.reins?.mesh.visible,events:this.events.splice(0),pos:g.motor.pos.toArray()};
+  }
+});
+
+// Side-on fitting of the normal hop, grounded step and leap. Measure
+// every frame too. The aim, camera and input test lives at play/post.
+MEDIA_SHOTS.push({
+  id:'proof/vault',hour:'golden',story:'main_04_bones',
+  sequence:[6,17,21,25,28,32,43,64,67,69,72,75,79,85,123,146,148,151,157,169,190,220],
+  async setup(M,A) {
+    const g=A.g,i=g.input;
+    A.clear(); g.cheat.mounts();
+    const a=A.face(-67,13,-127,26);
+    const c=this.c=g.camels.owned;
+    A.place(-67,13,a);
+    c.placeAt(-67+Math.cos(a)*1.5,13-Math.sin(a)*1.5,a);
+    const at=(x,y,z)=>[c.pos.x+Math.sin(a)*z+Math.cos(a)*x,c.pos.y+y,c.pos.z+Math.cos(a)*z-Math.sin(a)*x];
+    M.cam({pos:at(-5.54,2.14,4.81),at:at(-.6,1.75,.12),fov:45});
+    this.start=g.time.frame;
+    this.trail=[];
+    const b=g.playerRig.body.bones,v=c.pos.clone();
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const n=g.time.frame-this.start;
+      i.virtualPress('interact',n===10||n===65||n===90);
+      i.virtualPress('jump',n===146);
+      this.trail.push([n,...b.hips.getWorldPosition(v).toArray(),...b.footL.getWorldPosition(v).toArray(),...b.footR.getWorldPosition(v).toArray(),g.camels.phase]);
+    });
+    await M.frames(4);
+  },
+  async take(frame,M,A) {
+    const dn=frame-(A.g.time.frame-this.start);
+    if(dn>0)await M.step(dn);
+    return {n:frame,trail:this.trail.splice(0),status:A.g.motor.state,phase:A.g.camels.phase};
+  }
+});
+
+// Progress journal. Production geometry, lights and sky. Compose a
+// landscape with the courier to the right and a clear left horizon.
+for(const hour of ['dawn','golden','dusk']) MEDIA_SHOTS.push({
+  id:'journal/'+hour,hour,story:'main_03_first_voice',hud:false,
+  sequence:['sight','rim','sand','razor','trail','ridge','salt','red','cross','sunset'],
+  async setup(M,A){
+    A.clear();
+    A.god(true);
+    A.place(16,185,0);
+    await M.step(30);
+  },
+  async take(key,M,A) {
+    const [x,z,tx,tz,d,h,rise,fov,look]=({
+      sight:[20,180,138,-178,3.17,.98,1.3,42,.35],
+      rim:[24,176,79,-118,4.2,1.6,1.37,37,.71],
+      sand:[-168,140,-102,106,3.2,1.64,1.24,41,.56],
+      razor:[-168,140,-102,106,4.52,1.52,1.04,43,.56],
+      trail:[-168,140,-94,74,5.18,1.53,1.02,44,.75],
+      cross:[-165,138,-118,101,4.32,1.68,1.04,43,.52],
+      red:[131,-5,186,-1,4.1,.88,1.35,42,.51],
+      ridge:[-161,156,-212,114,3.2,1.64,1.23,38,.47],
+      salt:[-99,-64,-49,-127,4.1,1.1,1.23,40,.89],
+      sunset:[-168,140,-108,156,3.84,1.39,1.13,43,.91],
+    })[key];
+    const a=A.face(x,z,tx,tz),c=Math.cos(a),s=Math.sin(a),p=A.g.motor.pos;
+    A.place(x,z,a+look);
+    await M.step(36);
+    const side=-d*Math.tan(fov*Math.PI/360)*.72;
+    const eye=[p.x+s*d+c*side,p.y+h,p.z+c*d-s*side];
+    const at=[p.x+c*side,p.y+rise,p.z-s*side];
+    M.cam({pos:eye,at,fov});
+    await M.step(12);
+    return {key,eye,at,fov,hero:p.toArray()};
+  }
+});

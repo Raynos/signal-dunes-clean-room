@@ -19,6 +19,7 @@ import type { Recipe } from './sfx';
 import { FIRST_SCORE_SCENE, Music, type ScoreScene } from './music';
 import { Ambience } from './ambience';
 import type { AmbLayer } from './ambience';
+import { AudioPlayback } from './playback';
 
 export type ReverbSpace = 'open' | 'canyon' | 'cave';
 
@@ -30,7 +31,7 @@ export const AUDIO_TUNE = {
   /** Ambience bus relative to the sfx volume. */
   ambience: 0.8,
   /** iOS: 'playback' plays through the silent switch; 'ambient' respects it. */
-  session: 'playback' as 'playback' | 'ambient' | 'auto',
+  session: 'ambient' as 'playback' | 'ambient' | 'auto',
   /** Wait for a long sound's first render at most this long before dropping the play (s). */
   lateLimit: 0.35,
 };
@@ -44,6 +45,17 @@ const SPACES: Record<ReverbSpace, [number, number, number]> = {
   canyon: [0.4, 0.75, 1.1],
   cave: [0.15, 1.2, 1.4],
 };
+
+// Unity gain through the quiet part of the mix. A soft knee rounds loud transients
+// without a DynamicsCompressor's automatic make-up gain lifting the whole soundfield.
+function quietPeakCurve(): Float32Array<ArrayBuffer> {
+  return Float32Array.from({ length: 2049 }, (_, i) => {
+    const sample = i / 1024 - 1;
+    const level = Math.abs(sample);
+    const knee = .225, room = .30;
+    return level <= knee ? sample : Math.sign(sample) * (knee + room * (1 - Math.exp(-(level - knee) / room)));
+  });
+}
 
 interface Voice {
   id: string;
@@ -113,8 +125,11 @@ export class AudioEngine implements AudioApi {
   private bank: BufferBank | null = null;
   private score: Music | null = null;
   private amb: Ambience | null = null;
+  private playback: AudioPlayback | null = null;
 
   private master!: GainNode;
+  private peakDry!: GainNode;
+  private peakWet!: GainNode;
   private world!: GainNode;
   private pauseLP!: BiquadFilterNode;
   private sfxBus!: GainNode;
@@ -145,7 +160,9 @@ export class AudioEngine implements AudioApi {
   private paused = false;
   private mono = false;
   private silent = false;
-  private wantRunning = false;
+  private pageVisible = true;
+  private protectPeaks = false;
+  private playInSilentMode = false;
   private timer = 0;
   private lastUpdate = -1e9;
 
@@ -166,14 +183,23 @@ export class AudioEngine implements AudioApi {
 
   constructor() {
     if (typeof window === 'undefined') return;
-    const gesture = () => {
+    const gesture = (event: Event) => {
+      if (!event.isTrusted || (event.type === 'pointerdown' && (event as PointerEvent).pointerType === 'touch')) return;
+      if (event.type === 'keydown' && (event as KeyboardEvent).repeat) return;
       if (!this.ctx || this.ctx.state !== 'running') this.unlock();
     };
     for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) {
       window.addEventListener(ev, gesture, { capture: true, passive: true });
     }
-    document.addEventListener('visibilitychange', () => this.onVisibility());
-    window.addEventListener('pageshow', () => this.onVisibility());
+    document.addEventListener('visibilitychange', () => this.updateVisibility());
+    window.addEventListener('pagehide', () => {
+      this.pageVisible = false;
+      this.updateVisibility();
+    });
+    window.addEventListener('pageshow', () => {
+      this.pageVisible = true;
+      this.updateVisibility();
+    });
   }
 
   // -------------------------------------------------------------------------------------------
@@ -186,16 +212,19 @@ export class AudioEngine implements AudioApi {
 
   unlock(): void {
     try {
-      this.wantRunning = true;
-      if (!this.ctx) this.create();
+      if (!this.pageVisible || document.hidden) return;
+      const fresh = !this.ctx;
+      if (fresh) this.create();
       const ctx = this.ctx;
       if (!ctx) return;
-      if (ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {});
+      const prime = this.playback?.gesture();
+      if (!fresh && !prime) return;
       // iOS: starting any source inside the gesture is what actually unlocks output.
       const b = ctx.createBuffer(1, 1, 22050);
       const s = ctx.createBufferSource();
       s.buffer = b;
       s.connect(ctx.destination);
+      s.onended = () => s.disconnect();
       s.start(0);
     } catch (err) {
       this.warnOnce('unlock', err);
@@ -208,14 +237,10 @@ export class AudioEngine implements AudioApi {
       this.warnOnce('noctx', 'WebAudio unavailable');
       return;
     }
-    try {
-      const sess = (navigator as any).audioSession;
-      if (sess && AUDIO_TUNE.session !== 'auto') sess.type = AUDIO_TUNE.session;
-    } catch {
-      /* ignore */
-    }
+    this.applySessionMode();
     const ctx = new AC({ latencyHint: 'interactive' });
     this.ctx = ctx;
+    this.playback = new AudioPlayback(ctx);
     this.hasPanner = typeof ctx.createStereoPanner === 'function';
 
     const comp = ctx.createDynamicsCompressor();
@@ -230,13 +255,22 @@ export class AudioEngine implements AudioApi {
     lim.ratio.value = 20;
     lim.attack.value = 0.001;
     lim.release.value = 0.1;
+    this.peakDry = ctx.createGain();
+    this.peakWet = ctx.createGain();
+    const shape = ctx.createWaveShaper();
+    shape.curve = quietPeakCurve();
+    comp.connect(this.peakDry);
+    comp.connect(shape);
+    shape.connect(this.peakWet);
+    this.peakDry.connect(lim);
+    this.peakWet.connect(lim);
+    this.applyPeakProtection(true);
     this.master = ctx.createGain();
     // Mix once, downstream of spatial audio, music, stereo impulses and UI.
     this.master.channelCountMode = 'explicit';
     this.master.channelInterpretation = 'speakers';
     this.master.channelCount = this.mono ? 1 : 2;
     this.master.connect(comp);
-    comp.connect(lim);
     lim.connect(ctx.destination);
 
     this.pauseLP = ctx.createBiquadFilter();
@@ -303,14 +337,12 @@ export class AudioEngine implements AudioApi {
     this.amb = new Ambience(ctx, this.ambBus, this.bank, (id, vol, pan, dist) => this.playAmbient(id, vol, pan, dist));
     this.amb.set(this.ambTarget);
 
-    ctx.onstatechange = () => {
-      if (ctx.state !== 'running' && this.wantRunning && !document.hidden) ctx.resume().catch(() => {});
-    };
+    ctx.onstatechange = () => this.playback?.stateChanged();
     // Scheduler + iOS 'interrupted' recovery; independent of the game loop's update().
     this.timer = window.setInterval(() => {
       try {
         if (ctx.state === 'running') this.score?.tick();
-        else if (this.wantRunning && !document.hidden && (ctx.state as string) !== 'closed') ctx.resume().catch(() => {});
+        else this.playback?.poll();
       } catch (err) {
         this.warnOnce('tick', err);
       }
@@ -320,15 +352,8 @@ export class AudioEngine implements AudioApi {
     this.warm();
   }
 
-  private onVisibility(): void {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    try {
-      if (document.hidden) ctx.suspend().catch(() => {});
-      else if (this.wantRunning) ctx.resume().catch(() => {});
-    } catch {
-      /* ignore */
-    }
+  private updateVisibility(): void {
+    this.playback?.visibility(this.pageVisible && !document.hidden);
   }
 
   /** Warm one critical variation per sound. Unheard long effects stay outside the title's bank. */
@@ -391,6 +416,37 @@ export class AudioEngine implements AudioApi {
   setMono(on: boolean): void {
     this.mono = on;
     if (this.master) this.master.channelCount = on ? 1 : 2;
+  }
+
+  setPeakProtection(on: boolean): void {
+    if (on === this.protectPeaks) return;
+    this.protectPeaks = on;
+    this.applyPeakProtection(false);
+  }
+
+  private applyPeakProtection(immediate: boolean): void {
+    if (!this.ctx || !this.peakDry || !this.peakWet) return;
+    const wet = this.protectPeaks ? 1 : 0;
+    const now = this.ctx.currentTime;
+    const change = (control: AudioParam, value: number) => {
+      if (immediate) control.value = value;
+      else control.setTargetAtTime(value, now, .045);
+    };
+    change(this.peakDry.gain, 1 - wet);
+    change(this.peakWet.gain, wet);
+  }
+
+  setPlayInSilentMode(on: boolean): void {
+    if (this.playInSilentMode === on) return;
+    this.playInSilentMode = on;
+    if (this.ctx) this.applySessionMode();
+  }
+
+  private applySessionMode(): void {
+    try {
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+      if (session) session.type = this.playInSilentMode ? 'playback' : AUDIO_TUNE.session;
+    } catch { /* optional browser capability */ }
   }
 
   private worldLevel() {
