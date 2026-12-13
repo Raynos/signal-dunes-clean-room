@@ -22,7 +22,8 @@ const read = () => phone.page.eval(observeScript, 5000);
 const vehicle = (s) => s.rider || s.mode === 'external';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const direction = (a, b) => Math.atan2(a.x - b.x, a.z - b.z);
-const TALK = { imra: 'npc_imra', warden: 'npc_rahe', nettle: 'npc_nettle', brask: 'npc_brask', practice: 'npc_brask', archivist: 'npc_onnoway', camel: 'npc_hask' };
+const RAZOR_STOPS = [[-156, 78], [-154, 76], [-152, 78], [-152, 83], [-152, 90], [-152, 96], [-154, 98], [-154, 106], [-154, 115], [-154, 124], [-160, 130]]
+  .map(([x, z]) => ({ x, z }));
 let lastRecovery = 0;
 let lastStrike = 0;
 let lastDodge = 0;
@@ -32,6 +33,7 @@ let prevMotion = null;
 let stopped = 0;
 let lastRecord = 0;
 let lastProgress = '';
+let razorStation = 0;
 let warned = false;
 let interrupted = false;
 process.on('SIGINT', () => { interrupted = true; });
@@ -135,15 +137,33 @@ async function menus() {
   if (!await phone.tap('.scr.on #opt-mono')) throw new Error('Mono switch cannot restore its original setting.');
   await phone.waitFor(`G.ui.settings.mono === ${mono}`);
   await phone.screenshot('audio-settings');
+  if (!await phone.act('tab', 'Journal')) throw new Error('Journal is unavailable from touch Settings.');
+  await phone.waitFor('G.ui.panel === "quests"');
+  await delay(415);
+  await phone.screenshot(`journal-${phone.orientation}`);
+  if (!await phone.act('journal-view', 'Field notes')) throw new Error('Field notes cannot be selected in Journal.');
+  if (!await phone.act('journal-view', 'Active')) throw new Error('Active journeys cannot be selected in Journal.');
+  await phone.rotate(options.orientation);
+  await delay(250);
+  await phone.screenshot(`journal-${phone.orientation}`);
   await phone.act('close');
   await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled');
-  await phone.rotate(options.orientation);
+  if (!await phone.pad('pause') || !await phone.act('tab', 'Road Channel')) throw new Error('Road Channel is unavailable from touch pause.');
+  if (!await phone.act('channel', 'Companions') || !await phone.act('channel', 'Combat log') || !await phone.act('channel', 'Road reports')) throw new Error('Road Channel cannot switch pages.');
+  const report = '.scr.on .signal-report';
+  if (!await phone.page.eval(`!!document.querySelector(${JSON.stringify(report)})`) && await phone.act('reply', 'Which road is clear?')) {
+    await phone.waitFor(`!!document.querySelector(${JSON.stringify(report)})`);
+  }
+  await delay(350);
+  await phone.screenshot(`road-channel-${phone.orientation}`);
+  await phone.act('close');
+  await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled');
 }
 
 async function modal(s) {
   if (s.panel === 'dialog') {
     if (s.choices.length) {
-      const initial = s.choices.find(({ label }) => /lastwater|waterskin|\byes\b|accept|watch-post|I will|I’m ready|I'll|I’ll/i.test(label) && !/leave|farewell/i.test(label));
+      const initial = s.choices.find(({ label }) => /lastwater|waterskin|\byes\b|accept|watch-post|I will|I’m ready|I am going|I'll|I’ll|Thank you/i.test(label) && !/leave|farewell/i.test(label));
       const exit = s.choices.find(({ label }) => /farewell|goodbye|\bleave\b|ride well/i.test(label));
       const answer = initial ?? exit ?? s.choices[0];
       if (await phone.tap(`.scr.on [data-act="dlg-choice"][data-arg="${answer.arg}"]`)) { await delay(200); return; }
@@ -171,17 +191,27 @@ async function step(s) {
     await delay(410);
     return;
   }
-  const fighting = s.enemy.find((e) => s.step === 'wreck' ? e.tag === 'ms01_skitters' : e.d < 8 && s.inCombat);
+  if (s.step === 'mount') { await mount(s); return; }
+  if (s.step === 'razor' && s.rider && /^Dismount/.test(s.route?.next.name ?? '')) {
+    await delay(280);
+    const direct = await phone.pad('interact');
+    if (!direct && !await phone.pad('jump', 510)) throw new Error('The mounted touch layout at the Razor shoulder has no dismount affordance.');
+    phone.log('dismount', { method: direct ? 'interact' : 'mounted leap', position: [s.x, s.y, s.z], layout: s.layout });
+    await delay(690);
+    return;
+  }
+  if (s.step === 'surf') { await surf(s); return; }
+  const tagged = s.requirement?.kind === 'kill' && s.requirement.tag;
+  const fighting = s.enemy.find((e) => tagged ? e.tag === tagged : e.d < 8 && s.inCombat && s.step !== 'razor');
   if (fighting) { await fight(s, fighting); return; }
+  if (s.step === 'razor' && !s.rider && (razorStation || dist(s, RAZOR_STOPS[0]) <= 12)) { await climbRazor(s); return; }
   if (s.step === 'load' && s.load) { await catchLoad(s); return; }
   if (s.step === 'rock') { await climbWatch(s); return; }
   if (s.step === 'practice' && s.targets.length && /^(hit|shoot)/i.test(s.objective)) { await practice(s); return; }
-  const objective = s.pin?.label || s.objective || '';
-  const expectedTalk = /^(speak|talk)/i.test(objective) ? TALK[s.step] ?? '' : '';
-  const prompt = s.prompt;
-  const needPress = objective && (/^(talk|speak|take|interact|fit|use|place|read|play|strike|open|climb down|approach|hand|set|touch)/i.test(objective) || expectedTalk);
-  if (needPress && prompt && (prompt.id === expectedTalk || objective.includes('skin') && prompt.id === 'wreck_watercart' || s.pin && dist(s.pin, s) < 3.25)) {
-    if (Date.now() - lastUse > 750 && await phone.pad('interact')) { lastUse = Date.now(); await delay(260); return; }
+  const required = s.requirement?.kind === 'talk' ? `npc_${s.requirement.npc}` : s.requirement?.kind === 'interact' ? s.requirement.id : null;
+  if (required && !required.endsWith('*') && await useNearby(s, required)) return;
+  if (!required && s.prompt && s.pin && s.requirement?.kind === 'flag' && dist(s.pin, s) < 2.1 && await useNearby(s, s.prompt.id)) {
+    return;
   }
   const next = s.route?.next ?? s.pin;
   if (next && dist(next, s) > .77) {
@@ -189,6 +219,60 @@ async function step(s) {
   } else {
     await delay(290);
   }
+}
+
+async function useNearby(s, id) {
+  if (Date.now() - lastUse <= 750) return false;
+  const direct = s.prompt?.id === id;
+  const alternative = direct ? null : s.nearby.find((p) => p.id === id);
+  if (!direct && !alternative || !await phone.pad('interact', direct ? 65 : 440)) return false;
+  if (alternative && !await phone.act('context-use', alternative.prompt)) return false;
+  lastUse = Date.now();
+  await delay(225);
+  return true;
+}
+
+async function mount(s) {
+  if (s.rider) { await delay(360); return; }
+  if (s.prompt?.id === 'npc_hask' && s.camel && dist(s, s.camel) < 5) {
+    await drive(s, { x: s.camel.x + 1.6, z: s.camel.z }, 410);
+    return;
+  }
+  if (/^Ride/.test(s.camelPrompt ?? '') && await phone.pad('interact')) { await delay(750); return; }
+  const next = s.route?.next;
+  const penGate = { x: 19.4, z: 4 };
+  await drive(s, next && dist(s, next) > 2 ? next : s.camel ?? penGate, 300);
+}
+
+async function surf(s) {
+  const first = s.requirement?.kind === 'event';
+  const next = first ? { x: -138, z: 124 } : s.route?.next ?? s.pin;
+  if (!next) { await delay(240); return; }
+  await drive(s, next, 420, 'slide');
+}
+
+async function climbRazor(s) {
+  while (razorStation > 0 && s.z < RAZOR_STOPS[razorStation - 1].z - 6) razorStation--;
+  while (razorStation < RAZOR_STOPS.length - 1 && dist(s, RAZOR_STOPS[razorStation]) < 1.15) {
+    phone.log('razor-station', { station: razorStation, position: [s.x, s.y, s.z] });
+    razorStation++;
+  }
+  const next = RAZOR_STOPS[razorStation];
+  const delta = wrapped(direction(s, next) - s.cam);
+  const length = dist(s, next);
+  if (razorStation >= 3 && Math.abs(delta) > .18) {
+    if (await phone.look(delta * .92, -.12 - s.pitch, s.touch)) return;
+  }
+  const pressure = length < 2.6 ? .69 : 1;
+  const sprint = razorStation >= 3 && distanceFromTrail(s) < 1.3 && length > 3;
+  await phone.walk(-Math.sin(delta) * pressure, Math.cos(delta) * pressure, Math.max(110, Math.min(690, length * 115)), sprint ? 'dash' : '');
+}
+
+function distanceFromTrail(s) {
+  const last = RAZOR_STOPS[Math.max(0, razorStation - 1)];
+  const next = RAZOR_STOPS[razorStation];
+  const dx = next.x - last.x, dz = next.z - last.z;
+  return Math.abs((s.x - last.x) * dz - (s.z - last.z) * dx) / (Math.hypot(dx, dz) || 1);
 }
 
 async function aim(s, target, tolerance) {
@@ -255,6 +339,7 @@ async function practice(s) {
 }
 
 async function fight(s, enemy) {
+  if (s.stance === 'ranged' && s.grounded && await phone.pad('swap')) { await delay(275); return; }
   const bearing = wrapped(direction(s, enemy) - s.cam);
   if (Math.abs(bearing) > .30) {
     await phone.look(bearing, -.26 - s.pitch, s.touch);
