@@ -242,3 +242,11 @@ Receipt correction for `b0f091e` above. The character density entry is §1.4 wit
 ### Toe and heel
 
 [Three landings with contact switched off and on](look/critic/r5/foothold.jpg). Left to right, sand, the moving rib and the moving elbow. These are portrait viewports in a desktop browser. Repeat `--views p --hud proof/contact proof/rib proof/elbow proof/heart` with and without `--q nocull=heel`. Four matched takes per condition, no extra draws. In the old material, both heels pointed in the body's direction, even if one boot had turned or lifted. Only terrain and displaced dunes knew about them. Two ends per sole now follow its foot bone and shade nearby terrain, stone, the moving boss, props and steps in world space before fog. A hidden rider removes both samples. Latch caption and pebbles now leave each silhouette and landing clear.
+
+### The riding coat
+
+[Fitting before and after](look/critic/r6/fitting.jpg). At the same wreck, the old white sleeve pierced the shoulder and the skirt stretched between raised knees. The new coat parts above each thigh. The mending across the left shoulder refers to Imra's harness. The overlap, folded cuffs, turnbacks and belt now ride the joints. The case sits on the left rear hip. The knot of cloth under it was cutting through until the pleats began below the strap.
+
+Use `proof/courier proof/garb proof/heart --views d`. The fitting grants the items and checks the actual equipped id at each change, across 15 views. Early captures auto-equipped the fifth item before the first shot. The starter body grew from 31,630 to 46,084 triangles, still one draw. The shoulder, case and split panels are the first pass. Remaining work includes the armour silhouettes, shoulder strap, stowed gear, cloth profile, close metal and the view from first person.
+
+Build passed with the existing chunk warning. The 338-test run hit wall-clock limits on two moving mountain cases and one world setup while the host was under load. The five-file repeat with the new hoist passed these and timed out on another climb, which passed in isolation. Repeat the full suite on the integrated build.

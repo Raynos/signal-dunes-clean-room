@@ -486,3 +486,34 @@ for(const phase of [2,3])MEDIA_SHOTS.push({
       move:u.move,t:u.moveT,pull:this.pull,support:u.supportId,hint:g.combat.lashHint};
   },
 });
+
+// Through the same equip path as the Pack. The starting level and kit are
+// provided by this fitting, which keeps the light and the stance fixed.
+{
+  const suits=['wraps','saltcutter','bonepicker','bannerbreaker','signalkeeper'];
+  MEDIA_SHOTS.push({
+    id:'proof/garb',hour:'dawn',story:'main_01_dead_air:imra',
+    sequence:suits.flatMap(s=>[s+'-front',s+'-back',s+'-side']),
+    async setup(M,A){
+      const g=A.g;
+      A.place(4,230,0);
+      A.clear();
+      g.rpg.grantXp(999999);
+      for (const suit of suits.slice(1))g.rpg.addItem('garb_'+suit);
+      await M.step(64);
+    },
+    async take(key,M,A){
+      const [name,facing]=key.split('-'), id='garb_'+name, g=A.g;
+      if(facing==='front'&&g.rpg.inventory.equipped.garb!==id)g.rpg.equip(id);
+      const angle=facing==='front'?-.26:facing==='back'?3.41:1.22;
+      const p=g.playerRig.group.position, dist=facing==='side'?1.36:2.44;
+      const at=facing==='side'?1.15:.99;
+      M.cam({pos:[p.x+Math.sin(angle)*dist,p.y+at+.077,p.z-Math.cos(angle)*dist],
+        at:[p.x,p.y+at,p.z],fov:43});
+      await M.step(2);
+      const on=g.rpg.inventory.equipped.garb;
+      if((on||'garb_wraps')!==id)throw Error('expected '+id+' equipped, got '+on);
+      return {id,triangleCount:g.playerRig.body.mesh.geometry.index.count/3};
+    }
+  });
+}

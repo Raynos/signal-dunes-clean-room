@@ -61,11 +61,18 @@ export class Phone {
 
   async waitFor(observation, deadline = 9000) {
     const finish = Date.now() + deadline;
+    let failure;
     while (Date.now() < finish) {
-      if (await this.page.eval(observation, 4000)) return;
+      try {
+        if (await this.page.eval(observation, Math.min(4000, finish - Date.now()))) return;
+        failure = undefined;
+      } catch (error) {
+        // Browser navigation temporarily replaces the evaluation context during boot.
+        failure = error;
+      }
       await delay(75);
     }
-    throw new Error(`Timed out while waiting for ${observation}`);
+    throw new Error(`Timed out while waiting for ${observation}`, { cause: failure });
   }
 
   async point(selector, label) {
@@ -118,9 +125,9 @@ export class Phone {
 
   async look(yaw, pitch, touch) {
     const limit = (v, max) => Math.max(-max, Math.min(max, v));
-    const k = (Math.PI * 170) / (180 * Math.min(this.w, this.h));
-    const dx = limit(-yaw / (k * touch), 145);
-    const dy = limit(-pitch / (k * touch * .72), 78);
+    const delta = this.lookPixels(yaw, pitch, touch);
+    const dx = limit(delta.x, 145);
+    const dy = limit(delta.y, 78);
     if (Math.hypot(dx, dy) < 1.6) return false;
     const field = await this.point('[data-touch="look"]');
     if (!field) return false;
@@ -132,8 +139,13 @@ export class Phone {
     return true;
   }
 
+  lookPixels(yaw, pitch, touch) {
+    const radiansPerPixel = (Math.PI * 170) / (180 * Math.min(this.w, this.h));
+    return { x: -yaw / (radiansPerPixel * touch), y: -pitch / (radiansPerPixel * touch * .72) };
+  }
+
   /** Axes are camera-relative: x right, y forward. An optional pad is held with the stick. */
-  async walk(x, y, ms, pad = '') {
+  async walk(x, y, ms, pad = '', observe) {
     const stick = await this.point('[data-touch="move"]');
     if (!stick) throw new Error('The touch move surface is unavailable.');
     const length = Math.max(1, Math.hypot(x, y));
@@ -153,8 +165,12 @@ export class Phone {
     await delay(34);
     if (slideByDodge) fingers[1] = { ...fingers[1], y: fingers[1].y + 24 };
     await this.move([{ x: stick.x + (x / length) * radius, y: stick.y - (y / length) * radius, id: 1 }, ...fingers.slice(1)]);
-    await delay(ms);
-    await this.release();
+    try {
+      await delay(ms);
+      if (observe) return await observe();
+    } finally {
+      await this.release();
+    }
   }
 
   async start(points) {

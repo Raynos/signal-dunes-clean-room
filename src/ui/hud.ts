@@ -13,7 +13,7 @@ import { ICONS, icon, iconKey } from './icons';
 import { POI_COLOR, drawIcon } from './zoneMap';
 import { Cell, Flags, clamp01, el, esc, replay } from './dom';
 import type { UI } from './index';
-import { NOTICE_DURATION, enqueueNotice, noticePriority, threatBand, touchPads, type Notice, type TouchPad } from './hudPolicy';
+import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, threatBand, touchPads, type Notice, type TouchPad } from './hudPolicy';
 import { distinctPins, floorName, primaryPin, routeTo, type Pin, type RouteView } from './guidance';
 
 interface Btn {
@@ -376,7 +376,7 @@ export class Hud {
         if (action !== 'interact') delete this.prompt.dataset.gesture;
       }
       this.promptText = p.text ?? '';
-      this.promptF.set('actionable', action !== 'interact' || /caller|crown|heart|hook|hold on|mount|dismount|leap off/i.test(this.promptText));
+      this.promptF.set('actionable', isEssentialPrompt(action, this.promptText, G.interact?.nearest));
       this.trackerDirty = true;
       this.promptF.set('on', !!p.text);
     });
@@ -911,7 +911,7 @@ export class Hud {
     const cart = G.happenings?.caravan;
     const eventTitle = event?.title ?? (cart ? 'Caravan Under Attack' : '');
     const participants = Array.isArray(cart?.participants) ? cart.participants.length : Number(cart?.participants ?? 0);
-    const detail = cart?.flank ? String(cart.flank) + ' flank' : event?.objectives?.find((o: any) => !o.done)?.text ?? '';
+    const detail = cart?.flank ?? event?.objectives?.find((o: any) => !o.done)?.text ?? '';
     const condition = Number(cart?.condition);
     const wagon = Number.isFinite(condition) ? `<small>Wagon ${Math.round(condition)}%</small><meter aria-label="Wagon condition" min="0" max="100" value="${Math.max(0, Math.min(100, condition))}"></meter>` : '';
     const defending = participants > 0 ? `<small>${participants} defending${this.ui.layout === 'desktop' && Array.isArray(cart?.participants) ? ` · ${cart.participants.slice(0, 2).map((p: { name: string }) => esc(p.name)).join(', ')}` : ''}</small>` : '';

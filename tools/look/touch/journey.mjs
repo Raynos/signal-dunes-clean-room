@@ -29,6 +29,7 @@ const RAZOR_STOPS = [[-156, 78], [-154, 76], [-152, 78], [-152, 83], [-152, 90],
 const SHOULDER_AROUND = [{ x: -149, z: 70 }, { x: -158, z: 75 }];
 const ERG_CAIRNS = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149, 162], [-164, 179]]
   .map(([x, z]) => ({ x, z }));
+const CANTOR_AISLE_SPACING = 10.8;
 let lastRecovery = 0;
 let lastStrike = 0;
 let lastDodge = 0;
@@ -45,6 +46,11 @@ let shoulderAround = -1;
 let ergRidgeReached = false;
 let ergRunoutReached = false;
 let ergCairn = -1;
+let singerDived = false;
+let singerSurged = false;
+let lastDive = 0;
+let lastSurge = 0;
+let marrowSide = 1;
 let routeAdvances = 0;
 let warned = false;
 let interrupted = false;
@@ -76,7 +82,8 @@ try {
       break;
     }
     const stage = [s.quest, s.step, s.objective, s.panel, s.level, s.area, s.boss?.phase].join('/');
-    const progress = [s.quest, s.step, s.objective, s.objectiveProgress, s.boss?.phase, routeAdvances].join('/');
+    const damage = killProgress(s);
+    const progress = [s.quest, s.step, s.objective, s.objectiveProgress, s.boss?.phase, s.boss?.hp, s.mountain?.support, damage, routeAdvances].join('/');
     if (progress !== pending) {
       pending = progress;
       progressAt = Date.now();
@@ -272,13 +279,17 @@ async function modal(s) {
   await delay(165);
 }
 
+function killProgress(s) {
+  if (s.requirement?.kind !== 'kill') return '';
+  const targets = [].concat(s.requirement.target ?? []);
+  const tag = s.requirement.tag;
+  return s.enemy.filter((e) => tag ? e.tag === tag : targets.some((id) => e.codes.includes(id)))
+    .map((e) => `${e.id}:${Math.round(e.hp)}`).sort().join(',');
+}
+
 async function step(s) {
-  if (s.mode === 'dead') { await delay(360); return; }
-  if (s.water > 0 && s.hp < s.maxHp * .46 && Date.now() - lastHeal > 3700 && await phone.pad('heal')) {
-    lastHeal = Date.now();
-    await delay(410);
-    return;
-  }
+  if (s.mode === 'dead' || s.canPlay === false) { await delay(260); return; }
+  if (await drinkIfNeeded(s)) return;
   if (s.step === 'mount') { await mount(s); return; }
   if (s.step === 'razor' && s.rider && /^Dismount/.test(s.route?.next.name ?? '')) {
     await delay(280);
@@ -295,6 +306,7 @@ async function step(s) {
     return;
   }
   if (s.step === 'climb' && s.quest === 'main_07_hollow_banner' && s.pin) { await climbStages(s, 'pulpit', 'mesa_pulpit'); return; }
+  if (s.step === 'cradle' && s.pin) { await drive(s, s.route?.next ?? s.pin, 730, 'dash'); return; }
   if (s.step === 'hook') { await hookSinger(s); return; }
   if (s.step === 'call') {
     if (s.requirement?.kind === 'flag') await plantCaller(s);
@@ -302,7 +314,19 @@ async function step(s) {
     return;
   }
   if (s.step === 'ride' && s.singer === 'riding') { await rideSinger(s); return; }
-  if (s.step === 'saltcutters' && s.singer === 'riding') { await phone.pad('jump', 880); await delay(780); return; }
+  if (s.step === 'saltcutters' && s.singer === 'riding') {
+    if (!await phone.pad('jump', 880)) throw new Error('The Singer layout does not expose the leap to shore.');
+    await delay(780);
+    const after = await read();
+    phone.log('singer-leap', { dismounted: !after.rider, grounded: after.grounded, position: [after.x, after.y, after.z], layout: after.layout });
+    return;
+  }
+  if (s.step === 'hold') { await holdMarrow(s); return; }
+  if (s.mountain && ['legs', 'chest', 'crown'].includes(s.step)) {
+    if (s.step === 'crown') await climbMountain(s);
+    else await fightMountain(s);
+    return;
+  }
   const wave = s.warnings.find((w) => /^fin_/.test(w.kind) && w.remaining < .42 && w.d < 16);
   if (wave && !s.rider && s.grounded && Date.now() - lastDodge > 975) {
     lastDodge = Date.now();
@@ -316,13 +340,23 @@ async function step(s) {
     await delay(670);
     return;
   }
-  if (s.step === 'hold' && s.pin && dist(s.pin, s) > 18) { await drive(s, s.route?.next ?? s.pin); return; }
   const kill = s.requirement?.kind === 'kill' ? s.requirement : null;
   const codes = kill?.target ? [].concat(kill.target) : [];
   const huntBarbs = s.step === 'barbs' && s.requirement?.kind === 'collect' && s.nests.length === 0;
   const tag = huntBarbs ? 'ms04_rib' : kill?.tag;
   const target = s.enemy.find((e) => tag ? e.tag === tag : codes.some((code) => e.codes.includes(code)) && e.d < 47);
   const threats = s.enemy.filter((e) => e.d < 8 && s.inCombat && s.step !== 'razor');
+  if (s.step === 'cores' && target) {
+    const golems = s.enemy.filter((e) => e.codes.includes('golem') && e.d < 33).sort((a, b) => a.hp - b.hp || a.d - b.d);
+    if (golems.length) { await fightGolem(s, golems[0]); return; }
+  }
+  if (s.step === 'rusk' && target?.d <= 22) {
+    const outrider = threats.find((enemy) => enemy.id !== target.id && !enemy.codes.includes('camel'));
+    if (outrider) await fight(s, outrider);
+    else await ridePass(s, target);
+    return;
+  }
+  if (s.step === 'cantor' && s.cantor && target) { await fightCantor(s, target); return; }
   const fighting = target ?? (s.step === 'barbs' ? threats.sort((a, b) => a.hp - b.hp)[0] : threats[0]);
   if (fighting) { await fight(s, fighting); return; }
   if (s.step === 'razor' && !s.rider && (razorStation || dist(s, RAZOR_STOPS[0]) <= 12)) { await climbRazor(s); return; }
@@ -337,12 +371,23 @@ async function step(s) {
   if (!required && s.prompt && s.pin && s.requirement?.kind === 'flag' && dist(s.pin, s) < 2.1 && await useNearby(s, s.prompt.id)) {
     return;
   }
+  if (s.step === 'strike' && s.route?.blocked && s.pin && dist(s, s.pin) < 13) {
+    await crossGlassDais(s);
+    return;
+  }
   const next = s.route?.next ?? s.pin;
   if (next && dist(next, s) > .77) {
     await drive(s, next, 455, /^Take the sand chute|^Follow the chute/.test(next.name) && s.y < 13.8 ? 'slide' : '');
   } else {
     await delay(290);
   }
+}
+
+async function drinkIfNeeded(s) {
+  if (s.water <= 0 || s.hp >= s.maxHp * .46 || Date.now() - lastHeal <= 3700 || !await phone.pad('heal')) return false;
+  lastHeal = Date.now();
+  await delay(410);
+  return true;
 }
 
 async function useNearby(s, id) {
@@ -354,6 +399,14 @@ async function useNearby(s, id) {
   lastUse = Date.now();
   await delay(225);
   return true;
+}
+
+async function crossGlassDais(s) {
+  // The low drum can be jumped. The walking planner can omit this short route in either direction.
+  const takingKey = s.requirement?.id === 'spire_glass';
+  const jump = takingKey && dist(s, s.pin) < 9;
+  const angle = wrapped(direction(s, s.pin) - s.cam);
+  await phone.walk(-Math.sin(angle), Math.cos(angle), jump || !takingKey ? 790 : 275, jump ? 'jump' : '');
 }
 
 async function mount(s) {
@@ -440,10 +493,215 @@ async function harvestBarb(s) {
   await drive(s, route?.next ?? nest, 430);
 }
 
+async function holdMarrow(s) {
+  if (!s.pin) { await delay(200); return; }
+  const radius = dist(s, s.pin);
+  if (radius > 20.5) { await drive(s, s.route?.next ?? s.pin, 650, 'dash'); return; }
+  const near = s.enemy.filter((e) => e.d < 12 && !e.codes.includes('kite'));
+  const warning = s.warnings.find((w) => w.d < 9 && w.remaining < .45);
+  if (!near.length && !warning) { await delay(280); return; }
+  if (near.length === 1 && near[0].hp < 75 && near[0].d < 2.5 && s.hp > s.maxHp * .54 && !warning) {
+    await fight(s, near[0]);
+    return;
+  }
+  const around = Math.atan2(s.z - s.pin.z, s.x - s.pin.x);
+  const points = [-1, 1].flatMap((side) => [.36, .65, .94].map((sweep, i) => {
+    const angle = around + side * sweep;
+    const stride = Math.max(10, Math.min(18, radius + (i - 1) * 3));
+    const p = { x: s.pin.x + Math.cos(angle) * stride, z: s.pin.z + Math.sin(angle) * stride };
+    const closest = near.length ? Math.min(...near.map((e) => dist(e, p))) : dist(s, p);
+    return { ...p, side, score: closest + (side === marrowSide ? 2 : 0) - .14 * dist(s, p) };
+  })).sort((a, b) => b.score - a.score);
+  const next = await phone.page.eval(`(() => {
+    for (const p of ${JSON.stringify(points)}) {
+      const route = G.routes.walk(G.motor.pos, p);
+      if (route.length && Math.hypot(route[0].x - G.motor.pos.x, route[0].z - G.motor.pos.z) > 1.2) return {...route[0], side: p.side};
+    }
+    return null;
+  })()`);
+  if (!next) { await drive(s, s.pin, 340, 'dash'); return; }
+  marrowSide = next.side;
+  const angle = wrapped(direction(s, next) - s.cam);
+  await phone.walk(-Math.sin(angle), Math.cos(angle), 570, 'dash');
+}
+
+async function ridePass(s, captain) {
+  const warning = s.warnings.find((w) => w.source === captain.id && w.remaining < .47);
+  const angle = wrapped(direction(s, captain) - s.cam);
+  if (warning && (captain.mounted || captain.d < 5) && Date.now() - lastDodge > 1050) {
+    lastDodge = Date.now();
+    const away = captain.mounted ? Math.PI / 2 * (angle < 0 ? 1 : -1) : Math.PI;
+    await phone.walk(-Math.sin(angle + away), Math.cos(angle + away), 330, 'dash');
+    return;
+  }
+  if (!captain.mounted) {
+    if (captain.open || captain.d > 4.4) await fight(s, captain);
+    else if (await aim(s, captain.aimPoint ?? captain, .28)) await delay(140);
+    return;
+  }
+  if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(300); return; }
+  if (s.lashHint === 'Unseat' && s.grip?.actor === captain.id) { await castLash(s); return; }
+  if (captain.d > 12) { await drive(s, captain, 405); return; }
+  if (await aim(s, captain.aimPoint ?? captain, .16)) await delay(100);
+}
+
+async function fightGolem(s, golem) {
+  const pack = s.enemy.filter((e) => !e.codes.includes('golem') && e.d < 5 && s.inCombat);
+  const tell = s.warnings.find((w) => w.source === golem.id && w.remaining < 1.02);
+  const bearing = wrapped(direction(s, golem) - s.cam);
+  if (pack.length > 1 || tell && Date.now() - lastDodge > 1250 || golem.d < 7) {
+    lastDodge = Date.now();
+    const nearby = pack[0];
+    const turn = pack.length > 1 ? direction(s, nearby) - s.cam + Math.PI
+      : bearing + (golem.d < 7 ? Math.PI : Math.PI * .5);
+    await phone.walk(-Math.sin(turn), Math.cos(turn), 580, 'dash');
+    return;
+  }
+  if (pack.length) { await fight(s, pack[0]); return; }
+  if (golem.d > 27) { await drive(s, golem, 490); return; }
+  await rangedFight(s, golem);
+}
+
+async function fightCantor(s, target) {
+  const cantor = s.cantor;
+  if (cantor.state === 'transition' || cantor.state === 'awaken' || s.mode === 'grapple') { await delay(170); return; }
+  if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(275); return; }
+  const bearing = wrapped(direction(s, target) - s.cam);
+  const ring = cantor.rings.find((seconds) => seconds >= .03 && seconds <= .33);
+  if (s.grounded && ring !== undefined && Date.now() - lastDodge > 1100) {
+    lastDodge = Date.now();
+    await phone.walk(-Math.sin(bearing) * .52, Math.cos(bearing) * .52, 360, 'jump');
+    phone.log('cantor-ring-jump', { layout: s.layout, remaining: ring });
+    return;
+  }
+  if (cantor.aisle && !cantor.aisle.safe) {
+    if (s.grip?.id === `cantor_hand_${cantor.id}` && !s.action) { await castLash(s); return; }
+    const centre = cantor.aisle.x;
+    const aisle = Math.round((s.x - centre) / CANTOR_AISLE_SPACING);
+    const x = Math.max(cantor.aisle.min, Math.min(cantor.aisle.max, centre + aisle * CANTOR_AISLE_SPACING));
+    const a = wrapped(direction(s, { x, z: s.z }) - s.cam);
+    await phone.walk(-Math.sin(a), Math.cos(a), Math.min(485, Math.abs(x - s.x) * 150 + 75), 'dash');
+    return;
+  }
+  if (cantor.aisle && cantor.stage < 3) { await delay(135); return; }
+  const sweep = cantor.attack === 'baton_sweep' || cantor.attack === 'quad_slash';
+  const step = cantor.attack === 'tempo_step';
+  if ((sweep || step) && cantor.stage === 1 && cantor.windupLeft < .73 && target.d < (step ? 13.4 : 6.4)
+    && Date.now() - lastDodge > 1000) {
+    lastDodge = Date.now();
+    const dodge = bearing + (step ? Math.PI * .5 : Math.PI);
+    await phone.walk(-Math.sin(dodge), Math.cos(dodge), 380, 'dash');
+    return;
+  }
+  if (cantor.phase === 3 && !cantor.silence) {
+    if (target.d > 2.6 && cantor.attack === 'crescendo') await drive(s, target, 260);
+    else await delay(125);
+    return;
+  }
+  await fight(s, target);
+}
+
+async function fightMountain(s) {
+  if (!s.rider && !s.grounded) { await delay(135); return; }
+  const sweep = s.mountain.sweep;
+  if (sweep && Date.now() - lastDodge > 1250) {
+    const x = s.x - sweep.centre.x, z = s.z - sweep.centre.z;
+    const across = x * sweep.dz - z * sweep.dx;
+    const along = (x * sweep.dx + z * sweep.dz) / sweep.halfLength;
+    const left = sweep.warning + .5 * (along + 1) * sweep.travel - sweep.elapsed;
+    if (Math.abs(across) < sweep.halfWidth + 1 && Math.abs(along) < 1.05 && left > -.03 && left < .42) {
+      lastDodge = Date.now();
+      const turn = wrapped(Math.atan2(sweep.dz, -sweep.dx) - s.cam);
+      const side = across > 0 ? -1 : 1;
+      await phone.walk(-Math.sin(turn) * side, Math.cos(turn) * side, 390, s.rider ? 'slide' : 'jump');
+      phone.log('mountain-sweep', { mounted: Boolean(s.rider), remaining: left, layout: s.layout });
+      return;
+    }
+  }
+  const add = s.enemy.find((e) => e.d < 5.5 && e.codes.includes('torspawn'));
+  if (add && !s.rider) { await fight(s, add); return; }
+  const cores = s.mountain.cores.filter((c) => c.open).sort((a, b) => Math.abs(a.d - 39) - Math.abs(b.d - 39) + (a.health - b.health) * 7);
+  const core = cores.find((c) => c.draw.visible && c.d < 62) ?? cores[0];
+  if (!core) {
+    if (s.rider && s.boss.phase === 1) await drive(s, s.mountain.root, 600, 'dash');
+    else await delay(220);
+    return;
+  }
+  if (core.d > 62) { await drive(s, core, 720, 'dash'); return; }
+  if (s.stance !== 'ranged') {
+    if (!await phone.pad('swap')) throw new Error('The armed mount layout cannot draw the bow.');
+    await delay(290);
+    return;
+  }
+  if (!s.ads) { await phone.pad('alt'); await delay(220); return; }
+  if (!await aim(s, core, .052)) return;
+  const released = s.rider ? await drawOnSinger(core.id) : await phone.pad('attack', 1080);
+  if (!released) throw new Error('The Draw control is unavailable at an exposed core.');
+  phone.log('mountain-shot', { id: core.id, health: core.health, mounted: Boolean(s.rider), phase: s.boss.phase, layout: s.layout });
+  await delay(365);
+}
+
+async function drawOnSinger(id) {
+  const button = await phone.point('.sd-ui [data-action="attack"][data-look]');
+  if (!button) return false;
+  let finger = { x: button.x, y: button.y, id: 1 };
+  await phone.release();
+  await phone.start([finger]);
+  const finish = Date.now() + 1080;
+  const nudge = (step, lo, hi) => Math.max(lo, Math.min(hi, Math.max(-18, Math.min(18, step))));
+  try {
+    while (Date.now() < finish) {
+      await delay(125);
+      const live = await read();
+      const core = live.mountain?.cores.find((target) => target.id === id);
+      if (!core?.open || !live.rider || live.panel) break;
+      const error = aimError(live, core);
+      if (!error || Math.hypot(error.yaw, error.pitch) < .018) continue;
+      const delta = phone.lookPixels(error.yaw, error.pitch, live.touch);
+      finger = { x: finger.x + nudge(delta.x, 12 - finger.x, phone.w - 12 - finger.x),
+        y: finger.y + nudge(delta.y, 12 - finger.y, phone.h - 12 - finger.y), id: 1 };
+      await phone.move([finger]);
+    }
+  } finally {
+    await phone.release();
+  }
+  return true;
+}
+
+async function climbMountain(s) {
+  if (await useNearby(s, 'sleeper_crown')) return;
+  if (s.mountain.transferring || s.mode === 'grapple') { await delay(220); return; }
+  if (s.rider) { await phone.pad('jump', 740); await delay(650); return; }
+  if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(270); return; }
+  if (!s.grounded) { await delay(180); return; }
+  const support = s.mountain.support;
+  const chain = { rib: 'cleft', cleft: 'cheek', cheek: 'brow', brow: 'shoulder', elbow: 'band', band: 'shoulder', shoulder: 'saddle', saddle: 'gap' };
+  const [name, side] = support?.split('_') ?? [];
+  const next = chain[name];
+  const id = next === 'gap' ? next : `${next}_${side}`;
+  const ledge = support ? s.mountain.ledges.find((l) => l.id === id)
+    : s.mountain.ledges.filter((l) => /^(rib|elbow)_/.test(l.id)).sort((a, b) => a.d - b.d)[0];
+  if (!ledge) { await delay(180); return; }
+  if (s.grip?.id === `uzur_${ledge.id}`) {
+    phone.log('mountain-ledge', { ledge: ledge.id, from: support, position: [s.x, s.y, s.z], layout: s.layout });
+    await castLash(s);
+    return;
+  }
+  if (!support && ledge.d > 22) {
+    const from = s.mountain.root;
+    const dx = ledge.grip.x - from.x, dz = ledge.grip.z - from.z;
+    const width = Math.hypot(dx, dz) || 1;
+    await drive(s, { x: ledge.grip.x + dx * 10 / width, z: ledge.grip.z + dz * 10 / width }, 660, 'dash');
+    return;
+  }
+  if (await aim(s, ledge.grip, .095)) await delay(130);
+}
+
 async function hookSinger(s) {
   if (s.singer === 'climb') { await delay(210); return; }
   if (s.singer === 'hooked') {
     if (!await phone.tap('.sd-ui .w-prompt[data-action="jump"]') && !await phone.pad('jump')) throw new Error('Climb onto the Singer is unavailable.');
+    phone.log('singer-climb', { position: [s.x, s.y, s.z], layout: s.layout });
     await delay(400);
     return;
   }
@@ -479,6 +737,21 @@ async function rideSinger(s) {
   if (!s.pin) { await delay(250); return; }
   const bearing = wrapped(direction(s, s.pin) - s.cam);
   const distance = dist(s, s.pin);
+  if (!singerDived && distance > 26 && s.pads.slide && Date.now() - lastDive > 3800) {
+    lastDive = Date.now();
+    await phone.walk(-Math.sin(bearing), Math.cos(bearing), 275, 'slide');
+    const after = await read();
+    singerDived = after.singerDiving;
+    if (singerDived) phone.log('singer-dive', { layout: s.layout, position: [after.x, after.y, after.z] });
+    return;
+  }
+  if (!singerSurged && distance > 34 && !s.singerDiving && s.pads.dash && Date.now() - lastSurge > 2100) {
+    lastSurge = Date.now();
+    const after = await phone.walk(-Math.sin(bearing), Math.cos(bearing), 390, 'dash', read);
+    singerSurged = after.singerSurging;
+    if (singerSurged) phone.log('singer-surge', { layout: s.layout, position: [after.x, after.y, after.z] });
+    return;
+  }
   await phone.walk(-Math.sin(bearing), Math.cos(bearing), Math.min(720, Math.max(165, distance * 23)), distance > 40 ? 'dash' : '');
 }
 
@@ -522,19 +795,25 @@ function distanceFromTrail(s) {
 }
 
 async function aim(s, target, tolerance) {
-  if (!s.aimOrigin || !s.aimDir) return false;
+  const error = aimError(s, target);
+  if (!error) return false;
+  if (Math.hypot(error.yaw, error.pitch) <= tolerance) return true;
+  await phone.look(error.yaw, error.pitch, s.touch);
+  return false;
+}
+
+function aimError(s, target) {
+  if (!s.aimOrigin || !s.aimDir) return null;
   const origin = s.aimOrigin;
   const ray = s.aimDir;
   const yaw = wrapped(direction(origin, target) - Math.atan2(-ray.x, -ray.z));
-  const pitch = Math.atan2(target.y - origin.y, dist(origin, target)) - Math.asin(ray.y);
-  if (Math.hypot(yaw, pitch) <= tolerance) return true;
-  await phone.look(yaw, pitch, s.touch);
-  return false;
+  const pitch = Math.atan2(target.y - origin.y, dist(origin, target)) - Math.asin(Math.max(-1, Math.min(1, ray.y)));
+  return { yaw, pitch };
 }
 
 async function castLash(s) {
   if (Date.now() - lastUse < 790 || /grapple|whip/i.test(s.action ?? '')) { await delay(180); return; }
-  if (!await phone.pad('alt', 100)) throw new Error('The Lash pad is unavailable at a lash lesson.');
+  if (!await phone.pad('alt', 100)) throw new Error('The Lash pad is unavailable while a grip is selected.');
   lastUse = Date.now();
   phone.log('lash', { step: s.step, grip: s.grip, label: s.lashHint, position: [s.x, s.y, s.z] });
   await delay(390);
@@ -658,7 +937,7 @@ async function restAt(id) {
   const observeRest = `(() => {
     const p = G.interact.get(${JSON.stringify(id)});
     if (!p || !['campfire','bed','rest'].includes(p.kind)) return null;
-    const pin = { x:p.x, y:p.gy, z:p.z, name:p.prompt };
+    const pin = { x:p.x, y:p.gy, z:p.z, near:p.radius, name:p.prompt };
     return { pin, next:G.routes?.routeTo(pin)?.next ?? pin };
   })()`;
   const finish = Date.now() + 88000;
@@ -667,7 +946,9 @@ async function restAt(id) {
     const rest = await phone.page.eval(observeRest, 5000);
     if (!rest) throw new Error(`The rest point ${id} is unavailable.`);
     if (s.panel) { await modal(s); continue; }
-    if (s.enemy.find((e) => e.d < 7 && s.inCombat)) { await fight(s, s.enemy[0]); continue; }
+    if (await drinkIfNeeded(s)) continue;
+    const distance = dist(s, rest.pin);
+    if (distance < 9 && s.enemy[0]?.d < 7 && s.inCombat) { await fight(s, s.enemy[0]); continue; }
     const at = s.nearby.find((e) => e.id === id);
     if (at) {
       const direct = s.prompt?.id === id;
@@ -686,7 +967,7 @@ async function restAt(id) {
         return;
       }
     }
-    await drive(s, rest.next);
+    await drive(s, rest.next, distance > 14 ? 690 : 420, distance > 14 ? 'dash' : '');
   }
   throw new Error(`No completed rest at ${id}.`);
 }

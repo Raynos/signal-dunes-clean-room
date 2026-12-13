@@ -112,7 +112,8 @@ export const SPAWN_POINTS: SpawnPointDef[] = [
   P('ray_c_1', 'duneray', 2, 88, -30, 6, 5, 6),
   P('str_c_1', 'strider', 1, 88, 44, 6, 6, 7),
   P('jk_c_1', 'jackal', 3, 72, -100, 7, 6, 6),
-  P('str_e1', 'strider', 1, 78, 122, 6, 7, 8),
+  // Graze above the Flats, clear of Jun and the road to the Sink.
+  P('str_e1', 'strider', 1, 63, 170, 6, 7, 8),
   P('ray_e_1', 'duneray', 2, 112, 56, 6, 6, 7),
   P('rai_rd_1', 'raider', 2, 96, 16, 6, 9, 10),
   P('rdr_rd_1', 'rider', 1, 124, 10, 4, 9, 10),

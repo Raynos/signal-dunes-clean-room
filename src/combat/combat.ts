@@ -26,6 +26,7 @@ import type { ResolvedWeapon, WeaponSlotId } from '../rpg/rpg';
 import type { WeaponProc } from '../rpg/items';
 import { COMBAT_TUNING as T } from './tuning';
 import { LashAim, type LashAnchor, type LashChoice } from './lash';
+import { Footwork } from './footwork';
 import { AimAssist } from './aimAssist';
 import type { ProjectileView } from './projectiles';
 import {
@@ -208,6 +209,7 @@ export class Combat implements CombatApi {
   private readonly diedSeen = new WeakSet<Actor>();
   private readonly rewarded = new WeakSet<Actor>();
   private readonly pendingKills: Actor[] = [];
+  private readonly footwork = new Footwork();
   private rng = mulberry32(0xc0ba7);
   private readonly ho: StrikeOpts = {
     slot: 'melee', moveDmg: 1, kind: 'slash', stagger: 0, knockback: 0, dirX: 0, dirZ: 0, point: null, zone: null,
@@ -618,6 +620,7 @@ export class Combat implements CombatApi {
     a.hitIds.length = 0; a.yaw = G.motor.yaw; a.moveScale = T.defaultAttackMoveScale; a.armored = false; a.iframes = false;
     a.fired = false; a.connected = false; a.finisher = false; a.heavy = false; a.target = null; a.holdBtn = null;
     a.reachScale = 1; a.committed = false;
+    this.footwork.reset();
     this.acting = true;
   }
 
@@ -648,7 +651,10 @@ export class Combat implements CombatApi {
     const cancel = 'cancel' in step ? (step as MeleeStep).cancel : step.recovery * 0.5;
     this.begin(type, step.id, step.anim, step.windup / sp, step.active / sp, step.recovery / sp, cancel / sp, slot);
     const a = this.act;
-    a.reachScale = reachScale;
+    // Variants with a longer shaft add metres to the authored thrust.
+    const weapon=slot==='melee'&&type==='step'?this.weapon(slot):null;
+    const extra=weapon?.cls==='spear'?weapon.reach-3.6:0;
+    a.reachScale = reachScale+extra/Math.max(.1,step.shape.reach);
     if (slot === 'whip') this.whipChainLeft = 0;
     else this.chainLeft = 0;
     a.step = step;
@@ -672,7 +678,7 @@ export class Combat implements CombatApi {
     const tags = step.tags ?? [];
     const isDash = tags.includes('dash') || tags.includes('leap');
     const baseLunge = ('lunge' in step ? (step as MeleeStep).lunge : 0) || 0;
-    const travel = isDash ? (step as SkillDef).distance ?? baseLunge : baseLunge;
+    const travel = ('distance' in step ? step.distance : undefined) ?? baseLunge;
     const range = Math.max(reach, travel) + T.magnetRange;
     const tgt = this.pickTarget(range);
     a.target = tgt;
@@ -685,12 +691,13 @@ export class Combat implements CombatApi {
     a.yaw = yaw;
     m.yaw = yaw;
     if (m.state === 'external' || m.state === 'grapple') return;
+    if (this.footwork.prepare(step.id, travel, tgt)) return;
     let dist = travel;
     if (tgt) {
       const surf = Math.hypot(tgt.pos.x - m.pos.x, tgt.pos.z - m.pos.z) - tgt.radius - 0.4;
       if (isDash) {
-        // Dash-through skills stop just past the target; leaps land in front of it.
-        dist = tags.includes('pierce') ? Math.min(travel, surf + tgt.radius * 2 + 1.2) : Math.min(travel, Math.max(0, surf - T.magnetStandoff));
+        // The long thrust stops with the point through the target.
+        dist = Math.min(travel, Math.max(0, surf - T.magnetStandoff));
       } else if (slot === 'whip') {
         dist = Math.min(baseLunge, Math.max(0, surf - T.magnetStandoff));
       } else {
@@ -700,8 +707,12 @@ export class Combat implements CombatApi {
         dist = Math.max(minL, Math.min(baseLunge + T.magnetRange, surf - reach * 0.55));
       }
     }
-    if (tags.includes('leap')) m.impulse(0, T.leapUp, 0);
     const dur = Math.max(0.05, (a.windup + a.active) * T.lungeTimeFrac);
+    if (step.id.startsWith('spear_') && step.id!=='spear_heavy' && G.input.held('attack')) {
+      // Start a visible step now, but never magnetise a potential
+      // plant metres down the lane towards the incoming horns.
+      dist=Math.min(baseLunge,dist);
+    }
     if (dist > 0.01) m.lunge(yaw, dist, dur);
   }
 
@@ -748,7 +759,8 @@ export class Combat implements CombatApi {
     const slot = a.slot;
     const ms = slot === 'whip' ? WHIP.attackMoveScale : (this.weapon('melee')?.moveset as MeleeMoveset | undefined)?.attackMoveScale ?? T.defaultAttackMoveScale;
     const btn = a.holdBtn;
-    this.begin('heavyCharge', h.id + '_charge', h.anim + '_charge', h.charge + T.heavyMaxHold, 0, 0, 0, slot);
+    const hold=h.id==='spear_heavy'?T.braceHold:T.heavyMaxHold;
+    this.begin('heavyCharge', h.id + '_charge', h.anim + '_charge', h.charge + hold, 0, 0, 0, slot);
     const b = this.act;
     b.heavyDef = h;
     b.holdBtn = btn;
@@ -761,6 +773,25 @@ export class Combat implements CombatApi {
     const tgt = this.pickTarget(h.shape.reach * b.reachScale + T.magnetRange);
     b.target = tgt;
     if (tgt) b.yaw = G.motor.yaw = yawOf(tgt.pos.x - G.motor.pos.x, tgt.pos.z - G.motor.pos.z);
+  }
+
+  /** Called by a charging enemy at the tip, before its body reaches us.
+   * A committed plant consumes the charged thrust. No passive immunity. */
+  tryBrace(t:Actor) {
+    const a=this.act,m=G.motor;
+    if (!this.acting || a.type!=='heavyCharge' || a.heavyDef?.id!=='spear_heavy' ||
+        !G.input.held('attack') || this.charge<T.braceCharge ||
+        !m.grounded || m.state!=='ground' || m.speed>2.45) return false;
+    if (a.target?.alive && a.target!==t) return false;
+    const to=yawOf(t.pos.x-m.pos.x,t.pos.z-m.pos.z);
+    if (Math.abs(angleDelta(m.yaw,to))>T.braceAngle) return false;
+    this.releaseHeavy();
+    m.lunge(to,0,.01);
+    m.yaw=a.yaw=to;
+    a.moveScale=0;
+    a.target=t;
+    a.t=a.windup*.92;
+    return true;
   }
 
   private releaseHeavy() {
@@ -803,6 +834,7 @@ export class Combat implements CombatApi {
     const sk = skills[i];
     if (!sk) return false;
     if (!rpg.skillReady(sk.id)) return false;
+    if (sk.tags.includes('leap') && !['ground', 'slide', 'air'].includes(G.motor.state)) return false;
     if (slot === 'ranged' && this.drawLock > 0) return false;
     rpg.triggerCooldown(sk.id);
     const ms = slot === 'melee' ? (this.weapon('melee')?.moveset as MeleeMoveset).attackMoveScale : 0.6;
@@ -981,7 +1013,7 @@ export class Combat implements CombatApi {
       const h = a.heavyDef!;
       this.charge = clamp01(a.t / Math.max(0.01, h.charge));
       const held = !!a.holdBtn && inp?.held(a.holdBtn);
-      if (!held || a.t >= h.charge + T.heavyMaxHold) this.releaseHeavy();
+      if (!held || a.t >= a.windup) this.releaseHeavy();
       if (this.lockTarget?.alive) a.yaw = G.motor.yaw = yawOf(this.lockTarget.pos.x - G.motor.pos.x, this.lockTarget.pos.z - G.motor.pos.z);
       return;
     }
@@ -1000,7 +1032,11 @@ export class Combat implements CombatApi {
       }
     }
 
-    a.t += dt;
+    if (this.footwork.leap && !a.fired) {
+      const result=this.footwork.plunge(a,dt);
+      if (result==='abort') { this.cancelAction(); return; }
+      if (result==='waiting') return;
+    } else a.t += dt;
     const w0 = a.windup, w1 = a.windup + a.active, end = w1 + a.recovery;
 
     switch (a.type) {
@@ -1008,7 +1044,15 @@ export class Combat implements CombatApi {
       case 'skill':
       case 'ult':
         if (!a.fired && a.t >= w0) this.onActiveStart();
-        if (a.fired && before < w1 && a.active > 0) {
+        if (a.fired && before < w1 && this.footwork.crossing) {
+          // Sweep both moving edges independently. Reuse hitIds across
+          // frames, since a wide target can remain inside a cut for many.
+          for (a.ticks=0;a.ticks<a.hits;a.ticks++) {
+            this.doTick();
+            if (!this.acting) return;
+          }
+          this.footwork.previous.copy(G.motor.pos);
+        } else if (a.fired && before < w1 && a.active > 0) {
           // Ticks evenly spread over the active window.
           const n = a.hits;
           while (a.ticks < n) {
@@ -1053,6 +1097,7 @@ export class Combat implements CombatApi {
   private onActiveStart() {
     const a = this.act;
     a.fired = true;
+    this.footwork.release(a);
     const step = a.step!;
     const m = G.motor;
     const pl = G.player as Actor;
@@ -1081,7 +1126,7 @@ export class Combat implements CombatApi {
     if (tags.includes('shockwave') || a.type === 'ult') {
       const fwd = sh.kind === 'line' ? reach * 0.5 : 0;
       const x = m.pos.x - Math.sin(a.yaw) * fwd, z = m.pos.z - Math.cos(a.yaw) * fwd;
-      const y = G.terrain ? G.terrain.heightAt(x, z) : m.pos.y;
+      const y = !fwd && m.grounded ? m.pos.y : G.terrain ? G.terrain.heightAt(x, z) : m.pos.y;
       fxClear().scale = a.type === 'ult' ? this.ultRadius : reach;
       fx(a.type === 'ult' ? 'signal' : 'shock', x, y, z, fxo);
       fx('dust_ring', x, y, z, fxo);
@@ -1133,7 +1178,9 @@ export class Combat implements CombatApi {
     let shape: HitShape = step.shape;
     let reachScale = a.reachScale;
     if (a.type === 'ult') reachScale = this.ultRadius / Math.max(0.1, shape.reach);
-    const hits = this.shapeTest(shape, reachScale, m.pos, a.yaw, _list);
+    const path=this.footwork;
+    if(path.crossing) reachScale=path.sweep(a,a.ticks)/shape.reach;
+    const hits = this.shapeTest(shape, reachScale, path.crossing?path.from:m.pos, a.yaw, _list);
     if (!hits.length) return;
     const n = Math.max(1, a.hits);
     let hitStopMs = step.hitStopMs;
@@ -1142,8 +1189,19 @@ export class Combat implements CombatApi {
       hitStopMs += a.finisher ? T.finisherHitStopBonusMs : a.combo * T.comboHitStopRampMs;
     }
     const stagger = a.type === 'ult' ? this.ultStagger : step.stagger;
+    let contacted=false;
     for (let i = 0; i < hits.length; i++) {
       const t = hits[i];
+      if(path.crossing){
+        const key=t.id*2+a.ticks;
+        if (a.hitIds.includes(key)) continue;
+        // Cover stops the moving blade, too. Only check the short gap
+        // from this capsule rather than casting through the whole charge.
+        const dx=t.pos.x-m.pos.x,dz=t.pos.z-m.pos.z,d=Math.hypot(dx,dz);
+        if (d>t.radius+.25 && G.physics &&
+          raycastWorld(m.pos.x,m.pos.y+1,m.pos.z,dx/d,0,dz/d,d-t.radius).hit) continue;
+        a.hitIds.push(key);
+      }
       const dx = t.pos.x - m.pos.x, dz = t.pos.z - m.pos.z;
       const d = Math.hypot(dx, dz) || 1;
       const o = this.resetHo();
@@ -1158,14 +1216,16 @@ export class Combat implements CombatApi {
       _p.x -= (dx / d) * t.radius;
       _p.z -= (dz / d) * t.radius;
       o.point = _p;
-      o.hitStopMs = i === 0 ? hitStopMs : 0;
-      o.shake = i === 0 ? step.shake : 0;
+      o.hitStopMs = contacted ? 0 : hitStopMs;
+      o.shake = contacted ? 0 : step.shake;
       o.melee = true;
       o.finisher = a.finisher && a.ticks === n - 1;
       o.mult = a.type === 'ult' && enemyIdOf(t) === 'sleeper' && t.zones.length ? SIGNAL_BURST.coreMult : 1;
       const res = this.strike(t, o);
-      if (res) a.connected = true;
-      this.applyStepEffects(step, t);
+      if (res) {
+        a.connected = contacted = true;
+        if (res.dealt>0) this.applyStepEffects(step,t);
+      }
       if (!this.acting) return;
     }
   }
@@ -1279,6 +1339,7 @@ export class Combat implements CombatApi {
     if (a.type === 'heavyCharge') this.charge = 0;
     if (a.type === 'bowDraw') this.charge = 0;
     if (a.slot === 'whip' && this.whip.active && this.whip.phase !== 'latched') this.whipBack();
+    if (interrupted && this.footwork.distance>0) G.motor.lunge(a.yaw,0,.01);
     if (interrupted && a.type === 'step') {
       // A cancelled swing keeps the combo position only within the chain window.
       this.chainLeft = Math.max(this.chainLeft, a.chain);
@@ -2219,7 +2280,7 @@ export class Combat implements CombatApi {
     if (this._stance === 'ranged') {
       m.strafe = true;
       m.aimYaw = cam ? cam.yaw : m.yaw;
-    } else if (this.acting && a.fired && a.type !== 'draw') {
+    } else if (this.acting && (a.fired || this.footwork.leap) && a.type !== 'draw') {
       m.strafe = true;
       m.aimYaw = a.yaw;
     } else if (this.lockTarget) {
