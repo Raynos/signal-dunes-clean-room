@@ -33,6 +33,12 @@ const DIRECTIONS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], 
 const NODES = UNDERCROFT_LAYOUT;
 const SINK = NODES.surface;
 const FINE = 1;
+const toll = (): Place | null => {
+  const h = G.happenings;
+  if (!h?.roadBlocked?.('east')) return null;
+  const { x, z } = h.active.site;
+  return { x, y: surfaceY(x, z), z };
+};
 const RAZOR_APPROACH = RAZOR_TRAIL.flatMap(([x, z], i) => {
   if (!i) return [{ x, z }];
   const [ax, az] = RAZOR_TRAIL[i - 1];
@@ -149,7 +155,8 @@ export class Routes {
     const from = locate({ x: m.x, y: mounted ? surfaceY(m.x, m.z) : m.y, z: m.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
     const final = locate(pin);
     const revision = ['door1', 'door2', 'door3', 'secret'].map((door) => Number(doorOpen(door))).join('') +
-      Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('sink_open')) + Number(mounted);
+      Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('sink_open')) + Number(mounted) +
+      (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
     if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < (from.floor === 'surface' ? 4 : 1.75) && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
       return c.route;
@@ -371,11 +378,14 @@ export class Routes {
     let py = Math.abs(from.y - surfaceY(from.x, from.z)) < 1 ? from.y : surfaceY(from.x, from.z);
     let px = from.x;
     let pz = from.z;
+    const blockade = toll();
+    const keepOut = blockade ? Math.min(wide ? 10.6 : 8.4, dist2(from, blockade) - 0.25) : -1;
     for (let i = 1; i <= count; i++) {
       const t = i / count;
       const x = from.x + (to.x - from.x) * t;
       const z = from.z + (to.z - from.z) * t;
       const y = surfaceY(x, z);
+      if (blockade && Math.hypot(x - blockade.x, z - blockade.z) < keepOut) return false;
       if (Math.abs(x) > PLAY_HALF + 0.5 || Math.abs(z) > PLAY_HALF + 0.5) return false;
       if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + (wide ? 0.75 : -0.8) && y < POOL.waterY - 0.4) return false;
       const seg = dist3({ x: px, y: py, z: pz }, { x, y, z });
@@ -403,6 +413,7 @@ export class Routes {
     const visited = new Map<number, SearchCell>();
     const baseX = Math.round(from.x / step);
     const baseZ = Math.round(from.z / step);
+    const blockade = toll();
     const heuristic = (p: Place) => dist2(p, goal) * 1.18;
     for (let xs = -1; xs <= 1; xs++) for (let zs = -1; zs <= 1; zs++) {
       const cx = baseX + xs;
@@ -434,7 +445,8 @@ export class Routes {
         const p = v?.p ?? point(cx * step, cz * step, 'Round the obstruction');
         const lowerBound = n.g + dist3(n.p, p);
         if (v && lowerBound >= v.g) continue;
-        const cacheable = step === GRID && !wide && dist2(p, PULPIT_GATE) > 12 && dist2(p, SINK) > 9;
+        const cacheable = step === GRID && !wide && dist2(p, PULPIT_GATE) > 12 && dist2(p, SINK) > 9 &&
+          (!blockade || dist2(p, blockade) > 18);
         const cacheKey = k * GRID_SIDE ** 2 + nk;
         let cost = cacheable ? this.edgeCosts.get(cacheKey) : undefined;
         if (cost === undefined) {
