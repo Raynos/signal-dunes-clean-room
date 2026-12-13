@@ -10,6 +10,7 @@ import { greatMural } from './greatMural';
 import { foot, resonator } from './acousticMetal';
 import { heartCut } from '../entities/heartStone';
 import { apertureLight, apertures } from './galleryLight';
+import { GalleryDust } from './galleryDust';
 import { oculus } from './oculus';
 import { stoneLight } from './stoneLight';
 import { VOICE_COLOR } from '../dungeon/signals';
@@ -112,6 +113,7 @@ export class DungeonVisual {
   private tilt=new Float32Array(26);
   private impulse=new Float32Array(26);
   private balance:THREE.Mesh;
+  private dust:GalleryDust;
   private heart=new THREE.Mesh(heartCut(),new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false}));
   private choir=new THREE.Group();
   private lantern = new THREE.PointLight(0xffc98a, 0, 16, 1.6);
@@ -162,6 +164,8 @@ export class DungeonVisual {
       else { const c = s as CylShape; b.cyl(c.cx, c.cy, c.cz, c.r, c.hh, m, c.mat === 'signal_glass' ? 8 : 14, c.mat === 'signal_glass' ? c.r * 0.72 : c.r); }
     }
     apertures.forEach(({base},i)=>oculus(base[1]===L.arena.y?choir:b,i));
+    this.dust=new GalleryDust(L);
+    this.root.add(this.dust.mesh);
     const hand=new Builder();
     hangingHand(hand);
     balanceHouses(b,L);
@@ -359,6 +363,7 @@ export class DungeonVisual {
       this.near.intensity = 26 * l.intensity * this.lvl[nearI] * this.under;
     }
     const st = D.state;
+    this.dust.update(dt);
     const weight=D.signals.counterweight;
     this.balance.visible=weight.visible;
     this.balance.position.set(weight.x,weight.y,weight.z);

@@ -1152,3 +1152,33 @@ for(const [index,step] of ['chord1','chord2','chord3','heart'].entries())MEDIA_S
     return {x:w.x,y:w.y,z:w.z,station:w.station,travel:w.travel,room:d.room?.id};
   }
 });
+
+// Start with the previous galleries cleared. Feed only the five ordered
+// interaction events. Observe the live progression, swing and door.
+MEDIA_SHOTS.push({
+  id:'proof/hollow',hour:'night',keep:true,sequence:['rest','erg','marrow','glass','high','throat','fifth','after'],
+  async setup(M,A){
+    A.story('main_08_undercroft:chord3');
+    A.god(true);
+    const d=A.g.dungeon;
+    d.state.cleared.loft=true;
+    d.state.chords[0]=d.state.chords[1]=true;
+    d.state.chords[2]=false;
+    d.signals.counterweight.set(2);
+    A.place(73.26,156.2,0,-67.92);
+    await M.step(55);
+    A.clear();
+    this.slots=d.layout.chimes.filter(c=>c.chord===3);
+  },
+  async take(key,M,A){
+    const g=A.g,d=g.dungeon;
+    const close=key==='throat'||key==='fifth';
+    const s=this.slots.find(c=>c.voice===key);
+    if(s)g.events.emit('world:interact',{id:s.id,kind:'chime',x:s.x,y:s.y,z:s.z});
+    M.cam(close?{pos:[76.54,-67.19,153.97],at:[77.62,-67.76,152.08],fov:47}:
+      {pos:[78.48,-66.47,158.5],at:[71.63,-66.21,152],fov:67});
+    await M.step(key==='after'?215:18);
+    return {count:d.chordProgress[2],note:d.signals.note,solved:d.state.chords[2],stage:d.signals.counterweight.station,
+      task:g.quests.currentStep('main_08_undercroft')?.id};
+  }
+});

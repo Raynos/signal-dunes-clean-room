@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest';
 import {BELL_TAG,bellRail,PIVOT_Y,singingBell} from '../src/render/chimeRail';
+import {answerDust,GalleryDust} from '../src/render/galleryDust';
 import {apertures} from '../src/render/galleryLight';
 import {oculus,OCULUS} from '../src/render/oculus';
 import {Counterweight} from '../src/dungeon/balance';
@@ -189,4 +190,29 @@ test('each shaft projects back onto a real ceiling, with its luminous face looki
   });
   audit(g);
   expect(g.idx.length/3).toBeLessThan(15500);
+});
+
+test('the four loft currents come from the chimes and meet the silent socket',()=>{
+  const mesh=new GalleryDust(L).mesh;
+  const {position:p,aPath:t}=mesh.geometry.attributes;
+  const seats=L.chimes.filter(c=>c.chord===3);
+  const found=new Set<number>();
+  let bad=0;
+  for(let i=0;i<p.count;i+=4){
+    const j=t.getZ(i);
+    if(j<0)continue;
+    const s=seats[j];
+    if(Math.hypot(p.getX(i)-s.x,p.getZ(i)-s.z)>.11)bad++;
+    found.add(j);
+  }
+  expect(bad).toBe(0);
+  expect([...found]).toEqual([0,1,2,3]);
+  const hole=mesh.material.uniforms.uHollow.value;
+  expect([hole.x,hole.z]).toEqual([seats[4].x,seats[4].z]);
+  expect(answerDust(2,false,null,seats[1].id,1)).toBeGreaterThan(.5);
+  expect(answerDust(0,false,null,seats[1].id,1)).toBe(0);
+  expect(answerDust(0,false,{id:seats[1].id,age:.3},seats[1].id,1)).toBeGreaterThan(.5);
+  expect(answerDust(4,true,null,seats[1].id,1)).toBeLessThan(.2);
+  mesh.geometry.dispose();
+  mesh.material.dispose();
 });
