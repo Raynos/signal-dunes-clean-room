@@ -1530,3 +1530,39 @@ MEDIA_SHOTS.push({
     return {n:frame,trail:this.trail.splice(0),status:A.g.motor.state,phase:A.g.camels.phase};
   }
 });
+
+// Progress journal. Production geometry, lights and sky. Compose a
+// landscape with the courier to the right and a clear left horizon.
+for(const hour of ['dawn','golden','dusk']) MEDIA_SHOTS.push({
+  id:'journal/'+hour,hour,story:'main_03_first_voice',hud:false,
+  sequence:['sight','rim','sand','razor','trail','ridge','salt','red','cross','sunset'],
+  async setup(M,A){
+    A.clear();
+    A.god(true);
+    A.place(16,185,0);
+    await M.step(30);
+  },
+  async take(key,M,A) {
+    const [x,z,tx,tz,d,h,rise,fov,look]=({
+      sight:[20,180,138,-178,3.17,.98,1.3,42,.35],
+      rim:[24,176,79,-118,4.2,1.6,1.37,37,.71],
+      sand:[-168,140,-102,106,3.2,1.64,1.24,41,.56],
+      razor:[-168,140,-102,106,4.52,1.52,1.04,43,.56],
+      trail:[-168,140,-94,74,5.18,1.53,1.02,44,.75],
+      cross:[-165,138,-118,101,4.32,1.68,1.04,43,.52],
+      red:[131,-5,186,-1,4.1,.88,1.35,42,.51],
+      ridge:[-161,156,-212,114,3.2,1.64,1.23,38,.47],
+      salt:[-99,-64,-49,-127,4.1,1.1,1.23,40,.89],
+      sunset:[-168,140,-108,156,3.84,1.39,1.13,43,.91],
+    })[key];
+    const a=A.face(x,z,tx,tz),c=Math.cos(a),s=Math.sin(a),p=A.g.motor.pos;
+    A.place(x,z,a+look);
+    await M.step(36);
+    const side=-d*Math.tan(fov*Math.PI/360)*.72;
+    const eye=[p.x+s*d+c*side,p.y+h,p.z+c*d-s*side];
+    const at=[p.x+c*side,p.y+rise,p.z-s*side];
+    M.cam({pos:eye,at,fov});
+    await M.step(12);
+    return {key,eye,at,fov,hero:p.toArray()};
+  }
+});
