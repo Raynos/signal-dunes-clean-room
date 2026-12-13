@@ -14,6 +14,7 @@
 // null), after damage. The HitInfo passed to takeDamage is a reused scratch object: do not keep it.
 
 import * as THREE from 'three';
+import { evaded } from './evade';
 import { G } from '../core/g';
 import type { GameEvents } from '../core/events';
 import { protectedRide } from '../enemies/director';
@@ -265,6 +266,7 @@ export class Projectiles {
       if ((tgt as any).iframes === true) {
         // Dodged through: mark it so it is not tested again, keep flying.
         if (s.hits < s.hitIds.length) s.hitIds[s.hits++] = tgt.id;
+        if (tgt===G.player && s.hostile && s.hit.amount>0) evaded(s.hit.attacker ?? s.owner);
         (tgt as any).onProjectileDodged?.(s);
         from = at + 0.01;
         continue;

@@ -1,5 +1,6 @@
 // The cutting edge and the rideable shoulder use one clock and one world-space strip.
 // It is a temporary support, never a terrain edit or a Rapier heightfield rebuild.
+import { evaded } from './evade';
 import { G } from '../core/g';
 import { clamp, clamp01, smoothstep } from '../core/math';
 import { raycastWorld } from '../core/physics';
@@ -251,8 +252,9 @@ export class Wake {
     if (Math.abs(across) > this.frontWidth * 0.5 + 0.28) return;
     // One decision at the cutting edge. A jump/dodge cannot be punished as it ends behind it.
     const y = p.y - G.terrain.heightAt(p.x, p.z);
-    if (!m.invulnerable && y > -0.45 && y < this.frontHeight && soft(p.x, p.z, this.cut)) {
-      this.cut.onContact?.();
+    if (this.cut.onContact && y > -0.45 && y < this.frontHeight && soft(p.x,p.z,this.cut)) {
+      if (m.invulnerable) evaded(G.actors?.get?.(this.cut.source));
+      else this.cut.onContact();
     }
     this.finishContact();
   }

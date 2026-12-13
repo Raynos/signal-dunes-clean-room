@@ -2,6 +2,7 @@
 // built-in integrator so shooters still work headless or before combat boots.
 
 import * as THREE from 'three';
+import { evaded } from '../combat/evade';
 import { G } from '../core/g';
 import type { DamageKind } from '../core/events';
 import { raycastWorld } from '../core/physics';
@@ -25,6 +26,7 @@ export interface ShotOpts {
 interface LocalShot {
   id: number;
   src: Enemy;
+  passed: boolean;
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
   g: number;
@@ -81,7 +83,7 @@ export function fireAt(e: Enemy, sx: number, sy: number, sz: number, tx: number,
     return;
   }
   const id = nextLocalId++;
-  local.push({ id, lease, src: e, x: sx, y: sy, z: sz, vx, vy, vz, g: o.gravity, life: o.life ?? 3, radius: o.radius ?? 0.12, o });
+  local.push({ id, passed: false, lease, src: e, x: sx, y: sy, z: sz, vx, vy, vz, g: o.gravity, life: o.life ?? 3, radius: o.radius ?? 0.12, o });
   G.events?.emit('fx:projectile', { id, kind: o.kind, x: sx, y: sy, z: sz, vx, vy, vz, gravity: o.gravity, hostile: true });
 }
 
@@ -105,14 +107,18 @@ export function updateLocalShots(dt: number): void {
     s.z += s.vz * dt;
     let end: 'actor' | 'world' | 'none' | null = null;
     // Player: segment vs vertical capsule (sampled).
-    if (ctx.has && !ctx.dead) {
+    if (ctx.has && !ctx.dead && !s.passed) {
       for (let k = 1; k <= 4 && !end; k++) {
         const t = k / 4;
         const x = ox + (s.x - ox) * t, y = oy + (s.y - oy) * t, z = oz + (s.z - oz) * t;
         const dx = x - ctx.px, dz = z - ctx.pz;
         const r = ctx.pRadius + s.radius;
         if (dx * dx + dz * dz < r * r && y > ctx.py - 0.1 && y < ctx.py + ctx.pHeight + 0.1) {
-          if (ctx.invulnerable) continue; // dodged: keeps flying
+          if (ctx.invulnerable) {
+            s.passed = true;
+            if (s.o.mult>0) evaded(s.src);
+            break; // A through shot remains live, with the player behind it.
+          }
           const o = s.o;
           if (s.src.hitPlayer(o.mult, o.dmgKind, o.knockback ?? 2, o.stagger ?? 0.4, s.vx, s.vz)) shotStats.landed++;
           end = 'actor';
