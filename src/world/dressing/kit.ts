@@ -12,7 +12,7 @@ import { mulberry32, type Rng } from '../../core/math';
 import { addStaticBox, addStaticCylinder, addStaticTrimesh } from '../../core/physics';
 import { makeRockMaterial, buildBoulderGeometry, ROCK_PALETTES, type RockPalette } from '../rocks';
 
-export const S = { PLASTER: 0, WOOD: 1, STONE: 2, BONE: 3, CLOTH: 4, METAL: 5, GLASS: 6, LEAF: 7, VOID: 8, FULGURITE: 9, RUG: 10, FLY: 11 } as const;
+export const S = { PLASTER: 0, WOOD: 1, STONE: 2, BONE: 3, CLOTH: 4, METAL: 5, GLASS: 6, LEAF: 7, VOID: 8, FULGURITE: 9, RUG: 10, FLY: 11, CHERT: 12, CARBON: 13 } as const;
 
 export interface AddOpts {
   color?: number;
@@ -568,6 +568,29 @@ uniform vec4 uSightline;`)
     float thru = max(dot(-wN, uSunDir), 0.0);
     totalEmissiveRadiance += c * uSunColor * thru * 0.4 * vec3(1.0, 1.05, 0.6);
     dustK = 0.0;
+  } else if (st>12.5) {
+    vec2 fibres=vec2(vPUv.x*.67,vPUv.y*.43);
+    vec4 cell=texture2D(uNoiseTex,fibres+wp.xz*.014);
+    vec4 bark=texture2D(uNoiseTex,vec2(vPUv.x*3.73,vPUv.y*1.53)+wp.xz*.27);
+    float split=abs(fract(14.*vPUv.x+cell.b*2.4+bark.r*.81)-.5);
+    float charMix=1.-smoothstep(.23,.54,abs(vPUv.y-.5)+(cell.g-.5)*.48);
+    float crack=(1.-smoothstep(.028,.165,split))*smoothstep(.46,.71,bark.g);
+    float coals=smoothstep(.56,.73,.62*bark.r+.48*cell.b)*.42+1.36*crack;
+    float flick=.87+.12*sin(wp.z*13.+uTime*5.4+4.*cell.b);
+    c *= (.21+.41*cell.b+.96*bark.g)*(1.-charMix*.81);
+    c += vec3(.18,.168,.14)*smoothstep(.53,.79,bark.a)*charMix;
+    totalEmissiveRadiance+=vec3(2.72,.24,.013)*coals*charMix*flick;
+    dustK=0.;
+  } else if (st>11.5) {
+    vec4 flint = texture2D(uNoiseTex,vec2(wp.x+wp.z,wp.y*2.7)*2.65+nB.rb*.21);
+    vec3 quartz = texture2D(uNoiseTex,vec2(wp.x+wp.z*.63,wp.y*1.54-wp.z*.7)*17.).rgb;
+    float seam=1.-smoothstep(.007,.062,abs(.58*flint.b+.42*nB.r-.39));
+    float feldspar=smoothstep(.61,.75,flint.g*.65+.35*nB.b);
+    c *= (.19+.6*quartz.b+.49*nB.r+.59*flint.g)*(1.-.37*seam);
+    c *= .73+smoothstep(.56,.77,quartz.r)*.39;
+    c += .116*feldspar*vec3(.81,.68,.52);
+    c *= 1.-.48*smoothstep(.53,.75,nA.b);
+    dustK=.08;
   } else if (yarn) {
     float code = floor(vSurf.y+.5)*256. + floor(vSurf.w+.5);
     vec3 rgb = vec3(floor(code/2048.),mod(floor(code/32.),64.),mod(code,32.))/vec3(31.,63.,31.);

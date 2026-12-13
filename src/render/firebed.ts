@@ -14,6 +14,7 @@ const flameVS = /* glsl */ `
   attribute vec3 aSeed;
   varying vec3 vPoint;
   varying vec4 vPlume;
+  varying vec3 vGas;
   void main(){
     vec3 home = modelMatrix[3].xyz;
     float seed = aSeed.x + dot(home.xz, vec2(2.3,7.2));
@@ -24,6 +25,7 @@ const flameVS = /* glsl */ `
     vec3 p;
     float heat,fade;
     vec2 root=aStem.xy;
+    vGas=vec3(0.,0.,1.);
     if(aSeed.z < 1.5){
       // A narrow throat fed by the core. Animate the convolutions at
       // different speeds, with a coherent lean from the wind field.
@@ -32,16 +34,18 @@ const flameVS = /* glsl */ `
       float hot = aSeed.z;
       float lift = h*aStem.z*growth;
       float pinch=1.+.19*sin(wave)+.17*cos(1.7*wave+seed);
-      float rad = aStem.w*pow(1.-h,.72)*(.54+.46*smoothstep(0.,.18,h))*pinch;
+      float rad = aStem.w*pow(1.-h,.83)*(.54+.46*smoothstep(0.,.18,h))*pinch;
       vec2 turn=vec2(sin(wave)+.47*cos(wave*1.65),cos(wave*.73+seed));
       vec2 center=root*(1.-.72*h)+wind*lift*lift*.54+turn*(.014+.059*h);
       float angle=2.*h+.35*sin(wave);
       vec2 ellipse=position.xz*vec2(1.,.72);
       center+=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*ellipse*rad;
       p=vec3(center.x,.11+lift,center.y);
+      vec3 normal=normalize(vec3(ellipse.x,.12,ellipse.y));
+      vGas.z=dot(normal,normalize(cameraPosition-home-p));
       heat=clamp((1.-h)*.7+.35*hot-.12*sin(wave),0.,1.);
       fade=(.54+.24*hot)*smoothstep(.01,.12,h)*(1.-smoothstep(.49,1.,h));
-    }else{
+    }else if(aSeed.z<2.5){
       // Embers pop from the edge, trail the wind and cool as they rise.
       float life=fract(t*aSeed.y+.11*seed);
       float rise=(1.-(1.-life)*(1.-life))*aStem.z;
@@ -52,6 +56,18 @@ const flameVS = /* glsl */ `
       p=vec3(center.x,.16+rise+h*.033,center.y);
       heat=(1.-life)*.91;
       fade=1.56*smoothstep(.05,.18,life)*(1.-smoothstep(.45,1.,life));
+    }else{
+      // The last part of each plume cools as it breaks up. Between
+      // embers, a small amount of ash remains visible against the sky.
+      float life=fract(phase);
+      float lift=life*aStem.z;
+      vec2 center=root+wind*lift*(.51+.43*life)+vec2(sin(9.*phase),cos(7.*phase))*.12;
+      p=vec3(center.x,.43+lift,center.y);
+      float radius=.175+life*.56;
+      p+=(vec4(position.x*radius,position.z*radius*1.37,0.,0.)*viewMatrix).xyz;
+      fade=smoothstep(0.,.19,life)*(1.-smoothstep(.41,.93,life));
+      heat=life;
+      vGas=vec3(position.xz,-2.);
     }
     vPoint=home+p;
     vPlume=vec4(heat,fade,h,phase);
@@ -64,16 +80,26 @@ const flameFS=/* glsl */ `
   uniform sampler2D uNoiseTex;
   varying vec3 vPoint;
   varying vec4 vPlume;
+  varying vec3 vGas;
   void main(){
     float h=vPlume.z;
-    vec2 uv=vec2(.13*(vPoint.x+vPoint.z),.21*vPoint.y-.32*uTime);
-    vec2 curl=texture2D(uNoiseTex,uv*1.7).rg;
-    float cut=texture2D(uNoiseTex,uv+curl*.063).r;
-    float heat=clamp(vPlume.x+.28*(curl.x-.5),0.,1.);
+    vec2 uv=vec2(.53*(vPoint.x+vPoint.z),.49*vPoint.y-.71*uTime);
+    vec2 curl=texture2D(uNoiseTex,uv*1.46).rg;
+    float cut=texture2D(uNoiseTex,uv*1.77+curl*.32).r;
+    float farFade=1.-smoothstep(65.,95.,distance(cameraPosition,vPoint));
+    if(vGas.z < -1.5){
+      float shape=length(vGas.xy+(curl-.5)*.53);
+      float density=(1.-smoothstep(.1,.99,shape))*smoothstep(.23,.71,cut);
+      vec3 smoke=(.08+uAmbSky)*vec3(.42,.39,.35)+vec3(.18,.072,.013)*(1.-vPlume.x);
+      float a=.19*density*vPlume.y*farFade;
+      gl_FragColor=vec4(smoke*a,a);
+      return;
+    }
+    float heat=clamp(vPlume.x+.45*(curl.x-.5)+.63*(cut-.5),0.,1.);
     vec3 flame=mix(vec3(.63,.043,.006),vec3(1.42,.37,.025),smoothstep(.07,.55,heat));
     flame=mix(flame,vec3(2.12,1.37,.52),smoothstep(.59,1.,heat));
-    float alpha = vPlume.y * (1.-smoothstep(.4,1.,h+(cut-.5)*.79));
-    alpha *= 1.-smoothstep(65.,95.,distance(cameraPosition,vPoint));
+    float alpha = vPlume.y * (1.-smoothstep(.36,.96,h+(cut-.45)*1.35));
+    alpha *= farFade*smoothstep(-.38,.45,vGas.z)*smoothstep(.17,.46,cut);
     // Premultiplied emission. The far side may add heat through the thin
     // tips, but the opaque wood and stone still cut the flame.
     gl_FragColor=vec4(flame*alpha,.24*min(1.,alpha));
@@ -106,12 +132,23 @@ export function flameGeometry() {
       }
     }
   }
+  for(let i=0;i<7;i++){
+    const base=pos.length/3;
+    const rate=.43+.1*rnd(), h=1.43+.41*rnd(), seed=i/7;
+    const x=.084*Math.sin(i), z=.072*Math.cos(i);
+    for(const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+      pos.push(u,0,v);
+      stems.push(x,z,h,0);
+      seeds.push(seed,rate,3);
+    }
+    index.push(base,base+1,base+2,base,base+2,base+3);
+  }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   g.setAttribute('aStem',new THREE.Float32BufferAttribute(stems,4));
   g.setAttribute('aSeed',new THREE.Float32BufferAttribute(seeds,3));
   g.setIndex(index);
-  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.95,0),2.42);
+  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1.14,0),3.35);
   return g;
 }
 

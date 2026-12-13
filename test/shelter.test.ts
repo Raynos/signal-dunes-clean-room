@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { MeshBasicMaterial } from 'three';
 import { weaving } from '../src/render/weaving';
 import { Area, S } from '../src/world/dressing/kit';
-import { rug, tent } from '../src/world/dressing/furniture';
+import { campfire, rug, tent } from '../src/world/dressing/furniture';
 
 function slope(){
   const a=new Area('narrows',47);
@@ -40,7 +40,8 @@ test('shelter cloth preserves every subsequent site roll and each knot of a rug 
   control.rng(); // Original shelter used one roll for the sleeping mat.
   expect(a.rng()).toBe(control.rng());
   expect(a.props.rng()).toBe(control.props.rng());
-  const mesh=a.props.build(new MeshBasicMaterial());
+  const material=new MeshBasicMaterial();
+  const mesh=a.props.build(material);
   const g=mesh.geometry, p=g.getAttribute('position'), surface=g.getAttribute('aSurf');
   let lo=10,hi=-10,knots=0,fly=0;
   for(let i=0;i<p.count;i++){
@@ -60,5 +61,34 @@ test('shelter cloth preserves every subsequent site roll and each knot of a rug 
   expect([...g.index!.array].every(i=>i<p.count)).toBe(true);
   expect([...p.array].every(Number.isFinite)).toBe(true);
   mesh.geometry.dispose();
-  mesh.material.dispose();
+  material.dispose();
+});
+
+test.each([true,false])('a hearth keeps the site stream and grounds each piece of wood, burning=%s',lit=>{
+  const a=slope(), control=slope();
+  campfire(a,4,7,lit);
+  for(let i=0;i<36+(lit?16:0);i++)control.rng();
+  for(let i=0;i<9;i++)control.props.rng();
+  expect(a.rng()).toBe(control.rng());
+  expect(a.props.rng()).toBe(control.props.rng());
+  expect(a.hearths).toHaveLength(lit?1:0);
+  if(lit)expect(a.hearths[0].y).toBe(a.h(4,7));
+  const material=new MeshBasicMaterial(), g=a.props.build(material).geometry;
+  const p=g.getAttribute('position'), kind=g.getAttribute('aSurf');
+  let logs=0,min=5,max=-5;
+  for(let i=0;i<p.count;i++) {
+    if(kind.getX(i)%16!==(lit?S.CARBON:S.WOOD))continue;
+    logs++;
+    const h=p.getY(i)-a.h(p.getX(i),p.getZ(i));
+    min=Math.min(min,h);
+    max=Math.max(max,h);
+  }
+  expect(logs).toBeGreaterThan(200);
+  expect(min).toBeLessThan(.055);
+  expect(min).toBeGreaterThan(-.175);
+  expect(max).toBeGreaterThan(.166);
+  expect(max).toBeLessThan(.427);
+  expect(g.index!.count/3).toBeLessThan(2000);
+  g.dispose();
+  material.dispose();
 });
