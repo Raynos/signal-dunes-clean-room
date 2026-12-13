@@ -3,6 +3,7 @@
 import { Vector3 } from 'three';
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { G } from '../src/core/g';
+import { isOpenGround } from "../src/core/openGround";
 import { seedBoss } from '../src/boss/util';
 import { UzurTor, UZUR_CORES } from '../src/boss/uzurTor';
 import { SleeperRig } from '../src/entities/sleeperRig';
@@ -172,5 +173,216 @@ describe('Pilgrim',()=>{
     expect(nearest).toBeGreaterThan(22);
     expect(cross).toBeCloseTo(62,0);
     expect(u.sweep.result).toBe(how);
+  },30000);
+});
+describe('stride',()=>{
+  it('a stationary archer can land hits but dies on the southern sand',()=>{
+    start([]);
+    d.motor.teleport(-75,G.terrain.heightAt(-75,-81)+.12,-81);
+    d.combat.setStance('ranged',true);
+    d.hold('alt',true);
+    let prev=d.dealt,last=d.received;
+    for(let f=0;f<90*30 && d.player.alive;f++){
+      const c=u.cores.filter(x=>x.exposed&&!x.broken).sort((a,b)=>d.motor.pos.distanceTo(a.center)-d.motor.pos.distanceTo(b.center))[0]??u.cores[0];
+      const dist=d.motor.pos.distanceTo(c.center);
+      d.aim.copy(c.center);
+      d.aim.y+=dist*dist*.0014;
+      d.hold('attack',f%46<33);
+      d.frame();
+      if(prev!==d.dealt || last!==d.received){
+        trace('strike',G.time.now.toFixed(1),u.move,c.index,Math.round(dist),d.dealt-prev,d.received-last,d.player.hp,d.weakHits);
+        prev=d.dealt;
+        last=d.received;
+      }
+    }
+    expect(d.dealt).toBeGreaterThan(500);
+    expect(u.bearing.feet[0].banks+u.bearing.feet[1].banks).toBeGreaterThan(0);
+    expect(d.player.alive).toBe(false);
+  },30000);
+});
+describe('stride reactions',()=>{
+  it.each([true,false])('the fall waits at the old footprint, archer moved %s',moving=>{
+    start([]);
+    d.motor.teleport(-4,G.terrain.heightAt(-4,-64)+.15,-64);
+    d.aim.set(-4,6,-127);
+    d.combat.setStance('ranged',true);
+    d.hold('attack',true);
+    d.frame();
+    expect(u.planted.some(Boolean)).toBe(true);
+    d.until(()=>u.hazards.list.some(h=>h.fxKind==='stone_chips'),7);
+    const h=u.hazards.list.find(h=>h.fxKind==='stone_chips')!;
+    const x=h.x,z=h.z;
+    trace('lost',moving,G.time.now,point(d.motor.pos),x,z,h.delay);
+    d.hold('attack',false);
+    if(moving)d.walk(1,0);
+    d.frame(41);
+    expect(h.x).toBe(x);
+    expect(h.z).toBe(z);
+    expect(d.received).toBe(0);
+    d.frame(12);
+    trace('lost',moving,G.time.now,point(d.motor.pos),d.received,u.log);
+    expect(d.received>0).toBe(!moving);
+  });
+  it('credits a shot below the rear shin and pushes a rideable bank at the front',()=>{
+    start([]);
+    d.motor.teleport(-6,G.terrain.heightAt(-6,-86)+.15,-86);
+    d.combat.setStance('ranged',true);
+    d.hold('alt',true);
+    const f=u.bearing.feet[2];
+    d.until(()=>f.edge.active && G.time.now>1.87);
+    let shot='';
+    G.events.on('combat:hit',h=>{if(h.target===u.cores[2])shot=String(h.weak);});
+    for(let i=0;i<56;i++){
+      d.aim.copy(f.heel);
+      d.aim.y+=.77;
+      d.hold('attack',i<33);
+      d.frame();
+    }
+    trace('lost',shot,G.time.now,point(f.heel),u.cores[2].taken,u.bearing.feet[0].banks);
+    expect(shot).toBe('true');
+    expect(u.cores[2].taken).toBeGreaterThan(170);
+    expect(u.bearing.feet[0].banks).toBeGreaterThan(0);
+    expect(G.wakes.list.some(w=>w.cut.kind==='stomp' && w.length>6)).toBe(true);
+  });
+});
+
+describe('stride with the Singer',()=>{
+  it('uses the front segments and approach speed, then leaves recoil time',async()=>{
+    start([]);
+    const c=u.cores[2];
+    d.until(()=>u.bearing.feet[2].edge.active);
+    const {Singer}=await import('../src/mounts/singer');
+    const singer=G.singer=new Singer();
+    try {
+      const p=u.contacts[2];
+      singer.segments[0].pos.set(p.x,G.terrain.heightAt(p.x,p.z)+5,p.z);
+      singer.speed=22;
+      u.update(d.dt);
+      expect(c.hp).toBe(c.maxHp);
+      singer.mode='riding';
+      singer.speed=1;
+      u.update(d.dt);
+      expect(c.hp).toBe(c.maxHp);
+      singer.speed=22;
+      u.update(d.dt);
+      expect(c.hp).toBeLessThan(c.maxHp*.78);
+      expect(singer.lastRamSpeed).toBe(22);
+      expect(singer.speed).toBeLessThan(12);
+      singer.speed=22;
+      u.update(d.dt);
+      expect(u.log.rams).toBe(1);
+    } finally {
+      singer.dispose();
+      G.singer=undefined;
+    }
+  });
+});
+describe('Scouts at the edge',()=>{
+  it.each([0,2,4,5,6])('rejoins a loaded route with %i broken',n=>{
+    start(ids.slice(0,n));
+    const saved=u.serialize();
+    const step=n<4?'legs':n<6?'chest':'crown';
+    try {
+      G.quests={currentStep:()=>({id:step})};
+      d.motor.teleport(10,G.terrain.heightAt(10,24)+.15,24);
+      u.restore({...saved,passage:21});
+      d.frame(3);
+      expect(u.approachSpot()).toBeNull();
+      u.restore(saved);
+      d.frame(3);
+      expect(u.state).toBe('roam');
+      const p=u.approachSpot()!;
+      trace('scout',n,p);
+      expect(p).not.toBeNull();
+      expect(isOpenGround(p.x,p.y,p.z)).toBe(true);
+      expect(Math.hypot(p.x-u.root.x,p.z-u.root.z)).toBeCloseTo(134,-1);
+      expect(G.wakes.heightAt(p.x,p.z)).toBe(0);
+      d.motor.teleport(p.x,p.y,p.z,p.yaw);
+      d.frame(6);
+      expect(u.state).toBe('fight');
+      expect(u.phase).toBe(n===6?3:n>=4?2:1);
+      expect(u.serialize().broken).toEqual(ids.slice(0,n));
+      expect(d.motor.rescues).toBe(0);
+    }finally{G.quests=undefined;}
+  },30000);
+});
+describe('Ending',()=>{
+  it.each(['continuous','heart','collapse','quiet','memory','legacy'])('pays after silence with %s',from=>{
+    start(ids);
+    const log:{event:string;at:number}[]=[];
+    const note=(event:string)=>log.push({event,at:+G.time.now.toFixed(2)});
+    const events=()=>log.map(x=>x.event);
+    G.events.on('boss:defeated',()=>note('defeat'));
+    G.events.on('story:cue',c=>{if(c.id.startsWith('sleeper_'))note(c.id);});
+    G.events.on('actor:died',c=>{if(c.actor===u.body)note('paid');});
+    try {
+      if(from==='memory')G.trials={current:{fight:'uzur'}};
+      if(from==='legacy') {
+        G.quests={currentStep:()=>({id:events().includes('defeat')?'victory':'fall'})};
+        u.restore({...west,state:'dead',broken:ids});
+        d.frame();
+      }else {
+        d.until(()=>u.move==='kneel'&&u.moveT>1.38,25);
+        const gap=u.shoulder.find('gap');
+        d.motor.teleport(gap.centre.x,gap.centre.y+.1,gap.centre.z,u.yaw);
+        d.frame(5);
+        expect(u.crownReachable()).toBe(true);
+        d.tap('interact');
+        d.frame();
+        expect(u.state).toBe('heart');
+        if(from==='heart'){
+          d.frame(36);
+          const snapshot=u.serialize();
+          expect(snapshot.finish?.beat).toBe('heart');
+          d.motor.teleport(14,-12,4);
+          u.restore(snapshot);
+          d.frame(6);
+          expect(u.supportId).toBe('gap');
+        }
+        d.until(()=>u.state==='collapse',6);
+        expect(events()).toEqual(from==='memory'?[]:['sleeper_falls']);
+        if(from==='collapse'){
+          d.frame(81);
+          const snapshot=u.serialize();
+          expect(snapshot.finish?.beat).toBe('collapse');
+          d.motor.teleport(14,-12,4);
+          u.restore(snapshot);
+          d.frame(6);
+          expect(u.stateT).toBeCloseTo(2.9,1);
+        }
+        d.until(()=>u.state==='dead',8);
+        trace('landing',from,point(d.motor.pos),d.motor.rescues);
+        expect(d.motor.rescues).toBe(0);
+        expect(d.player.alive).toBe(true);
+      }
+      expect(d.rpg.countItem('trophy_sleeper')).toBe(0);
+      if(from==='memory'){
+        d.frame(270);
+        expect(events()).toEqual(['defeat']);
+        expect(d.rpg.countItem('trophy_sleeper')).toBe(0);
+        u.endMemory();
+        expect(G.spawner.suppressed).toBe(false);
+        return;
+      }
+      if(from==='quiet') {
+        d.frame(93);
+        const snapshot=u.serialize();
+        expect(snapshot.finish?.beat).toBe('quiet');
+        u.restore(snapshot);
+      }else d.frame(93);
+      d.frame(146);
+      expect(d.rpg.countItem('trophy_sleeper')).toBe(0);
+      expect(G.spawner.suppressed).toBe(true);
+      d.frame(5);
+      trace(from,log);
+      expect(events()).toEqual([...(from!=='legacy'?['sleeper_falls']:[]),'sleeper_settled','defeat','paid']);
+      expect(log.at(-1)!.at-log.at(-2)!.at).toBeGreaterThanOrEqual(7.99);
+      expect(d.rpg.countItem('trophy_sleeper')).toBe(1);
+      expect(d.rpg.countItem('scimitar_longsignal')).toBe(0);
+      u.restore(u.serialize());
+      d.frame(268);
+      expect(d.rpg.countItem('trophy_sleeper')).toBe(1);
+      expect(events().filter(s=>s==='defeat')).toHaveLength(1);
+    }finally{G.trials=G.quests=undefined;}
   },30000);
 });

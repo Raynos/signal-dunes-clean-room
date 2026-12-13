@@ -5,10 +5,13 @@ import { G } from '../src/core/g';
 import { hashString } from '../src/core/math';
 import { Events } from '../src/core/events';
 import { Story } from '../src/quests/story';
+import { QuestSystem } from '../src/quests/questSystem';
+import { MAIN_QUEST } from '../src/quests/content/mainQuest';
 import { ActorManager } from '../src/entities/actor';
 import { Caravans } from '../src/mounts/caravans';
 import { Camels } from '../src/mounts/camels';
 import { isOpenGround } from '../src/core/openGround';
+import { initWorldLogic, updateWorldLogic } from '../src/worldlogic';
 
 beforeAll(buildWorld,120000);
 beforeEach(()=>{
@@ -105,4 +108,52 @@ test('a broken axle cannot walk away on the next caravan tick',()=>{
   expect(strings.wagon).toBeNull();
   expect(c.members.every(m=>m.actor===null)).toBe(true);
   strings.dispose();
+});
+
+test('the prompt and the same interact press agree between Hask and Patience at the gate', () => {
+  G.story.set('unlock:camel');
+  G.quests = new QuestSystem();
+  G.quests.register(MAIN_QUEST);
+  const camels = G.camels = new Camels();
+  const motor = {
+    pos: new Vector3(19.38, G.terrain.heightAt(19.38, 3.9), 3.9), vel: new Vector3(), yaw: 0, state: 'ground',
+    setExternal(on: boolean) { this.state = on ? 'external' : 'ground'; },
+  };
+  G.motor = motor as unknown as typeof G.motor;
+  let pressed = false;
+  G.input = { pressed: () => pressed, held: () => false, consume: () => { pressed = false; } } as unknown as typeof G.input;
+  const w = initWorldLogic();
+  w.npcs.get('hask')!.placeAt(19.8, 3.2, 0);
+  const talk = w.interact.get('npc_hask')!;
+  Object.assign(talk, { x: 19.8, z: 3.2, gy: G.terrain.heightAt(19.8, 3.2) });
+  let conversations = 0, required = false;
+  talk.requiredTalk = () => required;
+  talk.onUse = () => { conversations++; };
+  const prompts: (string | null)[] = [];
+  G.events.on('ui:prompt', ({ text }) => prompts.push(text));
+  const tick = (press = false) => { pressed = press; updateWorldLogic(1 / 60); camels.update(1 / 60); };
+  try {
+    expect(camels.target).toBe(camels.owned);
+    tick();
+    expect(prompts.at(-1)).toBe(talk.prompt);
+    tick(true);
+    expect(conversations).toBe(1);
+    expect(camels.riding).toBe(false);
+    G.quests.deserialize({ v: 2, quests: [{ id: 'main_03_first_voice', stepId: 'mount', status: 'active' }] });
+    required = true;
+    tick(true);
+    expect(prompts.at(-1)).toBe(talk.prompt);
+    expect(conversations).toBe(2);
+    expect(camels.riding).toBe(false);
+    required = false;
+    tick();
+    expect(prompts.at(-1)).toBe('Ride Patience');
+    tick(true);
+    expect(conversations).toBe(2);
+    expect(camels.mounted).toBe(camels.owned);
+    tick();
+    expect(prompts.at(-1)).toBeNull();
+  } finally {
+    camels.dispose();
+  }
 });

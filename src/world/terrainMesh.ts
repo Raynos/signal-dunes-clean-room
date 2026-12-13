@@ -264,6 +264,9 @@ uniform sampler2D uSplatB;
 uniform sampler2D uNoiseTex;
 uniform sampler2D uTracks;
 uniform vec4 uTrackRect;
+uniform sampler2D uSleeperScour;
+uniform vec4 uSleeperScars[4]; // centre in xz and outward unit vector divided by length
+uniform int uSleeperScarCount;
 uniform vec3 uLeftHeel;
 uniform vec3 uRightHeel;
 uniform vec2 uHeelDir;
@@ -329,6 +332,20 @@ void main() {
   vec4 n2 = texture2D(uNoiseTex, wp.xz * 0.053 + 0.31);
   vec4 n3 = texture2D(uNoiseTex, wp.xz * 0.37 + 0.67);
 
+  // Settled stone combs and presses the bed. Keep this on world sand at every clipmap level.
+  // WakeMesh shares these uniforms and the same fragment shader, even as its surface rises.
+  vec3 scar = vec3(0.0);
+  for (int i = 0; i < 4; i++) {
+    if (i >= uSleeperScarCount) break;
+    vec4 mark = uSleeperScars[i];
+    vec2 r = wp.xz - mark.xy;
+    vec2 uv = vec2(dot(r, vec2(mark.w, -mark.z)) * 1.9 + 0.5, dot(r, mark.zw) + 0.37);
+    if (all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0)))) {
+      scar = max(scar, texture2D(uSleeperScour, uv).rgb);
+    }
+  }
+  scar *= inside * (1.0 - 0.88 * rock) * smoothstep(0.55, 0.88, N.y);
+
   float roadEdge = 3.2 + (n2.r - 0.5) * 2.2 + (n3.g - 0.5) * 0.8;
   float road = (1.0 - smoothstep(roadEdge - 0.7, roadEdge + 0.5, roadD)) * inside;
   float sandy = (1.0 - salt) * (1.0 - rock) * (1.0 - road * 0.85) * (1.0 - soil * 0.55);
@@ -342,6 +359,7 @@ void main() {
   float silky = 1.-.87*leeFace;
   float rippleMask = silky * (1.-salt) * (1.-rock) * (1.-soil*.88)
       * (1.-road*.91) * (1.-scree*.71) * (.3+.7*smoothstep(.32,.74,n1.b+n2.r*.23));
+  rippleMask *= 1.0 - scar.r * 0.83;
   float rip = mix(.51,1.24,smoothstep(.23,.73,n2.a));
   vec2 bed = ((comb.rg-.5)*vec2(3.53,2.35)*rip + (broad.rg-.5)*vec2(1.65,-1.24))*rippleMask;
   vec2 sandSlope = w*bed.x + crossWind*bed.y;
@@ -474,6 +492,9 @@ void main() {
   alb *= mix(vec3(1.),vec3(.81,.74,.72),sandy*lag);
   alb *= mix(vec3(1.),vec3(.55,.48,.49),clamp(cavity,0.,.89));
   alb *= mix(vec3(1.),vec3(1.02,.897,.846),sandy);
+  alb *= mix(vec3(1.0), vec3(0.66, 0.57, 0.51), scar.r * (0.82 + 0.18 * n3.r));
+  alb *= 1.0 + scar.g * (0.26 + 0.29 * n3.g) - scar.b * 0.28;
+  Nd = normalize(mix(Nd, N, scar.r * 0.62));
 
 
   // ---- lighting ----
@@ -528,6 +549,7 @@ export class TerrainMesh {
   readonly material: THREE.ShaderMaterial;
   readonly textures: TerrainTextures;
   private levels: { mesh: THREE.Mesh; cell: number; center: THREE.Vector3 }[] = [];
+  private readonly sleeperScars = Array.from({ length: 4 }, () => new THREE.Vector4());
   readonly trackRect = new THREE.Vector4(0, 0, 64, 0);
 
   readonly heelL = new THREE.Vector3(0, -999, 0);
@@ -564,6 +586,9 @@ export class TerrainMesh {
       uComb: { value: sandCombs() },
       uMinerals: { value: sandMinerals() },
       uTrackRect: { value: this.trackRect },
+      uSleeperScour: { value: null },
+      uSleeperScars: { value: this.sleeperScars },
+      uSleeperScarCount: { value: 0 },
       uCenter: { value: new THREE.Vector3() },
       uCell: { value: 1 },
       uLeftHeel: {value: this.heelL},
@@ -633,6 +658,17 @@ export class TerrainMesh {
   setTracks(tex: THREE.Texture | null) {
     this.material.uniforms.uTracks.value = tex;
     this.trackRect.w = tex ? 1 : 0;
+  }
+
+  setSleeperScars(scars: readonly { x: number; z: number; angle: number; rear: boolean }[], map?: THREE.Texture) {
+    const count = map ? Math.min(scars.length, this.sleeperScars.length) : 0;
+    for (let i = 0; i < count; i++) {
+      const { x, z, angle, rear } = scars[i];
+      const length = rear ? 17.5 : 14;
+      this.sleeperScars[i].set(x, z, Math.sin(angle) / length, Math.cos(angle) / length);
+    }
+    this.material.uniforms.uSleeperScour.value = map ?? null;
+    this.material.uniforms.uSleeperScarCount.value = count;
   }
 
   /** Re-centre the clipmap rings on the camera. */

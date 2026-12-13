@@ -119,6 +119,9 @@ describe('the back of the cut', () => {
     frame(1 / 60);
     expect(motor.state).toBe('air');
     expect(motor.vel.y).toBeGreaterThan(5);
+    expect(motor.fromWake).toBe(true);
+    G.time.now+=2;
+    expect(motor.fromWake).toBe(false);
   });
 
   it('hurts on an unprotected 25 m fall and protects one authored mount exit', () => {
