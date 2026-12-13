@@ -722,6 +722,44 @@ export class HumanoidAnimator {
     this.solveLeg(1, this.footR, pitchR, bank);
   }
 
+  /** The motor is already at saddle height. Place weight on the actual
+   * support, preserving the arms, aim and the forward lean of the gait.
+   * Separate from "ride" mode, which is also used on lifts and the Singer. */
+  sitOnCamel(weight:number,scale=1,crossing=0,free=false) {
+    const {hips,root,chest,spine,head,armL,armR}=this.b;
+    const u=1/scale,k=clamp01(weight);
+    const seat=_palm.copy(hips.position).applyQuaternion(root.quaternion).add(root.position);
+    root.position.y+=k*(.122*u-seat.y);
+    root.position.z-=k*seat.z;
+    const vault=Math.abs(crossing);
+    if(free&&vault>0){
+      // Turn towards the pommel first. The landing-side forearm
+      // folds while the arm over the far knee opens for balance.
+      spine.rotation.x-=.29*vault;
+      spine.rotation.y+=.47*crossing;
+      chest.rotation.x-=.18*vault;
+      chest.rotation.z-=.31*crossing;
+      head.rotation.x+=.32*vault;
+      head.rotation.y+=.23*crossing;
+      const lead=crossing<0?armL:armR, trail=crossing<0?armR:armL;
+      lead.rotation.x+=.37*vault;
+      trail.rotation.z-=.68*crossing;
+      trail.rotation.x-=.46*vault;
+    }
+    const toes=.389*u+.02;
+    const y=hips.position.y-.73*u,z=hips.position.z-.218*u;
+    for(const side of [0,1] as const) {
+      const sign=side?1:-1;
+      const sweep=sign*crossing>0?vault:0;
+      _palm.set(sign*toes,y,z);
+      if(k<1)_palm.lerp(side?this.footR:this.footL,1-k);
+      _palm.x+=.24*sign*sweep;
+      _palm.y+=.58*sweep+.082*vault;
+      _palm.z+=.46*sweep-.07*vault;
+      this.solveLeg(side,_palm,lerp(side?this.pitchR:this.pitchL,-.18,k)-.68*sweep);
+    }
+  }
+
   /** A choreographed character can keep the normal gait, then specify
    * the supporting plane or a particular step in the root bone's frame. */
   plantFeet(left:THREE.Vector3,right:THREE.Vector3,pitchL:number,pitchR:number) {

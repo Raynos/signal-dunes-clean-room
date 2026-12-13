@@ -279,7 +279,8 @@ export class HumanVisual implements CreatureVisual {
     if (this.resident) poseResident(this.resident, d, p, this.body.outfit.seed);
     else if (this.traveler) poseTraveler(d, p, this.body.outfit.seed, this.leftPorter);
     this.anim.update(dt, d);
-    this.banner?.update(p,this.body,this.anim,this.weapon!,this.root,this.scale);
+    if(this.banner)this.banner.update(p,this.body,this.anim,this.weapon!,this.root,this.scale);
+    else if(p.mounted&&p.dead<0)this.anim.sitOnCamel(1,this.scale);
     this.traveler?.update(p, dt);
     // the sand takes the body
     const k = p.dead > 2.3 ? Math.min(1, (p.dead - 2.3) / 1.6) : 0;

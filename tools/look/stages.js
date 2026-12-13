@@ -1497,3 +1497,36 @@ MEDIA_SHOTS.push({
       loops:rig.reins?.mesh.visible,events:this.events.splice(0),pos:g.motor.pos.toArray()};
   }
 });
+
+// Side-on fitting of the normal hop, grounded step and leap. Measure
+// every frame too. The aim, camera and input test lives at play/post.
+MEDIA_SHOTS.push({
+  id:'proof/vault',hour:'golden',story:'main_04_bones',
+  sequence:[6,17,21,25,28,32,43,64,67,69,72,75,79,85,123,146,148,151,157,169,190,220],
+  async setup(M,A) {
+    const g=A.g,i=g.input;
+    A.clear(); g.cheat.mounts();
+    const a=A.face(-67,13,-127,26);
+    const c=this.c=g.camels.owned;
+    A.place(-67,13,a);
+    c.placeAt(-67+Math.cos(a)*1.5,13-Math.sin(a)*1.5,a);
+    const at=(x,y,z)=>[c.pos.x+Math.sin(a)*z+Math.cos(a)*x,c.pos.y+y,c.pos.z+Math.cos(a)*z-Math.sin(a)*x];
+    M.cam({pos:at(-5.54,2.14,4.81),at:at(-.6,1.75,.12),fov:45});
+    this.start=g.time.frame;
+    this.trail=[];
+    const b=g.playerRig.body.bones,v=c.pos.clone();
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const n=g.time.frame-this.start;
+      i.virtualPress('interact',n===10||n===65||n===90);
+      i.virtualPress('jump',n===146);
+      this.trail.push([n,...b.hips.getWorldPosition(v).toArray(),...b.footL.getWorldPosition(v).toArray(),...b.footR.getWorldPosition(v).toArray(),g.camels.phase]);
+    });
+    await M.frames(4);
+  },
+  async take(frame,M,A) {
+    const dn=frame-(A.g.time.frame-this.start);
+    if(dn>0)await M.step(dn);
+    return {n:frame,trail:this.trail.splice(0),status:A.g.motor.state,phase:A.g.camels.phase};
+  }
+});

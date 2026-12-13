@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { U, atmo } from '../render/atmosphere';
+import { saddleHeight } from './saddle';
 import { fabric } from './humanoidBody';
 
 export interface ClothSphere { c: THREE.Vector3; r: number; }
@@ -89,6 +90,8 @@ export class ClothSheet {
   private previousSurface=new THREE.Matrix4();
   private transfer=new THREE.Matrix4();
   private onSurface=false;
+  private seat?:'bare'|'saddled';
+  private surface?:THREE.Matrix4;
   private up=new THREE.Vector3(0,1,0);
   private flank=new THREE.Vector3();
   private plane=0;
@@ -217,6 +220,17 @@ export class ClothSheet {
               .023*Math.sin(v*7.1-time*4)*v + chord*Math.sin(roll)*.49 + .006*(1-u*u));
         }
         _a.applyMatrix4(frame);
+        if(this.seat&&this.surface&&cut==='skirt'&&j>0) {
+          // Carry the panel across the rail. The bias lets the two
+          // corners fall around the flanks while the centre crosses it.
+          const edge=u*u;
+          const _pin=_b.copy(this.pins[i]).applyMatrix4(this.previousSurface);
+          const x=_pin.x*(1-.58*v)+u*(.291*v+.04*Math.sin(v*4)*v);
+          const z=_pin.z+t*(.91-.259*edge)+.025*v*Math.sin(u*4+.6*gust);
+          const y=lerp1(_pin.y,saddleHeight(x,z,this.seat==='bare'),Math.min(1,4*v))
+            +v*(.018+.014*Math.sin(u*12+v*3))+.064*run*v*v;
+          _a.set(x,y,z).applyMatrix4(this.surface);
+        }
         if(bow>0&&cut!=='skirt'&&j>0) {
           // At a deep bow the collar points up. Let the tail slide off
           // the shoulder and hang behind the flank under gravity.
@@ -238,7 +252,9 @@ export class ClothSheet {
     this.started = true;
   }
 
-  update(dt: number, spheres: ClothSphere[], time: number, frame: THREE.Matrix4, speed: number, surface?:THREE.Matrix4) {
+  update(dt: number, spheres: ClothSphere[], time: number, frame: THREE.Matrix4, speed: number, surface?:THREE.Matrix4,seat?:'bare'|'saddled') {
+    this.seat=seat;
+    this.surface=surface;
     if(surface) {
       // Integrate relative to the heaving deck. Transport both Verlet
       // samples, including the old seam, without adding spurious velocity.
@@ -387,8 +403,11 @@ export class ClothSheet {
     // ground
     if (this.onSurface) {
       for(let k=cols*3;k<p.length;k+=3) {
-        const height=_a.fromArray(p,k).dot(this.up)-this.plane;
-        if(height<.017)_a.addScaledVector(this.up,.017-height).toArray(p,k);
+        if(this.seat&&this.surface) this.clearSaddle(p,k,this.surface);
+        else {
+          const height=_a.fromArray(p,k).dot(this.up)-this.plane;
+          if(height<.017)_a.addScaledVector(this.up,.017-height).toArray(p,k);
+        }
       }
     } else if (terrain) {
       for (let k = (rows - 3) * cols * 3; k < p.length; k += 3) {
@@ -399,6 +418,15 @@ export class ClothSheet {
           prev[k + 2] = lerp1(prev[k + 2], p[k + 2], 0.5);
         }
       }
+    }
+  }
+
+  private clearSaddle(points:Float32Array,k:number,surface:THREE.Matrix4) {
+    _a.fromArray(points,k).applyMatrix4(this.previousSurface);
+    const rest=saddleHeight(_a.x,_a.z,this.seat==='bare');
+    if(_a.y<rest){
+      _a.y=rest;
+      _a.applyMatrix4(surface).toArray(points,k);
     }
   }
 
@@ -429,6 +457,10 @@ export class ClothSheet {
         }
       }
     }
+    // A smooth spline between two safe particles can still enter
+    // the narrow wooden rail. Constrain the drawn panel before normals.
+    if(this.seat&&this.surface&&S>1)
+      for(let k=rc*3;k<pos.length;k+=3)this.clearSaddle(pos,k,this.surface);
     for (let j = 0; j < rr; j++) {
       for (let i = 0; i < rc; i++) {
         const k = (j * rc + i) * 3;
