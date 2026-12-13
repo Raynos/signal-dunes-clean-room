@@ -35,7 +35,7 @@ import {
   type BoneName, type Pose,
 } from '../entities/sleeperRig';
 import { BOSSES } from '../world/cast';
-import { MASSIFS, PLAY_HALF, POI, SLEEPER, TOWN } from '../world/zone';
+import { LASTWATER_REST, MASSIFS, PLAY_HALF, POI, SLEEPER, TOWN } from '../world/zone';
 import { UZUR_TOR } from '../rpg/enemyStats';
 import { GROUPS_STATIC, QUERY_WORLD, groundYBelow } from '../core/physics';
 import { BONE_NAMES, BossSkeleton, CONTACT, CROWN, LIMBS, type LimbId } from './skeleton';
@@ -1631,18 +1631,24 @@ export class UzurTor {
     if (this.moveStep === 1 && t > UZUR.heartTime - 1) { this.moveStep = 2; G.events?.emit('ui:fade', { to: 1, dur: 0.6 }); }
     if (this.moveStep === 2 && t > UZUR.heartTime - 0.2) {
       this.moveStep = 3;
-      this.landAtEdge(P.x,P.z);
+      this.landAtEdge();
       G.events?.emit('ui:fade', { to: 0, dur: 1.2 });
       this.startCollapse();
       if(!G.trials?.current)emitCue('sleeper_falls');
     }
   }
 
-  private landAtEdge(x:number,z:number) {
-    const p=this.perimeter(x,z,129);
+  private landAtEdge() {
+    // The open edge beside the head is about to be covered in stone.
+    // Find a shelf facing the fall, with a clear walk back to the road.
+    const outside=this.settling.fallClearance(this.root,this.yaw);
+    const {x,z}=LASTWATER_REST;
+    const p=this.perimeter(TOWN.x,TOWN.z,129,outside) ??
+      findOpenGround(x,G.terrain.heightAt(x,z),z,8);
     if(!p)return;
-    G.motor?.teleport?.(p.x,p.y,p.z,p.yaw);
-    G.cam?.snap?.(p.yaw,.19);
+    const yaw=yawTo(this.root.x-p.x,this.root.z-p.z);
+    G.motor?.teleport?.(p.x,p.y,p.z,yaw);
+    G.cam?.snap?.(yaw,.19);
   }
 
   /** First live frame after loading. Quest state, camera and player are now
@@ -1663,7 +1669,7 @@ export class UzurTor {
     }else if(beat==='heart') {
       this.heartShot();
     }else {
-      this.landAtEdge(TOWN.x,TOWN.z);
+      this.landAtEdge();
       this.fallShot();
     }
   }
@@ -1725,7 +1731,7 @@ export class UzurTor {
   private onPlayerDied(): void {
     this.shoulder.detach();
     if (!this.active) return;
-    const p = this.perimeter(P.x,P.z,125,true) ?? this.safeEdge(P.x, P.z, 125);
+    const p = this.perimeter(P.x,P.z,125) ?? this.safeEdge(P.x, P.z, 125);
     G.player?.setRespawn?.(p.x, p.z, yawTo(this.root.x - p.x, this.root.z - p.z));
     this.beamOff();
   }
@@ -2017,7 +2023,7 @@ export class UzurTor {
   /** Re-evaluate at the moment of departure. Face the body and compose
    * the camera separately so the passing Singer enters the same view. */
   approachSpot() {
-    const p=this.canResumeAtEdge ? this.perimeter(TOWN.x,TOWN.z,134,true) : null;
+    const p=this.canResumeAtEdge ? this.perimeter(TOWN.x,TOWN.z,134) : null;
     return p ? {...p,...this.edgeView(p)} : null;
   }
 
@@ -2071,7 +2077,7 @@ export class UzurTor {
     return true;
   }
 
-  private perimeter(x:number,z:number,dist:number,retry=false) {
+  private perimeter(x:number,z:number,dist:number,outside?:ReturnType<Settling['fallClearance']>) {
     const base=Math.atan2(x-this.root.x,z-this.root.z);
     const sample=wakeSample();
     let approach:(Spot & {yaw:number})|null=null;
@@ -2080,15 +2086,35 @@ export class UzurTor {
     let reserve:(Spot & {yaw:number})|null=null;
     const accept=(p:Spot)=>onTerrain(p) && !this.nearThreat(p) &&
       !G.wakes?.sample?.(p.x,p.z,sample)?.id;
-    for(let i=0;i<36;i++) {
+    const radii=outside?[dist,154,102,182]:[dist];
+    for(const radius of radii)for(let i=0;i<36;i++) {
       const a=base+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/18;
-      const px=this.root.x+Math.sin(a)*dist,pz=this.root.z+Math.cos(a)*dist;
+      const px=this.root.x+Math.sin(a)*radius,pz=this.root.z+Math.cos(a)*radius;
+      if(outside && !outside(px,pz))continue;
       if(Math.abs(px)>230 || Math.abs(pz)>230 || Math.hypot(px-TOWN.x,pz-TOWN.z)<TOWN.r+6)continue;
       if(!G.terrain || G.terrain.slopeAt?.(px,pz)>.48)continue;
       const spot=findOpenGround(px,G.terrain.heightAt(px,pz),pz,1.5,0,accept);
       if(!spot)continue;
       const place={...spot,yaw:yawTo(this.root.x-spot.x,this.root.z-spot.z)};
-      if(!retry)return place;
+      if(outside){
+        const dx=TOWN.x-spot.x,dz=TOWN.z-spot.z,d=Math.hypot(dx,dz);
+        if(d<TOWN.r+10 || !outside(place.x,place.z))continue;
+        let clear=true;
+        for(let j=1;j<=14;j++){
+          const qx=spot.x+dx*j/d,qz=spot.z+dz*j/d;
+          if(G.terrain.slopeAt(qx,qz)>.54 || !isOpenGround(qx,G.terrain.heightAt(qx,qz),qz)){
+            clear=false;
+            break;
+          }
+        }
+        if(!clear)continue;
+        open??=place;
+        const k=1-TOWN.r/d;
+        if(!outside(place.x,place.z,spot.x+dx*k,spot.z+dz*k,10))continue;
+        approach??=place;
+        if(this.viewFrom(place))return place;
+        continue;
+      }
       reserve??=place;
       if(!this.clearExit(place,place.yaw))continue;
       open??=place;

@@ -320,11 +320,11 @@ const ch4: QuestDef = {
       journal: 'The last person alive who has ridden a Singer.',
       objectives: [
         talk('ysolde', [
-          ['Nobody climbs up here unless they want something. You do not look lost.'],
+          { s: 'ysolde', t: ['Nobody climbs up here unless they want something. You do not look lost.'], gesture: 'check_hands' },
           ['Onnoway. Of course. Tell him the book is at the bottom of the well, where it belongs.'],
           { s: 'you', t: 'The Erg Spire sings again. A Singer came up to it.' },
-          ['I felt it. Every kite on this rock went up at once.', 'You want to ride one. Then you want hooks, and hooks want barbs.'],
-          ['Barbs are on the Rib Walk, in the bonepickers\' bags and the kites\' bellies. Six.', 'Take the old hoist decks down the west face. Follow the yellow cloth.'],
+          { s: 'ysolde', t: ['I felt it. Every kite on this rock went up at once.', 'You want to ride one. Then you want hooks, and hooks want barbs.'], gesture: 'watch_kites' },
+          { s: 'ysolde', t: ['Barbs are on the Rib Walk, in the bonepickers\' bags and the kites\' bellies. Six.', 'Take the old hoist decks down the west face. Follow the yellow cloth.'], gesture: 'mend_kite_tether' },
         ]),
       ],
     },
@@ -339,13 +339,13 @@ const ch4: QuestDef = {
       objectives: [
         { type: 'collect', item: 'singer_barb', count: 6, text: 'Collect barbs from nests or the defended Rib Walk', marker: { poi: 'rib_walk' } },
         talk('ysolde', [
-          ['Six. Good barbs. Somebody\'s grandmother is lying out there.'],
-          ['Hooks. Set them in the soft skin behind the crest plates. Never the plates.'],
+          { s: 'ysolde', t: ['Six. Good barbs. Somebody\'s grandmother is lying out there.'], gesture: 'mend_kite_tether' },
+          { s: 'ysolde', t: ['Hooks. Set them in the soft skin behind the crest plates. Never the plates.'], gesture: 'mend_kite_tether' },
           ['And a Caller. Plant it in singing sand and they come to see who is knocking.'],
-          ['One more thing. A Voice-Key, for the Marrow. I kept it thirty years. Use it before I change my mind.'],
+          { s: 'ysolde', t: ['One more thing. A Voice-Key, for the Marrow. I kept it thirty years. Use it before I change my mind.'], gesture: 'give_voice_key' },
         ], {
           choices: [
-            { text: 'Why keep it?', returnToChoices: true, pages: [['The night the spires went silent, I was on a Singer\'s back.', 'I felt it flinch. Not calm. Afraid. I wanted to know why.']] },
+            { text: 'Why keep it?', returnToChoices: true, pages: [{ s: 'ysolde', t: ['The night the spires went silent, I was on a Singer\'s back.', 'I felt it flinch. Not calm. Afraid. I wanted to know why.'], gesture: 'recall_singer' }] },
             { text: 'Thank you.', tag: 'quest' },
           ],
         }),
@@ -466,10 +466,10 @@ const ch6: QuestDef = {
       journal: 'Jun Marrow cuts salt between lightning strikes and counts under his breath.',
       objectives: [
         talk('jun', [
-          ['Nine, ten. Strike. You came in on a Singer. My cutters are still shouting about it.'],
+          { s: 'jun', t: ['Nine, ten. Strike. You came in on a Singer. My cutters are still shouting about it.'], gesture: 'count_strikes' },
           ['Jun Marrow, foreman. You want the Glass Spire. Everyone with a key wants something.'],
-          ['Spire\'s dead as a bone. Lightning won\'t take to cold glass. It needs charge.'],
-          ['Golems in the Fulgur Wood carry live cores. Break three out. Storm\'s coming. Count the gaps.'],
+          { s: 'jun', t: ['Spire\'s dead as a bone. Lightning won\'t take to cold glass. It needs charge.'], gesture: 'check_sky' },
+          { s: 'jun', t: ['Golems in the Fulgur Wood carry live cores. Break three out. Storm\'s coming. Count the gaps.'], gesture: 'check_sky' },
         ]),
       ],
     },
@@ -494,8 +494,8 @@ const ch6: QuestDef = {
       journal: 'Three cores, still crackling. Jun knows where they go.',
       objectives: [
         talk('jun', [
-          ['Three. Still warm. Don\'t lick them.'],
-          ['Something else. We cut this out of the salt two springs back. Onnoway says it is a key.'],
+          { s: 'jun', t: ['Three. Still warm. Don\'t lick them.'], gesture: 'count_strikes' },
+          { s: 'jun', t: ['Something else. We cut this out of the salt two springs back. Onnoway says it is a key.'], gesture: 'give_voice_key' },
           ['Spire has three conductors round its foot. Give each a core, set the key, then ground a branch you can get away from.'],
         ]),
       ],
@@ -554,11 +554,11 @@ const ch7: QuestDef = {
       journal: 'A man who cut the hole out of his own flag is hiding near the Narrows.',
       objectives: [
         talk('kesh', [
-          ['Stop there. Hands where I can see them.', '...You\'re not Banner.'],
-          ['Kesh. I was, once. I cut the hole out of my own flag and walked.'],
-          ['The High Spire is on the Pulpit. Rusk holds the only gate up, and the key is on his belt.'],
+          { s: 'kesh', t: ['Stop there. Hands where I can see them.', '...You\'re not Banner.'], gesture: 'check_hands' },
+          { s: 'kesh', t: ['Kesh. I was, once. I cut the hole out of my own flag and walked.'], gesture: 'fold_banner' },
+          { s: 'kesh', t: ['The High Spire is on the Pulpit. Rusk holds the only gate up, and the key is on his belt.'], gesture: 'check_banner_rim' },
           ['He rides the Red Gate. Get him off that camel and he\'s a man with a long stick.'],
-          ['And take this. Their Voice-Key. I stole it on the way out. It\'s why they want me dead.'],
+          { s: 'kesh', t: ['And take this. Their Voice-Key. I stole it on the way out. It\'s why they want me dead.'], gesture: 'give_voice_key' },
         ]),
       ],
       onComplete: [{ do: 'give', item: 'voice_key_high', once: true }, { do: 'flag', flag: 'redwall_open' }],
@@ -749,9 +749,9 @@ const ch9: QuestDef = {
   steps: [
     {
       id: 'climb_out', title: 'Out of the Dark', setPiece: true,
-      journal: 'The Undercroft is shaking itself apart. Get to the surface.',
+      journal: 'The Undercroft is shaking itself apart. Take the keeper’s supply rope to the surface.',
       onStart: [{ do: 'cue', id: 'undercroft_quake' }, { do: 'flag', flag: 'lastwater_evacuating' }],
-      objectives: [{ type: 'reach', at: { poi: 'the_sink', r: 26 }, minY: -20, text: 'Climb out of the Sink' }],
+      objectives: [{ type: 'flag', flag: 'undercroft_escaped_with_heart', text: 'Climb out of the Sink' }],
       onComplete: [
         { do: 'cue', id: 'sleeper_wakes' },
         { do: 'flag', flag: 'sleeper_awake' },

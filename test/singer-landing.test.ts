@@ -260,3 +260,53 @@ it('brings a distant offscreen Singer onto the checked scout pass before the fir
     G.singer = previous;
   }
 });
+
+it('clears the Singer’s own strike during a voluntary leap while outside damage still applies', () => {
+  const previous = { story:G.story, dungeon:G.dungeon, singer:G.singer };
+  const d = new Duel(31.824,109.56,15,[],60);
+  G.cam.punch = () => {};
+  const singer = G.singer = new Singer();
+  const story = G.story = new Story();
+  G.dungeon = { inside:false };
+  let hook = false;
+  G.events.on('ui:prompt', prompt => { if (prompt.text === 'Hook the Singer') hook = true; });
+  try {
+    d.rpg.addItem('singer_hook');
+    d.rpg.addItem('singer_caller');
+    story.set('sleeper_awake');
+    expect(singer.useCaller()).toBe(true);
+    d.until(() => hook, 17);
+    d.tap('alt');
+    d.frame(29);
+    d.tap('jump');
+    d.until(() => singer.riding, 4);
+    story.set('boss_active');
+    singer.summonForBoss(137.95,-177.99);
+    d.hold('jump',true);
+    d.until(() => !singer.riding, 1.5);
+    d.hold('jump',false);
+    expect(d.motor.state).not.toBe('external');
+
+    // Bring a shallow moving segment to the former rider, as on the live rib transfer.
+    const hitbox = singer as unknown as { segGround: number[]; speed: number; plough(dt: number): void };
+    const overlap = () => {
+      const head = singer.segments[0];
+      head.pos.copy(d.motor.pos);
+      hitbox.segGround[0] = head.pos.y;
+      hitbox.speed = 12;
+      hitbox.plough(d.dt);
+    };
+    const before = d.rpg.hp;
+    overlap();
+    expect(d.rpg.hp).toBe(before);
+    d.player.takeDamage({ attacker: null, kind:'fall', amount: 17, premitigated:true });
+    expect(d.rpg.hp).toBe(before - 17);
+    d.frame(127);
+    overlap();
+    expect(d.rpg.hp).toBeLessThan(before - 17);
+  } finally {
+    singer.dispose();
+    d.close();
+    Object.assign(G, previous);
+  }
+}, 30_000);

@@ -6,6 +6,7 @@ import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { G } from '../src/core/g';
 import { angleDelta } from '../src/core/math';
 import { raycastWorld } from '../src/core/physics';
+import { TOWN } from '../src/world/zone';
 import { isOpenGround } from "../src/core/openGround";
 import { HazardField } from '../src/boss/hazards';
 import { Singer } from '../src/mounts/singer';
@@ -620,6 +621,33 @@ describe('Scouts at the edge',()=>{
 });
 
 describe('Ending',()=>{
+  // Desk run 1797182051491. At +5 s the rising mass of the forearm
+  // shoved the courier eight metres off an initially clear spot into
+  // the rock wall of Wormgrave. Verify the whole route back to control.
+  it.each([[30,'heart'],[60,'heart'],[60,'collapse']] as const)('can set out for Lastwater unaided after the fall at Wormgrave at %i Hz from %s',(hz,beat)=>{
+    const site={x:-32.04536116527244,z:-127.26648348015785,yaw:2.2659626552096412};
+    start(ids,site,hz);
+    u.restore({state:'dead',finish:{beat,t:beat==='heart'?.1:3.73},broken:ids,...site});
+    d.frame();
+    d.until(()=>u.state==='collapse',5);
+    const p=d.motor.pos;
+    const first=p.clone();
+    d.until(()=>u.state==='dead',8);
+    d.frame(8*hz);
+    trace('after fall',point(first),point(p),u.settling.choice,d.motor.state,d.motor.rescues);
+    expect(p.distanceTo(first)).toBeLessThan(.25);
+    expect(d.motor.state).toBe('ground');
+    expect(isOpenGround(p.x,p.y,p.z)).toBe(true);
+    const distance=()=>Math.hypot(p.x-TOWN.x,p.z-TOWN.z);
+    const before=distance();
+    d.aim.set(TOWN.x,p.y+1,TOWN.z);
+    d.walk(0,1);
+    d.frame(2*hz);
+    trace('two seconds toward town',point(p),before-distance(),d.motor.rescues);
+    expect(before-distance()).toBeGreaterThan(8);
+    expect(d.motor.rescues).toBe(0);
+    expect(d.player.hp).toBe(d.player.maxHp);
+  },30000);
   it.each(['continuous','heart','collapse','quiet','memory','legacy'])('pays after silence with %s',from=>{
     start(ids);
     const log:{event:string;at:number}[]=[];
@@ -873,6 +901,36 @@ describe('Break away',()=>{
     expect(d.motor.rescues).toBe(0);
   },30_000);
 
+  // The first keyboard run reached Brow at the end of enter3. As
+  // the roar begins the Shoulder moves away almost as fast as the rope.
+  it.each([[30,0],[60,0],[120,0],[60,.094]])('keeps the shoulder catch through the first roar from Brow at %i Hz, held %f s',(hz,hold)=>{
+    start(ids,{x:-32.04536116527244,z:-127.26648348015785,yaw:2.2659626552096412},hz);
+    const from=u.shoulder.find('brow_l'),to=u.shoulder.find('shoulder_l');
+    d.until(()=>u.move==='enter3' && u.moveT>=6.21,12);
+    const p=from.footfall;
+    d.motor.teleport(p.x,p.y+.16,p.z);
+    d.until(()=>{d.aim.copy(to.grip);return u.move==='roar'&&u.moveT>=.05;},12);
+    expect(u.supportId).toBe(from.id);
+    expect(d.combat.lashHint).toBe('Shoulder');
+    trace('brow',hz,point(d.motor.pos),point(to.grip),u.moveT);
+    d.hold('alt',true);
+    for(let i=0;i<hz*hold;i++){d.aim.copy(to.grip);d.frame();}
+    d.hold('alt',false);
+    let high=0,latched=false;
+    for(let i=0;i<3.5*hz && u.supportId!==to.id;i++){
+      d.aim.copy(to.grip);d.frame();
+      if(d.motor.state==='grapple')latched=true;
+      high=Math.max(high,d.motor.pos.y);
+      if(i%Math.ceil(hz*.10)===0)trace('lift',hz,i,d.motor.state,point(d.motor.pos),point(to.landing),+d.motor.pos.distanceTo(to.landing).toFixed(2));
+    }
+    expect(latched).toBe(true);
+    expect(u.supportId).toBe(to.id);
+    expect(high).toBeGreaterThan(55);
+    expect(d.motor.rescues).toBe(0);
+    d.frame(hz);
+    expect(u.supportId).toBe(to.id);
+  },30000);
+
   it.each([-1,1])('can cast across the lift at side %i',sign=>{
     start(ids);
     d.until(()=>u.move==='kneel' && u.moveT>1.6,30);
@@ -963,6 +1021,12 @@ describe('Envelope',()=>{
         expect(u.serialize().broken).toEqual(ids);
         u.driveHeart();
         run(()=>u.state==='dead'&&u.stateT>=.5);
+        // The fall can cover ground that was clear when the courier
+        // placed the Heart. Verify the exit against every final pose.
+        const seat=d.motor.pos,where=[...order,first,point(u.root),point(seat)].join(' ');
+        G.physics.step();
+        expect(isOpenGround(seat.x,seat.y,seat.z),where).toBe(true);
+        expect(Math.hypot(seat.x-u.root.x,seat.z-u.root.z),where).toBeGreaterThan(100);
         trace('sequence',...order,first,bounds.maxima.rock.toFixed(2),bounds.worst.rock,point(u.root));
       }
       trace('survey',bounds.samples,bounds.maxima,bounds.worst,bounds.limbs,bounds.phases);

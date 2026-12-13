@@ -8,6 +8,7 @@ import { SINGER_TUNING as T, type Singer } from '../mounts/singer';
 import { buildHumanoid, heroOutfit, humanoidGeometry, OUTFITS, type HumanoidBody } from './humanoidBody';
 import { HumanoidAnimator, makeDrive, driveFromCombat, type HumanoidDrive, type HumanoidMode } from './humanoidAnim';
 import { ClothSheet, type ClothSphere } from './cloth';
+import { Reins, saddleFrame } from './saddle';
 import { GarmentWear } from './garmentWear';
 import { immersion } from '../world/waterLevel';
 import { HeartStone } from './heartStone';
@@ -37,6 +38,13 @@ export class PlayerRig {
   readonly back = new THREE.Group();
   readonly hip = new THREE.Group();
   private heart?:HeartStone;
+  private readonly saddle=new THREE.Matrix4();
+  private readonly lastSeat=new THREE.Vector3();
+  private astride=false;
+  private swingSide=1;
+  private leaveTime=0;
+  private stepOff=false;
+  private readonly reins=new Reins();
   readonly wear=new GarmentWear();
   private spheres: ClothSphere[] = [];
   private lastYaw = 0;
@@ -61,7 +69,7 @@ export class PlayerRig {
     this.scarfA.gravity = 4.2; this.scarfA.windScale = 2.3; this.scarfA.drag = 4.9;
     this.scarfB.gravity = 4.6; this.scarfB.windScale = 2.3; this.scarfB.drag = 5.5;
     this.cloak.gravity = 8.5; this.cloak.windScale = 0.5; this.cloak.drag = 6.3;
-    G.scene.add(this.cloak.mesh, this.scarfA.mesh, this.scarfB.mesh);
+    G.scene.add(this.cloak.mesh, this.scarfA.mesh, this.scarfB.mesh, this.reins.mesh);
     for (let i = 0; i < 11; i++) this.spheres.push({ c: new THREE.Vector3(), r: 0.2 });
 
     const b = this.body.bones;
@@ -80,6 +88,8 @@ export class PlayerRig {
       this.drive.land = e.impact;
     });
     G.events.on('player:respawn', () => {
+      this.astride=false;
+      this.leaveTime=0;
       this.started = false;
     });
     // the garb worn shows on the body
@@ -187,9 +197,63 @@ export class PlayerRig {
     this.body.material.userData.journey.copy(this.wear.state);
     (this.cloak.mesh.material as THREE.Material).userData.journey.copy(this.wear.state);
     this.anim.update(dt, d);
+    const ride=mode==='ride'&&!singer&&!heart ? G.camels : undefined;
+    const progress=ride?.saddleProgress ?? 0;
+    let riding:'bare'|'saddled'|undefined;
+    const free=d.armed==='none'&&!d.action;
+    if(progress>0){
+      this.leaveTime=0;
+      const mount=ride.mounted;
+      if(mount&&progress<.39){
+        this.swingSide=(mount.pos.x-m.pos.x)*Math.cos(mount.yaw)-(mount.pos.z-m.pos.z)*Math.sin(mount.yaw)<0?-1:1;
+      }
+      const weight=smoothstep(.19,.94,progress);
+      const sweep=Math.sin(Math.PI*smoothstep(.19,.91,progress))*this.swingSide;
+      this.anim.sitOnCamel(weight,1,sweep,free);
+      // Read the animated cushion after the actors have advanced, not
+      // last frame's bone or the unpitched collision origin.
+      const visual=mount?.body;
+      if(visual && saddleFrame(visual,this.saddle)) {
+        this.group.position.lerp(_v.setFromMatrixPosition(this.saddle),smoothstep(.68,1,progress));
+        if(progress>.86)riding=mount.saddled?'saddled':'bare';
+      }
+      this.astride=progress>.82;
+      this.lastSeat.copy(this.group.position);
+    }else{
+      const origin=this.lastSeat, target=this.group.position;
+      if(this.astride){
+        this.astride=false;
+        this.stepOff=target.y<origin.y-.68;
+        this.swingSide=(origin.x-target.x)*cy-(origin.z-target.z)*sy<0?-1:1;
+        this.leaveTime=this.stepOff?.302:.197;
+      }
+      // Input and collisions already belong to the player on foot.
+      // Carry the pose across the reference change without dragging
+      // the capsule through the animal or delaying the next action.
+      if(this.leaveTime>0) {
+        if(singer||heart||mode==='ride'||mode==='dead'||target.distanceToSquared(origin)>14)this.leaveTime=0;
+        else {
+          this.leaveTime=Math.max(0,this.leaveTime-dt);
+          const t=1-this.leaveTime/(this.stepOff?.302:.197);
+          const decay=1-smoothstep(0,1,t);
+          const sweep=this.swingSide*Math.sin(Math.PI*t);
+          this.anim.sitOnCamel(decay,1,sweep,free);
+          if(this.stepOff){
+            target.lerp(origin,decay);
+            target.y+=.3*Math.sin(Math.PI*t);
+          }else {
+            // Preserve forward velocity. Only remove the offset between
+            // saddle and motor, never ease the leap itself.
+            target.addScaledVector(origin,decay);
+            target.addScaledVector(m.pos,-decay);
+            target.addScaledVector(m.vel,decay*t*.197);
+          }
+        }
+      }
+    }
     if (heart) this.anim.offerHeart(heart.stateT, this.group.worldToLocal(_v.copy(heart.ritual.palm)));
 
-    this.dress(dt, G.time.now, !!heart || (G.cam?.fpBlend ?? 0) < 0.82);
+    this.dress(dt, G.time.now, !!heart || (G.cam?.fpBlend ?? 0) < 0.82, riding);
     if(heart) {
       if(!this.heart) {
         this.heart=new HeartStone();
@@ -204,11 +268,12 @@ export class PlayerRig {
   clearLens() {
     const k=G.titleActive||G.view?.on?1:hoodCoverage(G.camera.position,this.group.position,G.camera.rotation.x);
     this.back.visible=this.hip.visible=this.handL.visible=this.handR.visible=k>.46;
+    if(k<=.46)this.reins.mesh.visible=false;
     setHoodCoverage(k);
     return k;
   }
 
-  private dress(dt: number, now: number, show: boolean) {
+  private dress(dt: number, now: number, show: boolean, riding?:'bare'|'saddled') {
     const b = this.body.bones;
     this.body.mesh.visible = show;
     this.cloak.mesh.visible = show;
@@ -234,9 +299,12 @@ export class PlayerRig {
     b.head.getWorldPosition(S[8].c); S[8].c.y += 0.1; S[8].r = 0.15;
 
     const speed = G.titleActive ? 0 : this.drive.speed;
-    const deck=G.uzur?.state==='heart'?this.group.matrixWorld:undefined;
-    this.cloak.update(dt, S, now, b.hips.matrixWorld, speed,deck);
-    this.scarfA.update(dt, S, now + 1.7, b.neck.matrixWorld, speed,deck);
-    this.scarfB.update(dt, S, now + 4.1, b.neck.matrixWorld, speed,deck);
+    const deck=riding?this.saddle:G.uzur?.state==='heart'?this.group.matrixWorld:undefined;
+    this.cloak.update(dt, S, now, b.hips.matrixWorld, speed,deck,riding);
+    this.scarfA.update(dt, S, now + 1.7, b.neck.matrixWorld, speed,deck,riding);
+    this.scarfB.update(dt, S, now + 4.1, b.neck.matrixWorld, speed,deck,riding);
+    if(riding==='saddled'&&show&&this.drive.armed==='none'&&!this.drive.action)
+      this.reins.take(this.saddle,this.handL,this.handR,speed);
+    else this.reins.mesh.visible=false;
   }
 }

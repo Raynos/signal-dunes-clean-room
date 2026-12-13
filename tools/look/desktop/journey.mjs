@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { Finale } from './finale.mjs';
 import { Desktop, delay, distance, bearing, angle } from './desktop.mjs';
 const {values:o}=parseArgs({options:{
   url:{type:'string',default:'http://127.0.0.1:5473/'},
@@ -8,7 +9,7 @@ const {values:o}=parseArgs({options:{
   seconds:{type:'string',default:'300'},
   fresh:{type:'boolean'},reload:{type:'boolean'},
 }});
-const d=await Desktop.open(o);
+const d=await Desktop.open(o),finale=new Finale(d);
 let stopping=false;
 process.on('SIGINT',()=>{stopping=true;});
 const waypoints=raw=>raw.map(([x,z])=>({x,z}));
@@ -29,6 +30,7 @@ const landings=new Map();
 const circle=Array.from({length:10},(_,i)=>({x:-128+17*Math.sin(i*Math.PI/5),z:-118+17*Math.cos(i*Math.PI/5)}));
 let circling=-1,ringSide=1,shore=0,unseated=false;
 let cantHp=Infinity,chorus='',seasoned=false;
+let heartAt=0,milestone=0;
 let track,saving=false,bend=0,label='',progress=0,last,blocked=0,station=0;
 try{
   while(!stopping&&d.wall<Number(o.seconds)){
@@ -41,12 +43,18 @@ try{
       label=thisLabel;
       progress=d.wall;
       d.log('step',{label,sim:s.now,position:[s.x,s.y,s.z],hp:s.hp,level:s.level,water:s.water,equipment:s.equipment,checkpoint:s.saved},true);
-      const name=await d.shot(s.step||'between');
-      await d.checkpoint(s.step||'between');
+      await d.shot(s.step??s.panel??'between');
+      await d.checkpoint(s.step??s.panel??'between');
       d.mark('shot');
     }
     if(d.ready('record',.4)){d.log('frame',s);d.mark('record');}
     if(d.ready('shot',16)){await d.shot(s.step??'road');d.mark('shot');}
+    if(s.step==='fall'){
+      if(!heartAt)heartAt=s.now;
+      if(s.now-heartAt>[.76,1.26,2.3,3,5.1,7.7,10.2][milestone]){
+        await d.shot('home-'+(++milestone));
+      }
+    }
     if(s.panel==='death'){
       d.log('death',s,true);
       await d.shot('death-'+s.step);
@@ -54,8 +62,19 @@ try{
       break;
     }
     if(s.step===o.until||s.panel===o.until)break;
+    if(s.complete===true&&!s.quest){
+      if(s.panel==='dialog'){
+        const exit=s.choices.findIndex(c=>c.tag==='leave');
+        await d.tap(exit<0?'Space':'Digit'+(1+exit));
+        await delay(220);
+        continue;
+      }
+      if(!s.panel&&o.until==='ending'&&d.wall-progress<3)continue;
+      break;
+    }
+    if(o.until==='sheltered'&&s.wagon&&s.wagon.status!=='moving')break;
     if(s.panel){await modal(s);continue;}
-    if(!s.canPlay){await d.release();continue;}
+    if(!s.canPlay||['fall','victory'].includes(s.step)){await d.release();continue;}
     if(!s.locked){
       await d.release();
       if(s.mode==='slide'&&s.hp<s.maxHp*.5&&!saving){
@@ -72,7 +91,7 @@ try{
       continue;
     }
     if(d.wall-progress>90){d.log('stall',{s},true);await d.shot('stall-'+s.step);break;}
-    if(!s.water&&s.hp<s.maxHp*.46&&s.bag.includes('date_bread')&&d.ready('food',1.2)&&!s.rider&&s.grounded){
+    if(!s.water&&s.hp<s.maxHp*(s.mountain ? (s.mountain.support ? .4 : .65) : .46)&&s.bag.includes('date_bread')&&d.ready('food',2)&&(s.singer==='riding'||!s.rider&&s.grounded)){
       await eat(s,'date_bread');
       continue;
     }
@@ -93,8 +112,8 @@ try{
   }
   const state=await d.read();
   d.log('stop',state,true);
-  await d.shot('stop-'+state.step);
-  await d.checkpoint('stop-'+state.step);
+  await d.shot('stop-'+(state.step??state.panel??'open'));
+  await d.checkpoint('stop-'+(state.step??state.panel??'open'));
 }finally{try{await d.pause();}finally{d.page.close();}}
 
 async function eat(s,id){
@@ -672,7 +691,33 @@ async function undercroft(s){
   if(!goal)return d.release();
   return steer(s,goal,.52,distance(s,goal)>7?['ShiftLeft']:[]);
 }
+async function callFinale(s){
+  if(s.step==='climb_out')return undercroft(s);
+  if(s.singer==='riding')return d.release();
+  if(s.singerPassHere||['hooked','climb','called'].includes(s.singer)||s.singerPrompt==='Hook the Singer')return hook(s);
+  const bank={x:30.9,z:110.03};
+  if(s.canCall&&s.grounded&&!s.prompt&&distance(s,bank)<1.6){
+    await d.release();
+    if(d.ready('KeyF',3)){
+      d.log('caller',{sim:s.now,x:s.x,z:s.z,watch:s.wagon?.seconds},true);
+      await d.shot('caller');
+      await d.tap('KeyF',1140);
+    }
+    return;
+  }
+  return steer(s,bank,.31);
+}
 async function road(s){
+  if(s.quest==='main_10_long_signal'&&s.mountain){
+    if(await finale.update(s))progress=d.wall;
+    return;
+  }
+  if(s.step==='epilogue'&&s.route?.blocked&&s.pin){
+    if(s.mode==='slide'&&d.ready('Space',1.6))await d.tap('Space',181);
+    const goal=s.route.next&&distance(s,s.route.next)>2?s.route.next:s.pin;
+    return steer(s,goal,.75);
+  }
+  if(s.quest==='main_09_mountain_walks')return callFinale(s);
   if(s.quest==='main_08_undercroft')return undercroft(s);
   if(s.quest==='main_07_hollow_banner')return redwall(s);
   if(['mount','razor','surf'].includes(s.step)||s.step==='spire_fight'&&s.requirement?.kind==='reach')return erg(s);
