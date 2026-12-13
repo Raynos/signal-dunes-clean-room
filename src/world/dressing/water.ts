@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { G } from '../../core/g';
 import { U, ATMO_PARS } from '../../render/atmosphere';
 import { attachReflection, mirrorMargin } from './poolReflection';
+import { FootWaves, coupleWaves } from './footWaves';
 
 const VERT = /* glsl */ `
 attribute float aDepth;
@@ -27,6 +28,9 @@ uniform vec3 uDeep;
 uniform sampler2D uReflection;
 uniform mat4 projectionMatrix;
 uniform float uReach;
+uniform float uTread;
+uniform vec3 uBasin;
+uniform sampler2D uWave;
 varying vec4 vClip;
 varying vec3 vW;
 varying float vDepth;
@@ -52,6 +56,13 @@ void main() {
     +vec2(.38,.92)*sin(dot(q,vec2(15.73,38.07))-10.41*t)*.008*near;
   grad+=(n2.rb-.5)*.044+(n3.gr-.5)*.036*near;
   vec2 slope=(grad.x*windward+grad.y*along)*wind*smoothstep(0.,.29,d);
+  float spume=0.;
+  if(uTread>.5){
+    vec2 basin=(uv-uBasin.xy)*uBasin.z;
+    vec4 wave=texture2D(uWave,basin);
+    slope+=(wave.rg*255.-128.)*(.38/127.);
+    spume=wave.b*wave.b*(.86+.46*n2.b)+wave.a*.19;
+  }
   vec3 N=normalize(vec3(slope.x,1.,slope.y));
   float ndv=max(dot(N,V),0.);
   float fres=.045+.88*pow(1.-ndv,4.4);
@@ -74,12 +85,15 @@ void main() {
   vec3 beam=uSunColor*glitter*tsh*(1.-cover);
   vec3 light=uAmbSky*.78+uSunColor*max(.045,uSunDir.y)*tsh*.77;
   // A cool transmission tail, with short-lived bright filaments on the bed.
-  vec3 trans=exp(-vec3(2.46,1.04,1.18)*d/max(.72,ndv));
+  float path=d*(1.+.97*smoothstep(.49,1.15,d));
+  vec3 trans=exp(-vec3(2.46,1.04,1.18)*path/max(.72,ndv));
   float fold=abs(.5-mix(n3.b,n2.r,.49));
   float ca=(1.-smoothstep(.015,.071,fold))*smoothstep(.37,.66,n1.r)*tsh;
   vec3 bed=uShallow*light*(.6+1.07*n3.r+.35*n2.b)+uSunColor*ca*.113;
   vec3 body=mix(uDeep*light*1.28,bed,trans);
   vec3 col=mix(body,reflection,fres)+beam;
+  float froth=smoothstep(.48,.85,n3.g*.68+n2.r*.23+spume*.61)*min(1.,spume);
+  col=mix(col,light*vec3(.87,.99,.95),froth);
   float edge=smoothstep(0.,.048,d);
   float alpha=mix(1.-exp(-d*3.8),1.,fres)*edge;
   col = atmoFog(col, vW);
@@ -113,11 +127,13 @@ export function makeWater(cx: number, cz: number, r: number, y: number, shallow 
   g.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 1));
   g.setIndex(idx);
   g.computeBoundingSphere();
+  const waves=new FootWaves(cx,cz,r,y,G.terrain);
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: true,
     uniforms: {
       ...U, uShallow: { value: new THREE.Color(shallow) }, uDeep: { value: new THREE.Color(deep) },
       uReach: { value: 0 }, uReflection: { value: null },
+      uWave: { value:waves.map }, uTread: { value:0 }, uBasin: { value:waves.rect },
     },
   });
   const mesh = new THREE.Mesh(g, mat);
@@ -125,5 +141,6 @@ export function makeWater(cx: number, cz: number, r: number, y: number, shallow 
   mesh.renderOrder = 2;
   mesh.matrixAutoUpdate = false;
   const reflect=(...source:THREE.Object3D[])=>attachReflection(mesh,source,cx,cz,y,r);
-  return Object.assign(mesh,{reflect});
+  coupleWaves(waves,mat.uniforms.uTread);
+  return Object.assign(mesh,{reflect,waves});
 }

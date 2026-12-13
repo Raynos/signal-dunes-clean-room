@@ -1996,3 +1996,51 @@ MEDIA_SHOTS.push({
     return {level,pos:h(p),at:h(a),reach:u.uReach.value,now:g.time.now,tex:rt?[rt.image.width,rt.image.height]:null};
   }
 });
+
+// Contacts come from the motor after the starting drop. Keep the same
+// held eye for a clean comparison with the water at rest.
+MEDIA_SHOTS.push({
+  id:'proof/wade',hour:'golden',story:'main_02_lastwater',
+  sequence:['air','entry','crest','spread','still','walk','heels','leave'],
+  async setup(M,A){
+    const g=A.g;
+    const pools=[];
+    g.scene.traverse(m=>{if(m.waves)pools.push(m);});
+    this.waves=pools.find(m=>m.waves.x===-22).waves;
+    this.evt=[];
+    this.mark=g.time.frame;
+    for(const id of ['player:footstep','player:land'])g.events.on(id,e=>{
+      this.evt.push([g.time.frame-this.mark,id,e.surface,e.speed??e.impact,...g.motor.pos.toArray()]);
+    });
+    await MS.lens(M,A,[-4,3,34],[-28,1,16],{fov:50});
+    this.evt.length=0;
+  },
+  async take(key,M,A){
+    const g=A.g,m=g.motor,w=this.waves,p=m.pos,y=w.level;
+    if(key==='air'){
+      A.place(-14.76,22.55,Math.PI/2,y+2.6);
+      M.cam({pos:[-13.92,y+1.98,17.35],at:[-14.76,y+.2,22.55],fov:41});
+      await M.step(2);
+    }
+    if(key==='entry'){
+      for(let i=0;i<84&&!w.hits;i++)await M.step(1);
+      await M.step(1);
+    }
+    if(key==='crest')await M.step(7);
+    if(key==='spread')await M.step(20);
+    if(key==='still')await M.step(158);
+    if(key==='walk'){
+      A.stick({x:0,y:1});
+      await M.step(28);
+    }
+    if(key==='heels'){
+      await M.step(32);
+      A.stick(null);
+      M.cam({pos:[p.x+1.3,y+1.95,p.z-3],at:[p.x,y+.1,p.z],fov:55});
+      await M.step(3);
+    }
+    if(key==='leave')await M.step(81);
+    return {steps:this.evt.splice(0),player:p.toArray(),ground:g.terrain.heightAt(p.x,p.z),
+      active:w.active,hits:w.hits,version:w.map.version,level:y,state:m.state,surface:m.surface};
+  }
+});

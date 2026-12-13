@@ -8,7 +8,7 @@ import {
   clamp, clamp01, lerp, smoothstep, noise2, fbm2, ridged2, catmullRom2, segClosest,
 } from '../core/math';
 import {
-  ZONE_HALF, WIND_DIR, ROADS, ROAD_HALF_WIDTH, RIDGES, MASSIFS, TOWN, POOL, GLASS_Y, BASE_Y,
+  ZONE_HALF, WIND_DIR, ROADS, ROAD_HALF_WIDTH, RIDGES, MASSIFS, TOWN, POOL, POI, GLASS_Y, BASE_Y,
   SLEEPER, DUNGEON, BIOMES, type BiomeId, type MassifDef,
 } from './zone';
 import { waterLevel } from './waterLevel';
@@ -459,9 +459,32 @@ export function surveyHeightAt(x: number, z: number): number {
   return a+(b-a)*tx+(c-a+(a-b-c+d)*tx)*tz;
 }
 
+let mesaBed:number|undefined;
+
 /** Shared visual and collision surface after the local route and hunt edits. */
 export function rawHeight(x: number, z: number, bwOut?: BiomeWeights): number {
   let h = survey(x,z,bwOut);
+  // The cistern silt rests on a broad stone shelf. The former 2.6 m
+  // hole hid the walking courier entirely. Grade only the flooded bed
+  // in this shared survey. The original steps and waterline stay put.
+  if(Math.abs(x-POOL.x)<12 && Math.abs(z-POOL.z)<12) {
+    const depth=POOL.waterY-h;
+    if(depth>.58){
+      const reach=.57+.055*noise2(x*.81,z*.81,121)+.04*noise2(x*.3,z*.3,52);
+      h=POOL.waterY-.58-reach*Math.tanh((depth-.58)/reach);
+    }
+  }
+  const mesa=POI.mirror_pool;
+  if(Math.abs(x-mesa.x)<6 && Math.abs(z-mesa.z)<6) {
+    // Fill low pockets on the uphill side. The water level is keyed to
+    // the four surveyed samples round the centre, never grade those.
+    const d=Math.hypot(x-mesa.x,z-mesa.z);
+    if(d>.73&&d<6) {
+      const bed=mesaBed??=surveyHeightAt(mesa.x,mesa.z);
+      const fill=smoothstep(.73,1.36,d)*(1-smoothstep(4.8,6,d));
+      h+=fill*Math.max(0,bed-.043-h);
+    }
+  }
   // Wind scours a shallow saddle at Greyfin's tongue. Leave the long north-facing descent
   // beyond the hunt, easing the ends into the crest rather than cutting a circular shelf.
   if (Math.abs(x+64)<31 && Math.abs(z-196)<31) {

@@ -209,6 +209,19 @@ export const SFX: Record<string, Recipe> = {
       thump(s, 0, 80, 55, 0.025, 0.3, 1.2);
     },
   },
+  land_water: {
+    dur:.75,vol:.59,pri:0,r:(s)=>{
+      thump(s,0,99,47,.081,.68);
+      s.layer({dur:.35,src:'noise',bp:E.exp(1840,390,.19),bq:.67,a:sc(E.ad(.006,.17),.57)});
+      s.layer({dur:.58,src:'noise',lp:E.exp(3400,550,.3),a:ahr(.026,.026,.32,.53)});
+      for(let i=0;i<11;i++){
+        const start=s.rr(.019,.48);
+        const f=s.rr(410,980);
+        s.layer({at:start,dur:.083,src:'sine',f:E.exp(f,f*s.rr(1.31,2.46),.056),
+          a:perc(.002,.019,s.rr(.08,.21)*(1.-start))});
+      }
+    },
+  },
   land_soft: {
     dur: 0.4, vol: 0.45, pri: 0, r: (s) => {
       thump(s, 0, 90, 50, 0.05, 1);

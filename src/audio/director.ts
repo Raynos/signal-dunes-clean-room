@@ -367,6 +367,10 @@ export function installAudioDirector(): void {
     const pos = {x, y, z};
     const hard = surface === 'road' || surface === 'rock' || surface === 'salt' || surface === 'scree';
     const close = camel.playerRiding ? 1 : .78;
+    if(surface==='water'){
+      play('step_water',pos,close*clamp(power,.58,1.14),.69+(foot-1.5)*.049);
+      return;
+    }
     play(hard ? 'hoof_hard' : 'hoof_soft', pos, close * clamp(power * .74, .42, 1.1), 1 + (foot - 1.5) * .052);
   };
   G.camels?.onHoof?.push(hoof);
@@ -391,7 +395,8 @@ export function installAudioDirector(): void {
   });
   on('player:land', (e) => {
     const p = playerPos();
-    if (S.t - S.grappleRelease < 1.5) play('grapple_land', p);
+    if (e.surface==='water' && e.impact>.6) play('land_water',p,clamp(e.impact/10,.3,1.13));
+    else if (S.t - S.grappleRelease < 1.5) play('grapple_land', p);
     else if (e.impact > 9) play('land_hard', p, clamp(e.impact / 16, 0.6, 1.2));
     else if (e.impact > 2) play('land_soft', p, clamp(e.impact / 8, 0.4, 1));
     if (e.impact > 8) play('hero_effort', p, .81, .92, .06);
