@@ -1,0 +1,446 @@
+import { parseArgs } from 'node:util';
+import { Desktop, delay, distance, bearing, angle } from './desktop.mjs';
+const {values:o}=parseArgs({options:{
+  url:{type:'string',default:'http://127.0.0.1:5473/'},
+  out:{type:'string',default:'shots/desktop-journey'},
+  session:{type:'string',default:'signal-dunes-desktop'},
+  until:{type:'string',default:'warden'},
+  seconds:{type:'string',default:'300'},
+  fresh:{type:'boolean'},reload:{type:'boolean'},
+}});
+const d=await Desktop.open(o);
+let stopping=false;
+process.on('SIGINT',()=>{stopping=true;});
+const waypoints=raw=>raw.map(([x,z])=>({x,z}));
+const shoulder=waypoints([[-156,78],[-154,76],[-152,78],[-152,83],[-152,90],[-152,96],[-154,98],[-154,106],[-154,115],[-154,124],[-160,130]]);
+const cairns=waypoints([[-128,116],[-126,125],[-128,133],[-130.7,141.9],[-138,150],[-149,162],[-164,179]]);
+const tiers={
+  melee:[['scimitar_saltsteel',3],['scimitar_tulwar',6],['scimitar_shamshir',10]],
+  ranged:[['bow_kitewing',6],['bow_banner',8]],
+  whip:[['whip_ninebraid',4],['whip_singergut',8],['whip_thundercrack',11]],
+  garb:[['garb_saltcutter',3],['garb_bonepicker',6],['garb_bannerbreaker',9]],
+};
+const circle=Array.from({length:10},(_,i)=>({x:-128+17*Math.sin(i*Math.PI/5),z:-118+17*Math.cos(i*Math.PI/5)}));
+let circling=-1, shore=0;
+let track,saving=false,bend=0,label='',progress=0,last,blocked=0,station=0;
+try{
+  while(!stopping&&d.wall<Number(o.seconds)){
+    await delay(71);
+    const s=await d.read();
+    if(!s||s.title)continue;
+    const progressKey=s.step==='hold'?Math.floor(s.objectiveProgress/10)*10:s.objectiveProgress;
+    const thisLabel=[s.quest,s.step,s.objective,progressKey].join('/');
+    if(label!==thisLabel){
+      label=thisLabel;
+      progress=d.wall;
+      d.log('step',{label,sim:s.now,position:[s.x,s.y,s.z],hp:s.hp,level:s.level,water:s.water,equipment:s.equipment,checkpoint:s.saved},true);
+      const name=await d.shot(s.step||'between');
+      await d.checkpoint(s.step||'between');
+      d.mark('shot');
+    }
+    if(d.ready('record',.4)){d.log('frame',s);d.mark('record');}
+    if(d.ready('shot',16)){await d.shot(s.step??'road');d.mark('shot');}
+    if(s.panel==='death'){
+      d.log('death',s,true);
+      await d.shot('death-'+s.step);
+      await d.checkpoint('death-'+s.step);
+      break;
+    }
+    if(s.step===o.until||s.panel===o.until)break;
+    if(s.panel){await modal(s);continue;}
+    if(!s.canPlay){await d.release();continue;}
+    if(!s.locked){
+      await d.release();
+      if(s.mode==='slide'&&s.hp<s.maxHp*.5&&!saving){
+        saving=true;
+        await d.move('KeyW','Space');
+        if(s.water)await d.tap('KeyH',96);
+      }else if(s.step==='razor'&&s.hp<s.maxHp*.35&&s.mode!=='external'&&!saving){
+        saving=true;
+        await d.move('KeyA','KeyW','ShiftLeft');
+        await delay(114);
+      }
+      await d.point(640,400);
+      await d.click();
+      continue;
+    }
+    if(d.wall-progress>90){d.log('stall',{s},true);await d.shot('stall-'+s.step);break;}
+    if(s.water&&s.hp<s.maxHp*.6&&d.ready('KeyH',s.action==='drink'?2:.85))await d.tap('KeyH');
+    if(s.action==='drink'&&!s.rider){
+      await d.move('KeyW');
+      continue;
+    }
+    if(!s.inCombat&&!s.rider&&s.grounded&&s.bag.length&&await upgrade(s))continue;
+    if(last&&distance(s,last)<.038&&d.held.has('KeyW')&&s.mode==='ground')blocked++;
+    else blocked=Math.max(0,blocked-2);
+    last=s;
+    if(blocked>12&&d.ready('Space',1.35)){
+      d.log('stuck',{x:s.x,y:s.y,z:s.z,step:s.step,next:s.route?.next},true);
+      await d.tap('Space');blocked=0;
+    }
+    await road(s);
+  }
+  const state=await d.read();
+  d.log('stop',state,true);
+  await d.shot('stop-'+state.step);
+  await d.checkpoint('stop-'+state.step);
+}finally{try{await d.pause();}finally{d.page.close();}}
+
+async function upgrade(s){
+  const items=[];
+  for(const [slot,order] of Object.entries(tiers)){
+    const index=order.findIndex(([id])=>id===s.equipment[slot]);
+    const item=order.findLast(([id,level],i)=>i>index&&s.bag.includes(id)&&s.level>=level);
+    if(item)items.push(item[0]);
+  }
+  if(!items.length||!d.ready('KeyI',6))return false;
+  await d.release();
+  await d.tap('KeyI');
+  await delay(220);
+  if((await d.read()).panel!=='inventory')return false;
+  for(const id of items){
+    if(!await d.scrollPack(id))throw Error('Missing pack item '+id);
+    await delay(145);
+    if(!await d.button('equip',id))throw Error('Invisible equip button '+id);
+    await delay(198);
+    const confirm=await d.read();
+    d.log('equip',{id,equipment:confirm.equipment,level:confirm.level},true);
+    if(!Object.values(confirm.equipment).includes(id))throw Error('Equip failed '+id);
+  }
+  await d.shot('equipped');
+  await d.tap('Escape');
+  return true;
+}
+
+async function modal(s){
+  await d.release();
+  if(s.panel==='dialog'){
+    if(s.choices.length){
+      const i=s.choices.findIndex(c=>c.tag==='quest');
+      const j=s.choices.findIndex(c=>c.tag==='leave');
+      const choice=i>=0?i:j>=0?j:0;
+      d.log('choice',{all:s.choices,choice});
+      await d.tap(s.choices.length===1?'Space':'Digit'+(1+choice));
+    }else await d.tap('Space');
+    await delay(200);
+  }else if(s.panel==='pause'){
+    if(!await d.button('close'))await d.tap('Escape');
+  }else{
+    await d.tap('Escape');
+  }
+  await delay(140);
+}
+
+async function head(s,target,precision=false,tilt=-.14){
+  const origin=precision?s.aimOrigin:s;
+  const yaw=angle(bearing(origin,target)-s.cam);
+  const pitch=(precision&&Number.isFinite(target.y)?Math.atan2(target.y-origin.y,distance(origin,target))+tilt:tilt)-s.pitch;
+  await d.look(yaw,pitch,s.keys);
+  return {yaw,pitch};
+}
+async function walk(s,target,stop=1.15,extra=[]){
+  const a=angle(bearing(s,target)-s.cam);
+  const move=distance(s,target)>stop&&s.mode!=='grapple'&&Math.abs(a)<1.7;
+  await d.move(...extra,move&&Math.cos(a)>.34&&'KeyW',move&&Math.sin(a)>.6&&'KeyA',move&&Math.sin(a)<-.6&&'KeyD');
+}
+async function use(){
+  await d.release();
+  if(d.ready('KeyF',.56))await d.tap('KeyF');
+}
+async function steer(s,p,stop=.52,extra=[]){
+  await head(s,p);
+  await walk(s,p,stop,extra);
+}
+
+async function erg(s){
+  const p=s.route?.next??s.pin;
+  if(s.step==='mount'){
+    if(s.camelTarget&&distance(s,s.camelTarget)<3.1)return use();
+    return steer(s,s.camelTarget??p,1.15);
+  }
+  const approach=s.step==='spire_fight'&&s.y<30&&s.z<87;
+  if(approach&&s.x>-132&&!s.rider){
+    if(s.camelTarget&&distance(s,s.camelTarget)<3.4)return use();
+    return steer(s,p,.55,['ShiftLeft']);
+  }
+  if(s.rider){
+    if((s.step!=='razor'&&!approach)||distance(s,shoulder[0])<1.65)return use();
+    if(p)return steer(s,p?.name?.startsWith('Dismount')?shoulder[0]:p,.85,s.x<15&&distance(s,p)>11&&Math.abs(angle(bearing(s,p)-s.cam))<.4?['ShiftLeft']:[]);
+  }
+  if(s.step==='razor'||approach||station&&station<shoulder.length-1){
+    if(!station&&s.x>-152&&s.x<-145&&s.y<-5&&s.z<81&&!bend)bend=s.z>70&&s.x<-149?2:1;
+    if(bend){
+      const aim=bend===1?{x:-149,z:70}:{x:-158,z:75};
+      const close=s.enemy[0];
+      if(close?.d<3.25&&s.skillReady&&d.ready('KeyQ',2))await d.tap('KeyQ');
+      if(distance(s,aim)<1.8)bend=bend===1?2:0;
+      else {
+        await steer(s,aim,.2);
+        if(bend===2&&Math.abs(angle(bearing(s,aim)-s.cam))<.32&&d.ready('ShiftLeft',1.18))await d.tap('ShiftLeft',115);
+        return;
+      }
+    }
+    if(station===0&&distance(s,shoulder[0])>13)return steer(s,p,.8);
+    while(station<shoulder.length-1&&distance(s,shoulder[station])<1.37){
+      d.log('shoulder',{station,x:s.x,z:s.z,y:s.y});
+      station++;
+      progress=d.wall;
+    }
+    return steer(s,shoulder[station],.46);
+  }
+  if(s.step==='surf'){
+    const launch=s.requirement?.kind==='event'?{x:-138,z:124}:p;
+    return steer(s,launch,.3,s.speed>3||s.mode==='slide'?['KeyC']:[]);
+  }
+  if(s.y>32&&s.x<-142&&s.z>118&&s.z<138)return steer(s,cairns[0],.3,['KeyC']);
+  const arch=s.grips.find(a=>a.src==='threadneedle');
+  if(arch&&s.z<115.4&&s.x>-122&&s.y<28.5&&s.mode!=='air'){
+    if(s.mode==='grapple'){
+      await d.move('KeyD');
+      if(s.y>=24.4){
+        await d.tap('Space');
+        d.log('arch-kick',{x:s.x,y:s.y,z:s.z},true);
+      }
+      return;
+    }
+    await d.move();
+    const look=await head(s,arch,true,0);
+    if(s.grip?.src===arch.src&&Math.abs(look.yaw)<.17&&Math.abs(look.pitch)<.22&&d.ready('right',1.1)){
+      await d.click('right');
+      await d.move('KeyD');
+    }
+    return;
+  }
+  const next=cairns.find(a=>a.z>s.z+1.3);
+  return steer(s,next??p,.4);
+}
+
+async function hit(s,foe){
+  const r=distance(s,foe);
+  const w=s.warnings.find(a=>(a.d<5||a.source===foe.id&&/swoop|dive/.test(foe.beat))&&a.remaining<.31);
+  if(w&&d.ready('ShiftLeft',1.04)&&s.grounded){
+    await d.release();
+    await d.move('KeyD');
+    await d.tap('ShiftLeft',124);
+    return;
+  }
+  const flying=/kite|ray/i.test(foe.name);
+  const shoot=flying||r>(s.stance==='ranged'?6:12)&&r<35||Math.abs(foe.y-s.y)>4;
+  if((s.stance==='ranged')!==shoot&&s.grounded){
+    await d.release();
+    if(d.ready('Tab',1.18))await d.tap('Tab');
+    return;
+  }
+  const target={...(foe.aimPoint??foe)};
+  if(track?.id!==foe.id||foe.hp!==track.hp)track={id:foe.id,shots:0,hp:foe.hp};
+  const age=s.now-track.time;
+  if(shoot&&age>.025&&age<.22&&foe.d>4.5){
+    const horizon=.05+Math.min(26,r)/72;
+    for(const k of ['x','y','z'])target[k]+=Math.max(-2.5,Math.min(2.5,horizon*(foe[k]-track[k])/age));
+  }
+  Object.assign(track,{time:s.now,x:foe.x,y:foe.y,z:foe.z});
+  const aim=await head(s,target,shoot,shoot?.00053*r:-.24);
+  if(shoot){
+    await walk(s,foe,flying?23:Math.max(4,22-track.shots*3.8));
+    if(d.mouse==='left'&&(s.drawCharge>=1||d.ready('left',1.12))){
+      track.shots++;
+      d.log('arrow',{id:foe.id,r,hp:foe.hp,q:s.drawCharge});
+      await d.pointer(null);
+    }else if(r<32&&Math.abs(aim.yaw)<.14&&Math.abs(aim.pitch)<.11&&d.ready('left',1.14))await d.pointer('left');
+  }else{
+    if(d.mouse)await d.pointer(null);
+    await walk(s,foe,2.15);
+    if(r<3.3&&s.skillReady&&d.ready('KeyQ',2))await d.tap('KeyQ');
+    else if(r<3.62&&Math.abs(aim.yaw)<.6&&d.ready('left',.35))await d.click('left',82);
+  }
+}
+
+async function climb(s,stage,massif){
+  if(s.mode==='grapple'||/grapple/.test(s.action??''))return d.release();
+  if(s.stance==='ranged'){
+    if(d.ready('Tab',1))await d.tap('Tab');
+    return;
+  }
+  const valid=src=>src===massif||src?.startsWith(stage+'_');
+  const target=s.grips.filter(a=>valid(a.src)&&a.y>s.y+1.35&&a.d<14.1).sort((a,b)=>Math.round(a.y)-Math.round(b.y)||a.d-b.d)[0];
+  if(target?.d<14.1){
+    const aim=await head(s,target,true,0);
+    if(valid(s.grip?.src)&&s.grip.y>s.y+1.15&&d.ready('right',1.11)){
+      d.log('climb',{x:s.x,y:s.y,z:s.z,target:s.grip},true);
+      await d.release();
+      await d.click('right');
+      progress=d.wall;
+    }else if(s.grounded&&Math.abs(aim.pitch)<.24)await walk(s,target,2.4);
+    else await d.release();
+    return;
+  }
+  const g=s.route?.next??s.pin;
+  if(g)return steer(s,g,.61,distance(s,g)>7?['ShiftLeft']:[]);
+}
+async function barbs(s){
+  if(s.prompt?.id?.startsWith('rib_nest_'))return use();
+  const nest=s.nests.sort((a,b)=>distance(s,a)-distance(s,b))[0];
+  const threat=s.enemy.find(e=>e.d<11&&e.mode==='combat');
+  if(threat)return hit(s,threat);
+  if(nest){
+    const q=await d.page.eval(`G.routes?.routeTo(${JSON.stringify({x:nest.x,z:nest.z,name:'Barb nest'})})?.next`);
+    const goal=q??nest;
+    return steer(s,goal,.69,s.y<4&&distance(s,goal)>10?['ShiftLeft']:[]);
+  }
+  const hunter=s.enemy.find(e=>e.tag==='ms04_rib'||e.codes.includes('kite')||e.codes.includes('bonepicker'));
+  if(hunter)return hit(s,hunter);
+  if(s.pin)return steer(s,s.route?.next??s.pin);
+}
+async function marrow(s){
+  if(s.step==='marrow'){
+    if(s.prompt?.id===s.requirement?.id&&s.prompt)return use();
+    return steer(s,s.route?.next??s.pin,.56,s.y<9&&distance(s,s.route?.next??s.pin)>9?['ShiftLeft']:[]);
+  }
+  if(!s.pin)return d.release();
+  if(distance(s,s.pin)>21.8)return steer(s,s.pin,2,['ShiftLeft']);
+  if(circling===-1)circling=circle.reduce((i,p,j)=>distance(s,p)<distance(s,circle[i])?j:i,0);
+  if(distance(s,circle[circling])<3.7)circling=(circling+1)%circle.length;
+  const target=circle[circling];
+  const danger=s.warnings.find(w=>w.remaining<.35&&(w.d<10||w.kind==='dive'||w.kind==='charge'));
+  const close=s.enemy.find(e=>e.d<3.2&&e.mode==='combat');
+  if(close&&s.skillReady&&s.stance==='melee'&&d.ready('KeyQ',3)&&!danger)await d.tap('KeyQ');
+  if(danger&&d.ready('ShiftLeft',1.2)&&s.grounded){
+    await steer(s,target);
+    await d.tap('ShiftLeft',100);
+  }else await steer(s,target,.5,['ShiftLeft']);
+}
+
+async function hook(s){
+  await d.release();
+  if(s.singer==='hooked'){
+    d.log('haul',{x:s.x,z:s.z},true);
+    return d.tap('Space',128);
+  }
+  if(s.singer==='climb'||s.singer==='riding')return;
+  if(s.stance==='ranged'&&d.ready('Tab',1.1))return d.tap('Tab');
+  if(s.singerPrompt==='Hook the Singer'&&d.ready('right',.4)){
+    d.log('hook',{x:s.x,z:s.z},true);
+    await d.click('right');
+    await d.shot('catch');
+    return;
+  }
+  if(!s.singerPassHere&&s.singer!=='called'&&/Caller/i.test(s.overlay)&&d.ready('KeyF',12)){
+    d.log('call',{x:s.x,z:s.z},true);
+    return d.tap('KeyF',1100);
+  }
+  if(s.singerHead)await head(s,s.singerHead);
+}
+
+async function ride(s){
+  if(s.step==='cradle'||s.step==='saltcutters'&&!s.rider){
+    const p=s.route?.next??s.pin;
+    if(s.mode==='slide'&&s.speed<3.4&&d.ready('Space',.65)){
+      await steer(s,p);
+      await d.tap('Space',113);
+      return;
+    }
+    if(p)return steer(s,p,.64,distance(s,p)>5?['ShiftLeft']:[]);
+    return;
+  }
+  if(s.step==='caller'){
+    if(s.prompt?.id==='cradle_caller')return use();
+    return steer(s,s.route?.next??s.pin,.45);
+  }
+  if(s.singer!=='riding')return hook(s);
+  if(s.step==='hook'){
+    if(s.z< -46)shore=1;
+    const berth=shore?{x:-196,z:30}:{x:-163,z:-86};
+    const err=angle(bearing(s.singerHead,berth)-s.cam);
+    await d.look(err,-.25-s.pitch,s.keys);
+    await d.move(Math.cos(err)>.34?'KeyW':Math.cos(err)<-.34&&'KeyS',
+      Math.sin(err)>.5?'KeyA':Math.sin(err)<-.5&&'KeyD');
+    return;
+  }
+  if(s.step==='saltcutters'){
+    await d.release();
+    return d.tap('Space',880);
+  }
+  if(!s.pin)return d.release();
+  const r=distance(s,s.pin);
+  await head(s,s.pin,false,-.28);
+  const turn=Math.abs(angle(bearing(s.singerHead,s.pin)-s.singerHeading));
+  const extras=r>42&&turn<.53?['ShiftLeft']:[];
+  if(turn<.45&&r>48&&!s.singerDiving&&d.ready('KeyC',15)){
+    d.log('dive',{x:s.x,z:s.z});
+    await d.tap('KeyC',130);
+  }
+  const err=angle(bearing(s.singerHead,s.pin)-s.cam);
+  await d.move(Math.cos(err)>.34?'KeyW':Math.cos(err)<-.34&&'KeyS',
+    Math.sin(err)>.55?'KeyA':Math.sin(err)<-.55&&'KeyD',...extras);
+}
+
+async function road(s){
+  if(['mount','razor','surf'].includes(s.step)||s.step==='spire_fight'&&s.requirement?.kind==='reach')return erg(s);
+  if(s.step==='report'&&s.quest==='main_03_first_voice'){
+    const guide=s.route?.next??s.pin;
+    if(s.rider){
+      if(s.x>-41||s.z<38)return use();
+      return steer(s,guide,.9,distance(s,guide)>13&&Math.abs(angle(bearing(s,guide)-s.cam))<.48?['ShiftLeft']:[]);
+    }
+    if(s.x<-48&&s.z>48){
+      if(s.camelTarget&&distance(s,s.camelTarget)<3.5)return use();
+      if(s.z<161&&s.z>148&&!s.inCombat&&!s.camelCalled&&d.ready('KeyF',20))await d.tap('KeyF',1020);
+      if(s.camelCalled&&s.camel&&distance(s,s.camel)<30&&!s.inCombat)return steer(s,s.camel,2.3);
+      return steer(s,guide,.63,distance(s,guide)>8?['ShiftLeft']:[]);
+    }
+  }
+  if(s.step==='roost'||s.step==='barbs'&&s.requirement?.npc==='ysolde'&&s.y<32)return climb(s,'roost','kite_roost');
+  if(['barbs','ysolde','marrow'].includes(s.step)&&s.y>31&&distance(s,{x:-89,z:-195})<10&&(s.saved!=='rest_roost'||s.water<3)){
+    if(s.prompt?.id==='rest_roost')return use();
+    return steer(s,{x:-89,z:-195},.46);
+  }
+  if(s.step==='barbs'&&s.requirement?.kind==='collect')return barbs(s);
+  if(['marrow','hold'].includes(s.step)&&s.quest==='main_04_bones')return marrow(s);
+  if(s.quest==='main_05_undertow')return ride(s);
+  if(s.step==='jun'&&s.saved!=='rest_saltcutters'){
+    if(s.prompt?.id==='rest_saltcutters')return use();
+    return steer(s,{x:100,z:132},.56);
+  }
+  const want=s.requirement;
+  const tag=want?.kind==='kill'&&want.tag;
+  const foe=s.enemy.find(a=>tag?a.tag===tag:want?.kind==='kill'&&[].concat(want.target).some(id=>a.codes.includes(id)))??
+    s.enemy.find(a=>a.d<4.35&&a.mode==='combat'&&!s.prompt);
+  if(s.step==='spire_fight'&&tag==='ms03_guard'&&s.saved!=='rest_erg_runout'&&s.water<3&&s.z<171){
+    if(s.prompt?.id==='rest_erg_runout')return use();
+    const ray=s.enemy.find(e=>e.mode==='combat'&&e.d<24&&e.tag==='hap_sandstorm_front');
+    if(ray)return hit(s,ray);
+    const fire={x:-150.4,z:159.3};
+    if(distance(s,fire)>1.8||!s.inCombat)return steer(s,fire,.8);
+  }
+  const quarry=foe||tag&&s.high.find(a=>a.tag===tag);
+  if(quarry&&s.level>=3)return hit(s,quarry);
+  const practice=s.step==='practice'&&s.targets.length&&/^(hit|shoot)/i.test(s.objective);
+  const ranged=practice&&s.objective.includes('kite');
+  const post=practice&&s.targets.find(t=>t.flying===!!ranged);
+  const ledge=s.step==='rock'&&s.y<4&&s.grips.find(a=>a.src==='lastwater_rock'&&a.d<13.5);
+  const lash=ledge||s.step==='load'&&s.load;
+  const guide=s.route?.next??s.pin;
+  const across=post&&guide&&distance(s,post)>12&&distance(s,guide)>3.6;
+  const target=foe||(across?guide:post)||lash||guide;
+  if(!target){await d.release();return;}
+  if((s.stance==='ranged')!==!!ranged&&d.ready('Tab',1.2)){await d.tap('Tab');return;}
+  const dist=distance(s,target);
+  if(!foe&&!lash&&!post&&s.prompt&&(
+    s.prompt.id===want?.id||s.prompt.id.includes(want?.npc??'??')||
+    s.selected&&distance(s.selected,target)<4&&!/^(traveler_|shop_|rest_|npc_)/.test(s.prompt.id)
+  )){await use();return;}
+  const look=await head(s,target,!!(lash||ranged&&!across),ranged?.00035*dist:lash?0:-.14);
+  if(lash&&s.lashHint&&Math.abs(look.yaw)<.19&&Math.abs(look.pitch)<.35&&d.ready('right',1.3)){
+    await d.click('right');
+    return;
+  }
+  if(ranged&&!across){
+    if(d.mouse==='left'&&d.ready('left',.84))await d.pointer(null);
+    else if(dist<22&&Math.abs(look.yaw)<.053&&Math.abs(look.pitch)<.052&&d.ready('left',1.18))await d.pointer('left');
+  }else{
+    if(d.mouse)await d.pointer(null);
+    if((foe||post)&&dist<(post?3.48:3.7)&&Math.abs(look.yaw)<.65&&d.ready('left',.35))await d.click('left',89);
+  }
+  const slide=s.step==='brask'&&s.route?.next?.name?.includes('chute')&&s.speed>1&&s.y>-12.25;
+  await walk(s,target,across?1:ranged?11:ledge?7.3:lash?4.4:foe?2.23:post?2.1:1.14,slide?['KeyC']:[]);
+}

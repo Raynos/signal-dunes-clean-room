@@ -17,7 +17,7 @@ import { MASSIFS } from '../world/zone';
 import { enemyStats, type EnemyStats, type Rank } from '../rpg/enemyStats';
 import { levelDeltaMult } from '../rpg/curves';
 import { POISE_DECAY } from '../rpg/combatMath';
-import { inView, onFirstRoad, protectedRide, sleepingHunt, WRECK } from './director';
+import { inView, onFirstRoad, protectedRide, readingDialogue, sleepingHunt, WRECK } from './director';
 import { abortToken, releaseToken, tryToken, type TokenKind } from './tokens';
 import {
   ctx, enemies, fx, inBounds, inWater, inSleeper, inTownKeepOut, massifAt, massifNear, refreshCtx, rnd, rndRange, telegraph, yawTo,
@@ -856,6 +856,10 @@ export class Enemy extends Actor {
     } else if (this.mode === 'combat') {
       if (this.shouldLeash(dt)) {
         this.startReturn();
+        return;
+      }
+      if (readingDialogue()) {
+        this.faceYaw = this.tyaw;
         return;
       }
       this.brain.fight(this, dt);

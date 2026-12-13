@@ -10,13 +10,12 @@
 //  - `crit: true` forces a crit roll (x1.5). `stagger` >= 1 staggers (unless hyper-armoured).
 //  - `knockback` m/s along (dirX, dirZ).
 
-import { protectedRide } from '../enemies/director';
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from './actor';
 import { PLAYER_START, TOWN } from '../world/zone';
 import { isPulpitHoistStop, onPulpitDock, PULPIT_HOIST } from '../world/pulpitHoist';
-import { huntApproach, huntHints } from '../enemies/director';
+import { huntApproach, huntHints, protectedRide, readingDialogue } from '../enemies/director';
 import { respawnSpot } from './unstuck';
 import { findOpenGround, HERO, onTerrain, reachFrom, type Spot } from '../core/openGround';
 import { requestSave, type SaveHandler } from '../rpg/save';
@@ -166,7 +165,7 @@ export class Player extends Actor {
 
   /** True while hits pass through (dodge i-frames, skill i-frames, respawn grace, dead). */
   get iframes(): boolean {
-    if (!this.alive || this.invulnTime > 0) return true;
+    if (!this.alive || this.invulnTime > 0 || readingDialogue()) return true;
     if (G.motor?.invulnerable) return true;
     const c = G.combat as unknown as { iframes?: boolean } | undefined;
     return !!c?.iframes;
@@ -211,6 +210,9 @@ export class Player extends Actor {
   update(dt: number): void {
     this.syncFromSystems();
     if (this.invulnTime > 0) this.invulnTime -= dt;
+    // A hit already in flight can cross the frame where the page closes.
+    // Allow enough time to see the field and take back control.
+    if (readingDialogue()) this.invulnTime = Math.max(this.invulnTime, 0.45);
     if (this.perfectCd > 0) this.perfectCd -= dt;
     // Walking into Lastwater makes it the rest point.
     if (!this.townKnown && Math.hypot(this.pos.x - TOWN.x, this.pos.z - TOWN.z) < TOWN.r) this.reachTown();
@@ -227,7 +229,7 @@ export class Player extends Actor {
   }
 
   protected override resolveDamage(hit: HitInfo): HitResult {
-    if (!this.alive) return { dealt: 0, killed: false };
+    if (!this.alive || readingDialogue()) return { dealt: 0, killed: false };
     if (hit.attacker?.kind === 'enemy' && protectedRide()) return { dealt: 0, killed: false };
     if (this.iframes) {
       if (hit.attacker) {

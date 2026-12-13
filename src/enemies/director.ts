@@ -18,6 +18,12 @@ export interface Warning {
   duration: number;
 }
 
+// Resolve against the live view. A quest can advance to the next page or the
+// speaker's hub without ever closing the conversation. This isn't a menu pause.
+export function readingDialogue() {
+  return !!G.dialog?.isOpen && !G.boss?.active && !G.trials?.current;
+}
+
 export function protectedRide(): boolean {
   const s = G.singer;
   return !!s?.hasPlayer || s?.mode === 'called' || s?.mode === 'boss' || s?.mode === 'climb'
@@ -109,7 +115,9 @@ export class ThreatDirector {
   }
   rest() { this.hostileAtFire = 0; }
   private sheltered(e:Enemy) {
-    return this.camp && !this.hostileAtFire && !e.scripted && e.tag!==WRECK;
+    // The Saltcutter excursion is a hunt beyond the camp, unlike a live
+    // defence at a site. Attraction or pursuit cannot bring it into the fire.
+    return this.camp && !this.hostileAtFire && (!e.scripted || e.tag === 'ms06_golems') && e.tag!==WRECK;
   }
   private retreat = 0;
   private respite = 0;
@@ -136,7 +144,7 @@ export class ThreatDirector {
 
   /** Boss-created adds can be enabled by their encounter, ambient bystanders cannot. */
   eligible(e: Enemy): boolean {
-    if (this.safe || this.sheltered(e) || sleepingHunt(e.eliteId)) return false;
+    if (this.safe || readingDialogue() || this.sheltered(e) || sleepingHunt(e.eliteId)) return false;
     if (G.boss?.active && e.tag !== 'uc_cantor_adds' && !e.tag?.startsWith('uzur')) return false;
     if (this.duel && this.duel.alive && this.duel.mode === 'combat' && this.duel !== e && e.packId !== this.duel.packId) return false;
     return true;
@@ -178,6 +186,9 @@ export class ThreatDirector {
     enforceLimit();
     for (const e of enemies) {
       if (e.mode !== 'combat' || !e.alive) continue;
+      // Keep the fight and its injuries. A dialogue must not reset or heal
+      // an already engaged enemy. The camp still sends pursuers home.
+      if (readingDialogue() && !this.sheltered(e) && !this.safe) continue;
       if (!this.eligible(e)) {
         e.startReturn();
         if(this.sheltered(e)) e.vel.multiplyScalar(.2);

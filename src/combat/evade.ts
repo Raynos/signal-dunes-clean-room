@@ -1,10 +1,11 @@
 // Report only actual collisions rejected *because* a dodge covers them.
 // The paths below exit before Player.resolveDamage, which reports direct hits.
+import { readingDialogue } from '../enemies/director';
 import { G } from '../core/g';
 import type { ActorRef } from '../core/events';
 
 export function evaded(attacker: ActorRef | null | undefined) {
-  if (!attacker || !G.player?.alive || !G.motor?.invulnerable || G.player.invulnTime > 0 ||
+  if (!attacker || readingDialogue() || !G.player?.alive || !G.motor?.invulnerable || G.player.invulnTime > 0 ||
       (G.combat as {iframes?: boolean} | undefined)?.iframes) return;
   G.events?.emit('combat:evaded',{attacker});
 }
