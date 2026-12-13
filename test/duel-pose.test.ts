@@ -6,6 +6,7 @@ import { Cantor } from '../src/boss/cantor';
 import { seedBoss } from '../src/boss/util';
 import { CantorPose, gesture, RuskPose } from '../src/combat/duelPose';
 import type { CreaturePose } from '../src/core/contracts';
+import { Story } from '../src/quests/story';
 import { Camels } from '../src/mounts/camels';
 import { TerrainData } from '../src/world/height';
 import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
@@ -136,6 +137,21 @@ describe('Gate and choir support targets',()=>{
     expect(d.latches).toBe(1);
     expect(d.received).toBe(0);
   },30000);
+
+  it('records Rusk’s lost saddle in the Story save on an actual whip pull',()=>{
+    const previous=G.story;
+    const story=G.story=new Story();
+    try {
+      const r=gate(183,-5);
+      d.until(()=>r.saddleOpen);
+      expect(story.has('rusk_unseated')).toBe(false);
+      expect(r.onWhipPull(d.player)).toBe(true);
+      expect(r.mounted).toBe(false);
+      const restored=new Story();
+      restored.deserialize(story.serialize());
+      expect(restored.has('rusk_unseated')).toBe(true);
+    } finally { G.story=previous; }
+  });
 
   it('hits the planted baton point as the ring reaches the floor',()=>{
     const boss=choir(1);
