@@ -240,14 +240,16 @@ async function checkPrompt(){
     const ring=document.querySelector('.stick .ring');
     return {courier:courierPromptBounds(innerWidth,innerHeight,G.motor.pos.clone()),
       stick:ring?.getBoundingClientRect().toJSON(),markers:[...document.querySelectorAll('.np.on[data-fac="npc"], .w-grap.on, .wp.on')]
-        .map(n=>({label:n.innerText, box:n.getBoundingClientRect().toJSON()}))};
+        .map(n=>({label:n.innerText, box:n.getBoundingClientRect().toJSON(),
+          copy:[...n.querySelectorAll('.nt, .ttl')].map(text=>({text:text.innerText,size:getComputedStyle(text).fontSize,color:getComputedStyle(text).color})),
+          backing:n.querySelector('.nameplate-copy') ? getComputedStyle(n.querySelector('.nameplate-copy')).backgroundColor : null}))};
   })()`);
   if(!prompt)throw Error('No contextual hit target.');
   const intersects=box=>!!box && prompt.x<box.right && prompt.x+prompt.w>box.left && prompt.y<box.bottom && prompt.y+prompt.h>box.top;
   const bodyOverlap=intersects(courier), stickOverlap=intersects(stick);
   const overlaps=frame.overlaps.filter(row=>row.roles.includes('prompt'));
   const markerOverlap=markers.filter(marker=>intersects(marker.box));
-  report.prompt={viewport:frame.viewport,prompt,courier,stick,bodyOverlap,stickOverlap,markerOverlap,overlaps,outside:frame.outside.filter(row=>row.role==='prompt')};
+  report.prompt={viewport:frame.viewport,prompt,courier,stick,markers,bodyOverlap,stickOverlap,markerOverlap,overlaps,outside:frame.outside.filter(row=>row.role==='prompt')};
   if(values.strict && (bodyOverlap || stickOverlap || markerOverlap.length || overlaps.length || prompt.blocked || report.prompt.outside.length)) {
     throw Error('The contextual action covers a protected part of the frame.');
   }
