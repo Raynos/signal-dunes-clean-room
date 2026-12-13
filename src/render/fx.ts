@@ -16,6 +16,7 @@ import { StrikeLines } from './strikeLines';
 import { DiveShadows } from './diveShadow';
 import { WakeMesh } from './wakeMesh';
 import { LashLine } from './lashLine';
+import { flightArrow } from './viewmodel';
 import { BladeTrail } from './bladeTrail';
 import { groundYBelow } from '../core/physics';
 import { clamp01, lerp } from '../core/math';
@@ -537,6 +538,7 @@ export class Fx {
   readonly bladeTrail = new BladeTrail(G.scene);
   private shots: Shot[] = [];
   private shotGeo: Record<string, THREE.BufferGeometry> = {};
+  private readonly courierArrow=flightArrow();
   private shotMat: THREE.MeshBasicMaterial;
   private shotGlow: THREE.MeshBasicMaterial;
   private readonly line = new LashLine();
@@ -1133,11 +1135,13 @@ export class Fx {
     const k = e.kind;
     const geo = k.includes('bullet') || k.includes('round') ? 'bullet' : k.includes('javelin') ? 'javelin' : k.includes('spine') || k.includes('shard') || k.includes('quill') ? 'spine'
       : k.includes('arrow') || k.includes('bolt') ? 'arrow' : 'orb';
-    s.mesh.geometry = this.shotGeo[geo];
-    s.mesh.material = geo === 'bullet' || geo === 'orb' ? this.shotGlow : this.shotMat;
+    const courier=!e.hostile && k.includes('arrow');
+    s.mesh.geometry = courier ? this.courierArrow.geometry : this.shotGeo[geo];
+    s.mesh.material = courier ? this.courierArrow.material :
+      geo === 'bullet' || geo === 'orb' ? this.shotGlow : this.shotMat;
     s.mesh.scale.setScalar(geo === 'orb' && k.includes('sand') ? 1.6 : 1);
     s.mesh.visible = true;
-    s.on = true; s.id = e.id; s.kind = geo;
+    s.on = true; s.id = e.id; s.kind = courier && k==='sung_arrow' ? 'sung' : geo;
     s.x = e.x; s.y = e.y; s.z = e.z; s.vx = e.vx; s.vy = e.vy; s.vz = e.vz; s.g = e.gravity; s.hostile = e.hostile;
     s.age = 0; s.acc = 0;
   }
@@ -1251,6 +1255,14 @@ export class Fx {
       while (s.acc >= 1) {
         s.acc -= 1;
         if (s.hostile) this.glow.add(s.x, s.y, s.z, 0, 0, 0, 0.3, 0.05, 0.005, 2.2, 0.5, 0.2, 0.55, GLOW, 0, 0);
+        // Keep the perfect beat on the moving shot. A ground ring at
+        // eye height crosses the sight on every descent of the saddle.
+        else if(s.kind==='sung'){
+          const lag=s.acc/60;
+          if(s.age-lag<.04)continue;
+          this.glow.add(s.x-s.vx*lag,s.y-s.vy*lag,s.z-s.vz*lag,s.vx*.26,s.vy*.26,s.vz*.26,.145,
+            .023,.005,.78,2.5,3.4,.82,GLOW,0,.06);
+        }
         else this.glow.add(s.x, s.y, s.z, 0, 0, 0, 0.2, 0.028, 0.004, 1.3, 1.1, 0.8, 0.4, GLOW, 0, 0);
       }
     }
