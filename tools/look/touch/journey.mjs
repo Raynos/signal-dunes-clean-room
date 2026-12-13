@@ -17,6 +17,7 @@ const { values: options } = parseArgs({ options: {
   seed: { type: 'string' },
   reload: { type: 'boolean', default: false },
   'lash-receipt': { type: 'boolean', default: false },
+  'watch-receipt': { type: 'boolean', default: false },
   verifyMenus: { type: 'boolean', default: false },
   verifyMount: { type: 'boolean', default: false },
   'ram-legs': { type: 'boolean', default: false },
@@ -99,6 +100,7 @@ let lookingForScout = false;
 let recordOnContinue = false;
 let warned = false;
 let interrupted = false;
+const watchFrames = new Set();
 process.on('SIGINT', () => { interrupted = true; });
 
 try {
@@ -126,6 +128,7 @@ try {
   while (!interrupted && Date.now() - begin < Number(options.seconds) * 1000) {
     const s = await read();
     if (!s) throw new Error('The live page stopped providing state.');
+    if (options['watch-receipt'] && ['rock','brask'].includes(s.step) && !s.panel) await recordWatch(s);
     const reachedStop = options.until.startsWith('rest_') && s.mode !== 'external' &&
       await phone.page.eval(`${saveStop} === ${JSON.stringify(options.until)}`);
     if (s.panel === 'ending' || s.step === options.until || s.quest === options.until || reachedStop) {
@@ -178,6 +181,22 @@ try {
     if (s && !s.panel && s.hp > 0 && (!options['leave-active'] || warned || interrupted)) await phone.pad('pause').catch(() => false);
     phone.log('finish', { state: s, blocked: warned, exceptions: phone.audioWarnings });
   } finally { phone.page.close(); }
+}
+
+async function recordWatch(s) {
+  const sample = await phone.page.eval(`(() => {
+    const hud=G.ui.hud, pin=hud.waypoints[0], route=hud.route, m=G.motor;
+    const marker=document.querySelector('.wp.on .dist')?.textContent ?? null;
+    const range=pin&&Math.hypot(pin.x-m.pos.x,(pin.y??m.pos.y)-m.pos.y,pin.z-m.pos.z);
+    return {track:document.querySelector('.track-line')?.textContent??'',next:route?.next,final:route?.final,
+      marker,range,routeDistance:route?.distance,position:m.pos.toArray(),grounded:m.grounded,hp:G.rpg.hp};
+  })()`);
+  const phase = s.step === 'rock' ? s.mode === 'grapple' ? 'catch' : s.y > 11 ? 'rim' : 'approach'
+    : s.mode==='slide' ? 'slide' : /striped gate/.test(sample.track) ? 'striped-gate' : /sand chute/.test(sample.track) ? 'chute' : s.y < -9 ? 'town' : 'watch';
+  if(watchFrames.has(phase))return;
+  watchFrames.add(phase);
+  phone.log('watch-route',{phase,...sample});
+  await phone.screenshot(`watch-route-${phase}`);
 }
 
 async function enter() {
