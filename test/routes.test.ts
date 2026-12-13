@@ -3,6 +3,8 @@ import { G } from '../src/core/g';
 import { Routes } from '../src/worldlogic/routes';
 import { Discovery } from '../src/worldlogic/discovery';
 import { Interactables } from '../src/worldlogic/interact';
+import { Npcs } from '../src/worldlogic/npcs';
+import { raycastWorld } from '../src/core/physics';
 import { QuestGate } from '../src/worldlogic/questGate';
 import { Weather } from '../src/worldlogic/weather';
 import { WorldScript } from '../src/worldlogic/world';
@@ -50,6 +52,25 @@ describe('route service', () => {
     expect(view.blocked).toBe(false);
     expect(Math.hypot(arrival.x - bed.x, arrival.z - bed.z)).toBeLessThan(bed.r!);
     expect(findOpenGround(bed.x, G.terrain.heightAt(bed.x, bed.z) + 0.25, bed.z, 0.4)).not.toBeNull();
+  });
+
+  test('the reached Kesh camp leads to a visible, ground-level conversation', () => {
+    const routes = new Routes();
+    const registry = new Interactables();
+    const actor = new Npcs(registry).get('kesh')!;
+    const {x, y, z} = actor.pos;
+    expect(raycastWorld(x, 65, z, 0, -1, 0, 90).y).toBeCloseTo(y, 1);
+    // The exact standing point of an earned Continue, at the south edge of the shoulder.
+    place(170.35492, 87.53667, -14.14803);
+    const target = {x, y, z, near: 2.65, name: 'Talk to Kesh'};
+    const view = routes.routeTo(target)!;
+    expect(view.blocked).toBe(false);
+    expect(Math.hypot(view.next.x-x, view.next.z-z)).toBeLessThan(2.8);
+    const a = {x: 171.29, z: 82.868, y: G.terrain.heightAt(171.29, 82.868)};
+    expect(routes.walk(G.motor.pos, a)).toHaveLength(1);
+    const dx = x - a.x, dz = z - a.z, length = Math.hypot(dx, dz);
+    const prompt = registry.get('npc_kesh')!;
+    expect(length > .1 && registry.score(prompt, a.x, a.y, a.z, dx/length, dz/length) >= 0).toBe(true);
   });
 
   test('the scout’s cord is on open ground off the evacuation lane', async () => {
