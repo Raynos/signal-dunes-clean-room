@@ -1,0 +1,111 @@
+// A whole district has one material. Retain that single draw while selecting its visible tiles
+// independently for each lens and each shadow. Vertex attributes, topology and collision stay
+// untouched. A cell contains full triangles, including their extents outside the nominal cell.
+import * as THREE from 'three';
+
+type Indices = Uint16Array | Uint32Array;
+type Tile = { bounds: THREE.Box3; start: number; end: number };
+interface Table { source: Indices; tiles: Tile[] }
+
+const bypass = new URLSearchParams(globalThis.location?.search).get('nocull');
+export const skipCut = (name: string) => bypass === 'all' || bypass === name;
+
+/** Reorder triangles by the cell containing their centroid once, during construction. */
+export function tilesFor(geometry: THREE.BufferGeometry, width: number, sway = 0): Table {
+  const pos = geometry.getAttribute('position');
+  const input = geometry.index!;
+  const sorted = new Map<number, { bounds: THREE.Box3; ids: number[] }>();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const step = 1 / (3 * width);
+  for (let i = 0; i < input.count; i += 3) {
+    const ai = input.getX(i), bi = input.getX(i + 1), ci = input.getX(i + 2);
+    a.fromBufferAttribute(pos, ai);
+    b.fromBufferAttribute(pos, bi);
+    c.fromBufferAttribute(pos, ci);
+    const x = Math.floor((a.x + b.x + c.x) * step);
+    const y = Math.floor((a.y + b.y + c.y) * step);
+    const z = Math.floor((a.z + b.z + c.z) * step);
+    const key = x * 1048576 + y * 1024 + z;
+    let entry = sorted.get(key);
+    if (!entry) {
+      entry = { bounds: new THREE.Box3(), ids: [] };
+      sorted.set(key, entry);
+    }
+    entry.ids.push(ai, bi, ci);
+    entry.bounds.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+  }
+  const source: Indices = input.array instanceof Uint32Array ? new Uint32Array(input.count) : new Uint16Array(input.count);
+  let start = 0;
+  const tiles: Tile[] = [];
+  for (const { bounds, ids } of sorted.values()) {
+    source.set(ids, start);
+    tiles.push({ bounds: bounds.expandByScalar(sway), start, end: start + ids.length });
+    start += ids.length;
+  }
+  return {source, tiles};
+}
+
+export class VisibleTiles {
+  readonly attribute: THREE.BufferAttribute;
+  readonly mask: Uint8Array;
+  private readonly frustum = new THREE.Frustum();
+  private readonly matrix = new THREE.Matrix4();
+  count = 0;
+  constructor(private table: Table) {
+    this.mask = new Uint8Array(table.tiles.length);
+    this.attribute = new THREE.BufferAttribute(table.source.slice(), 1).setUsage(THREE.DynamicDrawUsage);
+  }
+
+  /** Cache surviving tiles, not the camera position. Small rotations usually cost no upload. */
+  select(camera: THREE.Camera, world: THREE.Matrix4) {
+    this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(world);
+    const f = this.frustum.setFromProjectionMatrix(this.matrix);
+    const { source, tiles } = this.table;
+    let changed = false;
+    for (let i = 0; i < tiles.length; i++) {
+      const v = f.intersectsBox(tiles[i].bounds) ? 1 : 0;
+      if (v !== this.mask[i]) { this.mask[i] = v; changed = true; }
+    }
+    if (!changed) return;
+    const buffer = this.attribute;
+    let n = 0;
+    for (let i = 0; i < tiles.length; i++) {
+      if (!this.mask[i]) continue;
+      const { start, end } = tiles[i];
+      buffer.array.set(source.subarray(start, end), n);
+      n += end - start;
+    }
+    this.count = n;
+    if (!n) return;
+    buffer.clearUpdateRanges();
+    buffer.addUpdateRange(0, n);
+    buffer.needsUpdate = true;
+  }
+}
+
+/** Only install on a static mesh with its own index. Restore the original for solid queries. */
+export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0) {
+  const geo = mesh.geometry;
+  const original = geo.index;
+  if (skipCut('tiles') || !original || original.count < 3000) return;
+  const table = tilesFor(geo, width, sway);
+  if (table.tiles.length < 3) return;
+  const views = new WeakMap<THREE.Camera, VisibleTiles>();
+  const near = new VisibleTiles(table);
+  let main: THREE.Camera | undefined;
+  function select(camera: THREE.Camera) {
+    main ??= camera;
+    let v = camera === main ? near : views.get(camera);
+    if (!v) { v = new VisibleTiles(table); views.set(camera,v); }
+    v.select(camera, mesh.matrixWorld);
+    geo.setIndex(v.attribute);
+    geo.setDrawRange(0,v.count);
+  }
+  function restore() {
+    geo.setIndex(original);
+    geo.setDrawRange(0,Infinity);
+  }
+  mesh.onBeforeRender = (_renderer, _scene, camera) => select(camera);
+  mesh.onBeforeShadow = (_renderer, _scene, _camera, shadow) => select(shadow);
+  mesh.onAfterShadow = mesh.onAfterRender = restore;
+}

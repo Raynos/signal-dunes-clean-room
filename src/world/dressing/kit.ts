@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { G } from '../../core/g';
+import { tileMesh } from '../../render/visibility';
 import { U, atmo } from '../../render/atmosphere';
 import { mulberry32, type Rng } from '../../core/math';
 import { addStaticBox, addStaticCylinder, addStaticTrimesh } from '../../core/physics';
@@ -200,6 +201,7 @@ export class Batch {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
+    tileMesh(mesh, 10, 1.2);
     // release the build buffers
     this.pos = new Float32Array(0); this.nor = new Int8Array(0); this.col = new Uint16Array(0); this.uv = new Float32Array(0); this.surf = new Uint8Array(0); this.idx = new Uint32Array(0);
     return mesh;
@@ -606,6 +608,7 @@ export class RockBatch {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
+    tileMesh(mesh, 14);
     if (this.cidx.length) addStaticTrimesh(new Float32Array(this.cpos), new Uint32Array(this.cidx));
     this.pos = []; this.nor = []; this.dust = []; this.idx = []; this.cpos = []; this.cidx = [];
     return mesh;
