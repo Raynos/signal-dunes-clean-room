@@ -3,6 +3,8 @@ import { DoubleSide,MeshBasicMaterial,Raycaster,Line3, PerspectiveCamera, Vector
 import { G } from '../src/core/g';
 import { singerFooting } from '../src/mounts/singerFrame';
 import { SingerRig } from '../src/render/singerRig';
+import { Camels } from '../src/mounts/camels';
+import { CAMEL_TUNING } from '../src/mounts/camel';
 import { Singer } from '../src/mounts/singer';
 import { CameraRig } from '../src/entities/cameraRig';
 import { Story } from '../src/quests/story';
@@ -222,3 +224,92 @@ it.each([30,60])('keeps the Gilt Finback off a real catch, dive, breach and land
     Object.assign(G,old);
   }
 },30000);
+
+// Saddle and rider from the last mounted sample of the real
+// three-fight relay at t=229.485. The cast came 1.03 seconds later.
+// In the original trace a forward leap passed inside plate three.
+it.each([30,60,120])('vaults the moving Singer in the relay at %i Hz',hz=>{
+  const d=new Duel(33.5,-119.3,15,undefined,hz);
+  const s=G.singer=new Singer(),m=d.motor;
+  const seat=s.segments[s.tuning.riderSeg], p=m.pos;
+  G.story=new Story();
+  G.story.set('boss_active',true);
+  G.cam=new CameraRig();
+  s.setLeash({x:40,z:-117},170);
+  const grip=new Vector3(34.7,30.01,-130.4);
+  const target={active:true,grip,def:['rib'],visible:()=>true};
+  G.uzur={shoulder:{beds:[target]}};
+  try {
+    // The held forward case keeps adding the actual air correction.
+    // Immediate Jump release, full stick deflection, slow turns and
+    // an uphill breach are independent of the prior ground jump.
+    const cases=[
+      {yaw:.87,grade:.339,speed:16,right:0,forward:1,want:1,real:true},
+      {yaw:.87,grade:.339,speed:16,right:-1,forward:0,want:-1},
+      {yaw:.87,grade:.339,speed:16,right:1,forward:0,want:1},
+      {yaw:.87,grade:.339,speed:16,right:0,forward:0,want:1},
+      {yaw:.87,grade:.339,speed:16,right:0,forward:0,want:-1,hidden:true},
+      {yaw:0,grade:.88,speed:16,right:0,forward:1,want:-1},
+      {yaw:0,grade:-.89,speed:16,right:0,forward:1,want:-1},
+      {yaw:0,grade:0,speed:2,right:0,forward:1,want:-1},
+    ];
+    for(const c of cases){
+      const {yaw,grade,speed,right,forward,want}=c;
+      const label=JSON.stringify(c), axis=new Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+      seat.dir.set(-Math.sin(yaw),grade,-Math.cos(yaw)).normalize();
+      seat.pos.set(32.57,c.real?-6.54:32,-120.3);
+      const launch=singerFooting(seat,.031,new Vector3());
+      target.visible=()=>!c.hidden && yaw>0;
+      s.mode='riding';s.heading=yaw;s.speed=speed;
+      (s as any).vy=c.real?5.42:0;
+      m.setExternal(true);
+      p.copy(launch);
+      G.cam.yaw=yaw;
+      d.walk(right,forward);
+      s.dismiss('leap');
+      expect(m.vel.dot(axis)*want,label).toBeGreaterThan(8.5);
+      expect(m.vel.y).toBeLessThanOrEqual(17);
+      const out=new Vector3(), q=new Vector3();
+      let separation=Infinity,late=Infinity;
+      for(let f=1;f<=hz;f++) {
+        m.update(d.dt,yaw);
+        out.subVectors(p,seat.pos);
+        const gap=q.copy(out).addScaledVector(seat.dir,-out.dot(seat.dir)).length()-seat.radius;
+        if(f>=hz*.15)separation=Math.min(separation,gap);
+        if(f>=hz*.78)late=Math.min(late,q.subVectors(p,launch).dot(axis)*want);
+      }
+      if(process.env.SINGER_TRACE)console.log(label,separation,late,p.toArray());
+      expect(separation,label).toBeGreaterThan(.17);
+      if(c.real){
+        // The steep sand bank cuts the arc at .73 s. Trace the cast
+        // against the body where it swam at +1.03 in the old run.
+        expect(m.state).toBe('slide');
+        const line=new Line3(p.clone().add(new Vector3(0,1.45,0)),grip);
+        for(const row of [[20.92,-1.76,-130.36],[23.44,-2.44,-128.28],[25.86,-3.45,-126.22]]){
+          const body=new Vector3(...row);
+          expect(line.closestPointToPoint(body,true,q).distanceTo(body)).toBeGreaterThan(5.25);
+        }
+      }else expect(late,label).toBeGreaterThan(4.85);
+    }
+  } finally {
+    s.dispose();d.close();
+    G.story=G.uzur=G.singer=undefined;
+  }
+},30000);
+
+it('preserves the camel leap speed when releasing the dismount hold',()=>{
+  const d=new Duel(15,5),m=d.motor;
+  G.story=new Story();
+  G.story.set('unlock:camel');
+  const camels=G.camels=new Camels();
+  try{
+    expect(camels.restartRace()).toBe(true);
+    camels.dismount('leap');
+    expect(m.state).toBe('air');
+    m.update(d.dt,0);
+    expect(m.vel.y).toBeCloseTo(CAMEL_TUNING.leapUp-m.tuning.gravityUp*d.dt,4);
+  }finally{
+    camels.dispose();d.close();
+    G.story=G.camels=undefined;
+  }
+});
