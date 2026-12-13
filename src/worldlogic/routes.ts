@@ -8,6 +8,7 @@ import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH,
 import type { Waypoint } from '../quests/questSystem';
 import { watchChuteSpine } from '../world/dressing/watchChute';
 import { ERG_RUNOUT, RAZOR_TRAIL, razorTrailDistance } from '../world/razorTrail';
+import { MIRROR_RADIUS, WELL_RADIUS, waterLevel } from '../world/waterLevel';
 
 export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
 export interface RoutePin { x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
@@ -217,7 +218,7 @@ export class Routes {
 
   private ergApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; action?: RoutePoint } | null {
     if (dist2(final, POI.spire_erg) > 32) return null;
-    const runout = this.ergRunout(from, final, mounted);
+    const runout = this.ergRunout(from, final, mounted, !mounted && this.onThreadneedleFace(from));
     if (runout) return { path: runout };
     if (from.x < -175 || (from.x < -116 && from.z >= 127)) return null;
     const path: RoutePoint[] = [];
@@ -232,6 +233,16 @@ export class Routes {
     path.push(...ridge.path);
     const arrival = this.ergRunout(path.at(-1)!, final, false, true);
     return arrival ? { path: [...path, ...arrival], action: ridge.action } : null;
+  }
+
+  private onThreadneedleFace(from: RoutePoint): boolean {
+    if (from.y < 18) return false;
+    const [ax, az] = RAZOR_TRAIL.at(-1)!;
+    const [bx, bz] = ERG_RUNOUT[0];
+    if (Math.hypot(from.x - bx, from.z - bz) < 3.4) return false;
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((from.x - ax) * dx + (from.z - az) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(from.x - ax - t * dx, from.z - az - t * dz) < 8;
   }
 
   private ergRunout(from: RoutePoint, final: RoutePoint, wide: boolean, fromRidge = false): RoutePoint[] | null {
@@ -415,12 +426,14 @@ export class Routes {
 
   /** Quest pins belong to the object or place. Navigation can end at its usable edge. */
   private destinationPath(from: Place, goal: RoutePoint, wide: boolean): RoutePoint[] | null {
-    const radius = Math.min(42, goal.near ?? 0);
+    const wet = waterLevel(goal.x, goal.z, G.terrain) > goal.y + 0.4;
+    const shore = dist2(goal, POOL) < WELL_RADIUS ? POOL.r + 1.75 : MIRROR_RADIUS + 1.0;
+    const radius = Math.min(42, goal.near ?? (wet ? shore / 0.78 : 0));
     if (radius < 2 || this.clear(from, goal, wide)) return this.surfacePath(from, goal, wide);
     const bearing = Math.atan2(from.z - goal.z, from.x - goal.x);
     const probes = [0, -1, 1, -2, 2, -3, 3, 4].map((turn) => {
       const a = bearing + turn * Math.PI / 4, r = radius * 0.78;
-      return point(goal.x + Math.cos(a) * r, goal.z + Math.sin(a) * r, 'Reach the marked area');
+      return point(goal.x + Math.cos(a) * r, goal.z + Math.sin(a) * r, wet ? 'Reach the shore' : 'Reach the marked area');
     }).filter((q) => Math.abs(q.x) < PLAY_HALF && Math.abs(q.z) < PLAY_HALF &&
       (radius > 8 || Math.abs(q.y - goal.y) < 1.8));
     for (const q of probes) if (this.clear(from, q, wide)) return [q];
@@ -486,7 +499,8 @@ export class Routes {
       const y = surfaceY(x, z);
       if (blockade && Math.hypot(x - blockade.x, z - blockade.z) < keepOut) return false;
       if (Math.abs(x) > PLAY_HALF + 0.5 || Math.abs(z) > PLAY_HALF + 0.5) return false;
-      if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + (wide ? 0.75 : -0.8) && y < POOL.waterY - 0.4) return false;
+      const well = (x - POOL.x) ** 2 + (z - POOL.z) ** 2;
+      if (waterLevel(x, z, G.terrain) > y + 0.4 && (well >= WELL_RADIUS ** 2 || well < (POOL.r + (wide ? 0.75 : -0.8)) ** 2)) return false;
       const seg = dist3({ x: px, y: py, z: pz }, { x, y, z });
       if (Math.abs(y - py) > len / count * (wide ? 0.57 : 0.88) + 0.25) return false;
       if (G.physics) {

@@ -2,8 +2,9 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { G } from '../src/core/g';
 import { Routes } from '../src/worldlogic/routes';
 import { NPC } from '../src/world/cast';
-import { LASTWATER_REST, POI } from '../src/world/zone';
+import { ERG_KEYWAY, LASTWATER_REST, POI } from '../src/world/zone';
 import { RAZOR_TRAIL } from '../src/world/razorTrail';
+import { waterLevel } from '../src/world/waterLevel';
 import { buildWorld } from './world';
 import { Undercroft } from '../src/dungeon/dungeon';
 import { Story } from '../src/quests/story';
@@ -57,6 +58,19 @@ describe('route service', () => {
     const view = routes.routeTo({ x: -36, z: -14, y: 14, name: 'West lookout' })!;
     expect(view.path.length).toBeGreaterThan(1);
     expect(view.path[0]).not.toEqual(view.final);
+  });
+
+  test('a Hidden Pool chart pin leads to reachable shore and a walking route avoids the flooded floor', () => {
+    const routes = new Routes();
+    place(204, -49);
+    const { x, z } = POI.mirror_pool;
+    const view = routes.routeTo({ x, z, name: 'Hidden Pool' })!;
+    expect(view.final).toMatchObject({ x, z });
+    expect(view.blocked).toBe(false);
+    const shore = view.path.at(-1)!;
+    expect(shore.name).toBe('Reach the shore');
+    expect(waterLevel(shore.x, shore.z, G.terrain) - shore.y).toBeLessThanOrEqual(0.4);
+    expect(routes.walk(G.motor.pos, { x, z })).toEqual([]);
   });
 
   test('routes from the Hall through the correct door and gallery to the Stair', () => {
@@ -148,6 +162,11 @@ describe('route service', () => {
     const landing = routes.routeTo({ x, z, name: 'Erg Spire', near: 40 })!;
     expect(landing.blocked).toBe(false);
     expect(landing.next).toMatchObject({ x: -128, z: 116 });
+    for (const [sx, sy, sz] of [[-159.46, 39.33, 129.55], [-147.6, 32, 124]]) {
+      place(sx, sz, sy);
+      expect(routes.routeTo({ ...ERG_KEYWAY.pry, name: 'Erg keyway', near: 3.65 })?.next)
+        .toMatchObject({ x: -128, z: 116, name: 'Slide off toward Threadneedle’s runout' });
+    }
   });
 
   test('a return from the south gate toward Erg does not pin the gate underfoot', () => {
