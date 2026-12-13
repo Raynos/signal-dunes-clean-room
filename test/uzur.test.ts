@@ -479,7 +479,39 @@ describe('Scouts at the edge',()=>{
       expect(d.motor.rescues).toBe(0);
     }finally{G.quests=undefined;}
   },30000);
+
+  it.each([4,5,6])('keeps %i broken joints down at a reached checkpoint',n=>{
+    const site={x:16.321177,z:-131.692923,yaw:2.042112};
+    start(ids.slice(0,n),site);
+    const saved=u.serialize();
+    try {
+      G.quests={currentStep:()=>({id:n===6?'crown':'chest'})};
+      d.motor.teleport(8.5,G.terrain.heightAt(8.5,-5.6)+.1,-5.6);
+      u.restore(saved);
+      d.frame(122);
+      expect(u.state).toBe('roam');
+      expect(u.move).toBe('none');
+      expect(u.serialize()).toMatchObject(site);
+      const p=u.approachSpot()!;
+      trace('low',n,p);
+      expect(Math.abs(angleDelta(p.yaw,site.yaw+Math.PI))).toBeLessThan(1);
+      d.motor.teleport(p.x,p.y,p.z,p.yaw);
+      d.frame(6);
+      expect(u.state).toBe('fight');
+      expect(u.phase).toBe(n===6?3:2);
+      d.motor.teleport(8.5,G.terrain.heightAt(8.5,-5.6)+.1,-5.6);
+      d.frame(8);
+      expect(u.move).toBe('none');
+      const unengaged=u.serialize();
+      d.frame(74);
+      expect(u.serialize()).toMatchObject(unengaged);
+      u.restore(saved,false);
+      d.frame(4);
+      expect(u.serialize()).toMatchObject({...west,broken:ids.slice(0,n)});
+    }finally{G.quests=undefined;}
+  },30000);
 });
+
 describe('Ending',()=>{
   it.each(['continuous','heart','collapse','quiet','memory','legacy'])('pays after silence with %s',from=>{
     start(ids);
