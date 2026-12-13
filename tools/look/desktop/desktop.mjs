@@ -54,6 +54,7 @@ export class Desktop {
     }
     const page=await connect(endpoint.split('\n').pop().trim());
     const desk=new Desktop(page,dir);
+    desk.session=session;desk.mark('session');
     try{
       await page.viewport(1280,800,1);
       if(await page.eval('location.href')!==url||reload)await page.open(url);
@@ -84,7 +85,14 @@ export class Desktop {
     appendFileSync(resolve(this.dir,'trace.jsonl'),JSON.stringify(record)+'\n');
     if(show)console.log(record.at.slice(11,19),kind,JSON.stringify(data).slice(0,480));
   }
-  async read(){return this.page.eval(read,4500);}
+  async read(){
+    // A long continuous CDP ride doesn't count as a CLI request for the session timer.
+    if(this.session&&this.ready('session',70)){
+      this.mark('session');
+      await ab(this.session,'get','url');
+    }
+    return this.page.eval(read,4500);
+  }
   async shot(name){
     const stem=`${this.start}-${String(++this.index).padStart(3,'0')}-${name}`;
     writeFileSync(resolve(this.dir,stem+'.jpg'),await this.page.shot(1280,800,1,90));
