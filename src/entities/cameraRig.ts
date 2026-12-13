@@ -2,6 +2,8 @@
 // Framing is tuned separately for portrait and landscape; everything eases, nothing cuts.
 
 import * as THREE from 'three';
+import { CameraArm } from './cameraArm';
+import { DuelFrame } from './duelFrame';
 import { G } from '../core/g';
 import type { CameraRigApi, CameraMode } from '../core/contracts';
 import { groundYBelow, raycastWorld } from '../core/physics';
@@ -42,6 +44,7 @@ const _r = new THREE.Vector3();
 const _p = new THREE.Vector3();
 const _eye = new THREE.Vector3();
 const _piv = new THREE.Vector3();
+const _anchor = new THREE.Vector3();
 
 export class CameraRig implements CameraRigApi {
   mode: CameraMode = 'third';
@@ -60,7 +63,9 @@ export class CameraRig implements CameraRigApi {
   private cam: THREE.PerspectiveCamera;
   private pivot = new THREE.Vector3();
   private dist = 5;
-  private boom = 5;
+  private arm = new CameraArm();
+  private duel = new DuelFrame();
+  get boom() { return this.arm.reach; }
   private adsT = 0;
   private adsOn = false;
   private adsFov = 40;
@@ -142,6 +147,8 @@ export class CameraRig implements CameraRigApi {
     this.yaw = yaw;
     this.pitch = pitch;
     this.started = false;
+    this.arm.reset();
+    this.duel.reset();
   }
 
   update(dt: number) {
@@ -171,6 +178,10 @@ export class CameraRig implements CameraRigApi {
     this.pitch = clamp(this.pitch, pMin, pMax);
     this.sinceLook = Math.abs(look.yaw) + Math.abs(look.pitch) > 1e-4 ? 0 : this.sinceLook + dt;
 
+    const settings = G.ui?.settings;
+    const reduced = !!settings?.reduceMotion;
+    const followLock = !G.paused && !cine.active && this.mode === 'third' && !this.follow && !this.adsOn;
+    this.duel.update(this,dt,followLock,Math.abs(look.yaw)+Math.abs(look.pitch),reduced);
     const speed = m.speed;
     const sliding = m.state === 'slide';
     // Long boom (the Singer): with thumbs busy, settle high and look down the length of the thing.
@@ -180,7 +191,7 @@ export class CameraRig implements CameraRigApi {
     const folYaw = this.follow ? this.follow.yaw : undefined;
     if (folYaw !== undefined && this.sinceLook > 0.8) this.yaw += angleDelta(this.yaw, folYaw) * (1 - Math.exp(-1.5 * dt));
     // Lazy follow: with thumbs busy, the camera drifts behind the direction of travel.
-    if (folYaw === undefined && this.mode !== 'first' && !m.strafe && !cine.active && speed > 1.2) {
+    if (folYaw === undefined && this.mode !== 'first' && !m.strafe && !cine.active && !G.combat?.lockTarget && speed > 1.2) {
       const device = input.device;
       const want = sliding ? T.followSlide : device === 'kbm' ? 0 : T.followLazy;
       if (want > 0 && this.sinceLook > (sliding ? 0.35 : T.followDelay)) {
@@ -205,7 +216,8 @@ export class CameraRig implements CameraRigApi {
     this.kickY += this.kickVY * dt;
     this.punchFov = damp(this.punchFov, 0, 7, dt);
     this.trauma = Math.max(0, this.trauma - dt * 1.7);
-    const sh = this.trauma * this.trauma;
+    const shake = reduced ? 0 : (settings?.shake ?? 1);
+    const sh = this.trauma * this.trauma * shake;
     const tn = G.time.real * 27;
     const shP = noise2(tn, 1.3, 91) * sh * 0.045;
     const shY = noise2(tn, 7.7, 92) * sh * 0.045;
@@ -219,7 +231,8 @@ export class CameraRig implements CameraRigApi {
 
     // ---- pivot: follows the feet, heavily smoothed in y so steps and bumps do not jitter ----
     const fol = this.follow;
-    const baseH = fol ? fol.height : T.pivotHeight;
+    const baseH = fol ? fol.height : T.pivotHeight + (this.mode === 'mount' ? .53 : 0);
+    const starting = !this.started;
     _piv.set(m.pos.x, m.pos.y + baseH, m.pos.z);
     if (!this.started) {
       this.pivot.copy(_piv);
@@ -233,31 +246,25 @@ export class CameraRig implements CameraRigApi {
     // ---- third-person boom ----
     const mounted = this.mode === 'mount';
     const want = fol ? fol.dist : (mounted ? T.distMount : lerp(T.distPortrait, T.distLandscape, land)) * (1 + this.speedK * 0.22);
-    this.dist = damp(this.dist, want, 4, dt);
+    this.dist = starting ? want : damp(this.dist, want + this.duel.extra, 6, dt);
     const fovBase = lerp(T.fovPortrait, T.fovLandscape, land);
-    const frame = lerp(T.framePortrait, T.frameLandscape, land);
+    const frame = lerp(T.framePortrait, T.frameLandscape, land) * (1-this.duel.weight*.65);
     // Raise the orbit point so the hero sits below centre and the world ahead fills the screen.
     const lift = this.dist * Math.tan((fovBase * Math.PI) / 360) * frame * Math.max(0.25, Math.cos(pitch));
     const shoulder = lerp(T.shoulderPortrait, T.shoulderLandscape, land) * (fol ? 0 : 1);
-    const ox = this.pivot.x + _r.x * shoulder, oy = this.pivot.y + lift, oz = this.pivot.z + _r.z * shoulder;
-    // Collision: pull in instantly, ease back out.
-    let free = this.dist;
-    // A long follow boom (the Singer) rides over the dunes instead of being pulled in by them:
-    // the ground clamp below lifts the camera where a crest gets in the way.
-    const hit = fol ? null : raycastWorld(ox, oy, oz, -_f.x, -_f.y, -_f.z, this.dist + 0.4);
-    if (hit && hit.hit) free = Math.max(0.5, hit.t - 0.35);
-    this.boom = free < this.boom ? free : Math.min(free, this.boom + T.boomOut * dt);
-    _p.set(ox - _f.x * this.boom, oy - _f.y * this.boom, oz - _f.z * this.boom);
-    const gy = G.terrain.heightAt(_p.x, _p.z) + (fol ? 2.5 : 0.35);
-    if (_p.y < gy && m.pos.y > gy - 6) _p.y = gy; // not when the player is underground (the Undercroft)
+    _anchor.copy(this.pivot);
+    _anchor.y += lift;
+    const rise = this.arm.solve(_piv,_anchor,_f,_r,shoulder,this.dist,dt,_p);
+    if (rise > .001) _f.applyAxisAngle(_r,-rise*(1-e));
 
     // ---- first person eye ----
     _eye.set(m.pos.x + _f.x * 0.1, this.pivot.y - T.pivotHeight + T.eyeHeight, m.pos.z + _f.z * 0.1);
     _p.lerp(_eye, e);
 
     // ---- fov ----
-    let fov = lerp(fovBase + this.speedK * T.speedFov, lerp(T.fovFpPortrait, T.fovFpLandscape, land), e);
-    fov = lerp(fov, this.adsFov, this.adsT * e) + this.punchFov;
+    let fov = lerp(fovBase + this.speedK * T.speedFov * (reduced ? .2 : 1) + this.duel.weight*5, lerp(T.fovFpPortrait, T.fovFpLandscape, land), e);
+    fov = lerp(fov, this.adsFov, this.adsT * e) + this.punchFov*shake;
+    this.duel.compose(_p,_f,fov,dt);
 
     // ---- roll: lean with the carve ----
     this.rollS = damp(this.rollS, (sliding ? clamp(-m.carve * 0.035, -0.09, 0.09) : 0) + this.roll, 5, dt);
@@ -265,17 +272,19 @@ export class CameraRig implements CameraRigApi {
     if (cine.blend > 0.001) {
       const c = cine.blend * cine.blend * (3 - 2 * cine.blend);
       _p.lerp(cine.pos, c);
+      this.arm.validate(_p);
       cam.position.copy(_p);
       // look direction blends toward the shot's look-at
       _eye.copy(cine.look).sub(cam.position).normalize();
       _f.lerp(_eye, c).normalize();
       fov = lerp(fov, cine.fov, c);
     } else {
+      this.arm.validate(_p);
       cam.position.copy(_p);
     }
     const yawOut = Math.atan2(-_f.x, -_f.z);
     const pitchOut = Math.asin(clamp(_f.y, -1, 1));
-    cam.rotation.set(pitchOut, yawOut, this.rollS + shR, 'YXZ');
+    cam.rotation.set(pitchOut, yawOut, (reduced ? 0 : this.rollS) + shR, 'YXZ');
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
@@ -283,7 +292,7 @@ export class CameraRig implements CameraRigApi {
     cam.updateMatrixWorld();
 
     // Aim ray: from the lens, along the unshaken view.
-    const ay = this.yaw + this.kickY, ap = clamp(this.pitch + this.kickP, -1.5, 1.5);
+    const ay = yawOut - shY, ap = clamp(pitchOut - shP, -1.5, 1.5);
     this.aimDir.set(-Math.sin(ay) * Math.cos(ap), Math.sin(ap), -Math.cos(ay) * Math.cos(ap));
     this.aimOrigin.copy(cam.position);
   }

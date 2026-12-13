@@ -112,7 +112,8 @@ export async function startGame(stage: Stage) {
   let talkTo: { x: number; z: number } | null = null;
   G.events.on('dialog:open', (e) => {
     const n = G.npcs?.list.find((v: { id: string }) => v.id === e.npc);
-    talkTo = n ? n.pos : null;
+    const local = G.social?.people?.find((p: { id: string }) => p.id === e.npc);
+    talkTo = n?.pos ?? local?.pos ?? null;
     if (talkTo) motor.yaw = Math.atan2(-(talkTo.x - motor.pos.x), -(talkTo.z - motor.pos.z));
   });
   G.events.on('dialog:close', () => { talkTo = null; });

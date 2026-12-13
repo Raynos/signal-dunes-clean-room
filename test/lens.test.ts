@@ -1,0 +1,95 @@
+import { beforeAll, expect, test } from 'vitest';
+import * as THREE from 'three';
+import { G } from '../src/core/g';
+import { CameraRig } from '../src/entities/cameraRig';
+import { Events } from '../src/core/events';
+import { PlayerMotor } from '../src/entities/playerMotor';
+import { addStaticBox, initPhysics, QUERY_WORLD } from '../src/core/physics';
+import { angleDelta } from '../src/core/math';
+
+beforeAll(async()=>{
+  await initPhysics();
+  addStaticBox(0,-1,0,120,1,120);
+  addStaticBox(40,4,2.5,3,6,.2);
+  addStaticBox(45,4,0,.2,6,6);
+  G.physics.step();
+});
+function stage(aspect:number,x=0) {
+  G.events = new Events();
+  G.time = {now:0,real:0,frame:0,dt:0,rawDt:0,scale:1};
+  G.paused = false;
+  G.motor = new PlayerMotor();
+  G.motor.pos.set(x,.01,0);
+  G.camera = new THREE.PerspectiveCamera(55,aspect,.12,6000);
+  const look = {yaw:0,pitch:0};
+  G.input = {device:'kbm',consumeLook:()=>look} as any;
+  const target = {id:11,alive:true,remove:false,targetable:true,pos:new THREE.Vector3(0,.01,-10),
+    radius:1.8, aimPoint(out:THREE.Vector3) { return out.copy(this.pos).add(new THREE.Vector3(0,1.42,0)); }};
+  const combat = {lockTarget:target as typeof target|null, aimingLash:false};
+  G.combat = combat as any;
+  G.ui = {settings:{shake:1}};
+  const rig = new CameraRig();
+  G.cam = rig;
+  return {rig,target,combat,look};
+}
+
+test.each([.46,1.6,2.16])('locked crossing and return at aspect %f',aspect=>{
+  const {rig,target} = stage(aspect);
+  const hero = new THREE.Vector3(0,1.12,0);
+  let heroOutside = 0, lost = 0, longest = 0, step = 0, last = 0, worst = 0;
+  for (let i=0;i<300;i++) {
+    const p = Math.max(0,Math.min(1,(i-60)/65));
+    const q = Math.max(0,Math.min(1,(i-175)/65));
+    target.pos.set(1.8*Math.sin((p+q)*Math.PI),.01,-10+19*(p-q));
+    rig.update(1/60);
+    const aim = target.aimPoint(new THREE.Vector3()).project(G.camera);
+    const body = hero.clone().project(G.camera);
+    if (aim.z>1 || Math.abs(aim.x)>1 || Math.abs(aim.y)>1) { step++; lost++; } else step=0;
+    longest = Math.max(step,longest);
+    if (body.z>1 || Math.abs(body.x)>.95 || Math.abs(body.y)>.95) heroOutside++;
+    worst=Math.max(worst, Math.abs(angleDelta(last,rig.yaw)));
+    last=rig.yaw;
+  }
+  if (process.env.LENS_TRACE) console.log({aspect,lost,longest,heroOutside,worst});
+  expect(heroOutside).toBe(0);
+  expect(longest).toBeLessThanOrEqual(5);
+  expect(worst).toBeLessThan(.12);
+});
+
+test('manual look, held lash and first person retain pointing control',()=>{
+  const {rig,combat,target,look} = stage(1.6);
+  for(let i=0;i<50;i++) rig.update(1/60);
+  look.yaw = .22; look.pitch = -.09;
+  const y = rig.yaw, p = rig.pitch;
+  rig.update(1/60);
+  expect(rig.yaw-y).toBeCloseTo(.22);
+  expect(rig.pitch-p).toBeCloseTo(-.09);
+  look.yaw = look.pitch = 0;
+  target.pos.x+=6;
+  combat.aimingLash = true;
+  for(let i=0;i<100;i++) rig.update(1/60);
+  expect(rig.yaw-y).toBeCloseTo(.22);
+  expect(G.camera.getWorldDirection(new THREE.Vector3()).dot(rig.aimDir)).toBeCloseTo(1);
+  combat.aimingLash = false;
+  rig.setMode('first');
+  for(let i=0;i<100;i++) rig.update(1/60);
+  expect(rig.yaw-y).toBeCloseTo(.22);
+});
+
+test('sweep a physical lens around two walls in all mounts and on foot',()=>{
+  const {rig,combat,look} = stage(1.9,40);
+  combat.lockTarget = null;
+  const lens = new G.RAPIER.Ball(.16);
+  let contacts=0;
+  for (const mode of ['third','first','mount','singer'] as const) {
+    rig.setMode(mode==='singer'?'mount':mode);
+    rig.follow = mode==='singer' ? {dist:27,height:3.8} : null;
+    for(let i=0;i<360;i++) {
+      look.yaw = Math.PI/180;
+      look.pitch = .013*Math.cos(i/44);
+      rig.update(1/60);
+      if (G.physics.intersectionWithShape(G.camera.position,G.camera.quaternion,lens,undefined,QUERY_WORLD)) contacts++;
+    }
+  }
+  expect(contacts).toBe(0);
+});
