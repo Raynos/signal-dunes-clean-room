@@ -288,7 +288,7 @@ function killProgress(s) {
 }
 
 async function step(s) {
-  if (s.mode === 'dead' || s.canPlay === false) { await delay(260); return; }
+  if (s.mode === 'dead' || s.canPlay === false || (s.mode === 'external' && !s.rider)) { await delay(260); return; }
   if (await drinkIfNeeded(s)) return;
   if (s.step === 'mount') { await mount(s); return; }
   if (s.step === 'razor' && s.rider && /^Dismount/.test(s.route?.next.name ?? '')) {
@@ -322,6 +322,14 @@ async function step(s) {
     return;
   }
   if (s.step === 'hold') { await holdMarrow(s); return; }
+  if (s.step === 'tremor' && await useNearby(s, 'pulpit_windlass')) {
+    phone.log('windlass-boarded', { layout: s.layout, position: [s.x, s.y, s.z] });
+    return;
+  }
+  if (s.pin?.label.startsWith('Find Rahe’s scout')) {
+    if (!await useNearby(s, 'uzur_scout_line')) await drive(s, s.route?.next ?? s.pin);
+    return;
+  }
   if (s.mountain && ['legs', 'chest', 'crown'].includes(s.step)) {
     if (s.step === 'crown') await climbMountain(s);
     else await fightMountain(s);

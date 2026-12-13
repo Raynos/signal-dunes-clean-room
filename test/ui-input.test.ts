@@ -88,18 +88,38 @@ describe('interrupted physical input', () => {
     tick();
     expect(input.pressed('attack')).toBe(true);
   }));
+
+  it('requires a fresh keyboard press after a menu interrupts a held draw', () => withInput(({ input, tick, key }) => {
+    input.setKeyboardBindings({ attack: 'KeyZ' });
+    key('keydown', 'KeyZ');
+    tick();
+    expect(input.held('attack')).toBe(true);
+    input.setGameplayEnabled(false);
+    input.setGameplayEnabled(true);
+    tick();
+    expect(input.held('attack')).toBe(false);
+    expect(input.pressed('attack')).toBe(false);
+    key('keyup', 'KeyZ');
+    tick();
+    expect(input.released('attack')).toBe(false);
+    key('keydown', 'KeyZ');
+    tick();
+    expect(input.pressed('attack')).toBe(true);
+  }));
 });
 
 describe('touch action prompts', () => {
   it('keeps a reachable quest action and required talk usable during combat', () => {
-    const speaker = { prompt: 'Talk to Jun Marrow', group: 'npc', requiredTalk: () => true };
-    const conductor = { prompt: 'Set a charged core', group: 'quest' };
-    const rest = { prompt: 'Rest at the Saltcutter Camp', group: 'world' };
+    const speaker = { kind: 'npc', prompt: 'Talk to Jun Marrow', group: 'npc', requiredTalk: () => true };
+    const conductor = { kind: 'spire_conductor', prompt: 'Set a charged core', group: 'quest' };
+    const rest = { kind: 'campfire', prompt: 'Rest at the Saltcutter Camp', group: 'world' };
+    const windlass = { kind: 'route', prompt: 'Ride the Banner windlass down', group: 'world' };
     expect(isEssentialPrompt('interact', speaker.prompt, speaker)).toBe(true);
     expect(isEssentialPrompt('interact', conductor.prompt, conductor)).toBe(true);
     expect(isEssentialPrompt('interact', rest.prompt, rest)).toBe(false);
     expect(isEssentialPrompt('interact', rest.prompt, speaker)).toBe(false);
     expect(isEssentialPrompt('jump', 'Climb', rest)).toBe(true);
+    expect(isEssentialPrompt('interact', windlass.prompt, windlass)).toBe(true);
   });
 });
 
