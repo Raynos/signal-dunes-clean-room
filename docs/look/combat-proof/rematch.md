@@ -115,3 +115,11 @@ After the rider leaves, the Singer bends under the keel during its return turn. 
 [The same instant with the new turn](right-rib-after.jpg) reconstructs the pose and view at 112.71 s with a neutral idle rider and daylight. The highest skinned vertex inside the landing outline is now 5.69 m below it. [The view alongside](right-rib-side.jpg) shows the gap as the back turns into the sand. The nearby camera and distant model both cleared the solid at six observed instants, starting at 111.91 s. These are sampled poses. The paired test also checks 30, 60 and 120 Hz transitions between the straight pass, the turn and rehook.
 
 Reproduce the controls above in the desktop rematch. For the fixed view, use `node tools/look/lenses.mjs --views d --out /tmp/rib proof/underpass`. The first frame replays the obstruction and the second renders the same instant with the bend. The last two are lateral views. The same six poses drive `test/singer-underpass.test.ts`.
+
+### Diving and bearing weight
+
+I used the same campaign and pilot on 7d6d5d4. The rematch finished after 145.73 s with 535 HP and three drinks. The motor needed one automatic rescue.
+
+* At 97.35 s the pilot pressed Dive for 98 ms. The beam was still clear at 97.65 s. At 97.72 s the sweep recorded a dive and the rider took no damage. At that instant she was 3.44 m above the sand. This is evidence for the moving dive window only. It leaves the lower crossing to check.
+* After the fifth ram the pilot held Jump at 117.16 s and left the Singer at 117.88 s. It cast to the right rib at 118.40 s. At 119.95 s the courier stood on the rib. The rescue counter had ticked up by one during the transfer. A photograph of that landing alone would conceal the problem.
+* Replaying the same pose and approach reproduced a burial. The right anchor was at height 0.93, below sand at 2.97. The body at (61.859, −155.402) still carried a walking pitch of −0.179 with the front legs folded. The ribs now bear against the sand as the weight comes down. In the regression the cast reaches the right slab at 30, 60 and 120 Hz with dry feet and zero rescues. This last result uses the recorded approach in simulation.
