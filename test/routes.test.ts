@@ -75,6 +75,25 @@ describe('route service', () => {
     expect(length > .1 && registry.score(prompt, a.x, a.y, a.z, dx/length, dz/length) >= 0).toBe(true);
   });
 
+  test('the Pilgrim can be reached from the approach and the fire outside the Heartstone ring', () => {
+    const registry = new Interactables();
+    const actor = new Npcs(registry).get('pilgrim')!;
+    const {x,y,z} = actor.pos;
+    expect(Math.hypot(x - 62, z + 148)).toBeGreaterThan(14);
+    expect(Math.hypot(x - 62.8, z + 139)).toBeLessThan(8);
+    expect(raycastWorld(x,40,z,0,-1,0,65).y).toBeCloseTo(y,1);
+    const route = new Routes();
+    for (const [ax,az] of [[60,-129],[62.8,-139]]) {
+      place(ax,az);
+      const view = route.routeTo({ x,y,z, near:2.35, name:'The Listening Pilgrim' })!;
+      expect(view.blocked).toBe(false);
+      expect(view.path.length).toBeGreaterThan(0);
+    }
+    const prompt = registry.get('npc_pilgrim')!;
+    const az = z + 1.9;
+    expect(registry.score(prompt, x, G.terrain.heightAt(x,az), az, 0, -1)).toBeGreaterThanOrEqual(0);
+  });
+
   test.each([[-143, -117], [-175.7, -9.9]])('walks from %s, %s to the real first Caller socket through the shallow draw', (x, z) => {
     const previous = {...G};
     const d = new Duel(x, z, 7, [], 60);
