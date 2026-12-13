@@ -5,7 +5,7 @@ import { Events } from '../src/core/events';
 import { Story } from '../src/quests/story';
 import { Memories } from '../src/rpg/trials';
 import { Rpg } from '../src/rpg/rpg';
-import { SAVE_KEY, saveGame, setWorldStamp, wipeSave } from '../src/rpg/save';
+import { SAVE_KEY, loadGame, saveGame, setWorldStamp, wipeSave } from '../src/rpg/save';
 import { MAIN_QUEST } from '../src/quests/content/mainQuest';
 import { totalXpForLevel } from '../src/rpg/stats';
 import { mainChapterXp, mainStepXp } from '../src/quests/xp';
@@ -47,6 +47,7 @@ test('memory saves the living world and restores exact inventory and resources a
   const saved = storage.get(SAVE_KEY)!;
   expect(JSON.parse(saved).sections.rpg.ws).toBe(1);
   expect(JSON.parse(saved).sections.memories.returnOnReload.x).toBe(-15);
+  expect(JSON.parse(saved).sections.memories.records.rusk).toMatchObject({ attempts: 1, clears: 0 });
   G.rpg.waterskin.charges--;
   G.rpg.addGold(700);
   G.rpg.addItem('warden_rivet', 10);
@@ -65,6 +66,38 @@ test('memory saves the living world and restores exact inventory and resources a
   expect(G.story.has('rusk_unseated')).toBe(false);
   expect(G.motor.pos.x).toBe(-15);
   expect(projectiles.clear).toHaveBeenCalledWith(14);
+});
+
+test('Continue after an interrupted memory retains its attempt and reopens the rubbing in the real world', () => {
+  G.rpg.setHp(217);
+  G.rpg.waterskin.charges = 1;
+  expect(t.start('rusk')).toBe(true);
+  const beforeFight = storage.get(SAVE_KEY)!;
+  t.exit();
+
+  G.motor.teleport(2, 0, 8, 1);
+  G.rpg.setHp(19);
+  G.rpg.waterskin.charges = 0;
+  t = G.trials = new Memories();
+  storage.set(SAVE_KEY, beforeFight);
+  expect(loadGame()).toBe(true);
+  expect(t.current).toBeNull();
+  expect(t.records.rusk).toMatchObject({ attempts: 1, clears: 0 });
+  expect(G.motor.pos.toArray()).toEqual([-15, 0, -7]);
+  expect(G.rpg.hp).toBe(217);
+  expect(G.rpg.waterskin.charges).toBe(1);
+  expect(G.story.has('game_complete')).toBe(true);
+});
+
+test('an unavailable arena neither credits an attempt nor saves a memory return', () => {
+  G.spawner.spawnGroup = () => [];
+  expect(t.start('rusk')).toBe(false);
+  expect(t.current).toBeNull();
+  expect(t.records.rusk).toBeUndefined();
+  const data = JSON.parse(storage.get(SAVE_KEY)!).sections.memories;
+  expect(data.records.rusk).toBeUndefined();
+  expect(data.returnOnReload).toBeNull();
+  expect(G.motor.pos.x).toBe(-15);
 });
 
 test('memory defeat restores the real expedition without a loot duplicate', async () => {

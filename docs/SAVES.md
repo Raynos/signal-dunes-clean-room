@@ -32,6 +32,9 @@ One localStorage key, `signal-dunes.save.v2`, holds one envelope:
   leaves the start at the wreck.
 - An interrupted postgame memory has a separate checked return on the ground
   by the rubbing. It takes precedence on arrival and preserves the rest stop.
+  The banked game includes the attempt and the courier’s health and water at
+  entry. Continue restores the expedition beside the rubbing. Returning during
+  play also restores the Singer’s previous course or call.
 - The Banner windlass saves its summit stop on boarding. It records the
   lower stop after the courier reaches supported ground. Continue during an
   interrupted descent therefore returns to the summit.

@@ -4,7 +4,7 @@ import { ELITES } from '../world/cast';
 import { SLEEPER } from '../world/zone';
 import { actorIs } from '../quests/runtime';
 import type { Rpg } from './rpg';
-import { beginMemorySave, endMemorySave, registerSave, requestSave } from './save';
+import { beginMemorySave, endMemorySave, registerSave, requestSave, saveGame } from './save';
 import type { Combat } from '../combat/combat';
 
 export type MemoryFight = 'rusk' | 'cantor' | 'uzur';
@@ -37,7 +37,6 @@ interface Snapshot {
   story: unknown;
   weather: unknown;
   uzur: unknown;
-  singer: unknown;
   projectileMark: number;
   healthAtEntry: number;
 }
@@ -52,6 +51,7 @@ export class Memories {
   private transition = 0;
   private rusk: { id: number } | null = null;
   private returnOnReload: Place | null = null;
+  private restoreSinger: (() => void) | null = null;
 
   constructor() {
     registerSave('memories', { save: () => ({ records: this.records, last: this.last, returnOnReload: this.returnOnReload }), load: (d, ctx) => this.load(d, ctx.sameWorld), reset: () => this.load(null) });
@@ -89,28 +89,39 @@ export class Memories {
     const m = G.motor;
     const safe = this.place(m.pos.x, m.pos.y, m.pos.z, m.yaw, 6);
     if (!safe) return false;
+    const previous = this.records[id];
+    const rollback = () => {
+      if (previous) this.records[id] = previous;
+      else delete this.records[id];
+    };
+    const record = previous ?? { attempts: 0, clears: 0, best: null, waterUsed: 0 };
+    this.records[id] = { ...record, attempts: record.attempts + 1 };
     this.returnOnReload = safe;
-    if (!beginMemorySave()) { this.returnOnReload = null; return false; }
+    if (!beginMemorySave()) {
+      rollback();
+      this.returnOnReload = null;
+      return false;
+    }
     const respawn = G.player?.respawnPoint;
     this.snapshot = {
       place: safe, respawn: respawn ? { x: respawn.x, z: respawn.z, yaw: G.player.respawnYaw } : null,
       rpg: G.rpg.captureMemory(), story: structuredClone(G.story?.serialize()), weather: structuredClone(G.weather?.serialize()),
-      uzur: structuredClone(G.uzur?.serialize?.()), singer: structuredClone(G.singer?.saveState?.()),
+      uzur: structuredClone(G.uzur?.serialize?.()),
       projectileMark: G.projectiles?.mark?.() ?? 0, healthAtEntry: G.rpg.hp,
     };
     const fight = id === 'relay' ? FIGHTS[0] : id;
     const waterBudget = G.rpg.waterskin.max;
     this.current = { id, fight, elapsed: 0, stage: 'fight', won: 0, total: id === 'relay' ? FIGHTS.length : 1, waterBudget };
+    this.restoreSinger = G.singer?.forkMemory?.() ?? null;
     G.rpg.setHp(G.rpg.maxHp);
     G.rpg.refillWaterskin();
     G.spawner?.setSuppressed?.(true);
     if (!this.enter(fight)) {
+      rollback();
       this.finish('left', 0, false);
+      saveGame();
       return false;
     }
-    const r = this.records[id] ?? { attempts: 0, clears: 0, best: null, waterUsed: 0 };
-    r.attempts++;
-    this.records[id] = r;
     G.events?.emit('story:cue', { id: 'memory_started', arg: id });
     return true;
   }
@@ -216,7 +227,8 @@ export class Memories {
     G.rpg?.restoreMemory(original.rpg);
     G.rpg?.setHp(original.healthAtEntry);
     G.weather?.deserialize?.(original.weather);
-    G.singer?.loadState?.(original.singer);
+    this.restoreSinger?.();
+    this.restoreSinger = null;
     G.spawner?.setSuppressed?.(false);
     if (original.respawn) G.player?.setRespawn?.(original.respawn.x, original.respawn.z, original.respawn.yaw);
     const { x, y, z, yaw } = original.place;
