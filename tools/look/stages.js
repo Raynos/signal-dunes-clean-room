@@ -475,6 +475,52 @@ MEDIA_SHOTS.push({
   },
 });
 
+// Reconstruct the instants from the two played breaches. Keep the
+// horizontal course and compare the observed look with an open angle.
+// Freeze the limb at the original obstruction to isolate its recoil.
+MEDIA_SHOTS.push({
+  id:'proof/breach',hour:'golden',keep:true,
+  sequence:['wrist','look-up','shoulder','look-out','chest','look-ahead'],
+  async setup(M,A){
+    const g=A.g,u=g.uzur;
+    this.pass=await import('/test/breachArc.ts');
+    A.place(5,-184);
+    g.rpg.grantXp(999999);
+    g.rpg.addItem('bow_banner');g.rpg.equip('bow_banner');
+    g.combat.setStance('ranged',true);
+    u.restore({state:'awake',broken:[],x:70,z:-157,yaw:1.86});
+    u.startFight();
+    await M.frames(4);
+    g.singer.suspended=true;
+    g.motor.setExternal(true);
+    g.paused=true;
+  },
+  async take(key,M,A){
+    const g=A.g,T=g.THREE,s=g.singer,m=g.motor,u=g.uzur;
+    const i=Math.floor(this.sequence.indexOf(key)/2);
+    const f=this.pass.arcs[i];
+    if(!key.startsWith('look')){
+      u.move=i===0?'plant':'slump';
+      u.moveT=2;
+      this.result=this.pass.arc(u,s,f,60);
+      u.place();u.syncRig();
+      m.pos.copy(this.result.feet);
+      m.yaw=s.heading;
+      g.stage.focus.copy(m.pos);
+      g.cam.fpBlend=1;
+      for(let j=0;j<20;j++)g.playerRig.update(1/60);
+    }
+    const {feet,ground,lead,gap}=this.result;
+    const pitch=key.startsWith('look')?.12:f.pitch;
+    const yaw=key.startsWith('look')?s.heading:f.yaw;
+    const dir=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+    const eye=feet.clone().add(new T.Vector3(.1*dir.x,1.63,.1*dir.z));
+    M.cam({pos:eye.toArray(),at:eye.clone().add(dir).toArray(),fov:M.v==='p'?66:48});
+    await M.step(8);
+    return {feet,ground,lead,gap,eye};
+  },
+});
+
 // Same right-rib landing and eye from the desktop memory at +112.712 s.
 // Compare the recorded wake to the turn under the moving weight, then look
 // alongside the passing dorsal plates. Only the local pose is reconstructed.

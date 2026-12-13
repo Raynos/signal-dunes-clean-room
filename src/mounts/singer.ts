@@ -24,6 +24,7 @@ import { angleDelta, clamp, clamp01, damp, lerp, mulberry32, smoothstep, type Rn
 import { PLAY_HALF, POI, BIOMES } from '../world/zone';
 import { vaultSinger } from './singerLeap';
 import { SingerUnderpass } from './singerUnderpass';
+import { breachKick } from './singerBreach';
 import { singerFooting } from './singerFrame';
 
 const DEG = Math.PI / 180;
@@ -1146,6 +1147,8 @@ export class Singer extends Actor {
     const rise = Math.max(4, g + apexAboveGround - this.headPos.y);
     // The launch speed is reached over a fraction of a second (no kink in the path).
     this.breachKick = Math.max(this.vy, Math.sqrt(2 * T.breachGravity * rise) * 1.04);
+    if (ridden) this.breachKick = breachKick(G.uzur, this, this.vy, this.breachKick,
+      this.hasDesire ? this.desiredYaw : this.heading, g);
     this.breachApexH = apexAboveGround;
     this.ballistic = true;
     this.apexWatch = ridden;
