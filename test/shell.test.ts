@@ -111,3 +111,62 @@ test.each([30,60,120])('at %i ticks the passing carapace clears the jumping play
     expect(d.received).toBe(0);
   } finally { G.visuals=old;d.close(); }
 });
+
+test.each([30,60,120])('both valves leave the last intact hinge and settle on the incline at %i Hz',hz=>{
+  const c=new Clatter(), root=new Group();
+  root.add(c.root);
+  const dt=1/hz;
+  const floor=(x:number,z:number)=>G.terrain.heightAt(x,z);
+  const p=new Vector3(), at=new Vector3();
+  try{
+    for(const s of [-1,1]) {
+      root.position.set(-222,floor(-222,141),141);
+      root.rotation.y=s<0?.4:Math.PI;
+      Object.assign(c.pose,{beat:'shell_cut',side:s,action:'block',actionT:.43,opening:1,broken:0});
+      for(let i=0;i<hz;i++)c.update(dt);
+      const name=s<0?'shield_l':'shield_r';
+      const panel=c.root.getObjectByName('Detached nacre · '+name) as import('three').Mesh;
+      expect(panel.visible).toBe(false);
+      const i=c.bones.findIndex(b=>b.name===name);
+      const bind=c.bones[i].matrixWorld.clone().multiply(c.mesh.skeleton.boneInverses[i]);
+      const v=panel.geometry.attributes.position;
+      c.pose.broken=s>0?2:1;
+      root.position.x+=.17;
+      c.update(dt);root.updateMatrixWorld(true);
+      expect(panel.visible).toBe(true);
+      expect(v.count).toBeGreaterThan(800);
+      let error=0;
+      for(let j=0;j<v.count;j++){
+        p.fromBufferAttribute(v,j);
+        at.copy(p).applyMatrix4(bind);
+        error=Math.max(error,at.distanceTo(p.applyMatrix4(panel.matrixWorld)));
+      }
+      expect(error).toBeLessThan(.001);
+      const pivot=()=>at.set(s*1.266,1.641,.282).applyMatrix4(panel.matrixWorld);
+      const start=pivot().clone();
+      let peak=0;
+      for(let j=0;j<Math.floor(hz*1.55);j++) {
+        root.rotation.y+=dt*2;root.position.x+=dt*3;
+        c.update(dt);root.updateMatrixWorld(true);
+        peak=Math.max(peak,pivot().y-start.y);
+      }
+      expect(peak).toBeGreaterThan(.48);
+      expect(Math.hypot(start.x-at.x,start.z-at.z)).toBeGreaterThan(1.2);
+      let contact=Infinity;
+      for(let j=0;j<v.count;j++){
+        p.fromBufferAttribute(v,j).applyMatrix4(panel.matrixWorld);
+        contact=Math.min(contact,p.y-floor(p.x,p.z));
+      }
+      expect(contact).toBeGreaterThan(-.21);
+      expect(contact).toBeLessThan(.035);
+      const stopped=pivot().clone();
+      for(let j=0;j<hz*.14;j++) {
+        root.position.x-=dt*4;
+        c.update(dt);root.updateMatrixWorld(true);
+      }
+      expect(pivot().distanceTo(stopped)).toBeLessThan(.004);
+      for(let j=0;j<hz*1.4;j++)c.update(dt);
+      expect(panel.visible).toBe(false);
+    }
+  } finally { c.dispose(); }
+});

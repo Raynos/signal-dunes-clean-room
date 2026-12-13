@@ -2,6 +2,7 @@ import { Vector3, Matrix4, Bone, Quaternion } from 'three';
 import { G } from '../../core/g';
 import { Beast, Limb, bump, cachedModel, clamp, damp, lerp, ramp, stepCycle } from './beastKit';
 import { shellBody, suffix, armOf, legOf } from './shellBody';
+import { ShedPlate } from './shedPlate';
 
 const world = new Vector3(), target = new Vector3(), pole = new Vector3();
 const parentInv = new Matrix4(), axis = new Quaternion();
@@ -30,6 +31,7 @@ function joint(bones: Record<string,Bone>, side: number) {
 export class Clatter extends Beast {
   private readonly bone: Record<string,Bone>;
   private readonly arms: ReturnType<typeof joint>[];
+  private readonly valves: {plate:ShedPlate; bind:Matrix4; mask:number}[];
   private pitch = 0;
   private roll = 0;
   private sleep = 0;
@@ -38,6 +40,12 @@ export class Clatter extends Beast {
     super(cachedModel('clatter',shellBody),scale,seed);
     this.bone = Object.fromEntries(this.bones.map(b=>[b.name,b]));
     this.arms = [joint(this.bone,-1),joint(this.bone,1)];
+    this.valves = this.arms.map(({plate,side})=>{
+      const loose=new ShedPlate(this.model,plate,side);
+      loose.attach(this.root);
+      const bind=this.mesh.skeleton.boneInverses[this.bones.indexOf(plate)];
+      return {plate:loose,bind,mask:side>0?2:1};
+    });
     this.sinkDepth = 2.15;
     this.mesh.name='Old Clatter · nacre';
   }
@@ -160,5 +168,14 @@ export class Clatter extends Beast {
       arm.thumb.rotation.y=s*(gape+.081*breath+.191*raised);
     }
     this.mesh.updateWorldMatrix(true,true);
+    for (const v of this.valves) {
+      if((p.broken??0)&v.mask) v.plate.step(dt);
+      else v.plate.follow(v.bind);
+    }
+  }
+
+  override dispose() {
+    for(const v of this.valves)v.plate.dispose();
+    super.dispose();
   }
 }
