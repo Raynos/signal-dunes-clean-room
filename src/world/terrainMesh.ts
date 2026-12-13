@@ -440,9 +440,8 @@ void main() {
   // Flattened normal gives the crisp terminator that makes dunes read as dunes.
   vec3 Ns = normalize(Nd * vec3(1.0, 0.7, 1.0));
   float ndl = max(dot(Ns, L), 0.0);
-  float sh = terrainShadow(wp, wp.y);
   float shNear = getShadowMask();
-  sh *= shNear;
+  float sh = min(shNear, surfaceShadow(wp,N,wp.y));
   vec3 amb = atmoAmbient(Nd) * (0.55 + 0.45 * ao);
   // bounce: shadowed faces that look toward sunlit sand pick up warm fill
   amb += uSunColor * uColSand * 0.05 * (1.0 - sh) * max(dot(Nd, -L * vec3(1.0, 0.0, 1.0)) * 0.5 + 0.5, 0.0);

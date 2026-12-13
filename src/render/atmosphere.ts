@@ -8,9 +8,11 @@
 import * as THREE from 'three';
 import { damp, lerp } from '../core/math';
 import { AIR, look, oldLight, replaceChunk } from './air';
+import { SUN_PARS, SUN_UNIFORMS, directLightChunk, farLight } from './sunDepth';
 import { WIND_DIR } from '../world/zone';
 
 export const U = {
+  ...SUN_UNIFORMS,
   uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(-0.5, 0.3, -0.8).normalize() },
   uSunColor: { value: new THREE.Color(1, 0.8, 0.6) },
@@ -83,6 +85,7 @@ float terrainShadow(vec3 wp, float groundY) {
   return mix(smoothstep(s.r - w, s.r + w, wp.y - groundY), 1.0, uUnderground);
 }
 
+${SUN_PARS}
 // Hemisphere ambient.
 vec3 atmoAmbient(vec3 n) {
   float k = n.y * 0.5 + 0.5;
@@ -168,13 +171,16 @@ export function atmo<T extends THREE.Material>(mat: T, opts: AtmoOpts = {}): T {
           }`,
         );
     }
-    // Terrain shadow + rim go in just before the output is assembled.
+    // Directional visibility must be known before physically based light accumulation.
+    if (useTS && farLight) {
+      shader.fragmentShader = replaceChunk(shader.fragmentShader,'#include <lights_fragment_begin>',directLightChunk());
+    }
     shader.fragmentShader = replaceChunk(shader.fragmentShader,
       '#include <opaque_fragment>',
       /* glsl */ `
       #ifdef USE_FOG
       {
-        ${useTS ? `
+        ${useTS && farLight ? 'float tsh = sdVisibility;' : useTS ? `
         float tsh = terrainShadow(vAtmoWorld, vAtmoWorld.y - 0.4);
         // Only the direct part should darken: approximate by scaling toward ambient.
         vec3 ambOnly = atmoAmbient(normalize((vec4(normal, 0.0) * viewMatrix).xyz)) * diffuseColor.rgb * 0.55;
@@ -185,7 +191,7 @@ export function atmo<T extends THREE.Material>(mat: T, opts: AtmoOpts = {}): T {
         vec3 wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
         float fres = pow(1.0 - max(dot(wn, vdir), 0.0), 4.0);
         float back = max(dot(-vdir, uSunDir) * 0.5 + 0.5, 0.0);
-        outgoingLight += uSunColor * mix(vec3(0.35), diffuseColor.rgb * 2.2, 0.75) * fres * back * ${rim.toFixed(3)} * (0.5 + 0.5 * tsh) * (1.0 - uUnderground);
+        outgoingLight += uSunColor * mix(vec3(0.35), diffuseColor.rgb * 2.2, 0.75) * fres * back * ${rim.toFixed(3)} * (0.13 + 0.87 * tsh) * (1.0 - uUnderground);
         ` : ''}
       }
       #endif

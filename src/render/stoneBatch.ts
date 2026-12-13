@@ -48,9 +48,43 @@ function combine(pieces: THREE.Mesh[]) {
   return combined;
 }
 
+// Each deformed cube still has the six regular grids of the original BoxGeometry.
+// Draw a coarser grid through the very same displaced points. Keep slab cracks, spire,
+// and the pose indices unchanged. No additional vertex data or CPU skinning.
+function shadowGrid(pieces: THREE.Mesh[], combined: THREE.BufferGeometry, limits: number[]) {
+  const mesh = new THREE.BufferGeometry();
+  mesh.setAttribute('position',combined.attributes.position);
+  mesh.setAttribute('aPiece',combined.attributes.aPiece);
+  const data = combined.index!;
+  const reduced: number[] = [];
+  let offset = 0;
+  for (const piece of pieces) {
+    const geo = piece.geometry;
+    const count = geo.index?.count ?? geo.attributes.position.count;
+    const n = geo.userData.gridFaces;
+    if (n && n%2===0 && count===36*n*n) {
+      for(let f=0;f<6;f++) for(let j=0;j<n;j+=2) for(let i=0;i<n;i+=2) {
+        const k = offset+6*(n*n*f+j*n+i);
+        const a = data.getX(k), b = data.getX(k+n*6+1);
+        const d = data.getX(k+6+2), c = data.getX(k+n*6+6+4);
+        reduced.push(a,b,d,b,c,d);
+      }
+    } else {
+      for (let i=0;i<count;i++) reduced.push(data.getX(offset+i));
+    }
+    offset+=count;
+    limits.push(reduced.length);
+  }
+  mesh.setIndex(reduced);
+  mesh.boundingSphere = combined.boundingSphere;
+  return mesh;
+}
+
 export class StoneBatch {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>;
   readonly texture: THREE.DataTexture;
+  readonly shadow: THREE.BufferGeometry;
+  private limits = [0];
   private pieces: THREE.Mesh[] = [];
   private matrices: Float32Array;
   private inverse = new THREE.Matrix4();
@@ -84,6 +118,7 @@ export class StoneBatch {
     const mesh = this.mesh = new THREE.Mesh(combine(this.pieces),material);
     mesh.name = name;
     mesh.geometry.boundingSphere = new THREE.Sphere();
+    this.shadow = shadowGrid(this.pieces,mesh.geometry,this.limits);
     root.add(mesh);
     this.update();
   }
@@ -121,12 +156,14 @@ export class StoneBatch {
     this.texture.needsUpdate = true;
     const bounds = m.geometry.boundingSphere!;
     bounds.makeEmpty();
-    let start = Infinity, end = 0, offset = 0;
+    let start = Infinity, end = 0, offset = 0, near = Infinity, far = 0;
     for (let i=0;i<this.pieces.length;i++) {
       const geometry = this.pieces[i].geometry;
       const first = offset;
       offset += geometry.index?.count ?? geometry.attributes.position.count;
       if (!this.shown[i]) continue;
+      near = Math.min(near,this.limits[i]);
+      far = this.limits[i+1];
       start = Math.min(start,first);
       end = offset;
       const g = this.pieces[i].geometry;
@@ -135,6 +172,7 @@ export class StoneBatch {
     }
     // The summit spire shares stone with the skeleton but is all that shows at rest.
     m.geometry.setDrawRange(visible ? start : 0,visible ? end-start : 0);
+    this.shadow.setDrawRange(visible ? near : 0,visible ? far-near : 0);
     bounds.radius += .5;
   }
 }

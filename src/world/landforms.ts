@@ -44,6 +44,7 @@ export function buildLandforms(): Landforms {
     group.add(mesh);
     addStaticGeometry(geo, IDENT);
   }
+  for (const mesh of group.children) mesh.userData.sunCaster = true;
   G.scene.add(group);
   return { group, mats };
 }
