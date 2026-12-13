@@ -2,10 +2,10 @@
 // independently for each lens and each shadow. Vertex attributes, topology and collision stay
 // untouched. A cell contains full triangles, including their extents outside the nominal cell.
 import * as THREE from 'three';
-import { cliffIndices, cuts } from './geology';
+import { cliffIndices, cuts, propCuts, propIndices } from './geology';
 
 type Indices = Uint16Array | Uint32Array;
-type Tile = { bounds: THREE.Box3; start: number; end: number };
+type Tile = { bounds: THREE.Box3; start: number; end: number; cuts?: Indices[] };
 interface Table { source: Indices; tiles: Tile[] }
 
 const bypass = new URLSearchParams(globalThis.location?.search).get('nocull');
@@ -46,6 +46,85 @@ export function tilesFor(geometry: THREE.BufferGeometry, width: number, sway = 0
   return {source, tiles};
 }
 
+/** Place every object in a single cell, even a rope that crosses ten of them.
+ * Switching detail on a single side of its triangles could leave a hole.
+ * Grouped arrays are temporary. Retain only compact indices and cell bounds. */
+export function propTable(g: THREE.BufferGeometry, width: number, sway: number, ends: number[]): Table | undefined {
+  if (!ends.length || ends.length < 4 || ends.at(-1) !== g.getAttribute('position').count) return;
+  if (!g.index || g.index.count < 9000) return;
+  const pos = g.getAttribute('position');
+  const owner = new Uint32Array(pos.count);
+  const pinned = new Uint8Array(pos.count);
+  const dressed = !!g.getAttribute('aSurf');
+  const point = new THREE.Vector3(), box = new THREE.Box3();
+  const lookup = new Map<number,number>();
+  const tiles: Tile[] = [];
+  let prev = 0;
+  for (const end of ends) {
+    if (end <= prev) continue;
+    box.makeEmpty();
+    for (let i = prev; i < end; i++) box.expandByPoint(point.fromBufferAttribute(pos,i));
+    box.getCenter(point);
+    const key = Math.floor(point.x/width)*1048576 + Math.floor(point.y/width)*1024 + Math.floor(point.z/width);
+    let id = lookup.get(key);
+    if (id === undefined) {
+      id = tiles.length;
+      tiles.push({ bounds: new THREE.Box3(), start: 0, end: 0, cuts: [] });
+      lookup.set(key,id);
+    }
+    tiles[id].bounds.union(box);
+    owner.fill(id,prev,end);
+    // Long thin flags, fronds, gate lintels and tent sheets carry a lot of
+    // silhouette despite covering little area. Never let pruning erase them.
+    if (dressed && box.max.distanceToSquared(box.min) >= .85*.85 && end-prev <= 180) {
+      pinned.fill(1,prev,end);
+    }
+    prev = end;
+  }
+  for (const tile of tiles) tile.bounds.expandByScalar(sway);
+  const original = g.index!.array as Indices;
+  const source = original.slice();
+  // Make a compact local index for each cell. Each batch element owns its
+  // vertices. This also prevents two nearby pegs sharing an accidental weld.
+  for (let i=0; i<original.length; i+=3) {
+    const id = owner[original[i]];
+    if (owner[original[i+1]] !== id || owner[original[i+2]] !== id) return;
+    tiles[id].end += 3;
+  }
+  let start = 0;
+  for (const tile of tiles) {
+    const n = tile.end;
+    tile.start = tile.end = start;
+    start += n;
+  }
+  for (let i=0; i<original.length; i++) source[tiles[owner[original[i]]].end++] = original[i];
+  const local = new Uint32Array(pos.count);
+  for (const tile of tiles) {
+    const n = tile.end - tile.start;
+    const ids = new Uint32Array(n), xyz = new Float32Array(n*3), remap = new Uint32Array(n);
+    let k = 0, used = 0;
+    const keep: number[] = [];
+    for (let i=0; i<n; i++) {
+      const vertex = source[tile.start+i];
+      if (pinned[vertex]) { keep.push(vertex); continue; }
+      if (!local[vertex]) {
+        point.fromBufferAttribute(pos,vertex).toArray(xyz,k*3);
+        remap[k] = vertex;
+        local[vertex] = ++k;
+      }
+      ids[used++] = local[vertex]-1;
+    }
+    for (const reduced of propIndices(ids.subarray(0,used),xyz.subarray(0,k*3))) {
+      const length = reduced.length+keep.length;
+      const cut = source instanceof Uint32Array ? new Uint32Array(length) : new Uint16Array(length);
+      cut.set(keep, reduced.length);
+      for (let i=0; i<reduced.length; i++) cut[i] = remap[reduced[i]];
+      tile.cuts!.push(cut);
+    }
+  }
+  return {source, tiles};
+}
+
 export class VisibleTiles {
   readonly attribute: THREE.BufferAttribute;
   readonly mask: Uint8Array;
@@ -58,13 +137,21 @@ export class VisibleTiles {
   }
 
   /** Cache surviving tiles, not the camera position. Small rotations usually cost no upload. */
-  select(camera: THREE.Camera, world: THREE.Matrix4) {
+  select(camera: THREE.Camera, world: THREE.Matrix4, eye?: THREE.Vector3, footprint = 0) {
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(world);
     const f = this.frustum.setFromProjectionMatrix(this.matrix);
     const { source, tiles } = this.table;
     let changed = false;
     for (let i = 0; i < tiles.length; i++) {
-      const v = f.intersectsBox(tiles[i].bounds) ? 1 : 0;
+      const tile = tiles[i];
+      let v = f.intersectsBox(tile.bounds) ? 1 : 0;
+      if (v && eye && tile.cuts) {
+        const d = tile.bounds.distanceToPoint(eye);
+        const m = d * footprint;
+        v = Math.max(1,this.mask[i]);
+        while (v <= tile.cuts.length && d > 28 && m > propCuts[v-1]*1.1) v++;
+        while (v > 1 && (d < 24 || m < propCuts[v-2]*.91)) v--;
+      }
       if (v !== this.mask[i]) { this.mask[i] = v; changed = true; }
     }
     if (!changed) return;
@@ -72,9 +159,10 @@ export class VisibleTiles {
     let n = 0;
     for (let i = 0; i < tiles.length; i++) {
       if (!this.mask[i]) continue;
-      const { start, end } = tiles[i];
-      buffer.array.set(source.subarray(start, end), n);
-      n += end - start;
+      const { start, end, cuts } = tiles[i];
+      const index = this.mask[i] > 1 ? cuts![this.mask[i]-2] : source.subarray(start, end);
+      buffer.array.set(index, n);
+      n += index.length;
     }
     this.count = n;
     if (!n) return;
@@ -85,11 +173,12 @@ export class VisibleTiles {
 }
 
 /** Only install on a static mesh with its own index. Restore the original for solid queries. */
-export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff') {
+export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff' | number[]) {
   const geo = mesh.geometry;
   const original = geo.index;
   if (skipCut('tiles') || !original || original.count < 3000) return;
-  const table = tilesFor(geo, width, sway);
+  const props = Array.isArray(shape) && !skipCut('sets') ? propTable(geo,width,sway,shape) : undefined;
+  const table = props || tilesFor(geo, width, sway);
   if (table.tiles.length < 3) return;
   const levels = [table];
   if (shape === 'cliff' && !skipCut('cliffs')) {
@@ -106,18 +195,22 @@ export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff'
       views.set(camera, view);
     }
     const perspective = (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
-    if (levels.length > 1 && perspective && geo.boundingBox) {
+    let footprint = 0;
+    if ((props || levels.length > 1) && perspective) {
       eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse.copy(mesh.matrixWorld).invert());
-      const distance = geo.boundingBox.distanceToPoint(eye);
       const h = renderer.getRenderTarget()?.height ?? renderer.getDrawingBufferSize(size).y;
-      const metres = distance * 2 / (h * camera.projectionMatrix.elements[5]);
+      footprint = 2 / (h * camera.projectionMatrix.elements[5]);
+    }
+    if (levels.length > 1 && perspective && geo.boundingBox) {
+      const distance = geo.boundingBox.distanceToPoint(eye);
+      const metres = distance * footprint;
       // Use a single level around the rim. Never expose the seam of a nearby
       // climb. Hysteresis also prevents chatter under a breathing camera.
       while (view.level+1 < levels.length && distance > 60 && metres > cuts[view.level]*.95) view.level++;
       while (view.level > 0 && (distance < 52 || metres < cuts[view.level-1]*.77)) view.level--;
     }
     const v = view.select[view.level] ??= new VisibleTiles(levels[view.level]);
-    v.select(camera, mesh.matrixWorld);
+    v.select(camera, mesh.matrixWorld, props && perspective ? eye : undefined, footprint);
     geo.setIndex(v.attribute);
     geo.setDrawRange(0,v.count);
   }

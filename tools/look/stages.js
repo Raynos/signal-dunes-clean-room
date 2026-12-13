@@ -60,6 +60,16 @@ MEDIA_SHOTS.push({
   sequence:[22,57,80,96,107,116,124,137,156,175,192,228,268,313,351,384,410,433,481,531,572],
   async setup(M,A) {
     const {rpg:r,input:i,cam,combat:c,player,stage,time,events}=A.g;
+    // Rpg normally seeds its combat roll with Date.now. Give it the same
+    // independent mulberry32 stream on all lenses, separate from visual RNG.
+    let seed=0x51c1a7;
+    r.rng=()=>{
+      seed=(seed+0x6d2b79f5)>>>0;
+      let x=seed;
+      x=Math.imul(x^(x>>>15),x|1);
+      x^=x+Math.imul(x^(x>>>7),x|61);
+      return ((x^(x>>>14))>>>0)/4294967296;
+    };
     r.grantXp(4150);
     for(const id of ['scimitar_saltsteel','bow_horn','whip_drover','garb_saltcutter']) {
       r.addItem(id);

@@ -35,3 +35,26 @@ export function cliffIndices(g: BufferGeometry) {
   }
   return out;
 }
+
+export const propCuts = [.055, .16, .35];
+
+/** The copied positions are local to one cell. Crossing a seam is safe within a
+ * single level, but welding a tiny point between cells could join two levels. */
+export function propIndices(src: Uint32Array, xyz: Float32Array) {
+  if (!enabled || src.length < 96) return [];
+  let input: Index = src;
+  const out: Index[] = [];
+  let error = 0;
+  for (const budget of propCuts) {
+    if(input.length) {
+      const [next, residual]: [Index, number] = opt.simplify(
+        input, xyz, 3, 0, budget - error,
+        ['ErrorAbsolute','Prune','Permissive']
+      );
+      error += Math.min(budget - error, residual);
+      input = next;
+    }
+    out.push(input);
+  }
+  return out;
+}
