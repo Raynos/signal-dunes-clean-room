@@ -17,7 +17,8 @@ import { poseTraveler } from './travelerGestures';
 import { BannerPose } from './bannerPose';
 import { poseResident, residentLook } from './residents';
 import { FieldHandProp } from './fieldPerformances';
-import { makeHeldWeapon, makeViewWeapon, viewArm, viewArrow, viewDrawHand, viewForeHand, viewTrigHand, VIEW_ARMS, BOW_STRING } from './viewmodel';
+import { makeHeldWeapon, makeViewWeapon, viewArm, viewArrow, viewForeHand, viewTrigHand, VIEW_ARMS, BOW_STRING } from './viewmodel';
+import { CourierEye } from './courierView';
 
 // ---------------------------------------------------------------------------------------------
 // Weapons
@@ -421,7 +422,7 @@ const REACH: Record<string, [number, number]> = {
   scimitar: [.224, -.845], daggers: [.045, -.368], spear: [0, -1.734],
   maul: [0, -1.1], whip: [0, -0.21], bow: [-0.14, -0.66],
 };
-interface Sockets { handR: THREE.Object3D; handL: THREE.Object3D; tipR: THREE.Object3D; tipL: THREE.Object3D; back: THREE.Object3D; hip: THREE.Object3D }
+interface Sockets { body: HumanoidBody; handR: THREE.Object3D; handL: THREE.Object3D; tipR: THREE.Object3D; tipL: THREE.Object3D; back: THREE.Object3D; hip: THREE.Object3D }
 const FWD = new THREE.Vector3(0, 0, -1), BACK = new THREE.Vector3(0, 0, 1), _d2 = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const SLING: Record<string, [number, number, number, number, number, number]> = {
@@ -441,8 +442,9 @@ export class PlayerWeapons {
   private coil = makeWeapon('whipcoil');
   private view = new THREE.Group();
   private viewHold = new THREE.Group();
-  private armR: THREE.Mesh;
-  private armL: THREE.Mesh;
+  private courierEye?: CourierEye;
+  private alternateArms?: { r: THREE.Mesh; l: THREE.Mesh };
+  private viewBow?: THREE.Mesh;
   private adsK = 0;
   private kick = 0;
   private lastShotT = 1;
@@ -452,7 +454,6 @@ export class PlayerWeapons {
   private lastPitch = 0;
   private bob = 0;
   private arrow: THREE.Mesh;
-  private drawHand: THREE.Mesh;
   private trigHands = new Map<string, THREE.Mesh | null>();
   private strA: THREE.Mesh;
   private strB: THREE.Mesh;
@@ -461,18 +462,16 @@ export class PlayerWeapons {
   constructor(private rig: Sockets) {
     rig.hip.add(this.coil);
     this.coil.rotation.set(0, 0, 0.2);
-    this.armR = viewArm();
-    this.armL = viewArm();
-    this.view.add(this.viewHold, this.armR, this.armL);
+    this.view.name = 'courier-eye';
+    this.view.add(this.viewHold);
     this.viewHold.rotation.order = 'ZYX';
-    // the bow's arrow (head along -z before it is laid on the stave), the drawing hand and the two-part string
+    // The bow's arrow and the two-part string.
     this.arrow = viewArrow();
     this.arrow.rotation.x = Math.PI / 2;
-    this.drawHand = viewDrawHand();
     const sg = new THREE.BoxGeometry(0.0018, 0.0018, 1);
     const sm = new THREE.MeshBasicMaterial({ color: 0xe8dcc0 });
     this.strA = new THREE.Mesh(sg, sm); this.strB = new THREE.Mesh(sg, sm);
-    this.viewHold.add(this.arrow, this.drawHand, this.strA, this.strB);
+    this.viewHold.add(this.arrow, this.strA, this.strB);
     this.view.visible = false;
     G.scene.add(this.view);
   }
@@ -518,7 +517,17 @@ export class PlayerWeapons {
     for (const m of this.meshes.values()) m.visible = false;
     const firstPerson = fp > 0.6 && !!inHand && !!VIEW[inHand];
     if (melee) { const m = this.get(melee, eq.melee); if (inHand === melee) this.put(m, this.rig.handR); else this.sling(m, melee); }
-    if (ranged) { if (inHand === ranged && firstPerson) this.put(this.get(ranged + 'fp'), this.viewHold); else { const m = this.get(ranged, eq.ranged); if (inHand === ranged) this.put(m, drawnLeft?this.rig.handL:this.rig.handR); else this.sling(m, ranged); } }
+    if (this.viewBow) this.viewBow.visible = false;
+    if (ranged) {
+      if (inHand === ranged && firstPerson) {
+        const held = drawnLeft ? (this.viewBow ??= makeViewWeapon('bowfp', false)!) : this.get(ranged + 'fp');
+        this.put(held, this.viewHold);
+      } else {
+        const held = this.get(ranged, eq.ranged);
+        if (inHand === ranged) this.put(held, drawnLeft ? this.rig.handL : this.rig.handR);
+        else this.sling(held, ranged);
+      }
+    }
     if (inHand === 'whip') this.put(this.get('whip', eq.whip), this.rig.handR);
     this.coil.visible = !!eq.whip && inHand !== 'whip' && fp < 0.8;
     if (inHand === 'daggers' && fp < .8) this.put(this.get('daggers',eq.melee,true),this.rig.handL);
@@ -560,41 +569,60 @@ export class PlayerWeapons {
     h.rotation.set(V.r[0] * (bow ? 1 : 1 - e) + this.kick * (bow ? 0 : 0.09) - this.swayY * 2, V.r[1] * (1 - e * (bow ? 0.5 : 1)) + this.swayX * 2.5, V.r[2] * (1 - e * 0.5));
     // bow: nock the arrow, bend the string to the drawing hand
     this.arrow.visible = this.strA.visible = this.strB.visible = bow;
-    let nockY = BOW_STRING.y;
-    this.drawHand.visible = bow;
+    h.updateMatrix();
     if (bow) {
       this.nockT = firing ? 0 : Math.min(1, this.nockT + dt * 2.6);
       const hasArrow = this.nockT > 0.45 && (c.ammo ?? 1) > 0;
-      nockY = BOW_STRING.y - 0.006 - drawn * 0.2 + (firing ? Math.sin(Math.min(1, act!.t * 14) * 9) * 0.012 * (1 - Math.min(1, act!.t * 5)) : 0);
+      const nockY = BOW_STRING.y - 0.006 - drawn * 0.2 + (firing ? Math.sin(Math.min(1, act!.t * 14) * 9) * 0.012 * (1 - Math.min(1, act!.t * 5)) : 0);
       this.arrow.visible = hasArrow;
       this.arrow.position.set(0.014, nockY + (1 - Math.min(1, (this.nockT - 0.45) * 4)) * -0.25, 0);
-      this.drawHand.position.set(0, nockY, 0);
       for (const sgn of [-1, 1]) {
         const m = sgn < 0 ? this.strA : this.strB, dy = BOW_STRING.y - nockY, dz = BOW_STRING.z * sgn;
         m.position.set(0, (nockY + BOW_STRING.y) / 2, dz / 2);
         m.scale.z = Math.hypot(dy, dz);
         m.rotation.x = -Math.atan2(dy, dz);
       }
+      if (!this.courierEye) {
+        this.courierEye = new CourierEye(this.rig.body);
+        this.view.add(this.courierEye.body.group);
+      }
+      this.courierEye.body.group.visible = true;
+      // As the string returns, the fingers peel away with the world release clip.
+      const release = firing ? Math.sin(Math.PI * Math.min(1, act!.t / 0.28)) : 0;
+      this.courierEye.pose(h.matrix, nockY, release);
+      if (this.alternateArms) this.alternateArms.r.visible = this.alternateArms.l.visible = false;
+      for (const t of this.trigHands.values()) if (t) t.visible = false;
+    } else {
+      if (this.courierEye) this.courierEye.body.group.visible = false;
+      this.placeAlternateArms(inHand!, h, e);
+    }
+    this.view.updateMatrixWorld(true);
+  }
+
+  private placeAlternateArms(cls: string, h: THREE.Group, e: number) {
+    if (!this.alternateArms) {
+      this.alternateArms = { r: viewArm(), l: viewArm() };
+      this.view.add(this.alternateArms.r, this.alternateArms.l);
     }
     // the trigger hand lets go of the view as the sights come up: at that range it would fill the screen
-    if (!this.trigHands.has(inHand!)) {
-      const t = bow ? null : viewTrigHand(inHand!);
-      this.trigHands.set(inHand!, t);
+    if (!this.trigHands.has(cls)) {
+      const t = viewTrigHand(cls);
+      this.trigHands.set(cls, t);
       if (t) h.add(t);
     }
-    const trig = this.trigHands.get(inHand!) ?? null, dropY = bow ? 0 : -0.07 * e, dropZ = bow ? 0 : 0.14 * e;
+    const trig = this.trigHands.get(cls) ?? null, dropY = -0.07 * e, dropZ = 0.14 * e;
     for (const t of this.trigHands.values()) if (t) t.visible = t === trig && e < 0.96;
     if (trig) trig.position.set(0, dropY, dropZ);
-    this.armR.visible = bow || e < 0.96;
+    const { r, l } = this.alternateArms;
+    r.visible = e < 0.96;
+    l.visible = true;
     // forearms: from the wrists back to elbows off the bottom corners
-    h.updateMatrix();
-    const A = VIEW_ARMS[inHand!];
-    _v.set(A.r[0], A.r[1] + (bow ? nockY : dropY), A.r[2] + dropZ).applyMatrix4(h.matrix);
-    this.armR.position.copy(_v);
-    this.armR.quaternion.setFromUnitVectors(BACK, _d2.set(A.er[0] - _v.x, A.er[1] - _v.y, A.er[2] - _v.z).normalize());
+    const A = VIEW_ARMS[cls];
+    _v.set(A.r[0], A.r[1] + dropY, A.r[2] + dropZ).applyMatrix4(h.matrix);
+    r.position.copy(_v);
+    r.quaternion.setFromUnitVectors(BACK, _d2.set(A.er[0] - _v.x, A.er[1] - _v.y, A.er[2] - _v.z).normalize());
     _v.set(A.l[0], A.l[1], A.l[2]).applyMatrix4(h.matrix);
-    this.armL.position.copy(_v);
-    this.armL.quaternion.setFromUnitVectors(BACK, _d2.set(A.el[0] - _v.x, A.el[1] - _v.y, A.el[2] - _v.z).normalize());
-    this.view.updateMatrixWorld(true);
+    l.position.copy(_v);
+    l.quaternion.setFromUnitVectors(BACK, _d2.set(A.el[0] - _v.x, A.el[1] - _v.y, A.el[2] - _v.z).normalize());
   }
 }
