@@ -2,7 +2,7 @@
 // telegraphs, fx and camera requests. No per-frame allocations.
 
 import * as THREE from 'three';
-import { evaded } from '../combat/evade';
+import { evaded, protectedDive } from '../combat/evade';
 import { G } from '../core/g';
 import type { Actor } from '../entities/actor';
 import type { DamageKind } from '../core/events';
@@ -29,6 +29,7 @@ export const P = {
   alive: true,
   grounded: true,
   invulnerable: false,
+  diving: false,
   airTime: 0,
   maxHp: 100,
   defence: 0,
@@ -49,17 +50,20 @@ export function snapPlayer(): void {
     return;
   }
   P.has = true;
+  // Resolve the crossing once, even when the same band is still touching
+  // the courier as she resurfaces. Diving doesn't score a perfect dodge.
+  P.diving = protectedDive();
+  P.invulnerable = P.diving || !!m?.invulnerable;
   if (m) {
     // Boss fields tick before ActorManager updates the player's actor.
     // A jump or sidestep must be credited on the simulation frame it occurred.
     if (m.pos) { P.x = m.pos.x; P.y = m.pos.y; P.z = m.pos.z; }
     P.vx = m.vel?.x ?? 0; P.vz = m.vel?.z ?? 0;
     P.grounded = m.grounded !== false;
-    P.invulnerable = !!m.invulnerable;
     P.airTime = m.airTime ?? 0;
     if (m.state === 'dead') P.alive = false;
   } else {
-    P.grounded = true; P.invulnerable = false; P.airTime = 0;
+    P.grounded = true; P.airTime = 0;
   }
   const r = G.rpg;
   P.maxHp = Number(r?.maxHp) || (pl ? pl.maxHp : 100);
@@ -79,7 +83,7 @@ export function hurtPlayer(
   attacker: Actor, amount: number, kind: DamageKind,
   o: { dirX?: number; dirZ?: number; knockback?: number; stagger?: number; premitigated?: boolean } = {},
 ): boolean {
-  if (!P.has || !P.alive) return false;
+  if (!P.has || !P.alive || P.diving) return false;
   if (P.invulnerable) {
     if (amount>0) evaded(attacker);
     bossStats.dodged++;

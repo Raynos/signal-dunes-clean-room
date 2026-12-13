@@ -7,7 +7,10 @@ import { G } from '../src/core/g';
 import { angleDelta } from '../src/core/math';
 import { raycastWorld } from '../src/core/physics';
 import { isOpenGround } from "../src/core/openGround";
-import { seedBoss } from '../src/boss/util';
+import { HazardField } from '../src/boss/hazards';
+import { Singer } from '../src/mounts/singer';
+import { Story } from '../src/quests/story';
+import { bossStats, seedBoss, snapPlayer } from '../src/boss/util';
 import { UzurTor, UZUR_CORES } from '../src/boss/uzurTor';
 import { SleeperRig } from '../src/entities/sleeperRig';
 import { ridgeYaw } from '../src/entities/ridge';
@@ -133,6 +136,65 @@ describe('Kneel',()=>{
   },30000);
 });
 describe('Pilgrim',()=>{
+  it.each([30,60])('dives through a planted ring without dodge credit, then breaches into a new hit at %i Hz', hz=>{
+    const previous={singer:G.singer,story:G.story};
+    d=new Duel(31,109.95,15,[],hz);
+    u=G.uzur=new UzurTor();
+    u.init();
+    const singer=G.singer=new Singer(),story=G.story=new Story(),field=new HazardField();
+    let ready=false,evades=0;
+    G.events.on('ui:prompt',e=>{if(e.action==='alt'&&e.text==='Hook the Singer')ready=true;});
+    G.events.on('combat:evaded',()=>evades++);
+    const contact=()=>d.player.takeDamage({attacker:u.body,amount:24,kind:'crush'}).dealt;
+    const band=(shape:'circle'|'ring')=>{
+      const {x,y,z}=d.motor.pos;
+      return field.add({shape,src:u.body,x:x+3,z,floorY:y,r:6,r0:3,w:3,delay:0,
+        life:.8,dmg:.18,percent:true,kind:'shock',jumpable:true});
+    };
+    try {
+      d.rpg.addItem('singer_hook');
+      d.rpg.addItem('singer_caller');
+      story.set('sleeper_awake');
+      expect(singer.useCaller()).toBe(true);
+      d.until(()=>ready,17);
+      d.tap('alt');
+      d.frame(Math.ceil(hz*.45));
+      d.tap('jump');
+      d.until(()=>singer.riding,4);
+      expect(contact()).toBeGreaterThan(0);
+      d.tap('slide');
+      d.frame();
+      expect(singer.riderInvulnerable).toBe(true);
+      const hp=d.player.hp, before=bossStats.dodged;
+      expect(contact()).toBe(0);
+      d.frame(Math.floor(hz*1.4));
+      expect(singer.riderInvulnerable).toBe(true);
+      snapPlayer();
+      const ring=band('ring'), slam=band('circle');
+      field.update(d.dt);
+      expect([ring.hit,slam.hit]).toEqual([true,true]);
+      d.until(()=>!singer.riderInvulnerable,.2);
+      expect(singer.riderDucked).toBe(true);
+      snapPlayer();
+      field.update(d.dt);
+      expect(field.hits).toBe(0);
+      expect(d.player.hp).toBe(hp);
+      expect(bossStats.dodged).toBe(before);
+      expect(evades).toBe(0);
+      d.tap('slide');
+      d.frame();
+      expect(singer.riderInvulnerable).toBe(false);
+      snapPlayer();
+      band('circle');
+      field.update(d.dt);
+      expect(field.hits).toBe(1);
+      expect(d.player.hp).toBeLessThan(hp);
+      expect(contact()).toBeGreaterThan(0);
+    } finally {
+      singer.dispose();
+      Object.assign(G,previous);
+    }
+  },30000);
   it.each(['hit','lee','dive','back','dodge'])('a call facing out queues all four answers and the first sweep, response %s',how=>{
     const rig=G.sleeperRig as SleeperRig;
     rig.root.position.set(138,G.terrain.heightAt(138,-178),-178);
