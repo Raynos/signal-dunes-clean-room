@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { NPCS, type NpcDef } from '../world/cast';
-import { POI } from '../world/zone';
+import { POI, SLEEPER } from '../world/zone';
 import type { CreatureAction, CreatureVisual } from '../core/contracts';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import { NPC_MOVES } from '../quests/runtime';
@@ -50,7 +50,7 @@ const FIELD_HABITS: Record<string, FieldHabit | undefined> = {
   ysolde: { period:16, lookFor:4.1, offset:1.3, lookout:'watch_kites', work:'mend_kite_tether', toward:POI.the_skull, elevation:.22 },
   jun: { period:10.5, lookFor:2.9, offset:1.7, lookout:'check_sky', work:'count_strikes', toward:POI.spire_glass, elevation:.23 },
   kesh: { period:14.2, lookFor:8, offset:3.3, lookout:'check_banner_rim', work:'fold_banner', toward:POI.spire_redwall, elevation:.02 },
-  pilgrim: { period:18, lookFor:11.6, offset:5, lookout:'listen_stones', work:'cup_ear', toward:POI.spire_redwall, elevation:.065 },
+  pilgrim: { period:18, lookFor:11.6, offset:5, lookout:'listen_stones', work:'cup_ear', toward:SLEEPER, elevation:.065 },
 };
 
 export class Npc extends Actor {
@@ -116,7 +116,8 @@ export class Npc extends Actor {
     const habit = FIELD_HABITS[this.def.id];
     const lookingOut = !!habit && ((G.time?.now ?? 0) + habit.offset) % habit.period < habit.lookFor;
     const fieldWork = habit ? lookingOut ? habit.lookout : habit.work : '';
-    const lookout = lookingOut && habit && !this.task ? habit.toward : null;
+    const mountain = this.def.id === 'pilgrim' && G.story?.has?.('sleeper_awake') ? G.uzur?.root : null;
+    const lookout = lookingOut && habit && !this.task ? mountain ?? habit.toward : null;
     if (lookout) want = Math.atan2(this.pos.x - lookout.x, this.pos.z - lookout.z);
     if (m && m.pos) {
       const dx = m.pos.x - this.pos.x, dz = m.pos.z - this.pos.z;
