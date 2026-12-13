@@ -1299,3 +1299,45 @@ for (const [part,id,story] of [
     return {id,signal:g.story.spireLit(id),at:g.camera.position.toArray(),height:this.h};
   }
 });
+
+// A pry and a burrower's real pass share this event. Hold the same lens
+// over the buried track, then restore the portrait route's landing.
+MEDIA_SHOTS.push({
+  id:'proof/bed',hour:'golden',story:'main_03_first_voice:light',
+  sequence:['bank','hand','wake','bare','grazing','boot','turn'],
+  async setup(M,A) {
+    const g=A.g,{ ERG_ACCESS:site,SPIRE_PLATFORM_RISE }=await import('/src/world/spireAccess.ts');
+    const {x,z}=site.centre,a=site.face;
+    A.story(this.story);
+    this.y=g.terrain.heightAt(x,z)+SPIRE_PLATFORM_RISE;
+    this.pt=(u,y,r)=>[x+Math.sin(a)*r+Math.cos(a)*u,this.y+y,z+Math.cos(a)*r-Math.sin(a)*u];
+    A.clear(); A.god(true);
+    g.story.set('spire_lit:spire_erg',false);
+    g.story.set('erg_foundation_exposed',false);
+    A.place(-169.43,195.24,a,null,this.y+2);
+    await M.step(74);
+  },
+  async take(key,M,A) {
+    const g=A.g, portrait=g.camera.aspect<.8;
+    if(key==='bank') M.cam({pos:this.pt(-1.24,2.1,9.1),at:this.pt(0,.78,4.85),fov:portrait?68:47});
+    if(key==='hand') M.cam({pos:this.pt(-.45,2.3,6.58),at:this.pt(0,.08,5.48),fov:portrait?79:44});
+    if(key==='wake') g.events.emit('world:interact',{id:'erg_foundation',kind:'foundation'});
+    if(key==='grazing') M.cam({pos:this.pt(-2,.47,6.23),at:this.pt(.28,.09,5.39),fov:portrait?66:44});
+    if(key==='boot') {
+      A.place(-171.1431,193.0373,-4.19569,null,this.y+2.13);
+      M.cam({yaw:-4.19569,pitch:-.14});
+    }
+    if(key==='turn') M.cam({yaw:-4.03,pitch:-.61});
+    await M.step(key==='bare'||key==='boot'?86:key==='wake'?8:16);
+    const data={hero:g.motor.pos.toArray(),eye:g.camera.position.toArray(),ground:g.motor.grounded,step:g.quests.currentStep('main_03_first_voice')?.id,opened:g.story.has('erg_foundation_exposed')};
+    if(key==='bare'&&!data.opened)throw Error('Did not open the keyway '+JSON.stringify(data));
+    if(key==='bank') {
+      data.level=this.y;
+      data.terrain=[-1,-.75,-.5,-.25,0,.25,.5,.75,1].map(u=>Array.from({length:10},(_,j)=>{
+        const [x,,z]=this.pt(u,0,4.5+j*.2);
+        return Math.round((g.terrain.heightAt(x,z)-this.y)*100);
+      }));
+    }
+    return data;
+  }
+});

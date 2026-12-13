@@ -2,6 +2,7 @@
 // the stair. The rock steps follow the walkable faces of the actual mesh.
 import * as THREE from 'three';
 import { Builder, MAT_ID as M } from './undercroftStone';
+import { inlaidTrack, packedKeyway } from './ergKeyway';
 import { Relief, type XY } from './embossing';
 import { voiceMark } from './chimeRail';
 import { VOICE_COLOR } from '../dungeon/signals';
@@ -249,6 +250,7 @@ export function castTower(voice:string) {
   foot(body);reed(body,ink);prongs(body,voice,ink);
   const far=body.idx.length;
   postSetting(body,ink);socket(body,voice,ink);engraving(body,voice,ink);
+  if(voice==='erg')inlaidTrack(body);
   const rings=shoulders.map(([,r],i)=>{
     const g=new Builder();
     bearing(g,r,i,voice,ink);
@@ -269,6 +271,11 @@ export function resonator(parent:THREE.Object3D,access:SpireAccess,base:number) 
   fixed.rotation.y=access.face;
   fixed.userData.sunCaster=true;
   parent.add(fixed);
+  const grit=voice==='erg'?new THREE.Mesh(packedKeyway(),material):null;
+  if(grit){
+    grit.name='erg · sand-packed keyway';
+    fixed.add(grit);
+  }
   const key=new THREE.Mesh(rotor,material);
   key.name=voice+' · four teeth';
   key.position.set(0,2.844,3.632);
@@ -292,7 +299,7 @@ export function resonator(parent:THREE.Object3D,access:SpireAccess,base:number) 
   fixed.add(beam);
   let lit=false,age=-1,turn=0,first=true;
   const near=body.index!.count;
-  return (on:boolean,dt:number,t:number,eye:THREE.Vector3|undefined,quiet:boolean,flash=1) => {
+  return (on:boolean,dt:number,t:number,eye:THREE.Vector3|undefined,quiet:boolean,flash=1,exposed=false) => {
     const distance=eye?Math.hypot(fixed.position.x-eye.x,fixed.position.z-eye.z):0;
     body.setDrawRange(0,distance<112?near:far);
     if(on!==lit){
@@ -301,6 +308,7 @@ export function resonator(parent:THREE.Object3D,access:SpireAccess,base:number) 
     }
     first=false;
     if(age>=0)age=Math.min(age+dt,4);
+    if(grit)grit.visible=!exposed&&!on&&distance<50;
     key.visible=distance<50;
     const click=smoothstep(.045,.616,age);
     const latch=quiet?0:Math.sin((age-.616)*22)*Math.exp(-Math.max(0,age-.616)*8.6)*.041;

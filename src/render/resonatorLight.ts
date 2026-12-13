@@ -89,6 +89,10 @@ const finish=/* glsl */ `#include <emissivemap_fragment>
     pigment*=.821+.34*grain;
     pigment+=vec3(.132,.083,.051)*bevel*closeUp;
     luster=.77;
+  }else if(id==2){
+    pigment=mix(vec3(.44,.256,.142),vec3(.865,.611,.324),mined);
+    cut*=.77;
+    luster=.85;
   }else if(metal){
     vec3 fresh=id==9?vec3(.957,.569,.175):vec3(.492,.206,.054);
     vec3 spent=id==9?vec3(.427,.178,.042):vec3(.123,.054,.032);
