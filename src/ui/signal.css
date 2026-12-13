@@ -331,7 +331,11 @@
 .w-caption { position: absolute; left: 50%; bottom: calc(14rem + var(--sab)); transform: translateX(-50%); padding: 6px 10px; max-width: 60vw; background: #111c2cea; color: #fff3db; font: 550 13px/1.25 system-ui, sans-serif; text-align: center; }
 .sd-ui[data-layout="portrait"] .w-caption { bottom: calc(31rem + var(--sab)); }
 .sd-ui[data-layout="portrait"]:has(.w-prompt.on) .w-caption { bottom: calc(35rem + var(--sab)); }
-.sd-ui[data-layout="landscape"] .w-caption { bottom: calc(17rem + var(--sab)); }
+.sd-ui[data-layout="landscape"] .w-caption {
+  bottom: calc(9.3rem + var(--sab)); max-width: min(45vw, 360px);
+  font-size: calc(13px * var(--text-scale, 1));
+}
+.sd-ui[data-layout="landscape"]:has(.w-prompt.on.actionable) .w-caption { bottom: calc(6.6rem + var(--sab)); }
 @keyframes sd-signal-notice { 0% { opacity: 0; transform: translateY(-4px); } 9%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .sd-ui[data-motion="reduced"] .w-banner.go { animation-name: sd-signal-notice-still; }
 @keyframes sd-signal-notice-still { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
