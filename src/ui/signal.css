@@ -336,6 +336,7 @@
   min-height: 48px; min-width: 48px; max-width: min(85vw, 350px); gap: 8px; padding: 6px 12px;
   color: var(--signal-ivory); text-align: left; border: 1px solid var(--hud-line); border-radius: 2px; background: var(--hud-plate);
 }
+.sd-ui .w-prompt:not(.on) { pointer-events: none; transition: none; }
 .sd-ui .w-prompt .pic, .sd-ui .w-prompt .pkey { animation: none; border-radius: 1px; box-shadow: none; color: #192637; background: #e9c896; }
 .sd-ui .w-prompt .pt { font: 620 clamp(13px, 1.4rem, 16px)/1.2 system-ui, sans-serif; }
 .sd-ui:not([data-layout="desktop"]) .w-prompt .pt { min-width: 0; white-space: normal; overflow-wrap: anywhere; font-size: clamp(13px, calc(14px * var(--text-scale, 1)), 18px); }
@@ -392,6 +393,13 @@
   top: auto; bottom: calc(13rem + var(--sab)); left: calc(50% + min(22vw, 19rem));
 }
 .sd-ui .w-prompt[data-gesture="context"]::after { content: '•••'; color: var(--hud-accent); letter-spacing: 2px; }
+.sd-ui[data-layout] .w-prompt.context-position[data-action="interact"] {
+  top: var(--context-y, 40%); bottom: auto; left: var(--context-x, 50%); right: auto;
+  width: max-content; max-width: min(280px, calc(100vw - var(--sal) - var(--sar) - 24px));
+  transform: translateX(-50%);
+}
+.sd-ui[data-layout="portrait"] .w-prompt.context-position[data-action="interact"] { max-width: min(56vw, 210px); }
+.sd-ui[data-layout="landscape"] .w-prompt.context-position[data-action="interact"] { max-width: min(34vw, 245px); }
 .w-event {
   position: absolute; left: calc(14px + var(--sal)); top: calc(128px + var(--sat)); width: min(54vw, 232px);
   display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: baseline; column-gap: 7px;
