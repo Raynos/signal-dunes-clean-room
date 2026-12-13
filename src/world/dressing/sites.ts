@@ -3,7 +3,9 @@
 // quest props. Build after world logic, which settles their positions.
 import * as THREE from 'three';
 import { G } from '../../core/g';
+import { addStaticGeometry } from '../../core/physics';
 import { ERG_REST } from '../../worldlogic/sites';
+import { SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
 import { POI, ROADS } from '../zone';
 import { Area, M, S, DUST, cylGeo, sheetGeo } from './kit';
 import { PAL, banner, cairn, campfire, carcass, cart, crate, goods, lanternBody, rug, sack, signpost, tent } from './furniture';
@@ -66,6 +68,41 @@ function spire(A: Area, x: number, z: number, y: number, seed: number) {
   b.ground = prevG;
   A.post(x, y - 7, z, 7.5, 6.6);
   A.post(x, y, z, 30, 1.6);
+}
+
+function spireStair(A: Area, access: SpireAccess, base: number): void {
+  const b = A.props;
+  const { centre, face, steps, stairRise, outer } = access;
+  const leadX = Math.sin(face), leadZ = Math.cos(face);
+  for (let i = 0; i < steps; i++) {
+    const run = outer - SPIRE_STAIR_DEPTH * (i + 0.5);
+    const y = base + SPIRE_PLATFORM_RISE - 0.10 - (steps - 1 - i) * stairRise;
+    const cx = centre.x + leadX * run, cz = centre.z + leadZ * run;
+    const height = 0.82;
+    b.frame(cx, y - height, cz, face, () => {
+      const seam = Math.sin(i * 4.71) * 0.42;
+      const left = SPIRE_STAIR_WIDTH * 0.5 + seam;
+      const right = SPIRE_STAIR_WIDTH - left;
+      b.box(seam - left * 0.5, 0, 0, left - 0.018, height, SPIRE_STAIR_DEPTH + 0.012,
+        { color: STONE_D, color2: STONE, surf: S.STONE, ground: null, tint: 0.13, ao: 0.28 });
+      b.box(seam + right * 0.5, 0, 0, right - 0.018, height, SPIRE_STAIR_DEPTH + 0.012,
+        { color: STONE_D, color2: STONE, surf: S.STONE, ground: null, tint: 0.13, ao: 0.28 });
+      if (i === 1 || i === 11) for (const s of [-1, 1]) lanternBody(b, s * (SPIRE_STAIR_WIDTH * 0.5 + 0.17), height, 0, 0.78);
+    });
+    A.solid(cx, y - height * 0.5, cz, SPIRE_STAIR_WIDTH * 0.5, height * 0.5, SPIRE_STAIR_DEPTH * 0.5, face);
+  }
+  // Keep the visible octagonal stages solid, with a short tread from the outer landing to the socket.
+  const y = base + SPIRE_PLATFORM_RISE;
+  addStaticGeometry(cylGeo(4.4, 4.8, SPIRE_MIDDLE_RISE, 8), M(centre.x, y, centre.z, face));
+  addStaticGeometry(cylGeo(3.0, 3.4, 0.9, 9), M(centre.x, y + SPIRE_MIDDLE_RISE, centre.z, face));
+  for (let i = 0; i < 4; i++) {
+    const r = 5.35 - i * 0.3;
+    const px = centre.x + leadX * r, pz = centre.z + leadZ * r;
+    const rise = (i + 1) * SPIRE_MIDDLE_RISE / 4;
+    b.box(px, y - 0.18, pz, 2.6, rise + 0.18, 0.31,
+      { color: STONE_D, color2: STONE, surf: S.STONE, ground: null, ry: face, tint: 0.09 });
+    A.solid(px, y + (rise - 0.18) * 0.5, pz, 1.3, (rise + 0.18) * 0.5, 0.15, face);
+  }
 }
 
 function roadGate(A: Area, x: number, z: number, yaw: number, color: number) {
@@ -158,8 +195,11 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
 
   SPIRES.forEach((id, i) => {
     const p = POI[id], s = site(id);
-    const y = s && Math.abs(s.y - A.h(p.x, p.z)) > 3 ? s.y : A.h(p.x, p.z);
+    const access = SPIRE_ACCESSES.find(v => v.centre.id === id);
+    const land = A.h(p.x, p.z);
+    const y = access ? spireBase(access, land) : s && Math.abs(s.y - land) > 3 ? s.y : land;
     spire(A, p.x, p.z, y + 0.4, i + 1);
+    if (access) spireStair(A, access, y);
     const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
     const beam = new THREE.Mesh(beamGeo, mat);
     beam.position.set(p.x, y + 31.5, p.z);

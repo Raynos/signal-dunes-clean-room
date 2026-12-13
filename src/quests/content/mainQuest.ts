@@ -6,6 +6,7 @@ import { DUNGEON, ERG_KEYWAY } from '../../world/zone';
 import { mainChapterGold, optionalXp } from '../xp';
 import { onTop } from '../runtime';
 import { PULPIT_GATE } from '../../world/climbs';
+import { MARROW_ACCESS } from '../../world/spireAccess';
 import type { Area, Objective, Page, QuestDef, ScriptChoice, TalkObj } from '../types';
 
 // ---------------------------------------------------------------------------------------------
@@ -358,10 +359,10 @@ const ch4: QuestDef = {
     },
     {
       id: 'marrow', title: 'The Marrow Spire',
-      journal: 'The second Voice is grown through by a dead Singer\'s ribs.',
+      journal: 'Follow the dry shoulder from the Roost hoist toward the tall ribs. The bronze key socket is above the spire’s lantern stair.',
       objectives: [
         { type: 'reach', at: { poi: 'spire_wormgrave', r: 26 }, text: 'Reach the Marrow Spire' },
-        interact('spire_wormgrave', 'Set the Voice-Key in the Marrow Spire', SPIRE.marrow.x, SPIRE.marrow.z),
+        interact('spire_wormgrave', 'Set the Voice-Key in the Marrow Spire', MARROW_ACCESS.socket.x, MARROW_ACCESS.socket.z),
       ],
       onComplete: [
         { do: 'take', item: 'voice_key_marrow' },
@@ -370,7 +371,7 @@ const ch4: QuestDef = {
     },
     {
       id: 'hold', title: 'Hold the Marrow', setPiece: true,
-      journal: 'The spire is waking slowly. The western ribs break a charge. The low notch to the east leaves room to watch the sky.',
+      journal: 'The spire is waking slowly. Circle it to keep the stone between you and the next wave. The western ribs break a charge, and the low notch to the east leaves room to watch the sky.',
       onStart: [{ do: 'toast', text: 'The spire is waking. Hold it.', kind: 'warn' }, { do: 'music', state: 'combat' }],
       objectives: [
         {
@@ -415,16 +416,16 @@ const ch5: QuestDef = {
     },
     {
       id: 'hook', title: 'Hook the Singer', setPiece: true,
-      journal: 'Soft skin behind the crest plates. Never the plates.',
+      journal: 'Set the hook behind the crest plates, where the skin is soft. If the Singer passes you, hold Interact on loose sand to plant the Caller again.',
       objectives: [
-        { type: 'event', on: { event: 'singer:hook', match: { phase: 'hooked' } }, text: 'Hook the Singer as it breaches' },
-        { type: 'ride', mount: 'singer', text: 'Climb onto its back' },
+        { type: 'event', on: { event: 'singer:hook', match: { phase: 'hooked' } }, text: 'Hook the Singer as it breaches', marker: { poi: 'singers_cradle' } },
+        { type: 'ride', mount: 'singer', text: 'Climb onto its back', at: { x: -196, z: 30 } },
       ],
       onComplete: [{ do: 'toast', text: 'Lean to steer. Do not let go.', kind: 'info' }],
     },
     {
       id: 'ride', title: 'Ride the Undertow', setPiece: true,
-      journal: 'Across the Erg, over the Salt Road and on to the Glass Flats, on the back of something older than the road.',
+      journal: 'Ride the marked channel across the Erg. If you lose the Singer, return to loose sand and hold Interact to plant the Caller. The chart keeps every crossing you earned.',
       objectives: [
         {
           type: 'ride', mount: 'singer', text: 'Ride the Singer to the Glass Flats',
@@ -594,7 +595,7 @@ const ch7: QuestDef = {
     },
     {
       id: 'light', title: 'The Fourth Voice', setPiece: true,
-      journal: 'The last socket. Every Voice will be singing for the first time in a generation.',
+      journal: 'The last socket. Every Voice will be singing for the first time in a generation. Once it lights, the Banner windlass can lower you to the road.',
       objectives: [interact('spire_redwall', 'Set the Voice-Key in the High Spire', SPIRE.high.x, SPIRE.high.z, PULPIT_TOP)],
       onComplete: [
         { do: 'take', item: 'voice_key_high' },

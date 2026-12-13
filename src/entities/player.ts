@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from './actor';
 import { PLAYER_START, TOWN } from '../world/zone';
+import { isPulpitHoistStop } from '../world/pulpitHoist';
 import { huntApproach, huntHints } from '../enemies/director';
 import { respawnSpot } from './unstuck';
 import { findOpenGround, HERO, onTerrain, reachFrom, type Spot } from '../core/openGround';
@@ -129,6 +130,7 @@ export class Player extends Actor {
         const site = REST_SITES.find(s => s.id === stop);
         if (stop !== 'lastwater' && !site) return;
         if (stop === ERG_REST.id && !G.worldState?.ergRestReached) return;
+        if (isPulpitHoistStop(stop) && !G.story?.has('spire_lit:spire_redwall')) return;
         const entry = site && G.interact?.get?.(site.id);
         if (site && G.interact && (!entry || entry.kind !== site.kind || entry.removed)) return;
         if (!sameWorld && (!reachedRest(stop) || (site && !entry))) return;

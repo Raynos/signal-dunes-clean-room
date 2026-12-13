@@ -8,6 +8,10 @@ import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH,
 import type { Waypoint } from '../quests/questSystem';
 import { watchChuteSpine } from '../world/dressing/watchChute';
 import { ERG_RUNOUT, RAZOR_TRAIL, razorTrailDistance } from '../world/razorTrail';
+import { PULPIT_HOIST } from '../world/pulpitHoist';
+import {
+  MARROW_ACCESS, MARROW_BONE_LINE, SPIRE_ACCESSES, SPIRE_PLATFORM_RISE, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess,
+} from '../world/spireAccess';
 import { ROOST, ROOST_LEE_DECKS, ROOST_LEE_HALF_WIDTH, ROOST_LEE_LIP, ROOST_LEE_TOE, roostLeeDistance, roostLeePoint } from '../world/roostDescent';
 import { MIRROR_RADIUS, WELL_RADIUS, waterLevel } from '../world/waterLevel';
 
@@ -158,10 +162,10 @@ export class Routes {
     const from = locate({ x: m.x, y: mounted ? surfaceY(m.x, m.z) : m.y, z: m.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
     const final = locate(pin);
     const revision = ['door1', 'door2', 'door3', 'secret'].map((door) => Number(doorOpen(door))).join('') +
-      Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('sink_open')) + Number(mounted) +
+      Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('spire_lit:spire_redwall')) + Number(!!G.story?.has?.('sink_open')) + Number(mounted) +
       (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
-    if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < (from.floor === 'surface' ? 4 : 1.75) && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
+    if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && final.near === c.final.near && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < (from.floor === 'surface' ? 4 : 1.75) && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
       return c.route;
     }
     const route = this.build(from, final, mounted);
@@ -193,12 +197,14 @@ export class Routes {
     } else {
       const climb = this.climbApproach(from, final);
       const surfaceTarget = climb?.[0] ?? final;
-      const descent = this.roostDescent(from, surfaceTarget) ?? this.watchDescent(from, surfaceTarget);
+      const descent = this.roostDescent(from, surfaceTarget) ?? this.spireDescent(from, surfaceTarget) ?? this.watchDescent(from, surfaceTarget);
+      const hoist = this.pulpitDescent(descent.at(-1) ?? from, surfaceTarget);
+      if (hoist) descent.push(...hoist.path);
       const entry = descent.at(-1) ?? from;
       const ride = mounted && !descent.length;
-      const erg = this.ergApproach(entry, surfaceTarget, ride);
-      const turns = erg?.path ?? this.destinationPath(entry, surfaceTarget, ride);
-      action = erg?.action;
+      const approach = this.ergApproach(entry, surfaceTarget, ride) ?? this.spireApproach(entry, surfaceTarget, ride);
+      const turns = approach?.path ?? this.destinationPath(entry, surfaceTarget, ride);
+      action = hoist && dist2(from, hoist.board) < PULPIT_HOIST.board.radius && Math.abs(from.y - hoist.board.y) < 2.6 ? hoist.board : approach?.action;
       path = [...descent, ...(turns ?? this.partialSurface(entry, surfaceTarget))];
       blocked = !turns;
       if (turns && climb) path.push(...climb.slice(1));
@@ -261,6 +267,68 @@ export class Routes {
     }
     const arrival = this.destinationPath(last, final, wide);
     return arrival ? [...path, ...arrival] : null;
+  }
+
+  private spireHeight(access: SpireAccess): number {
+    const { x, z } = access.centre;
+    return spireBase(access, surfaceY(x, z)) + SPIRE_PLATFORM_RISE;
+  }
+
+  private onSpireDais(from: RoutePoint, access: SpireAccess): boolean {
+    const lift = from.y - this.spireHeight(access);
+    return dist2(from, access.centre) < 6.6 && lift > -0.5 && lift < 1.65;
+  }
+
+  private spireDescent(from: RoutePoint, final: RoutePoint): RoutePoint[] | null {
+    const access = SPIRE_ACCESSES.find(v => dist2(final, v.centre) > 7.2 && this.onSpireDais(from, v));
+    if (!access) return null;
+    const top = point(access.top.x, access.top.z, 'Leave by the lantern stair', this.spireHeight(access));
+    return [top, point(access.foot.x, access.foot.z, 'Return to open ground')];
+  }
+
+  private pulpitDescent(from: RoutePoint, final: RoutePoint): { path: RoutePoint[]; board: RoutePoint } | null {
+    const lift = PULPIT_HOIST;
+    const mesa = lift.massif;
+    if (!G.story?.has?.('spire_lit:spire_redwall') || from.y < mesa.top - 4 || dist2(from, mesa) > mesa.rx + 7 ||
+      (final.y > mesa.top - 8 && dist2(final, mesa) < mesa.rx + 4)) return null;
+    const board = point(lift.board.x, lift.board.z, 'Ride the Banner windlass down', lift.board.y);
+    const stairs = this.surfacePath(from, board);
+    if (!stairs) return null;
+    return { path: [...stairs, point(lift.landing.x, lift.landing.z, 'Leave the windlass landing')], board };
+  }
+
+  private spireApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; action?: RoutePoint } | null {
+    const access = SPIRE_ACCESSES.find(v => dist2(final, v.socket) < 0.75 ||
+      (dist2(final, v.centre) < 1 && (final.near ?? 0) < 6));
+    const marrow = MARROW_ACCESS.centre;
+    const marrowGrounds = dist2(final, marrow) < 1 && (final.near ?? 0) >= 18;
+    if (!marrowGrounds && !access) return null;
+    const path: RoutePoint[] = [];
+    let last = from;
+    if ((marrowGrounds || access === MARROW_ACCESS) && from.z < -138 && MARROW_BONE_LINE.some(([x, z]) => dist2(from, { x, z }) < 23)) {
+      for (const [x, z] of MARROW_BONE_LINE) {
+        if (z <= from.z + 1.15) continue;
+        const turn = point(x, z, 'Follow the dry shoulder toward Marrow');
+        const leg = this.surfacePath(last, turn, mounted);
+        if (!leg) return null;
+        path.push(...leg);
+        last = turn;
+        if (marrowGrounds && final.near && dist2(turn, final) < final.near * 0.9) return { path };
+      }
+    }
+    if (!access) return null;
+    const summit = this.spireHeight(access);
+    const socket = point(access.keyLanding.x, access.keyLanding.z, final.name, summit + 0.17);
+    if (this.onSpireDais(from, access)) return { path: [socket] };
+    const foot = point(access.foot.x, access.foot.z, 'Reach the lantern stair');
+    const top = point(access.top.x, access.top.z, 'Climb the lantern stair to the socket', summit);
+    const dx = from.x - access.centre.x, dz = from.z - access.centre.z;
+    const run = dx * Math.sin(access.face) + dz * Math.cos(access.face);
+    const side = dx * Math.cos(access.face) - dz * Math.sin(access.face);
+    if (mounted && dist2(from, foot) < 6) return { path: [foot, top, final], action: { ...from, name: 'Dismount at the lantern stair' } };
+    if (!mounted && run <= access.outer + 0.75 && run > 5.5 && Math.abs(side) < SPIRE_STAIR_WIDTH * 0.47) return { path: [top, socket] };
+    const approach = this.surfacePath(last, foot, mounted);
+    return approach ? { path: [...path, ...approach, top, socket] } : null;
   }
 
   private razorRoute(from: RoutePoint, mounted: boolean): { path: RoutePoint[]; blocked: boolean; action?: RoutePoint } {
