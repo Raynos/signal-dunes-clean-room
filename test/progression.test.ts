@@ -13,6 +13,7 @@ import { ITEMS } from '../src/rpg/items';
 import { RECIPES } from '../src/rpg/crafting';
 import { MAIN_QUEST } from '../src/quests/content/mainQuest';
 import { Discovery } from '../src/worldlogic/discovery';
+import { Dialogue } from '../src/quests/dialogue';
 import { Interactables } from '../src/worldlogic/interact';
 import { QuestGate } from '../src/worldlogic/questGate';
 import { TARGETS } from '../src/worldlogic/sites';
@@ -165,5 +166,48 @@ test('Glass waits at the key, saves the chosen conductor, and strikes that end a
   expect(strike).toHaveBeenCalledExactlyOnceWith(handle.x, handle.z, true);
   expect(G.quests.status(quest)).toBe('done');
   restored.dispose();
+  gate.dispose();
+});
+
+test('an open main conversation wins over the counter when both prompts are usable', () => {
+  const quest = 'main_02_lastwater';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'practice', status: 'active' }] });
+  const interact = new Interactables();
+  G.motor.pos.set(0, 0, 0);
+  const brask = interact.add({ id: 'npc_brask', kind: 'npc', x: 0.5, z: -2.4, radius: 2.8, prompt: 'Speak with Brask',
+    requiredTalk: () => G.quests.hasRequiredTalk('brask') });
+  const bench = interact.add({ id: 'shop_brask', kind: 'shop', x: 0, z: -0.1, radius: 2.2, prompt: 'Open the workshop' });
+  expect(interact.pick()).toBe(bench);
+  for (const id of ['practice_target_1', 'practice_target_2', 'practice_target_3', 'practice_kite_1', 'practice_kite_2']) {
+    G.events.emit('world:interact', { id, kind: 'target' });
+  }
+  expect(interact.pick()).toBe(brask);
+  expect(interact.alternatives().map((o) => o.id)).toEqual([brask.id, bench.id]);
+  G.motor.pos.set(2.7, 0, 0);
+  expect(interact.pick()).not.toBe(brask);
+});
+
+test('the Mural can be closed or reread and only advances the story once', () => {
+  const quest = 'main_08_undercroft';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'mural', status: 'active' }] });
+  const dialog = G.dialog = new Dialogue();
+  const interact = G.interact = new Interactables();
+  const gate = new QuestGate();
+  const weather = new Weather();
+  const world = new WorldScript(interact, gate, weather, new Discovery());
+  expect(interact.use('uc_mural')).toBe(true);
+  expect(dialog.current?.text).toContain('the mountain opens its eyes');
+  dialog.close();
+  expect(G.quests.currentStep(quest)?.id).toBe('mural');
+  expect(interact.use('uc_mural')).toBe(true);
+  dialog.choose(0);
+  expect(G.quests.currentStep(quest)?.id).toBe('heart');
+  expect(G.story.has('truth_known')).toBe(true);
+  expect(interact.use('uc_mural')).toBe(true);
+  dialog.choose(0);
+  expect(G.quests.currentStep(quest)?.id).toBe('heart');
+  world.dispose();
   gate.dispose();
 });

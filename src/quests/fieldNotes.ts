@@ -48,7 +48,7 @@ const HUNTS: Record<string, readonly [string, string]> = {
   prism_tyrant: ['One branch grounds before the others.', 'Take the unlit flank while the current changes.'],
   deadeye_vane: ['The shot flashes, then the silhouette leaves the rim.', 'Move through shade in the pause and swing to the lip.'],
   captain_rusk: ['The lance pennant enters the gate before the camel.', 'Dodge sideways or unseat him at saddle height. On foot, wait out the short feint.'],
-  heartstone: ['The pulse slips through the Listeners a beat before the body.', 'Make the stone commit where the standing stones split the return echo.'],
+  heartstone: ['Three Listeners answer in sequence. The fallen one is silent.', 'Step out of the converging lines or jump the echoes. Break the heart in the pause.'],
 };
 const INDEX: Readonly<Record<string, FieldNote>> = Object.fromEntries([
   ...ENEMIES.flatMap((e) => [entry(e.id, e.name, COMMON[e.id], 'common'), entry(e.rare.id, e.rare.name, RARE[e.rare.id], 'rare')]),

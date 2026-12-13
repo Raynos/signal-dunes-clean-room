@@ -6,6 +6,7 @@ import type { Cond, NpcScript } from '../types';
 // Story states, most advanced first.
 const AFTER: Cond = { flag: 'sleeper_defeated' };
 const WALKS: Cond = { flag: 'sleeper_awake', noFlag: 'sleeper_defeated' };
+const WALK_WARNED: Cond = { flag: ['sleeper_awake', 'onnoway_warned'], noFlag: 'sleeper_defeated' };
 const BELOW: Cond = { active: 'main_08_undercroft' };
 const FOUR: Cond = { flagMin: { voices_lit: 4 } };
 const SOME: Cond = { flagMin: { voices_lit: 1 } };
@@ -47,6 +48,14 @@ export const NPC_SCRIPTS: NpcScript[] = [
           ['Four roads, one well. Every caravan in the zone waters here or dies trying.'],
           ['The Hollow Banner would like it. The Singers would like to swallow it. I would like a quiet year.'],
         ],
+      },
+      {
+        id: 'evacuation_count', text: 'Who is still on the road?', when: WALKS,
+        pages: [['Seref has the gate. Bayu and Dima are loading the water.', 'Asha is walking the children south. Minah took a lamp so they can follow her if the sky goes dark.']],
+      },
+      {
+        id: 'intercept_count', text: 'Did the last wagon make it?', when: { flag: 'intercept_saved' },
+        pages: [['The lead string came in under a sheet of sand. Nadi said she could see nothing but the animals’ ears.', 'I ticked every name. I thought I would have to borrow a new page.']],
       },
     ],
     barks: [
@@ -180,6 +189,7 @@ export const NPC_SCRIPTS: NpcScript[] = [
     npc: 'onnoway',
     greet: [
       { when: AFTER, say: 'I am drawing the wall again from the beginning. The fifth line is the longest.' },
+      { when: WALK_WARNED, say: ['You brought me the warning. I told you the Heart would always sing.', 'I had no right to be that sure.'] },
       { when: WALKS, say: ['I was wrong. Eleven years and I was wrong.', 'Go. You know what to do better than I do now.'] },
       { when: BELOW, say: 'Read the walls. Slowly. And come back and tell me I was right. Please.' },
       { when: FOUR, say: 'Four Voices. I have not slept. Something in the chord is off and I cannot hear what.' },
@@ -217,6 +227,10 @@ export const NPC_SCRIPTS: NpcScript[] = [
       {
         id: 'truth', text: 'The spires were never for the Singers.', when: { flag: 'truth_known', noFlag: 'sleeper_defeated' },
         pages: [['No. They were for the hill. The Singers only sang along.', 'And I sent you out to light the wrong chord.']],
+      },
+      {
+        id: 'public_copy', text: 'What goes on the new wall?', when: AFTER,
+        pages: [['The four marks face inland. The fifth sits under them, where a child can reach it.', 'I will leave room to write the names of the people who carried the warning.']],
       },
     ],
     barks: [

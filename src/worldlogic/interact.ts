@@ -20,6 +20,8 @@ export interface InteractDef {
   prompt: string;
   /** Evaluated only while the player is in reach. */
   enabled?(): boolean;
+  /** Put an open required conversation first among usable options. */
+  requiredTalk?(): boolean;
   /** Return false to cancel (no `world:interact` is emitted). */
   onUse?(): void | boolean;
   /** Emit `world:interact` on use (default true). */
@@ -104,7 +106,8 @@ export class Interactables {
     // Behind you only counts when you are standing on it.
     if (d > 1.1 && cos < -0.15) return -1;
     if (e.enabled && !safeBool(e.enabled)) return -1;
-    return Math.max(0, d / r + (1 - cos) * 0.45 - (e.kind === 'npc' ? 0.18 : 0));
+    if (e.requiredTalk?.()) return d / r * 0.1;
+    return 0.2 + Math.max(0, d / r + (1 - cos) * 0.45 - (e.kind === 'npc' ? 0.18 : 0));
   }
 
   /** Pick the best interactable around the player. No allocations. */

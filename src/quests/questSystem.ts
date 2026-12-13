@@ -666,6 +666,16 @@ export class QuestSystem {
   // Talk objectives (driven by the Dialogue system)
   // -------------------------------------------------------------------------------------------
 
+  hasRequiredTalk(npc: string): boolean {
+    for (const st of this.states.values()) {
+      if (st.status !== 'active') continue;
+      const d = this.defs.get(st.id)!;
+      if (d.kind === 'main' && d.steps[st.step].objectives.some((o, i) =>
+        o.type === 'talk' && o.npc === npc && !o.optional && !this.objDone(st, 's', i) && this.talkOpen(st, i))) return true;
+    }
+    return false;
+  }
+
   pendingTalks(npc: string): TalkRef[] {
     const out: TalkRef[] = [];
     for (const st of this.states.values()) {
