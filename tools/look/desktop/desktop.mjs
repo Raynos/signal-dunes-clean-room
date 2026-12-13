@@ -20,6 +20,12 @@ const read=`(()=>{
     bag:g.rpg.inventory.bag.map(i=>i.id),money:g.rpg.gold,camelTarget:g.camels.target?.pos,
     selected:g.interact?.nearest&&{x:g.interact.nearest.x,z:g.interact.nearest.z},
     choices:g.dialog?.current?.choices?.map(c=>({tag:c.tag,label:c.text}))??s.choices,
+    burst:{ready:g.rpg.skillReady('signal_burst'),left:g.rpg.cooldownLeft('signal_burst'),spires:g.rpg.spiresLit},
+    choir:s.cantor?(()=>{
+      const c=g.dungeon.cantor;
+      return {baton:c.score.baton,arm:c.score.arm,counter:c.counter,swings:c.score.swings,breaths:c.score.breaths};
+    })():null,
+    windlass:(()=>{const a=g.interact.get('pulpit_windlass');return a&&{x:a.x,y:a.gy,z:a.z};})(),
     saved:JSON.parse(localStorage.getItem('signal-dunes.save.v2'))?.sections?.rest?.stop,
     complete:g.journey?.completed,singerPrompt:g.singer?.prompt,
     overlay:document.querySelector('.sd-ui .w-prompt')?.textContent,
