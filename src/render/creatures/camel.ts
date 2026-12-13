@@ -1,7 +1,8 @@
 // The camel: riding dromedary with a desert saddle, pack camel with a caravan load, and the
 // raiders' armoured war camel. Same rig and gait as the other quadrupeds (it paces, then gallops).
 
-import { Geo, R, cachedModel, hash, lerp, mixc, shadec, type BeastModel, type Ring, type Skin, type V3 } from './beastKit';
+import { MountSkin, folds, hollowBanner } from './bridle';
+import { R, cachedModel, hash, lerp, mixc, shadec, type BeastModel, type Ring, type Skin, type V3 } from './beastKit';
 import { QB, Quad, quadLeg, quadRig, spineSkin, type QuadSpec } from './quad';
 
 export const CAMEL: QuadSpec = {
@@ -42,6 +43,7 @@ export interface CamelOpts {
   packs?: boolean;
   /** The Hollow Banner's war camel: barding, chamfron, red caparison. */
   armoured?: boolean;
+  captain?: boolean;
   scale?: number;
 }
 
@@ -58,9 +60,10 @@ const TACKS = [
 ];
 const RAIDER_TACK = { field: 0x5a1612, stripe: 0x120d0c, border: 0x120d0c, cushion: 0x1c1513, tassel: 0x8f1f1a };
 
-function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pack' | 'armoured'): BeastModel {
+function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pack' | 'armoured', captain:boolean): BeastModel {
   const S = CAMEL;
-  const g = new Geo();
+  const g = new MountSkin();
+  const rig=quadRig(S);
   const C = COATS[coatI];
   const T = mode === 'armoured' ? RAIDER_TACK : TACKS[tackI];
   const LEATHER = mode === 'armoured' ? 0x1c1412 : 0x4a2f1e;
@@ -111,8 +114,8 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
   g.blob([0, 2.335, -1.2], 0.05, 0.035, 0.06, C.dark, QB.head, 7, 4);
   for (const s of [-1, 1]) {
     // heavy-lidded eyes under a brow ridge
-    g.blob([s * 0.078, 2.275, -1.3], 0.02, 0.02, 0.026, 0x0c0908, QB.head, 6, 4);
-    g.blob([s * 0.074, 2.3, -1.3], 0.026, 0.014, 0.036, C.back, QB.head, 6, 4);
+    g.use('glass').blob([s * 0.078, 2.275, -1.3], 0.02, 0.02, 0.026, 0x0c0908, QB.head, 6, 4);
+    g.use('coat').blob([s * 0.074, 2.3, -1.3], 0.026, 0.014, 0.036, C.back, QB.head, 6, 4);
     g.limb([[s * 0.065, 2.31, -1.17], [s * 0.09, 2.36, -1.155], [s * 0.115, 2.4, -1.14]], 0.03, 0.006, C.back, QB.earL + (s > 0 ? 1 : 0), { radial: 5, squash: 0.45, col1: C.dark });
     // nostril slits
     g.blob([s * 0.03, 2.175, -1.635], 0.012, 0.007, 0.012, 0x0c0908, QB.head, 5, 3);
@@ -134,6 +137,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
 
   // ---- tack ----
   const band = (z: number, w: number, col: number, out = 0.03) => {
+    g.use('leather');
     const rings: Ring[] = [];
     for (const dz of [-w, w]) {
       const [y, rx, ry] = prof(z + dz);
@@ -142,6 +146,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     g.tube(rings, { radial: 14, cap0: -1, cap1: -1 });
   };
   const halter = () => {
+    g.use('leather');
     g.tube([R([0, 2.19, -1.5], 0.07, 0.066, LEATHER, QB.head), R([0, 2.18, -1.54], 0.071, 0.064, LEATHER, QB.head)], { radial: 8, cap0: -1, cap1: -1 });
     for (const s of [-1, 1]) {
       g.limb([[s * 0.066, 2.19, -1.52], [s * 0.09, 2.25, -1.36], [s * 0.085, 2.3, -1.2]], 0.01, 0.01, LEATHER, QB.head, { radial: 4 });
@@ -154,6 +159,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     g.limb([[0, 2.14, -1.56], [0, 2.06, -1.55], [0, 1.98, -1.53]], 0.022, 0.004, T.tassel, QB.jaw, { radial: 5 });
   };
   const blanket = (z0: number, z1: number, drop: number) => {
+    g.use('weave');
     const rows = 8, cols = 13;
     g.sheet(rows, cols, (i, j) => {
       const z = lerp(z1, z0, i / (rows - 1));
@@ -184,6 +190,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     blanket(-0.52, 0.62, mode === 'armoured' ? 0.75 : 0.42);
     band(-0.4, 0.035, LEATHER);
     band(0.42, 0.035, LEATHER);
+    g.use('weave');
     // seat: a quilted cushion over the hump between two wooden horns
     g.tube([
       R([0, 1.86, 0.5], 0.14, 0.05, T.cushion, QB.body),
@@ -193,6 +200,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
       R([0, 1.9, -0.36], 0.22, 0.09, T.cushion, QB.body),
       R([0, 1.86, -0.46], 0.12, 0.04, T.cushion, QB.body),
     ], { radial: 12, cap0: 0.4, cap1: 0.4, shade: (i, a) => 0.85 + 0.15 * Math.abs(Math.sin(a * 4 + i * 1.3)), color: (_i, a) => (Math.abs(Math.sin(a)) < 0.2 ? T.stripe : null) });
+    g.use('leather');
     // pommel and cantle
     g.limb([[0, 1.92, -0.4], [0, 2.12, -0.46], [0, 2.3, -0.44]], 0.045, 0.028, WOOD, QB.body, { radial: 6 });
     g.blob([0, 2.33, -0.44], 0.045, 0.045, 0.045, mode === 'armoured' ? IRON : T.tassel, QB.body, 6, 4);
@@ -221,6 +229,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     blanket(-0.5, 0.66, 0.3);
     band(-0.4, 0.035, LEATHER);
     band(0.44, 0.035, LEATHER);
+    g.use('weave');
     // pack frame: bundles lashed either side, rolled carpets on top, a water jar, a lantern pole
     const cloth = [T.field, T.cushion, 0xcbb38a, T.border];
     for (const s of [-1, 1]) {
@@ -248,6 +257,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     g.blob([0.02, 2.56, 0.78], 0.045, 0.06, 0.045, 0xffc060, QB.body, 6, 4, { glow: () => 1 });
   }
   if (mode === 'armoured') {
+    g.use('brass');
     // chamfron: an iron face with a brow spike
     g.tube([
       R([0, 2.3, -1.2], 0.08, 0.04, IRON, QB.head),
@@ -270,17 +280,12 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
       R([0, 1.38, -0.86], 0.14, 0.2, 0x5c5a60, QB.chest),
     ], { radial: 10, cap0: -1, cap1: 0.6, flat: true });
     for (const s of [-1, 1]) g.shard([s * 0.2, 1.36, -0.8], [s * 0.3, 1.34, -0.98], 0.035, 0x5c5a60, QB.chest, { sides: 4, col1: 0x1b1a1e });
-    // banner pole on the cantle: the flag with a hole cut out of it
-    g.limb([[0.1, 2.15, 0.5], [0.1, 2.9, 0.58], [0.1, 3.3, 0.6]], 0.018, 0.012, 0x2a1c14, QB.body, { radial: 5 });
-    g.sheet(4, 5, (i, j) => {
-      const hole = (i === 1 || i === 2) && (j === 2);
-      return { p: [0.1, 3.28 - i * 0.16 - (hole ? 0 : 0) , 0.62 + j * 0.13 + (i % 2) * 0.01], col: hole ? 0x120d0c : (i + j) % 5 === 0 ? 0x741814 : 0x8f1f1a, skin: QB.body, shade: hole ? 0.4 : 1 };
-    });
+    if(captain)hollowBanner(g,rig);
   }
   const tall = mode === 'pack' || mode === 'armoured';
   return {
-    geometry: g.build(), rig: quadRig(S),
-    mat: { kind: 'hide', detail: 2.4, detailAmt: 0.26, dustY: 0.45, doubleSide: true },
+    geometry: g.build(), rig,
+    mat: { kind: 'hide', tack:true, detail: 1.85, detailAmt: 0.174, dustY: 0.45, doubleSide: true },
     points: {
       center: [QB.body, [0, 0, 0]], head: [QB.head, [0, 0, -0.15]], weak: [QB.head, [0, 0, -0.15]],
       saddle: [QB.body, [0, mode==='bare'?.596:.65, .082]],
@@ -294,12 +299,34 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
   };
 }
 
+// Cloth is pinned at the pole. Air catches the hem a little after it
+// reaches the first fold. At speed the long edge pulls out behind the seat.
+class Dromedary extends Quad {
+  private breeze=0;
+  protected override animate(dt:number) {
+    super.animate(dt);
+    const first=QB.bagR+1;
+    if(this.bones.length<first+folds)return;
+    const run=Math.min(1,this.spd/11.5);
+    this.breeze+=dt*(4.1+run*2.5);
+    for(let j=0;j<folds;j++){
+      const phase=this.breeze-j*1.263;
+      const k=.78+.47*j/folds;
+      this.bones[first+j].rotation.set(
+        (j===0?.12-.19*run:0)+.073*Math.sin(phase+.12)*k,
+        (j===0?.23-.16*run:0)+(.218*Math.sin(phase)+.092*Math.sin(phase*1.7-.79))*k,
+        .079*Math.cos(phase-.5)*k,'YXZ');
+    }
+  }
+}
+
 export function makeCamel(o: CamelOpts = {}): Quad {
   const seed = o.seed ?? 1;
   const mode = o.armoured ? 'armoured' : o.packs ? 'pack' : o.saddled === false ? 'bare' : 'saddle';
   const coat = o.armoured ? 3 : Math.floor(hash(seed * 1.37) * COATS.length) % COATS.length;
   const tack = Math.floor(hash(seed * 2.91 + 4) * TACKS.length) % TACKS.length;
-  const model = cachedModel(`camel:${coat}:${mode === 'bare' || mode === 'armoured' ? 0 : tack}:${mode}`, () => buildCamel(coat, tack, mode));
+  const captain=!!o.captain && !!o.armoured;
+  const model = cachedModel(`camel:${coat}:${mode === 'bare' || mode === 'armoured' ? 0 : tack}:${mode}:${+captain}`, () => buildCamel(coat, tack, mode,captain));
   const sc = (o.scale ?? 1) * (0.97 + 0.06 * hash(seed * 5.3));
-  return new Quad(model, CAMEL, sc, seed);
+  return new Dromedary(model, CAMEL, sc, seed);
 }

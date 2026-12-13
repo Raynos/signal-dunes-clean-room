@@ -134,6 +134,7 @@ export interface CamelOpts {
   saddled?: boolean;
   packs?: boolean;
   armoured?: boolean;
+  captain?: boolean;
   role?: CamelRole;
   name?: string;
 }
@@ -147,6 +148,7 @@ export class Camel extends Actor {
   readonly saddled: boolean;
   readonly packs: boolean;
   readonly armoured: boolean;
+  readonly captain: boolean;
   body: CreatureVisual | null = null;
   /** Tether / herd centre / camp. */
   readonly home = { x: 0, z: 0, yaw: 0 };
@@ -228,6 +230,7 @@ export class Camel extends Actor {
     this.saddled = o.saddled ?? true;
     this.packs = o.packs ?? false;
     this.armoured = o.armoured ?? false;
+    this.captain = o.captain ?? false;
     this.role = o.role ?? 'herd';
     this.homeRole = this.role;
     this.name = o.name ?? 'Camel';
@@ -350,7 +353,7 @@ export class Camel extends Actor {
   streamBody(dist: number) {
     if (!this.body && dist < CAMEL_TUNING.bodyIn && G.visuals && typeof G.visuals.camel === 'function') {
       try {
-        this.body = G.visuals.camel({ seed: this.seed, saddled: this.saddled, packs: this.packs, armoured: this.armoured });
+        this.body = G.visuals.camel({ seed: this.seed, saddled: this.saddled, packs: this.packs, armoured: this.armoured, captain:this.captain });
         this.root.add(this.body.root);
         this.body.root.position.set(0, 0, 0);
         this.body.root.rotation.set(0, 0, 0);

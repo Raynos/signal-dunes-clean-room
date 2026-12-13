@@ -154,7 +154,7 @@ export const riderBrain: Brain = {
     if (cams && typeof cams.spawn === 'function') {
       try {
         const c = cams.spawn({ x: e.pos.x, z: e.pos.z, yaw: e.yaw, seed: e.id * 7919,
-          saddled: true, armoured: e.rare || e.isElite, role: 'enemy' }) as CamelLike;
+          saddled: true, armoured: e.rare || e.isElite, captain:e.eliteId==='captain_rusk', role: 'enemy' }) as CamelLike;
         c.setRider(e);
         s.camel = c;
         e.externalMove = true;

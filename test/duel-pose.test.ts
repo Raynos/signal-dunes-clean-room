@@ -72,7 +72,7 @@ describe('Gate and choir support targets',()=>{
         const mesh=c.body.mesh;
         const bounds=mesh.geometry;
         bounds.computeBoundingBox();
-        expect(bounds.boundingBox.max.y>3).toBe(knight!==banner);
+        expect(bounds.boundingBox.max.y>3).toBe(knight===captain);
         c.setRider(null);
         c.streamBody(231);
         expect(c.body).toBeNull();

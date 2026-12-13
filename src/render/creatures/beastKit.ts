@@ -10,6 +10,7 @@ import { boundRig } from '../visibility';
 import { atmo } from '../atmosphere';
 import { G } from '../../core/g';
 import { calcite } from './calcite';
+import { tackFinish } from './tackFinish';
 
 export type V3 = [number, number, number];
 /** Skin binding: one bone, or [boneA, boneB, weightOfB]. */
@@ -374,6 +375,14 @@ export class Geo {
     return this.idx.length / 3;
   }
 
+  protected copyVertex(v:number) {
+    this.pos.push(this.pos[v * 3], this.pos[v * 3 + 1], this.pos[v * 3 + 2]);
+    this.col.push(this.col[v * 3], this.col[v * 3 + 1], this.col[v * 3 + 2]);
+    this.si.push(this.si[v * 4], this.si[v * 4 + 1], 0, 0);
+    this.sw.push(this.sw[v * 4], this.sw[v * 4 + 1], 0, 0);
+    this.glow.push(this.glow[v]);
+  }
+
   build(): THREE.BufferGeometry {
     // De-index the flat-shaded ranges so their normals are per face.
     if (this.flatRanges.length) {
@@ -381,11 +390,7 @@ export class Geo {
         for (let i = a; i < b; i++) {
           const v = this.idx[i];
           const id = this.pos.length / 3;
-          this.pos.push(this.pos[v * 3], this.pos[v * 3 + 1], this.pos[v * 3 + 2]);
-          this.col.push(this.col[v * 3], this.col[v * 3 + 1], this.col[v * 3 + 2]);
-          this.si.push(this.si[v * 4], this.si[v * 4 + 1], 0, 0);
-          this.sw.push(this.sw[v * 4], this.sw[v * 4 + 1], 0, 0);
-          this.glow.push(this.glow[v]);
+          this.copyVertex(v);
           this.idx[i] = id;
         }
       }
@@ -424,6 +429,8 @@ export interface BeastMatOpts {
   dustY?: number;
   /** Rib and growth coordinates for the white valves. */
   calcite?: boolean;
+  /** Layered fibre, hide and metal responses on the same animal. */
+  tack?: boolean;
 }
 
 export interface BeastFx {
@@ -492,7 +499,7 @@ export function makeBeastMaterial(o: BeastMatOpts): { material: THREE.MeshStanda
         float bgK = 1.0 - smoothstep(0.012, 0.045, max(fwidth(bgUv.x), fwidth(bgUv.y)));
         vec4 bgA = texture2D(uNoiseTex, bgUv * vec2(${hide ? '31.0, 2.6' : '17.0, 17.0'}));
         vec4 bgB = texture2D(uNoiseTex, bgUv * vec2(${hide ? '74.0, 6.5' : '53.0, 53.0'}) + 0.37);
-        ${hide ? `diffuseColor.rgb *= 1.0 + bgK * (0.34 * (bgA.r - 0.5) + 0.26 * (bgB.g - 0.5));` : ''}
+        ${hide && !o.tack ? `diffuseColor.rgb *= 1.0 + bgK * (0.34 * (bgA.r - 0.5) + 0.26 * (bgB.g - 0.5));` : ''}
         ${shell ? `float bgLine = smoothstep(0.42, 0.5, abs(fract(bgUv.y * 9.0 + bgA.b * 0.6) - 0.5));
         diffuseColor.rgb *= 1.0 + bgK * (0.3 * (bgB.r - 0.5) - 0.3 * bgLine);` : ''}
         ${dustY > 0 ? `float bDust = (1.0-smoothstep(0.0, ${dustY.toFixed(3)}, vRest.y)) * (0.35 + 0.5 * bnB.r);
@@ -508,8 +515,8 @@ export function makeBeastMaterial(o: BeastMatOpts): { material: THREE.MeshStanda
       .replace(
         '#include <normal_fragment_maps>',
         /* glsl */ `#include <normal_fragment_maps>
-        ${K.bump > 0 ? `normal = normalize(normal + (vec3(bnC.r, bnC.g, bnC.a) - 0.5) * ${K.bump.toFixed(3)} + (vec3(bnB.b, bnB.a, bnA.g) - 0.5) * ${(K.bump * (hide ? 0.25 : 0.6)).toFixed(3)});` : ''}
-        ${hide ? `normal = normalize(normal + (vec3(bgA.g, bgB.r, bgB.b) - 0.5) * 0.3 * bgK);` : ''}
+        ${K.bump > 0 && !o.tack ? `normal = normalize(normal + (vec3(bnC.r, bnC.g, bnC.a) - 0.5) * ${K.bump.toFixed(3)} + (vec3(bnB.b, bnB.a, bnA.g) - 0.5) * ${(K.bump * (hide ? 0.25 : 0.6)).toFixed(3)});` : ''}
+        ${hide && !o.tack ? `normal = normalize(normal + (vec3(bgA.g, bgB.r, bgB.b) - 0.5) * 0.3 * bgK);` : ''}
         ${shell ? `normal = normalize(normal + (vec3(bgB.g, bgB.b, bgB.a) - 0.5) * 0.22 * bgK);
         roughnessFactor = clamp(roughnessFactor - 0.12 + bgK * (bgB.r - 0.5) * 0.4, 0.2, 1.0);` : ''}`,
       )
@@ -551,8 +558,9 @@ export function makeBeastMaterial(o: BeastMatOpts): { material: THREE.MeshStanda
         #include <opaque_fragment>`,
       );
     if (o.calcite) calcite(shader);
+    if (o.tack) tackFinish(shader);
   };
-  mat.customProgramCacheKey = () => `beast:${o.kind}:${detail}:${detailAmt}:${dustY}:${gBase}:${gPow}:${!!o.calcite}`;
+  mat.customProgramCacheKey = () => `beast:${o.kind}:${detail}:${detailAmt}:${dustY}:${gBase}:${gPow}:${!!o.calcite}:${!!o.tack}`;
   atmo(mat, { rim: K.rim });
   return { material: mat, fx };
 }
