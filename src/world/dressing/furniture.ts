@@ -2,7 +2,7 @@
 // Everything goes into an Area's prop batch; solid pieces add their own colliders.
 
 import * as THREE from 'three';
-import { Area, Batch, M, S, boxGeo, curve, cylGeo, latheGeo, sheetGeo, tubeGeo, rnd } from './kit';
+import { Area, Batch, M, S, boxGeo, curve, cylGeo, latheGeo, panelGrid, sheetGeo, tubeGeo, rnd } from './kit';
 import type { Rng } from '../../core/math';
 
 export const PAL = {
@@ -351,6 +351,13 @@ function frondGeo(len: number, droop: number, seed: number): THREE.BufferGeometr
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
+  // Keep the folded centre until the spine is a pixel wide. The
+  // odd stations are the broad leaf tips, the even ones their notches.
+  g.userData.panelLevels = [
+    panelGrid(3,[0,1,2],[0,1,3,5,7,9]),
+    panelGrid(3,[0,2],[0,1,3,5,7,9]),
+    panelGrid(3,[0,2],[0,2,5,9]),
+  ];
   g.computeVertexNormals();
   g.computeBoundingBox();
   return g;
@@ -423,6 +430,10 @@ function bladeGeo(h: number, w: number, bend: number): THREE.BufferGeometry {
   g.setIndex(idx);
   g.computeVertexNormals();
   g.computeBoundingBox();
+  g.userData.panelLevels = [
+    panelGrid(2,[0,1],[0,2,4],true),
+    panelGrid(2,[0,1],[0,4],true),
+  ];
   bladeCache.set(key, g);
   return g;
 }

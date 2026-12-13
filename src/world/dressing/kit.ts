@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { G } from '../../core/g';
-import { tileMesh } from '../../render/visibility';
+import { tileMesh, type Panels } from '../../render/visibility';
 import { U, atmo } from '../../render/atmosphere';
 import { mulberry32, type Rng } from '../../core/math';
 import { addStaticBox, addStaticCylinder, addStaticTrimesh } from '../../core/physics';
@@ -63,6 +63,7 @@ export class Batch {
   count = 0;
   icount = 0;
   private parts: number[] = [];
+  private panels: Panels = new Map();
   /** Default ground level for sand staining (world y). null = none. */
   ground: number | null = null;
   /** Current local frame: everything added is placed inside it. */
@@ -118,6 +119,8 @@ export class Batch {
     const ground = o.ground === undefined ? this.ground : o.ground;
     const ao = o.ao ?? 0;
     const base = this.count;
+    const levels = geo.userData.panelLevels;
+    if (levels) this.panels.set(base,{vertices:nv,back:dbl,levels});
     for (let pass = 0; pass < (dbl ? 2 : 1); pass++) {
       const sgn = pass ? -1 : 1;
       for (let i = 0; i < nv; i++) {
@@ -207,7 +210,8 @@ export class Batch {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
-    tileMesh(mesh, 10, 1.2, this.parts);
+    tileMesh(mesh, 10, 1.2, this.parts, this.panels);
+    this.panels.clear();
     this.parts = [];
     // release the build buffers
     this.pos = new Float32Array(0); this.nor = new Int8Array(0); this.col = new Uint16Array(0); this.uv = new Float32Array(0); this.surf = new Uint8Array(0); this.idx = new Uint32Array(0);
@@ -393,6 +397,19 @@ export function sheetGeo(
   g.computeVertexNormals();
   g.computeBoundingBox();
   return g;
+}
+
+/** Join a subset of the original rows and columns. No new positions
+ * or UVs, so a fluttering tip stays on the same path at a transition. */
+export function panelGrid(stride: number, cols: readonly number[], rows: readonly number[], reverse=false) {
+  const idx:number[]=[];
+  for(let j=1;j<rows.length;j++) for(let i=1;i<cols.length;i++) {
+    const a=rows[j-1]*stride+cols[i-1], b=rows[j-1]*stride+cols[i];
+    const c=rows[j]*stride+cols[i-1], d=rows[j]*stride+cols[i];
+    if(reverse) idx.push(a,b,c,b,d,c);
+    else idx.push(a,c,b,b,c,d);
+  }
+  return idx;
 }
 
 // ---------------------------------------------------------------------------------------------

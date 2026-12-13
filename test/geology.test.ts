@@ -2,8 +2,47 @@ import { beforeAll, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { prepareGeology,cliffIndices } from '../src/render/geology';
 import { tileMesh, propTable, VisibleTiles } from '../src/render/visibility';
+import { panelGrid } from '../src/world/dressing/kit';
 
 beforeAll(prepareGeology);
+
+test('a distant panel keeps its corners, wind samples, both sides and the peg below it',()=>{
+  const pos:number[]=[], ids:number[]=[], ends:number[]=[];
+  const panels=new Map();
+  const face=panelGrid(33,Array.from({length:33},(_,i)=>i),Array.from({length:9},(_,i)=>i));
+  const middle=panelGrid(33,[0,16,32],[0,4,8]);
+  const far=panelGrid(33,[0,32],[0,8]);
+  const n=33*9;
+  for(const x of [-12,2,14,28]) {
+    const base=pos.length/3;
+    for(let side=0;side<2;side++) {
+      for(let z=0;z<=8;z++)for(let i=0;i<=32;i++)pos.push(x+i/16,2+.1*Math.sin(i),-221+z/8);
+      const start=base+side*n;
+      for(let k=0;k<face.length;k+=3) ids.push(start+face[k],start+face[k+1+side],start+face[k+2-side]);
+    }
+    panels.set(base,{vertices:n,back:true,levels:[middle,far]});
+    ends.push(pos.length/3);
+    const peg=pos.length/3;
+    pos.push(x,.1,-221,x+.04,.1,-221,x,2,-221);
+    ids.push(peg,peg+1,peg+2);
+    ends.push(pos.length/3);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setIndex(ids);
+  const table=propTable(g,10,1,ends,panels)!;
+  expect(table.tiles.length).toBe(4);
+  for(const [i,tile] of table.tiles.entries()) {
+    const base=i*(n*2+3), peg=base+n*2;
+    expect(tile.end-tile.start).toBe(face.length*2+3);
+    expect(tile.cuts!.map(set=>set.length)).toEqual([middle.length*2+3,far.length*2+3,far.length*2+3]);
+    const cut=tile.cuts![2];
+    expect([...cut.slice(0,3)]).toEqual([peg,peg+1,peg+2]);
+    expect([...cut.slice(3,9)]).toEqual(far.map(k=>base+k));
+    expect([...cut.slice(9)]).toEqual([0,2,1,3,5,4].map(k=>base+n+far[k]));
+  }
+  expect([...g.index!.array]).toEqual(ids);
+});
 
 test('a whole rim simplifies while retaining the actual survey vertices',()=>{
   const g = new THREE.SphereGeometry(17,112,72);
