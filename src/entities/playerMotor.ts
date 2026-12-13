@@ -28,6 +28,7 @@ import {
 } from '../core/openGround';
 import { respawnSpot } from './unstuck';
 import { angleDelta, clamp, clamp01, lerp } from '../core/math';
+import { wakeSample, type WakeField } from '../combat/wakes';
 import { PLAYER_MOTOR_TUNING, type PlayerMotorTuning } from './playerMotorTuning';
 
 const CAP_R = HERO.radius;
@@ -182,7 +183,11 @@ export class PlayerMotor implements PlayerMotorApi {
   private gDirZ = 0;
 
   // ground probe
+  private readonly bank = wakeSample();
+  private wakeLaunch = 0;
+  private wakeClock = 0;
   private gHit = false;
+  get ridingWake() { return this.bank.id !== 0 && this._grounded; }
   private gDist = 0;
   private gRest = 0;
   private gContact = false;
@@ -320,6 +325,7 @@ export class PlayerMotor implements PlayerMotorApi {
   }
 
   private sim(h: number) {
+    this.wakeClock -= h;
     this._stateTime += h;
     this.jumpBuf -= h;
     this.dashBuf -= h;
@@ -404,7 +410,7 @@ export class PlayerMotor implements PlayerMotorApi {
     if (s === 'ground') {
       const slopeDeg = Math.acos(clamp(this.gN.y, -1, 1)) / DEG;
       const sp = this.speed;
-      if (this.slideHeld && !this.slideSpent && (slopeDeg > T.slideEnterSlopeDeg || sp > T.slideEnterSpeed)) this.startSlide(false);
+      if (this.slideHeld && !this.slideSpent && (this.bank.rideable || slopeDeg > T.slideEnterSlopeDeg || sp > T.slideEnterSpeed)) this.startSlide(false);
       else if (this.gLoose && slopeDeg > T.autoSlideDeg) this.startSlide(true);
     } else if (s === 'slide') {
       if (this.jumpBuf > 0) this.slideHop();
@@ -433,6 +439,10 @@ export class PlayerMotor implements PlayerMotorApi {
     this.jumpBuf = 0;
     if (this.microPending) this.announceLaunch();
     this.vel.y = Math.max(this.vel.y, -2) + T.slideHopUp;
+    if (this.wakeClock > 0) {
+      this.vel.y += this.wakeLaunch;
+      this.wakeClock = 0;
+    }
     this.jumpNow = true;
     this.airCap = this.speed;
     this.jumped = true;
@@ -735,6 +745,17 @@ export class PlayerMotor implements PlayerMotorApi {
   private simSlide(h: number) {
     const T = this.tuning;
     const v = this.vel;
+    if (this.slideHeld && this.bank.rideable) {
+      const b = this.bank;
+      const gain = (G.wakes as WakeField)?.catch(b, v.x, v.z, this.intent.x, this.intent.z);
+      if (gain > 0) {
+        v.x += b.dx * gain;
+        v.z += b.dz * gain;
+        this.wakeLaunch = Math.min(5.5, gain * 0.85);
+        this.wakeClock = 0.62;
+        this.emit('fx:spawn', { kind: 'sand_puff', x: this.pos.x, y: this.pos.y, z: this.pos.z, scale: 0.86 });
+      }
+    }
     const n = this.gN;
     const g = T.slideGravity;
 
@@ -1182,7 +1203,41 @@ export class PlayerMotor implements PlayerMotorApi {
         if (!this.gHit) this._surface = 'rock';
       }
     }
+    this.bank.id = 0;
+    this.bank.rideable = false;
+    if (G.wakes?.list.length && this.gHit && this._state !== 'grapple') this.probeWake(ox, oz);
     this.gStandable = this.gN.y >= standNy || this.gLoose;
+  }
+
+  private probeWake(x: number, z: number) {
+    const field = G.wakes as WakeField;
+    const b = field.sample(x, z, this.bank);
+    if (!b.id) return;
+    const ground = G.terrain.heightAt(x, z);
+    const current = this.center.y - FEET;
+    const target = ground + b.height;
+    if (current - this.gDist > ground + 0.32 || current < ground - 0.4 || target < current - this.gDist) {
+      b.id = 0;
+      b.rideable = false;
+      return;
+    }
+    // Let the existing capsule sweep reject a ceiling before accepting the support.
+    if (target > current) {
+      const dx = _moved.x, dy = _moved.y, dz = _moved.z;
+      this.moveCC(0, target - current, 0);
+      _moved.x = dx; _moved.y = dy; _moved.z = dz;
+      if (target - (this.center.y - FEET) > 0.055) {
+        b.id = 0;
+        b.rideable = false;
+        return;
+      }
+    }
+    this.gDist = this.center.y - FEET - target;
+    this.gRest = 0;
+    this.gContact = this.gDist <= CONTACT_TOL;
+    this.gLoose = true;
+    this._surface = 'sand';
+    field.normalAt(x, z, this.gN);
   }
 
   private syncBody() {
@@ -1255,6 +1310,7 @@ export class PlayerMotor implements PlayerMotorApi {
 
   /** On open ground: the spot stood on last time becomes the safe spot once the hero walks off it. */
   private markSafe() {
+    if (this.bank.id || G.uzur?.onBoard) return;
     const fx = this.center.x, fy = this.center.y - FEET, fz = this.center.z;
     const q = this.pending;
     if (this.pendingOk && Math.hypot(fx - q.x, fz - q.z) > SAFE_LEAVE) {
@@ -1300,6 +1356,10 @@ export class PlayerMotor implements PlayerMotorApi {
    * this spot if it is open ground, else there is none.
    */
   teleport(x: number, y: number, z: number, yaw?: number): void {
+    this.wakeClock = 0;
+    this.bank.id = 0;
+    this.bank.rideable = false;
+    this.movingGrip = null;
     const s = this.settled(x, y, z);
     this.place(s.x, s.y, s.z, yaw);
     this.safeOk = isOpenGround(s.x, s.y, s.z);

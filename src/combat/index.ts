@@ -15,6 +15,7 @@
 
 import { G } from '../core/g';
 import { Player } from '../entities/player';
+import { WakeField } from './wakes';
 import { Combat } from './combat';
 import { GrapplePoints } from './grapplePoints';
 import { Pickups } from './pickups';
@@ -26,6 +27,7 @@ import { PROJECTILE_TUNING } from './projectiles';
 import { GRAPPLE_TUNING } from './grapplePoints';
 
 export function bootCombat() {
+  G.wakes = new WakeField();
   const grapplePoints = new GrapplePoints().build(G.terrain);
   G.grapplePoints = grapplePoints;
   const projectiles = new Projectiles();

@@ -311,6 +311,7 @@ export class Combat implements CombatApi {
       try { inp?.virtualPress('dash', false); } catch { /* optional */ }
     }
 
+    G.wakes?.update(dt);
     this.tickTimers(dt);
     const dead = m.state === 'dead' || !(G.player?.alive ?? true);
     const live = !!inp && inp.gameplayEnabled !== false && !G.paused && !dead;

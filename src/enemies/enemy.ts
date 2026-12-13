@@ -765,6 +765,7 @@ export class Enemy extends Actor {
   /** Disengage and walk home (heals on arrival). */
   startReturn(): void {
     this.interruptAttack();
+    G.wakes?.clear(this.id);
     abortToken(this);
     this.busy = null;
     this.mode = 'return';
@@ -1191,7 +1192,7 @@ export class Enemy extends Actor {
    */
   private surf(x: number, z: number): number {
     const t = G.terrain ? G.terrain.heightAt(x, z) : 0;
-    if (this.mesa < 0) return t;
+    if (this.mesa < 0) return t + (G.wakes?.heightAt(x, z) ?? 0);
     const m = MASSIFS[this.mesa];
     return massifD(m, x, z) < 0.97 ? Math.max(t, massifTopY(m, x, z)) : t;
   }
@@ -1307,6 +1308,7 @@ export class Enemy extends Actor {
   despawn(): void {
     if (this.remove) return;
     this.interruptAttack();
+    G.wakes?.clear(this.id);
     abortToken(this);
     this.alive = false;
     this.remove = true;
