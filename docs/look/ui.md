@@ -1,0 +1,31 @@
+# Signal Dunes · Interface
+
+## Read receipts
+
+| Bible | API | Starting values |
+|---|---|---|
+| §10.8 · The loading screen is a game frame | Art-directed `picture`, local WebP, independent HTML and CSS, transparent 2D touch canvas | Fixed First Sight lenses, portrait at 3:4, letter contrast over the edges, dissolve on completed first frame |
+| §10.11 · Interface in motion | DOM markers, CSS easing, screen bounds | One marker per target, camera directions from projection, danger suppresses decoration |
+| §10.14 · A quiet HUD, as rules with tests | Pure layout and notice policy, measured DOM boxes | Four groups in safe portrait play, seven fight pads, one 2.5 s notice, no meter when safe |
+| §11.2, §11.5, §11.9 · Baseline and proof | Fixed viewport browser frames, measured controls and registered comparison | 402 × 874, 874 × 402, 1440 × 900 |
+
+## Look
+
+The interface is material from Lastwater. Dark indigo dyed canvas borders the living image. Things read at rest on warm ivory paper, with charcoal-blue ink, aged brass fasteners and a thin line where paper has been folded. The title is a large, restrained woodcut serif beside four chisel cuts around the open fifth socket. The same mark belongs on the Chart compass, road signs and the last page of the Journal. In a menu, ivory is brightest. In gameplay, accents stay behind the exposed joint, the road and the well. Keep the blue-and-gold heroine, desert breath and lowercase dialogue. Resolve one hierarchy for touch, mouse and pad.
+
+### Brief
+
+- **§10.8 · The loading screen is a game frame.** Law 10, every tier keeps every read. Starting API values are portrait and landscape WebP, contrast mask at reading edges. Trap is a stale frame or a promise the renderer cannot keep. Re-bake from the integrated world before handover.
+- **§10.14 · A quiet HUD, as rules with tests.** Laws 2 and 5, diagnose at layout level and make each remaining read several pixels. Values are four elements at rest on phone, keep 30–70% across and 22–75% down for play, one 2.5 s item, tips once. Check three layouts and attack-to-panel cancellation.
+- **§10.11 · HUD in the world's language.** Use camera-relative marker bounds and interface motion that does not pull the eyes from the creature. Keep the living combat silhouette more legible than the ornament.
+
+### Baseline
+
+Source `e209813`. The existing capture set is [HUD](../media/hud/README.md) and [Golden lenses](../media/golden/README.md). The title opened on a working live V1 scene at 402 × 874. The original static `index.html` intentionally has only a dark background, so it cannot paint a useful loading state. The original interface builds its action pads as non-semantic `div` elements. In the title snapshot only the heading was recognized as interactive content. R1 U3/U4 records overlapping banners and ten action pads. R1 U7/U8 records the omitted portrait legend and the absence of a character view. Use the same viewport and milestones to check the remaster.
+
+### Proof anchors
+
+- First Sight boot to live title, including an intercepted module and recovery. Keep the forked peak, road and skyline photographic anchors.
+- Fresh Salt Road play before and during the first commitment. Count independent controls and text lanes. Verify the same dodge location through travel, fight, mount and aim.
+- Lastwater Chart and vendor with a selected known location or item. Inspect full legend, two simultaneous columns on touch, and keyboard focus.
+- The ending record in the live world, then credits and return. Show progression backed by the actual run summary.
