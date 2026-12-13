@@ -11,15 +11,20 @@
 
 import { ALL_ACTIONS } from './contracts';
 import { DEG, smoothstep } from './math';
+import { skillGesture, slideGesture, type SkillGesture } from './inputGestures';
 
 export interface TouchHost {
-  readonly settings: { touchSensitivity: number; invertY: boolean; gyroAim: boolean };
+  readonly settings: { touchSensitivity: number; invertY: boolean; gyroAim: boolean; skillTapMenu: boolean };
   readonly lookScale: number;
   readonly gameplayEnabled: boolean;
   readonly gyroActive: boolean;
   addLook(yaw: number, pitch: number): void;
   touchDown(a: number): void;
   touchUp(a: number): void;
+  touchTap(a: number): void;
+  touchCancel(a: number): void;
+  lockedAt(x: number, y: number): boolean;
+  selectTarget(x: number, y: number, direction?: number): void;
   touchActivity(): void;
 }
 
@@ -57,6 +62,10 @@ const K_STICK = 0;
 const K_LOOK = 1;
 const K_BUTTON = 2;
 const CONTROL_SEL = '[data-touch],[data-action]';
+const DASH = ACTION_INDEX.get('dash')!;
+const SLIDE = ACTION_INDEX.get('slide')!;
+const DODGE_FLICK_MS = 46;
+const SLIDE_EXIT_MS = 320;
 
 class Ptr {
   id = 0;
@@ -69,6 +78,14 @@ class Ptr {
   t = 0;
   speed = 0;
   first = true;
+  startX = 0;
+  startY = 0;
+  downAt = 0;
+  distance = 0;
+  locked = false;
+  gesture: string | undefined;
+  timer = 0;
+  skill: SkillGesture | null = null;
   /** Short edge of the viewport at touchdown, CSS px. */
   S = 1;
 }
@@ -98,6 +115,7 @@ export class TouchControls {
   private rectL = 0;
   private rectT = 0;
   private dirty = false;
+  private slideExit = 0;
 
   constructor(private host: TouchHost) {}
 
@@ -146,11 +164,16 @@ export class TouchControls {
     this.root = null;
   }
 
-  /** Drop every tracked finger (blur, visibility loss, re-layout). Held buttons get released. */
+  /** Orientation, blur and panels discard an interrupted gesture before it can release a move. */
   releaseAll(): void {
     while (this.ptrs.size > 0) {
       const p = this.ptrs.values().next().value as Ptr;
-      this.release(p);
+      this.release(p, true);
+    }
+    if (this.slideExit) {
+      clearTimeout(this.slideExit);
+      this.slideExit = 0;
+      this.host.touchCancel(SLIDE);
     }
   }
 
@@ -184,10 +207,29 @@ export class TouchControls {
           this.host.touchActivity();
         }
         const p = this.add(e, K_BUTTON, btn);
-        p.action = a;
         p.look = !mouse && btn.hasAttribute('data-look');
+        p.gesture = mouse ? undefined : btn.dataset.gesture;
         btn.classList.add('down');
-        this.host.touchDown(a);
+        if (p.gesture === 'skill') {
+          p.skill = 'skill1';
+          btn.dataset.selection = 'skill1';
+        } else if (p.gesture === 'dodge') {
+          // The pad itself responds now. A brief window disambiguates the deliberate down flick.
+          p.timer = window.setTimeout(() => {
+            p.timer = 0;
+            p.action = DASH;
+            this.host.touchDown(DASH);
+          }, DODGE_FLICK_MS);
+        } else if (p.gesture === 'context') {
+          p.timer = window.setTimeout(() => {
+            p.timer = 0;
+            p.gesture = 'context-open';
+            btn.dispatchEvent(new CustomEvent('signal:context', { bubbles: true }));
+          }, 390);
+        } else {
+          p.action = a;
+          this.host.touchDown(a);
+        }
         return;
       }
     }
@@ -219,7 +261,8 @@ export class TouchControls {
     } else {
       // Look zone, or a second finger landing on the move zone: both aim.
       const p = this.add(e, K_LOOK, zone);
-      p.look = true;
+      p.locked = this.host.lockedAt(e.clientX, e.clientY);
+      p.look = !p.locked;
     }
   };
 
@@ -229,6 +272,24 @@ export class TouchControls {
     if (p.kind === K_STICK) {
       this.stickTo(e.clientX, e.clientY);
       return;
+    }
+    const dx = e.clientX - p.startX;
+    const dy = e.clientY - p.startY;
+    p.distance = Math.max(p.distance, Math.hypot(dx, dy));
+    if (p.gesture === 'skill') {
+      p.skill = skillGesture(dx, dy, this.root?.dataset.lefty === '1');
+      if (p.el) p.el.dataset.selection = p.skill ?? 'cancel';
+    } else if (p.gesture === 'dodge' && p.action !== SLIDE && slideGesture(dx, dy)) {
+      clearTimeout(p.timer);
+      p.timer = 0;
+      if (p.action === DASH) this.host.touchCancel(DASH);
+      if (this.slideExit) {
+        clearTimeout(this.slideExit);
+        this.slideExit = 0;
+        this.host.touchUp(SLIDE);
+      }
+      p.action = SLIDE;
+      this.host.touchDown(SLIDE);
     }
     if (!p.look) return;
     // Coalesced samples keep every sub-frame finger position (120 Hz+ panels) for precise aim.
@@ -252,7 +313,14 @@ export class TouchControls {
     // on the old target; only a loss on our element (or the document, when it was removed) counts.
     if (e.type === 'lostpointercapture' && e.target !== p.el && e.target instanceof Element) return;
     if (e.type === 'pointerup' && e.pointerType !== 'mouse' && e.cancelable) e.preventDefault();
-    this.release(p);
+    const cancelled = e.type !== 'pointerup' || !this.host.gameplayEnabled;
+    if (!cancelled && p.kind === K_LOOK) {
+      const dx = e.clientX - p.startX;
+      const dy = e.clientY - p.startY;
+      if (p.locked && Math.abs(dx) >= 22 && Math.abs(dx) > Math.abs(dy)) this.host.selectTarget(e.clientX, e.clientY, Math.sign(-dx));
+      else if (p.distance < 12 && e.timeStamp - p.downAt < 400) this.host.selectTarget(e.clientX, e.clientY);
+    }
+    this.release(p, cancelled);
   };
 
   private onTouchEvt = (e: Event): void => {
@@ -260,12 +328,12 @@ export class TouchControls {
   };
 
   private onGesture = (e: Event): void => {
-    e.preventDefault();
+    if (this.host.gameplayEnabled) e.preventDefault();
   };
 
   private add(e: PointerEvent, kind: number, el: HTMLElement): Ptr {
     const stale = this.ptrs.get(e.pointerId);
-    if (stale) this.release(stale); // missed an up (can happen across OS interruptions)
+    if (stale) this.release(stale, true);
     const p = this.pool.pop() ?? new Ptr();
     p.id = e.pointerId;
     p.kind = kind;
@@ -274,7 +342,14 @@ export class TouchControls {
     p.look = false;
     p.x = e.clientX;
     p.y = e.clientY;
-    p.t = e.timeStamp;
+    p.t = p.downAt = e.timeStamp;
+    p.startX = p.x;
+    p.startY = p.y;
+    p.distance = 0;
+    p.locked = false;
+    p.gesture = undefined;
+    p.timer = 0;
+    p.skill = null;
     p.speed = 0;
     p.first = true;
     p.S = Math.max(1, Math.min(innerWidth, innerHeight));
@@ -287,7 +362,7 @@ export class TouchControls {
     return p;
   }
 
-  private release(p: Ptr): void {
+  private release(p: Ptr, cancelled: boolean): void {
     this.ptrs.delete(p.id);
     if (p.kind === K_STICK) {
       this.stickId = -1;
@@ -295,12 +370,30 @@ export class TouchControls {
       this.kx = this.ky = this.mag = 0;
       this.dirty = true;
     } else if (p.kind === K_BUTTON) {
-      this.host.touchUp(p.action);
+      clearTimeout(p.timer);
+      if (p.action >= 0) {
+        if (cancelled) this.host.touchCancel(p.action);
+        else if (p.action === SLIDE && p.gesture === 'dodge') {
+          this.slideExit = window.setTimeout(() => {
+            this.slideExit = 0;
+            this.host.touchUp(SLIDE);
+          }, SLIDE_EXIT_MS);
+        } else this.host.touchUp(p.action);
+      } else if (!cancelled && p.gesture === 'dodge') this.host.touchTap(DASH);
+      else if (!cancelled && p.gesture === 'context') this.host.touchTap(ACTION_INDEX.get('interact')!);
+      else if (!cancelled && p.skill && p.el?.dataset[p.skill] !== 'off') {
+        if (p.skill === 'skill1' && this.host.settings.skillTapMenu) {
+          p.el?.dispatchEvent(new CustomEvent('signal:skills', { bubbles: true }));
+        } else this.host.touchTap(ACTION_INDEX.get(p.skill)!);
+      }
       const el = p.el;
       if (el) {
         let still = false;
         for (const q of this.ptrs.values()) if (q.el === el) still = true;
-        if (!still) el.classList.remove('down');
+        if (!still) {
+          el.classList.remove('down');
+          delete el.dataset.selection;
+        }
       }
     }
     p.el = null;

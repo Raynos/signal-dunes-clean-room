@@ -4,7 +4,8 @@
 
 import { G } from '../core/g';
 import type { Action } from '../core/contracts';
-import { haptic } from '../core/input';
+import { haptic, type Input } from '../core/input';
+import { ACTION_NAMES } from '../core/inputBindings';
 import { ITEMS, RARITY_COLOR, type Rarity } from '../rpg/items';
 import { SIGNAL_BURST } from '../rpg/moves';
 import { bearingName, biomeNameAt } from '../world/zone';
@@ -12,6 +13,8 @@ import { ICONS, icon, iconKey } from './icons';
 import { POI_COLOR, drawIcon } from './zoneMap';
 import { Cell, Flags, clamp01, el, esc, replay } from './dom';
 import type { UI } from './index';
+import { NOTICE_DURATION, enqueueNotice, noticePriority, threatBand, touchPads, type Notice, type TouchPad } from './hudPolicy';
+import { distinctPins, floorName, primaryPin, routeTo, type Pin, type RouteView } from './guidance';
 
 interface Btn {
   el: HTMLElement;
@@ -22,11 +25,11 @@ interface Btn {
   cd: Cell;
   cdn: Cell;
   tag: Cell;
+  key: Cell;
   wasCooling: boolean;
 }
 
-interface BannerMsg { title: string; sub?: string; kind?: string }
-interface Way { x: number; y?: number; z: number; label: string; kind: string; questId: string }
+type BannerMsg = Notice;
 
 const KICKER: Record<string, string> = { area: 'Now Entering', discover: 'Discovered', quest: 'The Long Signal', level: 'Level Up', boss: 'The Signal Wakes' };
 const MAP_REM: Record<string, number> = { portrait: 9.2, landscape: 8.8, desktop: 17 };
@@ -62,27 +65,48 @@ export class Hud {
   private mapCanvas!: HTMLCanvasElement; private mapCtx!: CanvasRenderingContext2D; private mapPx = 0;
   private mapArrow!: HTMLElement; private cZone!: Cell; private cClock!: Cell;
   private mapT = 0; private mapX = 1e9; private mapZ = 1e9; private mapVer = -1; private mapYaw = 99; private slowT = 0;
-  waypoints: Way[] = [];
+  waypoints: Pin[] = [];
+  route: RouteView | undefined;
+  private compass!: HTMLElement;
+  private routeHeading!: HTMLElement;
+  private eventCard!: HTMLElement;
+  private eventKey = '';
 
   // prompt / reticle / ammo
   private prompt!: HTMLElement; private promptF!: Flags; private cPrompt!: Cell;
+  private promptText = '';
+  private promptKey!: Cell;
   private cross!: HTMLElement; private crossF!: Flags; private hm!: HTMLElement;
   private cSp!: Cell; private cChg!: Cell; private cRl!: Cell; private cBtnChg!: Cell;
   private ammo!: HTMLElement; private ammoF!: Flags; private cAmmo!: Cell; private cMag!: Cell; private cAmmoNote!: Cell; private ammoLowF!: Flags;
   private rlTotal = 0; private magMax = 0;
 
   // feeds
-  private toasts!: HTMLElement; private loot!: HTMLElement; private log!: HTMLElement; private lastToast = ''; private lastToastT = 0;
-  private goldRow: HTMLElement | null = null; private goldSum = 0; private goldT = 0;
+  private toasts!: HTMLElement; private loot!: HTMLElement; private log!: HTMLElement;
+  private history: { kind: string; text: string; time: number }[] = [];
   private banner!: HTMLElement; private bannerQ: BannerMsg[] = []; private bannerT = 0;
   private cBk!: Cell; private cBh!: Cell; private cBs!: Cell;
+  private currentNotice: Notice | null = null;
+  private captions!: HTMLElement;
+  private captionT = 0;
+  private captionText = '';
+  private warning!: HTMLElement;
+  private warningKey = '';
+  private dangerT = 0;
 
   // fx
   private vig!: HTMLElement; private vigF!: Flags; private cVig!: Cell; private hurt!: HTMLElement; private healFx!: HTMLElement;
   private hds: HTMLElement[] = []; private hdI = 0; private wasHealing = false;
 
   private stance = ''; private wDirty = true; private skillIds: (string | null)[] = [null, null, SIGNAL_BURST.id];
-  private menuBag!: Flags; private cine = false; private combatOn = false; private mountOn = false;
+  private menuBag!: Flags; private menuCounter!: Cell; private cine = false; private combatOn = false;
+  private skillTray!: HTMLElement;
+  private skillTrayKey = '';
+  private padKey = '';
+  private lashReady = false;
+  private rangeReady = false;
+  private seenTips = new Set<string>();
+  private activeTime = 0;
 
   constructor(private ui: UI) {
     this.root = ui.root;
@@ -96,6 +120,10 @@ export class Hud {
     this.buildFeeds();
     this.buildFx();
     this.listen();
+    try {
+      const saved = JSON.parse(localStorage.getItem('signal-dunes.hints') ?? '[]');
+      if (Array.isArray(saved)) saved.filter((v) => typeof v === 'string').forEach((v) => this.seenTips.add(v));
+    } catch { /* storage can be unavailable */ }
   }
 
   // ============================================================================== build
@@ -110,42 +138,61 @@ export class Hud {
   }
 
   private mkBtn(cls: string, action: Action | null, ic: string, key: string): Btn {
-    const e = el(`btn b-${cls}`, `<div class="face"></div>${cls === 'attack' ? '<div class="chg"></div>' : ''}${icon(ic)}<div class="cd"></div><div class="cdn"></div><span class="tag"></span><span class="key">${key}</span>`);
+    const e = el(`btn b-${cls}`, `<span class="face"></span>${cls === 'attack' ? '<span class="chg"></span>' : ''}${icon(ic)}<span class="cd"></span><span class="cdn"></span><span class="tag"></span><span class="key">${key}</span>`, 'button');
+    e.setAttribute('type', 'button');
     if (action) e.dataset.action = action;
+    e.setAttribute('aria-label', action ? ACTION_NAMES[action] : 'Call Patience');
     const b: Btn = {
       el: e, svg: e.querySelector('svg')!, action, f: new Flags(e), icon: ic,
-      cd: new Cell(e, '--cd'), cdn: new Cell(e.querySelector('.cdn')!), tag: new Cell(e.querySelector('.tag')!), wasCooling: false,
+      cd: new Cell(e, '--cd'), cdn: new Cell(e.querySelector('.cdn')!), tag: new Cell(e.querySelector('.tag')!), key: new Cell(e.querySelector('.key')!), wasCooling: false,
     };
     this.btn[cls] = b;
     this.btnList.push(b);
     this.ui.hudLayer.appendChild(e);
+    e.addEventListener('click', (event) => {
+      if (action && event.detail === 0 && G.input?.gameplayEnabled) {
+        G.input.virtualPress(action, true);
+        G.input.virtualPress(action, false);
+      }
+    });
     return b;
   }
 
   private buildButtons() {
     this.mkBtn('attack', 'attack', 'slash', 'LMB');
-    this.mkBtn('alt', 'alt', 'w_whip', 'RMB');
-    this.mkBtn('skill1', 'skill1', 's_whirl', 'Q');
+    this.mkBtn('alt', 'alt', 'w_whip', 'RMB').el.setAttribute('data-look', '');
+    this.mkBtn('skill1', 'skill1', 's_whirl', 'Q').el.dataset.gesture = 'skill';
     this.mkBtn('skill2', 'skill2', 's_dash', 'E');
     this.mkBtn('skill3', 'skill3', 's_burst', 'R');
-    this.mkBtn('dodge', 'dash', 'dodge', 'Shift');
+    this.mkBtn('dodge', 'dash', 'dodge', 'Shift').el.dataset.gesture = 'dodge';
     this.mkBtn('jump', 'jump', 'jump', 'Space');
+    this.mkBtn('slide', 'slide', 'slide', 'C');
     this.mkBtn('swap', 'swap', 'swap', 'Tab');
     this.mkBtn('heal', 'heal', 'heal', 'H');
     this.mkBtn('lock', 'lock', 'lock', 'T');
     const mount = this.mkBtn('mount', null, 'mount', 'Hold F');
-    const fire2 = this.mkBtn('fire2', 'attack', 'fire', '');
-    fire2.el.setAttribute('data-look', '');
-    for (const k of ['attack', 'alt', 'skill1', 'skill2', 'skill3', 'dodge', 'jump', 'swap', 'heal', 'lock']) this.btn[k].f.set('on', true);
     this.cBtnChg = new Cell(this.btn.attack.el, '--chg');
-    mount.el.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      mount.el.classList.add('down');
-      setTimeout(() => mount.el.classList.remove('down'), 160);
+    mount.el.addEventListener('click', () => {
       const ok = G.camels?.callMount?.();
       if (ok === false) this.toast('No mount answers the whistle.', 'warn');
       haptic('light');
+    });
+    this.skillTray = el('skill-tray');
+    this.skillTray.hidden = true;
+    this.ui.hudLayer.appendChild(this.skillTray);
+    this.btn.skill1.el.addEventListener('signal:skills', () => { this.skillTray.hidden = !this.skillTray.hidden; });
+    this.skillTray.addEventListener('click', (event) => {
+      const button = (event.target as Element).closest<HTMLButtonElement>('button[data-skill]');
+      if (!button) return;
+      this.skillTray.hidden = true;
+      if (!button.disabled && G.input?.gameplayEnabled) {
+        G.input.virtualPress(button.dataset.skill as Action, true);
+        G.input.virtualPress(button.dataset.skill as Action, false);
+      }
+    });
+    this.root.addEventListener('pointerdown', (event) => {
+      const target = event.target as Node;
+      if (!this.skillTray.contains(target) && !this.btn.skill1.el.contains(target)) this.skillTray.hidden = true;
     });
   }
 
@@ -198,34 +245,58 @@ export class Hud {
 
     this.tracker = el('w-tracker');
 
-    const p = (this.prompt = el('w-prompt', `<div class="pic">${icon('interact')}</div><div class="pkey">F</div><div class="pt"></div>`));
+    const p = (this.prompt = el('w-prompt', `<span class="pic">${icon('interact')}</span><kbd class="pkey">F</kbd><span class="pt"></span>`, 'button'));
+    p.setAttribute('type', 'button');
     p.dataset.action = 'interact';
     this.promptF = new Flags(p);
     this.cPrompt = new Cell(p.querySelector('.pt')!);
+    this.promptKey = new Cell(p.querySelector('.pkey')!);
+    p.addEventListener('signal:context', () => this.openContext());
+    p.addEventListener('click', (event) => {
+      if (event.detail === 0 && G.input?.gameplayEnabled) {
+        G.input.virtualPress('interact', true);
+        G.input.virtualPress('interact', false);
+      }
+    });
 
     const menu = el('w-menu');
     const mk = (action: Action, ic: string, key: string) => {
-      const m = el('mb', `${icon(ic)}<i class="dot"></i><span class="key">${key}</span>`);
+      const m = el('mb', `${icon(ic)}<i class="dot"></i><span class="key">${key}</span>`, 'button');
+      m.setAttribute('type', 'button');
+      m.setAttribute('aria-label', ACTION_NAMES[action]);
       m.dataset.action = action;
+      m.addEventListener('click', (event) => {
+        if (event.detail === 0) this.ui.open(action === 'map' || action === 'quests' || action === 'inventory' ? action : 'pause');
+      });
       menu.appendChild(m);
       return m;
     };
-    mk('pause', 'menu', 'Esc');
+    const menuButton = mk('pause', 'menu', 'Esc');
+    const badge = el('menu-unread', '', 'span');
+    menuButton.appendChild(badge);
+    this.menuCounter = new Cell(badge);
     this.menuBag = new Flags(mk('inventory', 'bag', 'I'));
     mk('quests', 'journal', 'J');
     mk('map', 'map', 'M');
-    h.append(t, b, this.tracker, p, menu);
+    this.eventCard = el('w-event');
+    this.eventCard.hidden = true;
+    h.append(t, b, this.tracker, p, menu, this.eventCard);
   }
 
   private buildMap() {
-    const m = el('w-map', '<div class="disc"><canvas></canvas><div class="cone"><svg viewBox="-50 -50 100 100" width="100%" height="100%"><path d="M0 0L-24 -40A47 47 0 0 1 24 -40Z" fill="rgba(255,247,223,0.3)"/><path d="M0 -10L6.5 7 0 3.4-6.5 7Z" fill="#fff7df" stroke="#20160a" stroke-width="1.6" stroke-linejoin="round"/></svg></div><div class="rim"></div><div class="n"><b>N</b></div></div><div class="zone"></div><div class="clock"></div>');
+    const m = el('w-map', '<span class="disc"><canvas></canvas><span class="cone"><svg viewBox="-50 -50 100 100" width="100%" height="100%"><path d="M0 0L-24 -40A47 47 0 0 1 24 -40Z" fill="rgba(255,247,223,0.3)"/><path d="M0 -10L6.5 7 0 3.4-6.5 7Z" fill="#fff7df" stroke="#20160a" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span class="rim"></span><span class="n"><b>N</b></span></span><span class="zone"></span><span class="clock"></span><span class="compass"><span class="compass-bearings"></span><i class="compass-route"></i></span>', 'button');
+    m.setAttribute('type', 'button');
+    m.setAttribute('aria-label', 'Open Chart');
     m.dataset.action = 'map';
+    m.addEventListener('click', (event) => { if (event.detail === 0) this.ui.open('map'); });
     this.mapCanvas = m.querySelector('canvas')!;
     this.mapCtx = this.mapCanvas.getContext('2d')!;
     this.mapArrow = m.querySelector('.cone svg') as unknown as HTMLElement;
     this.mapArrow.style.willChange = 'transform';
     this.cZone = new Cell(m.querySelector('.zone')!);
     this.cClock = new Cell(m.querySelector('.clock')!);
+    this.compass = m.querySelector('.compass-bearings')!;
+    this.routeHeading = m.querySelector('.compass-route')!;
     this.ui.hudLayer.appendChild(m);
   }
 
@@ -249,14 +320,18 @@ export class Hud {
   private buildFeeds() {
     const h = this.ui.hudLayer;
     this.toasts = el('w-toasts');
+    this.toasts.setAttribute('role', 'status');
     this.loot = el('w-loot');
     this.log = el('w-log');
     const b = (this.banner = el('w-banner', '<div class="bk"></div><div class="bh"></div><div class="br"></div><div class="bs"></div>'));
     this.cBk = new Cell(b.querySelector('.bk')!);
     this.cBh = new Cell(b.querySelector('.bh')!);
     this.cBs = new Cell(b.querySelector('.bs')!);
-    h.append(this.loot, this.log, b);
-    this.ui.topLayer.appendChild(this.toasts);
+    this.captions = el('w-caption');
+    this.warning = el('w-warning');
+    this.captions.hidden = this.warning.hidden = true;
+    h.append(this.loot, this.log, this.captions, this.warning);
+    this.ui.topLayer.append(b, this.toasts);
     const gone = (e: AnimationEvent) => {
       const t = e.target as HTMLElement;
       if (t.parentElement === e.currentTarget) t.remove();
@@ -288,6 +363,8 @@ export class Hud {
     ev.on('ui:banner', (p) => this.pushBanner(p));
     ev.on('ui:prompt', (p) => {
       if (p.text) this.cPrompt.set(p.text);
+      this.promptText = p.text ?? '';
+      this.trackerDirty = true;
       this.promptF.set('on', !!p.text);
     });
     ev.on('rpg:levelup', (p) => {
@@ -328,10 +405,15 @@ export class Hud {
     ev.on('combat:hit', (p) => {
       const mine = p.attacker?.kind === 'player';
       if (p.target.kind === 'player') {
-        if (p.amount > 0) this.hurtFrom(p.attacker ? p.attacker.pos : null);
+        if (p.amount > 0) {
+          this.hurtFrom(p.attacker ? p.attacker.pos : null);
+          this.logLine('lw', `${p.attacker?.name ?? 'The desert'} dealt ${Math.round(p.amount)} damage.`);
+        }
         return;
       }
       if (!mine) return;
+      if (p.killed) this.logLine('lh', `${p.target.name} defeated.`);
+      else if (p.crit || p.weak || p.blocked) this.logLine('lh', p.blocked ? `${p.target.name} blocked the strike.` : `${p.target.name} · ${Math.round(p.amount)}${p.weak ? ' at a weak point' : ' critical'}.`);
       if (this.stance === 'ranged') {
         this.hm.className = 'hm' + (p.killed ? ' kill' : p.crit ? ' crit' : '');
         replay(this.hm, 'go');
@@ -340,24 +422,28 @@ export class Hud {
     });
     ev.on('player:respawn', () => {
       this.hp = -1;
+      this.activeTime = Math.max(4, this.activeTime);
     });
+    ev.on('singer:breach', (p) => this.caption('Singer breaking the surface', p));
+    ev.on('player:grapple', (p) => { if (p.phase === 'latch') this.caption('The lash catches'); });
   }
 
   // ============================================================================== feeds
 
   toast(text: string, kind: string = 'info') {
-    const now = performance.now();
-    if (text === this.lastToast && now - this.lastToastT < 1200) return;
-    this.lastToast = text;
-    this.lastToastT = now;
-    const t = el(`toast ${kind}`);
-    t.textContent = text;
-    while (this.toasts.childElementCount >= 3) this.toasts.firstElementChild!.remove();
-    this.toasts.appendChild(t);
+    if (this.currentNotice?.title === text && this.currentNotice.kind === kind && this.bannerT > 0) {
+      this.currentNotice.count = (this.currentNotice.count ?? 1) + 1;
+      this.cBh.set(`${text} ×${this.currentNotice.count}`);
+      return;
+    }
+    this.pushBanner({ title: text, kind });
     if (kind === 'quest' || kind === 'warn') this.logLine(kind === 'quest' ? 'lq' : 'lw', text);
   }
 
   private logLine(cls: string, text: string, rc = '') {
+    const stamp = G.time?.now ?? 0;
+    if (this.history.length >= 100) this.history.shift();
+    this.history.push({ kind: cls, text, time: stamp });
     const d = el(cls);
     const t = new Date();
     d.innerHTML = `<em>${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</em>${rc ? `<b style="--rc:${rc}">${esc(text)}</b>` : esc(text)}`;
@@ -367,56 +453,60 @@ export class Hud {
 
   private lootRow(itemId: string, name: string, count: number, rarity: string) {
     const rc = RARITY_COLOR[rarity as Rarity] ?? '#d8d0c0';
-    const row = el('loot', `<div class="li">${icon(ITEMS[itemId]?.icon ?? itemId)}</div><span class="ln">${esc(name)}</span>${count > 1 ? `<span class="lc">x${count}</span>` : ''}`);
-    row.style.setProperty('--rc', rc);
-    while (this.loot.childElementCount >= 5) this.loot.lastElementChild!.remove();
-    this.loot.prepend(row);
-    this.logLine('ll', count > 1 ? `${name} x${count}` : name, rc);
+    const line = count > 1 ? `${name} ×${count}` : name;
+    if (rarity !== 'common' || ITEMS[itemId]?.slot) this.pushBanner({ title: line, kind: 'loot' });
+    this.logLine('ll', line, rc);
   }
 
   private goldGain(n: number) {
-    const now = performance.now();
-    if (this.goldRow && this.goldRow.isConnected && now - this.goldT < 2000) {
-      this.goldSum += n;
-      this.goldRow.querySelector('.lc')!.textContent = `+${this.goldSum}`;
-      return;
-    }
-    this.goldSum = n;
-    this.goldT = now;
-    const row = (this.goldRow = el('loot', `<div class="li">${icon('coin')}</div><span class="ln">Marks</span><span class="lc">+${n}</span>`));
-    row.style.setProperty('--rc', '#f8cd6a');
-    while (this.loot.childElementCount >= 5) this.loot.lastElementChild!.remove();
-    this.loot.prepend(row);
+    this.logLine('ll', `+${n} marks`);
   }
 
   pushBanner(m: BannerMsg) {
-    if (this.bannerQ.length > 3) this.bannerQ.shift();
-    this.bannerQ.push(m);
+    enqueueNotice(this.bannerQ, m);
   }
 
   private stepBanner(dt: number) {
     if (this.bannerT > 0) {
       this.bannerT -= dt;
-      // the last half second is the fade: toasts may have their place back
-      this.rootF.set('has-banner', this.bannerT > 0.5);
-      return;
+      const urgent = noticePriority(this.bannerQ[0] ?? { title: '', kind: 'xp' }) >= 5;
+      const expendable = this.currentNotice && noticePriority(this.currentNotice) < 3;
+      if (this.bannerT > 0 && !(urgent && expendable)) return;
     }
-    // a scripted shot owns the screen: place names wait until it is over
-    if (this.cine && this.bannerQ.length && !['quest', 'boss'].includes(this.bannerQ[0].kind ?? 'area')) return;
+    this.currentNotice = null;
+    this.banner.classList.remove('go');
+    this.rootF.set('has-banner', false);
+    if (this.cine || G.trials?.current?.silence) return;
+    const pending = this.bannerQ[0];
+    if (!pending || (this.ui.screens.hidesHud && pending.kind !== 'warn')) return;
+    if ((this.combatOn || G.boss?.active) && noticePriority(pending) < 3) return;
     const m = this.bannerQ.shift();
     if (!m) return;
-    const kind = m.kind ?? 'area';
+    this.currentNotice = m;
+    const kind = m.kind ?? 'info';
     this.banner.dataset.kind = kind;
     this.cBk.set(KICKER[kind] ?? '');
-    this.cBh.set(m.title);
+    this.cBh.set(m.count && m.count > 1 ? `${m.title} ×${m.count}` : m.title);
     this.cBs.set(m.sub ?? '');
+    this.toasts.textContent = m.title;
     replay(this.banner, 'go');
     this.rootF.set('has-banner', true);
-    this.bannerT = this.bannerQ.length ? 3.2 : 4.3;
+    this.bannerT = NOTICE_DURATION;
+  }
+
+  get logEntries(): readonly { kind: string; text: string; time: number }[] { return this.history; }
+
+  get contextAvailable(): boolean {
+    return !!this.promptText && !/caller|crown|heart|hook/i.test(this.promptText) && (G.interact?.alternatives?.().length ?? 0) > 1;
+  }
+
+  openContext() {
+    if (this.contextAvailable) this.ui.open('context');
   }
 
   private hurtFrom(pos: { x: number; z: number } | null) {
-    replay(this.hurt, 'go');
+    this.dangerT = 4;
+    if ((this.ui.settings.flash ?? 1) > 0) replay(this.hurt, 'go');
     haptic('medium');
     const m = G.motor;
     if (!pos || !m) return;
@@ -447,6 +537,8 @@ export class Hud {
       b.el.classList.remove('down');
     }
     this.cSp.reset();
+    this.padKey = '';
+    this.skillTray.hidden = true;
   }
 
   // ============================================================================== frame
@@ -454,13 +546,16 @@ export class Hud {
   update(dt: number) {
     const ui = this.ui;
     const r = G.rpg, c = G.combat, inp = G.input;
-    this.stepBanner(dt);
     const cine = G.cam?.mode === 'cinematic' || !!(G.cam as any)?.cine?.active;
     if (cine !== this.cine) {
       this.cine = cine;
       this.root.dataset.cine = cine ? '1' : '0';
     }
-    if (!r || ui.screens.hidesHud) return;
+    this.stepBanner(dt);
+    if (!r || ui.screens.hidesHud) {
+      this.skillTray.hidden = true;
+      return;
+    }
 
     const stance: string = c?.stance ?? 'none';
     if (stance !== this.stance) {
@@ -468,12 +563,14 @@ export class Hud {
       this.root.dataset.stance = stance;
       this.wDirty = true;
     }
-    const combatOn = !!(c?.inCombat || c?.lockTarget);
+    const combatOn = !!(c?.inCombat || c?.lockTarget || G.boss?.active);
     if (combatOn !== this.combatOn) {
       this.combatOn = combatOn;
       this.root.dataset.combat = combatOn ? '1' : '0';
     }
     this.slowT -= dt;
+    this.activeTime += dt;
+    this.dangerT = Math.max(0, this.dangerT - dt);
     const slow = this.slowT <= 0;
     if (slow) this.slowT = 0.5;
     if (slow || this.wDirty) this.refreshWeapons(slow);
@@ -485,6 +582,8 @@ export class Hud {
     this.updateReticle();
     this.updateTracker(dt);
     this.updateMap(dt, slow);
+    this.updateThreat(dt);
+    if (slow) this.updateTips();
 
     if (inp && inp.device === 'touch') {
       for (const a of HAPTIC_ACTIONS) if (inp.pressed(a)) { haptic('light'); break; }
@@ -508,29 +607,52 @@ export class Hud {
     else B.attack.el.removeAttribute('data-look');
     this.setIcon(B.alt, ranged ? 'ads' : 'w_whip');
     B.alt.f.set('off-state', !ranged && !whip);
-    const skills: { id: string }[] = r.skillsFor?.(ranged ? 'ranged' : 'melee') ?? [];
+    this.lashReady = !!whip;
+    this.rangeReady = !!bow;
+    const skills: { id: string; name?: string }[] = r.skillsFor?.(ranged ? 'ranged' : 'melee') ?? [];
     for (let i = 0; i < 2; i++) {
       const s = skills[i], b = B['skill' + (i + 1)];
       this.skillIds[i] = s ? s.id : null;
-      this.setIcon(b, s ? s.id : 'padlock');
+      this.setIcon(b, s ? s.id : 's_whirl');
       b.f.set('off-state', !s);
     }
     const ult = !!r.ultimateUnlocked;
-    this.setIcon(B.skill3, ult ? 's_burst' : 'padlock');
+    this.setIcon(B.skill3, 's_burst');
     B.skill3.f.set('off-state', !ult);
     this.setIcon(B.swap, ranged ? melee?.icon ?? 'swap' : bow?.icon ?? 'swap');
     B.swap.f.set('off-state', !ranged && !bow);
-    B.fire2.f.set('on', ranged);
+    this.controlLabel(B.attack, ranged ? 'Draw and release' : 'Strike');
+    this.controlLabel(B.alt, ranged ? 'Aim toggle' : 'Lash');
+    this.controlLabel(B.swap, ranged ? 'Return to melee' : 'Draw ranged weapon');
+    this.controlLabel(B.skill1, skills[0]?.name ?? 'First skill');
+    this.controlLabel(B.skill2, skills[1]?.name ?? 'Second skill');
+    this.controlLabel(B.skill3, 'Signal Burst');
+    const skillKey = skills.map((s) => s.id).join(',') + ':' + ult;
+    if (skillKey !== this.skillTrayKey) {
+      this.skillTrayKey = skillKey;
+      B.skill1.el.dataset.skill1 = skills[0] ? 'on' : 'off';
+      B.skill1.el.dataset.skill2 = skills[1] ? 'on' : 'off';
+      B.skill1.el.dataset.skill3 = ult ? 'on' : 'off';
+      B.skill1.el.dataset.label1 = skills[0]?.name ?? 'First skill';
+      B.skill1.el.dataset.label2 = skills[1]?.name ?? 'Second skill';
+      B.skill1.el.dataset.label3 = 'Signal Burst';
+      this.skillTray.innerHTML = [...skills, ...(ult ? [{ id: 's_burst', name: 'Signal Burst' }] : [])].map((skill, i) =>
+        `<button type="button" data-skill="${skill.id === 's_burst' ? 'skill3' : i === 0 ? 'skill1' : 'skill2'}">${icon(skill.id)}${esc(skill.name ?? ACTION_NAMES[i === 0 ? 'skill1' : 'skill2'])}</button>`).join('');
+    }
     this.magMax = bow?.magSize ?? 0;
     if (slow) {
-      const cam = G.camels;
-      const mountOn = !!cam?.unlocked && !cam?.riding;
-      if (mountOn !== this.mountOn) {
-        this.mountOn = mountOn;
-        B.mount.f.set('on', mountOn);
-      }
       this.menuBag.set('new', (r.inventory?.newCount ?? 0) > 0);
+      const unread = this.ui.chatUnread;
+      this.menuCounter.set(unread ? Math.min(9, unread) + (unread > 9 ? '+' : '') : '');
+      if (this.contextAvailable) this.prompt.dataset.gesture = 'context';
+      else delete this.prompt.dataset.gesture;
     }
+  }
+
+  private controlLabel(button: Btn, label: string) {
+    if (button.el.getAttribute('aria-label') === label) return;
+    button.el.setAttribute('aria-label', label);
+    button.el.title = label;
   }
 
   private updateButtons(_dt: number) {
@@ -557,14 +679,38 @@ export class Hud {
     B.heal.f.set('off-state', ws.charges <= 0);
     B.alt.f.set('act', this.stance === 'ranged' && (c?.ads ?? 0) > 0.5);
     B.lock.f.set('act', !!c?.lockTarget);
-    if (this.ui.layout === 'desktop' && inp) {
-      for (const b of this.btnList) if (b.action) b.f.set('down', inp.held(b.action));
+    const ranged = this.stance === 'ranged';
+    const ride = G.singer?.hasPlayer ? 'singer' : G.camels?.riding ? 'camel' : null;
+    const desktop = this.ui.layout === 'desktop';
+    const key = [desktop, ranged, ride, this.combatOn, this.lashReady, this.rangeReady, this.skillTrayKey, !!ws.max,
+      !!G.camels?.unlocked, !!this.promptText, inp?.device].join(',');
+    if (key !== this.padKey) {
+      this.padKey = key;
+      this.root.dataset.ride = ride ?? '';
+      const pads = touchPads({ danger: this.combatOn, ride, whip: this.lashReady, bow: this.rangeReady, ranged,
+        skill: this.skillIds.slice(0, 2).some(Boolean) || !!r.ultimateUnlocked, water: !!ws.max,
+        call: !!G.camels?.unlocked, context: !!this.promptText });
+      for (const [name, b] of Object.entries(B)) b.f.set('on', desktop
+        ? (this.combatOn || ranged) && (name !== 'slide' && name !== 'mount') && (!b.el.classList.contains('off-state') || name === 'heal')
+        : pads.has(name as TouchPad));
+      this.controlLabel(B.dodge, ride === 'singer' ? 'Surge' : ride === 'camel' ? 'Gallop' : 'Dodge or hold to sprint');
+      this.controlLabel(B.jump, ride ? 'Hold to leap' : 'Jump');
+      this.controlLabel(B.slide, ride === 'singer' ? 'Dive' : 'Slide');
+    }
+    if (inp) {
+      const input = inp as Input;
+      for (const b of this.btnList) if (b.action) {
+        b.key.set(input.controlHint?.(b.action) ?? '');
+        if (desktop) b.f.set('down', inp.held(b.action));
+      }
+      this.promptKey.set(input.controlHint?.('interact') ?? 'F');
     }
   }
 
   private updateVitals(dt: number, slow: boolean) {
     const r = G.rpg;
     const hp = Math.max(0, Math.round(r.hp)), max = Math.max(1, Math.round(r.maxHp));
+    this.rootF.set('show-health', this.combatOn || this.dangerT > 0 || hp < max * 0.32 || !!r.healing);
     if (hp !== this.hp || max !== this.maxHp) {
       this.hp = hp;
       this.maxHp = max;
@@ -586,7 +732,7 @@ export class Hud {
       this.wasHealing = healing;
       this.hpF.set('heal', healing);
       this.orbF.set('heal', healing);
-      if (healing) replay(this.healFx, 'go');
+      if (healing && (this.ui.settings.flash ?? 1) > 0) replay(this.healFx, 'go');
     }
     this.cLv.set(r.level);
     this.cLvOrb.set(r.level);
@@ -612,13 +758,17 @@ export class Hud {
       for (const b of buffs) bk += b.id + ',';
       if (bk !== this.buffKey) {
         this.buffKey = bk;
-        const html = buffs.map((b) => `<div class="buff">${icon(ITEMS[b.id]?.icon ?? 'star')}<u></u></div>`).join('');
+        const html = buffs.map((b) => `<div class="buff" title="${esc(ITEMS[b.id]?.name ?? b.id)}">${icon(ITEMS[b.id]?.icon ?? 'star')}<u></u><span></span></div>`).join('');
         for (const e of this.buffEls) e.innerHTML = html;
       }
       for (const e of this.buffEls) {
         for (let i = 0; i < buffs.length; i++) {
           const n = e.children[i] as HTMLElement | undefined;
-          if (n) n.style.setProperty('--v', clamp01(buffs[i].remaining / Math.max(0.01, buffs[i].duration)).toFixed(2));
+          if (n) {
+            n.style.setProperty('--v', clamp01(buffs[i].remaining / Math.max(0.01, buffs[i].duration)).toFixed(2));
+            const seconds = `${Math.ceil(buffs[i].remaining)}s`;
+            if (n.lastElementChild?.textContent !== seconds && n.lastElementChild) n.lastElementChild.textContent = seconds;
+          }
         }
       }
     }
@@ -639,8 +789,7 @@ export class Hud {
       this.cTn.set(t.name);
       this.cTlv.set(t.level);
       const d = t.level - (G.rpg?.level ?? 1);
-      this.tlvF.set('hard', d >= 3);
-      this.tlvF.set('easy', d <= -3);
+      this.tlvF.el.dataset.band = threatBand(d);
       this.cTrank.set(t.rank);
       this.cTsub.set(t.rank === 'elite' ? 'Elite' : t.rank === 'rare' ? 'Rare' : '');
     }
@@ -716,29 +865,49 @@ export class Hud {
     this.trackerT -= dt;
     if (!this.trackerDirty && this.trackerT > 0) return;
     this.trackerDirty = false;
-    this.trackerT = 1;
+    this.trackerT = 0.24;
     const q = G.quests;
     const list: any[] = q?.getTracker?.() ?? [];
     try {
-      this.waypoints = q?.getWaypoints?.() ?? [];
+      const authored: Pin[] = q?.getWaypoints?.() ?? [];
+      const pins = this.ui.chartPin ? [this.ui.chartPin, ...authored] : authored;
+      const first = this.ui.chartPin ?? primaryPin(pins);
+      this.route = first ? routeTo(first) : undefined;
+      this.waypoints = first ? distinctPins([first, ...pins]) : [];
+      if (first && this.route) this.waypoints[0] = { ...first, x: this.route.next.x, y: this.route.next.y, z: this.route.next.z };
     } catch {
       this.waypoints = [];
+      this.route = undefined;
     }
-    let html = '';
-    for (let i = 0; i < list.length && i < 3; i++) {
-      const e = list[i];
-      let objs = '';
-      for (const o of e.objectives) {
-        objs += `<li class="${o.done ? 'done' : ''}${o.optional ? ' opt' : ''}">${esc(o.text)}${o.need > 1 ? `<b>${Math.min(o.have, o.need)}/${o.need}</b>` : ''}</li>`;
-      }
-      const tm = e.timeLeft !== undefined ? `<div class="tm">${Math.floor(e.timeLeft / 60)}:${String(Math.floor(e.timeLeft % 60)).padStart(2, '0')}</div>` : '';
-      html += `<div class="q ${e.kind}${e.questId === this.flashQuest ? ' flash' : ''}"><div class="qt">${esc(e.title)}</div>${e.stepTitle && e.stepTitle !== e.title ? `<div class="qs">${esc(e.stepTitle)}</div>` : ''}<ul>${objs}</ul>${tm}</div>`;
-    }
+    const main = list.find((e) => e.kind === 'main') ?? list.find((e) => e.kind !== 'happening');
+    const next = main?.objectives.find((o: any) => !o.done && !o.optional);
+    const line = this.ui.chartPin?.label ?? next?.text ?? main?.stepTitle ?? '';
+    const count = next?.need > 1 ? `<span class="track-count">${Math.min(next.have, next.need)} / ${next.need}</span>` : '';
+    const time = main?.timeLeft !== undefined ? `<span class="track-count">${this.clock(main.timeLeft)}</span>` : '';
+    const floor = floorName(this.route?.final.floor);
+    const html = line ? `<div class="q ${esc(main?.kind ?? 'side')}"><span class="track-mark" aria-hidden="true"></span><span class="track-line">${esc(line)}${floor && floor !== 'Surface' ? ` <small>· ${esc(floor)}</small>` : ''}</span>${count}${time}</div>` : '';
     this.flashQuest = '';
     if (html !== this.trackerHtml) {
       this.trackerHtml = html;
       this.tracker.innerHTML = html;
     }
+    const event = list.find((e) => e.kind === 'happening');
+    const cart = G.happenings?.caravan;
+    const eventTitle = event?.title ?? (cart ? 'Caravan Under Attack' : '');
+    const participants = Array.isArray(cart?.participants) ? cart.participants.length : Number(cart?.participants ?? 0);
+    const detail = cart?.flank ? String(cart.flank) + ' flank' : event?.objectives?.find((o: any) => !o.done)?.text ?? '';
+    const condition = Number(cart?.condition);
+    const wagon = Number.isFinite(condition) ? `<small>Wagon ${Math.round(condition)}%</small><meter aria-label="Wagon condition" min="0" max="100" value="${Math.max(0, Math.min(100, condition))}"></meter>` : '';
+    const eventHtml = eventTitle ? `<strong>${esc(eventTitle)}</strong>${event?.timeLeft !== undefined ? `<time>${this.clock(event.timeLeft)}</time>` : ''}${detail ? `<div>${esc(detail)}</div>` : ''}${wagon}${participants > 0 ? `<small>${participants} defending</small>` : ''}` : '';
+    if (eventHtml !== this.eventKey) {
+      this.eventKey = eventHtml;
+      this.eventCard.innerHTML = eventHtml;
+      this.eventCard.hidden = !eventHtml;
+    }
+  }
+
+  private clock(seconds: number): string {
+    return `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
   }
 
   private updateMap(dt: number, slow: boolean) {
@@ -748,6 +917,19 @@ export class Hud {
     if (Math.abs(yaw - this.mapYaw) > 0.02) {
       this.mapYaw = yaw;
       this.mapArrow.style.transform = `rotate(${(-yaw * 57.2958).toFixed(1)}deg)`;
+      const labels = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      const number = ((Math.round(-yaw / (Math.PI / 4)) % 8) + 8) % 8;
+      const bearing = labels[number];
+      if (this.compass.dataset.bearing !== bearing) {
+        this.compass.dataset.bearing = bearing;
+        this.compass.innerHTML = [-2, -1, 0, 1, 2].map((i) => `<span${i === 0 ? ' class="current"' : ''}>${labels[(number + i + 8) % 8]}</span>`).join('');
+      }
+    }
+    const aim = this.route?.next ?? this.waypoints[0];
+    this.routeHeading.hidden = !aim;
+    if (aim) {
+      const offset = this.direction(aim);
+      this.routeHeading.style.setProperty('--bearing', `${Math.max(-1, Math.min(1, offset / 1.43)) * 47}%`);
     }
     if (slow) {
       const d = G.discovery;
@@ -763,7 +945,7 @@ export class Hud {
     this.mapX = m.pos.x;
     this.mapZ = m.pos.z;
     this.mapVer = zm.version;
-    this.drawMap();
+    if (this.ui.layout === 'desktop') this.drawMap();
   }
 
   private drawMap() {
@@ -777,6 +959,16 @@ export class Hud {
     c.fillRect(0, 0, S, S);
     c.setTransform(k, 0, 0, k, R - px * k, R - pz * k);
     zm.draw(c, true);
+    if (this.route?.path.length) {
+      c.beginPath();
+      c.moveTo(px, pz);
+      for (const turn of this.route.path) c.lineTo(turn.x, turn.z);
+      c.strokeStyle = '#eecb88';
+      c.lineWidth = 1.4 / k * dpr;
+      c.setLineDash([3 / k * dpr, 2 / k * dpr]);
+      c.stroke();
+      c.setLineDash([]);
+    }
     c.setTransform(1, 0, 0, 1, 0, 0);
     const isz = 15 * dpr;
     for (const p of zm.visiblePois()) {
@@ -801,8 +993,16 @@ export class Hud {
         if ((x - R) * (x - R) + (y - R) * (y - R) > (R - 3) * (R - 3)) continue;
         const rr = (a.rank === 'elite' || a.rank === 'boss' ? 3.4 : 2.4) * dpr;
         c.beginPath();
-        c.arc(x, y, rr, 0, 6.2832);
-        c.fillStyle = a.rank === 'rare' ? '#f8cd6a' : '#e2452c';
+        const rank = a.rank === 'elite' || a.rank === 'boss' ? 'elite' : a.rank;
+        if (rank !== 'normal') {
+          c.moveTo(x, y - rr - 0.8);
+          c.lineTo(x + rr, y);
+          c.lineTo(x, y + rr + 0.8);
+          c.lineTo(x - rr, y);
+          c.closePath();
+        } else c.arc(x, y, rr, 0, 6.2832);
+        const band = threatBand(a.level - (G.rpg?.level ?? 1));
+        c.fillStyle = ({ trivial: '#a6adb7', lower: '#84b2c2', even: '#ebae70', higher: '#f08f73', danger: '#ee645c' })[band];
         c.fill();
         c.lineWidth = dpr;
         c.strokeStyle = '#20160a';
@@ -834,5 +1034,93 @@ export class Hud {
         drawIcon(c, w.kind === 'main' ? 'p_quest' : 'p_side', x, y, isz * 1.15, col);
       }
     }
+  }
+
+  private direction(point: { x: number; z: number }): number {
+    const m = G.motor;
+    if (!m) return 0;
+    const angle = Math.atan2(point.x - m.pos.x, -(point.z - m.pos.z)) + (G.cam?.yaw ?? m.yaw);
+    return Math.atan2(Math.sin(angle), Math.cos(angle));
+  }
+
+  caption(text: string, point?: { x: number; z: number }) {
+    if (point && G.motor && Math.hypot(point.x - G.motor.pos.x, point.z - G.motor.pos.z) > 105) return;
+    if (point) {
+      const angle = this.direction(point);
+      text += Math.abs(angle) > 2.1 ? ' · behind' : angle < -0.38 ? ' · left' : angle > 0.38 ? ' · right' : ' · ahead';
+    }
+    this.captionText = text;
+    this.captionT = 2.4;
+  }
+
+  private updateThreat(dt: number) {
+    this.captionT -= dt;
+    const visible = this.captionT > 0 && this.ui.settings.subtitles && !this.cine;
+    this.captions.hidden = !visible;
+    if (visible && this.captions.textContent !== this.captionText) this.captions.textContent = this.captionText;
+    const threats: { source: number; x: number; z: number; label: string; remaining: number }[] = G.threats?.warnings ?? [];
+    let current: typeof threats[number] | undefined;
+    let side = 0;
+    for (const threat of threats) {
+      const angle = this.direction(threat);
+      if (Math.abs(angle) < 0.62 || threat.remaining <= 0 || (current && current.remaining < threat.remaining)) continue;
+      current = threat;
+      side = angle;
+    }
+    this.warning.hidden = !current || this.cine;
+    if (!current) return;
+    const bearing = Math.abs(side) > 2.22 ? 'behind' : side < 0 ? 'left' : 'right';
+    const key = `${current.source}:${bearing}:${current.label}`;
+    if (key !== this.warningKey) {
+      this.warningKey = key;
+      this.warning.dataset.side = bearing;
+      this.warning.textContent = current.label;
+    }
+  }
+
+  resetTips() {
+    this.activeTime = 0;
+    this.seenTips.clear();
+    try { localStorage.removeItem('signal-dunes.hints'); } catch { /* optional storage */ }
+  }
+
+  private updateTips() {
+    if (!this.ui.settings.hints || this.cine || G.boss?.active || !G.input?.gameplayEnabled) return;
+    const input = G.input as Input;
+    const r = G.rpg, c = G.combat;
+    const touch = input.device === 'touch';
+    const pad = input.device === 'gamepad';
+    const key = (action: Action) => input.controlHint?.(action) ?? ACTION_NAMES[action];
+    const starter = r.level <= 2;
+    const candidates: [string, boolean, string][] = [
+      ['move', starter && this.activeTime > 0.25, touch || pad ? 'Move with the left stick.' : 'Move with W A S D.'],
+      ['attack', starter && (this.activeTime > 5 || this.combatOn), touch ? 'Tap Strike. Hold it for a heavy attack.' : `${key('attack')} strikes. Hold it for a heavy attack.`],
+      ['dodge', starter && (this.combatOn || !!G.threats?.warnings?.length), touch ? 'Tap Dodge as the attack comes.' : `${key('dash')} dodges as the attack comes.`],
+      ['lock', starter && !!c?.softTarget, touch ? 'Tap a foe to lock on. Tap again to release.' : `${key('lock')} locks on. Press again to release.`],
+      ['drink', r.hp < r.maxHp * 0.76 && r.waterskin.charges > 0, touch ? 'Tap the flask to drink.' : `${key('heal')} drinks from the flask.`],
+      ['lash', this.lashReady && !!(c as any)?.grappleCandidate, touch ? 'Drag Lash to choose a lip, then release.' : `Frame a lip with the lash marker, then release ${key('alt')}.`],
+    ];
+    for (const [id, when, text] of candidates) {
+      if (!when || this.seenTips.has(id)) continue;
+      this.seenTips.add(id);
+      this.pushBanner({ title: text, kind: 'tip' });
+      try { localStorage.setItem('signal-dunes.hints', JSON.stringify([...this.seenTips])); } catch { /* optional storage */ }
+      break;
+    }
+  }
+
+  /** Inspect visible touch controls at the current resolution, including mirrored controls. */
+  check() {
+    const pads = [...this.ui.hudLayer.querySelectorAll<HTMLElement>('.btn.on')].filter((node) => node.getClientRects().length);
+    const bounds = pads.map((node) => ({ name: node.getAttribute('aria-label'), rect: node.getBoundingClientRect() }));
+    const minSize = Math.min(...bounds.map(({ rect }) => Math.min(rect.width, rect.height)));
+    const overlaps: string[][] = [];
+    for (let i = 0; i < bounds.length; i++) for (let j = i + 1; j < bounds.length; j++) {
+      const a = bounds[i], b = bounds[j];
+      if (a.rect.left < b.rect.right - 1 && a.rect.right > b.rect.left + 1 && a.rect.top < b.rect.bottom - 1 && a.rect.bottom > b.rect.top + 1) {
+        overlaps.push([a.name ?? '', b.name ?? '']);
+      }
+    }
+    return { pads: pads.length, minSize: Number.isFinite(minSize) ? minSize : 0, overlaps, layout: this.ui.layout };
   }
 }
