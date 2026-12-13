@@ -8,7 +8,7 @@ import type { QuestDef } from './types';
 import { HAPPENINGS, HAPPENING_PACING, type HappeningDef, type Site } from './content/happenings';
 import { emit, evalCond, inDungeon, playerLevel, playerPos, runActions, toast } from './runtime';
 import { CaravanEvent } from './caravanEvent';
-import { RoadAftermaths, type EventOutcome } from './aftermath';
+import { EVACUATION_WRECK, RoadAftermaths, type EventOutcome } from './aftermath';
 import { wakeSample } from '../combat/wakes';
 import { requestSave } from '../rpg/save';
 
@@ -28,6 +28,7 @@ export interface CaravanIntercept {
   heading: number;
   seconds: number;
   sheltered: boolean;
+  returned?: boolean;
   status: 'moving' | 'saved' | 'missed';
 }
 
@@ -40,7 +41,7 @@ const WHEEL_LINE = [[0, 0], [4.6, 0], [-4.6, 0], [2.2, 3.8], [-2.2, -3.8], [0, 4
 const field = wakeSample();
 const makeIntercept = (site: Site, seconds = INTERCEPT_DURATION): CaravanIntercept => ({
   site: { ...site }, position: { x: site.x + INTERCEPT_LEAD.x, z: site.z + INTERCEPT_LEAD.z },
-  heading: INTERCEPT_HEADING, seconds, sheltered: false, status: 'moving',
+  heading: INTERCEPT_HEADING, seconds, sheltered: false, returned: false, status: 'moving',
 });
 
 export class Happenings {
@@ -111,10 +112,15 @@ export class Happenings {
     return road === 'east' && this.active?.id === 'raider_toll' && !this.frozen;
   }
 
+  private wagonReturning(id: string): boolean {
+    return id === 'caravan_attack' && this.intercept?.status === 'saved' && !this.intercept.returned;
+  }
+
   private eligible(p: Site, level: number): { def: HappeningDef; site: Site }[] {
     const out: { def: HappeningDef; site: Site }[] = [];
     for (const def of this.defs.values()) {
       if ((this.cooldowns[def.id] ?? 0) > 0) continue;
+      if (this.wagonReturning(def.id)) continue;
       if (level < def.levels[0] || level > def.levels[1]) continue;
       if (!evalCond(def.requires)) continue;
       const site = def.site(p, level, this.rng);
@@ -126,7 +132,7 @@ export class Happenings {
   /** Start a happening now (debug / scripted). Ignores pacing but not the scripted-scene block. */
   trigger(id: string, site?: Site): boolean {
     const def = this.defs.get(id);
-    if (!def) return false;
+    if (!def || this.wagonReturning(id)) return false;
     const reason = this.blockedReason();
     if (reason && reason !== 'disabled') return false;
     const p = playerPos();
@@ -248,6 +254,7 @@ export class Happenings {
       run.status = 'saved';
       run.sheltered = sheltered;
       G.story?.set('intercept_saved');
+      if (sheltered) G.story?.set('intercept_sheltered');
       emit('story:cue', { id: 'caravan_intercept_saved', arg: `${x},${z}` });
       requestSave();
       return;
@@ -255,7 +262,7 @@ export class Happenings {
     if (run.seconds > 0) return;
     run.status = 'missed';
     G.story?.set('intercept_missed');
-    this.remains.add('caravan_attack', 'Evacuation Wagon', run.position, 'lost');
+    this.remains.add(EVACUATION_WRECK, 'Evacuation Wagon', run.position, 'lost');
     emit('story:cue', { id: 'caravan_intercept_missed', arg: `${x},${z}` });
     requestSave();
   }
@@ -281,8 +288,12 @@ export class Happenings {
     if (run && Number.isFinite(run.seconds) && Number.isFinite(run.site?.x) && Number.isFinite(run.site?.z) &&
       (run.status === 'moving' || run.status === 'saved' || run.status === 'missed')) {
       this.intercept = { ...makeIntercept(run.site, Math.max(0, Math.min(INTERCEPT_DURATION, run.seconds))),
-        status: run.status, sheltered: run.status === 'saved' };
+        status: run.status, sheltered: run.status === 'saved' && run.sheltered === true,
+        returned: run.status === 'saved' && (run.returned === true || (run.returned === undefined && !!G.story?.has('game_complete'))) };
       if (Number.isFinite(run.position?.x) && Number.isFinite(run.position?.z)) this.intercept.position = { ...run.position };
+      if (Number.isFinite(run.heading)) this.intercept.heading = run.heading;
+      if (this.intercept.sheltered) G.story?.set('intercept_sheltered');
+      if (this.intercept.returned) G.story?.set('intercept_returned');
     }
     const a = d?.unfinished;
     if (a && Number.isFinite(a.site?.x) && Number.isFinite(a.site?.z)) this.remains.add('caravan_attack', 'Caravan Under Attack', a.site, this.finale() ? 'evacuation' : a.arrived ? 'lost' : 'ignored', false);

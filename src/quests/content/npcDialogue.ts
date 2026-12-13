@@ -57,8 +57,20 @@ export const NPC_SCRIPTS: NpcScript[] = [
         ],
       },
       {
-        id: 'intercept_count', text: 'Did the last wagon make it?', when: { flag: 'intercept_saved' },
+        id: 'intercept_count', text: 'Did the last wagon make it?', when: { flag: ['intercept_sheltered', 'intercept_returned'] },
         pages: [['The lead string came in under a sheet of sand. Nadi said she could see nothing but the animals’ ears.', 'I ticked every name. I thought I would have to borrow a new page.']],
+      },
+      {
+        id: 'intercept_stopped', text: 'Did the last wagon make it?', when: { flag: 'intercept_returned', noFlag: 'intercept_sheltered' },
+        pages: [['Nadi waited until it stumbled, then took the dry channel to the gate.', 'I ticked every name while they unhitched.']],
+      },
+      {
+        id: 'intercept_returning', text: 'Where is the evacuation wagon?', when: { flag: 'intercept_saved', noFlag: 'intercept_returned' },
+        pages: [['The scouts saw Nadi take the dry channel. She’s on the way.', 'I’m keeping the gate clear until I hear the wheels.']],
+      },
+      {
+        id: 'intercept_missed', text: 'Where is the evacuation wagon?', when: { flag: ['intercept_missed', 'sleeper_defeated'], noFlag: 'intercept_rescued' },
+        pages: [['It broke a wheel in the dry channel. Start at the axle and follow the dropped jars toward town.', 'Salek and Nadi will be where the wind can’t reach them.']],
       },
     ],
     barks: [

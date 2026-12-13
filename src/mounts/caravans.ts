@@ -11,6 +11,8 @@
 
 import * as THREE from 'three';
 import { G } from '../core/g';
+import { EVACUATION_WRECK } from '../quests/aftermath';
+import { requestSave } from '../rpg/save';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import type { CreatureAction, CreatureVisual } from '../core/contracts';
 import { Camel, massifAt } from './camel';
@@ -435,7 +437,7 @@ export class Caravan {
   instantiated = false;
   active = true;
   escort: Escort|null=null;
-  private stranded=false;
+  private stranded: string | null = null;
   private nextStop = 0;
   private lostT = 0;
   private lostFlagged = false;
@@ -501,7 +503,7 @@ export class Caravan {
     this.loop=route.homeLoop;
     this.rejoin(w);
     this.escort=w;
-    this.stranded=false;
+    this.stranded=null;
     this.v=0;
     this.resting=false;
     this.resumeT=-1;
@@ -513,12 +515,12 @@ export class Caravan {
     this.layoutFar();
   }
 
-  retireWagon() {
+  retireWagon(after='caravan_attack') {
     this.escort=null;
     this.loop=this.homeLoop;
     this.resume();
     this.despawn();
-    this.stranded=true;
+    this.stranded=after;
   }
 
   /** Stop where you are (ambush, scripts). */
@@ -598,7 +600,7 @@ export class Caravan {
       return;
     }
     if(this.stranded) {
-      if(G.happenings?.aftermath?.some((m:{id:string;outcome:string})=>m.id==='caravan_attack'&&m.outcome==='lost'))return;
+      if(G.happenings?.aftermath?.some((m:{id:string;outcome:string})=>m.id===this.stranded&&m.outcome==='lost'))return;
       // Come back from outside sight at a stop, not on top of the wreck.
       const p=G.motor?.pos;
       const stop=this.loop.stops.find(q=>{
@@ -608,7 +610,7 @@ export class Caravan {
       if(!stop)return;
       this.s=stop.s;
       this.nextStop=this.findNextStop(this.s+1);
-      this.stranded=false;
+      this.stranded=null;
       this.reviveAll();
       this.layoutFar();
     }
@@ -656,7 +658,14 @@ export class Caravan {
         this.restLeft = stop.dur;
         this.restName = stop.name;
         this.v = 0;
-        if (stop.kind === 'town') this.reviveAll();
+        if (stop.kind === 'town') {
+          this.reviveAll();
+          if (trip?.released && trip.run?.status === 'saved' && !trip.run.returned) {
+            trip.run.returned = true;
+            G.story?.set('intercept_returned');
+            requestSave();
+          }
+        }
       }
     }
     // --- ambush bookkeeping ---
@@ -668,11 +677,17 @@ export class Caravan {
     if(trip) {
       this.sample(this.s-DRAWBAR,trip.wheel);
       trip.axle(dt,this.travelled-start);
+      if (trip.released && trip.run?.status === 'saved' && !trip.run.returned) {
+        const { x, z, tx, tz } = trip.wheel;
+        trip.run.position.x = x;
+        trip.run.position.z = z;
+        trip.run.heading = Math.atan2(-tx, -tz);
+      }
     }
     // --- members ---
     const mp = G.motor?.pos;
     const near = !!mp && this.distTo(mp.x, mp.z) < (this.instantiated ? T.despawnDist : T.spawnDist);
-    if (!near && trip?.released && trip.formation===0) {
+    if (!near && trip?.released && trip.formation===0 && (!trip.run || trip.run.returned)) {
       if(this.loop!==this.homeLoop) {this.retireWagon();return;}
       this.escort=null;
     }
@@ -901,7 +916,7 @@ export class Caravans {
         if (p.id === 'caravan_attacked') this.onAmbush(p.arg);
         else if (p.id === 'caravan_saved') this.onSaved(p.arg);
         else if(p.id==='caravan_grounded'||p.id==='caravan_intercept_missed'){
-          this.company?.retireWagon();
+          this.company?.retireWagon(p.id === 'caravan_intercept_missed' ? EVACUATION_WRECK : 'caravan_attack');
           this.company=null;
         } else if(p.id==='caravan_intercept') this.followIntercept();
       }));
@@ -940,7 +955,7 @@ export class Caravans {
     if(this.evacuation===run)return;
     if(this.evacuation && this.company?.escort?.run===this.evacuation)this.company.retireWagon();
     this.evacuation=run;
-    if(!run||run.status!=='moving'||G.trials?.current)return;
+    if(!run||run.status==='missed'||run.returned)return;
     // Transfer the pressured crew on a wake that interrupts a rescue. The
     // Pilgrim route supplies the lead when it is an ordinary evacuation.
     const road=this.list.find(c=>c.active&&c.def.roads.includes('north'));
@@ -980,7 +995,7 @@ export class Caravans {
   }
 
   update(dt: number) {
-    if (!(dt > 0)) return;
+    if (!(dt > 0) || G.trials?.current) return;
     this.followIntercept();
     // Traffic leaves the Pilgrim Road to the evacuation crew and the
     // moving feet. A rescued string remains down until the passage clears.
