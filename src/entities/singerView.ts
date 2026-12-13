@@ -1,9 +1,9 @@
 // The head can dive while the previous bend of the spine is still cresting.
 // Swing the view over the back without changing the bearing used to steer.
-import { Matrix4, Vector3 } from 'three';
+import { Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import type { Singer } from '../mounts/singer';
 import { singerCrest, singerFooting, singerFrame } from '../mounts/singerFrame';
-import { clamp, damp } from '../core/math';
+import { clamp, damp, smoothstep } from '../core/math';
 
 function makeComb(s:Singer) {
   const t=s.tuning;
@@ -77,5 +77,48 @@ export class SingerView {
     const target=clamp(clearance,-1.5,1.445);
     this.clearance=Math.max(target,damp(this.clearance,target,3.1,dt));
     return Math.min(p,-this.clearance);
+  }
+}
+
+const direction=new Vector3(),to=new Vector3();
+
+/**
+ * The head and the tail can close over the rider during a breach. Test
+ * the plates and both rows of fins in the actual first-person lens. All
+ * layers of the ridden skin fade together to avoid exposing the inside
+ * of the body. Leave the world, rider's hands and aim origin untouched.
+ */
+export class SaddleSight {
+  private comb?:ReturnType<typeof makeComb>;
+  private hold=0;
+  private blend=0;
+
+  private blocks(s:Singer,cam:PerspectiveCamera) {
+    const comb=this.comb??=makeComb(s),eye=cam.position,seat=s.tuning.riderSeg;
+    cam.getWorldDirection(direction);
+    const hit=(p:Vector3,r:number)=>{
+      to.subVectors(p,eye);
+      const t=to.dot(direction);
+      if(t<=0 || t>37)return false;
+      return to.lengthSq()-t*t<(r+.09*t)**2;
+    };
+    for(let i=0;i<s.segments.length;i++){
+      const seg=s.segments[i];
+      if(seg.pos.distanceToSquared(eye)>43**2)continue;
+      if(hit(seg.pos,seg.radius*1.055))return true;
+      const roll=s.bank*Math.max(0,1-Math.max(i-seat,0)/(s.segments.length*.61));
+      singerFrame(seg,roll,pose);
+      for(const p of comb[i])if(hit(point.copy(p).applyMatrix4(pose),.72))return true;
+    }
+    return false;
+  }
+
+  update(s:Singer,cam:PerspectiveCamera,fp:number,dt:number) {
+    if(fp<=.47){this.hold=this.blend=0;return 0;}
+    if(s.riding && this.blocks(s,cam))this.hold=.22;
+    else this.hold=s.riding?Math.max(0,this.hold-dt):0;
+    // Brief gaps between two plates should not cause a flicker.
+    this.blend=clamp(this.blend+dt*(this.hold?11:-6),0,1);
+    return smoothstep(.47,.93,fp)*smoothstep(0,1,this.blend);
   }
 }

@@ -38,3 +38,17 @@ Run the same pilot with `--memory relay --seconds 850`. The [second campaign pro
 A second observer collected camera and body samples from the last part of the ride onward. At 194.81–194.99 four foot positions lay inside the arm collision envelope. The corresponding eye positions were outside. The straight release at 229.57 initially cleared the saddle, then fell back through it. At 230.47 the nearest segment's radius reached 2.79 m past the footpoint and 0.05 m past the eye. The aim marker remained active through the passing plate. A repeat needs both physical body separation and an unobstructed direction to cast.
 
 Two observed bands reached horizontal overlap at +107.40 and +182.06 s. The rider was at 6.87 and 7.09 m above the ground respectively. The first crossing used the dive safety window. Both were higher than the four-metre band, so the absence of damage is compatible with height alone. The live trial does not establish protection inside the vertical band.
+
+### Saddle and Farseer
+
+The next keyboard trial on 89e0081 and the saddle sight changes started at the genuine Lastwater Continue in the same profile. The control observer and an independent read-only pose sampler followed the ordinary fight. The extra sampler saved the first-person eye, bones, body and screenshots. It can affect timing. The driver encountered an automatic rescue and I stopped the attempt. No win is claimed.
+
+| Simulation time | Observed result |
+| --- | --- |
+| 8.03–14.58 | Enter the Uzur memory, hook at 12.90, climb at 13.31 and ride by 14.58. |
+| 18.40–83.52 | [Aim at the forelegs](wrist-aim.jpg), three rams, all four legs broken. During close rams the eye test still found contact with Hand R at 30.80–31.17, Hand L at 39.36–39.96. |
+| 89.63–113.02 | The sight also enters Fore R twice before 91.58. Two more rams. Left chest opens, right chest has 2,099 health. |
+| 113.02–115.36 | Hold Jump. Launch at 113.51. The descending rib lies on the other side of the mount. Clear by 6.54 m at 114.34. The return cast crosses plate four by 1.74 m at 114.86, then lands on the rib. |
+| 115.51–138.84 | Ranged swap, then secondary at 115.99. The Singer grabbed this press and lifted the courier off the rib. Another leap and cast return to the rib. |
+| 150.14–155.97 | Cast for Cleft, Cheek and Brow, landing on Brow at 155.72. All sampled frames still show 535 health and three drinks. |
+| 156.27–156.32 | The turning bed carries the courier through Farseer Rock, where the terrain is almost 44 m high. One automatic rescue labelled fell at (55.15,40.95,−65.86), returning the courier to (−1.45,−11.25,−101.03). The pilot later stalled at the toe of the same rock. |
