@@ -104,14 +104,16 @@ function levelFor(g:THREE.BufferGeometry,level:number,shadow=false) {
 
 // The 68 m sun atlas has 33 mm texels at 2048. The desktop shadow keeps
 // the 14 mm index. The phone shadow can use 28 mm while retaining bind
-// samples, motion and the exact index used by the colour pass.
+// samples, motion and the exact index used by the colour pass. Farther
+// along the street the phone can use one more step for a person’s shadow.
 function sunDetail(mesh:THREE.SkinnedMesh) {
   if(skipCut('sunSkin'))return;
   let original:THREE.BufferAttribute|null=null;
   mesh.onBeforeShadow=(_r,_o,_c,shadow,g)=>{
-    if(!g.index || g.index.count<15000 || !(shadow as THREE.OrthographicCamera).isOrthographicCamera) return;
+    if(!g.index || !(shadow as THREE.OrthographicCamera).isOrthographicCamera) return;
     const current=picks.get(mesh);
     if(!current || current.active!==g || current.shadowLevel<=current.level) return;
+    if(g.index.count<15000 && !(current.source.userData.tailored && current.shadowLevel===4)) return;
     const reduced=levelFor(current.source,current.shadowLevel,true);
     if(!reduced.index || reduced.index.count>=g.index.count) return;
     original=g.index;
@@ -157,6 +159,10 @@ export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height
     // shadow texel spans roughly the same width as a whole costume seam.
     // Keep the same pose but omit the silhouette's internal surfaces.
     if(phone && level>=2 && !skipCut('sunSeam'))pick.shadowLevel=3;
+    // Only the moving cast of a distant costume or saddled pack uses
+    // this cut. Keep the rider and objects at conversation distance.
+    if(phone && tailored && level>0 && !skipCut('crowdSun'))
+      pick.shadowLevel = level===1 ? 3 : 4;
     if(level===pick.level)return;
     mesh.geometry=pick.active=levelFor(pick.source,level);
     pick.level=level;
