@@ -67,6 +67,29 @@ function levelFor(g:THREE.BufferGeometry,level:number) {
   return set[level]??=reducedSkin(g,steps[level-1]);
 }
 
+// The local sun atlas covers 68 m with at most 2048 texels. Use the
+// 14 mm joint-safe index for sub-texel leather seams and fingers. A
+// separate index buffer is sufficient. Keep every live cloth and bone
+// sample, and restore the eye index before any visible or physics pass.
+function sunDetail(mesh:THREE.SkinnedMesh) {
+  if(skipCut('sunSkin'))return;
+  let original:THREE.BufferAttribute|null=null;
+  mesh.onBeforeShadow=(_r,_o,_c,shadow,g)=>{
+    if(!g.index || g.index.count<15000 || !(shadow as THREE.OrthographicCamera).isOrthographicCamera) return;
+    const current=picks.get(mesh);
+    if(!current || current.source!==g || current.level!==0) return;
+    const reduced=levelFor(g,1);
+    if(reduced===g || !reduced.index) return;
+    original=g.index;
+    g.setIndex(reduced.index);
+  };
+  mesh.onAfterShadow=(_r,_o,_c,_s,g)=>{
+    if(!original)return;
+    g.setIndex(original);
+    original=null;
+  };
+}
+
 /** Pixel footprint with hysteresis on both transitions. Evaluate once before the shadow
  * and colour passes so they agree. Re-arm if the player changes outfit. */
 export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height:number) {
@@ -77,6 +100,7 @@ export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height
     if(!mesh.isSkinnedMesh||!mesh.frustumCulled)return;
     let pick=picks.get(mesh);
     if(!pick||pick.active!==mesh.geometry){
+      if(!pick)sunDetail(mesh);
       pick={source:mesh.geometry,active:mesh.geometry,level:0};
       picks.set(mesh,pick);
     }
