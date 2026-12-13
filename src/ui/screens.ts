@@ -883,7 +883,9 @@ export class Screens {
 
   private renderDeath() {
     const line = DEATH_LINES[(G.rpg?.counters?.deaths ?? 0) % DEATH_LINES.length];
-    this.show('death', deathBody(this.deathCause, String(G.deathHint || line), !!G.trials?.current));
+    const retry = !!(G.boss?.active || G.dungeon?.inside || G.threats?.duel);
+    const riseLabel = G.trials?.current ? 'Leave the memory' : retry ? 'Rise and retry' : 'Rise at the last camp';
+    this.show('death', deathBody(this.deathCause, String(G.deathHint || line), riseLabel));
   }
 
   private renderEnding() {

@@ -24,6 +24,6 @@ export function creditsBody(still: boolean) {
   return `<div class="dim"></div>${frame}<div class="credit-crop${still ? ' still' : ''}"><div class="credit-scroll">${seal}<h1>Signal Dunes</h1><p>The Long Signal</p><h2>Made by the Signal Dunes team</h2><p>World, story, combat, art and sound</p><h2>Technology</h2><p>Three.js · Rapier · Web Audio</p><h2>Type</h2><p>Cormorant Garamond<br/>The Cormorant Project Authors</p></div></div><button type="button" class="title-action credit-return" data-act="close">Return to Lastwater ${icon('next')}</button>`;
 }
 
-export function deathBody(cause: string, hint: string, inMemory: boolean) {
-  return `<div class="dim"></div><div class="death-copy">${seal}<h1>The sand takes you</h1>${cause ? `<div class="death-cause">Felled by ${esc(cause)}</div>` : ''}<p>${esc(hint)}</p><button type="button" class="title-action primary" data-act="rise">${inMemory ? 'Leave the memory' : 'Rise at the last camp'}${icon('next')}</button></div>`;
+export function deathBody(cause: string, hint: string, riseLabel: string) {
+  return `<div class="dim"></div><div class="death-copy">${seal}<h1>The sand takes you</h1>${cause ? `<div class="death-cause">Felled by ${esc(cause)}</div>` : ''}<p>${esc(hint)}</p><button type="button" class="title-action primary" data-act="rise">${esc(riseLabel)}${icon('next')}</button></div>`;
 }
