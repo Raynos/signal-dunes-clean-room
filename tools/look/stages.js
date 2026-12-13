@@ -1430,6 +1430,55 @@ MEDIA_SHOTS.push({
   },
 });
 
+// Approach on foot, read the two catch points and inspect the way back.
+// Leave the road empty here. proof/roadlight puts both actors into it.
+MEDIA_SHOTS.push({
+  id:'proof/red-arch',story:'main_07_hollow_banner:rusk',hour:'golden',
+  sequence:['bend','post','bottom','thread','under','rope','foot','street','east','return',
+    'lift','ring','two','closed','light','subarch','moon','night','storm'],
+  async setup(M,A) {
+    A.story(this.story);
+    A.clear();A.god(true);A.level(11);
+    A.place(171,-4,-Math.PI/2);
+    await M.frames(16);
+  },
+  async take(key,M,A) {
+    const g=A.g;
+    const views={
+      bend:[155,2.7,-9,180,3,-2,53],
+      post:[174,1.81,-2.74,181,2.73,-7.35,49],
+      bottom:[179.1,1.64,-3.74,181,2.69,-6.55,56],
+      thread:[178.03,1.65,-1.84,180.5,1.65,-2.5,44],
+      under:[177,1.58,-2.25,191,9,-2,63],
+      rope:[179.75,5.21,-6.41,191,9,-2,63],
+      foot:[186.21,1.34,-2.47,191,.85,1.37,57],
+      street:[184,.91,-2.3,198,1.62,-2,58],
+      east:[194,1.76,-3.67,200,2.77,2.27,53],
+      return:[212,1.75,-3.07,187,3.25,-2,51],
+      lift:[202.27,4.63,.03,200,3.1,3.14,46],
+      ring:[181,5.18,-7.71,181,3.74,-6.39,58],
+      two:[185,1.71,-.65,152,2.4,-12,43],
+      closed:[227,2.01,-1.39,246,4.1,0,49],
+    };
+    const refer={light:'post',subarch:'under',moon:'street',night:'east',storm:'return'};
+    if(key==='light')await A.hour('night');
+    if(key==='storm')await A.hour('storm');
+    const [x,h,z,tx,ty,tz,fov]=views[refer[key]??key];
+    const y=g.terrain.heightAt(x,z),floor=g.terrain.heightAt(tx,tz);
+    A.place(x-4,z,-Math.PI/2);
+    const pos=[x,y+h,z],at=[tx,floor+ty,tz];
+    M.cam({pos,at,fov:M.v==='p'?fov*1.39:fov});
+    await M.step(9);
+    const wicks=[];
+    g.scene.traverse(o=>{
+      for(const lamp of o.userData.oilWicks??[]){
+        if(lamp.x>168&&lamp.x<213&&Math.abs(lamp.z)<15)wicks.push(lamp.toArray());
+      }
+    });
+    return {pos,at,hour:g.weather.base,wicks};
+  },
+});
+
 // Same two silhouettes on the red road, held across the evening keys.
 // Use local lights and emitters, keep the sky under control and verify
 // that a blue shoulder does not disappear against shaded red sandstone.
