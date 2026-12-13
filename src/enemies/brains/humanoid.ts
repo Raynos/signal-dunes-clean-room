@@ -71,6 +71,19 @@ function setupPatrol(e: Enemy, s: S): void {
   const L = rndRange(14, 22);
   s.ax = bx + ex * L; s.az = bz + ez * L;
   s.bx = bx - ex * L; s.bz = bz - ez * L;
+  // Stay on the marked bends. Extending the general road tangent put
+  // these foot patrols directly under the Pulpit windlass or inside
+  // Rusk's turn. Keep them independent of the quest and event groups.
+  if(e.pointId==='rai_rw_1') {
+    s.ax=144-L*.18;s.az=-10+L*.13;
+    s.bx=126-L*.22;s.bz=3+L*.13;
+  } else if(e.pointId==='rai_narrows') {
+    s.ax=119;s.az=7.14;
+    s.bx=104;s.bz=16;
+  } else if(e.pointId==='rai_gate') {
+    s.ax=212;s.az=-2.69;
+    s.bx=222+L*.47;s.bz=-3+L*.05;
+  }
   s.patrol = true;
 }
 
