@@ -1,0 +1,164 @@
+import * as THREE from 'three';
+import { mulberry32 } from '../../core/math';
+import { type Area, type Batch, curve, M, S, tubeGeo } from './kit';
+import { barrel } from './furniture';
+import { BRASK_ANVIL, BRASK_FURNACE } from '../townTrades';
+
+const firedStone = { surf: S.STONE, ground: null };
+const metal = { surf: S.METAL, ground: null };
+const timber = { surf: S.WOOD, ground: null };
+const leather = { surf: S.CLOTH, ground: null };
+const iron = 0x45413e;
+const burnished = 0x82746a;
+
+function anvil(b: Batch) {
+  b.cyl(1.9, -.06, 1.3, .291, .331, .624,
+    { ...timber, color: 0x59422e, color2: 0x876040, seg: 9 });
+  b.cyl(1.9, .126, 1.3, .34, .337, .065, { ...metal, color: iron, seg: 9, open: true });
+  b.cyl(1.9, .428, 1.3, .323, .319, .062, { ...metal, color: iron, seg: 9, open: true });
+  b.box(1.9, .527, 1.28, .258, .09, .389, { ...metal, color: iron, taper: .11 });
+  b.box(1.9, .604, 1.28, .191, .185, .314, { ...metal, color: iron });
+  b.box(1.9, .744, 1.289, .261, .102, .693,
+    { ...metal, color: 0x555351, color2: 0x76706b, taper: .064 });
+  b.box(1.91, .845, 1.253, .283, .021, .621, { ...metal, color: burnished });
+  b.beam(1.9, .787, 1.593, 1.9, .824, 1.956, .105, { ...metal, color: iron, t2: .018, round: true });
+  b.box(1.9, .857, 1.058, .048, .006, .05, { surf: S.VOID, color: 0x181110, ground: null });
+  b.box(BRASK_ANVIL.strikeX - BRASK_FURNACE.x, .867, 1.324, .128, .017, .523,
+    { ...metal, color: 0x57494b, color2: 0xc96c43, ry: -.12 });
+}
+
+function bellows(b: Batch) {
+  b.frame(-1.36, .071, .27, .621, () => {
+    const foot = [[-.37, 0, -.224], [-.47, 0, -.10], [-.43, 0, .17], [-.12, 0, .241], [.37, 0, .072],
+      [.395, 0, -.058], [-.071, 0, -.226], [-.37, 0, -.224]];
+    b.box(-.069, .025, 0, .762, .068, .463, { ...timber, color: 0x62462e, taper: .07, rz: .034 });
+    for (let i = 0; i < 5; i++) {
+      const y = .097 + i * .045;
+      const outline = foot.map(([px, , pz]) => new THREE.Vector3(px * (i % 2 ? 1 : .93),
+        y + (px + .35) * (.027 - i * .014), pz * (i % 2 ? 1 : .86)));
+      b.add(tubeGeo(outline, .027, 4, { caps: false }), null,
+        { ...leather, color: i % 2 ? 0x51372e : 0x7a573f });
+    }
+    b.box(-.049, .289, 0, .753, .057, .432, { ...timber, color: 0x855e3e, color2: 0xa48057, rz: -.081 });
+    b.beam(-.285, .342, 0, -.679, .409, 0, .032, { ...timber, color: 0x60442f, round: true });
+    b.beam(.351, .16, 0, .704, .161, .04, .045,
+      { ...metal, color: iron, t2: .031, round: true });
+  });
+}
+
+function coals(b: Batch, x: number, y: number, z: number, n: number, spread: number, hot: boolean) {
+  const r = mulberry32(0x78ec57c ^ Math.round(17 * x + 451 * z));
+  const fragment = new THREE.IcosahedronGeometry(.11, 0);
+  for (let i = 0; i < n; i++) {
+    const dx = (r() - .5) * spread;
+    const dz = (r() - .5) * spread * .75;
+    const scale = .35 + .71 * r();
+    const lit = hot && r() > .35;
+    b.add(fragment, M(x + dx, y + (.05 + scale * .022) * (1 - Math.abs(dx) / spread), z + dz,
+      r() * 6, r() * .6, r() * .75, [scale * 1.36, scale * .81, scale]), {
+      surf: lit ? S.CARBON : S.STONE, ground: null,
+      color: lit ? 0x66301b : [0x242120, 0x342823, 0x272627][i % 3],
+    });
+  }
+  fragment.dispose();
+}
+
+export function braskForge(A: Area, detail: Batch) {
+  const { x, z } = BRASK_FURNACE;
+  const y = A.h(x, z), b = A.props;
+  b.frame(x, y, z, 0, () => {
+    b.box(0, -.23, -.166, 1.87, .597, 1.31, {
+      ...firedStone, color: 0x665349, color2: 0x9f7e64, ao: .28, taper: .112,
+    });
+    b.box(0, .337, -.386, 1.64, .735, .847,
+      { ...firedStone, color: 0x594a41, color2: 0x69605a, taper: .039 });
+    for (const s of [-1, 1]) b.box(.608 * s, .326, .342, .526, .699, .947,
+      { ...firedStone, color: 0x746054, color2: 0x786053, taper: .03, ry: s * .019 });
+    b.box(0, .908, -.012, 1.65, .48, 1.49,
+      { ...firedStone, color: 0x594943, color2: 0x8d7364, taper: .119 });
+    b.box(0, .379, .113, .837, .505, .073, { color: 0x241514, surf: S.VOID, ground: null });
+    b.box(0, .365, .573, 1.308, .071, .585, { ...firedStone, color: 0x776358, taper: .047 });
+    b.box(0, .42, .56, .739, .092, .328,
+      { color: 0xc16e36, surf: S.CARBON, ground: null, ry: -.015, taper: .19 });
+    for (let i = 0; i < 10; i++) {
+      const course = .247, footing = 1.292 + i * course;
+      b.cyl(-.012 * i, footing, -.209 - i * .011, .389 - i * .011, .421 - i * .012, course + .017,
+        { ...firedStone, color: [0x8a6c5a, 0x685449, 0x7c6357][i % 3], seg: i % 3 === 0 ? 8 : 7, ry: i * .025 });
+    }
+    b.cyl(-.127, 3.748, -.32, .359, .298, .098, { ...firedStone, color: 0x69554b, seg: 8, open: true });
+    b.cyl(-.137, 3.8, -.326, .331, .309, .106, { ...firedStone, color: 0x25201c, seg: 8, open: true });
+    anvil(b);
+    barrel(b, 2.9, 0, .2, 1.05);
+    b.cyl(2.9, .806, .2, .26, .263, .008, { surf: S.GLASS, ground: null, color: 0x2a4a4d, seg: 10 });
+    for (let i = 0; i < 5; i++) b.beam(
+      2.2 + i * .077, .02, -1.20, 2.31 + i * .071, 1.51 - i * .06, -.8, .022,
+      { ...metal, color: [iron, burnished][i % 2] },
+    );
+  });
+
+  detail.frame(x, y, z, 0, () => {
+    const r = mulberry32(0x5a177e);
+    for (let i = 0; i < 9; i++) {
+      const a = (i + .5) * Math.PI / 9;
+      const px = .516 * Math.cos(a), py = .528 + .505 * Math.sin(a);
+      detail.box(px, py, .733 + .026 * r(), .164 + .021 * r(), .186, .312,
+        { ...firedStone, color: [0x96745c, 0x8e6d5c, 0x6d5549][i % 3], rz: a - Math.PI / 2,
+          ry: .028 * (r() - .5), taper: .139 });
+    }
+    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) {
+      detail.box(s * (.512 + .118 * i), .427 + i * .203, .816, .264, .161, .161,
+        { ...firedStone, color: i ? 0x74584a : 0x8c7563, rz: s * .017, taper: .11 });
+    }
+    coals(detail, 0, .49, .56, 22, .67, true);
+    coals(detail, -1.56, -.03, -.89, 27, .97, false);
+    bellows(detail);
+
+    for (const s of [-1, 1]) {
+      const px = 2.374 + s * .091;
+      detail.beam(px, .316, .85, px + s * .087, .119, .528, .019, { ...metal, color: burnished });
+      detail.beam(px, .316, .85, px - s * .095, .738, 1.02, .021, { ...metal, color: iron });
+    }
+    detail.cyl(2.374, .316, .85, .029, .029, .027, { ...metal, color: burnished, seg: 7, rx: Math.PI / 2 });
+  });
+  A.solid(x, y + .8, z, .95, .9, .85);
+  A.solid(BRASK_ANVIL.x, A.h(BRASK_ANVIL.x, BRASK_ANVIL.z) + .4, BRASK_ANVIL.z, .35, .45, .4);
+}
+
+export function nettleBench(A: Area, detail: Batch) {
+  const x = -22.6, z = .2, y = A.h(x,z), yaw = -Math.PI / 2;
+  const b = A.props;
+  b.frame(x, y, z, yaw, () => {
+    for (const ax of [-.712, .708]) for (const az of [-.218, .229]) {
+      b.beam(ax + Math.sign(ax) * .05, -.171, az * 1.14, ax, .735, az, .105,
+        { ...timber, color: 0x5a3c2b, color2: 0x8d633e, t2: .109 });
+    }
+    b.box(0, .278, 0, 1.726, .087, .313, { ...timber, color: 0x5f412f });
+    b.box(0, .691, 0, 1.77, .122, .542, { ...timber, color: 0x503728, taper: .024 });
+    for (let i = 0; i < 4; i++) b.box(.008 * (i - 2), .798 + .003 * Math.sin(i),
+      -.267 + i * .169, 1.92 - i * .011, .056, .157,
+      { ...timber, color: [0x8f6b46, 0x96734c, 0x855d3b, 0x8b643f][i], ry: -.008 * Math.cos(i) });
+  });
+  detail.frame(x, y, z, yaw, () => {
+    const r = mulberry32(0xb4a1d);
+    const cords = [0x6c4b38, 0x5c3f30, 0xa57245, 0x673827];
+    for (let k = 0; k < 3; k++) {
+      const points = Array.from({ length: 30 }, (_, i) => {
+        const t = i / 29, a = t * Math.PI * (3.3 + k * .4);
+        const d = .162 - .053 * t + .008 * Math.sin(i * 4.3 + k);
+        return new THREE.Vector3(-.603 + k * .56 + d * Math.sin(a), .878 + .017 * t,
+          .011 + d * Math.cos(a));
+      });
+      detail.add(tubeGeo(points, .021 + .008 * r(), 5, { caps: true }), null,
+        { ...timber, color: cords[k], color2: cords[k + 1] });
+      const loose = points.at(-1)!;
+      const tail = curve([[loose.x, loose.y, loose.z], [loose.x + .081, .894, .234],
+        [loose.x + .156, .843, .321], [loose.x + .191, .718, .358]], 7);
+      detail.add(tubeGeo(tail, (t) => .026 - .017 * t, 5, { caps: true }), null,
+        { ...timber, color: cords[k] });
+    }
+    detail.box(.772, .854, -.097, .13, .049, .222, { ...leather, color: 0x995938, ry: .28 });
+    detail.beam(.692, .909, -.23, .838, .91, .02, .019, { ...timber, color: 0x603a2b, round: true });
+    detail.beam(.804, .909, -.031, .873, .91, .081, .009, { ...metal, color: burnished, round: true });
+  });
+  A.solid(x, y + .4, z, .35, .4, .95);
+}
