@@ -18,7 +18,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { G } from './g';
 import { GROUP, groups, raycastWorld } from './physics';
 import { lineClear, overlapsInto } from './unstuck';
-import { DUNGEON, PLAY_HALF, POOL } from '../world/zone';
+import { DUNGEON, PLAY_HALF } from '../world/zone';
+import { immersion } from '../world/waterLevel';
 import { PLAYER_MOTOR_TUNING } from '../entities/playerMotorTuning';
 
 /** The hero's capsule (the motor uses these numbers). */
@@ -291,7 +292,7 @@ export function spotProblem(x: number, y: number, z: number): SpotProblem | null
   if (!g) return 'no-ground';
   if (g.ny < STAND_NY) return 'steep';
   if (Math.abs(g.y - y) > 0.05 && bodyBlocked(x, g.y, z)) return 'solid';
-  if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + 2 && g.y < POOL.waterY - POOL_MAX_DEPTH) return 'water';
+  if (immersion(x,g.y,z,G.terrain)>POOL_MAX_DEPTH) return 'water';
   return null;
 }
 

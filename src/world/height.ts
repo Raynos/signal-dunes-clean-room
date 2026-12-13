@@ -11,6 +11,7 @@ import {
   ZONE_HALF, WIND_DIR, ROADS, ROAD_HALF_WIDTH, RIDGES, MASSIFS, TOWN, POOL, GLASS_Y, BASE_Y,
   SLEEPER, DUNGEON, BIOMES, type BiomeId, type MassifDef,
 } from './zone';
+import { waterLevel } from './waterLevel';
 import { RAZOR_TRAIL_HALF_WIDTH, razorTrailDistance } from './razorTrail';
 
 export type SurfaceKind = 'sand' | 'ash' | 'salt' | 'rock' | 'road' | 'soil' | 'water' | 'scree';
@@ -589,9 +590,10 @@ export class TerrainData {
   }
 
   surfaceAt(x: number, z: number): SurfaceKind {
+    const level=waterLevel(x,z,this);
+    if(level>-Infinity && this.heightAt(x,z)<level)return 'water';
     if (this.splat(this.splatB, x, z, 0) > ROAD_SPLAT_EDGE) return 'road';
     if (this.splat(this.splatB, x, z, 1) > 0.45) return 'rock';
-    if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + 2 && this.heightAt(x, z) < POOL.waterY) return 'water';
     if (this.splat(this.splatA, x, z, 1) > 0.5) return 'salt';
     if (this.splat(this.splatA, x, z, 2) > 0.55) return 'rock';
     if (this.splat(this.splatB, x, z, 2) > 0.5) return 'scree';
