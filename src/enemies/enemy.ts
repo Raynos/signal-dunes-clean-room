@@ -88,6 +88,8 @@ export interface Brain {
   attackEvent?(e: Enemy, a: AttackDef, ev: AttackEv): void;
   /** Return true to skip the generic 'alert' beat. */
   onAggro?(e: Enemy): boolean;
+  /** Scripted arenas decide when to end pursuit after death and safe zones. */
+  leftArena?(e: Enemy, dt: number): boolean;
   onHurt?(e: Enemy, hit: HitInfo, res: HitResult): void;
   modifyHit?(e: Enemy, hit: HitInfo, res: HitResult): void;
   /** Poise broke. Return true if handled (unseated, knocked out of the sky...). */
@@ -767,6 +769,7 @@ export class Enemy extends Actor {
 
   private shouldLeash(dt: number): boolean {
     if (!ctx.has || ctx.dead || ctx.inTown || protectedRide()) return true;
+    if (this.brain.leftArena) return this.brain.leftArena(this, dt);
     if (this.isElite && Math.hypot(ctx.px - this.home.x, ctx.pz - this.home.z) > this.leashR + 6) return true;
     if (!this.scripted && this.level >= 3 && onFirstRoad(ctx.px, ctx.pz) && this.sinceHit > 4) return true;
     const hx = this.pos.x - this.home.x, hz = this.pos.z - this.home.z;
