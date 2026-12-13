@@ -16,6 +16,8 @@ An inhabited desert seen at walking height. At first sight the white road and th
 | §4.4 Razor ground by use | `razorTrailDistance()` adds a rock-weight line on the existing windward slope | The core band is 1.1 m from the centerline and fades by 2.4 m. Terrain heights stay as before, the crest remains loose and the route test samples ground type and slope at 1 m intervals. |
 | §5.11 Interiors | `UndercroftLayout.shapes` with fixed collision and one-sided masonry | The supply passage mouth is 5 m wide, with a 6.8 m high service pocket. Dress the visible chamber and pocket. |
 | §9.1b Effect proof | Existing `fx:spawn` and authored sockets | One low-level pulse per struck chime, one dust sigh for the fifth. Compare muted and live. |
+| §9.1b Physical outcome | `buildStoryWork` and `buildRoadStory` read the same work, branch and aftermath state as interactions | One bag ties to both carriers’ palms. The catching eye stays at the moving Nettle anchor. Glass has one short light line beginning at the branch’s lever, with grounded geometry continuing toward the spire. |
+| §9.3 Caravan direction | `CaravanEvent.flankPoint` drives one live signal pennant | Only one flag stands during the five seconds before a wave. It uses the same world point as the pressure rule. Aftermath markers reuse geometry and leave the protected route open. |
 | §11.2 First-play evidence | Existing play harness and fixed gameplay cameras | Keep scripted fixtures distinct from input runs. |
 
 ## Reference and proof cameras
@@ -26,6 +28,10 @@ An inhabited desert seen at walking height. At first sight the white road and th
 - Sink descent from the entrance through the grille, then the same weight at each of the lower floors. Compare the shaft reveal at 0–22 s in V2 Research.
 - Caravan on the windward approach, defense at wheel height and return into Lastwater. The event must be possible to read with the HUD and sound individually disabled.
 
+## Captures
+
+- [Razor from normal desktop inputs](story-proof/razor-input.jpg). The run continued from a saved first ride, remounted at the pen, took the windward trail at full health, then slid below the crest to Threadneedle.
+- [Staged range before impact](story-proof/range-staged-before.jpg) and [staged range during the fall](story-proof/range-staged-hit.jpg). The fixture holds position while the actor receives hits. The posts lean on their hinges, and the hit kite loses its line before it reaches the ground.
 
 ## Presentation handoffs
 

@@ -24,6 +24,9 @@ import { LastwaterLife } from './life';
 import { DesertSocial } from './social';
 import { Memories } from '../rpg/trials';
 import { SideScenes } from './sideScenes';
+import { buildPracticeDressing } from '../world/dressing/practice';
+import { buildStoryWork } from '../world/dressing/storyWork';
+import { buildRoadStory } from '../world/dressing/roadStory';
 import { buildWatchChute } from '../world/dressing/watchChute';
 
 export { debugJump } from './cheat';
@@ -55,6 +58,9 @@ let wl: WorldLogic | null = null;
 let panel: string | null = null;
 let shopOpen = false;
 let callerHeld = 0;
+let dressPractice: ((dt: number) => void) | null = null;
+let dressStoryWork: ((dt: number) => void) | null = null;
+let dressRoadStory: ((dt: number) => void) | null = null;
 
 export function initWorldLogic(): WorldLogic {
   if (wl) return wl;
@@ -66,12 +72,15 @@ export function initWorldLogic(): WorldLogic {
   const world = new WorldScript(interact, gate, weather, discovery);
   const npcs = new Npcs(interact);
   const targets = new Targets(TARGETS);
+  if (G.scene && G.terrain) dressPractice = buildPracticeDressing(G.scene, targets);
   const cheat = makeCheats(discovery);
   const routes = new Routes();
   const life = new LastwaterLife(routes, npcs, weather);
+  if (G.scene && G.terrain) dressStoryWork = buildStoryWork(G.scene, life, world);
   const social = new DesertSocial(interact, routes);
   const trials = new Memories();
   const sideScenes = new SideScenes(interact, routes);
+  if (G.scene && G.terrain) dressRoadStory = buildRoadStory(G.scene, G.happenings ?? null, sideScenes);
   wl = { interact, gate, npcs, discovery, weather, targets, world, routes, life, social, trials, sideScenes, cheat };
 
   G.interact = interact;
@@ -191,9 +200,12 @@ export function updateWorldLogic(dt: number): void {
   w.social.update(dt);
   w.sideScenes.update(dt);
   w.targets.update(dt);
+  dressPractice?.(dt);
   w.discovery.update(dt);
   w.weather.update(dt);
   w.world.update(dt);
+  dressStoryWork?.(dt);
+  dressRoadStory?.(dt);
 }
 
 /** Alias for stage code that prefers the short name. */

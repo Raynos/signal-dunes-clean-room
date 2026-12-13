@@ -1,10 +1,10 @@
 // Landmarks and quest sites outside Lastwater: the four signal spires, road gates, camps, the
 // broken caravan, the Caller's cradle, the glass conductors, the Pulpit gate, the Sink, small
-// quest props and practice targets. Build after world logic (it resolves where sites settle).
+// quest props. Build after world logic, which settles their positions.
 import * as THREE from 'three';
 import { G } from '../../core/g';
 import { POI, ROADS } from '../zone';
-import { Area, Batch, M, S, DUST, cylGeo, makePropMaterial, sheetGeo } from './kit';
+import { Area, M, S, DUST, cylGeo, sheetGeo } from './kit';
 import { PAL, banner, cairn, campfire, carcass, cart, crate, goods, lanternBody, rug, sack, signpost, tent } from './furniture';
 
 const SPIRES = ['spire_erg', 'spire_wormgrave', 'spire_glass', 'spire_redwall'];
@@ -125,7 +125,10 @@ function smallSite(A: Area, it: { id: string; kind: string; x: number; y: number
   switch (it.kind) {
     case 'search': carcass(A, x + 1.2, z + 0.6, i, 0.7); sack(b, x, y, z, 1, i); cairn(A, x - 1.4, z - 0.8, 1.0, PAL.madder); break;
     case 'cache': crate(b, x, y, z, 0.9, i); crate(b, x + 0.8, y, z + 0.3, 0.6, i + 1); cairn(A, x - 1.2, z + 0.6, 1.3, PAL.saffron); break;
-    case 'cistern': b.cyl(x, y - 0.3, z, 1.4, 1.5, 1.2, { seg: 10, color: STONE, surf: S.STONE, ground: y }); b.cyl(x, y + 0.7, z, 1.2, 1.2, 0.08, { seg: 10, color: 0x2a6a70, surf: S.GLASS, ground: null }); break;
+    case 'cistern':
+      b.cyl(x, y - 0.3, z, 1.4, 1.5, 1.2, { seg: 16, color: STONE, surf: S.STONE, ground: y, open: true });
+      b.cyl(x, y - 0.3, z, 1.25, 1.35, 0.20, { seg: 16, color: STONE_D, surf: S.STONE, ground: y });
+      break;
     case 'burn': banner(A, x, z, 7, 0x8f1f1a, { accent: 0x1c1512, yaw: i, len: 3.4, width: 1.6 }); break;
     case 'stake': b.beam(x, y - 0.3, z, x + 0.1, y + 1.7, z, 0.07, { color: PAL.woodPale, surf: S.WOOD, ground: y }); b.box(x + 0.1, y + 1.3, z, 0.5, 0.3, 0.02, { color: PAL.madder, surf: S.CLOTH, double: true, sway: 0.6, ground: null }); break;
     case 'cut': {
@@ -142,28 +145,6 @@ function smallSite(A: Area, it: { id: string; kind: string; x: number; y: number
     case 'sit': rug(A, x, z, 1.6, 2.2, i, [PAL.cream, PAL.indigo]); lanternBody(b, x + 1.1, y + 0.25, z + 0.4, 1.2); break;
     default: break;
   }
-}
-
-function makeTargetMeshes(): { dummy: THREE.Mesh; kite: THREE.Mesh } {
-  const mat = makePropMaterial(DUST.sand);
-  const b = new Batch(7);
-  b.ground = null;
-  b.beam(0, 0, 0, 0, 1.7, 0, 0.09, { color: PAL.wood, surf: S.WOOD });
-  b.beam(-0.5, 0, 0.4, 0, 1.0, 0, 0.06, { color: PAL.woodDark, surf: S.WOOD });
-  b.cyl(0, 1.45, 0.02, 0.62, 0.62, 0.16, { seg: 14, rx: Math.PI / 2, color: 0xc8a868, surf: S.CLOTH });
-  b.cyl(0, 1.45, 0.11, 0.44, 0.44, 0.02, { seg: 14, rx: Math.PI / 2, color: PAL.madder, surf: S.CLOTH });
-  b.cyl(0, 1.45, 0.125, 0.26, 0.26, 0.02, { seg: 14, rx: Math.PI / 2, color: PAL.cream, surf: S.CLOTH });
-  b.cyl(0, 1.45, 0.14, 0.1, 0.1, 0.02, { seg: 10, rx: Math.PI / 2, color: PAL.madder, surf: S.CLOTH });
-  const dummy = b.build(mat, 'target');
-  const k = new Batch(8);
-  k.ground = null;
-  const P = (x: number, y: number) => new THREE.Vector3(x, y, 0);
-  k.add(sheetGeo(P(0, 0.75), P(0.55, 0), P(0, -0.9), P(-0.55, 0), 2, 2, { sag: 0 }), null, { color: PAL.madder, color2: PAL.saffron, surf: S.CLOTH, double: true });
-  k.beam(0, -0.9, 0, 0, 0.75, 0, 0.02, { color: PAL.woodDark, surf: S.WOOD });
-  k.beam(-0.55, 0, 0, 0.55, 0, 0, 0.02, { color: PAL.woodDark, surf: S.WOOD });
-  for (let i = 0; i < 4; i++) k.box(0, -1.2 - i * 0.4, 0, 0.16, 0.2, 0.01, { color: i % 2 ? PAL.cream : PAL.indigo, surf: S.CLOTH, double: true, sway: 1 });
-  const kite = k.build(mat, 'kite');
-  return { dummy, kite };
 }
 
 export function buildSites(parent: THREE.Object3D): { update(dt: number): void } {
@@ -247,13 +228,6 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
   }
   const group = A.finish(parent);
   group.traverse((o) => { (o as THREE.Mesh).frustumCulled = false; });
-
-  // practice targets ride on the world-logic actors
-  const tl = ((G as any).targets?.list ?? []) as { root: THREE.Object3D; def: { fly?: number } }[];
-  if (tl.length) {
-    const tm = makeTargetMeshes();
-    for (const t of tl) { const m = (t.def.fly ? tm.kite : tm.dummy).clone(); m.frustumCulled = false; t.root.add(m); }
-  }
 
   let checkT = 0;
   return {

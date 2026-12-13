@@ -21,8 +21,11 @@ export class TrainingTarget extends Actor {
   downT = 0;
   /** True while its quest step is current. */
   up = false;
+  /** After a counted hit, a saved post rests against its stop. */
+  scored = false;
   private baseY = 0;
   private t = Math.random() * 10;
+  private readonly drop = new THREE.Vector3();
 
   constructor(def: TargetDef) {
     super();
@@ -31,7 +34,7 @@ export class TrainingTarget extends Actor {
     this.faction = 'hostile';
     this.level = 1;
     this.hp = this.maxHp = 1e9;
-    this.radius = def.fly ? 0.7 : 0.35;
+    this.radius = def.fly ? 0.7 : 0.49;
     this.height = def.fly ? 0.9 : 1.8;
     this.targetable = false;
     this.root.visible = false;
@@ -44,18 +47,26 @@ export class TrainingTarget extends Actor {
     return this.downT > 0;
   }
 
+  get fallingFor(): number { return this.down ? DOWN_TIME - this.downT : this.scored ? 10 : 0; }
+
   update(dt: number): void {
     if (this.downT > 0) this.downT = Math.max(0, this.downT - dt);
     const fly = this.def.fly;
     if (fly) {
       this.t += dt;
-      // Lazy figure-of-eight on the wind; falls when knocked down.
-      const a = this.t * 0.35;
-      const y = this.downT > 0 ? Math.max(0, fly * (1 - (DOWN_TIME - this.downT) / 1.2)) : fly + Math.sin(this.t * 1.3) * 0.8;
-      this.pos.set(this.def.x + Math.sin(a) * 4, this.baseY + y, this.def.z + Math.sin(a * 2) * 2);
+      if (this.down) {
+        const t = this.fallingFor;
+        const x = this.drop.x + Math.min(t, 1.35) * 0.65;
+        const z = this.drop.z + Math.min(t, 1.35) * 0.28;
+        const ground = G.terrain?.heightAt?.(x, z) ?? this.baseY;
+        this.pos.set(x, Math.max(ground + 0.18, this.drop.y - 0.8 * t - 5.6 * t * t), z);
+      } else {
+        const a = this.t * 0.35;
+        this.pos.set(this.def.x + Math.sin(a) * 4, this.baseY + fly + Math.sin(this.t * 1.3) * 0.8, this.def.z + Math.sin(a * 2) * 2);
+      }
     }
     this.targetable = this.up && this.downT <= 0;
-    this.root.visible = this.up || this.downT > 0;
+    this.root.visible = this.up || this.downT > 0 || this.def.step === 'practice' && !fly;
     this.root.position.copy(this.pos);
     this.hp = this.maxHp;
   }
@@ -70,6 +81,7 @@ export class TrainingTarget extends Actor {
     this.hp = this.maxHp;
     if (res.dealt <= 0 || this.downT > 0) return;
     this.downT = DOWN_TIME;
+    this.drop.copy(this.pos);
     this.targetable = false;
     G.events?.emit('fx:spawn', { kind: this.def.fly ? 'pickup' : 'stone_chips', x: this.pos.x, y: this.pos.y + this.height * 0.6, z: this.pos.z });
     G.events?.emit('world:interact', { id: this.def.emit, kind: 'target' });
@@ -95,10 +107,13 @@ export class Targets {
     this.timer = 0.25;
     const q = G.quests;
     for (const t of this.list) {
-      const up = !!q && q.status(t.def.quest) === 'active' && q.currentStep(t.def.quest)?.id === t.def.step &&
-        !q.interacted(t.def.quest, t.def.emit);
+      const step = q?.currentStep(t.def.quest);
+      const scored = !!q?.interacted(t.def.quest, t.def.emit);
+      const up = q?.status(t.def.quest) === 'active' && step?.id === t.def.step && !scored;
       if (up && !t.up) t.downT = 0;
       t.up = up;
+      t.scored = scored || !!q && t.def.step === 'practice' &&
+        (q.isDone(t.def.quest) || q.stepIndex(t.def.quest) > q.stepIndexOf(t.def.quest, 'practice'));
       // Headless (no actor manager): tick them here.
       if (!G.actors) t.update(0.25);
     }
