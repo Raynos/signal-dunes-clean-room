@@ -42,6 +42,7 @@ export function observe() {
   const camelTarget = g.camels.target;
   const skill = g.rpg.skillsFor(g.combat.stance === 'ranged' ? 'ranged' : 'melee')[0];
   const mountain = g.boss?.active && g.boss.id === 'sleeper' ? g.uzur : null;
+  const ram = mountain?.phase === 2 ? mountain.cores[4].center.clone().lerp(mountain.cores[5].center, .5) : null;
   const cantor = g.dungeon?.cantor?.engaged ? g.dungeon.cantor : null;
   const dangers = mountain?.hazards.list.filter(hazard => !hazard.hit).flatMap((hazard) => {
     const { x, z, shape, r, r0, life, t, delay } = hazard;
@@ -95,6 +96,7 @@ export function observe() {
     } : null,
     mountain: mountain ? {
       root: point(mountain.root), crown: point(mountain.crown), move: mountain.move, support: mountain.supportId, dangers,
+      ram: point(ram),
       transferring: Boolean(mountain.shoulder.transfer), braced: mountain.shoulder.braced,
       sweep: mountain.sweep.active ? {
         centre: point(mountain.sweep.centre), dx: mountain.sweep.dx, dz: mountain.sweep.dz,
@@ -103,8 +105,11 @@ export function observe() {
       } : null,
       cores: mountain.cores.filter((c) => !c.broken).map((c) => {
         const pos = c.aimPoint(player.clone());
+        const station = c.index >= 4 && mountain.phase === 2
+          ? mountain.skel.point('chest', c.index === 4 ? -16 : 16, 40, -29.5, player.clone()) : null;
+        if (station) station.y = g.terrain.heightAt(station.x, station.z);
         return { ...point(pos), id: c.def.id, d: distance(pos), health: c.frac, open: c.exposed, planted: mountain.planted[c.index],
-          contact: c.index < 4 ? point(mountain.contacts[c.index]) : null, draw: screen(pos) };
+          contact: c.index < 4 ? point(mountain.contacts[c.index]) : null, station: point(station), draw: screen(pos) };
       }),
       ledges: mountain.phase === 3 ? mountain.shoulder.beds.filter((b) => b.active).map((b) => ({
         id: b.id, grip: point(b.grip), centre: point(b.centre), d: distance(b.grip),

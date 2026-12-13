@@ -17,6 +17,7 @@ const { values: options } = parseArgs({ options: {
   verifyMenus: { type: 'boolean', default: false },
   verifyMount: { type: 'boolean', default: false },
   'ram-legs': { type: 'boolean', default: false },
+  'ram-chest': { type: 'boolean', default: false },
 } });
 if (!['portrait', 'landscape'].includes(options.orientation)) throw Error('Choose portrait or landscape.');
 const directory = resolve(options.out);
@@ -86,6 +87,7 @@ let lastRuskLash = 0;
 let ruskUnseated = false;
 let windlassBlocked = false;
 let routeAdvances = 0;
+let chestRun;
 let recordOnContinue = false;
 let warned = false;
 let interrupted = false;
@@ -144,7 +146,8 @@ try {
       if (stage !== lastProgress) await phone.screenshot(`step-${String(Math.round((Date.now() - begin) / 1000)).padStart(4, '0')}-${s.step ?? s.panel}`);
       lastProgress = stage;
     }
-    if (Date.now() - progressAt > 52000) throw new Error(`No quest progress across 52 seconds at ${s.step}: ${s.objective ?? ''}.`);
+    const stallSeconds = s.rider && s.boss?.phase === 2 && options['ram-chest'] ? 95 : 52;
+    if (Date.now() - progressAt > stallSeconds * 1000) throw new Error(`No quest progress across ${stallSeconds} seconds at ${s.step}: ${s.objective ?? ''}.`);
     if (s.panel) await modal(s);
     else await step(s);
   }
@@ -803,6 +806,11 @@ async function fightMountain(s) {
       return;
     }
   }
+  if (options['ram-chest'] && s.boss.phase === 2 && s.mountain.move !== 'enter2') {
+    if (!s.rider) { await boardMountainSinger(s); return; }
+    if (s.mountain.move !== 'slump') { await ramMountainChest(s); return; }
+    chestRun = undefined;
+  }
   const add = s.enemy.find((e) => e.d < 5.5 && e.codes.includes('torspawn'));
   if (add && !s.rider) { await fight(s, add); return; }
   const cores = s.mountain.cores.filter((c) => c.open).sort((a, b) => Math.abs(a.d - 39) - Math.abs(b.d - 39) + (a.health - b.health) * 7);
@@ -812,12 +820,17 @@ async function fightMountain(s) {
     if (s.rider && s.boss.phase === 1) await drive(s, s.mountain.root, 600, 'dash');
     else {
       const next = s.mountain.cores.filter(c => /^chest_/.test(c.id)).sort((a, b) => a.d - b.d)[0];
-      if (s.boss.phase === 2 && next?.d > 64) await drive(s, next, 600, 'dash');
+      if (s.boss.phase === 2 && next?.station && dist(s, next.station) > 20) await drive(s, next.station, 600, 'dash');
       else await delay(220);
     }
     return;
   }
-  if (!s.rider && (/^leg_f/.test(core.id) || s.boss.phase === 2)) {
+  if (!s.rider && core.station && dist(s, core.station) > 19) {
+    const next = await phone.page.eval(`G.routes.walk(G.motor.pos, ${JSON.stringify(core.station)})[0] ?? null`);
+    await drive(s, next ?? core.station, 615, 'dash');
+    return;
+  }
+  if (!s.rider && /^leg_f/.test(core.id)) {
     const sight = await phone.page.eval(`(${mountainSight})(${JSON.stringify(core.id)})`);
     if (sight.flank && dist(s, sight.flank) > 2.5) {
       const next = await phone.page.eval(`G.routes.walk(G.motor.pos, ${JSON.stringify(sight.flank)})[0] ?? null`);
@@ -840,25 +853,59 @@ async function fightMountain(s) {
 }
 
 async function ramMountainLegs(s) {
-  if (s.singer === 'hooked' || s.singer === 'climb' || await phone.point('.sd-ui .w-prompt[data-action="alt"]', 'Hook')) {
-    await hookSinger(s);
-    return;
-  }
-  if (!s.rider) {
-    if (s.singerHead && (s.singerPassHere || dist(s, s.singerHead) < 46)) {
-      if (dist(s, s.singerHead) < 40) await aim(s, s.singerHead, .22);
-      await delay(155);
-    } else await plantCaller(s);
-    return;
-  }
+  if (!s.rider || s.singer === 'hooked' || s.singer === 'climb') { await boardMountainSinger(s); return; }
   const nose = s.singerHead ?? s;
   const limbs = s.mountain.cores.filter(core => core.open && core.contact)
     .sort((a, b) => dist(nose, a.contact) - dist(nose, b.contact));
   const limb = limbs.find(c => c.planted) ?? limbs[0];
   if (!limb) { await delay(185); return; }
-  const yaw = direction(nose, limb.contact);
+  await steerSingerAt(s, limb.contact);
+}
+
+async function boardMountainSinger(s) {
+  if (s.singer === 'hooked' || s.singer === 'climb' || await phone.point('.sd-ui .w-prompt[data-action="alt"]', 'Hook')) {
+    await hookSinger(s);
+    return;
+  }
+  if (s.singerHead && (s.singerPassHere || dist(s, s.singerHead) < 46)) {
+    if (dist(s, s.singerHead) < 40) await aim(s, s.singerHead, .22);
+    await delay(155);
+  } else await plantCaller(s);
+}
+
+async function ramMountainChest(s) {
+  const nose = s.singerHead ?? s;
+  const target = s.mountain.ram;
+  const distance = dist(nose, target);
+  const heading = Math.abs(wrapped(direction(nose, target) - s.singerHeading));
+  if (distance < 32 || (distance < 80 && heading < .66 && nose.x < target.x - 22)) chestRun = null;
+  else if (chestRun === undefined || (chestRun === null && distance > 96)) {
+    chestRun = await phone.page.eval(`(() => {
+      const s=G.singer, u=G.uzur;
+      const p=u.cores[4].center.clone().lerp(u.cores[5].center,.5);
+      const clear=(x,z)=>s.clearFor('riding',x,z);
+      let best, score=-Infinity;
+      for (let i=0;i<24;i++) {
+        const a=i*Math.PI/12, dx=Math.sin(a), dz=Math.cos(a);
+        const x=p.x+54*dx, z=p.z+54*dz;
+        let width=Infinity;
+        for (let d=7;d<55;d+=7) width=Math.min(width,clear(p.x+d*dx,p.z+d*dz));
+        if (width<11) continue;
+        const value=width*3-Math.hypot(x-s.headPos.x,z-s.headPos.z)*.16;
+        if (value>score) { score=value; best={x,z}; }
+      }
+      return best ?? null;
+    })()`);
+  }
+  if (chestRun && dist(nose, chestRun) < 25) chestRun = null;
+  await steerSingerAt(s, chestRun ?? target);
+}
+
+async function steerSingerAt(s, target) {
+  const nose = s.singerHead ?? s;
+  const yaw = direction(nose, target);
   const turn = wrapped(yaw - s.cam);
-  const distance = dist(nose, limb.contact);
+  const distance = dist(nose, target);
   const surge = distance > 14 && s.singerStamina > .13 && Math.abs(wrapped(yaw - s.singerHeading)) < .65;
   await phone.walk(-Math.sin(turn), Math.cos(turn), distance < 19 ? 330 : 555, surge ? 'dash' : '');
 }
