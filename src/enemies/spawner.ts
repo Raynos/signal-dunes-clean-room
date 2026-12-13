@@ -84,7 +84,12 @@ export class Spawner {
     G.events?.on('world:interact', ({kind})=>{if(kind==='campfire')G.threats.rest();});
     G.events?.on('player:died', () => { G.threats.rest(); G.threats.withdraw(2); });
     G.events?.on('player:respawn', () => G.threats.withdraw(2));
-    G.events?.on('singer:hook', ({ phase }) => G.threats.withdraw(phase === 'lost' ? 2 : 0.6));
+    G.events?.on('singer:hook', ({ phase }) => {
+      // The release occurs after the director. Cover the next input
+      // tick before a departing rider can turn back to a passing foe.
+      if (phase === 'lost') G.threats.landingGrace = 2;
+      G.threats.withdraw(phase === 'lost' ? 2 : 0.6);
+    });
     for (const d of [...SPAWN_POINTS, ...ELITE_POINTS]) {
       this.points.push({ def: d, members: [], remaining: d.n, live: false, refillAt: 0, blockUntil: 0, rareDone: false });
     }

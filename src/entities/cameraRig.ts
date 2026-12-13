@@ -2,6 +2,7 @@
 // Framing is tuned separately for portrait and landscape; everything eases, nothing cuts.
 
 import * as THREE from 'three';
+import { SingerView } from './singerView';
 import { CameraArm } from './cameraArm';
 import { DuelFrame } from './duelFrame';
 import { LowMelee } from './lowMelee';
@@ -68,6 +69,7 @@ export class CameraRig implements CameraRigApi {
   private pivot = new THREE.Vector3();
   private dist = 5;
   private arm = new CameraArm();
+  private singerView = new SingerView();
   private duel = new DuelFrame();
   private low = new LowMelee();
   get boom() { return this.arm.reach; }
@@ -179,6 +181,7 @@ export class CameraRig implements CameraRigApi {
     this.arm.reset();
     this.duel.reset();
     this.low.reset();
+    this.singerView.reset();
   }
 
   update(dt: number) {
@@ -281,7 +284,8 @@ export class CameraRig implements CameraRigApi {
     const shR = noise2(tn, 13.1, 93) * sh * 0.07;
 
     const yaw = this.yaw + this.low.yaw + this.kickY + shY;
-    const pitch = clamp(this.pitch + this.low.pitch + this.kickP + shP, -1.5, 1.5);
+    const requested = clamp(this.pitch + this.low.pitch + this.kickP + shP, -1.5, 1.5);
+    const pitch = this.singerView.pitch(requested,yaw,m.pos,G.singer,this.dist,dt);
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
     _f.set(-Math.sin(yaw) * cp, sp, -Math.cos(yaw) * cp);
     _r.set(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -308,7 +312,10 @@ export class CameraRig implements CameraRigApi {
     const mounted = camel||this.mode === 'mount';
     const walk=lerp(T.distPortrait,T.distLandscape,land);
     const distance=camel?lerp(T.distCamelPortrait,T.distCamel,land):mounted?T.distMount:walk;
-    const want = fol ? fol.dist : distance * (1 + this.speedK * 0.22);
+    // In a steep descent, trade some of the view of the tail for
+    // a closer read of the rider, the head and the landing ground.
+    const crest = G.singer?.riding ? smoothstep(.58,1.05,-pitch) : 0;
+    const want = fol ? lerp(fol.dist,12,crest) : distance * (1 + this.speedK * 0.22);
     this.dist = starting ? want : damp(this.dist, want + this.duel.extra, 6, dt);
     const fovBase = lerp(T.fovPortrait, T.fovLandscape, land);
     const frame = lerp(lerp(T.framePortrait,T.frameLandscape,land),lerp(.178,.116,land),seated) * (1-this.duel.weight*.65);
@@ -326,6 +333,9 @@ export class CameraRig implements CameraRigApi {
     // ---- first person eye ----
     _eye.set(m.pos.x + _f.x * 0.1, this.pivot.y - (fol||camel?baseH:T.pivotHeight) + lerp(T.eyeHeight,T.eyeMount,seated), m.pos.z + _f.z * 0.1);
     _p.lerp(_eye, e);
+    // Keep the arm over the Singer until it reaches the first-person eye.
+    // The aim can rise to meet its target during the handoff.
+    if(e>0 && requested>pitch)_f.applyAxisAngle(_r,(requested-pitch)*e);
 
     // ---- fov ----
     let fov = lerp(fovBase + this.speedK * T.speedFov * (reduced ? .2 : 1) + this.duel.weight*5, lerp(T.fovFpPortrait, T.fovFpLandscape, land), e);

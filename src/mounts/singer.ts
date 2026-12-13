@@ -1487,7 +1487,7 @@ export class Singer extends Actor {
         this.stamina = 1;
         this.rideBreachT = 10 + this.rng() * 6;
         this.songT = 4;
-        G.cam?.setMode('mount');
+        G.cam?.setMode(G.combat?.stance==='ranged'?'first':'mount');
         G.events?.emit('singer:hook', { phase: 'riding' });
         G.events?.emit('mount:on', { kind: 'singer', id: this.id });
       }
@@ -1564,7 +1564,7 @@ export class Singer extends Actor {
     } else if (m && m.state === 'external') {
       m.setExternal(false);
     }
-    G.cam?.setMode('third');
+    G.cam?.setMode(G.combat?.stance==='ranged'?'first':'third');
     this.camFrame(false);
     if (wasRiding) G.events?.emit('mount:off', how === 'thrown' ? { kind: 'singer', id: this.id, thrown: true } : { kind: 'singer', id: this.id });
     G.events?.emit('singer:hook', { phase: 'lost' });

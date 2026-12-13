@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { SingerSegment } from '../core/contracts';
 import { clamp, lerp, smoothstep } from '../core/math';
-import { footHeight } from '../mounts/singerFrame';
+import { footHeight, singerCrest } from '../mounts/singerFrame';
 import { arc, SingerSkin } from './singerSkin';
 
 const root=0x2c1d28, fold=0x492831, sinew=0x855349, horn=0xc68a53;
@@ -108,13 +108,8 @@ function valve(s:SingerSkin,i:number,side:number) {
 // to the back. Short and blunt beside a rider, taller towards the tail.
 function crest(s:SingerSkin,i:number,side:number,seat:number) {
   const r=s.radius(i), z=i*s.interval;
-  const h=(.31+.52*smoothstep(seat,seat+6,i))*(.9+.17*sin(i*.93+.65*side));
-  const a=.315+.051*sin(PI*i/5), x=side*r*sin(a);
-  const k=r*h;
-  const rootAt=new THREE.Vector3(x,r*.882,z-.393*s.interval);
-  const third=new THREE.Vector3(x+side*k*.145,r*.961+k*.56,z-.22*s.interval);
-  const tip=new THREE.Vector3(x+side*k*.75,r*.953+k,z+k*.65+.31);
-  const ledge=new THREE.Vector3(x+side*r*.15,r*.906,z+.51*s.interval);
+  const {rootAt,third,tip,ledge}=singerCrest(i,side,seat,r,s.interval);
+  for(const p of [rootAt,third,tip,ledge])p.z+=z;
   const top=new THREE.Vector3(), foot=new THREE.Vector3(), p=new THREE.Vector3();
   const offset=(u:number,v:number)=>{
     top.copy(rootAt).multiplyScalar((1-u)**2).addScaledVector(third,2*u*(1-u)).addScaledVector(tip,u*u);

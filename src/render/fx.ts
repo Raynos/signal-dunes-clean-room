@@ -843,7 +843,31 @@ export class Fx {
       case 'sand_burst':
         this.burst(x, y, z, s, dx, dy || 1, dz);
         break;
+      case 'singer_wash':
       case 'breach':
+        if (G.singer?.riding) {
+          // Throw the sheet out along both flanks. The leading scale
+          // opens the sand ahead of the courier instead of underfoot.
+          let nearest=Infinity, rightX=0, rightZ=1, offset=3;
+          for (const segment of G.singer.segments) {
+            const {pos,dir,radius}=segment;
+            const d=(x-pos.x)**2+(y-pos.y)**2+(z-pos.z)**2;
+            if (d>=nearest)continue;
+            nearest=d;
+            const length=Math.max(.01,Math.hypot(dir.x,dir.z));
+            rightX=-dir.z/length; rightZ=dir.x/length;
+            offset=radius*.81;
+          }
+          const breach=kind==='breach';
+          const size=breach?Math.min(3.2,s*1.74):s*.46;
+          for(let side=-1;side<=1;side+=2) {
+            const px=x+rightX*offset*side, pz=z+rightZ*offset*side;
+            this.burst(px,G.terrain.heightAt(px,pz),pz,size,
+              side*rightX*.82,breach?.91:.54,side*rightZ*.82);
+          }
+          if(breach)this.ringOfDust(x,y+.08,z,22,8*s,1.24*s,.28);
+          break;
+        }
         this.burst(x, y, z, Math.min(6, s * 3), 0, 1, 0);
         this.burst(x + rnd(-2, 2) * s, y, z + rnd(-2, 2) * s, Math.min(5, s * 2.2), 0, 1, 0);
         this.ringOfDust(x, y + 0.2, z, 26, 9 * s, 1.4 * s, 0.4);
