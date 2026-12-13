@@ -82,3 +82,7 @@ Bounded rigs saved 41–84 draws and 197,204–361,584 triangles across ten desk
 ### Clatter's saddle
 
 The combined slopes of the large Razor and transverse dunes reached 40.51° on a one-cell sample within 18 m. Automatic sliding starts at 35°. The new fall line keeps the banked shoulders, tops out at 25.86° on that sample and fades out over 26 m downhill, 37 m uphill. An initial 26 m circular fade created a 54.89° rising rim and was rejected. The test covers every cell inside and two bands of exit bearings along the raised ridge. Other faces beyond it remain slide routes.
+
+### Night and cloud
+
+[Early in-engine checks](look/baseline/cloud-check.jpg). Top four use the second cirrus pass. Bottom pair are the first sky iteration. A warped field with a 0.32 coefficient looked like smoke rising from the Pulpit. Reducing warp to 0.087, adding fine tears and breaking it up with the envelope made the darker zenith visible. The larger moon uses a seeded relief map lit at runtime. Shadowed geometry, especially night town, still needs the light and material passes. All ten desktop sky takes on the first run, and five on the second, compiled and drew.
