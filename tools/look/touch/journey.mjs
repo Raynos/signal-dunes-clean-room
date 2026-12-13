@@ -376,7 +376,7 @@ async function step(s) {
   if (s.quest === 'main_08_undercroft' && !s.inside) {
     const next = s.route?.next ?? s.pin;
     if (s.step === 'tremor' && next) {
-      if (!await useNearby(s, 'npc_onnoway')) await drive(s, next, 725, 'dash');
+      if (!await useNearby(s, 'npc_onnoway')) await drive(s, next, 725, dist(s, next) > 8 ? 'dash' : '');
       return;
     }
     if (s.rider && next?.name === 'Dismount to enter the Sink') {
@@ -384,13 +384,9 @@ async function step(s) {
       await delay(650);
       return;
     }
-    const entry = s.route?.next.name.startsWith('Return to the reached Undercroft') ? 'sink_resume' : 'sink_descend';
-    if (await useNearby(s, entry)) {
-      phone.log('sink-entry', { route: entry, layout: s.layout, position: [s.x, s.y, s.z] });
-      await delay(920);
-      return;
-    }
-    if (next) { await drive(s, next, 660, 'dash'); return; }
+    const entry = s.reachedLanding && s.pin?.y < s.reachedLanding.y + 2 ? 'sink_resume' : 'sink_descend';
+    if (s.nearby.some(option => option.id === entry) && await enterSink(s, entry)) return;
+    if (next) { await drive(s, next, 660, dist(s, next) > 8 ? 'dash' : ''); return; }
   }
   if (s.mountain && ['legs', 'chest', 'crown'].includes(s.step)) {
     if (s.step === 'crown') await climbMountain(s);
@@ -478,6 +474,28 @@ async function useNearby(s, id) {
   lastUse = Date.now();
   await delay(225);
   return true;
+}
+
+async function enterSink(s, entry) {
+  await phone.page.eval(`(() => {
+    const uses = [];
+    const off = G.events.on('world:interact', ({ id }) => {
+      if (id === 'sink_descend' || id === 'sink_resume') uses.push({ id, returnTo:G.dungeon.trans?.returnTo ?? null });
+    });
+    globalThis.__nativeSinkReceipt = { uses, off };
+  })()`);
+  try {
+    if (!await useNearby(s, entry)) return false;
+    await delay(920);
+    const after = await read();
+    const dispatched = await phone.page.eval('globalThis.__nativeSinkReceipt.uses');
+    phone.log('sink-entry', { entrance: entry, layout: s.layout, expected: s.reachedLanding, dispatched,
+      prompt: s.prompt?.id, nearby: s.nearby.map(option => option.id),
+      inside: after.inside, position: [after.x, after.y, after.z] });
+    return true;
+  } finally {
+    await phone.page.eval(`globalThis.__nativeSinkReceipt.off(); delete globalThis.__nativeSinkReceipt;`).catch(() => {});
+  }
 }
 
 async function crossGlassDais(s) {

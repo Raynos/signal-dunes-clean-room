@@ -106,3 +106,9 @@ The first attempt at the Banner windlass received the occupied-landing warning. 
 ### Phone warning and caption lanes
 
 The warning and the descriptive caption now sit together above the action in portrait. Landscape keeps them in the lane between controls and moves them above an actionable prompt when one appears. The grapple caption retains its high portrait placement. A browser layout fixture at 402 × 874 and 874 × 402 combined a long German directional warning and caption with the largest shipped text and controls. The cue rectangles remained in bounds and clear of the visible controls, event card and interaction prompt. The fixture uses sample translations and leaves the campaign save alone. [Portrait](ui-proof/touch-cues-portrait.jpg), [Landscape](ui-proof/touch-cues-landscape.jpg)
+
+### The Undercroft on touch
+
+Landscape title Continue restored the exact lower windlass landing. The same profile reported to Onnoway, rested at the Kettle House, and bought the Redwall Shamshir at Brask’s counter for 1,325 earned marks. Native touch entered the Sink, defeated three Hall Wardens and opened the Chart with Hall of Wardens selected. Portrait rotation retained that floor. The playable Chart now names the landing and stair separately. Road events leave the HUD while their timers are held underground. [Brask’s counter](ui-proof/touch-brask-shamshir.jpg), [Hall Chart](ui-proof/touch-hall-chart.jpg)
+
+Portrait played Erg, Marrow, Glass and High in order on the Hall’s actual chimes. The compass circled the gallery corner. Turning and walking to the physical ramp at (76, 144) took the courier down to the Echoing Stair. After all four Echoes were defeated, a title Continue restored the cleared rooms at the Kettle House. A real press on the reached-landing prompt dispatched that interaction and physically returned the courier to its gallery checkpoint at (84, −38, 130).
