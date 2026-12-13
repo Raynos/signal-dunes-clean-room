@@ -10,7 +10,7 @@ const { values } = parseArgs({ options: {
   session:{type:'string',default:'dunes-dialogue-framing'}, out:{type:'string',default:'shots/dialogue-framing'},
   layout:{type:'string',default:'portrait'}, 'also-rotate':{type:'boolean'}, large:{type:'boolean'},
   choices:{type:'boolean'}, 'exit-check':{type:'boolean'}, tight:{type:'boolean'}, strict:{type:'boolean'},
-  'prompt-check':{type:'boolean'}, nearby:{type:'boolean'}, short:{type:'boolean'}, lefty:{type:'boolean'}, pad:{type:'boolean'},
+  'prompt-check':{type:'boolean'}, 'drag-context':{type:'boolean'}, nearby:{type:'boolean'}, short:{type:'boolean'}, lefty:{type:'boolean'}, pad:{type:'boolean'},
 } });
 if (!values.save || !['portrait','landscape','desktop'].includes(values.layout)) throw Error('Use an earned checkpoint and a supported layout.');
 const directory=resolve(values.out), url=new URL(values.url), desk=values.layout==='desktop';
@@ -182,12 +182,23 @@ async function exitAndLook(){
   await phone.waitFor('G.input.gameplayEnabled && !G.dialog.isOpen',3500);
   const before=await state();
   if(desk)await turn(.43,before);
+  else if(values['drag-context']) await dragContext(before);
   else await phone.look(.43,0,before.look);
   await delay(180);
   const after=await state();
   report.return={yaw:wrapped(after.yaw-before.yaw),panel:after.panel,mode:after.mode};
-  if(Math.abs(report.return.yaw)<.30)throw Error('Native look did not resume after dialogue.');
+  if(Math.abs(report.return.yaw)<.30 || report.return.panel)throw Error('Native look did not resume after dialogue.');
   await phone.screenshot('return-to-play');
+}
+
+async function dragContext(before){
+  const selector='.w-prompt.on.context-position';
+  await phone.waitFor(`!!document.querySelector(${JSON.stringify(selector)})`,1600);
+  const hit=await phone.point(selector);
+  if(!hit)throw Error('The nearby chip is not reachable after dialogue.');
+  const dx=phone.lookPixels(.43,0,before.look).x;
+  await phone.drag(hit,dx,0,180);
+  report.draggedPrompt=hit.label;
 }
 
 async function approach(){
