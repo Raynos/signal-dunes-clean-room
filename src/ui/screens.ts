@@ -823,11 +823,11 @@ export class Screens {
     const list: any[] = G.bounties?.list?.() ?? [];
     const posters = list.map((b) => {
       const lines = (b.poster?.[0] ?? []).map((l: string) => `<p>${esc(l)}</p>`).join('');
-      const btn = b.state === 'offered' ? `<div class="bt" data-act="bounty-take" data-arg="${b.id}">Take the notice</div>`
-        : b.state === 'ready' ? `<div class="bt gold" data-act="bounty-claim" data-arg="${b.id}">${icon('coin')}Claim reward</div>`
-        : b.state === 'active' ? '<div class="bt ghost dis">Hunt in progress</div>' : '';
+      const name = b.title.replace(/^Wanted: /i, '');
+      const btn = b.state === 'offered' ? `<button type="button" class="bt" data-act="bounty-take" data-arg="${esc(b.id)}" aria-label="Take the notice for ${esc(name)}">Take the notice</button>`
+        : b.state === 'ready' ? `<button type="button" class="bt gold" data-act="bounty-claim" data-arg="${esc(b.id)}" aria-label="Claim reward for ${esc(name)}">${icon('coin')}Claim reward</button>` : '';
       const best = b.record?.best ? `Best ${formatDuration(b.record.best)}${b.record.stamps ? ` · ${b.record.stamps} mastery knots` : ''}` : '';
-      return `<article class="poster${b.state === 'done' ? ' done' : ''}"><div class="wl">Level ${b.level}${b.state === 'done' ? ' · Paid' : b.state === 'active' ? ' · Taken' : ''}</div><canvas width="320" height="136" data-witness="${esc(b.id)}" role="img" aria-label="Witness sketch for ${esc(b.title.replace(/^Wanted: /i, ''))}"></canvas><div class="pn">${esc(b.title.replace(/^Wanted: /i, ''))}</div>${lines}${b.clause ? `<p class="mastery-clause">${esc(b.clause)}</p>` : ''}${best ? `<p class="hunt-best">${esc(best)}</p>` : ''}${b.gold || b.xp ? `<div class="rw"><span>${icon('coin')}${b.gold}</span><span>${icon('star')}${b.xp} XP</span></div>` : ''}${btn}</article>`;
+      return `<article class="poster${b.state === 'done' ? ' done' : ''}"><div class="wl">Level ${b.level}${b.state === 'done' ? ' · Paid' : b.state === 'active' ? ' · Hunt in progress' : ''}</div><canvas width="320" height="136" data-witness="${esc(b.id)}" role="img" aria-label="Witness sketch for ${esc(name)}"></canvas><h3 class="pn">${esc(name)}</h3>${lines}${b.clause ? `<p class="mastery-clause">${esc(b.clause)}</p>` : ''}${best ? `<p class="hunt-best">${esc(best)}</p>` : ''}${b.gold || b.xp ? `<div class="rw"><span>${icon('coin')}${b.gold}</span><span>${icon('star')}${b.xp} XP</span></div>` : ''}${btn}</article>`;
     }).join('');
     const screen = this.show('board', `<div class="dim" data-act="close"></div><div class="win paper">${this.head('Bounty Board', 'Lastwater')}<div class="body"><div class="col main">${posters ? `<div class="board">${posters}</div>` : '<div class="empty">The board is bare. Come back when the caravans are in.</div>'}</div></div></div>`);
     for (const canvas of screen.querySelectorAll<HTMLCanvasElement>('[data-witness]')) witnessDrawing(canvas, canvas.dataset.witness ?? '');

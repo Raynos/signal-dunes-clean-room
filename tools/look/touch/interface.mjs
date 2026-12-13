@@ -10,6 +10,8 @@ const { values } = parseArgs({ options: {
   save: { type: 'string' },
   out: { type: 'string', default: 'shots/touch-interface' },
   session: { type: 'string', default: 'dunes-touch-interface' },
+  desktop: { type: 'boolean' },
+  board: { type: 'boolean' },
   strict: { type: 'boolean' },
 } });
 const directory = resolve(values.out);
@@ -17,13 +19,41 @@ const url = new URL(values.url);
 const phone = await Phone.attach({ session: values.session, directory, profile: resolve(directory, 'profile') });
 const report = { hud: [], dialogue: [], failures: [] };
 try {
-  await phone.rotate('portrait', [360, 740]);
-  if (values.save) {
+  if (values.desktop) await auditDesktop();
+  else {
+    await phone.rotate('portrait', [360, 740]);
+    if (values.board) await auditBoard(await seedCheckpoint());
+    else if (values.save) await auditWall(await seedCheckpoint());
+    else await auditFirstPlay();
+  }
+} catch (error) {
+  report.failures.push(String(error));
+  await phone.screenshot('blocker').catch(() => {});
+  throw error;
+} finally {
+  writeFileSync(resolve(directory, 'interface.json'), JSON.stringify({ ...report, exceptions: phone.audioWarnings }, null, 2));
+  await phone.release().catch(() => {});
+  phone.page.close();
+  await closeSession(values.session);
+}
+if (values.strict && (report.failures.length || phone.audioWarnings.length || report.idle?.rects.some(r => !['menu','map','tracker','pad'].includes(r.role)) ||
+    report.dialogue.some(sample => sample.count !== sample.expectedChoices || sample.outside || sample.leak || sample.hiddenChoice || sample.minTarget < 48 ||
+      sample.blocked || sample.overlaps.length) ||
+    report.hud.some(sample => sample.undersize.length || sample.outside.length))) {
+  throw Error('An interface measurement failed. Read interface.json and the matching capture.');
+}
+
+async function seedCheckpoint() {
+    if (!values.save) throw Error('Supply an earned finished journey with --save.');
     const saved = readFileSync(values.save, 'utf8');
     if (!JSON.parse(saved).sections?.story?.flags?.game_complete) throw Error('Use an already completed journey for the wall choices.');
     await phone.page.open(new URL('signal/OFL.txt', url).href);
     await phone.page.eval(`localStorage.setItem('signal-dunes.save.v2', ${JSON.stringify(saved)})`);
     await phone.open(url.href);
+    return saved;
+}
+
+async function auditWall(saved) {
     if (!await phone.act('new')) throw Error('New Game is not available.');
     await phone.waitFor('!!document.querySelector(".title-confirm")');
     await phone.screenshot('confirm');
@@ -43,7 +73,9 @@ try {
     await phone.waitFor('G.input.gameplayEnabled && !G.dialog.isOpen');
     await verifyChart();
     if (saved !== readFileSync(values.save, 'utf8')) throw Error('The source save changed.');
-  } else {
+}
+
+async function auditFirstPlay() {
     await phone.open(url.href);
     if (await phone.point('.scr.on [data-act="continue"]')) throw Error('The first-journey audit requires an empty profile.');
     if (!await phone.act('new')) throw Error('Could not begin from the title.');
@@ -58,22 +90,175 @@ try {
     report.idle = await phone.page.eval(hudMeasureScript);
     await phone.screenshot('first-quiet');
     await rotateDuringStrike();
-  }
-} catch (error) {
-  report.failures.push(String(error));
-  await phone.screenshot('blocker').catch(() => {});
-  throw error;
-} finally {
-  writeFileSync(resolve(directory, 'interface.json'), JSON.stringify({ ...report, exceptions: phone.audioWarnings }, null, 2));
-  await phone.release().catch(() => {});
-  phone.page.close();
-  await closeSession(values.session);
 }
-if (values.strict && (report.failures.length || phone.audioWarnings.length || report.idle?.rects.some(r => !['menu','map','tracker','pad'].includes(r.role)) ||
-    report.dialogue.some(sample => sample.count !== sample.expectedChoices || sample.outside || sample.leak || sample.hiddenChoice || sample.minTarget < 48 ||
-      sample.blocked || sample.overlaps.length) ||
-    report.hud.some(sample => sample.undersize.length || sample.outside.length))) {
-  throw Error('An interface measurement failed. Read interface.json and the matching capture.');
+
+async function auditBoard(saved) {
+  if (!await phone.act('continue')) throw Error('The title did not expose Continue.');
+  await phone.waitFor('G.input.gameplayEnabled');
+  await useLargeReading();
+  const deadline = Date.now()+25000;
+  while (Date.now()<deadline) {
+    const state = await readSite('board');
+    if (state.panel === 'bounties') break;
+    if (state.panel === 'dialog') {
+      if (await phone.point('.scr.on [data-act="dlg-choice"]', 'Read every notice.')) {
+        const lineClipped = await phone.page.eval('(()=>{const line=document.querySelector(".scr.on .dbox .txt");return line.scrollHeight>line.clientHeight+1;})()');
+        if (values.strict && lineClipped) throw Error('The Clerk’s opening line is clipped by the longer choice list.');
+        await phone.screenshot('clerk-360x740');
+        await phone.act('dlg-choice', 'Read every notice.');
+        continue;
+      }
+      if (await phone.act('dlg-skip') || await phone.act('dlg-next')) continue;
+      const options = await phone.point('.scr.on .dialogue-options');
+      if (!options) throw Error('The Clerk’s choices are unavailable.');
+      await phone.drag(options,0,-220,220);
+    } else if (state.panel === 'context') {
+      await phone.tap('.scr.on [data-act="context-use"][data-arg="board"]') || await phone.act('close');
+    } else if (state.nearest === 'board') await phone.tap('.sd-ui .w-prompt.on', 'Read the bounty board');
+    else if (state.alternatives.includes('board')) await phone.tap('.sd-ui .w-prompt.on[data-gesture="context"]', undefined, 530);
+    else await walkToward(state);
+  }
+  await phone.waitFor('G.ui.panel === "bounties"', 1200);
+  report.board=[];
+  let first;
+  for (const [orientation,size] of [['portrait',[360,740]],['landscape',[640,360]]]) {
+    await phone.rotate(orientation,size);
+    const board = await phone.page.eval(`(() => {
+      const rows=[...document.querySelectorAll('.scr.on .poster')];
+      const actions=[...document.querySelectorAll('.scr.on .poster [data-act]')];
+      return { count:rows.length, first:actions.find(el=>el.dataset.act==='bounty-take')?.dataset.arg, nativeButtons:actions.every(el=>el.tagName==='BUTTON'),
+        minimum:Math.min(...actions.map(el=>el.offsetHeight)),
+        overflow:rows.some(el=>el.scrollWidth>el.clientWidth+1) };
+    })()`);
+    first ??= board.first;
+    report.board.push({ size, ...board });
+    await phone.screenshot(`board-${size.join('x')}`);
+  }
+  if (values.strict && report.board.some(row=>row.overflow || row.minimum<48 || !row.nativeButtons)) throw Error('Bounty actions did not meet the target size or semantic button rule.');
+  const action = `.scr.on [data-act="bounty-take"][data-arg="${first}"]`;
+  for (let pass=0; pass<8 && !await phone.point(action); pass++) {
+    const board = await phone.point('.scr.on .col.main');
+    if (!board) throw Error('The bounty notice scroller is unavailable.');
+    await phone.drag(board,0,-115,180);
+  }
+  if (!await phone.tap(action)) throw Error('An offered bounty could not be reached by scrolling.');
+  await phone.waitFor(`G.bounties.list().some(row=>row.id===${JSON.stringify(first)} && row.state==="active")`);
+  report.acceptedBounty=first;
+  await phone.screenshot('board-taken-640x360');
+  if (saved !== readFileSync(values.save,'utf8')) throw Error('The source save changed.');
+}
+
+async function auditDesktop() {
+  url.searchParams.set('pointer', 'free');
+  await resizeDesktop(2560, 1440);
+  const saved = await seedCheckpoint();
+  await focusByTab('.scr.on [data-act="continue"]');
+  await key('Enter', 13);
+  await phone.waitFor('G.input.gameplayEnabled && G.ui.layout === "desktop"');
+  const initial = await phone.page.eval('G.cam.yaw');
+  const x = phone.w / 2, y = phone.h / 2;
+  for (const movement of [-60, 10, 82]) {
+    await phone.page.send('Input.dispatchMouseEvent', { type:'mouseMoved', x:x+movement, y });
+    await delay(80);
+  }
+  const final = await phone.page.eval('G.cam.yaw');
+  const unlocked = await phone.page.eval('!G.input.settings.pointerLock && !G.input.pointerLocked');
+  if (!unlocked || Math.abs(wrapped(final-initial)) < .1) throw Error('Free-cursor mouse motion did not turn the camera.');
+  report.desktop = { unlocked, yaw: wrapped(final-initial), chart: [], credits: [] };
+  await phone.screenshot('free-cursor-2560x1440');
+  for (const [width, height] of [[2560,1440],[3440,1440]]) {
+    await resizeDesktop(width,height);
+    await key('KeyM',77,'m');
+    await phone.waitFor('G.ui.panel === "map"');
+    await focusByTab('.scr.on .mapwrap canvas');
+    const before = await phone.page.eval('G.ui.screens.chart.x');
+    await key('ArrowRight',39);
+    await phone.waitFor(`G.ui.screens.chart.x !== ${before}`);
+    await key('Home',36);
+    await phone.screenshot(`chart-keyboard-${width}x${height}`);
+    report.desktop.chart.push({ size:[width,height], panned:true, focus:await phone.page.eval('document.activeElement.getAttribute("aria-label")') });
+    await key('Escape',27);
+    await phone.waitFor('G.input.gameplayEnabled');
+  }
+  await key('Escape',27);
+  await phone.waitFor('G.ui.panel === "pause"');
+  await focusByTab('.scr.on [data-act="tab"][data-arg="ending"]');
+  await key('Enter',13);
+  await phone.waitFor('G.ui.panel === "ending"');
+  await phone.screenshot('ledger-3440x1440');
+  await focusByTab('.scr.on [data-act="end-credits"]');
+  await key('Enter',13);
+  await phone.waitFor('G.ui.panel === "credits"');
+  const scroll = 'document.querySelector(".credit-scroll")?.getAnimations()[0]?.currentTime';
+  await phone.waitFor(`${scroll} > 120`);
+  const creditTime = await phone.page.eval(scroll);
+  await resizeDesktop(2560,1440);
+  if (await phone.page.eval(scroll) < creditTime) throw Error('The credits restarted after resizing.');
+  await focusByTab('.scr.on [data-act="close"]');
+  await phone.screenshot('credits-keyboard-2560x1440');
+  await key('Enter',13);
+  await phone.waitFor('G.input.gameplayEnabled');
+  report.desktop.credits.push({ resizedWithoutRestart: true, returnByKeyboard: true });
+  await keyboardWall();
+  if (saved !== readFileSync(values.save,'utf8')) throw Error('The source save changed.');
+}
+
+async function resizeDesktop(width, height) {
+  await phone.page.send('Emulation.setTouchEmulationEnabled', { enabled:false });
+  await phone.page.viewport(width,height,1);
+  phone.w = width;
+  phone.h = height;
+  await delay(160);
+}
+
+async function key(code, windowsVirtualKeyCode, label = code, hold = 45) {
+  const props = { code, key:label, windowsVirtualKeyCode };
+  const down = code === 'Enter' ? { type:'keyDown', text:'\r' } : { type:'rawKeyDown' };
+  await phone.page.send('Input.dispatchKeyEvent', { ...down, ...props });
+  await delay(hold);
+  await phone.page.send('Input.dispatchKeyEvent', { type:'keyUp', ...props });
+}
+
+async function focusByTab(selector) {
+  for (let step=0; step<20; step++) {
+    if (await phone.page.eval(`document.activeElement.matches(${JSON.stringify(selector)})`)) return;
+    await key('Tab',9);
+  }
+  throw Error(`Keyboard focus could not reach ${selector}.`);
+}
+
+async function keyboardWall() {
+  const until = Date.now()+25000;
+  while (Date.now()<until) {
+    const state = await readWall();
+    if (state.panel === 'dialog') {
+      await focusByTab('.scr.on :is([data-act="dlg-next"],[data-act="dlg-choice"])');
+      if (!state.count) {
+        if (await phone.page.eval('document.activeElement.matches("button[data-act=dlg-next]")')) await key('Enter',13);
+        continue;
+      }
+      if (state.count !== 5) throw Error('A road event prevented the full memory options.');
+      const focused = await phone.page.eval('document.activeElement.dataset.act');
+      await phone.screenshot('wall-keyboard-2560x1440');
+      await key('Digit5',53,'5');
+      await phone.waitFor('G.input.gameplayEnabled && !G.dialog.isOpen');
+      report.desktop.dialogue = { count:state.count, focused, returnedByDigit:true };
+      return;
+    }
+    if (state.panel === 'context') {
+      await focusByTab('.scr.on [data-act="context-use"][data-arg="onnoway_rubbing"]');
+      await key('Enter',13);
+    } else if (state.nearest === 'onnoway_rubbing') await key('KeyF',70,'f');
+    else if (state.alternatives.includes('onnoway_rubbing')) await key('KeyF',70,'f',530);
+    else {
+      const turn = wrapped(Math.atan2(state.x-state.next.x,state.z-state.next.z)-state.cam);
+      const axis = Math.abs(Math.cos(turn))>.62 ? (Math.cos(turn)>0?['KeyW',87,'w']:['KeyS',83,'s']) :
+        (Math.sin(turn)>0?['KeyA',65,'a']:['KeyD',68,'d']);
+      const pace = Math.min(360,Math.max(130,Math.hypot(state.x-state.next.x,state.z-state.next.z)*145));
+      await key(...axis,pace);
+    }
+  }
+  throw Error('The normal keyboard walk could not open the rubbing.');
 }
 
 async function useLargeReading() {
@@ -145,13 +330,7 @@ async function rotateDuringStrike() {
 async function speakAtWall() {
   const until = Date.now() + 28000;
   while (Date.now() < until) {
-    const state = await phone.page.eval(`(() => {
-      const p = G.motor.pos, site = G.interact.get('onnoway_rubbing');
-      const pin = { x:site.x, y:site.gy, z:site.z, near:site.radius, name:site.prompt };
-      return { x:p.x, z:p.z, cam:G.cam.yaw, panel:G.ui.panel, road:G.happenings.active?.id,
-        next:G.routes.routeTo(pin)?.next??pin, nearest:G.interact.nearest?.id,
-        alternatives:G.interact.alternatives().map(row=>row.id), count:document.querySelectorAll('.scr.on .choice').length };
-    })()`);
+    const state = await readWall();
     if (state.panel === 'dialog') {
       if (state.count >= 5 || state.road && state.count) return state.count;
       if (!await phone.act('dlg-skip') && !await phone.act('dlg-next')) await delay(170);
@@ -163,11 +342,27 @@ async function speakAtWall() {
     }
     if (state.nearest === 'onnoway_rubbing' && await phone.tap('.sd-ui .w-prompt.on', 'Read Onnoway')) continue;
     if (state.alternatives.includes('onnoway_rubbing') && await phone.tap('.sd-ui .w-prompt.on[data-gesture="context"]', undefined, 540)) continue;
-    const angle = wrapped(Math.atan2(state.x - state.next.x, state.z - state.next.z) - state.cam);
-    const distance = Math.hypot(state.x - state.next.x, state.z - state.next.z);
-    await phone.walk(-Math.sin(angle), Math.cos(angle), Math.max(130, Math.min(470, distance * 145)));
+    await walkToward(state);
   }
   throw Error('The ordinary walk could not open Onnoway’s postgame choices.');
+}
+
+function readWall() { return readSite('onnoway_rubbing'); }
+
+function readSite(id) {
+  return phone.page.eval(`(() => {
+    const p = G.motor.pos, site = G.interact.get(${JSON.stringify(id)});
+    const pin = { x:site.x, y:site.gy, z:site.z, near:site.radius, name:site.prompt };
+    return { x:p.x, z:p.z, cam:G.cam.yaw, panel:G.ui.panel, road:G.happenings.active?.id,
+      next:G.routes.routeTo(pin)?.next??pin, nearest:G.interact.nearest?.id,
+      alternatives:G.interact.alternatives().map(row=>row.id), count:document.querySelectorAll('.scr.on .choice').length };
+  })()`);
+}
+
+async function walkToward(state) {
+  const angle = wrapped(Math.atan2(state.x - state.next.x, state.z - state.next.z) - state.cam);
+  const distance = Math.hypot(state.x - state.next.x, state.z - state.next.z);
+  await phone.walk(-Math.sin(angle), Math.cos(angle), Math.max(130, Math.min(470, distance * 145)));
 }
 
 async function reachEveryChoice(report) {
