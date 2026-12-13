@@ -13,6 +13,7 @@ import { CantorFloor } from './cantorFloor';
 import { StrikeLines } from './strikeLines';
 import { DiveShadows } from './diveShadow';
 import { WakeMesh } from './wakeMesh';
+import { LashLine } from './lashLine';
 import { BladeTrail } from './bladeTrail';
 import { groundYBelow } from '../core/physics';
 import { clamp01, lerp } from '../core/math';
@@ -495,11 +496,7 @@ export class Fx {
   private shotGeo: Record<string, THREE.BufferGeometry> = {};
   private shotMat: THREE.MeshBasicMaterial;
   private shotGlow: THREE.MeshBasicMaterial;
-  private whip: THREE.Mesh;
-  private whipPos: Float32Array;
-  private whipPts: Float32Array;
-  private whipOn = 0;
-  private whipTip = new THREE.Vector3();
+  private readonly line = new LashLine();
   private slideAcc = 0;
   private arcFlip = 1;
   private runAcc = 0;
@@ -546,18 +543,7 @@ export class Fx {
     this.shotMat = new THREE.MeshBasicMaterial({ color: 0x3a2a1c });
     this.shotGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 4.2, 2.2) });
 
-    // Whip cord: a camera-facing ribbon rebuilt each frame.
-    const WN = 28;
-    this.whipPts = new Float32Array(WN * 3);
-    this.whipPos = new Float32Array(WN * 2 * 3);
-    const wg = new THREE.BufferGeometry();
-    wg.setAttribute('position', new THREE.BufferAttribute(this.whipPos, 3).setUsage(THREE.DynamicDrawUsage));
-    const wi: number[] = [];
-    for (let i = 0; i < WN - 1; i++) { const b = i * 2; wi.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
-    wg.setIndex(wi);
-    this.whip = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: 0x24160e, side: THREE.DoubleSide }));
-    this.whip.frustumCulled = false; this.whip.visible = false;
-    scene.add(this.whip);
+    scene.add(this.line.mesh);
 
     const ev = G.events;
     ev.on('fx:spawn', (e) => this.spawn(e.kind, e.x, e.y, e.z, e));
@@ -1099,51 +1085,6 @@ export class Fx {
     }
   }
 
-  private updateWhip(dt: number) {
-    const w = G.combat?.whip;
-    const active = !!w && w.active;
-    if (active) this.whipTip.copy(w!.tip);
-    this.whipOn = active ? 1 : Math.max(0, this.whipOn - dt * 9);
-    if (this.whipOn <= 0) {
-      this.whip.visible = false;
-      return;
-    }
-    this.whip.visible = true;
-    const N = this.whipPts.length / 3;
-    const h = this.whipHand, tip = this.whipTip;
-    const len = h.distanceTo(tip);
-    const latched = active && w!.phase === 'latched';
-    const t = G.time.now;
-    // sideways axis for the wave: perpendicular to the cord, mostly horizontal
-    _a.subVectors(tip, h).normalize();
-    _b.set(-_a.z, 0.35, _a.x).normalize();
-    const slack = latched ? 0.02 : 0.1 + (1 - this.whipOn) * 0.5;
-    const pts = this.whipPts;
-    for (let i = 0; i < N; i++) {
-      const u = i / (N - 1);
-      const env = Math.sin(u * Math.PI);
-      const wave = latched ? Math.sin(u * 9 - t * 30) * 0.03 * env : Math.sin(u * 7.5 - t * 26) * (0.1 + len * 0.012) * env * (0.4 + u);
-      const sag = -env * len * slack * 0.5;
-      pts[i * 3] = lerp(h.x, tip.x, u) + _b.x * wave;
-      pts[i * 3 + 1] = lerp(h.y, tip.y, u) + _b.y * wave + sag;
-      pts[i * 3 + 2] = lerp(h.z, tip.z, u) + _b.z * wave;
-    }
-    const cam = G.camera.position;
-    const pos = this.whipPos;
-    for (let i = 0; i < N; i++) {
-      const i0 = Math.max(0, i - 1) * 3, i1 = Math.min(N - 1, i + 1) * 3, ic = i * 3;
-      _a.set(pts[i1] - pts[i0], pts[i1 + 1] - pts[i0 + 1], pts[i1 + 2] - pts[i0 + 2]);
-      _m.set(cam.x - pts[ic], cam.y - pts[ic + 1], cam.z - pts[ic + 2]);
-      _b.crossVectors(_a, _m).normalize();
-      // a whip tapers from the thong to the cracker; never thinner than a pixel or so at range
-      const u = i / (N - 1);
-      const wdt = (lerp(0.02, 0.006, u) + _m.length() * 0.0009) * this.whipOn;
-      const o = i * 6;
-      pos[o] = pts[ic] + _b.x * wdt; pos[o + 1] = pts[ic + 1] + _b.y * wdt; pos[o + 2] = pts[ic + 2] + _b.z * wdt;
-      pos[o + 3] = pts[ic] - _b.x * wdt; pos[o + 4] = pts[ic + 1] - _b.y * wdt; pos[o + 5] = pts[ic + 2] - _b.z * wdt;
-    }
-    this.whip.geometry.attributes.position.needsUpdate = true;
-  }
 
   /** The equipment pass writes the current hand-space tip transforms. */
   updateWeapons(dt:number) {
@@ -1192,6 +1133,6 @@ export class Fx {
         else this.glow.add(s.x, s.y, s.z, 0, 0, 0, 0.2, 0.028, 0.004, 1.3, 1.1, 0.8, 0.4, GLOW, 0, 0);
       }
     }
-    this.updateWhip(dt);
+    this.line.update(this.whipHand,G.combat?.whip,G.camera.position,G.time.now);
   }
 }
