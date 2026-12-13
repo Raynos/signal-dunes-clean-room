@@ -14,6 +14,12 @@ The staged lenses use the same runtime actors, positions, daylight and frame cro
 
 The work scene drew 35 scene calls and 26 shadow calls on desktop, and 27 and 26 on the phone tier. Across all passes it stayed at 73 and 65 calls, respectively. The original profiles in the same measurement fixture were 64 and 56 calls. Total triangles in those views were about 300,000 and 203,000. These are browser measurements. At 16 m the original and new outer garments both show dark breakup. Disabling standard receive-shadow and hide-grain slope independently did not remove it.
 
+### Sewn surfaces at street distance
+
+[Phone-tier 16 m camera, corrected](story-proof/travelers/road-sewn-phone.jpg). Plain physically based material, stripped fabric shading, and forced full sun all retained the dark pattern. Turning off crowd reduction removed it. The 14 mm grid had collapsed opposite faces of a coat whose outer cloth and lining are only 2 mm apart. The eye's reducer now clusters within each connected sewn surface. The cheaper sun index and its original cost stay available. A test packs two oppositely wound cloth layers into the same cells and checks their separate reduced triangles.
+
+The matched 480 × 850 road view submitted 64 calls and 188,858 triangles across the scene, shadows and post, compared with 64 and 230,072 with crowd reduction disabled. The eight landscape and portrait phone-tier production lenses compiled and rendered without console errors. The heaviest Narrows frame took 177 calls and 655,840 triangles. Ten Supply rope samples peaked at 180 calls and 652,280 triangles, within the 184 / 671,000 guard. Lens tests used a desktop browser at phone settings.
+
 ## Read receipts
 
 | Entry | API | Starting values and traps |

@@ -1,6 +1,8 @@
 import { describe,expect,test } from 'vitest';
 import { OrthographicCamera, PerspectiveCamera, Scene, WebGLRenderer, MeshDepthMaterial, Group } from 'three';
 import { buildHumanoid, OUTFITS } from '../src/entities/humanoidBody';
+import { B, MeshBuilder } from '../src/entities/humanoidKit';
+import { panel } from '../src/entities/tailor';
 import { Clatter } from '../src/render/creatures/clatter';
 import { crowdDetail,reducedSkin } from '../src/render/crowd';
 
@@ -65,6 +67,31 @@ describe('distant skin',()=>{
       expect(hero.mesh.geometry).toBe(player);
       expect(move(1)).toBe(source);
     }finally{porter.dispose();hero.dispose();}
+  });
+  test('keeps both sides of a two-millimetre hem when their grid cells overlap',()=>{
+    const cloth = new MeshBuilder();
+    const layer = (depth: number, flip: boolean) => panel(cloth, 24, 12, (u,v) => ({
+      p: [120*u, 60*v, depth], pin: B.thighL, col: flip ? 0x263753 : 0x6085aa,
+    }), false, flip);
+    layer(0, false);
+    const liner = layer(2, true);
+    const full = cloth.build();
+    full.userData.tailored = true;
+    const seam = reducedSkin(full,.014);
+    try {
+      const indices = seam.index!.array;
+      expect(indices.length).toBeLessThan(full.index!.count*.6);
+      expect(indices.some(vertex=>vertex < liner)).toBe(true);
+      expect(indices.some(vertex=>vertex >= liner)).toBe(true);
+      for(let i=0;i<indices.length;i+=3) {
+        const outside = indices[i] < liner;
+        expect(indices[i+1] < liner).toBe(outside);
+        expect(indices[i+2] < liner).toBe(outside);
+      }
+    } finally {
+      seam.dispose();
+      full.dispose();
+    }
   });
   test('the lens restores original geometry and respects a new outfit',()=>{
     const scene=new Scene(), cam=new PerspectiveCamera(60,1,.1,2000);
