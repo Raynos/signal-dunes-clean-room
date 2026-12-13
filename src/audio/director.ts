@@ -364,9 +364,7 @@ export function installAudioDirector(): void {
   if (!G.audio) G.audio = new AudioEngine();
   const on = G.events.on.bind(G.events);
   const hoof: HoofListener = (camel, foot, power, surface, x, y, z) => {
-    const side = foot % 2 ? .21 : -.21, along = foot < 2 ? .56 : -.6;
-    const s = Math.sin(camel.yaw), c = Math.cos(camel.yaw);
-    const pos = { x: x + c * side - s * along, y, z: z - s * side - c * along };
+    const pos = {x, y, z};
     const hard = surface === 'road' || surface === 'rock' || surface === 'salt' || surface === 'scree';
     const close = camel.playerRiding ? 1 : .78;
     play(hard ? 'hoof_hard' : 'hoof_soft', pos, close * clamp(power * .74, .42, 1.1), 1 + (foot - 1.5) * .052);
