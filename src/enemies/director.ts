@@ -4,7 +4,7 @@ import { findOpenGround, onTerrain } from '../core/openGround';
 import { G } from '../core/g';
 import { REST_SITES } from '../worldlogic/sites';
 import { ctx, enemies } from './util';
-import { abortToken, attackLimit, enforceLimit, tokensHeld } from './tokens';
+import { abortToken, attackLimit, contactPending, enforceLimit, tokensHeld } from './tokens';
 import type { Enemy, AttackDef } from './enemy';
 
 export interface Warning {
@@ -30,6 +30,7 @@ export function protectedRide(): boolean {
     || s?.mode === 'riding' || s?.mode === 'hooked' || (G.threats?.landingGrace ?? 0) > 0;
 }
 
+export const MARROW_HOLD = 'main_04_bones:hold';
 export const WRECK = 'ms01_skitters';
 
 export function onFirstRoad(x: number, z: number) {
@@ -105,6 +106,7 @@ export class ThreatDirector {
   readonly warnings: Warning[] = [];
   duel: Enemy | null = null;
   landingGrace = 0;
+  private readonly admitted = new WeakSet<Enemy>();
   private wasRiding = false;
   private camp = false;
   private hostileAtFire = 0;
@@ -161,7 +163,24 @@ export class ThreatDirector {
     }
     let pursuing = 0;
     for (const o of enemies) if (o.alive && o.mode === 'combat') pursuing++;
-    return pursuing < (this.limit === 1 ? 4 : 5);
+    if (pursuing >= (this.limit === 1 ? 4 : 5)) {
+      if (e.tag !== MARROW_HOLD || this.admitted.has(e)) return false;
+      // Five early pursuers used to keep the late waves standing idle at
+      // arm's reach. Hand the next arrival a place once. The current duel,
+      // a wounded target and every committed attack still run to completion.
+      let out: Enemy | undefined;
+      for (const o of enemies) {
+        if (o.mode !== 'combat' || !o.alive || o.isElite || o.atk || o.hp < o.maxHp ||
+            o.sinceAggro < 2.5 || o.tdist < 4.75 || contactPending(o)) continue;
+        if (o.scripted && o.tag !== MARROW_HOLD) continue;
+        if (o.tag === MARROW_HOLD && o.id >= e.id) continue;
+        if (!out || o.id < out.id) out = o;
+      }
+      if (!out) return false;
+      out.startReturn();
+    }
+    if (e.tag === MARROW_HOLD) this.admitted.add(e);
+    return true;
   }
 
   update(dt: number) {
