@@ -54,11 +54,12 @@ test('the first Voice teaches Signal Burst before the spire event and later Voic
     timeline.push(id);
   });
   events.on('world:spire', ({id}) => {
-    expect(rpg.signalBurst).toMatchObject({...signalBurst(SPIRE_IDS.indexOf(id as typeof SPIRE_IDS[number])+1), unlocked:true});
+    const index = SPIRE_IDS.findIndex(spire => spire === id);
+    expect(rpg.signalBurst).toMatchObject({...signalBurst(index + 1), unlocked:true});
     timeline.push(id);
   });
   expect(rpg.skillReady(SIGNAL_BURST.id)).toBe(false);
-  events.emit('world:interact', {id:at.id, x:at.x, z:at.z});
+  events.emit('world:interact', {id:at.id, kind:'quest'});
   for (const id of SPIRE_IDS) runAction({do:'spire', id}, {source:'test'});
   expect(timeline).toEqual(['signal_burst_learned', ...SPIRE_IDS]);
   expect(story.get('voices_lit')).toBe(4);
