@@ -71,6 +71,33 @@ The two town builds registered the same 169 colliders with stamp `b6dc36feb25c50
 
 Run `proof/perimeter`, `proof/grove`, `proof/west-arch` and `zone/lastwater-south-gate` with `--views l --profile`. The figures are staged browser readings on the phone render tier and include scene, shadow, reflection and post. The crowded west-arch profile remains above the zone’s target. Both runs completed without browser errors.
 
+## Nettle’s workshop
+
+The walk from the plaza now shows her work before it shows the sign under the canopy. The south alley has a limewashed wall, a warm repair band and a pegged rail carrying three small dyed cuts. Across the way a larger hide is stretched on an uneven timber frame. The timber, coils, bound handles and separate ties distinguish finished lashes from the pieces still drying. At the bench a lacing board holds split strips beside a burnisher and awl. The awning is lashed to the spar and a caged oil lamp hangs from the existing wall mount.
+
+| Section | Workshop application |
+|---|---|
+| §4.7 and §4.9 | The hanging samples rest against their pins, the ties pass through cut edges, and pegged crosspieces carry both the pelts and the weighted sling. Small details use simpler shadow indices. |
+| §5.9 and §6.2 | The house keeps its opaque volume, and the two rack solids and bench retain their exact placement. Both prop streams match the original town, including the ten rolls consumed by the old whip display. |
+| §7.8 | Nettle turns toward the bench during the day and the hide rack at night. Her hands draw the working braid taut when they separate. She attends to the courier during speech and carries the same day and night stops. |
+| §11.9 | Hold the first turn and the sling view at the same composition in landscape. Add an eye-level fixture at the bench and actual landscape and portrait input runs through the talk and catch. |
+
+[Approach before](story-proof/nettle/approach-before.jpg) and [after](story-proof/nettle/approach-after.jpg) · [daytime work at eye level](story-proof/nettle/working-hands.jpg) · [the weighted sling in play position](story-proof/nettle/range-live.jpg) · [the night knot check](story-proof/nettle/night-work.jpg). These are staged cameras.
+
+| Fixed landscape phone view | Previous draws / triangles | Workshop draws / triangles |
+|---|---:|---:|
+| First street turn | 73 / 231,920 | 74 / 236,778 |
+| Alley and samples | 79 / 247,584 | 80 / 252,469 |
+| Counter | 106 / 342,953 | 107 / 348,015 |
+| Practice frame | 85 / 350,235 | 87 / 355,953 |
+| Work from the street | 130 / 514,155 | 131 / 518,772 |
+| Whip-maker’s fixed vista | 125 / 551,676 | 126 / 556,561 |
+
+Run `proof/nettle-shop zone/whip-maker` with `--views d,l --profile`. All figures include shadow, reflection and post passes. The six paired cameras use identical lighting and their shared town base. On the same revision Grove reverse and across took 153 / 627,639 and 144 / 655,863. The crowded West Arch day frame recorded 176 / 700,291. The browser reported no rendering errors. The two town builds registered identical Rapier colliders and opaque camera volumes, with eight following values matching in each seeded town stream.
+
+Two fresh copies of the earned Nettle checkpoint used ordinary touch actions after Continue at Lastwater’s south gate. The courier spoke with Nettle, aimed at the moving brass eye, caught the load and climbed to the Watch-post. The quest reached Brask with 145 health and three drinks in 10.6 simulation seconds in landscape and 11.1 in portrait. Both runs were on the same workshop revision with no browser exceptions. [Landscape catch](story-proof/nettle/catch-landscape-input.jpg) · [portrait catch](story-proof/nettle/catch-portrait-input.jpg) · [input trace](story-proof/nettle/native.trace.json).
+
+
 ## Lastwater workers and road crews
 
 Sun-faded indigo, madder, fern, flax and ochre mark occupations from the opposite side of the well. Use existing golden daylight for the fixed comparisons. A small copper edge may catch the strongest highlight on a worker, and the worn cloth stays matte. At hand height the slate, sling, snuffer and traces have seams and actual attachment points. The palette, posture and tools tell the same story in sun and under the market awning.

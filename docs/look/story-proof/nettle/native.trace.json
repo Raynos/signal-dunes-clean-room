@@ -1,0 +1,1277 @@
+{
+  "source": "Native controls in an emulated browser from two untouched copies of the earned Nettle save.",
+  "revision": "9be9cb7",
+  "runs": [
+    {
+      "layout": "landscape",
+      "events": [
+        {
+          "at": "2026-12-13T20:44:08.148Z",
+          "kind": "continued",
+          "x": -8,
+          "z": 14,
+          "step": "nettle",
+          "audio": true,
+          "layout": "landscape"
+        },
+        {
+          "at": "2026-12-13T20:44:15.465Z",
+          "kind": "practice-load",
+          "load": {
+            "x": -26.902342127600978,
+            "y": -10.633992693481446,
+            "z": -1
+          },
+          "grip": {
+            "x": -26.902342127600978,
+            "y": -10.633992693481446,
+            "z": -1,
+            "id": "nettle_load",
+            "kind": "custom"
+          },
+          "x": -23.372920735636313,
+          "y": -12.950138311579108,
+          "z": 3.6017524498271882,
+          "hp": 145,
+          "water": 3,
+          "time": 7.249165999999996
+        },
+        {
+          "at": "2026-12-13T20:44:16.966Z",
+          "kind": "lash-attached",
+          "x": -24.16506431068413,
+          "y": -7.712059072661837,
+          "z": 1.4023872533319945,
+          "cam": 0.45670565659127993,
+          "pitch": -0.1400000672296273,
+          "touch": 1,
+          "mode": "grapple",
+          "grounded": false,
+          "hp": 145,
+          "maxHp": 145,
+          "level": 2,
+          "water": 3,
+          "panel": null,
+          "title": false,
+          "layout": "landscape",
+          "pads": {
+            "attack": "Strike",
+            "alt": "Lash",
+            "dash": "Dodge or hold to sprint",
+            "jump": "Jump",
+            "slide": "Slide",
+            "heal": "Drink",
+            "pause": "Menu",
+            "map": "Open Chart"
+          },
+          "choices": [],
+          "device": "touch",
+          "audio": true,
+          "paused": false,
+          "canPlay": true,
+          "time": 8.948834,
+          "heading": 0.3457038527239832,
+          "checkpoint": {
+            "x": -8,
+            "y": 0,
+            "z": 14
+          },
+          "area": "Lastwater",
+          "inside": false,
+          "reachedLanding": null,
+          "quest": "main_02_lastwater",
+          "step": "rock",
+          "objective": "Climb to the watch-post on Lastwater Rock",
+          "objectiveProgress": 0,
+          "requirement": {
+            "kind": "reach"
+          },
+          "pin": {
+            "x": -36,
+            "y": 14,
+            "z": -14,
+            "near": 9,
+            "label": "Climb to the watch-post on Lastwater Rock",
+            "kind": "main",
+            "questId": "main_02_lastwater"
+          },
+          "route": {
+            "next": {
+              "x": -34,
+              "y": -12.894969947631836,
+              "z": 4,
+              "name": "Reach the Lastwater Rock lash ledges",
+              "floor": "surface"
+            },
+            "final": {
+              "x": -36,
+              "y": 14,
+              "z": -14,
+              "near": 9,
+              "label": "Climb to the watch-post on Lastwater Rock",
+              "kind": "main",
+              "questId": "main_02_lastwater",
+              "name": "Climb to the watch-post on Lastwater Rock",
+              "floor": "surface"
+            },
+            "distance": 43.840848874003875,
+            "blocked": false
+          },
+          "scout": null,
+          "nearby": [],
+          "prompt": null,
+          "enemy": [
+            {
+              "x": -63.91376106112085,
+              "y": -9.992804715603722,
+              "z": -25.317848272595818,
+              "d": 47.894988045924315,
+              "id": 84,
+              "hp": 54,
+              "name": "Sand Skitterer",
+              "rank": "normal",
+              "codes": [
+                "skitter",
+                "skitter",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": false,
+              "draw": {
+                "x": 225.42008173464907,
+                "y": 172.08026127540654,
+                "visible": true
+              },
+              "aimPoint": {
+                "x": -63.91376106112085,
+                "y": -9.677104715603722,
+                "z": -25.317848272595818
+              }
+            },
+            {
+              "x": 29.008286501629556,
+              "y": -12.237441018865578,
+              "z": -28.533074337850017,
+              "d": 61.02079233578103,
+              "id": 77,
+              "hp": 91,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 3186.9268956443448,
+                "y": 380.976572945754,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 29.008286501629556,
+                "y": -11.687441018865577,
+                "z": -28.533074337850017
+              }
+            },
+            {
+              "x": 29.63286295321498,
+              "y": -12.229497725100922,
+              "z": -27.752110666399837,
+              "d": 61.18988255294684,
+              "id": 78,
+              "hp": 91,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 3537.3545954767287,
+                "y": 409.7524466783466,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 29.63286295321498,
+                "y": -11.679497725100921,
+                "z": -27.752110666399837
+              }
+            },
+            {
+              "x": 30.182656006744512,
+              "y": -12.047467963854132,
+              "z": -29.210528169301675,
+              "d": 62.37648029806401,
+              "id": 76,
+              "hp": 109,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 3228.6222001207375,
+                "y": 370.6336971164571,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 30.182656006744512,
+                "y": -11.497467963854131,
+                "z": -29.210528169301675
+              }
+            },
+            {
+              "x": -3.9519161257246767,
+              "y": -10.40646352029393,
+              "z": -61.877194557054246,
+              "d": 66.429487681635,
+              "id": 92,
+              "hp": 91,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 784.3148174205098,
+                "y": 170.0084126879939,
+                "visible": true
+              },
+              "aimPoint": {
+                "x": -3.9519161257246767,
+                "y": -9.856463520293929,
+                "z": -61.877194557054246
+              }
+            },
+            {
+              "x": -4.01938204625589,
+              "y": -10.2729571186716,
+              "z": -62.989657344665275,
+              "d": 67.46987417662618,
+              "id": 93,
+              "hp": 91,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 781.0547652173856,
+                "y": 168.5231452808821,
+                "visible": true
+              },
+              "aimPoint": {
+                "x": -4.01938204625589,
+                "y": -9.7229571186716,
+                "z": -62.989657344665275
+              }
+            },
+            {
+              "x": 18.74571699951942,
+              "y": -9.676130780498621,
+              "z": -57.1957757775504,
+              "d": 72.62974503084797,
+              "id": 94,
+              "hp": 109,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 1103.6404521178201,
+                "y": 171.726653200454,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 18.74571699951942,
+                "y": -9.12613078049862,
+                "z": -57.1957757775504
+              }
+            },
+            {
+              "x": 18.7479853488638,
+              "y": -9.580644342975459,
+              "z": -58.59349955773361,
+              "d": 73.76338024608839,
+              "id": 96,
+              "hp": 91,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 1089.2460110332931,
+                "y": 169.90700590755569,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 18.7479853488638,
+                "y": -9.030644342975458,
+                "z": -58.59349955773361
+              }
+            },
+            {
+              "x": 19.760807840495826,
+              "y": -9.27806332870297,
+              "z": -58.719502457044555,
+              "d": 74.45887365914481,
+              "id": 95,
+              "hp": 109,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 1105.286735579925,
+                "y": 167.02705624752556,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 19.760807840495826,
+                "y": -8.72806332870297,
+                "z": -58.719502457044555
+              }
+            }
+          ],
+          "inCombat": false,
+          "action": "whip_grapple",
+          "stance": "whip",
+          "ads": false,
+          "drawCharge": 0,
+          "lash": null,
+          "lashHint": "",
+          "grip": null,
+          "grips": [
+            {
+              "x": -27.8821199335355,
+              "y": 13.871034600745318,
+              "z": -8.917965500803403,
+              "index": 228,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 10.969329217101704
+            },
+            {
+              "x": -33.215946114620266,
+              "y": 13.710368301254459,
+              "z": -6.287625589586557,
+              "index": 229,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 11.87664763108995
+            },
+            {
+              "x": -25.365800046920775,
+              "y": 14.231075414676399,
+              "z": -14,
+              "index": 227,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 15.449119696923825
+            },
+            {
+              "x": -38.76624107871821,
+              "y": 13.864927535861478,
+              "z": -4.142396022392262,
+              "index": 230,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 15.618546173896261
+            },
+            {
+              "x": -44.12951873354269,
+              "y": 14.235708096255784,
+              "z": -5.50598154834884,
+              "index": 231,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 21.12593192979741
+            },
+            {
+              "x": -25.65531320730025,
+              "y": 14.715188521547027,
+              "z": -20.86577256780437,
+              "index": 237,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 22.31796997026247
+            },
+            {
+              "x": -46.39164490390832,
+              "y": 14.447384444391039,
+              "z": -10.890260588616043,
+              "index": 232,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 25.399410934768547
+            },
+            {
+              "x": -30.52587740009259,
+              "y": 13.998679760193403,
+              "z": -23.352266461780967,
+              "index": 236,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 25.558811077856223
+            },
+            {
+              "x": -36.37726375473592,
+              "y": 14.036021500437988,
+              "z": -22.957599555548548,
+              "index": 235,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 27.249711422144145
+            },
+            {
+              "x": -41.73946004293767,
+              "y": 14.105991249194902,
+              "z": -20.500552106208577,
+              "index": 234,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 28.081989565227797
+            },
+            {
+              "x": -45.96671623643924,
+              "y": 14.389617265848761,
+              "z": -16.501391897710693,
+              "index": 233,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 28.21094352518349
+            }
+          ],
+          "targets": [],
+          "aimOrigin": {
+            "x": -21.610601329312892,
+            "y": -6.5026066715428685,
+            "z": 5.444813601600273
+          },
+          "aimDir": {
+            "x": -0.4366791095171303,
+            "y": -0.13954318121608852,
+            "z": -0.8887288989829352
+          },
+          "load": {
+            "x": -27.04265174473501,
+            "y": -12.033992693481446,
+            "z": -1
+          },
+          "warnings": [],
+          "skillReady": true,
+          "rider": false,
+          "camel": {
+            "x": 21,
+            "y": -12.927688297180175,
+            "z": 3
+          },
+          "camelPrompt": null,
+          "camelCalled": false,
+          "singer": "wild",
+          "singerCallerHere": false,
+          "singerHead": {
+            "x": -204.6228880179761,
+            "y": 30.765608778406335,
+            "z": 99.42814220061486
+          },
+          "singerHeading": -0.29111717810394694,
+          "singerStamina": 1,
+          "singerPassHere": false,
+          "singerDiving": false,
+          "singerSurging": false,
+          "nests": [],
+          "boss": null,
+          "cantor": null,
+          "mountain": null
+        },
+        {
+          "at": "2026-12-13T20:44:18.634Z",
+          "kind": "goal",
+          "quest": "main_02_lastwater",
+          "step": "brask",
+          "panel": null,
+          "x": -28.741913404810504,
+          "y": 13.9289583828294,
+          "z": -10.96569605791285
+        },
+        {
+          "at": "2026-12-13T20:44:18.771Z",
+          "kind": "finish",
+          "state": {
+            "quest": "main_02_lastwater",
+            "step": "brask",
+            "layout": "landscape",
+            "time": 10.598634000000004,
+            "x": -29.00442099434443,
+            "y": 13.783107816241058,
+            "z": -10.905567657577762,
+            "grounded": true,
+            "hp": 145,
+            "maxHp": 145,
+            "water": 3,
+            "level": 2,
+            "checkpoint": {
+              "x": -8,
+              "y": 0,
+              "z": 14
+            }
+          },
+          "blocked": false,
+          "exceptions": []
+        }
+      ],
+      "visited": [
+        {
+          "step": "nettle",
+          "time": 0.6333000000000002,
+          "x": -8,
+          "y": -12.822572304300307,
+          "z": 14,
+          "hp": 145,
+          "water": 3,
+          "prompt": null,
+          "lashHint": ""
+        },
+        {
+          "step": "nettle",
+          "time": 1.3333,
+          "x": -8.000087931639655,
+          "y": -12.82258209640048,
+          "z": 13.999808876812494,
+          "hp": 145,
+          "water": 3,
+          "prompt": null,
+          "lashHint": ""
+        },
+        {
+          "step": "nettle",
+          "time": 5.949199999999994,
+          "x": -23.372896829216955,
+          "y": -12.950138680222777,
+          "z": 3.601809024257875,
+          "hp": 145,
+          "water": 3,
+          "prompt": null,
+          "lashHint": ""
+        },
+        {
+          "step": "load",
+          "time": 7.249165999999996,
+          "x": -23.372920735636313,
+          "y": -12.950138311579108,
+          "z": 3.6017524498271882,
+          "hp": 145,
+          "water": 3,
+          "prompt": {
+            "id": "npc_nettle",
+            "text": "Talk to Old Nettle"
+          },
+          "lashHint": "Catch Nettle\u2019s load"
+        },
+        {
+          "step": "rock",
+          "time": 7.982299999999997,
+          "x": -23.372933064754505,
+          "y": -12.950139287750686,
+          "z": 3.6017232684571354,
+          "hp": 145,
+          "water": 3,
+          "prompt": null,
+          "lashHint": ""
+        },
+        {
+          "step": "rock",
+          "time": 8.998834,
+          "x": -24.37328879351847,
+          "y": -6.343700848031482,
+          "z": 0.824254907059526,
+          "hp": 145,
+          "water": 3,
+          "prompt": null,
+          "lashHint": ""
+        }
+      ]
+    },
+    {
+      "layout": "portrait",
+      "events": [
+        {
+          "at": "2026-12-13T20:44:28.940Z",
+          "kind": "continued",
+          "x": -8,
+          "z": 14,
+          "step": "nettle",
+          "audio": true,
+          "layout": "portrait"
+        },
+        {
+          "at": "2026-12-13T20:44:36.568Z",
+          "kind": "practice-load",
+          "load": {
+            "x": -26.89429380699462,
+            "y": -10.633992693481446,
+            "z": -1
+          },
+          "grip": {
+            "x": -26.89429380699462,
+            "y": -10.633992693481446,
+            "z": -1,
+            "id": "nettle_load",
+            "kind": "custom"
+          },
+          "x": -23.65002249389289,
+          "y": -12.958616064265412,
+          "z": 2.7848480997421916,
+          "hp": 145,
+          "water": 3,
+          "time": 7.764634000000004
+        },
+        {
+          "at": "2026-12-13T20:44:38.189Z",
+          "kind": "lash-attached",
+          "x": -24.403757403306223,
+          "y": -7.648045678287495,
+          "z": 0.700446274219928,
+          "cam": 0.5144411947881689,
+          "pitch": -0.14000007716719964,
+          "touch": 1,
+          "mode": "grapple",
+          "grounded": false,
+          "hp": 145,
+          "maxHp": 145,
+          "level": 2,
+          "water": 3,
+          "panel": null,
+          "title": false,
+          "layout": "portrait",
+          "pads": {
+            "attack": "Strike",
+            "alt": "Lash",
+            "dash": "Dodge or hold to sprint",
+            "jump": "Jump",
+            "slide": "Slide",
+            "heal": "Drink",
+            "pause": "Menu",
+            "map": "Open Chart"
+          },
+          "choices": [],
+          "device": "touch",
+          "audio": true,
+          "paused": false,
+          "canPlay": true,
+          "time": 9.497568000000012,
+          "heading": 0.34700299346579233,
+          "checkpoint": {
+            "x": -8,
+            "y": 0,
+            "z": 14
+          },
+          "area": "Lastwater",
+          "inside": false,
+          "reachedLanding": null,
+          "quest": "main_02_lastwater",
+          "step": "rock",
+          "objective": "Climb to the watch-post on Lastwater Rock",
+          "objectiveProgress": 0,
+          "requirement": {
+            "kind": "reach"
+          },
+          "pin": {
+            "x": -36,
+            "y": 14,
+            "z": -14,
+            "near": 9,
+            "label": "Climb to the watch-post on Lastwater Rock",
+            "kind": "main",
+            "questId": "main_02_lastwater"
+          },
+          "route": {
+            "next": {
+              "x": -34,
+              "y": -12.894969947631836,
+              "z": 4,
+              "name": "Reach the Lastwater Rock lash ledges",
+              "floor": "surface"
+            },
+            "final": {
+              "x": -36,
+              "y": 14,
+              "z": -14,
+              "near": 9,
+              "label": "Climb to the watch-post on Lastwater Rock",
+              "kind": "main",
+              "questId": "main_02_lastwater",
+              "name": "Climb to the watch-post on Lastwater Rock",
+              "floor": "surface"
+            },
+            "distance": 43.84824910115132,
+            "blocked": false
+          },
+          "scout": null,
+          "nearby": [],
+          "prompt": null,
+          "enemy": [
+            {
+              "x": -64.47223972050988,
+              "y": -9.3633829403651,
+              "z": -29.733536382038114,
+              "d": 50.31610652192275,
+              "id": 84,
+              "hp": 54,
+              "name": "Sand Skitterer",
+              "rank": "normal",
+              "codes": [
+                "skitter",
+                "skitter",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": false,
+              "draw": {
+                "x": -14.455368836028942,
+                "y": 397.23802675390806,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": -64.47223972050988,
+                "y": -9.0476829403651,
+                "z": -29.733536382038114
+              }
+            },
+            {
+              "x": 29.006765906939073,
+              "y": -12.237506015385783,
+              "z": -28.534343392640846,
+              "d": 60.888068840618075,
+              "id": 77,
+              "hp": 91,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 6166.879665497118,
+                "y": 970.9847672740661,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 29.006765906939073,
+                "y": -11.687506015385782,
+                "z": -28.534343392640846
+              }
+            },
+            {
+              "x": 29.632461566654513,
+              "y": -12.229393395960187,
+              "z": -27.754276125404715,
+              "d": 61.07032165798085,
+              "id": 78,
+              "hp": 91,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 7457.453092440507,
+                "y": 1100.2950955862252,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 29.632461566654513,
+                "y": -11.679393395960187,
+                "z": -27.754276125404715
+              }
+            },
+            {
+              "x": 30.18102065382222,
+              "y": -12.04749505901455,
+              "z": -29.212207672057954,
+              "d": 62.24359293658861,
+              "id": 76,
+              "hp": 109,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 6316.313272666821,
+                "y": 953.5821150784043,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 30.18102065382222,
+                "y": -11.497495059014549,
+                "z": -29.212207672057954
+              }
+            },
+            {
+              "x": -3.683783685323265,
+              "y": -10.484025404283411,
+              "z": -62.47006502437976,
+              "d": 66.48180810267132,
+              "id": 92,
+              "hp": 91,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 730.9799506723151,
+                "y": 407.73936150764473,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": -3.683783685323265,
+                "y": -9.93402540428341,
+                "z": -62.47006502437976
+              }
+            },
+            {
+              "x": -3.8519729515738943,
+              "y": -10.286673251159264,
+              "z": -63.724762551745776,
+              "d": 67.62383733876507,
+              "id": 93,
+              "hp": 91,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 724.3320512542454,
+                "y": 404.55960180837667,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": -3.8519729515738943,
+                "y": -9.736673251159264,
+                "z": -63.724762551745776
+              }
+            },
+            {
+              "x": 18.74571699951942,
+              "y": -9.676130780498621,
+              "z": -57.1957757775504,
+              "d": 72.20699182979446,
+              "id": 94,
+              "hp": 109,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 1233.947586674699,
+                "y": 416.40254543837324,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 18.74571699951942,
+                "y": -9.12613078049862,
+                "z": -57.1957757775504
+              }
+            },
+            {
+              "x": 18.768208037098923,
+              "y": -9.574322385999347,
+              "z": -58.60724166021267,
+              "d": 73.35680233022416,
+              "id": 96,
+              "hp": 91,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 1210.7271527700534,
+                "y": 412.9631253170697,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 18.768208037098923,
+                "y": -9.024322385999346,
+                "z": -58.60724166021267
+              }
+            },
+            {
+              "x": 19.79388507003508,
+              "y": -9.268184809946673,
+              "z": -58.705187941687576,
+              "d": 74.04364237931237,
+              "id": 95,
+              "hp": 109,
+              "name": "Dust Jackal",
+              "rank": "normal",
+              "codes": [
+                "jackal",
+                "jackal",
+                "enemy"
+              ],
+              "phase": 0,
+              "mode": "idle",
+              "mounted": false,
+              "open": true,
+              "draw": {
+                "x": 1238.2014069400423,
+                "y": 408.8848211136745,
+                "visible": false
+              },
+              "aimPoint": {
+                "x": 19.79388507003508,
+                "y": -8.718184809946672,
+                "z": -58.705187941687576
+              }
+            }
+          ],
+          "inCombat": false,
+          "action": "whip_grapple",
+          "stance": "whip",
+          "ads": false,
+          "drawCharge": 0,
+          "lash": null,
+          "lashHint": "",
+          "grip": null,
+          "grips": [
+            {
+              "x": -27.8821199335355,
+              "y": 13.871034600745318,
+              "z": -8.917965500803403,
+              "index": 228,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 10.228042381883762
+            },
+            {
+              "x": -33.215946114620266,
+              "y": 13.710368301254459,
+              "z": -6.287625589586557,
+              "index": 229,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 11.246680321656454
+            },
+            {
+              "x": -25.365800046920775,
+              "y": 14.231075414676399,
+              "z": -14,
+              "index": 227,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 14.731892163240927
+            },
+            {
+              "x": -38.76624107871821,
+              "y": 13.864927535861478,
+              "z": -4.142396022392262,
+              "index": 230,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 15.156980531633991
+            },
+            {
+              "x": -44.12951873354269,
+              "y": 14.235708096255784,
+              "z": -5.50598154834884,
+              "index": 231,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 20.6791055506327
+            },
+            {
+              "x": -25.65531320730025,
+              "y": 14.715188521547027,
+              "z": -20.86577256780437,
+              "index": 237,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 21.602504185223413
+            },
+            {
+              "x": -30.52587740009259,
+              "y": 13.998679760193403,
+              "z": -23.352266461780967,
+              "index": 236,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 24.819616097265303
+            },
+            {
+              "x": -46.39164490390832,
+              "y": 14.447384444391039,
+              "z": -10.890260588616043,
+              "index": 232,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 24.85581787669291
+            },
+            {
+              "x": -36.37726375473592,
+              "y": 14.036021500437988,
+              "z": -22.957599555548548,
+              "index": 235,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 26.515429222080357
+            },
+            {
+              "x": -41.73946004293767,
+              "y": 14.105991249194902,
+              "z": -20.500552106208577,
+              "index": 234,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 27.386290700579675
+            },
+            {
+              "x": -45.96671623643924,
+              "y": 14.389617265848761,
+              "z": -16.501391897710693,
+              "index": 233,
+              "src": "lastwater_rock",
+              "kind": "rim",
+              "d": 27.58377113689639
+            }
+          ],
+          "targets": [],
+          "aimOrigin": {
+            "x": -21.305083259559378,
+            "y": -5.5096552983143905,
+            "z": 5.369873387350254
+          },
+          "aimDir": {
+            "x": -0.48723423887435047,
+            "y": -0.13954319105643154,
+            "z": -0.8620501692467327
+          },
+          "load": {
+            "x": -27.01748170827262,
+            "y": -12.033992693481446,
+            "z": -1
+          },
+          "warnings": [],
+          "skillReady": true,
+          "rider": false,
+          "camel": {
+            "x": 21,
+            "y": -12.927688297180175,
+            "z": 3
+          },
+          "camelPrompt": null,
+          "camelCalled": false,
+          "singer": "wild",
+          "singerCallerHere": false,
+          "singerHead": {
+            "x": -202.84428180563293,
+            "y": 27.56262937490562,
+            "z": 94.79844893212254
+          },
+          "singerHeading": -0.41861259450670696,
+          "singerStamina": 1,
+          "singerPassHere": false,
+          "singerDiving": false,
+          "singerSurging": false,
+          "nests": [],
+          "boss": null,
+          "cantor": null,
+          "mountain": null
+        },
+        {
+          "at": "2026-12-13T20:44:39.736Z",
+          "kind": "goal",
+          "quest": "main_02_lastwater",
+          "step": "brask",
+          "panel": null,
+          "x": -28.51698062678755,
+          "y": 14.092374281361948,
+          "z": -11.032693846994164
+        },
+        {
+          "at": "2026-12-13T20:44:39.876Z",
+          "kind": "finish",
+          "state": {
+            "quest": "main_02_lastwater",
+            "step": "brask",
+            "layout": "portrait",
+            "time": 11.063968000000015,
+            "x": -28.647478918712146,
+            "y": 14.184576283544551,
+            "z": -11.273619863116267,
+            "grounded": false,
+            "hp": 145,
+            "maxHp": 145,
+            "water": 3,
+            "level": 2,
+            "checkpoint": {
+              "x": -8,
+              "y": 0,
+              "z": 14
+            }
+          },
+          "blocked": false,
+          "exceptions": []
+        }
+      ],
+      "visited": [
+        {
+          "step": "nettle",
+          "time": 0.6831999999999999,
+          "x": -8.000003743506795,
+          "y": -12.82257299475958,
+          "z": 13.99999186573632,
+          "hp": 145,
+          "water": 3,
+          "prompt": null,
+          "lashHint": ""
+        },
+        {
+          "step": "nettle",
+          "time": 6.431533999999999,
+          "x": -23.650029243950705,
+          "y": -12.958613892573963,
+          "z": 2.7849883387379464,
+          "hp": 145,
+          "water": 3,
+          "prompt": null,
+          "lashHint": ""
+        },
+        {
+          "step": "load",
+          "time": 7.764634000000004,
+          "x": -23.65002249389289,
+          "y": -12.958616064265412,
+          "z": 2.7848480997421916,
+          "hp": 145,
+          "water": 3,
+          "prompt": {
+            "id": "npc_nettle",
+            "text": "Talk to Old Nettle"
+          },
+          "lashHint": "Catch Nettle\u2019s load"
+        },
+        {
+          "step": "rock",
+          "time": 8.414434000000007,
+          "x": -23.65001953874677,
+          "y": -12.958617067845521,
+          "z": 2.7847872687303266,
+          "hp": 145,
+          "water": 3,
+          "prompt": null,
+          "lashHint": ""
+        },
+        {
+          "step": "rock",
+          "time": 9.547568000000012,
+          "x": -24.601540389172293,
+          "y": -6.265378732830037,
+          "z": 0.15353425973552248,
+          "hp": 145,
+          "water": 3,
+          "prompt": null,
+          "lashHint": ""
+        }
+      ]
+    }
+  ]
+}
