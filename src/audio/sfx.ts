@@ -8,6 +8,7 @@ import type { P } from './synth';
 import { ROAD_PHRASES, ROAD_VOICES, VOICE_DUR, VOICE_PITCH, voiceInstrument, writeVoice, type VoiceName } from './voices';
 import { FIELD_SOUNDS } from './fieldSounds';
 import { LIFE_SOUNDS } from './lifeSounds';
+import { MOUNTAIN_SOUNDS } from './mountainSounds';
 
 export interface Recipe {
   /** Rendered length in seconds (for loops: the final loop length). */
@@ -176,6 +177,7 @@ function voiceStrike(voice: VoiceName): Recipe {
 export const SFX: Record<string, Recipe> = {
   ...FIELD_SOUNDS,
   ...LIFE_SOUNDS,
+  ...MOUNTAIN_SOUNDS,
   ...Object.fromEntries(ROAD_VOICES.map((voice) => [voiceInstrument(voice), voiceStrike(voice)])),
   voice_heart: voiceStrike('heart'),
   ...Object.fromEntries(ROAD_VOICES.map((voice) => [`voice_call_${voice}`, {
