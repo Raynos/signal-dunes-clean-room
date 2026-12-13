@@ -12,7 +12,9 @@ export function observe() {
   const distance = (p) => Math.hypot(p.x - player.x, p.z - player.z);
   const main = g.quests.getTracker().find((row) => row.kind === 'main');
   const pin = g.quests.getWaypoints().find((way) => way.kind === 'main');
-  const step = main && g.quests.currentStep(main.questId)?.id;
+  const mainStep = main && g.quests.currentStep(main.questId);
+  const objective = main?.objectives?.find((o) => !o.done && !o.optional);
+  const def = mainStep?.objectives.find((o) => o.text === objective?.text);
   const route = pin ? g.routes?.routeTo({ ...pin, name: pin.label }) : null;
   const enemy = g.actors.list.filter((a) => a.kind !== 'target' && a.faction === 'hostile' && a.alive && a.targetable !== false
     && Math.abs(a.pos.y - player.y) < 9 && distance(a.pos) <= 90).map((a) => ({
@@ -42,7 +44,8 @@ export function observe() {
     panel: g.ui.panel, title: g.titleActive, layout: g.ui.root.dataset.layout, pads, choices,
     device: g.input.device, audio: g.audio.unlocked, paused: g.paused, time: g.time.real,
     heading: g.motor.yaw, checkpoint: point(g.player.respawnPoint),
-    area: g.discovery.areaName, quest: main?.questId, step, objective: main?.objectives?.find((o) => !o.done && !o.optional)?.text,
+    area: g.discovery.areaName, quest: main?.questId, step: mainStep?.id, objective: objective?.text,
+    requirement: def ? { kind: def.type, id: def.id, npc: def.npc, tag: def.tag, target: def.target, flag: def.flag } : null,
     pin, route: route ? { next: route.next, final: route.final, distance: route.distance, blocked: route.blocked } : null,
     nearby, prompt: g.interact?.nearest ? { id: g.interact.nearest.id, text: g.interact.nearest.prompt } : null,
     enemy, lock: g.combat.lockTarget?.id, inCombat: g.combat.inCombat, action: g.combat.action?.anim,
@@ -50,7 +53,8 @@ export function observe() {
     grip: target ? { ...point(target), id: rig?.choice?.anchor?.id, kind: rig?.choice?.kind } : null,
     grips, targets, aimOrigin: point(g.cam.aimOrigin), aimDir: point(g.cam.aimDir),
     load: g.worldState?.lesson.load.active ? point(g.worldState.lesson.load.pos) : null, warnings,
-    rider: g.camels.mounted?.id || g.singer?.hasPlayer || false, singer: g.singer?.mode,
+    rider: g.camels.mounted?.id || g.singer?.hasPlayer || false, camel: point(g.camels.owned?.pos), camelPrompt: g.camels.prompt,
+    singer: g.singer?.mode,
     boss: g.boss?.active ? { id: g.boss.id, phase: g.boss.phase, name: g.boss.name, hp: g.boss.hpFrac } : null,
   };
 }

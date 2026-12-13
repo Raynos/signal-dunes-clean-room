@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ab, browserUrlAsync, connect } from '../../media/cdp.mjs';
+import { ab, connect } from '../../media/cdp.mjs';
 
 export const delay = (ms) => new Promise((done) => setTimeout(done, ms));
 export const wrapped = (radians) => Math.atan2(Math.sin(radians), Math.cos(radians));
@@ -25,13 +25,16 @@ export class Phone {
 
   static async attach({ session, directory, profile }) {
     mkdirSync(directory, { recursive: true });
+    const cli = (...args) => ab(session, '--idle-timeout', '1h', ...args);
+    let endpoint;
     try {
-      await ab(session, 'get', 'cdp-url');
+      endpoint = await cli('get', 'cdp-url');
     } catch {
-      if (profile) await ab(session, '--profile', resolve(profile), 'open', 'about:blank');
-      else await ab(session, 'open', 'about:blank');
+      if (profile) await cli('--profile', resolve(profile), 'open', 'about:blank');
+      else await cli('open', 'about:blank');
+      endpoint = await cli('get', 'cdp-url');
     }
-    return new Phone(await connect(await browserUrlAsync(session)), directory);
+    return new Phone(await connect(endpoint.split('\n').pop().trim()), directory);
   }
 
   async rotate(orientation) {
@@ -125,13 +128,19 @@ export class Phone {
     const length = Math.max(1, Math.hypot(x, y));
     const radius = stick.radius || 56;
     const fingers = [{ x: stick.x, y: stick.y, id: 1 }];
+    let slideByDodge = false;
     if (pad) {
-      const button = await this.point(`.sd-ui [data-action="${pad}"]`);
+      let button = await this.point(`.sd-ui [data-action="${pad}"]`);
+      if (!button && pad === 'slide') {
+        button = await this.point('.sd-ui [data-gesture="dodge"]');
+        slideByDodge = Boolean(button);
+      }
       if (button) fingers.push({ x: button.x, y: button.y, id: 2 });
     }
     await this.release();
     await this.start(fingers);
     await delay(34);
+    if (slideByDodge) fingers[1] = { ...fingers[1], y: fingers[1].y + 24 };
     await this.move([{ x: stick.x + (x / length) * radius, y: stick.y - (y / length) * radius, id: 1 }, ...fingers.slice(1)]);
     await delay(ms);
     await this.release();
