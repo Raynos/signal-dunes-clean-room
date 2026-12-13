@@ -37,7 +37,9 @@ const read=`(()=>{
         const above=s.y-(h.onTerrain?g.terrain.heightAt(s.x,s.z):h.floorY);
         return {x:h.x,z:h.z,hit:h.hit,age:h.t-h.delay,gap,width:h.w,above,reach:h.reach};
       });
-      return {state:u.state,yaw:u.yaw,moveT:u.moveT,rams:u.log.rams,breaks:u.log.coreBreaks,rings,hits:u.hazards.hits,
+      const flight=!g.singer.hasPlayer&&u.phase>=2&&g.singer.segments.some(p=>p.pos.distanceTo(m.pos)<51)
+        ? {eye:g.camera.position,look:g.camera.quaternion,field:g.camera.fov,sections:g.singer.segments.map(a=>[...a.pos.toArray(),...a.dir.toArray(),a.radius])} : null;
+      return {state:u.state,yaw:u.yaw,moveT:u.moveT,rams:u.log.rams,breaks:u.log.coreBreaks,rings,flight,hits:u.hazards.hits,
         ground:g.terrain.heightAt(s.x,s.z),speed:g.singer.speed,safe:g.singer.riderInvulnerable,wear:u.bearing.feet.map(f=>f.fall),
         hp:u.cores.map(c=>Math.round(c.hp)),cover:g.wakes.sample(s.x,s.z,{}).sheltered};
     })():null,
