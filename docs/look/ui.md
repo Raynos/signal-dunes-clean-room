@@ -236,6 +236,8 @@ After closing Chart, unlocked mouse movement now steers immediately over the pla
 
 Reproduce with `node tools/look/touch/input-resume.mjs --strict --save /tmp/combat-evidence/keyboard/1797177294989-5-rock.json` in an empty proof profile. This run uses Chrome native input dispatch and the default capture setting.
 
+The packed build based on `8873755` repeated this sequence. Chrome refused pointer lock on resume and the desktop turned .308 rad after M, a canvas click and Escape. Later touch turns in the same tab measured .444 rad after Continue, after closing the rotated Chart and after rotating back to landscape. The previously held stick went from (.826, .327) to (0, 0). The input tool reported zero errors and runtime warnings. [Packed input measurements](ui-proof/first-visit/lock-packed-integrated.json)
+
 ### First visit · A steady view at the gate
 
 The saved Lastwater route repeated the visitor's diagonal correction and full side step beside the south gate. With the old travel assist those held stick inputs turned the portrait camera −.454 and +2.259 rad. The successive side step moved 3.51 m along the travel axis while the stick pointed straight left. Velocity was steering the camera, and that camera in turn redefined the stick axes. Forward drift now eases out with real lateral input or when blocked movement slides in a substantially different direction. The established slide, riding and duel framing remain separate.
