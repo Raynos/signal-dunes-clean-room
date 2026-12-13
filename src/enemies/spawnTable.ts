@@ -120,11 +120,11 @@ export const SPAWN_POINTS: SpawnPointDef[] = [
   P('jk_c_2', 'jackal', 3, 30, -30, 7, 4, 5),
 
   // --- Redwall (L10-13) ----------------------------------------------------------------------
-  P('rai_rw_1', 'raider', 3, 140, -14, 7, 10, 11),
-  P('mk_rw_1', 'marksman', 1, 167, -23, 3, 10, 10),
-  // (one sentry, not a pack: Captain Rusk at the gate is the fight here, and the story reaches him
-  //  at level 8-9, so what stands within earshot of the gate is the low end of Redwall)
-  P('rai_narrows', 'raider', 1, 176, 4, 4, 10, 10),
+  P('rai_rw_1', 'raider', 3, 132, -9, 6, 10, 11),
+  P('mk_rw_1', 'marksman', 1, 135, -16, 3, 10, 10),
+  // The western bend and eastern approach are patrolled, leaving the
+  // Banner lift's delivery point and Rusk's turning circle unobstructed.
+  P('rai_narrows', 'raider', 1, 119, 19, 4, 10, 10),
   P('mk_narrows', 'marksman', 1, 122, 36, 3, 12, 12),
   P('rdr_rw_2', 'rider', 2, 232, 4, 6, 12, 13),
   P('rai_pool', 'raider', 2, 220, -30, 6, 11, 12),
@@ -136,7 +136,7 @@ export const SPAWN_POINTS: SpawnPointDef[] = [
   // on the Hold itself, up the whip climb: the Banner's nest is not left empty
   P('rai_hold', 'raider', 3, 216, 58, 6, 12, 13),
   P('mk_hold', 'marksman', 2, 200, 38, 5, 13, 13),
-  P('rai_gate', 'raider', 2, 206, -4, 4, 12, 13),
+  P('rai_gate', 'raider', 2, 215, -2, 3, 12, 13),
   P('rai_n_mesa', 'raider', 2, 234, -99, 6, 12, 13),
 
   // --- The Glass Flats (L6-11) ---------------------------------------------------------------
