@@ -55,6 +55,8 @@ export interface GameEvents {
     x: number; y: number; z: number; killed: boolean; weak?: boolean; blocked?: boolean;
   };
   'combat:miss': { attacker: ActorRef; x: number; y: number; z: number; surface?: SurfaceKind };
+  /** A committed hostile hit that passed through the courier during a dodge. */
+  'combat:evaded': { attacker: ActorRef };
   'combat:state': { inCombat: boolean };
   'actor:spawned': { actor: ActorRef };
   'actor:died': { actor: ActorRef; killer: ActorRef | null; xp: number };
