@@ -96,6 +96,8 @@ export interface Brain {
   busyDone?(e: Enemy, id: string): void;
   /** Every frame while alive, after the state logic and before movement. */
   tick?(e: Enemy, dt: number): void;
+  /** Authored grip points and hit volumes follow the visible pose, including its pitch. */
+  posed?(e: Enemy): void;
   /** Riders: the mount died or vanished under them. */
   onMountLost?(e: Enemy): void;
 }
@@ -369,7 +371,7 @@ export class Enemy extends Actor {
     }
     this.pos.y = this.groundY;
 
-    this.brain = brainFor(def.archetype);
+    this.brain = brainFor(def.archetype, this.eliteId);
     this.brain.init(this);
     this.snapGround();
     this.root.position.set(this.pos.x, this.groundY, this.pos.z);
@@ -577,6 +579,7 @@ export class Enemy extends Actor {
   private commit(a: AttackDef): void {
     this.atkLocked = true;
     this.atkYaw = this.yaw;
+    this.face(this.atkYaw, 0);
     this.atkX = ctx.px;
     this.atkZ = ctx.pz;
     const t = a.tele;
@@ -997,7 +1000,7 @@ export class Enemy extends Actor {
     abortToken(this);
     this.tokenCool = 0;
     this.targetable = false;
-    if (this.weak) this.weak.active = false;
+    for (const weak of this.zones) weak.active = false;
     // Carry the killing blow's impulse into the death.
     let dx = hit.dirX ?? 0, dz = hit.dirZ ?? 0;
     const a = hit.attacker;
@@ -1271,8 +1274,9 @@ export class Enemy extends Actor {
     if (this.rootOverride) this.root.position.copy(this.rootOverride);
     else this.root.position.set(this.pos.x, this.groundY, this.pos.z);
     this.root.rotation.y = this.yaw;
-    this.updateWeak();
     this.visual?.update(dt);
+    this.updateWeak();
+    if (this.alive) this.brain.posed?.(this);
   }
 
   private updateWeak(): void {
