@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CreaturePose, WalkerAppearance } from '../core/contracts';
 import { G } from '../core/g';
+import { EWER, makeEwer } from './fennPose';
 import type { HumanoidBody, Outfit } from '../entities/humanoidBody';
 import { clamp01 } from '../core/math';
 import { Batch, M, S, latheGeo, makePropMaterial, sheetGeo, type AddOpts } from '../world/dressing/kit';
@@ -102,11 +103,12 @@ function beltMesh(outfit: Outfit, look: WalkerAppearance): THREE.Mesh | null {
   return batch.build(makePropMaterial(), 'Walker dressings');
 }
 
-function toolMesh(seed: number, look: WalkerAppearance): THREE.Mesh {
+function toolMesh(seed: number, look: WalkerAppearance, waterseller: boolean): THREE.Mesh {
   const b = new Batch(seed);
   const binding = { ...TWINE, color: look.trim };
   switch (look.gear) {
     case 'jug':
+      if (waterseller) { makeEwer(b); break; }
       pot(b, BOTTLE);
       ring(b, .094, .011, 0, .025, 0, binding, Math.PI / 2);
       b.beam(-.055, .14, -.005, -.12, .052, -.004, .021, { ...RAW_HIDE, round: true });
@@ -274,7 +276,7 @@ export class TravelerGear {
   private readonly sourceRotation = new THREE.Quaternion();
   private readonly destinationRotation = new THREE.Quaternion();
 
-  constructor(private readonly body: HumanoidBody, private readonly look: WalkerAppearance, private readonly streetRange = Infinity) {
+  constructor(private readonly body: HumanoidBody, private readonly look: WalkerAppearance, private readonly streetRange = Infinity, private readonly waterseller = false) {
     this.cloth = beltMesh(body.outfit, look);
     if (this.cloth) {
       // Thin belts lie against the clothed body. Keep their own shadows
@@ -283,7 +285,7 @@ export class TravelerGear {
       this.cloth.userData.liesOnCoat=true;
       body.bones.spine.add(this.cloth);
     }
-    this.prop = look.gear === 'patch' ? null : toolMesh(body.outfit.seed, look);
+    this.prop = look.gear === 'patch' ? null : toolMesh(body.outfit.seed, look, waterseller);
     if (this.prop) {
       this.prop.userData.walkerKit=true;
       this.prop.matrixAutoUpdate = true;
@@ -296,7 +298,8 @@ export class TravelerGear {
     const bone = place === 'right' ? this.body.bones.handR : place === 'left' ? this.body.bones.handL :
       this.look.gear === 'visor' ? this.body.bones.head : this.body.bones.spine;
     const hip = this.look.gear === 'snuffer' || this.look.gear === 'cup' ? -.229 : .23;
-    const grip: Mount = this.look.gear === 'snuffer' ? [0, -.075, -.083, -Math.PI / 2, .04] :
+    const grip: Mount = this.waterseller && this.look.gear === 'jug' ?
+      [EWER.lateral, -EWER.forward, -EWER.drop, Math.PI / 2] : this.look.gear === 'snuffer' ? [0, -.075, -.083, -Math.PI / 2, .04] :
       [0, -.09, -.04, (this.look.gear === 'hammer' || this.look.gear === 'brush' ? -1 : 1) * Math.PI / 2];
     const m: Mount = place === 'body' ? IDLE[this.look.gear] ?? [hip, -.29, -.017, 0, .3, -.13] : grip;
     if (transition) {
@@ -349,13 +352,13 @@ export class TravelerGear {
     }
   }
 
-  workTip(out: THREE.Vector3): boolean {
+  workTip(out: THREE.Vector3, base = false): boolean {
     if (!this.prop || this.placement !== 'right' || this.handoff < 1) return false;
     if (this.look.gear === 'jug') {
-      this.prop.localToWorld(out.set(0, .190, 0));
+      this.prop.localToWorld(out.set(0, base ? -.15 : this.waterseller ? EWER.lip : .190, 0));
       return true;
     }
-    if (this.look.gear !== 'hammer') return false;
+    if (base || this.look.gear !== 'hammer') return false;
     this.prop.localToWorld(out.set(-.079, .305, .013));
     this.prop.localToWorld(this.strikingFace.set(.089, .3, .013));
     if (this.strikingFace.y < out.y) out.copy(this.strikingFace);

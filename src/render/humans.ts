@@ -14,6 +14,7 @@ import { atmo } from './atmosphere';
 import { replaceChunk } from './air';
 import { makePose } from './creatures/beastKit';
 import { TravelerGear, travelerOutfit } from './travelers';
+import { pourWater } from './fennPose';
 import { poseTraveler } from './travelerGestures';
 import { BannerPose } from './bannerPose';
 import { poseResident, residentLook } from './residents';
@@ -205,7 +206,7 @@ export class HumanVisual implements CreatureVisual {
     this.resident = o.resident;
     if (this.resident) this.fieldProp = FieldHandProp.make(this.resident, this.body.bones.handR);
     this.leftPorter = o.traveler?.carrySide === 'left';
-    if (o.traveler) this.traveler = new TravelerGear(this.body, o.traveler, o.resident ? 25 : Infinity);
+    if (o.traveler) this.traveler = new TravelerGear(this.body, o.traveler, o.resident ? 25 : Infinity, o.resident === 'fenn');
     if (o.weapon) {
       const mat = this.body.material, prev = mat.onBeforeCompile, key = mat.customProgramCacheKey();
       mat.onBeforeCompile = (shader, r) => {
@@ -286,9 +287,15 @@ export class HumanVisual implements CreatureVisual {
     } else { d.action = null; d.actionT = 0; }
     if (this.resident) poseResident(this.resident, d, p, this.body.outfit.seed);
     else if (this.traveler) poseTraveler(d, p, this.body.outfit.seed, this.leftPorter);
+    else if (this.banner) {
+      const loaded = p.gesture === 'windup';
+      d.expression = { attention: p.dead < 0 ? .94 : 0, voice: 0,
+        brow: p.opening ? .12 : loaded ? -.93 : -.42, squint: p.dead >= 0 ? 1 : loaded ? .31 : .13 };
+    }
     this.anim.update(dt, d);
     if(this.banner)this.banner.update(p,this.body,this.anim,this.weapon!,this.root,this.scale);
     else if(p.mounted&&p.dead<0)this.anim.sitOnCamel(1,this.scale);
+    if (this.resident === 'fenn' && a === 'work' && p.gesture === 'pour_cups') pourWater(this.anim, d.actionT);
     this.traveler?.update(p, dt);
     this.fieldProp?.update(p);
     // the sand takes the body
@@ -301,7 +308,7 @@ export class HumanVisual implements CreatureVisual {
     const b = this.body.bones;
     if (name === 'head' || name === 'weak') { b.head.getWorldPosition(out); out.y += 0.08 * this.scale; return true; }
     if (name === 'muzzle' && this.weapon) { out.set(0, 0.03, RANGED.has(this.cls!) ? -1.1 : -0.7); this.weapon.localToWorld(out); return true; }
-    if (name === 'tool_tip' && this.traveler?.workTip(out)) return true;
+    if (name === 'tool_tip' || name === 'tool_base') return !!this.traveler?.workTip(out, name === 'tool_base');
     if (name === 'hand_r' || name === 'handR') { b.handR.getWorldPosition(out); return true; }
     if (name === 'hand_l' || name === 'handL') { b.handL.getWorldPosition(out); return true; }
     b.chest.getWorldPosition(out);
@@ -334,7 +341,13 @@ const ENEMY: Record<string, { o: () => Outfit; w: string; scale?: number; offhan
   deadeye_vane: { o: () => outfit(O.raider, { seed: 24, head: 'hood', goggles: true, pauldron: 'left', skirt: 0.55, build: 1.02, colors: { tunic: 0x1c1c22, head: 0x8f1f1a, scarf: 0xc9a25a, cloak: 0x8f1f1a, metal: 0xc9a25a } }), w: 'rifle', scale: 1.2 },
   rider: { o: () => outfit(O.raider, { seed: 32, skirt: 0.3, colors: { scarf: 0xb8562a } }), w: 'lance' },
   rider_gilded: { o: () => outfit(O.raider, { seed: 33, colors: { tunic: 0x6a4a1a, metal: 0xd8b04a, head: 0xd8b04a, scarf: 0xf0e0b0, cloak: 0x8a6a2a } }), w: 'lance', scale: 1.05 },
-  captain_rusk: { o: () => outfit(O.raider, { seed: 34, build: 1.18, colors: { tunic: 0x1c1512, metal: 0xc9a25a, head: 0xc9a25a, scarf: 0x8f1f1a, cloak: 0x8f1f1a, trim: 0xc9a25a } }), w: 'lance', scale: 1.22 },
+  captain_rusk: { o: () => outfit(O.raider, {
+    seed: 34, build: 1.18, skirt: .285,
+    captain: { jaw: .036, cheeks: .055, nose: 1.19, mouth: 1.08, brow: 2.5, eyes: 1.04,
+      weathering: .92, hair: 0x32201e, iris: 0x90501f, scar: 1 },
+    colors: { tunic: 0x39313a, trousers: 0x362930, wraps: 0x724439, leather: 0x4c2f24,
+      metal: 0xb58145, head: 0x383534, skin: 0x9e5e40, scarf: 0xb82d19, cloak: 0x9e201c, trim: 0xe2a654 },
+  }), w: 'lance', scale: 1.22 },
   bonepicker: { o: () => outfit(O.pilgrim, { seed: 42, build: 1.0, head: 'wrap', goggles: true, pauldron: 'left', skirt: 0.3, bracers: true, colors: { tunic: 0x8a7a66, trim: 0xe6dcc4, trousers: 0x4a4038, wraps: 0xd8cdb4, leather: 0x3a2c22, scarf: 0x5a4a3c, head: 0xe6dcc4, metal: 0xe6dcc4, cloak: 0x5a4a3c } }), w: 'club' },
   bonepicker_elder: { o: () => outfit(O.pilgrim, { seed: 43, build: 1.1, head: 'helm', goggles: false, pauldron: 'both', skirt: 0.5, bracers: true, colors: { tunic: 0x5a4a44, trim: 0xf0e8d8, trousers: 0x3a302c, wraps: 0xe6dcc4, leather: 0x2a1e18, scarf: 0x7a2a22, head: 0xf0e8d8, metal: 0xf0e8d8, cloak: 0x3a2a26 } }), w: 'club', scale: 1.12 },
   cantor: { o: () => outfit(O.pilgrim, { seed: 52, build: 1.12, head: 'hood', veil: true, goggles: false, skirt: 0.78, pauldron: 'both', bracers: true, colors: { tunic: 0x2c4250, trim: 0x9af0e0, trousers: 0x1c2830, wraps: 0x34485a, leather: 0x1a2026, scarf: 0x9af0e0, head: 0x22323e, metal: 0xc9a25a, cloak: 0x24343f } }), w: 'staff', scale: 1.4, aura: 0x9af0e0 },

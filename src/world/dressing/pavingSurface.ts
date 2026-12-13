@@ -50,11 +50,7 @@ export const pavingSurface=/* glsl */`
     polish=clamp(.49+.85*glaze-.52*smoothEdge+.65*(lime.r-.47),0.,1.);
     wet=.32*polish;
   }
-  vec3 eyeU=dFdx(-vViewPosition),eyeV=dFdy(-vViewPosition);
-  vec3 gradS=cross(eyeV,normal),gradT=cross(normal,eyeU);
-  float jac=dot(eyeU,gradS);
-  vec3 change=sign(jac)*(dFdx(height)*gradS+dFdy(height)*gradT)/max(abs(jac),.0000001);
-  normal=normalize(normal-change*min(.62,.73/max(.0001,length(change))));
+  normal=wornNormal(normal,-vViewPosition,height,.62,.73);
   vec3 N=normalize((vec4(normal,0.)*viewMatrix).xyz);
   float gloss=pow(max(dot(N,normalize(Vw+uSunDir)),0.),mix(19.,58.,wet));
   float rim=pow(1.-abs(dot(N,Vw)),3.);

@@ -1,8 +1,9 @@
 import { parseArgs } from 'node:util';
 import { resolve } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { Phone, delay, wrapped } from './phone.mjs';
 import { observeScript } from './observe.mjs';
+import { hudMeasureScript } from './hud-measure.mjs';
 
 const { values: options } = parseArgs({ options: {
   url: { type: 'string', default: 'http://127.0.0.1:5474/' },
@@ -18,6 +19,8 @@ const { values: options } = parseArgs({ options: {
   reload: { type: 'boolean', default: false },
   'lash-receipt': { type: 'boolean', default: false },
   'watch-receipt': { type: 'boolean', default: false },
+  'interface-receipt': { type: 'boolean', default: false },
+  'rotate-at': { type: 'string' },
   verifyMenus: { type: 'boolean', default: false },
   verifyMount: { type: 'boolean', default: false },
   'ram-legs': { type: 'boolean', default: false },
@@ -102,6 +105,8 @@ let recordOnContinue = false;
 let warned = false;
 let interrupted = false;
 const watchFrames = new Set();
+const interfaceFrames = new Set();
+let rotatedForStory = false;
 process.on('SIGINT', () => { interrupted = true; });
 
 try {
@@ -129,7 +134,14 @@ try {
   while (!interrupted && Date.now() - begin < Number(options.seconds) * 1000) {
     const s = await read();
     if (!s) throw new Error('The live page stopped providing state.');
+    if (options['rotate-at'] && s.step === options['rotate-at'] && !s.panel && !rotatedForStory) {
+      rotatedForStory = true;
+      await phone.rotate(phone.orientation === 'portrait' ? 'landscape' : 'portrait');
+      phone.log('route-rotation', { step: s.step, rider: s.rider, orientation: phone.orientation });
+      continue;
+    }
     if (options['watch-receipt'] && ['rock','brask'].includes(s.step) && !s.panel) await recordWatch(s);
+    if (options['interface-receipt'] && !s.panel) await recordInterface(s);
     const reachedStop = options.until.startsWith('rest_') && s.mode !== 'external' &&
       await phone.page.eval(`${saveStop} === ${JSON.stringify(options.until)}`);
     if (s.panel === 'ending' || s.step === options.until || s.quest === options.until || reachedStop) {
@@ -180,8 +192,35 @@ try {
     await phone.release();
     const s = await read().catch(() => null);
     if (s && !s.panel && s.hp > 0 && (!options['leave-active'] || warned || interrupted)) await phone.pad('pause').catch(() => false);
+    if (options['interface-receipt']) {
+      const saved = await phone.page.eval(`localStorage.getItem('signal-dunes.save.v2')`).catch(() => null);
+      if (saved) writeFileSync(resolve(directory, 'actual-save.json'), saved);
+    }
     phone.log('finish', { state: s, blocked: warned, exceptions: phone.audioWarnings });
   } finally { phone.page.close(); }
+}
+
+async function recordInterface(s) {
+  let phase;
+  if (s.step === 'practice' && /^(hit|shoot)/i.test(s.objective)) {
+    const target = /^shoot/i.test(s.objective) ? 'kites' : 'posts';
+    phase = `range-${target}-${s.ads ? 'aim' : (s.stance === 'ranged' ? 'draw' : 'field')}`;
+  } else if (s.step === 'practice') phase = 'range-turn-in';
+  else if (s.step === 'razor' && s.rider) phase = 'first-road-mounted';
+  else if (s.step === 'razor' && s.mode === 'slide') phase = 'edge-slide';
+  else if (s.step === 'spire_fight' && s.warnings.length) phase = 'erg-tell';
+  else if (s.step === 'spire_fight' && s.inCombat && s.requirement?.kind === 'kill') {
+    phase = s.objectiveProgress >= 3 ? 'erg-later-fight' : 'erg-first-fight';
+  }
+  if (!phase || interfaceFrames.has(phase)) return;
+  interfaceFrames.add(phase);
+  const hud = await phone.page.eval(hudMeasureScript);
+  const notices = await phone.page.eval(`[...document.querySelectorAll('.w-banner.go, .track-line, .w-caption:not([hidden])')].map(n=>n.innerText?.trim())`);
+  phone.log('interface-route', {
+    phase, position: [s.x, s.y, s.z], health: s.hp, target: s.enemy.find(a => a.id === s.lock)?.name,
+    warnings: s.warnings.map(w => ({ kind: w.kind, remaining: w.remaining })), notices, hud,
+  });
+  await phone.screenshot(phase);
 }
 
 async function recordWatch(s) {
@@ -392,6 +431,15 @@ function killProgress(s) {
 async function step(s) {
   if (s.mode === 'dead' || s.canPlay === false || (s.mode === 'external' && !s.rider)) { await delay(260); return; }
   if (await drinkIfNeeded(s)) return;
+  const toTheErg = s.step === 'spire_fight' && s.requirement?.kind === 'reach';
+  const onTheRoad = toTheErg || (!s.inCombat && ['archivist','razor','surf'].includes(s.step));
+  if (options['interface-receipt'] && s.stance === 'ranged' && !s.action && s.pads.swap && onTheRoad) {
+    if (!await phone.pad('swap', 570)) throw new Error('Hold Swap is unavailable for the holster lesson.');
+    await phone.waitFor('G.combat.stance==="none"', 1800);
+    phone.log('holster-lesson', { step: s.step, layout: s.layout, from: s.stance, to: (await read()).stance });
+    await phone.screenshot('holster-lesson');
+    return;
+  }
   if (s.step === 'mount') { await mount(s); return; }
   if (s.step === 'razor' && s.rider && /^Dismount/.test(s.route?.next.name ?? '')) {
     await delay(280);
@@ -485,6 +533,12 @@ async function step(s) {
   if (s.step === 'spire_fight' && s.rider) {
     if (!await phone.pad('interact')) throw new Error('The mounted layout does not expose Dismount.');
     await delay(670);
+    return;
+  }
+  if (options['interface-receipt'] && s.step === 'spire_fight' && s.requirement?.kind === 'interact') {
+    if (await useNearby(s, s.requirement.id)) return;
+    const next = s.route?.next ?? s.pin;
+    if (next) await drive(s, next, 615, s.inCombat && s.grounded ? 'dash' : '');
     return;
   }
   const kill = s.requirement?.kind === 'kill' ? s.requirement : null;
@@ -603,6 +657,10 @@ async function approachErg(s) {
   const name = next.name ?? '';
   const atShoulder = s.z < 87 && s.y < 8 && dist(s, RAZOR_STOPS[0]) < 13;
   const runout = ERG_CAIRNS[0];
+  if (!s.rider && next.id === 'threadneedle_traverse') {
+    await drive(s, next, 510);
+    return;
+  }
   if (atShoulder && s.z < 80 && s.y < -5.8 && (razorStation > 2 || ergRidgeReached || ergRunoutReached)) {
     razorStation = 0;
     shoulderAround = -1;

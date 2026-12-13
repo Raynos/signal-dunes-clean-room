@@ -1,0 +1,80 @@
+{
+  "sources": [
+    "Intact earned Chapter II Archivist checkpoint, native landscape touch.",
+    "Intact completed touch expedition, native desktop keyboard and mouse."
+  ],
+  "handover": [
+    {
+      "at": "2026-12-13T21:14:13.640Z",
+      "kind": "continued",
+      "x": -8,
+      "z": 14,
+      "step": "archivist",
+      "audio": true,
+      "layout": "landscape"
+    },
+    {
+      "at": "2026-12-13T21:14:19.328Z",
+      "kind": "onnoway-erg-key-held",
+      "visible": true,
+      "bone": "handR",
+      "page": "give_voice_key",
+      "time": 5.415699999999997,
+      "hp": 145,
+      "waterskin": 3,
+      "keyAlreadyEarned": false
+    },
+    {
+      "at": "2026-12-13T21:14:30.963Z",
+      "kind": "onnoway-erg-key-earned",
+      "earned": true,
+      "health": 170,
+      "water": 3,
+      "elapsed": 17.18096600000005
+    }
+  ],
+  "memory": {
+    "wall": {
+      "visible": true,
+      "triangles": 1968,
+      "done": true
+    },
+    "entered": {
+      "id": "rusk",
+      "fight": "rusk",
+      "elapsed": 0.05,
+      "stage": "fight",
+      "won": 0,
+      "total": 1,
+      "waterBudget": 3
+    },
+    "returned": {
+      "at": "2026-12-13T21:16:04.818Z",
+      "verified": true,
+      "result": {
+        "id": "rusk",
+        "outcome": "left",
+        "won": 0,
+        "elapsed": 0.4832999999999993,
+        "waterUsed": 0
+      },
+      "records": {
+        "rusk": {
+          "attempts": 1,
+          "clears": 0,
+          "best": null,
+          "waterUsed": 0
+        }
+      },
+      "position": [
+        -13.60825701415547,
+        -12.980888557740997,
+        -5.263243253610517
+      ],
+      "hp": 535,
+      "water": 3,
+      "done": true,
+      "wall": true
+    }
+  }
+}

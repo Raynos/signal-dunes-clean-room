@@ -101,6 +101,8 @@ export interface Outfit {
   /** Body armour worn over the tunic: a quilted jack, rib plates on a jack, or scale. */
   armour?: { kind: 'jack' | 'ribs' | 'scale'; col: number; plate?: number };
   resident?: { face: FaceFit; headwear: Headwear };
+  /** The rider at Red Gate has a fitted face and his own ceremonial kit. */
+  captain?: FaceFit;
 }
 
 export interface Ring {

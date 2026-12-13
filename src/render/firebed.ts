@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { raycastWorld } from '../core/physics';
 import { mulberry32 } from '../core/math';
-import { U, ATMO_PARS } from './atmosphere';
-import { HearthLight } from './firelight';
+import { U, ATMO_PARS, mood } from './atmosphere';
+import { HearthLight, OilSpill } from './firelight';
 
 const flameVS = /* glsl */ `
   uniform float uTime;
@@ -154,12 +154,15 @@ export function flameGeometry() {
 
 export function campfires(scene:THREE.Scene) {
   const bases: THREE.Vector3[]=[];
+  const wicks: THREE.Vector4[]=[];
   scene.traverse(o=>{
+    if(o.userData.oilWicks)wicks.push(...o.userData.oilWicks);
     for(const p of o.userData.hearths ?? []) {
       if(!bases.some(q=>q.distanceToSquared(p)<.4))bases.push(p);
     }
   });
   const light=new HearthLight(bases,raycastWorld);
+  const lamps=new OilSpill(wicks,raycastWorld);
   const geo=flameGeometry();
   const mat=new THREE.ShaderMaterial({
     vertexShader:flameVS,fragmentShader:flameFS,uniforms:{...U},
@@ -175,6 +178,7 @@ export function campfires(scene:THREE.Scene) {
   });
   return (eye:THREE.Vector3,t:number)=>{
     light.update(eye,t);
+    lamps.update(eye,t,Math.max(mood.stars,.38*mood.storm)*(1-U.uUnderground.value));
     for(const mesh of flames)mesh.visible=mesh.position.distanceToSquared(eye)<96*96;
   };
 }

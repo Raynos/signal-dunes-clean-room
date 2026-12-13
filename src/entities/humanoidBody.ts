@@ -194,13 +194,14 @@ export function fabric<T extends THREE.Material>(mat: T): T {
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
-        // what this is made of: 0 cloth, 1 leather, 2 metal, 3 skin, 4 glass
+        // 0 cloth, 1 leather, 2 bright metal, 3 skin, 4 glass, 5 eye, 6 chased metal
         float fCloth = 1.0 - smoothstep(0.3, 0.7, vFin);
         float fLeather = smoothstep(0.3, 0.7, vFin) * (1.0 - smoothstep(1.3, 1.7, vFin));
-        float fMetal = smoothstep(1.3, 1.7, vFin) * (1.0 - smoothstep(2.3, 2.7, vFin));
+        float fChased = smoothstep(5.3,5.7,vFin);
+        float fMetal = smoothstep(1.3, 1.7, vFin) * (1.0 - smoothstep(2.3, 2.7, vFin)) + fChased;
         float fSkin = smoothstep(2.3, 2.7, vFin) * (1.0 - smoothstep(3.3, 3.7, vFin));
-        float fEye = smoothstep(4.3, 4.7, vFin);
-        float fGlass = smoothstep(3.3, 3.7, vFin) - fEye;
+        float fEye = smoothstep(4.3, 4.7, vFin) - fChased;
+        float fGlass = smoothstep(3.3, 3.7, vFin) - fEye - fChased;
         vec2 fUv = vec2(vRest.x + vRest.z * 0.6, vRest.y);
         vec4 fbA = texture2D(uNoiseTex, vRest.xy * 2.3 + vRest.z * 1.7);
         vec4 fbS = texture2D(uNoiseTex, fUv * vec2(13.0, 1.1));  // slubs: long along the warp
@@ -222,6 +223,11 @@ export function fabric<T extends THREE.Material>(mat: T): T {
         diffuseColor.rgb *= 1.+fCloth*(.19*(scuff.a-.42)+.19*(fbS.r-.42));
         diffuseColor.rgb *= 1.0 + fSkin * 0.1 * (fbG.g - 0.5);
         diffuseColor.rgb *= 1.0 + fMetal * 0.16 * (fbG.b - 0.5);
+        // Oxidised low spots and pale lines on the ridges of the old brass.
+        float fOxide = smoothstep(.49,.745,.31*fbA.g+.43*fbG.r+.32*skinGrain.a);
+        float fScour = smoothstep(.54,.73,scuff.a*.69+fbS.g*.35);
+        diffuseColor.rgb *= mix(vec3(1.),vec3(.46,.63,.74),fChased*fOxide);
+        diffuseColor.rgb += vec3(.11,.079,.044)*fScour*fChased;
         // dust gathers low: boots and hems take on the colour of the sand
         float fHeight = vRest.y+.056*(scuff.a-.46)+.02*(fbG.g-.5);
         float fDark = smoothstep(.024,.12,dot(diffuseColor.rgb,vec3(.25,.65,.1)));
@@ -253,6 +259,7 @@ export function fabric<T extends THREE.Material>(mat: T): T {
         roughnessFactor = mix(roughnessFactor, .34+.27*fCloth,fWet);
         roughnessFactor = mix(roughnessFactor, 0.62, fSkin);
         roughnessFactor = mix(roughnessFactor, 0.3, fMetal);
+        roughnessFactor = mix(roughnessFactor,.47+.27*fOxide-.24*fScour,fChased);
         roughnessFactor = mix(roughnessFactor, 0.12, fGlass);
         roughnessFactor = mix(roughnessFactor, 0.24, fEye);
         // Diffuse wrap under the veil. Pigment and occlusion lie on the
@@ -273,11 +280,14 @@ export function fabric<T extends THREE.Material>(mat: T): T {
             *vec3(.21,1.24,1.65) * (.12+.74*facing) * strength;
         }
         metalnessFactor = mix(metalnessFactor, 0.9, fMetal);
+        metalnessFactor -= (.27+.27*fOxide)*fChased;
         {
           // metal and glass show the sky: a horizon band, blue above, sand below
           vec3 fRv = reflect(-normalize(vViewPosition), normal);
           vec3 fRw = normalize((vec4(fRv, 0.0) * viewMatrix).xyz);
           vec3 fEnv = fRw.y > 0.0 ? mix(uSkyHorizon * 1.25, uSkyZenith, pow(fRw.y, 0.45)) : mix(uSkyHorizon * 1.25, uAmbGround * 1.6, min(1.0, -fRw.y * 3.0));
+          vec3 fBurnish = mix(fFill, fEnv, .46+.27*fScour);
+          fEnv = mix(fEnv, mix(vec3(dot(fBurnish,vec3(.31,.56,.13))),fBurnish,.35)*(.91-.25*fOxide), fChased);
           float sunEye = pow(max(dot(fRw,uSunDir),0.),142.);
           totalEmissiveRadiance += fEye*(sunEye*uSunColor*.27 +
             fEnv*(.012+.12*pow(max(0.,fRw.y),4.))) * (1.-.96*uUnderground);

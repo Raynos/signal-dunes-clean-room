@@ -2140,6 +2140,48 @@ MEDIA_SHOTS.push({
   }
 });
 
+// Onnoway’s archive recorded from the same street, shelf and reading mark.
+MEDIA_SHOTS.push({
+  id:'proof/onnoway-archive', hour:'golden', keep:true,
+  sequence:['arrival','court','door','desk','old-wall','rubbings','new-wall','night'],
+  async setup(M,A) {
+    A.story('main_02_lastwater:archivist');
+    A.place(-12.22,-2.77,A.face(-12.22,-2.77,-16,-6));
+    M.cam({yaw:A.face(-12.22,-2.77,-16,-6),pitch:-.105});
+    await M.step(34);
+  },
+  async take(key,M,A) {
+    const views={
+      court:[[-13.07,-11.22,-3.79],[-16.7,-11.04,-8.44],57],
+      door:[[-19.56,-11.23,-5.45],[-17.05,-11.34,-9.48],58],
+      desk:[[-12.61,-11.22,-6.54],[-14.37,-11.95,-8.46],51],
+      'old-wall':[[-18.47,-11.26,-6.52],[-17.95,-11.43,-9.36],55],
+      rubbings:[[-17.69,-11.21,-5.47],[-16.02,-11.51,-8.06],54],
+      'new-wall':[[-13.15,-11.22,-5.48],[-15.13,-11.54,-8.10],55],
+      night:[[-13.07,-11.22,-3.79],[-16.7,-11.04,-8.44],57],
+    };
+    if(key==='rubbings'){
+      for(let i=1;i<=12;i++) A.g.collectibles.collect('tablet_'+String(i).padStart(2,'0'));
+      A.story('side_rubbings:twelve');
+      A.g.cheat.complete('side_rubbings');
+    }
+    if(key==='new-wall'){
+      A.g.story.set('sleeper_defeated');
+      for(const id of ['spire_erg','spire_wormgrave','spire_glass','spire_redwall']) A.g.story.set('spire_lit:'+id);
+      A.g.story.set('game_complete');
+    }
+    if(key==='night')await A.hour('night');
+    if(key!=='arrival'){
+      const [pos,at,fov]=views[key];
+      M.cam({pos,at,fov});
+    }
+    await M.step(key==='rubbings'?66:key==='night'?128:32);
+    const g=A.g, per=g.npcs.get('onnoway');
+    return { courier:g.motor.pos.toArray(),per:per?.pos.toArray(),task:per?.task,
+      tablets:g.collectibles.counts().tablet.have, newWall:g.story.has('game_complete') };
+  },
+});
+
 // The same last steps before Rahe, then both sides of the public front.
 MEDIA_SHOTS.push({
   id:'proof/warden-hall', hour:'golden', keep:true,
@@ -2554,7 +2596,7 @@ MEDIA_SHOTS.push({
 // attachment and cup. The stage owns the camera, never the job or the hand.
 MEDIA_SHOTS.push({
   id:'proof/pour', hour:'golden', story:'main_02_lastwater',
-  sequence:['reach','lift','turn','tip','pour','stop','lower','cup','reverse','lamp'],
+  sequence:['reach','lift','turn','tip','pour','stop','lower','cup','reverse','lamp','night-pour','waterline','rest'],
   async setup(M,A) {
     await MS.lens(M,A,[-11.01,-11.27,28.21],[-11.93,-11.82,29.75],{fov:42,abs:true,hero:[-9,27]});
     this.y=A.g.terrain.heightAt(-12,29.9);
@@ -2585,13 +2627,17 @@ MEDIA_SHOTS.push({
     if(turn) M.cam({pos:[-13.35,-11.53,29.1],at:[-11.98,-11.76,29.77],fov:47});
     if(close) M.cam({pos:[-11.46,-11.86,29.11],at:[-11.95,-11.91,29.74],fov:38});
     if(key==='lamp')M.cam({pos:[-9.31,-11.19,27.8],at:[-12,-11.59,29.72],fov:50});
-    const target=[.012,.194,.341,.404,.545,.688,.817,.526,.51,.49][this.sequence.indexOf(key)];
+    if(key==='night-pour')M.cam({pos:[-11.43,-11.48,28.01],at:[-12,-11.73,29.74],fov:42});
+    if(key==='waterline'||key==='rest')M.cam({pos:[-11.66,-11.47,29.39],at:[-11.95,-11.97,29.714],fov:39});
+    const target=[.012,.194,.341,.404,.545,.688,.817,.526,.51,.49,.57,.596,.534][this.sequence.indexOf(key)];
     const trace=[];
     for(let i=0;i<170;i++){
       await M.step(1);
       trace.push(survey());
       if(((phase()+1-target)%1)<.0061)break;
     }
-    return {task:a.body.pose.task,base:this.y,stance:a.pos.toArray(),yaw:a.yaw,trace};
+    const {U}=await import('/src/render/atmosphere.ts');
+    return {task:a.body.pose.task,base:this.y,stance:a.pos.toArray(),yaw:a.yaw,trace,
+      lamps:U.uHearth.value.slice(2,2+U.uOilCount.value).map(p=>p.toArray())};
   },
 });

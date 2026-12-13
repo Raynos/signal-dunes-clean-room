@@ -583,7 +583,7 @@ void main() {
 
   // Close to the ring, soot follows the salt and quartz relief. The
   // ground and the courier share the same warm light and visibility.
-  if(uHearthCount>0) {
+  if(uHearthCount+uOilCount>0) {
     float pit=1.;
     for(int i=0;i<2;i++){
       if(i>=uHearthCount)break;

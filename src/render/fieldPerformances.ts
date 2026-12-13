@@ -93,6 +93,11 @@ const BEATS: Record<string, Beat | undefined> = {
 };
 
 const FACES: Record<string, readonly [HumanoidExpression, HumanoidExpression, HumanoidExpression] | undefined> = {
+  onnoway: [
+    { attention:.63, voice:0, squint:.13, brow:-.14 },
+    { attention:.92, voice:.68, squint:.11, brow:.04 },
+    { attention:.78, voice:0, squint:.18, brow:-.09 },
+  ],
   ysolde: [
     { attention:.37, voice:0, squint:.20, brow:-.26 },
     { attention:.84, voice:.74, squint:.13, brow:.18 },
@@ -118,6 +123,8 @@ const FACES: Record<string, readonly [HumanoidExpression, HumanoidExpression, Hu
 export function poseFieldResident(id: string, drive: HumanoidDrive, pose: CreaturePose): boolean {
   const faces = FACES[id];
   if (!faces || pose.dead >= 0 || pose.speed > .24) return false;
+  if (id === 'onnoway' && (pose.action !== 'talk' ||
+    (pose.gesture !== 'show_stones' && pose.gesture !== 'give_voice_key'))) return false;
   const speaking = pose.action === 'talk';
   const listening = speaking && pose.gesture === 'listen_to_courier';
   const time = pose.taskTime ?? 0;
@@ -139,7 +146,7 @@ export function poseFieldResident(id: string, drive: HumanoidDrive, pose: Creatu
   return true;
 }
 
-const KEYS: Record<string, string | undefined> = { ysolde:'marrow', jun:'glass', kesh:'high' };
+const KEYS: Record<string, string | undefined> = { onnoway:'erg', ysolde:'marrow', jun:'glass', kesh:'high' };
 const KEY_BRASS = { color:0x826345, color2:0xc9a76b, surf:S.METAL };
 const KEY_LEATHER = { color:0x51382c, color2:0x866551, surf:S.CLOTH };
 

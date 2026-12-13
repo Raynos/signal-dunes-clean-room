@@ -262,15 +262,15 @@ export function fennMarket(A: Area, parent: THREE.Object3D) {
   const craft = local.build(material, 'lastwater:fenn-craft');
   const distant = broad.build(material, 'lastwater:fenn-distant');
   craft.userData.sunCaster = distant.userData.sunCaster = true;
-  const serve = G.stage ? makeServingStream(A, parent) : null;
+  const serve = G.stage ? makeServingStream(A, parent, shade.ripple.value) : null;
   parent.add(craft, distant, paving);
-  G.stage?.late.push(() => {
+  G.stage?.late.push((dt: number) => {
     const p = G.camera.position;
     const limit = DETAIL_DISTANCE + (craft.visible ? 1.2 : -1.2);
     const distance = (p.x - STALL_X) ** 2 + (p.y - y) ** 2 + (p.z - STALL_Z) ** 2;
     paving.visible = craft.visible = distance < limit ** 2;
     distant.visible = !craft.visible && distance < VIEW_DISTANCE ** 2;
-    serve?.(craft.visible);
+    serve?.(craft.visible, dt);
   });
   distant.visible = false;
   return distant;

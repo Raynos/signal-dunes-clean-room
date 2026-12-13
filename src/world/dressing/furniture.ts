@@ -121,8 +121,8 @@ export function house(A: Area, x: number, z: number, w: number, d: number, h: nu
       const dr = Math.min(tw, td) * 0.33;
       const prof: [number, number][] = [];
       for (let i = 0; i <= 7; i++) { const t = (i / 7) * Math.PI * 0.5; prof.push([Math.cos(t) * dr, Math.sin(t) * dr * 0.92]); }
-      b.box(0, h, 0, dr * 2.1, 0.3, dr * 2.1, { color: col, surf: S.PLASTER });
-      b.add(latheGeo(prof, 12), M(0, h + 0.3, 0), { color: 0xe9dcc0, surf: S.PLASTER, tint: 0.04 });
+      b.box(0, h, 0, dr * 2.1, 0.3, dr * 2.1, { color: col, surf: wallSurface });
+      b.add(latheGeo(prof, 12), M(0, h + 0.3, 0), { color: 0xe9dcc0, surf: wallSurface, tint: 0.04 });
       b.cyl(0, h + 0.3 + dr * 0.9, 0, 0.02, 0.05, 0.5, { color: PAL.brass, surf: S.METAL, seg: 5 });
     }
     if (o.upper) {

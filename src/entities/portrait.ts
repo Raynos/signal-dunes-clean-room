@@ -30,7 +30,7 @@ function sample(y: number, i: number) {
 }
 
 function face(o: Outfit, hero: boolean) {
-  const fit = o.resident?.face;
+  const fit = o.captain ?? o.resident?.face;
   const strong = clamp((o.build - .98)*7 + (!hero && o.seed%3 === 0 ? .32 : 0));
   const jaw = (y: number) => 1 + (.17 * strong - .018 + (fit?.jaw ?? 0)) * clamp((1665-y)/62);
   const nose = fit?.nose ?? (hero ? 1 : 1 + .11 * Math.sin(3.1 * o.seed + 1) + .18 * strong);
@@ -56,7 +56,7 @@ function face(o: Outfit, hero: boolean) {
 
 export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
   const { front, shape, strong, nose } = face(o, hero);
-  const fit = o.resident?.face;
+  const fit = o.captain ?? o.resident?.face;
   const C = o.colors, skin = C.skin;
   const hair = fit?.hair ?? (hero ? 0x28191b : o.seed%5 === 0 ? 0x514338 : 0x241918);
   const lip = ink(skin,0x9d3937,hero ? .72 : .49);
