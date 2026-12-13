@@ -154,7 +154,11 @@ export const ROAD_REEL = [
     observe(g) {
       const p=g.motor.pos;
       const next=g.routes.routeTo(ERG_SPIRE)?.next;
-      return { archPlane:archPlane(p), eyeOffset:within(p,EYE), next:next?.id ?? next?.name };
+      const bells = ['low','high'].map(side => {
+        const m=g.scene.getObjectByName(`Drovers’ ${side} bell`);
+        return m && Math.hypot(m.rotation.x,m.rotation.z);
+      });
+      return { archPlane:archPlane(p), eyeOffset:within(p,EYE), next:next?.id ?? next?.name, bells };
     },
   }),
 ];

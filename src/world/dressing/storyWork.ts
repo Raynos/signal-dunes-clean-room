@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { G } from '../../core/g';
 import { ERG_RUNOUT, THREADNEEDLE_EAST_ARC, THREADNEEDLE_TRAVERSE } from '../razorTrail';
 import { buildRazorWaymarks } from './razorWaymarks';
+import { buildDroversBells } from './droversBells';
 import { NettleBraid } from './nettleBraid';
 import { nettlePracticeFrame, nettlePracticeWeight } from './lastwaterNettle';
 import { POI } from '../zone';
@@ -66,6 +67,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   mesh.name = 'Lastwater’s water and field equipment';
   parent.add(mesh);
   buildRazorWaymarks(mesh);
+  const ringPass = buildDroversBells(mesh);
   const skin = prop(mesh, 'seamed morning delivery skin', (b) => skinPack(b, 0.89));
   skin.matrixAutoUpdate = true;
   const lead = new LeadTrace(mesh);
@@ -180,6 +182,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     age += dt;
     const eye = G.camera?.position;
     cairns.visible = !eye || Math.hypot(eye.x + 134, eye.z - 138) < 120;
+    ringPass?.(dt);
     lead.update(dt);
     braid.update(eye);
     scoutCord.visible = world.canReturnToUzur;

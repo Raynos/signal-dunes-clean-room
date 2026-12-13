@@ -1116,6 +1116,17 @@ export const SFX: Record<string, Recipe> = {
       click(s, 0, 0.2, 3000);
     },
   },
+  drover_bell: {
+    dur: 2.36, vol: .63, vars: 2, send: .31, r: (s) => {
+      // A leather tongue against hammered brass, with one softer return.
+      const f = mtof(73);
+      for (const [at,amp] of [[0,1],[.319,.19]]) {
+        click(s,at,.21*amp,1670);
+        s.modes({at,f,ratios:[1,1.006,1.61,2.37,3.12,4.84],decays:[.72,.61,.45,.37,.24,.11],
+          amps:[1,.54,.32,.41,.22,.16],a:amp});
+      }
+    },
+  },
   town_chime: {
     dur: 2.2, vol: 0.3, vars: 3, send: 0.3, r: (s) => {
       const notes = [74, 77, 81, 82, 86];

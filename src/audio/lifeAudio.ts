@@ -28,7 +28,7 @@ const TERRITORY = [
   ['fulgur_forest', 'land_glass', 52, 7.2], ['the_narrows', 'land_high', 56, 6.1],
 ] as const;
 
-export const LIFE_WARM = ['work_pour', 'work_anvil', ...TERRITORY.map((s) => s[1])];
+export const LIFE_WARM = ['work_pour', 'work_anvil', 'drover_bell', ...TERRITORY.map((s) => s[1])];
 
 interface Worker {
   id: number;
