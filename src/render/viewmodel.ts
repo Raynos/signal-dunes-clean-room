@@ -263,11 +263,12 @@ const GRIPS: Record<string, { r: Grip; l: Grip }> = {
   },
 };
 
+export const BOW_POSE = GRIPS.bow;
+
 /** Wrists (hold space) and elbows (view space) for the forearms. */
 export const VIEW_ARMS: Record<string, { r: V; l: V; er: V; el: V }> = {
   rifle: { r: GRIPS.rifle.r.wrist, l: GRIPS.rifle.l.wrist, er: [0.36, -0.6, 0.06], el: [-0.36, -0.62, -0.3] },
   repeater: { r: GRIPS.repeater.r.wrist, l: GRIPS.repeater.l.wrist, er: [0.36, -0.6, 0.06], el: [-0.36, -0.62, -0.3] },
-  bow: { r: GRIPS.bow.r.wrist, l: GRIPS.bow.l.wrist, er: [0.42, -0.36, 0.2], el: [-0.4, -0.46, 0.05] },
 };
 
 /** The string's rest line: it leaves the limbs at (y, +-z). */
@@ -290,13 +291,6 @@ export function viewArm(): THREE.Mesh {
     k.box(0.014, 0.004, 0.02, METAL, BRASS, 0, (r + 0.0026) * 0.885 + 0.0012, z);
   }
   for (let i = 0; i < 5; i++) k.ball([0.012, 0.0335 + i * 0.0008, 0.078 + i * 0.017], 0.0034, METAL, BRASS);
-  return k.mesh();
-}
-
-/** The archer's drawing hand, closed on the string; put it at the nocking point. */
-export function viewDrawHand(): THREE.Mesh {
-  const k = new Kit();
-  hand(k, GRIPS.bow.r);
   return k.mesh();
 }
 
@@ -695,11 +689,11 @@ export function makeHeldWeapon(cls: string, rarity = 0): THREE.Mesh | null {
   return proto ? proto.clone() : null;
 }
 
-/** A first-person weapon with the hand that steadies it (the trigger and drawing hands are their own meshes). */
-export function makeViewWeapon(cls: string): THREE.Mesh | null {
+/** A first-person held mesh. The courier can bring her own supporting hand. */
+export function makeViewWeapon(cls: string, support = true): THREE.Mesh | null {
   const k = new Kit();
   if (cls === 'riflefp') { buildRifle(k); hand(k, GRIPS.rifle.l); }
-  else if (cls === 'bowfp') { buildBow(k); hand(k, GRIPS.bow.l); }
+  else if (cls === 'bowfp') { buildBow(k); if (support) hand(k, GRIPS.bow.l); }
   else if (cls === 'repeaterfp') { buildRepeater(k); hand(k, GRIPS.repeater.l); }
   else return null;
   return k.mesh();
