@@ -2,7 +2,6 @@ import { G } from '../core/g';
 import type { UndercroftLayout } from './layout';
 
 export const VOICE_LABEL: Record<string, string> = { erg: 'Erg', marrow: 'Marrow', glass: 'Glass', high: 'High', fifth: 'empty socket' };
-const TONE: Record<string, number> = { erg: 0.78, marrow: 1, glass: 1.32, high: 1.56 };
 const COLOR: Record<string, number> = { erg: 0xeab772, marrow: 0xffe6b8, glass: 0x8fd8ff, high: 0xc7b4ff };
 const READING = [
   'The frieze reads from the dunes toward the mountains. Each raised glyph carries to the next road.',
@@ -54,7 +53,7 @@ export class UndercroftSignals {
       G.events?.emit('fx:spawn', { kind: 'sand_puff', x, y: y + 0.18, z, scale: 0.7 });
       return;
     }
-    G.audio?.play('town_chime', { x, y: y + 1.15, z, pitch: TONE[voice], vol: 0.68 });
+    G.audio?.play(`voice_${voice}`, { x, y: y + 1.15, z, vol: 0.75 });
     G.events?.emit('fx:spawn', { kind: 'signal', x, y: y + 1.2, z, scale: 0.55, color: COLOR[voice] });
   }
 
