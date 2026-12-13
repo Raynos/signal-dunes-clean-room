@@ -23,7 +23,7 @@ export const SHADES = [
   { x: 222, z: 65, yaw: 0.52, h: 4.35 },
 ];
 export const GATES = [
-  { x: 181, z: -6.75, yaw: 3.1, h: 3.7 },
+  { x: 181, z: -7.35, yaw: 3.1, h: 3.7 },
   { x: 200, z: 3.14, yaw: -0.12, h: 3.2 },
 ];
 const built = new WeakSet<Object3D>();
@@ -37,7 +37,7 @@ export function addHuntGrips() {
   g.add(EYE.x, G.terrain.heightAt(EYE.x, EYE.z) + EYE.h + 0.14, EYE.z - 0.52, 'eye', 'skull_eye');
   for (const p of [...SHADES, ...GATES]) {
     g.add(p.x - Math.sin(p.yaw) * 0.73, G.terrain.heightAt(p.x, p.z) + p.h + 0.16,
-      p.z - Math.cos(p.yaw) * 0.73, 'stage', p.x < 200 ? 'pass' : 'rim_shade').popUp=.31;
+      p.z - Math.cos(p.yaw) * 0.73, 'stage', GATES.includes(p) ? 'pass' : 'rim_shade').popUp=.31;
   }
 }
 

@@ -158,6 +158,18 @@ describe('Captain Rusk, his camel and the Red Gate', () => {
     expect(flags).toHaveLength(1);
   });
 
+  it('sees the falling captain and his trailing arm from the west unseat',()=>{
+    // Actual first-person eye after tabbing out of a whip pull. Sample
+    // a fan across the unseated rider and the shelf side of his saddle.
+    const x=180.94123,y=-2.48725,z=-6.35977;
+    for(let i=0;i<=18;i++) {
+      const dx=176.61-x,dz=-5.28+.15*i-z,dy=-3.63-y;
+      const d=Math.hypot(dx,dy,dz);
+      const ray=raycastWorld(x,y,z,dx/d,dy/d,dz/d,d);
+      expect(ray.hit,`arm at ${z+dz} clipped by ${ray.x},${ray.z}`).toBe(false);
+    }
+  });
+
   it('both shelf lips and the standing room above are exposed to the road',()=>{
     // Each arch foot flares well beyond the painted butte on the map.
     // A hook point inside an overhang can be in range but wholly invisible.
@@ -186,7 +198,7 @@ describe('Captain Rusk, his camel and the Red Gate', () => {
     d.until(()=>d.latches===1);
     d.until(()=>d.motor.grounded,3);
     if(process.env.DUEL_TRACE)console.log('post',high.pos,d.motor.pos,G.time.now,r.bs.pass,r.atkPh,d.received);
-    expect(Math.hypot(d.motor.pos.x-181,d.motor.pos.z+6.75)).toBeLessThan(1.2);
+    expect(Math.hypot(d.motor.pos.x-GATES[0].x,d.motor.pos.z-GATES[0].z)).toBeLessThan(1.2);
     expect(d.motor.pos.y).toBeCloseTo(high.pos.y-.16,2);
     d.until(()=>r.atk?.id==='rusk_hook' && r.atkPh===2,11);
     expect(prints.length).toBe(12);
