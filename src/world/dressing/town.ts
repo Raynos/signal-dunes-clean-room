@@ -229,33 +229,12 @@ export function buildTown(parent: THREE.Object3D): Area {
   lampPost(A, 18.2, 0.4, 3.2, 0.6);
 
   // ---- practice yard (the first-weapon tutorial) -----------------------------------------------
-  const targets: [number, number][] = [[19.2, 30.4], [21.3, 32.4], [22.8, 29.6]];
-  targets.forEach(([tx, tz], i) => {
-    const y0 = A.h(tx, tz);
-    b.cyl(tx, y0 - 0.3, tz, 0.11, 0.13, 2.0, { color: PAL.woodDark, surf: S.WOOD, seg: 7, ground: y0 });
-    b.cyl(tx, y0 + 1.15, tz, 0.3, 0.3, 0.5, { color: PAL.straw, surf: S.CLOTH, seg: 9, ground: null });
-    b.box(tx, y0 + 1.25, tz, 1.3, 0.09, 0.09, { color: PAL.wood, surf: S.WOOD, ground: null, ry: i * 0.9 });
-    b.cyl(tx, y0 + 1.72, tz, 0.17, 0.2, 0.3, { color: PAL.straw, surf: S.CLOTH, seg: 7, ground: null });
-    b.cyl(tx, y0 + 1.3, tz, 0.305, 0.305, 0.12, { color: PAL.madder, surf: S.CLOTH, seg: 9, ground: null, open: true });
-    A.post(tx, y0, tz, 2.0, 0.3);
-    A.interact(`practice_target:${i}`, 'target', tx, tz, 'Practice post', { y: y0 + 1.2, radius: 0.6 });
-  });
   fence(A, [[17.2, 28.2], [17.2, 34.2], [24.6, 34.4]], { h: 1.0, collide: true });
   rack(A, 17.9, 26.6, 0.3, 'weapons');
-  // paper kites flown from poles past the ring road
+  // The practice actors own the targets. These poles remain as landmarks after the lesson.
   for (let i = 0; i < 2; i++) {
     const kx = 27.2 + i * 1.8, kz = 40.6 - i * 1.6, y0 = A.h(kx, kz);
     b.cyl(kx, y0 - 0.3, kz, 0.03, 0.05, 5.3, { color: PAL.woodPale, surf: S.WOOD, seg: 5, ground: y0, rz: 0.05 });
-    const ky = y0 + 6.6 + i * 0.9, ox = 1.8 + i * 0.5, oz = -0.8;
-    b.beam(kx, y0 + 5, kz, kx + ox, ky, kz + oz, 0.006, { color: PAL.rope, surf: S.WOOD, ground: null, sway: 0.15 });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.5, 0, -0.38, 0, 0, 0.38, 0, 0, 0, -0.75, 0], 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute([0.5, 1, 0, 0.6, 1, 0.6, 0.5, 0], 2));
-    g.setIndex([0, 1, 2, 1, 3, 2]);
-    g.computeVertexNormals();
-    g.computeBoundingBox();
-    b.add(g, M(kx + ox, ky, kz + oz, 0.9, 0.5), { color: i ? PAL.saffron : PAL.madder, surf: S.CLOTH, double: true, ground: null, sway: 0.35 });
-    A.interact(`practice_kite:${i}`, 'target', kx + ox, kz + oz, 'Paper kite', { y: ky, radius: 0.7 });
   }
 
   // ---- the Well-Pool -----------------------------------------------------------------------------
