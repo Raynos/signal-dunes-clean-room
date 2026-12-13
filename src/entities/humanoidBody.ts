@@ -10,6 +10,8 @@ import * as THREE from 'three';
 import { boundRig } from '../render/visibility';
 import { atmo } from '../render/atmosphere';
 import { reflection } from './heartStone';
+import { boots } from './boots';
+import { hideGrain } from './garmentWear';
 import { glove } from './hands';
 import { portrait } from './portrait';
 import { headdress } from './headdress';
@@ -174,28 +176,9 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
 
   // ---- legs ----
   for (const s of [-1, 1]) {
-    const th = s < 0 ? B.thighL : B.thighR;
+    boots(m,o,s,hero);
     const sh = s < 0 ? B.shinL : B.shinR;
-    const ft = s < 0 ? B.footL : B.footR;
-    const x = s * 0.097;
-    m.tube([
-      r([x * 0.98, 0.9, 0], 0.088 * k, 0.094 * k, C.trousers, B.hips, th, 0.6),
-      r([x, 0.8, 0], 0.086 * k, 0.092 * k, C.trousers, th),
-      r([x, 0.66, -0.004], 0.076 * k, 0.082 * k, C.trousers, th),
-      r([x * 1.03, 0.54, -0.006], 0.066 * k, 0.07 * k, C.trousers, th, sh, 0.2),
-      r([x * 1.03, 0.47, -0.008], 0.06 * k, 0.064 * k, C.trousers, th, sh, 0.5),
-      r([x * 1.03, 0.41, 0], 0.062 * k, 0.066 * k, C.trousers, th, sh, 0.8),
-      r([x * 1.03, 0.37, 0.006], 0.064 * k, 0.07 * k, C.wraps, sh),
-      r([x * 1.03, 0.29, 0.008], 0.06 * k, 0.066 * k, C.wraps, sh),
-      r([x * 1.03, 0.2, 0.004], 0.052 * k, 0.056 * k, C.wraps, sh),
-      r([x * 1.03, 0.16, 0.002], 0.054, 0.058, C.leather, sh),
-      r([x * 1.03, 0.11, 0], 0.05, 0.054, C.leather, sh, ft, 0.3),
-      r([x * 1.03, 0.07, 0], 0.048, 0.054, C.leather, sh, ft, 0.6),
-    ], {
-      radial: 12, cap0: 0.3, cap1: 0.3,
-      // wrapped shins: diagonal bands
-      shade: (ring, a) => (ring >= 6 && ring <= 8 ? 0.8 + 0.2 * Math.abs(Math.sin(ring * 2.4 + a * 1.5)) : ring <= 5 ? 0.9 + 0.1 * Math.abs(Math.sin(a * 2 + ring)) : 1),
-    });
+    const x = s * .097;
     if (AR && AR.kind !== 'jack') {
       // greave: a plate down the front of the shin, flared over the knee
       const pc = AR.plate ?? AR.col;
@@ -207,15 +190,6 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
         r([x * 1.03, 0.17, -0.032], 0.03, 0.024, pc, sh),
       ], { radial: 10, cap0: 0.4, cap1: 0.5 });
     }
-    // Boot: heel to toe, with a slightly upturned toe
-    m.tube([
-      r([x * 1.03, 0.05, 0.075], 0.036, 0.044, C.leather, ft),
-      r([x * 1.03, 0.054, 0.03], 0.048, 0.054, C.leather, ft),
-      r([x * 1.03, 0.046, -0.06], 0.052, 0.046, C.leather, ft),
-      r([x * 1.03, 0.038, -0.14], 0.048, 0.034, C.leather, ft),
-      r([x * 1.03, 0.036, -0.2], 0.036, 0.024, C.leather, ft),
-      r([x * 1.03, 0.044, -0.225], 0.018, 0.014, C.leather, ft),
-    ], { axis: 'z', radial: 10, cap0: 0.6, cap1: 0.7 });
   }
 
   // ---- arms: loose sleeves to the elbow, wrapped forearms, gloved hands ----
@@ -333,7 +307,9 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
       r([-0.15, 1.08, -0.04], 0.02, 0.02, C.leather, B.spine),
     ], { radial: 6, cap0: 0.3, cap1: 0.3 });
   }
-  return m.build();
+  const geometry=m.build();
+  geometry.userData.tailored=!hero;
+  return geometry;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -355,13 +331,16 @@ const matCache = new Map<string, THREE.MeshStandardMaterial>();
 
 /** Woven-cloth detail in rest space, so it sticks to the body as it bends. */
 export function fabric<T extends THREE.Material>(mat: T): T {
+  const use=mat.userData.journey=new THREE.Vector4(.21,0,0,0);
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uJourney={value:use};
+    shader.uniforms.uHide={value:hideGrain()};
     shader.uniforms.uHeartLight=reflection;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying float vFin;\nattribute float aFin;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\nvFin = aFin;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying float vFin;\nuniform sampler2D uNoiseTex;\nuniform vec4 uHeartLight;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying float vFin;\nuniform sampler2D uNoiseTex;\nuniform vec4 uHeartLight;\nuniform vec4 uJourney;\nuniform sampler2D uHide;')
       .replace(
         '#include <color_fragment>',
         /* glsl */ `#include <color_fragment>
@@ -383,13 +362,27 @@ export function fabric<T extends THREE.Material>(mat: T): T {
         float weave = sin(fTh.x) * sin(fTh.y) * fThK;
         // cloth: sun-bleach in broad patches, slubs and thread in fine ones
         diffuseColor.rgb *= 1.0 + fCloth * (-0.07 + 0.07 * fbA.r + 0.13 * (fbS.g - 0.5) + 0.1 * (fbT.b - 0.5) + 0.045 * weave);
-        // leather: scuffed pale along its grain, dark in the creases
-        diffuseColor.rgb *= 1.0 + fLeather * (0.16 * (fbG.r - 0.5) + 0.2 * (fbS.b - 0.5));
+        // Grain with an oblique bias so the vamp and fingers retain detail.
+        vec2 fHideUv=vec2(vRest.x+.7*vRest.z,vRest.y-.37*vRest.z);
+        vec4 skinGrain=texture2D(uHide,fHideUv*vec2(6.4,5.2));
+        vec4 scuff=texture2D(uHide,fHideUv.yx*vec2(2.4,2.9)+.29);
+        float rub=smoothstep(.56,.91,skinGrain.a*.55+scuff.a*.65);
+        diffuseColor.rgb *= mix(1.,(1.13+.53*(skinGrain.a-.5)+.43*(scuff.a-.5))*skinGrain.b*scuff.b,fLeather);
+        diffuseColor.rgb += vec3(.075,.041,.021)*rub*fLeather;
+        diffuseColor.rgb *= 1.+fCloth*(.19*(scuff.a-.42)+.19*(fbS.r-.42));
         diffuseColor.rgb *= 1.0 + fSkin * 0.1 * (fbG.g - 0.5);
         diffuseColor.rgb *= 1.0 + fMetal * 0.16 * (fbG.b - 0.5);
         // dust gathers low: boots and hems take on the colour of the sand
-        float dusty = (1.0 - smoothstep(0.0, 0.42, vRest.y)) * (0.42 + 0.2 * fbS.r) * (1.0 - fMetal);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.4, 0.25), dusty * 0.5);`,
+        float fHeight = vRest.y+.056*(scuff.a-.46)+.02*(fbG.g-.5);
+        float fDark = smoothstep(.024,.12,dot(diffuseColor.rgb,vec3(.25,.65,.1)));
+        float travel = (1.0-smoothstep(.008,.31+.27*uJourney.x,fHeight))
+          * (.023+.213*uJourney.x) * (.36+.65*skinGrain.a+fbT.b*.27)
+          * (.36+.64*scuff.b) * (1.0-fMetal);
+        float fWet = max(uJourney.y*(1.0-smoothstep(uJourney.z-.04,uJourney.z+.08,fHeight)),
+          smoothstep(.001,.045,uJourney.w)*(1.-smoothstep(uJourney.w,uJourney.w+.025,fHeight)));
+        fWet *= (fCloth+fLeather);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46,.285,.14)*(.56+.44*fDark),travel);
+        diffuseColor.rgb *= 1.0-.58*fWet;`,
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -398,7 +391,16 @@ export function fabric<T extends THREE.Material>(mat: T): T {
           + fCloth * (vec3(fbS.r - 0.5, 0.0, fbS.a - 0.5) * 0.16 + vec3(cos(fTh.x) * sin(fTh.y), sin(fTh.x) * cos(fTh.y), 0.0) * 0.13 * fThK)
           + (fLeather + fSkin * 0.4) * (vec3(fbG.r, fbG.g, fbG.a) - 0.5) * 0.14
           + fMetal * (vec3(fbG.g, fbG.b, fbG.a) - 0.5) * 0.1);
-        roughnessFactor = mix(roughnessFactor, 0.5, fLeather);
+        // Project the signed grain slope through the deformed surface.
+        vec3 ud=dFdx(-vViewPosition),vd=dFdy(-vViewPosition);
+        vec2 stx=dFdx(fHideUv),sty=dFdy(fHideUv);
+        vec2 gr=(skinGrain.rg-.5)*1.42+(scuff.rg-.5)*.86;
+        vec3 xu=cross(vd,normal),xv=cross(normal,ud);
+        float jac=dot(ud,xu);
+        vec3 dr=(dot(stx,gr)*xu+dot(sty,gr)*xv)/max(1.e-10,abs(jac));
+        normal=normalize(normal-(.54*fLeather+.35*fCloth)*sign(jac)*dr);
+        roughnessFactor = mix(roughnessFactor, .62+.3*(skinGrain.a-.5)-.14*rub, fLeather);
+        roughnessFactor = mix(roughnessFactor, .34+.27*fCloth,fWet);
         roughnessFactor = mix(roughnessFactor, 0.62, fSkin);
         roughnessFactor = mix(roughnessFactor, 0.3, fMetal);
         roughnessFactor = mix(roughnessFactor, 0.12, fGlass);
@@ -407,6 +409,9 @@ export function fabric<T extends THREE.Material>(mat: T): T {
         // actual landmarks so their bands follow the skinned lids and lips.
         vec3 fFill = (uAmbSky + uAmbGround) * .5;
         float fGrey = dot(fFill, vec3(.26,.63,.11));
+        // Warm reflected sand and skylight remain distinct on the dark side.
+        totalEmissiveRadiance += (fLeather*.38+fCloth*.16) * diffuseColor.rgb *
+          mix(vec3(fGrey), fFill, .37) * (1. - .85*uUnderground);
         totalEmissiveRadiance += (fSkin*.39+fEye*.27) * diffuseColor.rgb *
           mix(vec3(fGrey), fFill, .28) * (1. - .87*uUnderground);
         // Soft contact light from the carried Heart, in world metres.

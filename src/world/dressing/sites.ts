@@ -3,6 +3,7 @@
 // quest props. Build after world logic, which settles their positions.
 import * as THREE from 'three';
 import { G } from '../../core/g';
+import { ERG_REST } from '../../worldlogic/sites';
 import { POI, ROADS } from '../zone';
 import { Area, M, S, DUST, cylGeo, sheetGeo } from './kit';
 import { PAL, banner, cairn, campfire, carcass, cart, crate, goods, lanternBody, rug, sack, signpost, tent } from './furniture';
@@ -195,7 +196,10 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
   const palettes: [number, number][] = [[PAL.cream, PAL.madder], [PAL.cream, PAL.indigo], [PAL.saffron, PAL.teal], [PAL.cream, PAL.sage]];
   let ci = 0;
   for (const it of ((G.interact as any)?.list ?? []) as { id: string; kind: string; x: number; y: number; z: number }[]) {
-    if (it.kind === 'campfire') { camp(A, it.x, it.z, ++ci, it.id === 'rest_kesh' ? [0x3a2c26, 0x8f1f1a] : palettes[ci % 4], it.id === 'rest_broken_caravan' ? -1.9 : undefined); continue; }
+    if (it.kind === 'campfire') {
+      if (it.id !== ERG_REST.id) camp(A, it.x, it.z, ++ci, it.id === 'rest_kesh' ? [0x3a2c26, 0x8f1f1a] : palettes[ci % 4], it.id === 'rest_broken_caravan' ? -1.9 : undefined);
+      continue;
+    }
     if (it.kind === 'caller') {
       standingStones(A, it.x, it.z, 9, 7.5, 1.5, 3);
       b.cyl(it.x, A.h(it.x, it.z) - 0.4, it.z, 1.6, 1.3, 0.9, { seg: 9, color: STONE_D, surf: S.STONE, ground: A.h(it.x, it.z) });

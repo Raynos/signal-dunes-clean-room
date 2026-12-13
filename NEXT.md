@@ -14,6 +14,8 @@ The [courier rebuild](docs/LOOK.md#the-face-under-the-hood) at `581b265` changes
 
 The first [hand and Heart pass](docs/LOOK.md#the-fifth-note) follows a moving socket and includes a staged ending checkpoint. [Five progress photographs](docs/media/v2/first-pass/README.md) are available separately. 301 tests, type check and build passed. Finish the courier's full silhouette, clothing, kit and first-person inserts. Verify the fall after the adaptive framing and continue through the real final quest, both rescue states and the revisit.
 
+The [boots, wet hem and moving sand](docs/LOOK.md#salt-and-water) pass also corrects the Hidden Pool’s surface and deep return checks at `3b8d885`. The wide road lens has only 14,634 triangles of room left in the phone budget. Check mid-distance people before adding more skin. Current terrain, water and clothing remain in progress. Compare the ordinary play camera as well as hero close-ups. The first Erg guard group was cleared on the ongoing touch route. 310 tests and the production build passed.
+
 ## Bible: what was wrong or missing
 
 - §1.6 and §11.4. The bridge in `d8f3ed4` initialized both new backends on this Mac. ShaderMaterial and compile hooks fail to carry this game's actual lighting, displaced terrain and post. The device supports WebGPU. This material stack is the constraint. Continue testing WebGLRenderer. Keep the V1 build separate. The interim `?look=old` compares the light and sky only, and can go after an on-device comparison.

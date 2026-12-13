@@ -91,9 +91,17 @@ export class CameraArm {
     // A short uphill cast would shrink the shoulder to almost zero, placing
     // the grip behind the courier's head. Retain lateral clearance by moving
     // the goal before the final sweep, so no untested offset can touch a wall.
-    if (up > 0 && side && reach > 1 && best < reach*.8) {
-      const shoulderK = up*clamp(reach/Math.max(1.05,best)-1,0,2.6);
-      out.addScaledVector(this.right,this.clearance*this.shoulder*shoulderK);
+    if (up > 0 && reach > 1) {
+      // The available room grows much faster than the camera can back out
+      // as the feet lift. Keep the offset throughout that first half-second.
+      const present = init ? best : Math.min(best, this.length + 3.8*dt);
+      const shoulderK = up*clamp(reach / Math.max(.92,present)-1,0,4.5);
+      // Keep a sliver of the casting shoulder in frame even on a steep
+      // reverse slope. Bound the lateral offset by the projected pivot.
+      const depth = vec.subVectors(start,out).dot(forward);
+      const edge = .43 + .22*smoothstep(.8,1.35,c.aspect);
+      const extra = Math.min(this.clearance*shoulderK, Math.max(0,depth*edge-this.clearance));
+      out.addScaledVector(this.right,this.shoulder*extra);
     }
     const dist = start.distanceTo(out);
     const limit = this.free(start,out);

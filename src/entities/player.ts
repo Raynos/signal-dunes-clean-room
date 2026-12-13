@@ -19,7 +19,7 @@ import { huntApproach, huntHints } from '../enemies/director';
 import { respawnSpot } from './unstuck';
 import { findOpenGround, onTerrain } from '../core/openGround';
 import { requestSave, type SaveHandler } from '../rpg/save';
-import { REST_SITES } from '../worldlogic/sites';
+import { ERG_REST, REST_SITES } from '../worldlogic/sites';
 import { COMBAT_TUNING as T } from '../combat/tuning';
 import { emit, haptic, hitStop, shake, slowMo } from '../combat/util';
 
@@ -104,6 +104,7 @@ export class Player extends Actor {
         const { stop, town } = data as { stop?: unknown; town?: unknown };
         const site = REST_SITES.find(s => s.id === stop);
         if (stop !== 'lastwater' && !site) return;
+        if (stop === ERG_REST.id && !G.worldState?.ergRestReached) return;
         // Camps are settled onto walkable terrain by the live site registry.
         const { x, z } = site ? G.interact?.get?.(site.id) ?? site : TOWN;
         const spot = findOpenGround(x, G.terrain.heightAt(x, z), z, 6, site?.kind === 'campfire' ? 1.5 : 0, onTerrain);

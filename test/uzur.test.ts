@@ -454,3 +454,204 @@ describe('Loose plates',()=>{
     }finally{G.camera=undefined as any;}
   },20000);
 });
+
+describe('Survey',()=>{
+  it('marks the released face as reachable and leaves actual casts unchanged',()=>{
+    start(ids.slice(0,5));
+    d.until(()=>u.move==='vent' && u.moveT>.8);
+    const b=u.shoulder.find('rib_l');
+    const p=u.skel.point('chest',-19,42,-29.5,new Vector3());
+    d.motor.teleport(p.x,G.terrain.heightAt(p.x,p.z)+.15,p.z);
+    const n=G.scene.children.length;
+    const view=u.survey()!;
+    d.aim.copy(b.grip);
+    d.frame(6);
+    trace('surveyBefore',view.clear,view.blocked,view.visible);
+    expect(view.clear).toEqual(['rib_l']);
+    expect(view.blocked).toEqual([]);
+    expect(d.combat.lashHint).toBe('Loose rib');
+    d.tap('alt');
+    d.until(()=>{d.aim.copy(b.grip);return u.onBoard;},4);
+    trace('surveyAfter',view.clear,view.blocked,view.visible);
+    expect(view.clear).toEqual([]);
+    expect(view.visible).toContain('chest_r/core');
+    u.survey(false);
+    expect(G.scene.children.length).toBe(n);
+  });
+});
+
+describe('Break away',()=>{
+  it('lets go through teleport, jump and release without a second carry',()=>{
+    start();
+    const rib=approach(-1);
+    d.frame(10);
+    const carried=u.shoulder.velocity.clone();
+    trace('breakAway',point(carried));
+    expect(carried.length()).toBeGreaterThan(.4);
+    d.tap('jump');
+    d.frame();
+    trace('breakAwayJump',u.shoulder.releases,u.supportId,d.motor.state,point(d.motor.vel));
+    expect(u.shoulder.releases).toBe(1);
+    expect(d.motor.vel.x).toBeCloseTo(carried.x,2);
+    expect(d.motor.vel.z).toBeCloseTo(carried.z,2);
+    expect(u.supportId).toBeUndefined();
+    d.frame(4);
+    expect(u.shoulder.releases).toBe(1);
+    const stand=rib.centre;
+    d.motor.teleport(stand.x,stand.y+.12,stand.z);
+    d.until(()=>u.onBoard);
+    d.motor.teleport(-98,G.terrain.heightAt(-98,-152)+.12,-152);
+    const reset=d.motor.pos.clone();
+    expect(u.onBoard).toBe(false);
+    expect(u.shoulder.transfer).toBeNull();
+    expect(u.shoulder.velocity.length()).toBe(0);
+    d.frame(2);
+    expect(d.motor.pos.distanceTo(reset)).toBeLessThan(.55);
+    expect(u.shoulder.releases).toBe(1);
+  });
+
+  it('returns from every shelf to the edge of the same kneel',()=>{
+    start(ids);
+    d.until(()=>u.move==='kneel' && u.moveT>1,26);
+    for(const b of u.shoulder.beds){
+      const p=b.centre;
+      d.motor.teleport(p.x,p.y+.11,p.z);
+      d.frame(8);
+      trace('shelf',b.id,u.move,point(b.centre),point(d.motor.pos),u.supportId);
+      expect(u.supportId,b.id).toBe(b.id);
+      d.rpg.setHp(0);
+      d.frame();
+      expect(d.player.alive).toBe(false);
+      expect(u.shoulder.support).toBeNull();
+      expect(u.shoulder.transfer).toBeNull();
+      d.until(()=>d.player.alive,6);
+      const {x,y,z}=d.motor.pos;
+      trace('return',b.id,u.move,point(d.motor.pos),Math.hypot(x-u.root.x,z-u.root.z));
+      expect(isOpenGround(x,y,z),b.id).toBe(true);
+      expect(Math.hypot(x-u.root.x,z-u.root.z)).toBeCloseTo(125,-1);
+      expect(u.serialize().broken).toEqual(ids);
+      expect(u.phase).toBe(3);
+      expect(u.onBoard).toBe(false);
+      expect(d.motor.rescues).toBe(0);
+    }
+  },30_000);
+
+  it.each([-1,1])('can leave one saddle across the gap to the other saddle from side %i',side=>{
+    start(ids);
+    d.until(()=>u.move==='kneel'&&u.moveT>1.01,26);
+    const from=u.shoulder.find('saddle_'+(side<0?'l':'r'));
+    const to=u.shoulder.find('saddle_'+(side<0?'r':'l'));
+    d.motor.teleport(from.centre.x,from.centre.y+.11,from.centre.z);
+    d.frame(7);
+    expect(u.supportId).toBe(from.id);
+    for(const b of [u.shoulder.find('gap'),to]) {
+      d.aim.copy(b.grip);
+      d.frame(8);
+      trace('saddle',side,b.id,d.combat.lashHint,b.visible(),point(d.motor.pos),point(b.grip));
+      expect(d.combat.lashHint).toBe(b.def[1]);
+      d.tap('alt');
+      d.until(()=>{d.aim.copy(b.grip);return u.supportId===b.id},3.4);
+      expect(u.supportId).toBe(b.id);
+    }
+    expect(d.motor.rescues).toBe(0);
+  });
+
+  it.each([-1,1])('can cast across the lift at side %i',sign=>{
+    start(ids);
+    d.until(()=>u.move==='kneel' && u.moveT>1.6,30);
+    const side=sign===-1?'l':'r';
+    const from=u.shoulder.find('band_'+side),to=u.shoulder.find('shoulder_'+side);
+    const p=from.landing;
+    d.motor.teleport(p.x,p.y+.12,p.z);
+    d.until(()=>u.move==='shrug' && u.moveT>1.06,32);
+    expect(u.supportId).toBe(from.id);
+    expect(u.shoulder.braced).toBe(false);
+    d.aim.copy(to.grip);
+    d.frame(2);
+    trace('cast',side,d.combat.lashHint,u.move,u.moveT);
+    expect(d.combat.lashHint).toBe('Shoulder');
+    const damage=d.received;
+    d.tap('alt');
+    d.until(()=>{d.aim.copy(to.grip);return u.moveT>1.60;},1);
+    trace('across',d.motor.state,u.shoulder.escaping,u.shoulder.transfer?.id,u.moveT,point(d.motor.pos));
+    expect(u.shoulder.escaping).toBe(true);
+    expect(d.received).toBe(damage);
+    d.until(()=>u.supportId===to.id,3.4);
+    d.frame(12);
+    expect(u.supportId).toBe(to.id);
+    expect(d.motor.rescues).toBe(0);
+  });
+});
+
+describe('Envelope',()=>{
+  it('checks all 24 limb orders with both first chest sides',async()=>{
+    start([]);
+    const {surveyBody}=await import('./mountainEnvelope');
+    const bounds=surveyBody(u);
+    const orderings=(xs:number[]):number[][]=>xs.length?
+      xs.flatMap(x=>orderings(xs.filter(y=>y!==x)).map(seq=>[x,...seq])):[[]];
+    const limbs=orderings([0,1,2,3]);
+    const legs=new Set<string>();
+    const ang=Math.PI/2;
+    const run=(done:()=>boolean,limit=300)=>{
+      let i=0;
+      while(!done()&&i++<limit){
+        G.time.now+=.1;
+        G.time.frame++;
+        G.time.dt=.1;
+        if(i%10===0)G.physics.step();
+        u.update(.1);
+        bounds.sample();
+      }
+      if(!done())throw new Error([u.state,u.move,u.moveT,point(u.root)].join(' '));
+    };
+    try{
+      G.trials={current:{fight:'uzur'}};
+      d.player.invulnTime=10000;
+      for(const order of limbs)for(const first of [4,5]){
+        u.endMemory();
+        const side=first===4?-1:1;
+        const site={x:side*25,z:-137,yaw:-side*ang};
+        const px=side*126,pz=-156+order[0]*18;
+        d.motor.teleport(px,G.terrain.heightAt(px,pz)+.15,pz);
+        d.motor.setExternal(true);
+        u.restore({state:'awake',broken:[],...site});
+        u.startFight();
+        const take=(i:number)=>{
+          const c=u.cores[i];
+          expect(c.exposed).toBe(true);
+          c.forceDamage(c.maxHp);
+          expect(c.broken).toBe(true);
+        };
+        for(const id of order){
+          const broken=u.brokenLegs;
+          const next=u.fightT+(broken===0?7.4:12.6)+id*.23;
+          run(()=>u.fightT>=next);
+          take(id);
+          legs.add(u.serialize().broken.join());
+          expect(u.brokenLegs).toBe(broken+1);
+        }
+        expect(u.phase).toBe(2);
+        run(()=>u.move==='vent'&&u.moveT>=.9);
+        take(first);
+        run(()=>u.move==='beam',365);
+        run(()=>u.move==='vent'&&u.moveT>=.9);
+        expect(u.shoulder.beds.filter(b=>b.active).map(b=>b.id)).toEqual([first===4?'rib_l':'rib_r']);
+        take(9-first);
+        run(()=>u.move==='kneel'&&u.moveT>=1.6);
+        expect(u.shoulder.beds.filter(b=>b.active)).toHaveLength(17);
+        run(()=>u.move==='shrug',365);
+        run(()=>u.move==='kneel'&&u.moveT>=1.6);
+        expect(u.serialize().broken).toEqual(ids);
+        u.driveHeart();
+        run(()=>u.state==='dead'&&u.stateT>=.5);
+        trace('sequence',...order,first,bounds.maxima.rock.toFixed(2),bounds.worst.rock,point(u.root));
+      }
+      trace('survey',bounds.samples,bounds.maxima,bounds.worst,bounds.limbs,bounds.phases);
+      expect(legs.size).toBe(15);
+      expect(bounds.inside,JSON.stringify(bounds.worst)).toBe(true);
+      for(const frames of bounds.limbs)expect(frames).toBeGreaterThan(0);
+      for(const phase of ['walk','stomp','slam','vent','beam','roar','kneel','shrug','heart','collapse'])expect(bounds.phases.has(phase),phase).toBe(true);
+    }finally{G.trials=undefined;}
+  },180_000);
+});

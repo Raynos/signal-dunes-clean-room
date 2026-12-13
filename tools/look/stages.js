@@ -396,3 +396,93 @@ MEDIA_SHOTS.push({
       grip:(left?rig.body.bones.knuckleL:rig.body.bones.knuckleR).rotation.z};
   }
 });
+
+// Compare the dry, sanded, submerged and wet versions from the same lens.
+// The locations are staged. No garment state is edited.
+MEDIA_SHOTS.push({
+  id:'proof/wear',hour:'dawn',
+  sequence:['fresh','dust','pool','washed','other','damp'],
+  async setup(M,A) {
+    A.place(4,230,0);
+    await M.frames(30);
+    this.lens=()=>{
+      const p=A.g.motor.pos;
+      const h=A.g.playerRig.wear.state.w;
+      if(h>.02) M.cam({pos:[p.x-1.73,p.y+h+1.28,p.z+1.94],at:[p.x,p.y+h+.43,p.z],fov:47});
+      else M.cam({pos:[p.x+.74,p.y+.39,p.z+.87],at:[p.x,p.y+.39,p.z],fov:53});
+    };
+    this.lens();
+  },
+  async take(key,M,A) {
+    const g=A.g;
+    if(key==='dust'){
+      M.cam({yaw:0,pitch:-.22});
+      A.place(52,215,0);
+      A.stick({x:0,y:1});
+      await M.step(284);
+      A.stick(null);
+    }
+    if(key==='other')A.place(212,-54,0);
+    if(key==='pool'){
+      // Pick the margin from the loaded terrain.
+      let best=Infinity, x=-22,z=20;
+      for(let i=15;i<47;i++) {
+        const h=g.terrain.heightAt(-22+i*.2,20);
+        if(Math.abs(-14.8-h)<best){best=Math.abs(-14.8-h); x=-22+i*.2;}
+      }
+      A.place(x,z,0);
+    }
+    if(['dust','damp','washed'].includes(key))A.place(4,230,0);
+    await M.step(33);
+    this.lens();
+    await M.step(2);
+    return {wear:g.playerRig.wear.state.toArray(),hero:g.motor.pos,surface:g.motor.surface};
+  }
+});
+
+// Repeat the unassisted steep grapple view from under a raised arm.
+// Restore and initial placement are staged. Use the real third-person camera.
+for(const phase of [2,3])MEDIA_SHOTS.push({
+  id:'proof/'+(phase===2?'rib':'elbow'),hour:'golden',keep:true,
+  sequence:['pitch','throw','fly','cross','arrive','land','stand'],
+  async setup(M,A){
+    const g=A.g,u=g.uzur,s=phase===2?-1:1;
+    g.rpg.grantXp(999999);
+    g.rpg.addItem('whip_drover');g.rpg.equip('whip_drover');
+    u.restore({state:'awake',broken:u.cores.filter((c,i)=>i<4||i===(s<0?4:5)||phase===3).map(c=>c.def.id),
+      x:-25,z:-137,yaw:Math.PI/2});
+    u.startFight();
+    let ready=0;
+    this.pull=[];
+    g.events.on('player:grapple',e=>this.pull.push([g.time.frame,e.phase]));
+    this.bed=u.shoulder.find((phase===2?'rib':'elbow')+'_'+(s<0?'l':'r'));
+    g.stage.update.push(dt=>{
+      if(!dt||this.cast||u.move!==(phase===2?'vent':'kneel')||u.moveT<1.02)return;
+      const b=this.bed;
+      if(!ready){
+        const p=u.skel.point('chest',s*(phase===2?19:77),phase===2?42:44,-29.5,b.centre.clone());
+        g.motor.teleport(p.x,g.terrain.heightAt(p.x,p.z)+.14,p.z);
+      }
+      ready+=dt;
+      const d=b.grip.clone().sub(g.motor.pos); d.y-=1.5;
+      g.cam.snap(Math.atan2(-d.x,-d.z),Math.asin(d.y/d.length()));
+    });
+    if(!await M.until(()=>ready>(phase===2?.72:.69),840))throw Error('no steep pull');
+  },
+  async take(key,M,A){
+    const g=A.g,u=g.uzur,b=this.bed,r=g.playerRig.body.bones;
+    if(key==='throw'){
+      this.cast=true;
+      A.hold('alt',true);await M.step(5);A.hold('alt',false);
+    }
+    if(key==='fly')await M.step(14);
+    if(key==='cross'||key==='arrive')await M.step(key==='cross'?19:30);
+    if(key==='land')for(let n=0;n<86&&!u.supportId;n++)await M.step(1);
+    if(key==='stand')await M.step(19);
+    const pos=k=>r[k].getWorldPosition(g.motor.pos.clone()).project(g.camera).toArray();
+    return {target:b.grip.clone().project(g.camera).toArray(),actor:g.motor.pos,
+      skeleton:['hips','armL','armR','head','chest'].map(pos),yaw:g.cam.yaw,pitch:g.cam.pitch,
+      pos:g.camera.position,boom:g.cam.boom,ground:g.motor.grounded,state:g.motor.state,hp:g.player.hp,
+      move:u.move,t:u.moveT,pull:this.pull,support:u.supportId,hint:g.combat.lashHint};
+  },
+});

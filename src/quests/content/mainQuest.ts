@@ -235,7 +235,7 @@ const ch3: QuestDef = {
       id: 'razor', title: 'The Razor',
       journal: 'The tallest crest in the zone stands between Lastwater and the Erg Spire. Climb it.',
       onStart: [
-        { do: 'spawn', enemy: 'duneray', count: 3, x: -184, z: 123, r: 10, level: 3, tag: 'ms03_rays', near: 80 },
+        { do: 'spawn', enemy: 'duneray', count: 3, x: -184, z: 123, r: 10, level: 3, tag: 'ms03_rays', near: 80, aggro: false },
       ],
       objectives: [
         { type: 'discover', poi: 'razor_crest', text: 'Climb to the Razor\'s Edge' },
@@ -259,11 +259,11 @@ const ch3: QuestDef = {
     },
     {
       id: 'spire_fight', title: 'The Erg Spire',
-      journal: 'From Threadneedle, follow the low cairns along the shallow runout. Things have nested at the spire. Draw a burrower across the sand-packed keyway, or clear it by hand once the dune is quiet.',
+      journal: 'From Threadneedle, follow the low cairns along the shallow runout. You can rest at the wayfarer’s fire after reaching the spire grounds and leaving combat. Draw a burrower across the sand-packed keyway, or clear it by hand once the dune is quiet.',
       onStart: [
-        { do: 'spawn', enemy: 'skitter', count: 4, x: SPIRE.erg.x + 10, z: SPIRE.erg.z - 12, r: 10, level: 4, tag: 'ms03_guard', near: 90 },
-        { do: 'spawn', enemy: 'jackal', count: 3, x: SPIRE.erg.x - 12, z: SPIRE.erg.z - 6, r: 10, level: 4, tag: 'ms03_guard', near: 90 },
-        { do: 'spawn', enemy: 'burrower', count: 1, x: SPIRE.erg.x + 4, z: SPIRE.erg.z + 14, r: 6, level: 4, tag: 'ms03_guard', near: 90 },
+        { do: 'spawn', enemy: 'skitter', count: 4, x: SPIRE.erg.x + 10, z: SPIRE.erg.z - 12, r: 10, level: 4, tag: 'ms03_guard', near: 90, aggro: false },
+        { do: 'spawn', enemy: 'jackal', count: 3, x: SPIRE.erg.x - 12, z: SPIRE.erg.z - 6, r: 10, level: 4, tag: 'ms03_guard', near: 90, aggro: false },
+        { do: 'spawn', enemy: 'burrower', count: 1, x: SPIRE.erg.x + 4, z: SPIRE.erg.z + 14, r: 6, level: 4, tag: 'ms03_guard', near: 90, aggro: false },
       ],
       objectives: [
         { type: 'reach', at: { poi: 'spire_erg', r: 40 }, text: 'Reach the Erg Spire' },

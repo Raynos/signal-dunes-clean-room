@@ -16,7 +16,7 @@ import { Discovery } from '../src/worldlogic/discovery';
 import { Dialogue } from '../src/quests/dialogue';
 import { Interactables } from '../src/worldlogic/interact';
 import { QuestGate } from '../src/worldlogic/questGate';
-import { TARGETS, UZUR_SCOUT } from '../src/worldlogic/sites';
+import { ERG_REST, TARGETS, UZUR_SCOUT } from '../src/worldlogic/sites';
 import { Targets } from '../src/worldlogic/targets';
 import { Weather } from '../src/worldlogic/weather';
 import { WorldScript } from '../src/worldlogic/world';
@@ -30,6 +30,7 @@ beforeEach(() => {
   G.camels = null;
   G.spawner = null;
   G.uzur = null;
+  G.combat = null as unknown as typeof G.combat;
 });
 
 test('workshop recipes resolve to registered materials and charge only on a committed craft', () => {
@@ -322,4 +323,28 @@ test('the compass can follow a tagged Erg guard pulled out of the spire grounds'
   G.events.emit('actor:died', { actor, killer: null, xp: 0 });
   expect(G.quests.objectiveDone(quest, 1)).toBe(true);
   G.actors = null as unknown as typeof G.actors;
+});
+
+test('the Erg fire requires reaching the spire and waiting until the guards lose interest', () => {
+  const id = 'main_03_first_voice';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id, stepId: 'spire_fight', status: 'active', prog: [0, 0, 0] }] });
+  const i = new Interactables();
+  const world = new WorldScript(i, new QuestGate(), new Weather(), new Discovery());
+  G.motor.pos.set(ERG_REST.x, 0, ERG_REST.z);
+  G.rpg.setHp(9);
+  expect(i.use(ERG_REST.id)).toBe(false);
+  G.quests.deserialize({ v: 2, quests: [{ id, stepId: 'spire_fight', status: 'active', prog: [1, 4, 0] }] });
+  G.combat = { inCombat: true } as typeof G.combat;
+  expect(i.use(ERG_REST.id)).toBe(false);
+  G.combat.inCombat = false;
+  G.actors = { inRadius: () => [{ faction: 'hostile', alive: true }] } as unknown as typeof G.actors;
+  expect(i.use(ERG_REST.id)).toBe(false);
+  expect(G.rpg.hp).toBe(9);
+  G.actors = null as unknown as typeof G.actors;
+  expect(i.use(ERG_REST.id)).toBe(true);
+  expect(G.rpg.hp).toBe(G.rpg.maxHp);
+  expect(G.quests.serialize().quests.find((q: { id: string }) => q.id === id).prog).toEqual([1, 4, 0]);
+  expect(G.quests.currentStep(id)?.id).toBe('spire_fight');
+  world.dispose();
 });

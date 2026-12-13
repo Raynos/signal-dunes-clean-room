@@ -7,6 +7,8 @@ import { Events } from '../src/core/events';
 import { Story } from '../src/quests/story';
 import { QuestSystem } from '../src/quests/questSystem';
 import { MAIN_QUEST } from '../src/quests/content/mainQuest';
+import { Happenings } from '../src/quests/happenings';
+import { EVACUATION_WRECK } from '../src/quests/aftermath';
 import { ActorManager } from '../src/entities/actor';
 import { Caravans } from '../src/mounts/caravans';
 import { Camels } from '../src/mounts/camels';
@@ -20,6 +22,8 @@ beforeEach(()=>{
   G.motor=null as any;
   G.actors=new ActorManager();
   G.happenings=null;
+  G.trials=null;
+  G.uzur=null;
 });
 
 test('the last rope follows a loan, its return and the rescued camel on reload',()=>{
@@ -108,6 +112,56 @@ test('a broken axle cannot walk away on the next caravan tick',()=>{
   expect(strings.wagon).toBeNull();
   expect(c.members.every(m=>m.actor===null)).toBe(true);
   strings.dispose();
+});
+
+test.each([true, false])('a saved string restores its holder with shelter %s and only returns once', (sheltered) => {
+  const road = G.happenings = new Happenings(new QuestSystem());
+  G.story.set('sleeper_awake');
+  const site = { x: -22, z: -86 };
+  G.motor = { pos: new Vector3(site.x, G.terrain.heightAt(site.x, site.z), site.z) } as typeof G.motor;
+  road.deserialize({ intercept: { site, position: site, status: 'saved', seconds: 10, sheltered, returned: false } });
+  const strings = new Caravans();
+  strings.update(0.43);
+  const first = strings.wagon!;
+  expect(first.run).toBe(road.intercept);
+  expect(first.shelter > 0).toBe(sheltered);
+  expect(road.aftermath).toEqual([]);
+  G.story.set('sleeper_defeated');
+  G.trials = { current: { id: 'rusk' } };
+  strings.update(15);
+  expect(first.released).toBe(false);
+  G.trials = null;
+  for (let i = 0; i < 1300 && !road.intercept?.returned; i++) strings.update(0.25);
+  expect(first.released).toBe(true);
+  expect(road.intercept?.returned).toBe(true);
+  expect(G.story.has('intercept_returned')).toBe(true);
+  strings.dispose();
+  const data = structuredClone(road.serialize());
+  road.deserialize(data);
+  const continued = new Caravans();
+  continued.update(0.25);
+  expect(continued.wagon).toBeNull();
+  expect(road.aftermath).toEqual([]);
+  continued.dispose();
+});
+
+test('a missed evacuation restores the visible wreck without restoring its live holder', () => {
+  const road = G.happenings = new Happenings(new QuestSystem());
+  G.motor = { pos: new Vector3(-22, 0, -86) } as typeof G.motor;
+  const before = new Caravans();
+  G.story.set('sleeper_awake');
+  before.update(0.25);
+  expect(before.wagon?.run?.status).toBe('moving');
+  road.update(62);
+  expect(before.wagon).toBeNull();
+  expect(road.aftermath[0]).toMatchObject({ id: EVACUATION_WRECK, outcome: 'lost' });
+  before.dispose();
+  road.deserialize(structuredClone(road.serialize()));
+  const continued = new Caravans();
+  continued.update(0.25);
+  expect(continued.wagon).toBeNull();
+  expect(road.aftermath[0].markers).toContainEqual(expect.objectContaining({ x: -22, z: -86, kind: 'wrecked_wagon' }));
+  continued.dispose();
 });
 
 test('the prompt and the same interact press agree between Hask and Patience at the gate', () => {
