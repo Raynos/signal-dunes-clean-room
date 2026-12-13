@@ -1,5 +1,7 @@
 import { G } from '../core/g';
 import { POI } from '../world/zone';
+import type { Aftermath } from '../quests/aftermath';
+import { CaravanEvent } from '../quests/caravanEvent';
 import type { Interactables } from './interact';
 import type { Routes } from './routes';
 import { standNear, Walker, type WalkerDef } from './walkers';
@@ -36,6 +38,10 @@ const HOUSEHOLD: readonly WalkerDef[] = [
   { id: 'luma', name: 'Luma', role: 'Hull household', kind: 'villager', seed: 6108, color: 0x9a7b4f, kit: 'ocher headwrap, goatskin cup', start: { x: -81, z: 62 } },
   { id: 'enn', name: 'Enn', role: 'Hull household', kind: 'drover', seed: 7518, color: 0x858c77, kit: 'reed bundle and wet scarf', start: { x: -86, z: 57 } },
 ];
+const DROVERS = [
+  { id: 'salek', name: 'Salek', role: 'Lead drover', kind: 'drover', seed: 8289, color: 0x97745a, kit: 'sun-faded indigo headcloth and torn lead trace' },
+  { id: 'nadi', name: 'Nadi', role: 'Wagon mechanic', kind: 'villager', seed: 8973, color: 0xae734d, kit: 'ochre sash, copper shears and a rag at the knee' },
+] as const;
 
 export class SideScenes {
   readonly markers: SideScene[] = SCENES.map((s) => ({ ...s, active: false }));
@@ -43,6 +49,10 @@ export class SideScenes {
   private elapsed = 0;
   private tick = 0;
   private started = new Set<string>();
+  private roadCamp = '';
+  private roadCrew: Walker[] = [];
+  private roadHome = false;
+  private roadRetry = 0;
 
   constructor(private readonly interact: Interactables, private readonly routes: Routes) {
     this.register();
@@ -107,6 +117,66 @@ export class SideScenes {
       a.task = 'water the seedlings'; a.gesture = 'pour_cups'; a.stance = 'work';
       a.facing = POI.dry_sister;
     }
+    this.survivors();
+  }
+
+  private survivors(): void {
+    const aftermath = (G.happenings?.aftermath ?? []) as Aftermath[];
+    const shelter = aftermath.find((a) => a.id === 'caravan_attack' && a.outcome === 'lost')?.markers.find((m) => m.kind === 'survivors');
+    const home = CaravanEvent.shadeSpot;
+    const p = G.motor?.pos;
+    if (shelter) {
+      const key = `${shelter.x},${shelter.z}`;
+      if (key === this.roadCamp || !p || Math.hypot(shelter.x - p.x, shelter.z - p.z) > 115) return;
+      this.clearCrew();
+      this.roadCamp = key;
+      this.roadHome = false;
+      this.makeCrew(shelter);
+      return;
+    }
+    if (!this.roadCrew.length && G.story?.has('caravan_rescued_once')) {
+      this.roadHome = true;
+      this.makeCrew({ x: home.x, z: home.z + 1.2 });
+    }
+    this.roadCamp = '';
+    this.roadHome = true;
+    this.roadRetry--;
+    for (const [i, a] of this.roadCrew.entries()) {
+      const to = standNear(home.x + (i - 0.5) * 1.9, home.z + 1.2, 3);
+      if (!a.path.moving && this.roadRetry <= 0 && a.pos.distanceTo(to) > 2.8) {
+        if (!a.path.start(a, to, this.routes)) {
+          const t = Math.min(1, 27 / a.pos.distanceTo(to));
+          const leg = standNear(a.pos.x + (to.x - a.pos.x) * t, a.pos.z + (to.z - a.pos.z) * t, 9);
+          if (a.pos.distanceTo(leg) > 5) a.path.start(a, leg, this.routes);
+        }
+        this.roadRetry = 3;
+      }
+      a.task = a.path.moving ? 'return_to_shade' : i === 0 ? 'mend_trace' : 'patch_canopy';
+      a.gesture = a.path.moving ? 'carry_tools' : a.task;
+      a.stance = a.path.moving ? 'idle' : 'work';
+    }
+  }
+
+  private makeCrew(site: { x: number; z: number }): void {
+    this.roadCrew = DROVERS.map((d, i) => {
+      const start = standNear(site.x + (i - 0.5) * 1.9, site.z, 2.6);
+      const a = this.aliveAt({ ...d, start });
+      a.task = this.roadHome ? 'patch_canopy' : i === 0 ? 'rest_hurt' : 'bind_injury';
+      a.gesture = a.task;
+      a.stance = this.roadHome ? 'work' : 'sit';
+      a.speed = 1.4 + i * 0.12;
+      return a;
+    });
+  }
+
+  private clearCrew(): void {
+    for (const a of this.roadCrew) {
+      a.remove = true;
+      const i = this.people.indexOf(a);
+      if (i >= 0) this.people.splice(i, 1);
+    }
+    this.roadCrew = [];
+    this.roadRetry = 0;
   }
 
   private aliveAt(d: WalkerDef): Walker {
@@ -118,6 +188,9 @@ export class SideScenes {
   }
 
   reset(): void {
+    this.clearCrew();
+    this.roadCamp = '';
+    this.roadHome = false;
     for (const p of this.people) p.remove = true;
     this.people.length = 0;
     this.started.clear();

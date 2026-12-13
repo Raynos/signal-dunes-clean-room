@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
 import type { Targets, TrainingTarget } from '../../worldlogic/targets';
+import type { LastwaterLife } from '../../worldlogic/life';
 import { Batch, DUST, makePropMaterial, S, sheetGeo } from './kit';
 import { PAL } from './furniture';
 
@@ -76,10 +77,17 @@ function makeKite(paint: number): THREE.Mesh {
 }
 
 /** The range uses the gameplay actor for every target and a tether from the actual mast. */
-export function buildPracticeDressing(parent: THREE.Object3D, targets: Targets): (dt: number) => void {
+export function buildPracticeDressing(parent: THREE.Object3D, targets: Targets, life: LastwaterLife): (dt: number) => void {
   const stand = makeStand();
   const threadGeo = new THREE.CylinderGeometry(0.008, 0.008, 1, 5);
   const threadMat = new THREE.MeshLambertMaterial({ color: 0x755536 });
+  const recovered = new THREE.Group();
+  recovered.name = 'the kite carried to Brask';
+  const folded = makeKite(PAL.madder);
+  folded.position.y = -0.22;
+  recovered.add(folded);
+  recovered.scale.set(0.42, 0.63, 0.75);
+  parent.add(recovered);
   const displays: Display[] = targets.list.map((target, i) => {
     const hinge = new THREE.Group();
     const mark = target.def.step === 'marks';
@@ -103,6 +111,12 @@ export function buildPracticeDressing(parent: THREE.Object3D, targets: Targets):
   const endpoint = new THREE.Vector3(), axis = new THREE.Vector3();
   return (dt) => {
     t += dt;
+    const kit = life.recoveredKite;
+    recovered.visible = kit.visible;
+    if (kit.visible) {
+      recovered.position.copy(kit.pos);
+      recovered.rotation.set(0.24, kit.yaw + 2.97, -0.39 + Math.sin(t * 5) * 0.12);
+    }
     for (const { target, hinge, yaw, line, mast } of displays) {
       if (!target.def.fly) {
         const u = Math.min(1, target.fallingFor / 0.52);

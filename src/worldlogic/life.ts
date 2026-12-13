@@ -46,6 +46,7 @@ export class LastwaterLife {
   readonly people: readonly Walker[];
   /** World position of the skin, after both workers have taken hold. Named hands are exposed to presentation. */
   readonly delivery = { pos: new THREE.Vector3(), left: new THREE.Vector3(), right: new THREE.Vector3(), state: 'receiving', progress: 0, visible: false };
+  readonly recoveredKite = { pos: new THREE.Vector3(), yaw: 0, visible: false };
   private readonly workers: WorkCycle[];
   private readonly castIndex = new Map<string, number>();
   private readonly stops = new Map<string, THREE.Vector3>();
@@ -57,6 +58,7 @@ export class LastwaterLife {
   private pairSetup = false;
   private countUntil = 0;
   private guide = false;
+  private reelUntil = 0;
   private evacuation = false;
   private castCursor = 0;
 
@@ -65,7 +67,11 @@ export class LastwaterLife {
     this.workers = this.people.map((actor) => ({ actor, index: 0, assigned: false, retry: 0, taskAgo: 0, stop: null }));
     G.events?.on('story:cue', ({ id }) => {
       if (id === 'rahe_counts') { this.countUntil = this.elapsed + 4; this.guide = true; this.pairSetup = false; }
-      if (id === 'brask_kite_glyph') { this.workers[5].index = 1; this.workers[5].assigned = false; }
+      if (id === 'brask_kite_glyph' && this.elapsed >= this.reelUntil) this.reelKite();
+    });
+    G.events?.on('quest:progress', ({ id, objective, have, need }) => {
+      if (id === 'main_02_lastwater' && objective === 1 && need === 2 && have >= need &&
+        G.quests?.currentStep(id)?.id === 'practice') this.reelKite();
     });
   }
 
@@ -88,8 +94,28 @@ export class LastwaterLife {
     }
     this.pair(step);
     for (let i = 2; i < this.workers.length; i++) this.solo(this.workers[i], step);
+    this.carryRecoveredKite();
     this.directResident();
     if (!G.actors) for (const w of this.people) w.update(step);
+  }
+
+  private reelKite(): void {
+    const reel = this.workers[5];
+    reel.actor.path.stop();
+    reel.index = 1;
+    reel.assigned = false;
+    reel.retry = 0;
+    this.reelUntil = this.elapsed + 35;
+  }
+
+  private carryRecoveredKite(): void {
+    const runner = this.people[5];
+    const kit = this.recoveredKite;
+    kit.visible = !this.evacuation && this.elapsed < this.reelUntil;
+    if (!kit.visible) return;
+    if (runner.path.moving) { runner.task = 'carry_kite'; runner.gesture = 'carry_kite'; }
+    kit.yaw = runner.yaw;
+    if (!runner.body?.point('hand_r', kit.pos)) kit.pos.set(runner.pos.x + 0.3, runner.pos.y + 0.72, runner.pos.z + 0.2);
   }
 
   private target(stop: Stop, shift = 0): THREE.Vector3 {
@@ -195,6 +221,8 @@ export class LastwaterLife {
     this.pairSetup = false;
     this.pairPause = 0;
     this.guide = false;
+    this.reelUntil = 0;
+    this.recoveredKite.visible = false;
     this.countUntil = 0;
     this.evacuation = false;
     this.castIndex.clear();

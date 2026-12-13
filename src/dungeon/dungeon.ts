@@ -31,7 +31,6 @@ const CHORD_ORDER: string[][] = [
 ];
 const CHORD_ROOM = ['hall', 'stair', 'loft'];
 type CantorPhase = 1 | 2 | 3;
-type CantorWithCheckpoint = Cantor & { checkpointPhase?: CantorPhase };
 type Footing = { x: number; y: number; z: number; yaw: number };
 
 export interface UndercroftState {
@@ -679,7 +678,7 @@ export class Undercroft {
 
   private spawnCantor(): void {
     const A = this.layout.arena;
-    const c: CantorWithCheckpoint = new Cantor({ x: A.x, y: A.y, z: A.z, hw: A.hw, hd: A.hd, pillars: A.pillars });
+    const c = new Cantor({ x: A.x, y: A.y, z: A.z, hw: A.hw, hd: A.hd, pillars: A.pillars });
     c.checkpointPhase = this.cantorMemory ? 1 : this.state.cantorPhase;
     const p = this.layout.points.cantor;
     c.pos.set(p.x, p.y, p.z);
@@ -697,7 +696,7 @@ export class Undercroft {
 
   private saveCantorPhase(phase: number): void {
     if (this.cantorMemory || !this.inside || this.state.cantorDead || (phase !== 2 && phase !== 3)) return;
-    const c = this.cantor as CantorWithCheckpoint | null;
+    const c = this.cantor;
     if (!c?.engaged || c.checkpointPhase !== phase || this.state.cantorPhase >= phase) return;
     this.state.cantorPhase = phase;
     requestSave();

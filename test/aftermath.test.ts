@@ -5,6 +5,8 @@ import { Happenings } from '../src/quests/happenings';
 import { QuestSystem } from '../src/quests/questSystem';
 import { Story } from '../src/quests/story';
 import { Interactables } from '../src/worldlogic/interact';
+import { Routes } from '../src/worldlogic/routes';
+import { SideScenes } from '../src/worldlogic/sideScenes';
 
 const SITE = { x: 19, z: 133 };
 let events: Happenings;
@@ -14,6 +16,7 @@ let interact: Interactables;
 beforeEach(() => {
   G.events = new Events();
   G.story = new Story();
+  G.dialog = null;
   G.motor = { pos: { x: -4, y: 0, z: 58 } } as typeof G.motor;
   G.interact = interact = new Interactables();
   quests = G.quests = new QuestSystem();
@@ -93,4 +96,41 @@ test('a protected scene holds the caravan deadline and releases it on return', (
   quests.update(76);
   expect(events.aftermath[0].outcome).toBe('ignored');
   G.dialog = null;
+});
+
+test('the wreck leaves a named crew who walk home after the rescue', () => {
+  const heard = vi.fn();
+  G.events.on('story:cue', heard);
+  expect(events.trigger('caravan_attack', SITE)).toBe(true);
+  Object.assign(G.motor.pos, SITE);
+  quests.update(0.3);
+  events.update(0.3);
+  G.story.set('happening_caravan_lost', true);
+  expect(heard).toHaveBeenCalledWith({ id: 'caravan_grounded', arg: '19,133' });
+  const scenes = new SideScenes(interact, new Routes());
+  scenes.update(1.3);
+  expect(scenes.people.map((a) => a.name)).toEqual(['Salek', 'Nadi']);
+  expect(scenes.people.map((a) => a.task)).toEqual(['rest_hurt', 'bind_injury']);
+  for (let i = 0; i < 3; i++) expect(interact.use(`after_caravan_attack_${i}`)).toBe(true);
+  for (let i = 0; i < 4; i++) scenes.update(1.3);
+  expect(scenes.people.every((a) => a.path.moving && !a.targetable)).toBe(true);
+  expect(G.story.has('caravan_rescued_once')).toBe(true);
+});
+
+test('the final wagon needs a Singer trough at the wheel line', () => {
+  G.story.set('sleeper_awake');
+  G.events.emit('mount:on', { kind: 'singer', id: 20 });
+  const run = events.intercept!;
+  Object.assign(G.motor.pos, run.position);
+  G.wakes = { sample: vi.fn((_x, _z, out) => Object.assign(out, { sheltered: false })) };
+  events.update(0.25);
+  expect(run.status).toBe('moving');
+  expect(quests.getWaypoints().some((w) => w.questId === 'hap_caravan_intercept')).toBe(true);
+  G.wakes.sample.mockImplementation((x: number, _z: number, out: object) => Object.assign(out, { sheltered: x > run.position.x + 4 }));
+  events.update(0.25);
+  expect(run.status).toBe('saved');
+  expect(run.sheltered).toBe(true);
+  expect(G.story.has('intercept_saved')).toBe(true);
+  expect(quests.getWaypoints().some((w) => w.questId === 'hap_caravan_intercept')).toBe(false);
+  G.wakes = null;
 });

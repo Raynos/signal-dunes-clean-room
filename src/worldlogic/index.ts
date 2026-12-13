@@ -72,11 +72,13 @@ export function initWorldLogic(): WorldLogic {
   const world = new WorldScript(interact, gate, weather, discovery);
   const npcs = new Npcs(interact);
   const targets = new Targets(TARGETS);
-  if (G.scene && G.terrain) dressPractice = buildPracticeDressing(G.scene, targets);
   const cheat = makeCheats(discovery);
   const routes = new Routes();
   const life = new LastwaterLife(routes, npcs, weather);
-  if (G.scene && G.terrain) dressStoryWork = buildStoryWork(G.scene, life, world);
+  if (G.scene && G.terrain) {
+    dressPractice = buildPracticeDressing(G.scene, targets, life);
+    dressStoryWork = buildStoryWork(G.scene, life, world);
+  }
   const social = new DesertSocial(interact, routes);
   const trials = new Memories();
   const sideScenes = new SideScenes(interact, routes);
@@ -166,7 +168,7 @@ export function updateWorldLogic(dt: number): void {
   w.interact.onlyMemory = !!w.trials.current;
   let best = w.interact.pick();
   const m = G.motor;
-  if (best && camel && m) {
+  if (best && camel && m && !best.requiredTalk?.()) {
     const dc = Math.hypot(camel.pos.x - m.pos.x, camel.pos.z - m.pos.z);
     const db = Math.hypot(best.x - m.pos.x, best.z - m.pos.z);
     if (dc <= db) best = w.interact.nearest = null;
@@ -200,10 +202,10 @@ export function updateWorldLogic(dt: number): void {
   w.social.update(dt);
   w.sideScenes.update(dt);
   w.targets.update(dt);
-  dressPractice?.(dt);
   w.discovery.update(dt);
   w.weather.update(dt);
   w.world.update(dt);
+  dressPractice?.(dt);
   dressStoryWork?.(dt);
   dressRoadStory?.(dt);
 }

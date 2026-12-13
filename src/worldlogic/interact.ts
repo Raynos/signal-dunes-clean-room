@@ -103,10 +103,11 @@ export class Interactables {
     const d = Math.sqrt(d2);
     let cos = 1;
     if (d > 0.05) cos = (dx * fx + dz * fz) / d;
-    // Behind you only counts when you are standing on it.
-    if (d > 1.1 && cos < -0.15) return -1;
+    // A nearby required speaker can turn to greet you on a narrow approach.
+    const required = e.requiredTalk?.() === true;
+    if (d > (required ? 1.95 : 1.1) && cos < -0.15) return -1;
     if (e.enabled && !safeBool(e.enabled)) return -1;
-    if (e.requiredTalk?.()) return d / r * 0.1;
+    if (required) return d / r * 0.1;
     return 0.2 + Math.max(0, d / r + (1 - cos) * 0.45 - (e.kind === 'npc' ? 0.18 : 0));
   }
 

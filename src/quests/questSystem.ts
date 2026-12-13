@@ -930,6 +930,11 @@ export class QuestSystem {
         }
       }
     }
+    const escape = G.happenings?.intercept;
+    if (escape?.status === 'moving') {
+      const { x, z } = escape.site;
+      out.push({ x, z, near: 14, label: 'Shelter the evacuation wagon with a Singer wake', kind: 'happening', questId: 'hap_caravan_intercept' });
+    }
     return out;
   }
 

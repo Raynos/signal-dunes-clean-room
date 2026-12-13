@@ -184,6 +184,8 @@ test('an open main conversation wins over the counter when both prompts are usab
   }
   expect(interact.pick()).toBe(brask);
   expect(interact.alternatives().map((o) => o.id)).toEqual([brask.id, bench.id]);
+  G.motor.pos.set(0.5, 0, -4.19);
+  expect(interact.pick()).toBe(brask);
   G.motor.pos.set(2.7, 0, 0);
   expect(interact.pick()).not.toBe(brask);
 });
