@@ -1,7 +1,7 @@
 // Capture a revision under pinned lights and lenses. Only the page runs on the fixed clock.
 // node tools/look/lenses.mjs --views d,p --out shots/first golden/first-sight golden/well-pool
 // --v1 runs a preserved V1 build at :5471 with the original q=2 adapter. It has no tier override.
-import { readFileSync as read, writeFileSync as write, mkdirSync, readdirSync } from 'node:fs';
+import { readFileSync as read, writeFileSync as write, mkdirSync, readdirSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { connect, browserUrlAsync, closeSession, ab } from '../media/cdp.mjs';
 
@@ -17,6 +17,9 @@ function flag(key) {
 const legacy = flag('v1'), hud = flag('hud'), full = flag('full'), probe = flag('profile');
 // --pair captures the HUD and the clean view with no intervening tick.
 const pair = flag('pair');
+// --motion retains 300 evenly spaced 30 fps frames per ten-second reel.
+// Named checkpoints may fall on odd ticks and still get their exact pair.
+const motion = flag('motion');
 const checkPort = flag('probe-webgpu');
 const out = resolve(option('out','shots/look'));
 const session = option('session','sd-v2-lenses');
@@ -55,6 +58,7 @@ if (new Set(shots.map(s=>s.id)).size!==shots.length)throw Error('Duplicate lens 
 const list = args.length ? args : ['golden/'];
 const selected = shots.filter(s=>list.some(key=>key.endsWith('/') ? s.id.startsWith(key) : key===s.id));
 for (const k of list) if (!selected.some(s=>s.id===k || k.endsWith('/') && s.id.startsWith(k))) throw Error('Unknown shot: '+k);
+if(motion && selected.some(s=>!s.id.startsWith('reel/')))throw Error('--motion needs a reel/ route');
 mkdirSync(out,{recursive:true});
 const inject = [file('runner'),file('adapter'),'(()=>{'+shotFile+'\n MEDIA.shots=MEDIA_SHOTS;})();'].join('\n;');
 const init = 'window.__MEDIA_OPTS='+JSON.stringify(adapter.init)+';\n'+file('init');
@@ -182,16 +186,43 @@ try {
       await photograph(path,w,h,dpr);
       if (shot.sequence) {
         const rolls=[];
+        const dest=path+'-frames';
+        if(motion)mkdirSync(dest,{recursive:true});
+        let next=0;
+        const framePath=()=>join(dest,String(next/2).padStart(3,'0'));
         for (const beat of shot.sequence) {
+          const tick=shot.frames?.[beat]??beat;
+          if (motion) {
+            if(!Number.isInteger(tick)||tick>600||tick<0)throw Error('Missing tick for '+beat);
+            while(next<tick){
+              const actual=await p.eval('(async()=>{const n=MEDIA.cur.start+'+next+'-G.time.frame;if(n>0)await MEDIA.step(n);return G.time.frame-MEDIA.cur.start})()');
+              if(actual!==next)throw Error('Motion drift at '+next+' got '+actual);
+              await photograph(framePath(),w,h,dpr);
+              next+=2;
+            }
+          }
           const frame = await p.eval('MEDIA.cur.take('+JSON.stringify(beat)+',MEDIA,MEDIA_ADAPTER)',80000);
           const exposure=await p.eval('('+report.toString()+')()');
           await photograph(path+'-'+beat,w,h,dpr);
+          if(motion){
+            if(tick!==await p.eval('G.time.frame-MEDIA.cur.start'))throw Error('Beat drift at '+beat);
+            if(tick===next&&next<600){
+              for (const suffix of pair?['.jpg','-hud.jpg']:['.jpg'])
+                copyFileSync(path+'-'+beat+suffix,framePath()+suffix);
+              next+=2;
+            }
+          }
           rolls.push({beat,...frame,camera:exposure.camera,total:exposure.total,
             ...(probe?{passes:exposure.passes,groups:exposure.groups}:{})});
         }
         data.sequence=rolls;
         if(reel){
           const {trace,...run}=await p.eval('('+endRun.toString()+')()');
+          if(run.ticks!==600 || run.holds!==0)throw Error('Expected 600 ticks without a camera hold');
+          if(motion){
+            if(next!==600)throw Error('Motion finished at '+next);
+            run.motion={fps:30,frames:300,paired:pair};
+          }
           data.run=run;
           write(path+'.inputs.json',JSON.stringify(trace));
           console.log('Input',name,run);
