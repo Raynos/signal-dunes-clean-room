@@ -380,7 +380,7 @@ export function makeHumanKind(kind: string, seed: number): CreatureVisual | null
 // ---------------------------------------------------------------------------------------------
 
 const REACH: Record<string, [number, number]> = {
-  scimitar: [0.2, -0.81], daggers: [0.035, -0.36], spear: [0, -1.62],
+  scimitar: [.224, -.845], daggers: [.045, -.368], spear: [0, -1.734],
   maul: [0, -1.1], whip: [0, -0.21], bow: [-0.14, -0.66],
 };
 interface Sockets { handR: THREE.Object3D; handL: THREE.Object3D; tipR: THREE.Object3D; tipL: THREE.Object3D; back: THREE.Object3D; hip: THREE.Object3D }
@@ -401,7 +401,6 @@ const VIEW: Record<string, { p: [number, number, number]; r: [number, number, nu
 export class PlayerWeapons {
   private meshes = new Map<string, THREE.Mesh>();
   private coil = makeWeapon('whipcoil');
-  private offhand = makeWeapon('daggers');
   private view = new THREE.Group();
   private viewHold = new THREE.Group();
   private armR: THREE.Mesh;
@@ -424,8 +423,6 @@ export class PlayerWeapons {
   constructor(private rig: Sockets) {
     rig.hip.add(this.coil);
     this.coil.rotation.set(0, 0, 0.2);
-    this.offhand.visible = false;
-    rig.handL.add(this.offhand);
     this.armR = viewArm();
     this.armL = viewArm();
     this.view.add(this.viewHold, this.armR, this.armL);
@@ -442,9 +439,9 @@ export class PlayerWeapons {
     G.scene.add(this.view);
   }
 
-  private get(cls: string, itemId?: string | null): THREE.Mesh {
+  private get(cls: string, itemId?: string | null, left=false): THREE.Mesh {
     const rarity = Math.min(3, RARITY_RANK[ITEMS[itemId ?? '']?.rarity ?? 'common'] ?? 0);
-    const key = `${cls}:${rarity}`;
+    const key = `${cls}:${rarity}${left?':left':''}`;
     let m = this.meshes.get(key);
     if (!m) { m = makeWeapon(cls, rarity); this.meshes.set(key, m); }
     return m;
@@ -478,14 +475,15 @@ export class PlayerWeapons {
     const r = REACH[inHand ?? ''];
     const drawnLeft = inHand === 'bow';
     this.rig.tipR.position.set(0, drawnLeft?0:r?.[0] ?? 0, drawnLeft?0:r?.[1] ?? 0);
-    this.rig.tipL.position.set(0, drawnLeft?r![0]:inHand === 'daggers' ? 0.035 : 0, drawnLeft?r![1]:inHand === 'daggers' ? -0.36 : 0);
+    const pair=drawnLeft || inHand==='daggers';
+    this.rig.tipL.position.set(0, pair?r![0]:0, pair?r![1]:0);
     for (const m of this.meshes.values()) m.visible = false;
     const firstPerson = fp > 0.6 && !!inHand && !!VIEW[inHand];
     if (melee) { const m = this.get(melee, eq.melee); if (inHand === melee) this.put(m, this.rig.handR); else this.sling(m, melee); }
     if (ranged) { if (inHand === ranged && firstPerson) this.put(this.get(ranged + 'fp'), this.viewHold); else { const m = this.get(ranged, eq.ranged); if (inHand === ranged) this.put(m, drawnLeft?this.rig.handL:this.rig.handR); else this.sling(m, ranged); } }
     if (inHand === 'whip') this.put(this.get('whip', eq.whip), this.rig.handR);
     this.coil.visible = !!eq.whip && inHand !== 'whip' && fp < 0.8;
-    this.offhand.visible = inHand === 'daggers' && fp < 0.8;
+    if (inHand === 'daggers' && fp < .8) this.put(this.get('daggers',eq.melee,true),this.rig.handL);
     if (fp >= 0.82 && !firstPerson) for (const m of this.meshes.values()) m.visible = false;
 
     this.view.visible = firstPerson;

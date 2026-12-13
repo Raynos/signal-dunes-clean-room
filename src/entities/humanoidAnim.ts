@@ -12,6 +12,7 @@ import {
   C_PTL, C_PTR, C_AIM,
 } from './humanoidClips';
 import { actionClipTime } from './humanoidMoves';
+import { pairHands } from './pairedHands';
 
 export { CLIPS, defineClip, defineCarry, CARRY, findClip, type ClipPose, type Clip } from './humanoidClips';
 
@@ -656,6 +657,9 @@ export class HumanoidAnimator {
       }
       W[C_HR + 2] += rec * 0.05; W[C_HR + 1] += rec * 0.015; W[C_DR + 1] += rec * 0.16;
       const g2 = W[C_G2ON];
+      if(g2>.98 && (wKey==='maul'||wKey==='spear') && gk<.01) {
+        pairHands(W,b,wKey==='maul',onGround?d.support:undefined,d.floorOffset??0,d.action,d.actionT);
+      }
       if (g2 > 0.01) {
         // the off hand rides the weapon
         const s = W[C_G2];

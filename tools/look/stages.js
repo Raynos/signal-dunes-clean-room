@@ -259,8 +259,8 @@ for(const [phase,id] of [[1,'play/choir'],[2,'play/echo'],[3,'play/silence']]) M
 // offset toward the courier's right so a thrust has depth in the frame.
 MEDIA_SHOTS.push({
   id:'proof/blade',hour:'dawn',hud:false,
-  sequence:['scimitar-7','scimitar-11','scimitar-15','scimitar-24','daggers-4','daggers-6','daggers-9','daggers-15',
-    'spear-8','spear-11','spear-15','spear-22','maul-21','maul-26','maul-30','maul-35','maul-52'],
+  sequence:['scimitar-5','scimitar-7','scimitar-8','scimitar-9','scimitar-11','scimitar-15','scimitar-24','daggers-3','daggers-4','daggers-5','daggers-6','daggers-9','daggers-15',
+    'spear-6','spear-8','spear-9','spear-11','spear-15','spear-22','maul-17','maul-20','maul-21','maul-22','maul-23','maul-24','maul-25','maul-26','maul-30','maul-35','maul-52'],
   async setup(M,A) {
     A.level(15,false);
     A.place(4,230,0);
@@ -275,7 +275,7 @@ MEDIA_SHOTS.push({
       r.addItem(id);r.equip(id);
       A.place(4,230,0);
       const p=g.motor.pos;
-      M.cam({pos:[p.x+3.85,p.y+1.73,p.z-2.35],at:[p.x,p.y+.94,p.z-1.15],fov:46});
+      M.cam({pos:[p.x+3.85,p.y+1.73,p.z-2.35],at:[p.x,p.y+(kit==='maul'?1.353:.94),p.z-1.15],fov:kit==='maul'?49:46});
       await M.step(27);
       this.start=g.time.frame;
       i.virtualPress('attack',true);
