@@ -671,6 +671,39 @@ MEDIA_SHOTS.push({
   },
 });
 
+// Looking into the pitch and across its edges, then back to the first
+// campsite. Positions use the actual terrain rather than a display floor.
+MEDIA_SHOTS.push({
+  id:'proof/shelter',env:false,story:'main_07_hollow_banner:kesh',
+  sequence:['fork','stitched','mat','coal','evening','night','caravan','camp'],
+  async setup(M,A){
+    A.story(this.story); A.clear(); A.god(true);
+    A._mood=A._weather=null;
+    A.g.weather.preview=null;
+    await M.frames(2);
+  },
+  async take(key,M,A){
+    const g=A.g,w=g.weather;
+    const [hour,x,z,hero,p,q,fov]=({
+      fork:[10,171.6,86.7,[-1.6,1],[-.7,1.47,-1.2],[2.25,.72,3.35],46],
+      stitched:[14,171.6,86.7,[-1.7,.9],[.02,1.27,4.33],[2.3,.89,3.97],43],
+      mat:[16,171.6,86.7,[-1.7,.9],[.1,1.8,-.42],[.75,.04,1.35],59],
+      coal:[22,171.6,86.7,[1.33,.3],[-1.62,.79,.82],[0,.32,0],45],
+      evening:[18.54,171.6,86.7,[.3,1.41],[-3.4,1.1,-2.8],[.7,.96,1.54],44],
+      night:[22,171.6,86.7,[.3,1.41],[-3.4,1.1,-2.8],[.7,.96,1.54],44],
+      caravan:[8,4,216,[.75,-1.58],[3.47,1.25,.82],[-1.5,1.17,-.54],47],
+      camp:[11,4,216,[.75,-1.58],[-1.4,1.15,2.31],[-4.29,1.13,-1.2],52]
+    })[key];
+    const at=([dx,dy,dz])=>[x+dx,g.terrain.heightAt(x+dx,z+dz)+dy,z+dz];
+    w.deserialize({hour,story:{kind:'wind',intensity:.3}});
+    A.place(x+hero[0],z+hero[1],A.face(x+hero[0],z+hero[1],x,z));
+    const eye=at(p), target=at(q);
+    M.cam({pos:eye,at:target,fov:M.v==='p'?fov*1.36:fov});
+    await M.step(8);
+    return {eye,target,hour:w.hour,hero:g.motor.pos.toArray()};
+  },
+});
+
 // Same two silhouettes on the red road, held across the evening keys.
 // Use local lights and emitters, keep the sky under control and verify
 // that a blue shoulder does not disappear against shaded red sandstone.
