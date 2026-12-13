@@ -691,14 +691,18 @@ async function fightCantor(s, target) {
   if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(275); return; }
   const bearing = wrapped(direction(s, target) - s.cam);
   const ring = cantor.rings.find((seconds) => seconds >= .03 && seconds <= .33);
-  if (s.grounded && ring !== undefined && Date.now() - lastDodge > 1100) {
+  const predictedRing = cantor.attack === 'hymn_ring' && cantor.stage === 1 && cantor.windupLeft < .23 && target.d < 4.6;
+  if (s.grounded && (ring !== undefined || predictedRing) && Date.now() - lastDodge > 1100) {
     lastDodge = Date.now();
     await phone.walk(-Math.sin(bearing) * .52, Math.cos(bearing) * .52, 360, 'jump');
-    phone.log('cantor-ring-jump', { layout: s.layout, remaining: ring });
+    phone.log('cantor-ring-jump', { layout: s.layout, remaining: ring ?? cantor.windupLeft, predicted: predictedRing });
+    return;
+  }
+  if (cantor.aisle && s.grip?.id === `cantor_hand_${cantor.id}` && !s.action) {
+    if (await castLash(s)) phone.log('cantor-free-arm', { layout: s.layout, grip: s.grip.id });
     return;
   }
   if (cantor.aisle && !cantor.aisle.safe) {
-    if (s.grip?.id === `cantor_hand_${cantor.id}` && !s.action) { await castLash(s); return; }
     const { x: centre, alternate, min, max } = cantor.aisle;
     const aisle = Math.round((s.x - centre) / CANTOR_AISLE_SPACING);
     const centres = [-1, 0, 1].map(offset => centre + (aisle + offset) * CANTOR_AISLE_SPACING);
