@@ -8,7 +8,7 @@ import type { QuestDef } from './types';
 import { HAPPENINGS, HAPPENING_PACING, type HappeningDef, type Site } from './content/happenings';
 import { emit, evalCond, inDungeon, playerLevel, playerPos, runActions, toast } from './runtime';
 import { CaravanEvent } from './caravanEvent';
-import { EVACUATION_WRECK, RoadAftermaths, type EventOutcome } from './aftermath';
+import { EVACUATION_WRECK, RoadAftermaths, type EventOutcome, type GlassResidue } from './aftermath';
 import { wakeSample } from '../combat/wakes';
 import { requestSave } from '../rpg/save';
 
@@ -57,6 +57,12 @@ export class Happenings {
   private quiet = HAPPENING_PACING.firstDelay;
   private rollTimer = HAPPENING_PACING.checkEvery;
   private unsubs: (() => void)[] = [];
+
+  private glassResidue(): GlassResidue[] | undefined {
+    if (this.active?.id !== 'glassfall') return;
+    const seeds: readonly (GlassResidue & { live: boolean })[] = G.worldState?.glassSeeds ?? [];
+    return seeds.filter(s => s.live).map(({ x, z, harvested }) => ({ x, z, harvested }));
+  }
 
   constructor(private quests: QuestSystem, private rng: () => number = Math.random) {
     for (const d of HAPPENINGS) this.defs.set(d.id, d);
@@ -168,6 +174,7 @@ export class Happenings {
     const def = this.defs.get(a.id)!;
     const finale = this.finale();
     const caravan = this.caravan;
+    const glass = this.glassResidue();
     let outcome: EventOutcome = success ? 'cleared' : 'passed';
     if (a.id === 'caravan_attack') {
       outcome = success ? 'saved' : finale ? 'evacuation' : caravan?.arrived ? 'lost' : 'ignored';
@@ -184,7 +191,7 @@ export class Happenings {
     this.cooldowns[def.id] = def.cooldown;
     this.quiet = HAPPENING_PACING.gap;
     runActions(def.cleanup, { source: `happening:${def.id}` });
-    this.remains.add(a.id, a.name, a.site, outcome);
+    this.remains.add(a.id, a.name, a.site, outcome, true, glass);
     emit('world:happening', { id: def.id, phase: success ? 'end' : 'fail', name: def.name });
     emit('story:cue', { id: `happening_end:${def.id}`, arg: success ? 'success' : 'fail' });
     if (!finale) toast(outcome === 'ignored' ? 'The smoke dies. The road crew is bringing the survivors home.' : success ? def.success : def.fail, success ? 'quest' : 'warn');
@@ -271,12 +278,14 @@ export class Happenings {
   serialize(): unknown {
     return { v: 2, cooldowns: { ...this.cooldowns }, quiet: this.quiet, aftermath: this.remains.serialize(),
       unfinished: this.active?.id === 'caravan_attack' ? { site: this.active.site, arrived: !!this.caravan?.arrived } : null,
+      unfinishedGlass: this.active?.id === 'glassfall' ? { site: this.active.site, glass: this.glassResidue() } : undefined,
       intercept: this.intercept,
     };
   }
 
   deserialize(data: unknown): void {
-    const d = data as { cooldowns?: Record<string, number>; quiet?: number; aftermath?: unknown; unfinished?: { site: Site; arrived: boolean }; intercept?: CaravanIntercept } | null;
+    const d = data as { cooldowns?: Record<string, number>; quiet?: number; aftermath?: unknown; unfinished?: { site: Site; arrived: boolean };
+      unfinishedGlass?: { site: Site; glass: GlassResidue[] }; intercept?: CaravanIntercept } | null;
     this.cooldowns = {};
     for (const [k, v] of Object.entries(d?.cooldowns ?? {})) if (this.defs.has(k)) this.cooldowns[k] = Number(v) || 0;
     this.quiet = Math.max(60, Number(d?.quiet) || 0);
@@ -298,6 +307,11 @@ export class Happenings {
     }
     const a = d?.unfinished;
     if (a && Number.isFinite(a.site?.x) && Number.isFinite(a.site?.z)) this.remains.add('caravan_attack', 'Caravan Under Attack', a.site, this.finale() ? 'evacuation' : a.arrived ? 'lost' : 'ignored', false);
+    const g = d?.unfinishedGlass;
+    if (g && Number.isFinite(g.site?.x) && Number.isFinite(g.site?.z) && Array.isArray(g.glass) && g.glass.length) {
+      this.remains.add('glassfall', 'Glassfall', g.site, 'passed', false, g.glass);
+      this.cooldowns.glassfall = this.defs.get('glassfall')!.cooldown;
+    }
     G.weather?.setEvent?.('clear', 0);
   }
 

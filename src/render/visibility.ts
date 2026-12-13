@@ -8,6 +8,23 @@ type Indices = Uint16Array | Uint32Array;
 type Tile = { bounds: THREE.Box3; start: number; end: number; cuts?: Indices[] };
 interface Table { source: Indices; tiles: Tile[] }
 
+/** An open sheet needs its own distant silhouette. Local topology uses
+ * vertices from the near panel, with matching normals, colour and wind. */
+export interface Panel {
+  vertices: number;
+  back: boolean;
+  levels: readonly (readonly number[])[];
+}
+export type Panels = Map<number, Panel>;
+
+function panelIndices(out: number[], base: number, panel: Panel, layer: number) {
+  const list = panel.levels[Math.min(layer,panel.levels.length-1)];
+  for (let i=0; i<list.length; i++) out.push(base+list[i]);
+  if (!panel.back) return;
+  base += panel.vertices;
+  for (let i=0; i<list.length; i+=3) out.push(base+list[i],base+list[i+2],base+list[i+1]);
+}
+
 const bypass = new URLSearchParams(globalThis.location?.search).get('nocull');
 export const skipCut = (name: string) => bypass === 'all' || bypass === name;
 
@@ -49,7 +66,7 @@ export function tilesFor(geometry: THREE.BufferGeometry, width: number, sway = 0
 /** Place every object in a single cell, even a rope that crosses ten of them.
  * Switching detail on a single side of its triangles could leave a hole.
  * Grouped arrays are temporary. Retain only compact indices and cell bounds. */
-export function propTable(g: THREE.BufferGeometry, width: number, sway: number, ends: number[]): Table | undefined {
+export function propTable(g: THREE.BufferGeometry, width: number, sway: number, ends: number[], panels?: Panels): Table | undefined {
   if (!ends.length || ends.length < 4 || ends.at(-1) !== g.getAttribute('position').count) return;
   if (!g.index || g.index.count < 9000) return;
   const pos = g.getAttribute('position');
@@ -59,6 +76,7 @@ export function propTable(g: THREE.BufferGeometry, width: number, sway: number, 
   const point = new THREE.Vector3(), box = new THREE.Box3();
   const lookup = new Map<number,number>();
   const tiles: Tile[] = [];
+  const tailored = new Map<Tile,number[][]>();
   let prev = 0;
   for (const end of ends) {
     if (end <= prev) continue;
@@ -76,7 +94,15 @@ export function propTable(g: THREE.BufferGeometry, width: number, sway: number, 
     owner.fill(id,prev,end);
     // Long thin flags, fronds, gate lintels and tent sheets carry a lot of
     // silhouette despite covering little area. Never let pruning erase them.
-    if (dressed && box.max.distanceToSquared(box.min) >= .85*.85 && end-prev <= 180) {
+    const panel = panels?.get(prev);
+    if (panel?.levels.length) {
+      if (prev+panel.vertices*(panel.back?2:1) !== end) throw Error('Panel vertices left their tile');
+      const target = tiles[id];
+      let sets = tailored.get(target);
+      if (!sets) tailored.set(target,sets=propCuts.map(()=>[]));
+      for (let layer=0;layer<sets.length;layer++) panelIndices(sets[layer],prev,panel,layer);
+      pinned.fill(2,prev,end);
+    } else if (dressed && box.max.distanceToSquared(box.min) >= .85*.85 && end-prev <= 180) {
       pinned.fill(1,prev,end);
     }
     prev = end;
@@ -106,7 +132,10 @@ export function propTable(g: THREE.BufferGeometry, width: number, sway: number, 
     const keep: number[] = [];
     for (let i=0; i<n; i++) {
       const vertex = source[tile.start+i];
-      if (pinned[vertex]) { keep.push(vertex); continue; }
+      if (pinned[vertex]) {
+        if (pinned[vertex]===1) keep.push(vertex);
+        continue;
+      }
       if (!local[vertex]) {
         point.fromBufferAttribute(pos,vertex).toArray(xyz,k*3);
         remap[k] = vertex;
@@ -114,10 +143,18 @@ export function propTable(g: THREE.BufferGeometry, width: number, sway: number, 
       }
       ids[used++] = local[vertex]-1;
     }
-    for (const reduced of propIndices(ids.subarray(0,used),xyz.subarray(0,k*3))) {
-      const length = reduced.length+keep.length;
+    const sets = tailored.get(tile);
+    const dense = ids.subarray(0,used);
+    const choices = propIndices(dense,xyz.subarray(0,k*3));
+    // A tile of leaves can have too little solid geometry to simplify.
+    // Its woody parts still have to appear at every distance.
+    if (!choices.length && sets) for (let i=0;i<sets.length;i++) choices.push(dense);
+    for (const [layer,reduced] of choices.entries()) {
+      const panel = sets?.[layer];
+      const length = reduced.length+keep.length+(panel?.length??0);
       const cut = source instanceof Uint32Array ? new Uint32Array(length) : new Uint16Array(length);
       cut.set(keep, reduced.length);
+      if (panel) cut.set(panel, reduced.length+keep.length);
       for (let i=0; i<reduced.length; i++) cut[i] = remap[reduced[i]];
       tile.cuts!.push(cut);
     }
@@ -173,11 +210,11 @@ export class VisibleTiles {
 }
 
 /** Only install on a static mesh with its own index. Restore the original for solid queries. */
-export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff' | number[]) {
+export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff' | number[], panels?: Panels) {
   const geo = mesh.geometry;
   const original = geo.index;
   if (skipCut('tiles') || !original || original.count < 3000) return;
-  const props = Array.isArray(shape) && !skipCut('sets') ? propTable(geo,width,sway,shape) : undefined;
+  const props = Array.isArray(shape) && !skipCut('sets') ? propTable(geo,width,sway,shape,skipCut('panels') ? undefined : panels) : undefined;
   const table = props || tilesFor(geo, width, sway);
   if (table.tiles.length < 3) return;
   const levels = [table];

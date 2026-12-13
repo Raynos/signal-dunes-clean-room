@@ -4,6 +4,7 @@
 // Brain (src/enemies/brains). No meshes, no audio: bodies come from G.visuals, effects from fx:*.
 
 import * as THREE from 'three';
+import { evaded } from '../combat/evade';
 import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult, type HitZone } from '../entities/actor';
 import type { CreatureAction, CreaturePose, CreatureVisual } from '../core/contracts';
@@ -699,6 +700,7 @@ export class Enemy extends Actor {
   hitPlayer(mult: number, kind: DamageKind, knockback: number, pStagger: number, dirX?: number, dirZ?: number): boolean {
     if (!ctx.has || ctx.dead || protectedRide() || (G.threats && !G.threats.eligible(this))) return false;
     if (ctx.invulnerable) {
+      if (mult>0) evaded(this);
       G.player?.onProjectileDodged?.();
       return false;
     }

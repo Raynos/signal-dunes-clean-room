@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import type { CombatApi } from '../core/contracts';
-import { POI, PLAY_HALF } from '../world/zone';
+import { findOpenGround, onTerrain, type Spot } from '../core/openGround';
+import { POI } from '../world/zone';
+import { GLASSFALL_LINE, GLASSFALL_PAN } from '../quests/content/happenings';
 import { isPulpitHoistStop } from '../world/pulpitHoist';
 import { saveGame } from '../rpg/save';
 import { LOST_CAMELS } from '../mounts/data';
@@ -25,13 +27,17 @@ const GLASS_SITE = POI.spire_glass;
 type LessonAnchor = { id: string; pos: THREE.Vector3; label: string; catch: () => boolean; available?: () => boolean; radius?: number; range?: number };
 const combatWithLessons = () => G.combat as CombatApi & { addAnchor?: (anchor: LessonAnchor) => () => void };
 const SPIRE_IDS = ['spire_erg', 'spire_wormgrave', 'spire_glass', 'spire_redwall'];
+const STRIKE_RADIUS = 2.75;
+const STRIKE_WARNING = 1.45;
 
 interface Seed {
   id: string;
   x: number;
   z: number;
   at: number;
+  warned: boolean;
   live: boolean;
+  harvested: boolean;
 }
 
 export class WorldScript {
@@ -79,6 +85,7 @@ export class WorldScript {
 
   dispose(): void {
     this.detachLoad?.();
+    if (this.seeds.length) this.endGlassfall();
     for (const f of this.offs) f();
     this.offs.length = 0;
   }
@@ -497,16 +504,13 @@ export class WorldScript {
   private startGlassfall(x: number, z: number): void {
     this.endGlassfall();
     this.weather.strikeSite = { x, z };
-    const n = 7;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
-      const r = 10 + Math.random() * 18;
-      let sx = Math.max(-PLAY_HALF + 4, Math.min(PLAY_HALF - 4, x + Math.sin(a) * r));
-      let sz = Math.max(-PLAY_HALF + 4, Math.min(PLAY_HALF - 4, z + Math.cos(a) * r));
-      const p = settle(sx, sz, 10, 0.35);
-      sx = p.x;
-      sz = p.z;
-      this.seeds.push({ id: `glassfall_seed_${i + 1}`, x: sx, z: sz, at: 2 + i * 4.5, live: false });
+    for (const [i, anchor] of GLASSFALL_LINE.entries()) {
+      const sx = x + anchor.x - GLASSFALL_PAN.x, sz = z + anchor.z - GLASSFALL_PAN.z;
+      const onSalt = (p: Spot) => onTerrain(p) && G.terrain?.surfaceAt(p.x, p.z) === 'salt' &&
+        this.seeds.every(s => Math.hypot(s.x - p.x, s.z - p.z) > STRIKE_RADIUS * 2);
+      const point = G.physics ? findOpenGround(sx, groundY(sx, sz), sz, 4.5, 0, onSalt) : { x: sx, z: sz };
+      if (point) this.seeds.push({ id: `glassfall_seed_${i + 1}`, x: point.x, z: point.z, at: 2.8 + i * 4.5,
+        warned: false, live: false, harvested: false });
     }
     this.seedT = 0;
   }
@@ -517,25 +521,50 @@ export class WorldScript {
     this.weather.strikeSite = null;
   }
 
+  private updateGlassfall(dt: number): void {
+    if (this.seeds.length && G.happenings?.active?.id !== 'glassfall') { this.endGlassfall(); return; }
+    const s = this.seeds.find(seed => !seed.live);
+    if (!s) return;
+    const events = G.events;
+    if (G.happenings?.frozen) { s.warned = false; return; }
+    this.seedT += dt;
+    if (!s.warned) {
+      if (s.at - this.seedT > STRIKE_WARNING) return;
+      s.warned = true;
+      s.at = this.seedT + STRIKE_WARNING;
+      events?.emit('fx:telegraph', { shape: 'circle', x: s.x, z: s.z, r: STRIKE_RADIUS, dur: STRIKE_WARNING });
+      return;
+    }
+    if (this.seedT < s.at) return;
+    s.live = true;
+    const y = groundY(s.x, s.z);
+    this.weather.strike(s.x, s.z, false);
+    events?.emit('fx:spawn', { kind: 'glass_shards', x: s.x, y: y + 0.5, z: s.z, scale: 1.4 });
+    const motor = G.motor, player = G.player;
+    if (player?.alive && motor && !motor.invulnerable && Math.abs(motor.pos.y - y) < 3 &&
+      Math.hypot(motor.pos.x - s.x, motor.pos.z - s.z) < STRIKE_RADIUS) {
+      player.takeDamage({ attacker: null, kind: 'shock', amount: Math.round(player.maxHp * 0.18), premitigated: true });
+    }
+    // A strike can end the event on a lethal hit. In that case its remaining glass is aftermath.
+    if (!this.seeds.includes(s)) return;
+    const sid = s.id;
+    this.interact.add({
+      id: sid, kind: 'harvest', group: 'happening', x: s.x, z: s.z, radius: 2.4, prompt: 'Harvest the lightning-glass',
+      enabled: () => !G.happenings?.frozen && this.gate.wants(sid), once: true,
+      onUse: () => {
+        if (G.happenings?.frozen || s.harvested || !this.gate.wants(sid)) return false;
+        s.harvested = true;
+        events?.emit('fx:spawn', { kind: 'glass_shards', x: s.x, y: y + 0.5, z: s.z });
+        return true;
+      },
+    });
+  }
+
   update(dt: number): void {
     this.pulpitHoist.update(dt);
     this.scoutReturn(dt);
     this.updateLessons(dt);
-    if (this.seeds.length && !G.happenings?.frozen) {
-      this.seedT += dt;
-      for (const s of this.seeds) {
-        if (s.live || this.seedT < s.at) continue;
-        s.live = true;
-        this.weather.strike(s.x, s.z, false);
-        G.events?.emit('fx:spawn', { kind: 'glass_shards', x: s.x, y: groundY(s.x, s.z) + 0.5, z: s.z, scale: 1.4 });
-        const sid = s.id;
-        this.interact.add({
-          id: sid, kind: 'harvest', group: 'happening', x: s.x, z: s.z, radius: 2.4, prompt: 'Harvest the lightning-glass',
-          enabled: () => this.gate.wants(sid), once: true,
-          onUse: () => { G.events?.emit('fx:spawn', { kind: 'glass_shards', x: s.x, y: groundY(s.x, s.z) + 0.5, z: s.z }); },
-        });
-      }
-    }
+    this.updateGlassfall(dt);
     // The Marrow Spire hums while it is held.
     if (this.charging) {
       this.chargeT += dt;

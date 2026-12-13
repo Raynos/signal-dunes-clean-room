@@ -18,6 +18,7 @@
 // (> UZUR.leaveDist) for UZUR.leaveTime s the fight resets (unbroken cores heal, adds go).
 
 import * as THREE from 'three';
+import { evaded } from '../combat/evade';
 import { G } from '../core/g';
 import { findOpenGround, onTerrain, type Spot } from '../core/openGround';
 import { wakeSample } from '../combat/wakes';
@@ -1417,10 +1418,11 @@ export class UzurTor {
       fx('uzur_braced',P.x,P.y+.5,P.z);
       return;
     }
-    if (P.invulnerable || this.shoulder.escaping) return;
-    G.player?.shelterLanding?.(5.5);
+    if (this.shoulder.escaping) return;
+    if (!P.invulnerable) G.player?.shelterLanding?.(5.5);
     const dc = Math.hypot(P.x - this.crown.x, P.y - this.crown.y, P.z - this.crown.z);
     if (dc < UZUR.crownShelter) return; // braced on the spire
+    if (P.invulnerable) { evaded(this.body); return; }
     const dx = P.x - this.root.x, dz = P.z - this.root.z;
     const l = Math.hypot(dx, dz) || 1;
     hurtPlayerPercent(this.body, UZUR_ATTACKS.shrug.dmg, 'blunt', UZUR.level, { dirX: dx / l, dirZ: dz / l, knockback: 4, stagger: 1 });

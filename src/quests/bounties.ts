@@ -3,6 +3,7 @@
 // Assigned to `G.bounties`.
 
 import { G } from '../core/g';
+import { wakeSample, type WakeField } from '../combat/wakes';
 import type { QuestDef } from './types';
 import type { QuestSystem } from './questSystem';
 import type { BoardChoice } from './dialogue';
@@ -27,7 +28,9 @@ export interface BountyView {
 
 export interface HuntRecord { best: number | null; stamps: number }
 interface HuntAttempt { seconds: number; clause: boolean }
-type Maneuver = 'bank' | 'lash' | 'evade' | 'aim';
+type Maneuver = 'bank' | 'lash' | 'drop' | 'evade' | 'aim';
+const COUNTER_WINDOW = 1.55;
+const TRAVERSAL_WINDOW = 3;
 const CLAUSES: Readonly<Record<string, { target: string | string[]; move: Maneuver; text: string }>> = {
   r_skitterers: { target: 'skitter', move: 'bank', text: 'Strike a skitter after riding an attack’s sand bank.' },
   r_rays: { target: 'duneray', move: 'aim', text: 'Put a ranged shot into a ray’s weak point.' },
@@ -36,7 +39,7 @@ const CLAUSES: Readonly<Record<string, { target: string | string[]; move: Maneuv
   r_feathers: { target: 'kite', move: 'aim', text: 'Hold a moving kite in the sight and hit its weak point.' },
   r_glass: { target: ['golem', 'glassling'], move: 'aim', text: 'Shoot the open core while a Glass creature is exposed.' },
   r_banner: { target: ['rider', 'raider', 'marksman'], move: 'evade', text: 'Evade a Banner strike and answer before the next one.' },
-  r_torspawn: { target: 'torspawn', move: 'lash', text: 'Drop from a lash catch and strike a moving torspawn.' },
+  r_torspawn: { target: 'torspawn', move: 'drop', text: 'Release a lash and strike a moving torspawn within three seconds.' },
 };
 
 const CLERK = 'Lastwater Clerk';
@@ -85,7 +88,9 @@ export class Bounties {
   private attempts: Record<string, HuntAttempt> = {};
   readonly records: Record<string, HuntRecord> = {};
   private now = 0;
-  private maneuvers: Record<Exclude<Maneuver, 'aim'>, number> = { bank: -20, lash: -20, evade: -20 };
+  private maneuvers: Record<Exclude<Maneuver, 'aim' | 'evade'>, number> = { bank: -20, lash: -20, drop: -20 };
+  private readonly evades = new Map<number, number>();
+  private readonly bank = wakeSample();
 
   constructor(private quests: QuestSystem, private rng: () => number = Math.random) {
     for (const b of [...ELITE_BOUNTIES, ...REPEAT_BOUNTIES]) this.byId.set(b.id, b);
@@ -100,8 +105,13 @@ export class Bounties {
     }), ev.on('quest:started', (p) => {
       const id = p.id.replace(/^bounty_/, '');
       if (CLAUSES[id]) this.attempts[id] = { seconds: 0, clause: false };
-    }), ev.on('player:grapple', (p) => { if (p.phase === 'latch') this.maneuvers.lash = this.now; }),
-    ev.on('player:dodge', () => { this.maneuvers.evade = this.now; }),
+    }), ev.on('player:grapple', ({ phase }) => {
+      if (G.trials?.current) return;
+      if (phase === 'latch') this.maneuvers.lash = this.now;
+      if (phase === 'release') this.maneuvers.drop = this.now;
+    }), ev.on('combat:evaded', ({ attacker }) => {
+      if (!G.trials?.current) this.evades.set(attacker.id, this.now);
+    }),
     ev.on('combat:hit', (p) => {
       if (G.trials?.current || p.attacker?.kind !== 'player' || p.amount <= 0) return;
       for (const id of Object.keys(this.attempts)) {
@@ -109,7 +119,9 @@ export class Bounties {
         if (!c || a.clause || !this.quests.isActive(bountyQuestId(id))) continue;
         const targets = Array.isArray(c.target) ? c.target : [c.target];
         if (!targets.some((t) => actorIs(p.target, t))) continue;
-        a.clause = c.move === 'aim' ? !!p.weak && (p.kind === 'arrow' || p.kind === 'bullet') : this.now - this.maneuvers[c.move] <= (c.move === 'evade' ? 1.55 : 3);
+        if (c.move === 'aim') a.clause = !!p.weak && (p.kind === 'arrow' || p.kind === 'bullet');
+        else if (c.move === 'evade') a.clause = this.now - (this.evades.get(p.target.id) ?? -Infinity) <= COUNTER_WINDOW;
+        else a.clause = this.now - this.maneuvers[c.move] <= TRAVERSAL_WINDOW;
       }
     }));
     this.fill();
@@ -224,8 +236,14 @@ export class Bounties {
 
   update(dt: number): void {
     this.now += dt;
-    const p = G.motor?.pos;
-    if (p && G.motor.state === 'slide' && (G.wakes?.heightAt?.(p.x, p.z) ?? 0) > 0.18) this.maneuvers.bank = this.now;
+    const motor = G.motor;
+    const field = G.wakes as WakeField | undefined;
+    if (motor?.ridingWake && motor.state === 'slide' && field) {
+      const bank = field.sample(motor.pos.x, motor.pos.z, this.bank);
+      const cut = field.list.find(wake => wake.id === bank.id)?.cut;
+      if (cut && cut.kind !== 'singer' && bank.height > 0.075) this.maneuvers.bank = this.now;
+    }
+    for (const [id, at] of this.evades) if (this.now - at > COUNTER_WINDOW) this.evades.delete(id);
     for (const [id, a] of Object.entries(this.attempts)) {
       const q = bountyQuestId(id);
       if (!this.quests.isActive(q)) { delete this.attempts[id]; continue; }
@@ -249,6 +267,8 @@ export class Bounties {
     this.offers = Array.isArray(d?.offers) ? (d!.offers as unknown[]).map(String).filter((id) => this.byId.has(id)) : [];
     this.timer = Number(d?.timer) > 0 ? Number(d!.timer) : BOUNTY_ROTATE_SECONDS;
     this.attempts = {};
+    this.maneuvers = { bank: -20, lash: -20, drop: -20 };
+    this.evades.clear();
     for (const key of Object.keys(this.records)) delete this.records[key];
     for (const id of Object.keys(CLAUSES)) {
       const a = d?.attempts?.[id], r = d?.records?.[id];
@@ -262,7 +282,8 @@ export class Bounties {
     this.offers = [];
     this.timer = BOUNTY_ROTATE_SECONDS;
     this.now = 0;
-    this.maneuvers = { bank: -20, lash: -20, evade: -20 };
+    this.maneuvers = { bank: -20, lash: -20, drop: -20 };
+    this.evades.clear();
     for (const key of Object.keys(this.records)) delete this.records[key];
     this.attempts = {};
     this.fill();

@@ -30,6 +30,51 @@ test('Lastwater receives a water delivery while four workers each travel over fi
   expect([...seen]).toEqual(expect.arrayContaining(['receiving', 'carrying', 'pouring']));
 });
 
+test('Bayu meets Rahe and guides toward Nettle, and a continued conversation recovers the guide', () => {
+  const previous = { quests: G.quests, actors: G.actors, motor: G.motor };
+  G.actors = new ActorManager();
+  G.motor = { pos: new THREE.Vector3(-6, -13, 8) } as typeof G.motor;
+  let step = 'warden';
+  G.quests = { currentStep: () => ({ id: step }) };
+  const weather = new Weather(), npcs = new Npcs(new Interactables());
+  const life = new LastwaterLife(new Routes(), npcs, weather);
+  const [bayu] = life.people;
+  const tick = (s: number) => {
+    for (let i = 0; i < s * 10; i++) {
+      life.update(0.1);
+      npcs.update(0.1);
+      G.actors.update(0.1);
+    }
+  };
+  try {
+    tick(30);
+    expect(bayu.task).toBe('meet_warden');
+    expect(bayu.pos.distanceTo(npcs.get('rahe')!.pos)).toBeLessThan(8);
+    expect(bayu.distance).toBeGreaterThan(25);
+    G.events.emit('story:cue', { id: 'rahe_counts' });
+    step = 'nettle';
+    tick(2);
+    expect(life.opening.counting).toBe(true);
+    expect(life.opening.raheTarget.y - npcs.get('rahe')!.pos.y).toBeCloseTo(1.14);
+    tick(18);
+    const nettle = npcs.get('nettle')!;
+    expect(bayu.pos.distanceTo(nettle.pos)).toBeLessThan(6);
+    expect(life.opening.directing).toBe(true);
+    expect(life.opening.bayuTarget).toMatchObject({ x: nettle.pos.x, z: nettle.pos.z });
+
+    life.reset();
+    tick(34);
+    expect(life.opening.directing).toBe(true);
+    expect(bayu.task).toBe('show_workshop');
+    step = 'load';
+    tick(1);
+    expect(life.opening.directing).toBe(false);
+  } finally {
+    weather.dispose();
+    Object.assign(G, previous);
+  }
+});
+
 test('clock advances behind an authored hold and fades back to the correct daylight state', () => {
   const weather = new Weather();
   weather.lock('night', 12);

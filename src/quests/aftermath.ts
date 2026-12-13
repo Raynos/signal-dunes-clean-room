@@ -6,6 +6,7 @@ import type { Site } from './content/happenings';
 import { emit, inv } from './runtime';
 
 export type EventOutcome = RoadOutcome | 'cleared' | 'passed';
+export interface GlassResidue extends Site { harvested: boolean }
 export interface Aftermath {
   id: string;
   name: string;
@@ -16,6 +17,7 @@ export interface Aftermath {
   detail: string;
   markers: { x: number; z: number; name: string; kind: string }[];
   recovery: number;
+  glass?: GlassResidue[];
 }
 
 export const EVACUATION_WRECK = 'caravan_intercept';
@@ -35,9 +37,14 @@ const markerId = (id: string) => `after_${id}`;
 export class RoadAftermaths {
   readonly list: Aftermath[] = [];
 
-  add(id: string, name: string, site: Site, outcome: EventOutcome, show = true): Aftermath {
+  add(id: string, name: string, site: Site, outcome: EventOutcome, show = true, residue?: readonly GlassResidue[]): Aftermath {
     this.remove(id);
     const a: Aftermath = { id, name, site: { ...site }, outcome, seconds: LIFETIME[id] ?? 180, detail: '', markers: [], recovery: 0 };
+    if (id === 'glassfall' && Array.isArray(residue)) {
+      a.glass = residue.slice(0, 7).filter(p => Number.isFinite(p?.x) && Number.isFinite(p?.z) &&
+        Math.hypot(p.x - site.x, p.z - site.z) < 38 && Math.abs(p.x) < PLAY_HALF && Math.abs(p.z) < PLAY_HALF)
+        .map(({ x, z, harvested }) => ({ x, z, harvested: harvested === true }));
+    }
     this.list.unshift(a);
     this.rebuild(a);
     if (show) requestSave();
@@ -52,13 +59,21 @@ export class RoadAftermaths {
     const [success, other, prop, prompt, item] = entry;
     a.detail = a.outcome === 'cleared' ? success : other;
     a.markers = [{ ...a.site, name: a.detail, kind: prop }];
+    const glass = a.glass;
+    const salvage = glass?.find(p => !p.harvested);
+    if (glass) a.markers = glass.map(({ x, z, harvested }) => ({ x, z, name: a.detail, kind: harvested ? 'glass_scar' : prop }));
     if (a.recovery > 0) return;
-    this.prompt(markerId(a.id), a.site, prompt, () => {
-      if (item) inv.give(item, 1);
+    if (glass && !salvage) return;
+    this.prompt(markerId(a.id), salvage ?? a.site, prompt, () => {
+      if (item) inv.give(item, 1, true);
       else G.discovery?.reveal?.(a.site.x, a.site.z, 28);
       a.recovery = 1;
+      if (salvage) {
+        salvage.harvested = true;
+        this.rebuild(a);
+      }
       emit('ui:toast', { text: a.detail, kind: item ? 'loot' : 'info' });
-      SIGNAL(`after_${prop}`, a.site);
+      SIGNAL(`after_${prop}`, salvage ?? a.site);
       this.clearPrompts(a.id);
       requestSave();
       return true;
@@ -175,7 +190,7 @@ export class RoadAftermaths {
       if (!Object.hasOwn(LIFETIME, id) || typeof a.name !== 'string' || !Number.isFinite(a.site?.x) || !Number.isFinite(a.site?.z)) continue;
       if (!['saved', 'lost', 'ignored', 'resumed', 'rescued', 'evacuation', 'cleared', 'passed'].includes(a.outcome)) continue;
       if (!Number.isFinite(a.seconds) || a.seconds <= 0) continue;
-      const next = this.add(id, a.name, { x: clamp(a.site.x), z: clamp(a.site.z) }, a.outcome, false);
+      const next = this.add(id, a.name, { x: clamp(a.site.x), z: clamp(a.site.z) }, a.outcome, false, a.glass);
       next.seconds = Math.min(a.seconds, LIFETIME[id]);
       next.recovery = Math.floor(bounded(a.recovery, 0, 3));
       this.rebuild(next);
