@@ -129,6 +129,11 @@ export class WorldScript {
         });
       } else this.site(s, { onUse: () => { G.dungeon?.exit?.(); } });
     }
+    const sink = DUNGEON_SITES[0];
+    this.interact.add({ id: 'sink_resume', kind: 'dungeon_resume', group: 'world', x: sink.x + 2.2, z: sink.z, radius: 4.6,
+      prompt: 'Return to the reached Undercroft landing',
+      enabled: () => !!G.dungeon?.resumePoint?.(), onUse: () => !!G.dungeon?.resume?.(),
+    });
     this.interact.add({ id: 'retry_dry_run', kind: 'race', group: 'quest', x: 19, z: 4, radius: 3.4, prompt: 'Retry the Dry Run already mounted',
       enabled: () => G.quests?.currentStep('side_dry_run')?.id === 'mount' && !!G.story?.has('dry_run_retry') && !!G.camels?.restartRace,
       onUse: () => !!G.journey?.retryRace(),

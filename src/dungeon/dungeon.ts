@@ -12,7 +12,7 @@ import { GROUPS_STATIC } from '../core/physics';
 import { mulberry32 } from '../core/math';
 import { trashHit } from '../rpg/enemyStats';
 import { rollCache } from '../rpg/loot';
-import { registerSave } from '../rpg/save';
+import { registerSave, requestSave } from '../rpg/save';
 import { Cantor } from '../boss/cantor';
 import { registerCantor } from '../boss/index';
 import { HazardField } from '../boss/hazards';
@@ -30,6 +30,9 @@ const CHORD_ORDER: string[][] = [
   ['erg', 'marrow', 'glass', 'high', 'fifth'],
 ];
 const CHORD_ROOM = ['hall', 'stair', 'loft'];
+type CantorPhase = 1 | 2 | 3;
+type CantorWithCheckpoint = Cantor & { checkpointPhase?: CantorPhase };
+type Footing = { x: number; y: number; z: number; yaw: number };
 
 export interface UndercroftState {
   doors: Record<string, boolean>;
@@ -38,12 +41,13 @@ export interface UndercroftState {
   chests: Record<string, boolean>;
   chords: [boolean, boolean, boolean];
   cantorDead: boolean;
+  cantorPhase: CantorPhase;
   visited: Record<string, boolean>;
 }
 
 const fresh = (): UndercroftState => ({
   doors: { door1: false, door2: false, door3: false, secret: false },
-  cleared: {}, spawned: {}, chests: {}, chords: [false, false, false], cantorDead: false, visited: {},
+  cleared: {}, spawned: {}, chests: {}, chords: [false, false, false], cantorDead: false, cantorPhase: 1, visited: {},
 });
 
 /** Stand-in attacker for traps (hazards need an Actor). */
@@ -89,7 +93,7 @@ export class Undercroft {
   /** 0..1 underground blend (atmosphere). */
   under = 0;
   /** Seconds the current transition has run; null = none. */
-  private trans: { to: 'in' | 'out'; t: number; done: boolean } | null = null;
+  private trans: { to: 'in' | 'out'; t: number; done: boolean; returnTo?: Footing } | null = null;
   private readonly trapActor = new UndercroftTraps();
   private readonly colliders = new Map<string, any>();
   private readonly doorCols = new Map<string, any>();
@@ -130,6 +134,7 @@ export class Undercroft {
       this.unsub.push(ev.on('player:died', () => this.onPlayerDied()));
       this.unsub.push(ev.on('player:respawn', () => this.onPlayerRespawn()));
       this.unsub.push(ev.on('actor:spawned', (e) => this.onSpawned(e.actor as unknown as Actor)));
+      this.unsub.push(ev.on('boss:phase', ({ phase }) => this.saveCantorPhase(phase)));
     }
     try {
       registerSave('undercroft', {
@@ -158,7 +163,14 @@ export class Undercroft {
       Object.assign(s.visited, d.visited ?? {});
       if (Array.isArray(d.chords)) s.chords = [!!d.chords[0], !!d.chords[1], !!d.chords[2]];
       s.cantorDead = !!d.cantorDead;
+      if (!s.cantorDead && (d.cantorPhase === 2 || d.cantorPhase === 3)) s.cantorPhase = d.cantorPhase;
     }
+    if (this.cantor) { this.cantor.remove = true; this.cantor = null; registerCantor(null); }
+    this.cantorMemory = false;
+    this.trans = null;
+    this.setInside(false);
+    this.hazards.clear();
+    this.checkpoint = { ...this.layout.points.entry };
     this.state = s;
     this.signals.load(d?.reading);
     this.syncDoors();
@@ -425,6 +437,24 @@ export class Undercroft {
     return true;
   }
 
+  /** A marked return line starts on reached, settled stone after a Continue. */
+  resumePoint(): Footing | null {
+    if (this.cantorMemory || this.inside || !this.sinkEnterable()) return null;
+    if (this.state.cantorPhase > 1 && !this.state.cantorDead) {
+      const r = this.layout.ramps.find((r) => r.id === 'ramp_flight2')!;
+      return { x: r.x0 + 2.4, y: r.y0, z: r.z0, yaw: Math.PI / 2 };
+    }
+    const room = ['loft', 'stair', 'hall'].find((id) => this.state.visited[id] && this.state.cleared[id]);
+    return room ? this.layout.rooms.find((r) => r.id === room)?.checkpoint ?? null : null;
+  }
+
+  resume(): boolean {
+    const destination = this.resumePoint();
+    if (!destination || !this.enter()) return false;
+    if (this.trans) this.trans.returnTo = destination;
+    return true;
+  }
+
   /** Back up to the Sink rim. */
   exit(): boolean {
     if (this.trans || !this.inside) return false;
@@ -441,12 +471,11 @@ export class Undercroft {
       tr.done = true;
       const m = G.motor;
       if (tr.to === 'in') {
-        const e = this.layout.points.entry;
+        const e = tr.returnTo ?? this.layout.points.entry;
         m?.teleport?.(e.x, e.y + 0.1, e.z, e.yaw);
         this.setInside(true);
         this.log.enters++;
-        const rm = this.layout.rooms.find((r) => r.id === 'landing');
-        if (rm?.checkpoint) this.checkpoint = { ...rm.checkpoint };
+        this.checkpoint = { x: e.x, y: e.y, z: e.z, yaw: e.yaw };
       } else {
         const s = this.surface();
         m?.teleport?.(s.x, s.y + 0.2, s.z, s.yaw);
@@ -520,7 +549,10 @@ export class Undercroft {
     if (!this.inside) return;
     this.room = roomAt(P.x, P.y, P.z, this.layout);
     if (this.room) {
-      if (!this.state.visited[this.room.id]) this.state.visited[this.room.id] = true;
+      if (!this.state.visited[this.room.id]) {
+        this.state.visited[this.room.id] = true;
+        if (this.room.checkpoint && this.room.id !== 'landing' && !this.cantorMemory) requestSave();
+      }
       if (this.room.checkpoint && P.alive) this.checkpoint = { ...this.room.checkpoint };
     }
     this.updateRooms();
@@ -647,18 +679,28 @@ export class Undercroft {
 
   private spawnCantor(): void {
     const A = this.layout.arena;
-    const c = new Cantor({ x: A.x, y: A.y, z: A.z, hw: A.hw, hd: A.hd, pillars: A.pillars });
+    const c: CantorWithCheckpoint = new Cantor({ x: A.x, y: A.y, z: A.z, hw: A.hw, hd: A.hd, pillars: A.pillars });
+    c.checkpointPhase = this.cantorMemory ? 1 : this.state.cantorPhase;
     const p = this.layout.points.cantor;
     c.pos.set(p.x, p.y, p.z);
     c.yaw = p.yaw;
     c.onDefeated = () => {
       this.state.cantorDead = true;
+      if (!this.cantorMemory) this.state.cantorPhase = 1;
       this.syncDoors();
       registerCantor(null);
     };
     this.cantor = c;
     G.actors?.add(c);
     registerCantor(c);
+  }
+
+  private saveCantorPhase(phase: number): void {
+    if (this.cantorMemory || !this.inside || this.state.cantorDead || (phase !== 2 && phase !== 3)) return;
+    const c = this.cantor as CantorWithCheckpoint | null;
+    if (!c?.engaged || c.checkpointPhase !== phase || this.state.cantorPhase >= phase) return;
+    this.state.cantorPhase = phase;
+    requestSave();
   }
 
   // --- traps ---------------------------------------------------------------------------------

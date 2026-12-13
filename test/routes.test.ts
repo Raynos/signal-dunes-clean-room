@@ -5,6 +5,8 @@ import { NPC } from '../src/world/cast';
 import { POI } from '../src/world/zone';
 import { RAZOR_TRAIL } from '../src/world/razorTrail';
 import { buildWorld } from './world';
+import { Undercroft } from '../src/dungeon/dungeon';
+import { Story } from '../src/quests/story';
 
 beforeAll(async () => {
   await buildWorld();
@@ -96,4 +98,21 @@ test('the watch-post has a supported gentle-enough descent and a path to Brask',
   }
   const end = spine.at(-1)!;
   expect(findOpenGround(end.x, end.y + 0.3, end.z, 2)).not.toBeNull();
+});
+
+test('an Undercroft return uses reached stone and preserves the Cantor’s unfinished movement', async () => {
+  const { findOpenGround } = await import('../src/core/openGround');
+  const dungeon = new Undercroft();
+  G.story = new Story();
+  G.story.set('sink_open');
+  dungeon.state.visited.hall = true;
+  expect(dungeon.resumePoint()).toBeNull();
+  dungeon.state.cleared.hall = true;
+  expect(dungeon.resumePoint()?.y).toBe(-38);
+  dungeon.state.cantorPhase = 2;
+  const landing = dungeon.resumePoint()!;
+  expect(landing.y).toBe(-77);
+  const safe = findOpenGround(landing.x, landing.y + 0.25, landing.z, 0.3)!;
+  expect(safe).toMatchObject({ x: landing.x, z: landing.z });
+  expect(safe.y).toBeCloseTo(landing.y + 0.02, 3);
 });
