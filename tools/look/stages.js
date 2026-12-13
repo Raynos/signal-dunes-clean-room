@@ -1037,3 +1037,33 @@ MEDIA_SHOTS.push({
       target:this.b.grip.clone().project(g.camera).toArray(),pull:this.release};
   }
 });
+
+// A guided return to the jam under Threadneedle seen on the first earned
+// keyboard run. Hold the original view first, then make a full yaw sweep.
+MEDIA_SHOTS.push({
+  id:'proof/threadneedle',hour:'golden',story:'main_03_first_voice:spire_fight',
+  sequence:[0,1,2,3,4,5,6,7,8,9,10,11,12],
+  async setup(M,A){
+    const g=A.g;
+    this.start=-3.803354531;this.pitch=-.14018669;
+    A.place(-117.9629674,103.0962053,.5896627,11.91325025);
+    A.clear();
+    A.god(true);
+    M.cam({yaw:this.start,pitch:this.pitch});
+    this.roll=[];
+    g.stage.late.push(()=>{
+      const eye=g.camera.position, p=g.motor.pos;
+      const d=Math.hypot(eye.x-p.x,eye.z-p.z,Math.max(0,p.y+.22-eye.y,eye.y-p.y-1.82));
+      this.roll.push([g.cam.boom,d,g.camera.rotation.x,g.cam.yaw,g.playerRig.handR.visible,eye.x,eye.y,eye.z]);
+    });
+    await M.step(28);
+  },
+  async take(i,M,A) {
+    const g=A.g;
+    if(i>0) for(let j=1;j<=9;j++){
+      M.hold.yaw=this.start+(i-1+j/9)*Math.PI/6;
+      await M.step(1);
+    }
+    return {hero:g.motor.pos,state:g.motor.state,roll:this.roll.splice(0)};
+  }
+});

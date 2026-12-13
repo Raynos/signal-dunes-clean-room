@@ -11,6 +11,7 @@ import { ClothSheet, type ClothSphere } from './cloth';
 import { GarmentWear } from './garmentWear';
 import { immersion } from '../world/waterLevel';
 import { HeartStone } from './heartStone';
+import { hoodFabric, hoodCoverage, setHoodCoverage } from './nearHood';
 import { ITEMS } from '../rpg/items';
 
 const _v = new THREE.Vector3();
@@ -55,6 +56,8 @@ export class PlayerRig {
     this.cloak = new ClothSheet({ cut:'skirt', cols: 17, rows: 10, topWidth: .45, bottomWidth: .73, length: .565, color: o.colors.cloak, trim: o.colors.trim, restOrigin: [0, 1.00, 0.15], worked: true, smooth:2 });
     this.scarfA = new ClothSheet({ cut:'left', cols: 4, rows: 13, topWidth: .085, bottomWidth: .072, length: .784, smooth:2, color: o.colors.scarf, trim: 0xf1c15a, restOrigin: [0.4, 1.5, 0.3] });
     this.scarfB = new ClothSheet({ cut:'right', cols: 4, rows: 10, topWidth: .063, bottomWidth: .059, length: .586, smooth:2, color: o.colors.scarf, trim: 0xf1c15a, restOrigin: [0.6, 1.5, 0.3] });
+    hoodFabric(this.body.material);
+    hoodFabric(this.cloak.mesh.material as THREE.Material); // one cloth material for all three sheets
     this.scarfA.gravity = 4.2; this.scarfA.windScale = 2.3; this.scarfA.drag = 4.9;
     this.scarfB.gravity = 4.6; this.scarfB.windScale = 2.3; this.scarfB.drag = 5.5;
     this.cloak.gravity = 8.5; this.cloak.windScale = 0.5; this.cloak.drag = 6.3;
@@ -194,6 +197,15 @@ export class PlayerRig {
       }
       this.heart.update(heart.stateT,this.handR,heart.ritual.palm);
     } else if(this.heart?.mesh.visible)this.heart.hide();
+  }
+
+  /** Run after the final lens cast. Worn objects use shared materials, so
+   * withdraw them at their sockets rather than changing every other actor. */
+  clearLens() {
+    const k=G.titleActive||G.view?.on?1:hoodCoverage(G.camera.position,this.group.position,G.camera.rotation.x);
+    this.back.visible=this.hip.visible=this.handL.visible=this.handR.visible=k>.46;
+    setHoodCoverage(k);
+    return k;
   }
 
   private dress(dt: number, now: number, show: boolean) {

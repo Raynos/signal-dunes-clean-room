@@ -253,3 +253,34 @@ test('keeps distant quartz legible but lets the next grip show past the old one'
   expect(gripBloom(7,8)).toBeGreaterThan(.12);
   expect(gripBloom(7,8)).toBeLessThan(.48);
 });
+
+test.each([[.46,30],[1.6,60],[2.16,120]])('a fast turn beside an arch does not bury the view in the hood (%f, %i Hz)', async(aspect,hz)=>{
+  const {hoodCoverage}=await import('../src/entities/nearHood');
+  const {rig,combat,look}=stage(aspect,40);
+  const m=G.motor;
+  combat.lockTarget=null;
+  m.pos.z=1.945;
+  const lens=new G.RAPIER.Ball(.19);
+  rig.snap(-Math.PI,-.14);
+  const eye=new THREE.Vector3();
+  let gap=0,contacts=0, open=0, faded=0;
+  const dt=1/hz;
+  for(let i=0;i<=2*hz;i++){
+    look.yaw=i>0?Math.PI*dt:0;
+    rig.update(dt);
+    const p=G.camera.position;
+    if(i)gap=Math.max(gap,eye.distanceTo(p));
+    eye.copy(p);
+    const k=hoodCoverage(p,m.pos,G.camera.rotation.x);
+    if(k===0)faded++;
+    if(k===1)open++;
+    if(rig.boom<.45)expect(k).toBe(0);
+    if(G.physics.intersectionWithShape(p,G.camera.quaternion,lens,undefined,QUERY_WORLD))contacts++;
+  }
+  if(process.env.LENS_TRACE)console.log({aspect,hz,gap,open,faded});
+  expect(contacts).toBe(0);
+  expect(faded).toBeGreaterThan(0);
+  expect(open).toBeGreaterThan(0);
+  expect(gap*hz).toBeLessThan(42);
+  expect(hoodCoverage(new THREE.Vector3(.72,1.01,0),new THREE.Vector3(),1.28)).toBe(1);
+});
