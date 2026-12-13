@@ -104,8 +104,8 @@ export class Walker extends Actor {
     G.actors?.add(this);
   }
 
-  reset(): void {
-    this.pos.copy(standNear(this.def.start.x, this.def.start.z));
+  reset(at?: THREE.Vector3): void {
+    this.pos.copy(at ?? standNear(this.def.start.x, this.def.start.z));
     this.path.stop();
     this.root.position.copy(this.pos);
     this.distance = 0;
