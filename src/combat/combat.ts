@@ -140,7 +140,14 @@ export class Combat implements CombatApi {
     return this._stance === 'ranged' ? this.mag : -1;
   }
   reloading = 0;
-  readonly whip = { active: false, phase: 'recover' as 'throw' | 'latched' | 'recover', tip: new THREE.Vector3(), t: 0 };
+  readonly whip = {
+    active: false, phase: 'recover' as 'throw' | 'latched' | 'recover', t: 0,
+    free: new THREE.Vector3(),
+    grip: null as THREE.Vector3 | null,
+    // A boss or other moving anchor updates after Combat this frame. Keep
+    // the actual contact while latched, even once the next cast is disabled.
+    get tip(){ return this.grip ?? this.free; },
+  };
 
   // --- extra public state (HUD / camera / Player read these) -------------------------------------
   /** Current hip/ADS spread half-angle (rad), for the reticle. */
@@ -989,7 +996,8 @@ export class Combat implements CombatApi {
     this.whip.phase = 'throw';
     this.whip.t = 0;
     this.whipFrom.set(m.pos.x, m.pos.y + T.whipHandHeight, m.pos.z);
-    this.whip.tip.copy(this.whipFrom);
+    this.whip.grip = null;
+    this.whip.free.copy(this.whipFrom);
     this.whipLatch.copy(to);
     this.latchedActor = null;
   }
@@ -1001,6 +1009,8 @@ export class Combat implements CombatApi {
     this.whip.t = 0;
     this.whipRecoverT = 0;
     this.whipLatch.copy(this.whip.tip);
+    this.whip.grip = null;
+    this.whip.free.copy(this.whipLatch);
     this.latchedActor = null;
   }
 
@@ -1318,7 +1328,7 @@ export class Combat implements CombatApi {
     emit('player:grapple', { phase: 'latch', x: p.x, y: p.y, z: p.z });
     this.whip.phase = 'latched';
     this.whip.t = 0;
-    this.whipLatch.copy(p);
+    this.whip.grip = grip.pos;
     shake(0.12, 0.2);
     haptic('light');
     if (grip.anchor?.catch?.()) { this.whipBack(); return; }
@@ -2299,7 +2309,7 @@ export class Combat implements CombatApi {
 
   private updateWhipTip(dt: number) {
     const w = this.whip;
-    if (this.casting && this.lash.valid(this.casting)) this.whipLatch.copy(this.casting.pos);
+    if (w.phase === 'throw' && this.casting && this.lash.valid(this.casting)) this.whipLatch.copy(this.casting.pos);
     if (!w.active) return;
     const m = G.motor;
     _hand.set(m.pos.x, m.pos.y + T.whipHandHeight, m.pos.z);
@@ -2318,21 +2328,21 @@ export class Combat implements CombatApi {
       const u = clamp01(el / Math.max(0.01, dur));
       w.t = u;
       const e = 1 - (1 - u) * (1 - u);
-      w.tip.copy(_hand).lerp(this.whipLatch, e);
+      w.free.copy(_hand).lerp(this.whipLatch, e);
       // A little lift mid-throw so the cord arcs.
-      w.tip.y += Math.sin(u * Math.PI) * 0.6;
+      w.free.y += Math.sin(u * Math.PI) * 0.6;
     } else if (w.phase === 'latched') {
       const holdPull = this.acting && a.type === 'whipPull' && a.t < a.windup + a.active + T.whipPullHold;
       const holdGrapple = m.state === 'grapple' || (this.acting && a.type === 'grapple' && this.phase() !== 'recovery');
       if (holdPull && this.latchedActor?.alive) lashPoint(this.latchedActor,this.whipLatch);
       else if (!holdPull && !holdGrapple) { this.whipBack(); return; }
       w.t = clamp01(w.t + dt * 3);
-      w.tip.copy(this.whipLatch);
+      if (!w.grip) w.free.copy(this.whipLatch);
     } else {
       this.whipRecoverT += dt;
       const u = clamp01(this.whipRecoverT / T.whipRecover);
       w.t = u;
-      w.tip.copy(this.whipLatch).lerp(_hand, u * u);
+      w.free.copy(this.whipLatch).lerp(_hand, u * u);
       if (u >= 1) w.active = false;
     }
   }

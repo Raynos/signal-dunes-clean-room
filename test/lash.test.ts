@@ -86,6 +86,36 @@ describe('lash choice and release', () => {
     down = up = 'alt'; tick(20);
     expect(catches).toBe(1);
   });
+  it('tracks the live grip through lift, even when it ceases to be a candidate for a new cast',()=>{
+    const grip=new THREE.Vector3(0,1.6,-5);
+    const landing=grip.clone().addScalar(.5);
+    let exposed=true;
+    (G.motor as any).startGrapple=(point:THREE.Vector3)=>{
+      expect(point).toBe(landing);
+      (G.motor as any).state='grapple';
+      return true;
+    };
+    combat.addAnchor({id:'lift',pos:grip,landing,label:'Elbow',available:()=>exposed});
+    tick();
+    down=up='alt';
+    tick(18);
+    expect(combat.whip.phase).toBe('latched');
+    exposed=false;
+    for(let i=0;i<60;i++){
+      tick();
+      // Bosses move after combat and before the frame is drawn.
+      grip.y+=.34;
+      expect(combat.whip.tip.y).toBe(grip.y);
+    }
+    const last=grip.clone();
+    (G.motor as any).state='ground';
+    tick();
+    expect(combat.whip.phase).toBe('recover');
+    expect(combat.whip.tip.toArray()).toEqual(last.toArray());
+    tick(18);
+    expect(grip.toArray()).toEqual(last.toArray());
+    expect(combat.whip.active).toBe(false);
+  });
   it('toggles aim on each down edge, cancels on blur or stance change', () => {
     combat.setStance('ranged', true);
     tick(50);

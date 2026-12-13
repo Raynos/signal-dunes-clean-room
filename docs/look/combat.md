@@ -328,3 +328,11 @@ Replayed the same earned keyboard checkpoint. First catch landed on the right el
 ### Scout departure under a resting fist
 
 Replayed the touch save after its first kneeling turn and Kettle rest at yaw −3.039742. Its right hand really does reach the road, at (−18.93, 7.10, 30.43), 23.43 m horizontally from the scout. That prevented departure even after the mountain had stopped. The fist now blocks arrivals as before, and all checks still run for live attacks. A fully downed body waiting for re-entry cannot bar the outgoing scout. The exact six-break approach failed before the change. Both it and the walking Lastwater case passed afterward.
+
+### Echo and Stormwing, art brief
+
+Apply §§8 and 9. Keep the live pulse on the same floor as the Echo in the stair chamber. The bright edge of the sound should travel outward, roll over at the turn, then lead on the inside as the ring draws in. Shape it like the string of an instrument with light falling away at the trailing edge and a visible ledge under the player's jump. The narrow burn left by the Stormwing should follow the sand, with forked strands confined between a pair of charred edges. Both attacks must stay legible without bloom or flash. Fill one reusable strip batch straight from the live reservations. Count jumps and failed landings against the same width.
+
+### Rope on the rising elbow
+
+Apply §§8 and 9 to contact. Keep the drawn tip on the active grip after the boss moves, until that rope actually lets go. The motion and the player landing point are independent of this change. A 60 Hz replay of the eastern roar measured 0.416 m of one-frame lag at peak lift. After linking the tip to the grip for the duration of the latch, each recorded sample including landing measured 0.000 m to three decimals. The grip stays on the outside edge at (−53.02, 47.17, −61.76) with the player's feet at (−51.05, 46.80, −61.42). Release then retracts into the hand over .20 s. The six lash tests include a lift whose prompt retires before release.
