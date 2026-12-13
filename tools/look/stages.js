@@ -1988,6 +1988,41 @@ MEDIA_SHOTS.push({
   }
 });
 
+// The same last steps before Rahe, then both sides of the public front.
+MEDIA_SHOTS.push({
+  id:'proof/warden-hall', hour:'golden', keep:true,
+  sequence:['arrival','tally','porch','east','west','return','night'],
+  async setup(M,A) {
+    A.story('main_02_lastwater:warden');
+    A.place(-8,14,A.face(-8,14,-4,4));
+    M.cam({yaw:A.face(-8,14,-4,4),pitch:-.08});
+    await M.step(36);
+  },
+  async take(key,M,A) {
+    const views={
+      tally:[[-4.83,-11.21,7.19],[-3.81,-11.67,3.59],49],
+      porch:[[2.33,-11.07,6.64],[-1.4,-10.84,-.34],58],
+      east:[[7.56,-11.23,2.74],[2.01,-10.10,-3.2],58],
+      west:[[-10.09,-11.27,3.82],[-3.44,-10.75,-.12],55],
+      return:[[-3.08,-11.19,.01],[-7.19,-12.15,9.27],57],
+      night:[[-5.52,-11.22,8.72],[-2.8,-11.48,1.33],58],
+    };
+    if(key==='night') await A.hour('night');
+    if(key==='tally'){
+      A.place(-4.98,7.51,A.face(-4.98,7.51,-4,4));
+      A.g.events.emit('story:cue',{id:'rahe_counts'});
+    }
+    if(key!=='arrival'){
+      const [pos,at,fov]=views[key];
+      M.cam({pos,at,fov});
+    }
+    await M.step(key==='night'?132:24);
+    const g=A.g, rahe=g.npcs.get('rahe'), p=g.motor.pos;
+    return {courier:p.toArray(), rahe:rahe?.pos.toArray(), task:rahe?.task, counting:g.life.opening.counting,
+      bayu:g.life.people.find(w=>w.def.id==='bayu')?.pos.toArray()};
+  },
+});
+
 // The first street turn, then working height at the two racks and the practice eye.
 MEDIA_SHOTS.push({
   id:'proof/nettle-shop', hour:'golden',
