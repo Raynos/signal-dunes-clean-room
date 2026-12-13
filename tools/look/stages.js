@@ -2549,7 +2549,7 @@ MEDIA_SHOTS.push({
 // attachment and cup. The stage owns the camera, never the job or the hand.
 MEDIA_SHOTS.push({
   id:'proof/pour', hour:'golden', story:'main_02_lastwater',
-  sequence:['reach','lift','turn','tip','pour','stop','lower','cup','reverse','lamp'],
+  sequence:['reach','lift','turn','tip','pour','stop','lower','cup','reverse','lamp','night-pour','waterline','rest'],
   async setup(M,A) {
     await MS.lens(M,A,[-11.01,-11.27,28.21],[-11.93,-11.82,29.75],{fov:42,abs:true,hero:[-9,27]});
     this.y=A.g.terrain.heightAt(-12,29.9);
@@ -2580,13 +2580,17 @@ MEDIA_SHOTS.push({
     if(turn) M.cam({pos:[-13.35,-11.53,29.1],at:[-11.98,-11.76,29.77],fov:47});
     if(close) M.cam({pos:[-11.46,-11.86,29.11],at:[-11.95,-11.91,29.74],fov:38});
     if(key==='lamp')M.cam({pos:[-9.31,-11.19,27.8],at:[-12,-11.59,29.72],fov:50});
-    const target=[.012,.194,.341,.404,.545,.688,.817,.526,.51,.49][this.sequence.indexOf(key)];
+    if(key==='night-pour')M.cam({pos:[-11.43,-11.48,28.01],at:[-12,-11.73,29.74],fov:42});
+    if(key==='waterline'||key==='rest')M.cam({pos:[-11.66,-11.47,29.39],at:[-11.95,-11.97,29.714],fov:39});
+    const target=[.012,.194,.341,.404,.545,.688,.817,.526,.51,.49,.57,.596,.534][this.sequence.indexOf(key)];
     const trace=[];
     for(let i=0;i<170;i++){
       await M.step(1);
       trace.push(survey());
       if(((phase()+1-target)%1)<.0061)break;
     }
-    return {task:a.body.pose.task,base:this.y,stance:a.pos.toArray(),yaw:a.yaw,trace};
+    const {U}=await import('/src/render/atmosphere.ts');
+    return {task:a.body.pose.task,base:this.y,stance:a.pos.toArray(),yaw:a.yaw,trace,
+      lamps:U.uHearth.value.slice(2,2+U.uOilCount.value).map(p=>p.toArray())};
   },
 });
