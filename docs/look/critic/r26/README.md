@@ -2,7 +2,11 @@
 
 [The ten shots in the master plan](../../../V2-PLAN.md#portrait-proof-reel) · [Road contact sheets](../../story-proof/road-reel/portrait-clean.jpg) · [The four Voices](../../cantor.md) · [Hunt and traversal controls](../../combat.md)
 
+**[Watch the ten crossings](crossings.mp4)** · [Input records](inputs.tar.gz) · [Full sheet](ten.jpg)
+
 ![The ten crossings in chapter order](ten.jpg)
+
+Ten unbroken takes in a silent 100-second MP4. The left picture includes controls. The right one is the same exposure without the interface. The two circles below show the player's movement and look input. The look dot reaches the edge at 0.05 radians in a tick. A gold bar lights on a button press and fades for 0.3 seconds, including single-tick taps. Turn the sound up in the game itself to hear the timed impacts. The film contains no audio track.
 
 These are views through the gameplay camera. Each route starts with a prepared chapter, place, kit and encounter. The driver uses ordinary movement, look and action input from there. The player's skill and the performance of a physical phone still need independent evaluation. A fixed simulation clock can prove when a button fired but cannot tell us what frame rate a player will get.
 
@@ -73,6 +77,9 @@ Serve the current project on port 5462 and run the command below from the checko
 pnpm dev --port 5462 --strictPort
 # In a second terminal
 node tools/look/lenses.mjs --session dunes-road --views p --pair --motion --out shots/road reel/
+node tools/look/reel-film.mjs shots/road shots/crossings.mp4
 ```
+
+The film builder needs FFmpeg with libx264, ffprobe and ImageMagick 7. On machines without Georgia and Arial Bold or DejaVu, set `REEL_SERIF` and `REEL_SANS` to TrueType font paths. The builder validates every paired exposure against the named even-tick checkpoints when applicable, checks the controls, decodes the film and verifies the number of chapters and their times. The footage covers ticks 0, 2, …, 598. The input records cover ticks 1–600. The final checkpoint stays available separately at tick 600.
 
 For one crossing, use `reel/glass`, `reel/sink` or `reel/cradle`. At the Cradle, also run the wide view with `--views p,l` to check the approach behind the shoulder. A capture costs real time. Judge performance separately using the live renderer, including the frames that redraw sun shadows on a weather change.

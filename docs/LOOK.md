@@ -497,3 +497,5 @@ The [left turn and returning sun](look/critic/r21/README.md#looking-back-through
 ### Ten seconds under control
 
 [The Cradle, the Glass Flats and the return from the Sink](look/critic/r26/README.md) · §§4.4, 5.9, 9.1b, 9.5 and 11.9. Compare the instant the whip becomes available, the instant the storm chooses an arm and the instant a peak breaks free of the skyline. The new motion option records thirty paired frames per second and the controls for every simulation tick.
+
+[Ten chapters with controls](look/critic/r26/crossings.mp4) · [Matched photographs, costs and input traces](look/critic/r26/README.md). The recorder checks contiguous input, paired pictures and accidental camera holds. The film checks H.264 timing, chapter starts and 3,000 decoded pictures. The ten-second takes still need scrutiny during the first caravan pass, the turn over a pale shell, the Singer dive and the shift in light over the Sink. Red Gate uses a common band of iron dust across both the terrain and cliff shader, with the same travel width under the arch.

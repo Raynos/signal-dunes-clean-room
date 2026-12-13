@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Ten playable crossings](docs/look/critic/r26/README.md) · [100-second chapter reel](docs/look/critic/r26/crossings.mp4) · [Photos](docs/look/critic/r26/ten.jpg)
+
+Every §8 crossing has 600 ticks of ordinary input, prepared starting conditions and 300 verified pairs. At `c5e9a96` the shared branch includes the pierced gate, the closing hand over Lastwater and the left-handed Singer hook correction. Test the weather change at the Cradle and Sink in both orientations, the dive visibility and the camel crossing the opening shot. Check independent play and target hardware separately.
+
+## Before the ten crossings
+
 [Rusk at eye level](docs/look/critic/r25/README.md) · [The road out of the wash](docs/look/story.md) · [Light at the market](docs/look/critic/r24/README.md) · [Water to the lip](docs/look/critic/r23/README.md) · [Field Notes 04, public](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/)
 
 Through `aeeb9d0` the new Pulpit Key, captain’s clothes and the travelers passed 13 focused checks and type checking. On `c29ecd0` six focused tests on the haulway and belt passed with type checking. A full run on `af6b3c5` has failures under load. Keep the last clean build below until a fresh full pass. Check the night unseat, escape routes and lit road against the incoming Red Gate changes. Compare the dressed gate against the current cameras at all six hours. The first enemies, cliff feet and the end-to-end journey need another pass before the human and physical-device checks.

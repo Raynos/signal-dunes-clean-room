@@ -32,6 +32,8 @@
 
 **Leaving the watch-post.** The [new slot and ride](look/critic/r20/README.md) retained the Rusk counter after a regression at three tick rates. A clean checkout of `42c4f48` passed 855 tests across 85 files and the production build with a 5,253.20 kB chunk warning. Through the [timber shadows](LOOK.md#the-cut-timber-shadow), [control guide and revised lens](look/ui.md#first-visit--find-the-control-by-its-mark) and [second-phase contact replay](look/combat-proof/rematch.md#passing-a-broken-joint), `0d84ef5` passed 870 tests across 87 files and a type-checked production build with a 5,253.64 kB chunk warning. Check the descending hand in phase one. Repeat both directions at the [west gate](look/critic/r18/visit/evidence/227-west-gate-travel.jpg), including a return toward the town through the crowd. Prove normal travel and cost together.
 
+**Ten playable crossings.** [Motion reel, photos and checks](look/critic/r26/README.md). The breadth pass covers all ten §8 moments with active controls. Eight stayed within the borrowed phone guard in the 402 × 874 takes. Watch the Cradle and Sink on a changing sky. At the gate the stage can cross the edge of the camera, and the dive can hide the rider. An authored run leaves the two independent journeys and hardware gates open.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.
