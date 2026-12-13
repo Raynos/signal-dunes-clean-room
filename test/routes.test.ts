@@ -7,6 +7,8 @@ import { RAZOR_TRAIL } from '../src/world/razorTrail';
 import { waterLevel } from '../src/world/waterLevel';
 import { buildWorld } from './world';
 import { Undercroft } from '../src/dungeon/dungeon';
+import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
+import { SingerNav } from '../src/mounts/singerNav';
 import { Story } from '../src/quests/story';
 
 beforeAll(async () => {
@@ -71,6 +73,27 @@ describe('route service', () => {
     expect(shore.name).toBe('Reach the shore');
     expect(waterLevel(shore.x, shore.z, G.terrain) - shore.y).toBeLessThanOrEqual(0.4);
     expect(routes.walk(G.motor.pos, { x, z })).toEqual([]);
+  });
+
+  test('finale Caller guidance from the Sink finds a reachable patch wide enough for a pass', () => {
+    const previous = { singer: G.singer, dungeon: G.dungeon };
+    const nav = new SingerNav();
+    nav.build();
+    G.singer = { nav };
+    G.dungeon = { inside: false };
+    try {
+      const start = UNDERCROFT_LAYOUT.surface;
+      place(start.x, start.z);
+      const routes = new Routes();
+      const call = routes.callerGround()!;
+      expect(call).toBeTruthy();
+      expect(G.terrain.isLooseSand(call.x, call.z)).toBe(true);
+      expect(nav.sandClear(call.x, call.z)).toBeGreaterThanOrEqual(7);
+      expect(routes.walk(G.motor.pos, call).length).toBeGreaterThan(0);
+      expect(routes.routeTo(call)?.blocked).toBe(false);
+    } finally {
+      Object.assign(G, previous);
+    }
   });
 
   test('routes from the Hall through the correct door and gallery to the Stair', () => {

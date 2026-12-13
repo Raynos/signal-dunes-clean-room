@@ -8,7 +8,7 @@ export interface FieldNote { id: string; name: string; tell: string; answer: str
 const COMMON: Record<string, readonly [tell: string, answer: string]> = {
   skitter: ['The shell tilts before the front claws rake.', 'Cross the line as it commits and cut along the side.'],
   duneray: ['The ray dips its outer wing before the swoop.', 'Keep it at the edge of the sight and loose a shot as it climbs.'],
-  strider: ['It paws the sand and points both horns down the lane.', 'Turn across the line, then follow its outside shoulder past the horn.'],
+  strider: ['It paws the sand and points both horns down the lane.', 'Turn across the line and pass its outside shoulder, or plant a charged spear square to the horns.'],
   jackal: ['A crouch pulls both ears back and sends the tail straight out.', 'Move sideways into the gap in the circle. A standing dog has less reach.'],
   burrower: ['A dark ridge holds a direction before the fin breaks through.', 'Rock interrupts the cut. Turn along the bank after the nose passes.'],
   kite: ['The shadow folds to a narrow wedge before the dive.', 'Step clear of the wedge and let it pass through a line from the bow.'],

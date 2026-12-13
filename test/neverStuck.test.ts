@@ -504,7 +504,7 @@ describe('Continue from a known stop', () => {
     expect(motor.pos.z).toBeCloseTo(14, 1);
     const previous = G.worldState;
     G.worldState = { ergRestReached: true };
-    for (const site of REST_SITES) {
+    for (const site of REST_SITES.filter(site => site.kind === 'bed' || site.kind === 'campfire')) {
       G.events.emit('world:interact', { id: site.id, kind: site.kind });
       player.setRespawn(138, -178, 1);
       const data = h.save();

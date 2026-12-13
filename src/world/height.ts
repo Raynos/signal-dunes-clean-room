@@ -13,6 +13,7 @@ import {
 } from './zone';
 import { waterLevel } from './waterLevel';
 import { RAZOR_TRAIL_HALF_WIDTH, razorTrailDistance } from './razorTrail';
+import { MARROW_TRAIL_PROFILE } from './spireAccess';
 
 export type SurfaceKind = 'sand' | 'ash' | 'salt' | 'rock' | 'road' | 'soil' | 'water' | 'scree';
 
@@ -483,6 +484,25 @@ export function rawHeight(x: number, z: number, bwOut?: BiomeWeights): number {
       const k = .92 * (1 - smoothstep(18.8, 26 + 11*smoothstep(0,15,along), d));
       h = lerp(h, trough, k);
     }
+  }
+  // Packed ash in the old hoist access track gently cuts through the short slip face.
+  // Only the centreline from the hoist foot to the natural shoulder is graded.
+  if (x > -140 && x < -124 && z > -193 && z < -173) {
+    let nearest = 3.4 * 3.4;
+    let grade = h;
+    for (let i = 1; i < MARROW_TRAIL_PROFILE.length; i++) {
+      const [ax, az, ay] = MARROW_TRAIL_PROFILE[i - 1], [bx, bz, by] = MARROW_TRAIL_PROFILE[i];
+      const dx = bx - ax, dz = bz - az;
+      const t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz));
+      const distance = (x - ax - t * dx) ** 2 + (z - az - t * dz) ** 2;
+      if (distance >= nearest) continue;
+      nearest = distance;
+      grade = lerp(ay, by, t);
+    }
+    const end = smoothstep(-192.4, -189.1, z) * (1 - smoothstep(-177, -173.3, z));
+    const track = end * (1 - smoothstep(1.2 ** 2, 3.4 ** 2, nearest));
+    h = lerp(h, grade, track);
+    if (bwOut) bwOut.rock = Math.max(bwOut.rock, track * 0.57);
   }
   return h;
 }
