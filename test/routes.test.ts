@@ -94,9 +94,14 @@ describe('route service', () => {
     expect(registry.score(prompt, x, G.terrain.heightAt(x,az), az, 0, -1)).toBeGreaterThanOrEqual(0);
   });
 
-  test.each([[-143, -117], [-175.7, -9.9]])('walks from %s, %s to the real first Caller socket through the shallow draw', (x, z) => {
+  test.each([
+    [-143, -117, 60],
+    [-175.7, -9.9, 60],
+    [-164.512639, 4.590981, 30],
+    [-164.512639, 4.590981, 60],
+  ])('walks from %s, %s to the real first Caller socket at %s Hz', (x, z, hz) => {
     const previous = {...G};
-    const d = new Duel(x, z, 7, [], 60);
+    const d = new Duel(x, z, 7, [], hz);
     G.story = new Story();
     const routes = G.routes = new Routes();
     const registry = G.interact = new Interactables();
@@ -109,7 +114,7 @@ describe('route service', () => {
     const world = new WorldScript(registry, gate, weather, new Discovery());
     try {
       let slide = 0, longestSlide = 0;
-      for (let i=0; i<60*42 && quests.currentStep(quest)?.id !== 'hook'; i++) {
+      for (let i=0; i<hz*42 && quests.currentStep(quest)?.id !== 'hook'; i++) {
         quests.update(d.dt);
         if (registry.useNearby('cradle_caller')) break;
         const view = routes.tracked()!;
