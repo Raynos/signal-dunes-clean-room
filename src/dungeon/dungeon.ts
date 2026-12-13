@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { G } from '../core/g';
+import { SLEEPER } from '../world/zone';
 import { Actor } from '../entities/actor';
 import { GROUPS_STATIC } from '../core/physics';
 import { mulberry32 } from '../core/math';
@@ -477,7 +478,17 @@ export class Undercroft {
         this.checkpoint = { x: e.x, y: e.y, z: e.z, yaw: e.yaw };
       } else {
         const s = this.surface();
-        m?.teleport?.(s.x, s.y + 0.2, s.z, s.yaw);
+        // Give the first view out of the supply passage to the mountain.
+        // Turn once, under the rope fade, while the player has no reference
+        // to the surface. Every look from that first frame belongs to them.
+        const emerging=G.quests?.currentStep?.('main_09_mountain_walks')?.id==='climb_out';
+        const dx=SLEEPER.x-s.x,dz=SLEEPER.z-s.z;
+        const yaw=emerging?Math.atan2(-dx,-dz):s.yaw;
+        m?.teleport?.(s.x, s.y + 0.2, s.z, yaw);
+        if(emerging){
+          const angle=Math.atan2(SLEEPER.peakY*.48-s.y-1.6,Math.hypot(dx,dz));
+          G.cam?.snap?.(yaw+.045,angle);
+        }
         this.setInside(false);
         this.log.exits++;
       }

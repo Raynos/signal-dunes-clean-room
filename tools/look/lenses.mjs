@@ -109,7 +109,8 @@ try {
           const frame = await p.eval('MEDIA.cur.take('+JSON.stringify(beat)+',MEDIA,MEDIA_ADAPTER)',80000);
           const exposure=await p.eval('('+report.toString()+')()');
           write(path+'-'+beat+'.jpg',await p.shot(w,h,full ? 1 : 1/dpr,94));
-          rolls.push({beat,...frame,camera:exposure.camera,total:exposure.total});
+          rolls.push({beat,...frame,camera:exposure.camera,total:exposure.total,
+            ...(probe?{passes:exposure.passes,groups:exposure.groups}:{})});
         }
         data.sequence=rolls;
         console.log('Roll',name,rolls.map(x=>x.beat+'@'+x.total?.join('/')).join(' '));
