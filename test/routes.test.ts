@@ -114,6 +114,20 @@ describe('route service', () => {
     expect(Math.hypot(view.next.x - spire.x, view.next.z - spire.z)).toBeLessThan(Math.hypot(x - spire.x, z - spire.z));
   });
 
+  test('the two retry routes to Erg reconnect to the proven windward trail', () => {
+    const routes = new Routes();
+    const spire = POI.spire_erg;
+    const goal = { x: spire.x, z: spire.z, name: 'Erg guards', near: 18 };
+    for (const [x, z] of [[6, 226], [-31.6, 163.4], [-0.63, 62.07]]) {
+      place(x, z);
+      const view = routes.routeTo(goal)!;
+      expect(view.final).toMatchObject(goal);
+      expect(view.blocked).toBe(false);
+      expect(view.path.some((v) => v.name === 'Climb the windward shoulder')).toBe(true);
+      expect(Math.hypot(view.path.at(-1)!.x - goal.x, view.path.at(-1)!.z - goal.z)).toBeLessThan(18);
+    }
+  });
+
   test('a toll diverts the Red Road until the acting crew leaves', () => {
     const routes = new Routes();
     const p = { x: 62, y: G.terrain.heightAt(62, 14), z: 14 }, goal = { x: 103, z: 15 };
