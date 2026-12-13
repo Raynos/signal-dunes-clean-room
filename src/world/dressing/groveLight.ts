@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { atmo, U } from '../../render/atmosphere';
 import { replaceChunk } from '../../render/air';
+import { avoid, openSight } from './sightline';
 import { dateAtlas } from './pinnae';
 
 const stem=/* glsl */`
@@ -99,6 +100,30 @@ const pigment=/* glsl */`
     c*=.42+.84*drop;
     float peak=1.-smoothstep(.045,.23,length(cell-vec2(.14)));
     c+=vec3(.27,.096,.023)*peak;
+  } else if(vKind>6.5) {
+    {
+      vec3 wp=p;
+      ${openSight}
+    }
+    // Fine parallel nerves sit on a broad central fold. Near the water
+    // each stem has a darker tide mark and a silver band on the wet side.
+    float u=vLeaf.x, t=vLeaf.y;
+    vec4 grain=texture2D(uNoiseTex,vec2(u*.33,t*.081)+p.xz*.065);
+    float rim=smoothstep(.69,.98,abs(u));
+    float rib=1.-smoothstep(.016,.129,abs(u));
+    float local=1.-smoothstep(.18,.97,fwidth(u));
+    float wet=1.-smoothstep(-14.09,-13.963,p.y+(grain.g-.5)*.085);
+    float wax=pow(max(0.,dot(reflect(-uSunDir,wN),V)),26.);
+    float through=max(0.,dot(-wN,uSunDir));
+    float sunward=pow(max(0.,dot(V,-uSunDir)),2.1);
+    if(vKind<7.5){
+      c*=1.+.37*(grain.a-.5)+(.5*rib+.46*rim)*local-.18*(1.-t);
+      c=mix(c,c*vec3(1.51,.96,.71),rim*local*smoothstep(.41,.63,grain.r));
+    }else c*=.48+grain.g*.97;
+    c*=1.-.52*wet;
+    float shade=terrainShadow(p,p.y-.12);
+    totalEmissiveRadiance+=uSunColor*shade*(c*vec3(1.,.97,.53)*through*(.23+.29*sunward)
+      +vec3(.13,.114,.072)*wax*(.87+wet));
   } else if(vKind>5.5){
     float tip=smoothstep(.61,1.,vLeaf.y);
     vec4 fleck=texture2D(uNoiseTex,vLeaf*.57+p.yx*.29);
@@ -146,11 +171,11 @@ const overlay=inspect==='normal'
 
 type Shader=Parameters<THREE.Material['onBeforeCompile']>[0];
 function hook(shader:Shader,depth:boolean) {
-  Object.assign(shader.uniforms,{uPinnae:{value:dateAtlas()},uWind:U.uWind,uTime:U.uTime,uNoiseTex:U.uNoiseTex});
+  Object.assign(shader.uniforms,{uSightline:avoid,uPinnae:{value:dateAtlas()},uWind:U.uWind,uTime:U.uTime,uNoiseTex:U.uNoiseTex});
   shader.vertexShader=replaceChunk(shader.vertexShader,'#include <common>','#include <common>\n'+stem);
   shader.vertexShader=replaceChunk(shader.vertexShader,'#include <begin_vertex>','#include <begin_vertex>\n'+bend);
   shader.fragmentShader=replaceChunk(shader.fragmentShader,'#include <common>','#include <common>\n'+chart+
-    (depth?'':'\nuniform sampler2D uNoiseTex;'));
+    (depth?'':'\nuniform sampler2D uNoiseTex;\nuniform vec4 uSightline;'));
   shader.fragmentShader=replaceChunk(shader.fragmentShader,'#include <alphatest_fragment>',cut+(depth?
     '\nif(ink<.48)discard;':
     '\nif(ink<.045)discard; diffuseColor.a=ink;'));

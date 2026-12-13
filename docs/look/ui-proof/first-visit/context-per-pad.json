@@ -1,0 +1,142 @@
+{
+  "speaker": "onnoway",
+  "frames": [
+    {
+      "name": "opening",
+      "width": 1440,
+      "height": 900,
+      "panelTop": 707.671875,
+      "headroom": 0.7863020833333333,
+      "faces": [
+        {
+          "x": 436.6140830222599,
+          "y": 292.01317556115777,
+          "front": true,
+          "world": [
+            -15.136670461072109,
+            -11.334448835369617,
+            -5.0119019271512215
+          ]
+        },
+        {
+          "x": 953.1645269581575,
+          "y": 293.6574878076797,
+          "front": true,
+          "world": [
+            -15.949587430785906,
+            -11.331005619164413,
+            -5.961675257184764
+          ]
+        }
+      ],
+      "camera": [
+        -13.394517944811337,
+        -11.366019292593373,
+        -6.179802549204667
+      ],
+      "player": [
+        -15.068568841798708,
+        -12.976875019476298,
+        -4.968154990632252
+      ],
+      "npc": [
+        -16,
+        -12.97516382873535,
+        -6
+      ],
+      "fov": 49.00660864991828,
+      "distance": 4.66782345051227,
+      "gap": 1.3900604756000108,
+      "grounded": true,
+      "colliderError": 3.515871545449875e-7,
+      "lens": {
+        "open": 3.7,
+        "score": 22.908437453030764
+      },
+      "choice": false
+    }
+  ],
+  "approach": {
+    "x": -14.714045720902277,
+    "y": -12.976412900812734,
+    "z": -4.775752053172846,
+    "target": {
+      "x": -16,
+      "y": -12.97516382873535,
+      "z": -6
+    },
+    "yaw": 1.0714000000000006,
+    "pitch": -0.06,
+    "near": "npc_onnoway",
+    "options": [
+      "npc_onnoway",
+      "onnoway_rubbing"
+    ],
+    "look": 1,
+    "panel": null,
+    "speaker": null,
+    "mode": "ground",
+    "health": 535,
+    "grounded": true,
+    "gap": 1.7755172325945603
+  },
+  "prompt": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "prompt": {
+      "role": "prompt",
+      "name": "X Talk to Per Onnoway",
+      "x": 254.6,
+      "y": 556.4,
+      "w": 250.3,
+      "h": 48,
+      "blocked": 0,
+      "interactive": true
+    },
+    "courier": {
+      "left": 508.9982823733379,
+      "right": 710.0703628171743,
+      "top": 445.3627037669124,
+      "bottom": 802.9563484851121
+    },
+    "stick": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0,
+      "left": 0
+    },
+    "bodyOverlap": false,
+    "stickOverlap": false,
+    "markerOverlap": [],
+    "overlaps": [],
+    "outside": []
+  },
+  "virtualPadHint": "X",
+  "context": {
+    "before": [
+      "npc_onnoway",
+      "onnoway_rubbing"
+    ],
+    "rows": [
+      "npc_onnoway",
+      "onnoway_rubbing"
+    ]
+  },
+  "promptClear": {
+    "opacity": "0",
+    "pointer": "none",
+    "visibility": "hidden"
+  },
+  "return": {
+    "yaw": 0.4290000000000001,
+    "panel": null,
+    "mode": "ground"
+  },
+  "exceptions": []
+}

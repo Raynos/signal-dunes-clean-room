@@ -65,9 +65,11 @@ export class ShoreCopy {
       const copy=(i:number)=>{
         if(ids[i])return ids[i]-1;
         const leaf=palm&&palm.getX(i)===2;
+        const rush=palm&&palm.getX(i)>6.5;
         const j=this.point(p.getX(i),p.getY(i),p.getZ(i),
           n.getX(i),n.getY(i),n.getZ(i),t.getX(i),t.getY(i),t.getZ(i),
-          glow(i),leaf?uv.getX(i):0,leaf?uv.getY(i):0,leaf?palm.getY(i):0);
+          glow(i),leaf?uv.getX(i):rush?palm.getZ(i):0,leaf?uv.getY(i):rush?palm.getW(i):0,
+          leaf?palm.getY(i):rush?2+palm.getY(i):0);
         ids[i]=j+1;
         return j;
       };
@@ -173,11 +175,15 @@ uniform float uTime;
 void main(){
   vec3 p=position;
   if(aMark.w>0.){
-    float g=dot(position.xz,uWind.xz)*.215-uTime*1.59+aMark.w*1.84;
+    bool rush=aMark.w>1.5;
+    float w=rush?aMark.w-2.:aMark.w;
+    float front=dot(position.xz,uWind.xz)*.215-uTime*1.59;
+    float g=front+w*1.84;
     float beat=sin(g)*.65+sin(g*1.71+1.62)*.35;
-    float bend=(.33+.49*uWind.y+uWind.w)*aMark.w;
-    p.xz+=uWind.xz*(.33+.29*beat)*bend;
-    p.y+=bend*.16*beat*aMark.z;
+    float bend=(.33+.49*uWind.y+uWind.w)*w;
+    float loose=rush?sin(3.63*front+aMark.y+position.y*2.14):0.;
+    p.xz+=uWind.xz*(.33+.29*beat+.057*loose*aMark.z)*bend;
+    p.y+=bend*(.16*beat+.061*loose)*aMark.z;
   }
   vMark=aMark;
   vW=p;
@@ -194,12 +200,12 @@ uniform float uLevel;
 uniform sampler2D uCrown;
 void main(){
   if(vW.y<uLevel)discard;
-  if(vMark.w>0. && texture2D(uCrown,vMark.yz).a<.31)discard;
+  if(vMark.w>0. && vMark.w<1.5 && texture2D(uCrown,vMark.yz).a<.31)discard;
   vec3 n=normalize(vN);
   if(vMark.w<0.)n=normalize(cross(dFdx(vW),dFdy(vW)));
   vec3 sun=max(0.,dot(uSunDir,n))*uSunColor*objectShadow(vW,n);
   vec3 c=vTint*(atmoAmbient(n)*.72+sun+vMark.x*1.7);
-  if(vMark.w>0.)c*=.68;
+  if(vMark.w>0. && vMark.w<1.5)c*=.68;
   gl_FragColor=vec4(atmoFog(c,vW),1.);
 }`;
 

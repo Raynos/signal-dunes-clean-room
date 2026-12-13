@@ -16,8 +16,9 @@ import { massifD } from '../height';
 import { Area, Batch, M, S, DUST, boxGeo, curve, latheGeo, sheetGeo, tubeGeo } from './kit';
 import {
   PAL, awning, banner, barrel, bunting, campfire, cart, crate, fence, goods, house, ladder, lampPost, lanternBody,
-  palm, pot, potCluster, rack, reeds, rug, sack, signpost, stall, trough,
+  palm, pot, potCluster, rack, rug, sack, signpost, stall, trough,
 } from './furniture';
+import { sowBank } from './reedBed';
 import { makeWater } from './water';
 import { fennMarket } from './lastwaterMarket';
 import { dressChute } from './watchChute';
@@ -217,11 +218,7 @@ export function buildTown(parent: THREE.Object3D): Area {
     [-12.8, 24.6, 7.8, -1.4], [-30.6, 31.6, 5.6, 0.5], [-9.4, 9.2, 8.6, -2.2], [-23.5, 36.8, 6.4, 0.1],
   ];
   for (const [px, pz, ph, pyaw] of palms) palm(A, px, pz, ph, pyaw, 0.1 + r() * 0.12);
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + r() * 0.3;
-    if (a > 5.3 || a < 0.5) continue; // keep the plaza bank open
-    reeds(A, POOL.x + Math.cos(a) * (POOL.r + 0.4), POOL.z + Math.sin(a) * (POOL.r + 0.4), 9, 1.3, 1.5);
-  }
+  sowBank(A);
   // stone steps down the plaza bank into the water
   for (let i = 0; i < 5; i++) {
     const sx = -12.2 - i * 0.75, sz = 18.6 + i * 0.25;

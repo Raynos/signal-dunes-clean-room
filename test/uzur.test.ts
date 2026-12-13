@@ -417,6 +417,7 @@ describe('stride with the Singer',()=>{
       u.update(d.dt);
       expect(c.hp).toBeLessThan(c.maxHp*.78);
       expect(singer.lastRamSpeed).toBe(22);
+      expect(u.bearing.feet.map(f=>f.recoil>0)).toEqual([false,false,true,false]);
       expect(singer.speed).toBeLessThan(12);
       singer.speed=22;
       u.update(d.dt);

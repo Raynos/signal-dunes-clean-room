@@ -59,3 +59,33 @@ test('arbitrary eye, sunset and local parent still include every sampled caster 
   }
   expect(misses).toBe(0);
 });
+
+test('a full length actor with its centre out of sight can still reach into the view',()=>{
+  const eye=new THREE.PerspectiveCamera(62,1,.12,230);
+  const light=new THREE.OrthographicCamera(-34,34,34,-34,1,260);
+  light.position.set(10,0,0);light.lookAt(0,0,0);light.updateMatrixWorld();
+  const draw=movingSunReach(light,eye);
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,1,0,1,0,0],3));
+  g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute([0,1,0,0,0,1,0,0,0,1,0,0],4));
+  g.setAttribute('skinWeight',new THREE.Float32BufferAttribute([1,0,0,0,1,0,0,0,.59,.41,0,0],4));
+  g.setIndex([0,1,2]);
+  const mesh=new THREE.SkinnedMesh(g);
+  const base=new THREE.Bone(),tail=new THREE.Bone();
+  mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(),76);
+  mesh.add(base,tail);
+  mesh.bind(new THREE.Skeleton([base,tail]));
+  mesh.position.set(-18,0,-8);
+  mesh.updateMatrixWorld(true);
+  expect(draw(eye,mesh,g)).toBe(false);
+  expect(draw(light,mesh,g)).toBe(false);
+  tail.position.x=33;
+  mesh.updateMatrixWorld(true);
+  expect(draw(eye,mesh,g)).toBe(true);
+  expect(draw(light,mesh,g)).toBe(true);
+  mesh.position.x=7;
+  mesh.updateMatrixWorld(true);
+  expect(draw(eye,mesh,g)).toBe(false);
+  expect(draw(light,mesh,g)).toBe(true);
+  mesh.skeleton.dispose();mesh.material.dispose();g.dispose();
+});

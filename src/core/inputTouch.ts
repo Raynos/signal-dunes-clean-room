@@ -18,6 +18,7 @@ export interface TouchHost {
   readonly lookScale: number;
   readonly gameplayEnabled: boolean;
   readonly gyroActive: boolean;
+  readonly contextAvailable: boolean;
   addLook(yaw: number, pitch: number): void;
   touchDown(a: number): void;
   touchUp(a: number): void;
@@ -209,6 +210,7 @@ export class TouchControls {
         const p = this.add(e, K_BUTTON, btn);
         p.look = !mouse && btn.hasAttribute('data-look');
         p.gesture = mouse ? undefined : btn.dataset.gesture;
+        if (!mouse && btn.hasAttribute('data-context-options')) p.gesture = this.host.contextAvailable ? 'context' : undefined;
         btn.classList.add('down');
         if (p.gesture === 'skill') {
           p.skill = 'skill1';

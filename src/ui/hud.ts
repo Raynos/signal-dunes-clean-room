@@ -15,6 +15,7 @@ import { Cell, Flags, clamp01, el, esc, replay } from './dom';
 import type { UI } from './index';
 import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, soundBearing, threatBand, touchPads, type Notice, type SoundBearing, type TouchPad } from './hudPolicy';
 import { distinctPins, floorName, primaryPin, routeInstruction, routeTo, type Pin, type RouteView } from './guidance';
+import { ContextPromptLayout } from './contextPrompt';
 
 interface Btn {
   el: HTMLElement;
@@ -81,6 +82,8 @@ export class Hud {
   private promptAction: Action = 'interact';
   private promptIcon!: HTMLElement;
   private promptKey!: Cell;
+  private contextPosition!: ContextPromptLayout;
+  private promptOptionsT = 0;
   private cross!: HTMLElement; private crossF!: Flags; private hm!: HTMLElement;
   private cSp!: Cell; private cChg!: Cell; private cRl!: Cell; private cBtnChg!: Cell;
   private ammo!: HTMLElement; private ammoF!: Flags; private cAmmo!: Cell; private cMag!: Cell; private cAmmoNote!: Cell; private ammoLowF!: Flags;
@@ -140,7 +143,7 @@ export class Hud {
     const t = this.ui.touchLayer;
     const look = el('z-look');
     look.dataset.touch = 'look';
-    const move = (this.zMove = el('z-move', '<div class="stick"><div class="ring"></div><div class="knob"></div></div>'));
+    const move = (this.zMove = el('z-move', '<div class="stick-home" aria-hidden="true"></div><div class="stick"><div class="ring"></div><div class="knob"></div></div>'));
     move.dataset.touch = 'move';
     t.append(look, move);
   }
@@ -268,11 +271,13 @@ export class Hud {
 
     const p = (this.prompt = el('w-prompt', `<span class="pic">${icon('interact')}</span><kbd class="pkey">F</kbd><span class="pt"></span>`, 'button'));
     p.setAttribute('type', 'button');
+    p.setAttribute('data-context-options', '');
     p.dataset.action = 'interact';
     this.promptF = new Flags(p);
     this.cPrompt = new Cell(p.querySelector('.pt')!);
     this.promptIcon = p.querySelector('.pic')!;
     this.promptKey = new Cell(p.querySelector('.pkey')!);
+    this.contextPosition = new ContextPromptLayout(this.root, p);
     p.addEventListener('signal:context', () => this.openContext());
     p.addEventListener('click', (event) => {
       if (event.detail === 0 && G.input?.gameplayEnabled) {
@@ -417,6 +422,7 @@ export class Hud {
         if (action !== 'interact') delete this.prompt.dataset.gesture;
       }
       this.promptText = p.text ?? '';
+      this.promptOptionsT = 0;
       this.promptF.set('actionable', isEssentialPrompt(action, this.promptText, site));
       this.promptF.set('riding-leap', action === 'jump' && !!G.singer?.riding);
       this.trackerDirty = true;
@@ -643,6 +649,17 @@ export class Hud {
     this.updateThreat();
     if (slow) this.updateTips();
 
+    this.promptOptionsT -= dt;
+    if (this.promptOptionsT <= 0) {
+      this.promptOptionsT = .14;
+      if (this.contextAvailable) this.prompt.dataset.gesture = 'context';
+      else delete this.prompt.dataset.gesture;
+    }
+
+    const ordinary = !cine && !combatOn && !G.camels?.riding && !G.singer?.hasPlayer && !G.uzur?.onBoard &&
+      this.promptAction === 'interact' && G.motor?.state === 'ground' && !/^(hold|release)\b/i.test(this.promptText);
+    this.contextPosition.update(dt, ordinary ? this.promptText : '', ui.w, ui.h);
+
     if (inp && inp.device === 'touch') {
       for (const a of HAPTIC_ACTIONS) if (inp.pressed(a)) { haptic('light'); break; }
     }
@@ -703,8 +720,6 @@ export class Hud {
       this.menuBag.set('new', (r.inventory?.newCount ?? 0) > 0);
       const unread = this.ui.chatUnread;
       this.menuCounter.set(unread ? Math.min(9, unread) + (unread > 9 ? '+' : '') : '');
-      if (this.contextAvailable) this.prompt.dataset.gesture = 'context';
-      else delete this.prompt.dataset.gesture;
     }
   }
 

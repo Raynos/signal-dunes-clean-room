@@ -391,6 +391,7 @@ export class Input implements InputApi, TouchHost, PadHost {
   private buildKeyActions(bindings: KeyOverrides): Map<string, number> {
     return new Map([...resolvedKeys(bindings)].map(([key, action]) => [key, IDX[action]]));
   }
+  get contextAvailable(): boolean { return !!G.ui?.hud?.contextAvailable; }
   setPadAction(a: number, on: boolean): void {
     if (a === IDX.interact) {
       if (this.padContext) {
@@ -404,7 +405,7 @@ export class Input implements InputApi, TouchHost, PadHost {
         }
         return;
       }
-      if (on && this._enabled && this.cnt[SRC_PAD * NA + a] === 0 && G.ui?.hud?.contextAvailable) {
+      if (on && this._enabled && this.cnt[SRC_PAD * NA + a] === 0 && this.contextAvailable) {
         this.padContext = true;
         this.padContextTimer = window.setTimeout(() => {
           this.padContextTimer = 0;
@@ -618,7 +619,7 @@ export class Input implements InputApi, TouchHost, PadHost {
     this.setDevice('kbm');
     if (e.repeat || this.keysDown.has(code)) return;
     this.keysDown.add(code);
-    if (this._enabled && act === IDX.interact && G.ui?.hud?.contextAvailable) {
+    if (this._enabled && act === IDX.interact && this.contextAvailable) {
       this.contextKey = code;
       this.contextTimer = window.setTimeout(() => {
         this.contextTimer = 0;

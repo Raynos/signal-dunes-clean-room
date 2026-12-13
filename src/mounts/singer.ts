@@ -23,6 +23,7 @@ import { haptic } from '../core/input';
 import { angleDelta, clamp, clamp01, damp, lerp, mulberry32, smoothstep, type Rng } from '../core/math';
 import { PLAY_HALF, POI, BIOMES } from '../world/zone';
 import { vaultSinger } from './singerLeap';
+import { SingerUnderpass } from './singerUnderpass';
 import { singerFooting } from './singerFrame';
 
 const DEG = Math.PI / 180;
@@ -263,6 +264,7 @@ export class Singer extends Actor {
   private readonly ploughCd = new Map<number, number>();
   private prompt: string | null = null;
   private readonly offs: (() => void)[] = [];
+  private readonly underpass = new SingerUnderpass(SINGER_TUNING.segments);
   private apexWatch = false;
   private breachApexH = 20;
   private breachKick = 0;
@@ -635,7 +637,7 @@ export class Singer extends Actor {
     this.steer(dt);
     this.moveHead(dt);
     this.pushTrail();
-    this.layoutSegments();
+    this.layoutSegments(dt);
     this.scanSurface();
     this.riderUpdate(dt);
     if (this.hasPlayer) this.camFrame(true);
@@ -1179,6 +1181,7 @@ export class Singer extends Actor {
   private placeHead(x: number, z: number, yaw: number, submerged: boolean) {
     const T = SINGER_TUNING;
     const ter = G.terrain;
+    this.underpass.reset();
     this.heading = yaw;
     this.yawRate = 0;
     this.vy = 0;
@@ -1260,7 +1263,7 @@ export class Singer extends Actor {
     void i;
   }
 
-  private layoutSegments() {
+  private layoutSegments(dt = 0) {
     const T = SINGER_TUNING;
     const step = T.trailStep;
     const segs = this.segments;
@@ -1301,6 +1304,8 @@ export class Singer extends Actor {
       }
       if(!change)break;
     }
+    const turn = this.mode === 'boss' && this.passPhase === 'turn' && !this.finalePass;
+    this.underpass.apply(segs, this.segLen, G.uzur?.shoulder, turn, dt);
     segs[0].dir.copy(this.headDir);
     for (let s = 1; s < segs.length; s++) {
       const d = segs[s].dir.subVectors(segs[s - 1].pos, segs[s].pos);
@@ -1578,6 +1583,7 @@ export class Singer extends Actor {
     G.events?.emit('singer:hook', { phase: 'lost' });
     if (this.mode === 'riding' && this.leash && G.story?.has?.('boss_active')) {
       // In the finale it stays close for another hook.
+      this.underpass.release();
       this.mode = 'boss';
       this.passPhase = 'turn';
       this.modeT = 0;

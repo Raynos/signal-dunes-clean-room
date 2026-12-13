@@ -34,13 +34,18 @@ function extent(sk:BossSkeleton,i:number){
 function lift(sk:BossSkeleton,f:FullPose,i:number,k:number){
   const [upper,lower]=chains[i];
   const p=f[upper][0],q=f[lower][0];
-  const dp=(i<2?2.26-p:.53)*k,dq=(i<2?1.4-q:-.87)*k;
+  // A ram folds the chest another twelve metres. Open the elbow to
+  // the outside here, or a breaching rider strikes the shoulder itself.
+  const fold=1-smoothstep(39,46,f.hipY);
+  const dp=(i<2?2.26+fold*.51-p:.53)*k,dq=(i<2?1.4-fold*.45-q:-.87)*k;
+  const roll=f[upper][2],dr=i<2?fold*k*(i===0?-.4:.4):0;
   const limit=Math.max(extent(sk,i),ZONE_HALF-(i<2?21:28));
   const u=sk.bones[upper],l=sk.bones[lower];
   let step=1,lo=0,hi=1;
   for(let j=0;j<7;j++){
     u.rotation.x=p+dp*step;
     l.rotation.x=q+dq*step;
+    u.rotation.z=roll+dr*step;
     u.updateMatrixWorld(true);
     if(extent(sk,i)<=limit){
       lo=step;
@@ -50,25 +55,28 @@ function lift(sk:BossSkeleton,f:FullPose,i:number,k:number){
   }
   f[upper][0]=p+dp*lo;
   f[lower][0]=q+dq*lo;
+  f[upper][2]=roll+dr*lo;
 }
 
 export class LimbClearance {
   readonly weight=[0,0,0,0];
   active=false;
+  private chin=0;
   reset(){
     this.weight.fill(0);
+    this.chin=0;
     this.active=false;
   }
 
   /** After the unmodified pose has advanced the root and borne its
    * weight. Test that pose each frame so a lift can't cancel itself. */
-  solve(sk:BossSkeleton,f:FullPose,rider:Vector3|null,head:Vector3|undefined,dt:number){
+  solve(sk:BossSkeleton,f:FullPose,rider:Vector3|null,head:Vector3|undefined,dt:number,limbs=15){
     if(head){crest.copy(head);crest.y+=4.5;}
     this.active=false;
     for(let i=0;i<4;i++){
       const [upper,lower,end]=chains[i],front=i<2;
       let target=0;
-      if(rider && head){
+      if(rider && head && (limbs&(1<<i))){
         sk.point(upper,0,0,0,a);
         sk.point(lower,0,0,0,b);
         let d=Math.min(distanceToSegment(rider),distanceToSegment(crest));
@@ -85,6 +93,17 @@ export class LimbClearance {
       const k=smoothstep(0,1,this.weight[i]);
       this.active=true;
       lift(sk,f,i,k);
+    }
+    let look=0;
+    if(rider && head && limbs===15 && f.hipY<46) {
+      sk.point('head',0,18,-12,a);
+      look=(1-smoothstep(18,40,Math.min(a.distanceTo(rider),a.distanceTo(crest))))
+        *smoothstep(41,55,ZONE_HALF-span(a));
+    }
+    this.chin+=clamp(look-this.chin,-dt,1.45*dt);
+    if(this.chin>0){
+      f.head[0]+=.24*this.chin*(1-smoothstep(39,46,f.hipY));
+      this.active=true;
     }
     if(this.active)sk.applyPose(f);
   }

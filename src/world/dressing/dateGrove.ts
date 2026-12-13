@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mulberry32, type Rng } from '../../core/math';
 import { SunReach, VisibleTiles, type Table } from '../../render/visibility';
+import { growBank } from './reedBed';
 import { canopyLight, canopyShade } from './groveLight';
 import { frondCharts } from './pinnae';
 import { G } from '../../core/g';
@@ -40,7 +41,7 @@ export function palm(A:Area,x:number,z:number,h:number,yaw=0,lean=.12,collide=tr
 }
 
 const color=new THREE.Color();
-class Grove {
+export class Grove {
   private pos:number[]=[];
   private norm:number[]=[];
   private pigment:number[]=[];
@@ -403,7 +404,7 @@ function fruit(g:Grove,base:THREE.Vector3,r:Rng) {
   g.part(bunches,1,close);
 }
 
-export function buildGrove(trees:readonly Palm[],name:string) {
+export function buildGrove(trees:readonly Palm[],name:string,area?:Area) {
   const g=new Grove();
   for(const tree of trees) {
     const r=mulberry32(tree.seed);
@@ -411,13 +412,14 @@ export function buildGrove(trees:readonly Palm[],name:string) {
     crown(g,top,r,Math.min(4.45,2.37+tree.h*.222)*(.91+.16*r()));
     fruit(g,top,r);
   }
+  if(area)growBank(g,area);
   return g.build(name);
 }
 
 export function finishGrove(A:Area,group:THREE.Object3D) {
   const trees=groups.get(A);
   if(!trees?.length)return;
-  const grove=buildGrove(trees,A.name);
+  const grove=buildGrove(trees,A.name,A);
   group.add(grove);
   G.stage?.late.push(()=>grove.closeFronds.select(G.camera.position));
   groups.delete(A);

@@ -4,6 +4,7 @@ import { singerFooting, singerFrame } from '../src/mounts/singerFrame';
 import { SINGER_TUNING as T, radiusAt } from '../src/mounts/singer';
 import { SaddleSight } from '../src/entities/singerView';
 import type { Singer } from '../src/mounts/singer';
+import { posedBounds } from '../src/render/posedBounds';
 import { SingerRig } from '../src/render/singerRig';
 
 const iv=T.length/(T.segments-1), k=T.riderSeg;
@@ -41,14 +42,16 @@ test('both Singer meshes keep the rider channel, the open mouth and the tail ins
     mesh.skeleton.update();
     const sphere=mesh.boundingSphere!.clone().applyMatrix4(mesh.matrixWorld);
     const g=mesh.geometry;
+    const hull=posedBounds(mesh,new THREE.Box3());
     const pos=g.getAttribute('position');
     counts.push(g.index!.count/3);
     const seat=singerFooting(segments[k],bank,v());
     const p=v(), inv=singerFrame(segments[k],bank,new THREE.Matrix4()).invert();
-    let pad=0, worst=0, high=0;
+    let pad=0, worst=0, high=0, outside=0;
     for(let i=0;i<pos.count;i++){
       mesh.getVertexPosition(i,p).applyMatrix4(mesh.matrixWorld);
       high=Math.max(high,p.distanceTo(sphere.center));
+      if(!hull.containsPoint(p))outside++;
       if(p.distanceTo(seat)>1.3)continue;
       p.applyMatrix4(inv);
       if(Math.abs(p.x)>.325||Math.abs(p.z)>.52)continue;
@@ -58,6 +61,8 @@ test('both Singer meshes keep the rider channel, the open mouth and the tail ins
       pad++;
     }
     expect(high).toBeLessThan(sphere.radius);
+    expect(outside).toBe(0);
+    expect(hull.max.y-hull.min.y).toBeLessThan(sphere.radius);
     expect(pad).toBeGreaterThan(0);
     expect(worst).toBeLessThan(.012);
   }
