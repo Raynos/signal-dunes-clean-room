@@ -63,7 +63,8 @@ export interface OutfitColors {
   scarf: number; head: number; skin: number; metal: number; cloak: number;
 }
 
-export type Headwear = 'watch-cap' | 'knot-wrap' | 'veil-band' | 'forge-band' | 'lens-wrap' | 'archive-roll' | 'road-hood';
+export type Headwear = 'watch-cap' | 'knot-wrap' | 'veil-band' | 'forge-band' | 'lens-wrap' | 'archive-roll' | 'road-hood' |
+  'roost-wrap' | 'salt-wrap' | 'banner-cap' | 'pilgrim-wrap';
 
 /** Rest-space fitting for a named resident. The eye and jaw pivots stay on the shared rig. */
 export interface FaceFit {
