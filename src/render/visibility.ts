@@ -272,6 +272,7 @@ export function movingSunReach(light:THREE.Camera,eye:THREE.Camera){
     const source='boundingSphere' in obj?mesh.boundingSphere:g.boundingSphere;
     if(!source || source.radius>12)return true;
     sphere.copy(source).applyMatrix4(obj.matrixWorld);
+    if(obj.userData.liesOnCoat && eye.position.distanceToSquared(sphere.center)>16*16)return false;
     if(!mesh.isSkinnedMesh)sphere.radius+=1.2;
     sphere.getBoundingBox(bounds);
     return sweep.set(eye,light,identity).reaches(bounds);
