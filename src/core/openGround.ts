@@ -78,7 +78,7 @@ export function groundBelow(x: number, fromY: number, z: number, len: number): {
   const y = h.y;
   let ny = Math.abs(h.ny);
   const t = G.terrain;
-  if (t && Math.abs(y - t.heightAt(x, z)) < 0.35) {
+  if (t && h.surface === 'heightfield' && Math.abs(y - t.heightAt(x, z)) < 0.35) {
     // On the terrain: the smooth analytic normal, as the motor reads it.
     t.normalAt(x, z, _n, 0.6);
     ny = _n.y;

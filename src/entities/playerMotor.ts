@@ -1260,7 +1260,7 @@ export class PlayerMotor implements PlayerMotorApi {
       this.gHit = true;
       this.gDist = hit.t - REST;
       const th = terrain.heightAt(ox, oz);
-      if (Math.abs(hit.y - th) < 0.35) {
+      if (hit.surface === 'heightfield' && Math.abs(hit.y - th) < 0.35) {
         // On the terrain: use the smooth analytic normal, not the heightfield facet.
         terrain.normalAt(ox, oz, this.gN, 0.6);
         this._surface = terrain.surfaceAt(ox, oz);
@@ -1268,7 +1268,9 @@ export class PlayerMotor implements PlayerMotorApi {
       } else {
         this.gN.set(hit.nx, hit.ny, hit.nz);
         if (this.gN.y < 0) this.gN.negate();
-        this._surface = 'rock';
+        // Packed sand can be surfed deliberately. Only loose dunes
+        // should take control from a player on foot.
+        this._surface = hit.surface === 'sand' ? 'sand' : 'rock';
         this.gLoose = false;
       }
       const ny = Math.max(this.gN.y, 0.2);

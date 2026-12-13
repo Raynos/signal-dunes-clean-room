@@ -2050,3 +2050,65 @@ MEDIA_SHOTS.push({
       bodies:this.pool.userData.reflectedBodies,active:w.active,hits:w.hits,brushes:w.brushes,version:w.map.version,level:y,state:m.state,surface:m.surface};
   }
 });
+
+// Lastwater's sand run. The first two angles retrace the walk from
+// Patience to Brask. Include the crest, the way down and the way out.
+MEDIA_SHOTS.push({
+  id:'proof/chute',hour:'noon',story:'main_02_lastwater:brask',
+  sequence:['pen','yard','south','foot','crest','lip','track','toe','north','dawn'],
+  async setup(M,A){
+    await MS.lens(M,A,[18,3,4],[-28,6,-14],{fov:54});
+  },
+  async take(key,M,A){
+    const pen=[[25.3,-10.68,10.9],[-22,1.8,-15],49];
+    const marks={
+      pen,yard:[[17.7,-10.82,4.35],[-23,1,-15],56],
+      south:[[-6,-10.72,-4.5],[-16,4.5,-17],64],
+      foot:[[10.5,-11.31,-14.28],[-9,-2.72,-19],66],
+      crest:[[-35.2,16,-10.1],[-26,14.7,-16],62],
+      lip:[[-30.64,16.45,-13.18],[-24.1,13.6,-16.9],62],
+      track:[[-23,14.5,-17],[-9,1.34,-19],67],
+      toe:[[-3.1,-3.9,-19.51],[9,-12.36,-14.7],64],
+      north:[[-7,3,-39.3],[-17,3,-21],61],
+      dawn:pen,
+    };
+    if(key==='dawn')await A.hour('dawn');
+    const [pos,at,f]=marks[key],fov=f*(M.v==='p'?1.37:1);
+    M.cam({pos,at,fov});await M.step(5);
+    return {pos,at,fov};
+  },
+});
+
+// Start on the summit. Hold down the stick and surf, then let go in
+// the runout. No ground corrections, snaps or directed camera moves.
+MEDIA_SHOTS.push({
+  id:'proof/sand-run',hour:'noon',story:'main_02_lastwater:brask',keep:true,
+  sequence:[9,42,63,87,109,131,159,190,217,251,294,340],
+  async setup(M,A) {
+    const g=A.g;
+    A.clear();
+    A.story(this.story);
+    const a=A.face(-31.1,-13.16,-26.8,-15.48);
+    A.place(-31.1,-13.16,a,14.42);
+    M.cam({yaw:a,pitch:-.28});
+    await M.step(20);
+    this.start=g.time.frame;
+    this.trail=[];
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const p=g.motor.pos,frame=g.time.frame-this.start;
+      const [x,z]=p.x<-28?[-26.8,-15.48]:p.x<-24?[-22.4,-17.39]:
+        p.x<-18?[-13,-19.16]:p.x<-9?[-5,-19.12]:p.x<0?[4,-17.44]:[12,-14];
+      const angle=Math.atan2(p.x-x,p.z-z)-g.cam.yaw;
+      const k=frame<=295&&p.x<9.66?1:0;
+      g.input.virtualMove(-Math.sin(angle)*k,Math.cos(angle)*k);
+      g.input.virtualPress('slide',frame>27&&p.x<7&&frame<=285);
+      this.trail.push([frame,...p.toArray(),g.motor.state,g.motor.speed,g.motor.surface,g.motor.grounded]);
+    });
+  },
+  async take(n,M,A){
+    const g=A.g;
+    await M.step(Math.max(0,this.start+n-g.time.frame));
+    return {n,trail:this.trail.splice(0),pos:g.motor.pos,eye:g.camera.position};
+  }
+});
