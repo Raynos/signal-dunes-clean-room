@@ -71,7 +71,7 @@ export function drive(e: Enemy, gait: number): void {
   else s.camel.steer(e.wantX / l, e.wantZ / l, gait);
 }
 
-export function dismount(e: Enemy, dirX: number, dirZ: number): void {
+export function dismount(e: Enemy, dirX: number, dirZ: number, onSand = true): void {
   const s = st(e);
   if (!e.mounted) return;
   e.mounted = false;
@@ -89,7 +89,7 @@ export function dismount(e: Enemy, dirX: number, dirZ: number): void {
   e.interruptAttack();
   e.kbX += dirX * 4;
   e.kbZ += dirZ * 4;
-  fx('sand_burst', e.pos.x, e.groundY, e.pos.z, 1.2);
+  if (onSand) fx('sand_burst', e.pos.x, e.groundY, e.pos.z, 1.2);
 }
 
 function unseat(e: Enemy, dirX: number, dirZ: number) {

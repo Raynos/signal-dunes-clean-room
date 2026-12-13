@@ -282,6 +282,8 @@ export interface CreaturePose {
   power: number;
   /** Rider visibility for mounted enemies (false once pulled off). */
   mounted: boolean;
+  /** Rusk's last braced shoulder and arm load as he leaves the saddle. */
+  unseat?: { lean:number; pressure:number };
   /** Metres in the untilted root frame. Gait is shared with audio and impressions in the ground. */
   steps?: {
     phase:number;
