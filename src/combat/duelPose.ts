@@ -3,7 +3,7 @@
 // Origin is actor.root.position and actor.yaw (NOT visual.root with scales
 // applied): floor under the feet or the camel's live saddle while mounted.
 // Solve once per frame into reusable vectors. No renderer or clock needed.
-import { Vector3 } from 'three';
+import { Euler, Vector3 } from 'three';
 import type { CreaturePose } from '../core/contracts';
 import { clamp01, lerp, smoothstep as ease } from '../core/math';
 
@@ -31,7 +31,16 @@ export class RuskPose {
   readonly weak=new Vector3();
   lean=0; // local Z radians, negative to drop his right shoulder
   bow=0; // local X radians, negative to bow toward his horse
+  falling=false;
+  flight=0;
+  rise=0;
+  flat=0;
+  readonly neck=new Euler();
+  readonly head=new Euler();
+  private readonly torso=new Euler(0,0,0,'ZXY');
   solve(p:CreaturePose) {
+    this.falling=!!p.unseat && p.dead<0 && !p.mounted && (p.action==='down'||p.action==='getup');
+    if(this.falling)return this.unseat(p);
     const t=p.progress??0, forward=p.gesture==='windup', going=p.gesture==='active', back=p.gesture==='recover';
     const up=forward?t:going||back?1:0;
     const pressure=back?1-ease(0.08,.78,t):ease(.16,.82,up);
@@ -71,6 +80,54 @@ export class RuskPose {
     this.grip.y-=.33;
     this.grip.z-=.24+extend;
     reach(this.tip,this.grip,angle,across,2.65);
+    return this;
+  }
+
+  // At release the actor origin drops 1.04 m from the saddle. The back
+  // shoulder rolls first, with the hips following it into the impact.
+  // Get up over the planted palm, then return to the standing guard.
+  private unseat(p:CreaturePose): this {
+    const release=p.unseat!, rising=p.action==='getup';
+    const t=rising?1:p.actionT;
+    const a=this.flight=clamp01(t/.35),r=this.rise=rising?p.actionT:0;
+    const spin=ease(.01,1,a), land=a*a, up=ease(.25,1,r);
+    const bounce=Math.sin(Math.PI*ease(.35,.455,t));
+    const curl=ease(.02,.72,r)*(1-ease(.72,1,r));
+    this.bow=lerp(-.44*release.pressure,1.45,spin)*(1-ease(0,.71,r))-.39*curl-.12*bounce;
+    this.lean=lerp(release.lean,-.03,spin)-.24*Math.sin(Math.PI*a)+.21*curl;
+    const h=lerp(1.08,.20,land*(1-up))+.044*bounce;
+    const x=-Math.sin(this.lean)*.69;
+    const y=h+.69*Math.cos(this.bow)*Math.cos(this.lean);
+    const z=.69*Math.sin(this.bow)+.125*spin*(1-up);
+    const w=.286;
+    this.saddle.set(0,0,0);
+    this.shoulderR.set(x+Math.cos(this.lean)*w,y+Math.sin(this.lean)*w,z);
+    this.shoulderL.set(x-Math.cos(this.lean)*w,y-Math.sin(this.lean)*w,z);
+    // The weak spot goes with the brow. Follow the neck and face in
+    // the 1.22-scale captain rig, including the turn toward the player.
+    this.flat=spin*(1-ease(.14,.84,r));
+    const tuck=1-.82*this.flat;
+    this.neck.set(-this.bow*.34*tuck,p.aimYaw*.17,-this.lean*.24);
+    this.head.set(-this.bow*.52*tuck+p.aimPitch*.24,p.aimYaw*.37,-this.lean*.41);
+    this.weak.set(0,.082,-.089).applyEuler(this.head);
+    this.weak.y+=.08;
+    this.weak.applyEuler(this.neck);
+    this.weak.y+=.25-.185;
+    this.weak.applyEuler(this.torso.set(this.bow,0,this.lean)).multiplyScalar(1.22);
+    this.weak.x+=x;
+    this.weak.y+=y;
+    this.weak.z+=z;
+    this.grip.copy(this.shoulderR);
+    // Fold alongside the thigh. Keep both ends of the pennant off
+    // the floor as the arm drifts out, then take the weight again.
+    const settle=ease(.09,.93,a);
+    const wide=settle*(1-up);
+    this.grip.x+=.16+.134*wide;
+    this.grip.y-=.33-.24*wide;
+    this.grip.z-=.24+.32*release.pressure*(1-settle)+.07*wide;
+    const pitch=lerp(lerp(1.13,-.43,release.pressure),.026,settle)+.354*up;
+    const side=lerp(.23-.34*release.pressure,.083,settle)+.097*up;
+    reach(this.tip,this.grip,pitch,side,2.65);
     return this;
   }
 }

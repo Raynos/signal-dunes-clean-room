@@ -75,3 +75,65 @@ it.each(['pass','hook','return','feint','heel'])('shows the actual captain conta
     expect(max.corner).toBeLessThan(.077);
   }finally{v.dispose();}
 });
+
+// Compare the last saddle frame, arc, impact and first complete step in
+// one actor convention. The trailing heel should never hit before the back.
+it.each([30,60,120])('keeps the captain, pennant and hand together while falling at %i Hz',hz=>{
+  const v=makeHumanEnemy('captain_rusk',{elite:true}) as HumanVisual;
+  const p=v.pose,b=v.body.bones,rig=new RuskPose();
+  const staff=v.root.getObjectByName('captain · pennant') as Mesh;
+  try {
+    for(const [phase,t,span] of [[1,.12,1.8],[2,.5,2.72],[3,.41,1.8]]) {
+      const rise=.93,dt=1/hz, flight=(1.8+Math.sqrt(1.8**2+52*rise))/26;
+      const max={head:0,grip:0,face:0,tip:0,hand:0,shoulder:0};
+      let lowest=1,flat=1,lowAt=0;
+      Object.assign(p,{beat:'rusk_hook',mounted:true,side:-1,action:'ride',actionT:t,unseat:undefined});
+      gesture(p,phase,t);
+      v.root.position.set(0,rise+1.04,0);
+      v.update(dt);v.root.updateMatrixWorld(true);rig.solve(p);
+      const prev=b.head.getWorldPosition(new Vector3());
+      const grip=staff.getWorldPosition(new Vector3());
+      p.unseat={lean:rig.lean,pressure:-rig.bow/.44};
+      p.mounted=false;
+      gesture(p,0,0);
+      for(let i=0;i<=Math.ceil((span+.5)*hz);i++){
+        const age=i*dt;
+        p.action=age<span?'down':'getup';
+        p.actionT=age<flight ? .35*age/flight :
+          age<span ? .35+.65*(age-flight)/(span-flight) : Math.min(1,(age-span)*2);
+        const y=Math.max(0,rise+1.8*age-13*age*age);
+        v.root.position.y=y;
+        v.update(dt);
+        v.root.updateMatrixWorld(true);
+        rig.solve(p);
+        const head=b.head.getWorldPosition(new Vector3());
+        const hand=b.handR.localToWorld(new Vector3(0,-.075,-.02));
+        const point=staff.getWorldPosition(new Vector3());
+        const tip=staff.localToWorld(new Vector3(0,0,-staff.userData.reach));
+        const tail=staff.localToWorld(new Vector3(0,0,1));
+        const along=new Vector3().subVectors(tip,point).normalize();
+        const off=hand.sub(point);
+        max.hand=Math.max(max.hand,off.addScaledVector(along,-off.dot(along)).length());
+        max.head=Math.max(max.head,head.distanceTo(prev));
+        max.grip=Math.max(max.grip,point.distanceTo(grip));
+        const face=b.head.localToWorld(new Vector3(0,.082,-.089)).sub(v.root.position);
+        max.face=Math.max(max.face,face.distanceTo(rig.weak));
+        max.tip=Math.max(max.tip,tip.distanceTo(new Vector3().copy(rig.tip).add(v.root.position)));
+        max.shoulder=Math.max(max.shoulder,b.armR.getWorldPosition(new Vector3()).sub(v.root.position).distanceTo(rig.shoulderR));
+        const low=Math.min(head.y,tip.y,tail.y,b.footL.getWorldPosition(new Vector3()).y,b.footR.getWorldPosition(new Vector3()).y);
+        if(low<lowest){lowest=low;lowAt=age;}
+        if(age>=flight && age<flight+dt)flat=head.y;
+        prev.copy(head);grip.copy(point);
+      }
+      if(process.env.POSE_TRACE)console.log('fall',hz,phase,{max,lowest,lowAt,flat});
+      expect(max.tip).toBeLessThan(.001);
+      expect(max.hand).toBeLessThan(.001);
+      expect(max.shoulder).toBeLessThan(.071);
+      expect(max.face).toBeLessThan(.003);
+      expect(max.head).toBeLessThan(18/hz);
+      expect(max.grip).toBeLessThan(18/hz);
+      expect(lowest).toBeGreaterThan(.026);
+      expect(flat).toBeLessThan(.54);
+    }
+  }finally{v.dispose();}
+});

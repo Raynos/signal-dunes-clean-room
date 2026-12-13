@@ -1,7 +1,7 @@
 // Capture a revision under pinned lights and lenses. Only the page runs on the fixed clock.
 // node tools/look/lenses.mjs --views d,p --out shots/first golden/first-sight golden/well-pool
 // --v1 runs a preserved V1 build at :5471 with the original q=2 adapter. It has no tier override.
-import { readFileSync as read, writeFileSync as write, mkdirSync } from 'node:fs';
+import { readFileSync as read, writeFileSync as write, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { connect, browserUrlAsync, closeSession, ab } from '../media/cdp.mjs';
 
@@ -15,6 +15,8 @@ function flag(key) {
   return i < 0 ? false : !!args.splice(i, 1);
 }
 const legacy = flag('v1'), hud = flag('hud'), full = flag('full'), probe = flag('profile');
+// --pair captures the HUD and the clean view with no intervening tick.
+const pair = flag('pair');
 const checkPort = flag('probe-webgpu');
 const out = resolve(option('out','shots/look'));
 const session = option('session','sd-v2-lenses');
@@ -24,8 +26,18 @@ const extra = option('q','');
 const file = name => read(new URL('../media/'+name+'.js',import.meta.url),'utf8');
 const adapter = Function('window',file('adapter')+';return window.MEDIA_ADAPTER;')({});
 const stages = read(new URL('./stages.js',import.meta.url),'utf8');
-const shotFile = file('shots') + '\n' + stages;
+const here = new URL('.',import.meta.url);
+const reels = readdirSync(here).filter(x=>/^reel-[\w-]+\.js$/.test(x)).sort().map(name=>{
+  const source=read(new URL(name,here),'utf8');
+  const marker=/^export const (\w+_REEL)\s*=/m, declaration=source.match(marker);
+  if(!declaration)throw Error(name+' needs an exported reel array');
+  // Run the same functions in the listing and in the page. Isolate the helpers
+  // for each crossing and keep camera holds entirely in the existing adapter.
+  return '(()=>{\n'+source.replace(marker,'const $1=')+'\nMEDIA_SHOTS.push(...'+declaration[1]+');})();';
+}).join('\n');
+const shotFile = [file('shots'),stages,reels].join('\n');
 const shots = Function('window', shotFile+';return MEDIA_SHOTS;')({});
+if (new Set(shots.map(s=>s.id)).size!==shots.length)throw Error('Duplicate lens id');
 const list = args.length ? args : ['golden/'];
 const selected = shots.filter(s=>list.some(key=>key.endsWith('/') ? s.id.startsWith(key) : key===s.id));
 for (const k of list) if (!selected.some(s=>s.id===k || k.endsWith('/') && s.id.startsWith(k))) throw Error('Unknown shot: '+k);
@@ -72,7 +84,56 @@ function report() {
     camera:[...G.camera.position.toArray(), ...G.camera.quaternion.toArray(),G.camera.fov],
     hero:G.motor.pos, notes:MEDIA.notes,...window.__sample};
 }
+
+// Sample the logical input delivered to play, before a move can consume
+// an edge. Staging and position changes are deliberately kept out of it.
+function recordRun(){
+  const i=G.input,update=i.update,look=i.consumeLook;
+  const names=['attack','alt','jump','dash','slide','interact','skill1','skill2','skill3','swap','heal','lock','map','inventory','quests','pause'];
+  const trace=window.__reel=[];
+  i.update=function(...args) {
+    const result=update.apply(this,args);
+    trace.push({f:G.time.frame,move:[i.move.x,i.move.y],held:names.filter(k=>i.held(k)),look:[0,0]});
+    return result;
+  };
+  i.consumeLook=function(){
+    const v=look.call(this),s=trace.at(-1);
+    if(s&&s.f===G.time.frame){s.look[0]+=v.yaw;s.look[1]+=v.pitch;}
+    return v;
+  };
+  G.stage.end.push(()=>{
+    const s=trace.at(-1);
+    if(!s||s.f!==G.time.frame)return;
+    s.pos=G.motor.pos.toArray();
+    s.health=G.player.hp;
+    s.state=G.motor.state;
+    s.eye=G.camera.position.toArray();
+    s.hold=!!MEDIA.hold||!!G.view.on;
+    s.draws=window.__sample?.total;
+  });
+}
+
+function endRun(){
+  const start=MEDIA.cur.start,end=G.time.frame;
+  if(!Number.isInteger(start))throw Error('Reel must mark its first simulation frame');
+  const trace=window.__reel.filter(s=>s.f>start&&s.f<=end);
+  for (const s of trace) s.f-=start;
+  const missing=trace.findIndex((s,n)=>s.f!==n+1||!s.pos||!s.eye);
+  if(missing>=0||trace.length!==end-start)throw Error('Input trace gap after frame '+missing+' of '+(end-start));
+  return {start,end,ticks:trace.length,holds:trace.filter(s=>s.hold).length,trace};
+}
+
 const p=await connect(await browserUrlAsync(session));
+async function photograph(path,w,h,dpr){
+  const capture=async ext=>write(path+ext,await p.shot(w,h,full?1:1/dpr,94));
+  if(!pair)return capture('.jpg');
+  const n=await p.eval('MEDIA_ADAPTER.trailer.hud(true),G.time.frame');
+  await capture('-hud.jpg');
+  await p.eval('MEDIA_ADAPTER.trailer.hud(false)');
+  try{await capture('.jpg');}
+  finally{await p.eval('MEDIA_ADAPTER.trailer.hud(true)');}
+  if(n!==await p.eval('G.time.frame'))throw Error('HUD pair drifted');
+}
 let errors=[], failed=0;
 p.on(m=>{
   if(m.method==='Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);
@@ -96,23 +157,31 @@ try {
       await p.eval(inject);
       await p.eval('MEDIA.start('+JSON.stringify(shot.id)+',"'+v+'",{fast:true,real:3}),MEDIA.ready',80000);
       await p.eval('('+meter.toString()+')()');
+      const reel=shot.id.startsWith('reel/');
+      if(reel)await p.eval('('+recordRun.toString()+')()');
       const status=await p.eval('MEDIA.done',120000);
       if(status!=='done') throw Error(await p.eval('MEDIA.error'));
-      if(!hud) await p.eval('MEDIA_ADAPTER.trailer.hud(false)');
+      if(!hud&&!pair) await p.eval('MEDIA_ADAPTER.trailer.hud(false)');
       const data=await p.eval('('+report.toString()+')()');
       if(!legacy && (data.quality.isMobile!==(tier==='phone') || data.quality.tier!==(tier==='phone'?2:3))) throw Error('Tier mismatch: '+JSON.stringify(data.quality));
       if(!data.total)throw Error('No draws recorded');
-      write(path+'.jpg',await p.shot(w,h,full ? 1 : 1/dpr,92));
+      await photograph(path,w,h,dpr);
       if (shot.sequence) {
         const rolls=[];
         for (const beat of shot.sequence) {
           const frame = await p.eval('MEDIA.cur.take('+JSON.stringify(beat)+',MEDIA,MEDIA_ADAPTER)',80000);
           const exposure=await p.eval('('+report.toString()+')()');
-          write(path+'-'+beat+'.jpg',await p.shot(w,h,full ? 1 : 1/dpr,94));
+          await photograph(path+'-'+beat,w,h,dpr);
           rolls.push({beat,...frame,camera:exposure.camera,total:exposure.total,
             ...(probe?{passes:exposure.passes,groups:exposure.groups}:{})});
         }
         data.sequence=rolls;
+        if(reel){
+          const {trace,...run}=await p.eval('('+endRun.toString()+')()');
+          data.run=run;
+          write(path+'.inputs.json',JSON.stringify(trace));
+          console.log('Input',name,run);
+        }
         console.log('Roll',name,rolls.map(x=>x.beat+'@'+x.total?.join('/')).join(' '));
       }
       if(checkPort){
