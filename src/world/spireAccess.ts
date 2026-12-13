@@ -1,4 +1,4 @@
-import { MASSIFS, POI } from './zone';
+import { ERG_KEYWAY, MASSIFS, POI } from './zone';
 
 export const SPIRE_PLATFORM_RISE = 0.9;
 export const SPIRE_MIDDLE_RISE = 0.7;
@@ -14,6 +14,12 @@ function access(id: string, face: number, steps: number, stairRise: number) {
   return { centre, face, steps, stairRise, outer, socket: { ...onFace(3.1), radius: 3.05 },
     foot: onFace(outer + 0.6), top: onFace(5.95), keyLanding: onFace(5.45) };
 }
+
+// The first spire is half buried. Its open face follows the keyway in
+// the sand. The runout comes right up to the sill, with no outer stair.
+export const ERG_ACCESS = access('spire_erg', Math.atan2(
+  ERG_KEYWAY.bed.x - POI.spire_erg.x, ERG_KEYWAY.bed.z - POI.spire_erg.z,
+), 0, 0);
 
 /** The live prompt, steps and compass share each stair and its visible bronze socket. */
 export const MARROW_ACCESS = access('spire_wormgrave', 2.6, 17, 0.27);

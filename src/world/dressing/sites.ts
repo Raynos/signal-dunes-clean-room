@@ -5,13 +5,12 @@ import * as THREE from 'three';
 import { G } from '../../core/g';
 import { addStaticGeometry } from '../../core/physics';
 import { ERG_REST, KESH_REST } from '../../worldlogic/sites';
-import { SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
+import { ERG_ACCESS, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
 import { POI, ROADS } from '../zone';
 import { CRADLE_CAIRNS } from '../cradleDraw';
 import { Area, M, S, DUST, cylGeo, sheetGeo } from './kit';
 import { PAL, banner, cairn, campfire, carcass, cart, crate, goods, lanternBody, rug, sack, signpost, tent } from './furniture';
 
-const SPIRES = ['spire_erg', 'spire_wormgrave', 'spire_glass', 'spire_redwall'];
 const STONE = 0x9a8468, STONE_D = 0x6c5c4a, BRONZE = 0x8a6a3a, VERD = 0x4f8f80, SIGNAL = 0x7af0e0;
 
 interface Lit { id: string; beam: THREE.Mesh; crown: THREE.Mesh; k: number; on: boolean }
@@ -22,11 +21,12 @@ function site(id: string): { x: number; y: number; z: number } | null {
 }
 
 /** A signal spire: stepped dais, banded needle, resonator rings, a two-pronged crown. ~34 m. */
-function spire(A: Area, x: number, z: number, y: number, seed: number) {
+function spire(A: Area, access: SpireAccess, y: number) {
+  const { centre: { x, z }, face, socket } = access;
   const b = A.props;
   const prevG = b.ground;
   b.ground = y;
-  b.frame(x, y, z, seed * 1.3, () => {
+  b.frame(x, y, z, face, () => {
     // dais the player can stand on (set into slopes)
     b.cyl(0, -7, 0, 6.6, 7.4, 7.5, { seg: 10, color: STONE_D, color2: STONE, surf: S.STONE, ao: 0.3 });
     b.cyl(0, 0.5, 0, 4.4, 4.8, 0.7, { seg: 8, color: STONE, surf: S.STONE });
@@ -56,7 +56,7 @@ function spire(A: Area, x: number, z: number, y: number, seed: number) {
     lanternBody(b, 2.4, 2.6, 2.4, 1.2); lanternBody(b, -2.4, 2.6, 2.4, 1.2);
     // prayer strips on a guy line
     for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2, r0 = 1.3, r1 = 5.4;
+      const a = ((i + .5) / 6) * Math.PI * 2, r0 = 1.3, r1 = 5.4;
       const p0 = new THREE.Vector3(Math.sin(a) * r0, 11, Math.cos(a) * r0), p1 = new THREE.Vector3(Math.sin(a) * r1, 2.2, Math.cos(a) * r1);
       b.beam(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, 0.025, { color: 0x3a2c20, surf: S.CLOTH });
       for (let k = 1; k < 6; k++) {
@@ -68,7 +68,15 @@ function spire(A: Area, x: number, z: number, y: number, seed: number) {
   });
   b.ground = prevG;
   A.post(x, y - 7, z, 7.5, 6.6);
-  A.post(x, y, z, 30, 1.6);
+  // The plinth and collar used to be drawn over the controller. Keep
+  // the top and slope in register with the two visible courses on every
+  // face, including the one where the dune has swallowed the stair.
+  addStaticGeometry(cylGeo(4.4, 4.8, SPIRE_MIDDLE_RISE, 8), M(x, y + .5, z, face));
+  addStaticGeometry(cylGeo(3.0, 3.4, .9, 8), M(x, y + 1.2, z, face));
+  addStaticGeometry(cylGeo(2.3, 2.3, .5, 6), M(x, y + 2.1, z, face));
+  addStaticGeometry(cylGeo(1.25, 2.1, 9, 6), M(x, y + 2.1, z, face));
+  A.post(x, y + 10.95, z, 18, 1.28);
+  A.solid(socket.x, y + 2.47, socket.z, .65, .93, .45, face);
 }
 
 function spireStair(A: Area, access: SpireAccess, base: number): void {
@@ -92,10 +100,8 @@ function spireStair(A: Area, access: SpireAccess, base: number): void {
     });
     A.solid(cx, y - height * 0.5, cz, SPIRE_STAIR_WIDTH * 0.5, height * 0.5, SPIRE_STAIR_DEPTH * 0.5, face);
   }
-  // Keep the visible octagonal stages solid, with a short tread from the outer landing to the socket.
+  // Short tread from the outer landing to the socket.
   const y = base + SPIRE_PLATFORM_RISE;
-  addStaticGeometry(cylGeo(4.4, 4.8, SPIRE_MIDDLE_RISE, 8), M(centre.x, y, centre.z, face));
-  addStaticGeometry(cylGeo(3.0, 3.4, 0.9, 9), M(centre.x, y + SPIRE_MIDDLE_RISE, centre.z, face));
   for (let i = 0; i < 4; i++) {
     const r = 5.35 - i * 0.3;
     const px = centre.x + leadX * r, pz = centre.z + leadZ * r;
@@ -258,13 +264,13 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
   beamGeo.translate(0, 110, 0);
   const crownGeo = new THREE.SphereGeometry(1, 12, 8);
 
-  SPIRES.forEach((id, i) => {
-    const p = POI[id], s = site(id);
-    const access = SPIRE_ACCESSES.find(v => v.centre.id === id);
+  [ERG_ACCESS, ...SPIRE_ACCESSES].forEach((access) => {
+    const p = access.centre;
+    const id = p.id;
     const land = A.h(p.x, p.z);
-    const y = access ? spireBase(access, land) : s && Math.abs(s.y - land) > 3 ? s.y : land;
-    spire(A, p.x, p.z, y + 0.4, i + 1);
-    if (access) spireStair(A, access, y);
+    const y = spireBase(access, land);
+    spire(A, access, y + 0.4);
+    if (access.steps > 0) spireStair(A, access, y);
     const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
     const beam = new THREE.Mesh(beamGeo, mat);
     beam.position.set(p.x, y + 31.5, p.z);

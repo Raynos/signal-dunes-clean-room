@@ -5,12 +5,12 @@ import { Actor } from '../src/entities/actor';
 import { HAPPENINGS } from '../src/quests/content/happenings';
 import { Story } from '../src/quests/story';
 import { PULPIT_HOIST } from '../src/world/pulpitHoist';
-import { GLASS_ACCESS, HIGH_ACCESS, MARROW_ACCESS, MARROW_BONE_LINE, SPIRE_OUTER_KEY_REACH, SPIRE_PLATFORM_RISE, spireBase } from '../src/world/spireAccess';
+import { ERG_ACCESS, GLASS_ACCESS, HIGH_ACCESS, MARROW_ACCESS, MARROW_BONE_LINE, SPIRE_OUTER_KEY_REACH, SPIRE_PLATFORM_RISE, spireBase } from '../src/world/spireAccess';
 import { ROOST_LEE_AZIMUTH, ROOST_LEE_DECKS, ROOST_LEE_LIP, ROOST_LEE_TOE } from '../src/world/roostDescent';
-import { POI } from '../src/world/zone';
+import { ERG_KEYWAY, POI } from '../src/world/zone';
 import { Interactables } from '../src/worldlogic/interact';
 import { PulpitHoist } from '../src/worldlogic/pulpitHoist';
-import { KESH_REST, REST_SITES } from '../src/worldlogic/sites';
+import { KESH_REST, QUEST_SITES, REST_SITES } from '../src/worldlogic/sites';
 import { settle } from '../src/worldlogic/util';
 import { Routes } from '../src/worldlogic/routes';
 import { Duel } from './duel';
@@ -211,5 +211,36 @@ it('keeps every campfire outside the rock shells and reaches Kesh from the open 
     duel.walk(0, 1);
     duel.until(() => Math.hypot(duel.motor.pos.x - fire.x, duel.motor.pos.z - fire.z) < fire.r! - 0.3, 5);
     expect(duel.motor.grounded && duel.rpg.hp === duel.rpg.maxHp).toBe(true);
+  } finally { duel.close(); }
+}, 30_000);
+
+it('exposes the Erg socket at the head of the worn keyway and rescues the old buried camera position', () => {
+  const { centre, socket } = ERG_ACCESS;
+  const y = G.terrain.heightAt(centre.x, centre.z);
+  const x = -174.4466, z = 197.5027;
+  expect(isOpenGround(x, 32.1771, z)).toBe(false);
+  const rescue = findOpenGround(x, 32.1771, z, 4, 3)!;
+  expect(rescue).not.toBeNull();
+  expect(isOpenGround(rescue.x, rescue.y, rescue.z)).toBe(true);
+  const step = groundBelow(centre.x, y + 3.4, centre.z + 2.7, 2);
+  expect(step?.y).toBeCloseTo(y + 2.5, 2);
+  const { pry, bed } = ERG_KEYWAY;
+  const socketDef = QUEST_SITES.find(s => s.id === centre.id)!;
+  expect(socketDef).toMatchObject({ x: socket.x, z: socket.z, r: socket.radius });
+  const range = Math.hypot(pry.x-socket.x, pry.z-socket.z);
+  expect(range).toBeLessThan(socket.radius);
+  expect(range).toBeGreaterThan(1.2);
+  expect((socket.x-centre.x)*(bed.z-centre.z)-(socket.z-centre.z)*(bed.x-centre.x)).toBeCloseTo(0);
+  const duel = new Duel(-169.82, 189.83, 4, []);
+  try {
+    duel.aim.set(socket.x, y + 2.7, socket.z);
+    duel.walk(0, 1);
+    const gap = () => Math.hypot(duel.motor.pos.x-socket.x, duel.motor.pos.z-socket.z);
+    duel.until(() => gap() < 2.5, 4);
+    expect(gap()).toBeLessThan(2.5);
+    expect(duel.motor.grounded).toBe(true);
+    duel.frame(60);
+    expect(gap()).toBeGreaterThan(.7);
+    expect(duel.player.alive).toBe(true);
   } finally { duel.close(); }
 }, 30_000);

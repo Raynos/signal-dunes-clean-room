@@ -1182,3 +1182,33 @@ MEDIA_SHOTS.push({
       task:g.quests.currentStep('main_08_undercroft')?.id};
   }
 });
+
+// Approach from Threadneedle and turn on the first Voice touch route's
+// recorded XZ. Resolve Y on the current solids, with normal settling.
+MEDIA_SHOTS.push({
+  id:'proof/keyway',hour:'noon',story:'main_03_first_voice:light',
+  sequence:['bank','hand','turn','step','clear','return','side','road'],
+  async setup(M,A){
+    A.clear(); A.god(true);
+  },
+  async take(key,M,A){
+    const g=A.g;
+    if(key==='bank'||key==='hand') {
+      const r=key==='bank'?8.73:4.65,a=2.35619;
+      A.place(-176+r*Math.sin(a),196+r*Math.cos(a),a);
+      M.cam({yaw:a,pitch:key==='bank'?-.14:-.26});
+      await M.step(62);
+    } else if(key==='turn'){
+      A.place(-174.4466,197.5027,-3.0741,null,35.5);
+      M.cam({yaw:-3.0741,pitch:-.26});
+      await M.step(47);
+    } else {
+      for(let i=0;i<15;i++) {
+        M.hold.yaw+=Math.PI/45;
+        await M.step(1);
+      }
+    }
+    return {hero:g.motor.pos.toArray(),eye:g.camera.position.toArray(),yaw:g.cam.yaw,boom:g.cam.boom,
+      state:g.motor.state,ground:g.motor.grounded};
+  }
+});

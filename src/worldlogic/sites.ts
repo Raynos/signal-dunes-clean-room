@@ -9,7 +9,7 @@ import { UC_ROOMS } from '../quests/content/mainQuest';
 import { ROAD_CAMPS } from '../mounts/data';
 import { PULPIT_GATE } from '../world/climbs';
 import { PULPIT_HOIST } from '../world/pulpitHoist';
-import { MARROW_ACCESS, SPIRE_OUTER_KEY_REACH } from '../world/spireAccess';
+import { ERG_ACCESS, MARROW_ACCESS, SPIRE_OUTER_KEY_REACH } from '../world/spireAccess';
 
 /** By the west shoulder of the south gate, beside Rahe’s evacuation count. */
 export const UZUR_SCOUT = { x: -6.05, z: 50.3, radius: 2.3 };
@@ -35,7 +35,7 @@ export interface SiteDef {
 }
 
 const SPIRE = {
-  erg: POI.spire_erg, marrow: POI.spire_wormgrave, glass: POI.spire_glass, high: POI.spire_redwall,
+  glass: POI.spire_glass, high: POI.spire_redwall,
 };
 const PULPIT_TOP = MASSIFS.find((m) => m.id === 'mesa_pulpit')!.top;
 
@@ -54,7 +54,8 @@ export const QUEST_SITES: SiteDef[] = [
   { id: 'nettle_load', kind: 'lash_load', prompt: 'Examine Nettle’s practice load', x: -27, z: -1, r: 2.5 },
   // III. The First Voice
   { id: 'erg_foundation', kind: 'foundation', prompt: 'Pry open the packed keyway', ...ERG_KEYWAY.pry, r: 3.65 },
-  { id: 'spire_erg', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.erg.x, z: SPIRE.erg.z, r: 4, item: 'voice_key_erg' },
+  { id: 'spire_erg', kind: 'spire', prompt: 'Set the Voice-Key in the bronze socket',
+    x: ERG_ACCESS.socket.x, z: ERG_ACCESS.socket.z, r: ERG_ACCESS.socket.radius, item: 'voice_key_erg' },
   // IV. What the Bones Know
   { id: 'spire_wormgrave', kind: 'spire', prompt: 'Set the Voice-Key in the bronze socket',
     x: MARROW_ACCESS.socket.x, z: MARROW_ACCESS.socket.z, r: MARROW_ACCESS.socket.radius, item: 'voice_key_marrow' },
