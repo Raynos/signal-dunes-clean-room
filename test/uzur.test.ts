@@ -890,3 +890,41 @@ describe('Envelope',()=>{
     }finally{G.trials=undefined;}
   },180_000);
 });
+
+it('prefers a loose rib to a second Singer hook at the same input edge',async()=>{
+  const site={x:16.321177,z:-131.692923,yaw:2.042112};
+  start(ids.slice(0,5),site);
+  const {Singer}=await import('../src/mounts/singer');
+  d.rpg.addItem('singer_hook');
+  const singer=G.singer=new Singer();
+  let prompt:string|null=null;
+  G.events.on('ui:prompt',e=>{prompt=e.text;});
+  try{
+    d.until(()=>u.move==='vent' && u.moveT>.4);
+    const rib=u.shoulder.find('rib_l');
+    const p=u.skel.point('chest',-19,42,-29.5,new Vector3());
+    const foot=G.terrain.heightAt(p.x,p.z);
+    d.motor.teleport(p.x,foot+.07,p.z);
+    d.aim.copy(rib.grip);
+    d.frame(3);
+    trace('start grip',point(d.motor.pos),point(rib.grip),singer.canCallAt(p.x,p.z),d.combat.lashHint);
+    expect(d.combat.lashHint).toBe('Loose rib');
+    singer.summonForBoss(u.root.x,u.root.z,d.motor.pos);
+    trace('pass',singer.callerSpot,singer.previewPass(p.x,p.z));
+    d.aim.copy(d.motor.pos);
+    d.aim.z-=15;
+    d.until(()=>prompt==='Hook the Singer',9);
+    trace('found',point(d.motor.pos),point(rib.grip),u.move);
+    d.aim.copy(rib.grip);
+    d.frame(3);
+    expect(d.combat.lashHint).toBe('Loose rib');
+    expect(prompt).not.toBe('Hook the Singer');
+    d.hold('alt',true);
+    d.frame(3);
+    d.hold('alt',false);
+    d.frame();
+    expect(singer.hasPlayer).toBe(false);
+    d.until(()=>u.onBoard,4);
+    expect(u.supportId).toBe('rib_l');
+  }finally{singer.dispose();G.singer=undefined;}
+},30000);

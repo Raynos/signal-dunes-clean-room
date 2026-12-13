@@ -306,3 +306,9 @@ Eighteen selected cases on the integrated world passed. These include holding th
 One portrait run left the front left crystal against a shelf for over a minute. Recreated the reported hips at (16.730762, −128.599266), observed the forward turn and sampled ten firing origins. Eight positions near the arm lost sight when it planted. A bow from (111, −77) could hit eleven times in 26 seconds. Still a poor melee or riding opportunity.
 
 Keep an ordinary blocked stride as an opening. With only the wrist left, a blocked approach and steep or raised footing together prompt a broader turn into open sand. Search the full circle, checking elbow space and both contacts, then complete the turn without tracking the same obstruction. The measured maximum turn rate was .157 rad/s. The wrist reached a sustained low contact at 23.90 seconds. Six focused cases and two whole-fight simulations passed. The latter ended at 341.07 s with 4 HP (Choirstring) and 253.17 s with 400 HP (Tor-Killer), both with no rescues. The bow result was close and worth watching after terrain changes.
+
+### Aimed grip during a broadside
+
+On the real keyboard return to the chest, a third ram broke the left core. After the rider jumped off, a precisely aimed Loose rib press caught a moving Singer behind instead. A second approach eventually reached the rib and the diagonal finished the last crystal. The saved six-core state was verified.
+
+A selected grip owns its press through release and flight. Look away to reacquire the passing Singer. The regression uses a live local broadside at (−45.30, −77.69), first observing a Hook the Singer prompt, turning to the moving lip, holding Lash for three ticks, then releasing. The uncorrected replay mounted the Singer. The new replay landed on rib_l. Fourteen focused cases, the entire 18-case Singer landing file and typecheck passed.
