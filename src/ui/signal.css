@@ -286,6 +286,9 @@
 .sd-ui .w-prompt .pt { font: 620 clamp(13px, 1.4rem, 16px)/1.2 system-ui, sans-serif; }
 .sd-ui[data-layout="portrait"] .w-prompt, .sd-ui[data-layout="portrait"][data-stance="ranged"] .w-prompt { bottom: calc(28.5rem + var(--sab)); }
 .sd-ui[data-layout="landscape"] .w-prompt, .sd-ui[data-lefty="1"][data-layout="landscape"] .w-prompt { top: auto; bottom: calc(11rem + var(--sab)); left: 50%; }
+.sd-ui[data-layout="desktop"][data-ride="singer"] .w-prompt[data-action="jump"] {
+  top: auto; bottom: calc(13rem + var(--sab)); left: calc(50% + min(22vw, 19rem));
+}
 .sd-ui .w-prompt[data-gesture="context"]::after { content: '•••'; color: var(--hud-accent); letter-spacing: 2px; }
 .w-event { position: absolute; left: calc(14px + var(--sal)); top: calc(128px + var(--sat)); width: min(54vw, 232px); padding: 7px 10px; background: #172332e8; border-left: 2px solid #afb889; color: #f1e8d6; font: 550 11px/1.35 system-ui, sans-serif; }
 .w-event strong { display: inline-block; margin-right: 4px; color: #e7deb5; }
