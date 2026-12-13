@@ -27,6 +27,7 @@ export function stitch(m: MeshBuilder, { p: [x, y, z], col, pin, light, finish }
  * face the portrait camera (-Z). Flip for the back or a mirrored panel. */
 export function panel(m: MeshBuilder, cols: number, rows: number, sample: (u: number, v: number, i: number, j: number) => Sample, loop = false, flip = false) {
   const first = m.fin.length, stride = loop ? cols : cols + 1;
+  const start = m.idx.length;
   for (let j = 0; j <= rows; j++) {
     for (let i = 0; i < stride; i++) stitch(m, sample(i / cols, j / rows, i, j));
     if (!j) continue;
@@ -34,6 +35,19 @@ export function panel(m: MeshBuilder, cols: number, rows: number, sample: (u: nu
       const a = first + (j - 1) * stride + i, b = first + (j - 1) * stride + (i + 1) % stride;
       if (flip) m.idx.push(a, b, a + stride, b, b + stride, a + stride);
       else m.idx.push(a, a + stride, b, b, a + stride, b + stride);
+    }
+  }
+  if (m.street && cols >= 6) {
+    // The end rows are fitted to the adjacent garment. Keep them on both
+    // sides of the lining. Skip arcs on the way round and rows in between.
+    m.copyUncut(start);
+    const nx = Math.ceil(cols / 2), ny = rows > 3 ? Math.ceil(rows / 2) : rows;
+    const at = (i: number, j: number) =>
+      first + Math.round(j * rows / ny) * stride + Math.round(i * cols / nx) % stride;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
+      if (flip) m.street.push(a, b, c, b, d, c);
+      else m.street.push(a, c, b, b, c, d);
     }
   }
   return first;

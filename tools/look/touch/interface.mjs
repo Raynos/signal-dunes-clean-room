@@ -23,7 +23,7 @@ try {
   if (values.desktop) await auditDesktop();
   else {
     await phone.rotate('portrait', [360, 740]);
-    if (values.controls) await auditControls(await seedCheckpoint());
+    if (values.controls) await auditControls(await seedCheckpoint(false));
     else if (values.board) await auditBoard(await seedCheckpoint());
     else if (values.save) await auditWall(await seedCheckpoint());
     else await auditFirstPlay();
@@ -45,10 +45,10 @@ if (values.strict && (report.failures.length || phone.audioWarnings.length || re
   throw Error('An interface measurement failed. Read interface.json and the matching capture.');
 }
 
-async function seedCheckpoint() {
-    if (!values.save) throw Error('Supply an earned finished journey with --save.');
+async function seedCheckpoint(requireFinished = true) {
+    if (!values.save) throw Error('Supply an earned journey with --save.');
     const saved = readFileSync(values.save, 'utf8');
-    if (!JSON.parse(saved).sections?.story?.flags?.game_complete) throw Error('Use an already completed journey for the wall choices.');
+    if (requireFinished && !JSON.parse(saved).sections?.story?.flags?.game_complete) throw Error('Use an already completed journey for the wall choices.');
     await phone.page.open(new URL('signal/OFL.txt', url).href);
     await phone.page.eval(`localStorage.setItem('signal-dunes.save.v2', ${JSON.stringify(saved)})`);
     await phone.open(url.href);
@@ -98,6 +98,7 @@ async function auditControls(saved) {
   if (!await phone.act('continue')) throw Error('The title did not expose Continue.');
   await phone.waitFor('G.input.gameplayEnabled');
   await useLargeReading();
+  if (await phone.page.eval('G.rpg.level<=2')) await auditTeachingLabels();
   if (!await phone.pad('pause') || !await phone.act('tab','Controls')) throw Error('Controls is unavailable from touch pause.');
   report.controls = [];
   for (const [orientation,size] of [['portrait',[360,740]],['landscape',[640,360]],['landscape',[874,402]],['portrait',[402,874]]]) {
@@ -128,6 +129,32 @@ async function auditControls(saved) {
   if (!await phone.tap(change)) throw Error('Cannot reach Change controls.');
   await phone.waitFor('G.ui.panel === "settings"');
   if (saved!==readFileSync(values.save,'utf8')) throw Error('The earned save changed.');
+}
+
+async function auditTeachingLabels() {
+  report.teaching = [];
+  for (const [orientation, size] of [['portrait',[360,740]], ['landscape',[640,360]], ['portrait',[402,874]], ['landscape',[874,402]]]) {
+    await phone.rotate(orientation, size);
+    await phone.waitFor('!!document.querySelector(".learning-pads .b-jump.on")');
+    await delay(180);
+    const labels=await phone.page.eval(`(() => {
+      const intersects=(a,b)=>a.x<b.right&&a.right>b.x&&a.y<b.bottom&&a.bottom>b.y;
+      return [...document.querySelectorAll('.b-jump.on, .b-dodge.on, .b-skill1.on')].map(p=>{
+        const rect=p.getBoundingClientRect(), css=getComputedStyle(p,'::after');
+        const icon=p.querySelector('.ic').getBoundingClientRect();
+        const w=parseFloat(css.width),h=parseFloat(css.height),x=rect.x+(rect.width-w)/2,y=rect.bottom-parseFloat(css.bottom)-h;
+        const ink={x,y,right:x+w,bottom:y+h};
+        return {text:css.content,font:parseFloat(css.fontSize),ink,clip:x<0||y<0||ink.right>innerWidth||ink.bottom>innerHeight,
+          overlaps:[...document.querySelectorAll('.btn.on')].filter(q=>q!==p&&intersects(ink,q.getBoundingClientRect())).map(q=>q.getAttribute('aria-label')),
+          glyphOverlap:intersects(ink,icon)};
+      });
+    })()`);
+    report.teaching.push({size,labels});
+    await phone.screenshot(`teaching-${size.join('x')}`);
+    if(values.strict && (labels.length<2 || labels.some(p=>p.font<11.6||p.clip||p.glyphOverlap||p.overlaps.length))) {
+      throw Error('An in-play teaching label is small or crosses a control.');
+    }
+  }
 }
 
 async function auditBoard(saved) {

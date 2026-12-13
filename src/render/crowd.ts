@@ -70,7 +70,9 @@ export function reducedSkin(g:THREE.BufferGeometry, cell:number, keepSurfaces=g.
   }
   // At a 14 mm footprint a distant profile can use the same position,
   // colour and bind samples without the in-between arcs or fine stitchwork.
-  const src=cell>=steps[0] && !skipCut('fine') ? g.userData.silhouette??index.array : index.array;
+  const street = cell >= steps[1] && !skipCut('street') ? g.userData.street : undefined;
+  const profile = cell >= steps[0] && !skipCut('fine') ? g.userData.silhouette : undefined;
+  const src = street ?? profile ?? index.array;
   const dst=n>65535?new Uint32Array(index.count):new Uint16Array(index.count);
   let k=0;
   for(let i=0;i<src.length;i+=3) {

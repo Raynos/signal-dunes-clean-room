@@ -67,6 +67,7 @@ const DASH = ACTION_INDEX.get('dash')!;
 const SLIDE = ACTION_INDEX.get('slide')!;
 const DODGE_FLICK_MS = 46;
 const SLIDE_EXIT_MS = 320;
+const CONTEXT_DRAG = 12;
 
 class Ptr {
   id = 0;
@@ -92,6 +93,10 @@ class Ptr {
 }
 
 const px = (v: number) => v.toFixed(1) + 'px';
+
+function canDragContext(p: Ptr): boolean {
+  return p.gesture === 'context-tap' || (p.gesture === 'context' && !!p.el?.classList.contains('context-position'));
+}
 
 function isControl(t: EventTarget | null): boolean {
   return t instanceof Element && t.closest(CONTROL_SEL) !== null;
@@ -210,7 +215,9 @@ export class TouchControls {
         const p = this.add(e, K_BUTTON, btn);
         p.look = !mouse && btn.hasAttribute('data-look');
         p.gesture = mouse ? undefined : btn.dataset.gesture;
-        if (!mouse && btn.hasAttribute('data-context-options')) p.gesture = this.host.contextAvailable ? 'context' : undefined;
+        if (!mouse && btn.hasAttribute('data-context-options')) {
+          p.gesture = this.host.contextAvailable ? 'context' : btn.classList.contains('context-position') ? 'context-tap' : undefined;
+        }
         btn.classList.add('down');
         if (p.gesture === 'skill') {
           p.skill = 'skill1';
@@ -228,7 +235,7 @@ export class TouchControls {
             p.gesture = 'context-open';
             btn.dispatchEvent(new CustomEvent('signal:context', { bubbles: true }));
           }, 390);
-        } else {
+        } else if (p.gesture !== 'context-tap') {
           p.action = a;
           this.host.touchDown(a);
         }
@@ -278,6 +285,13 @@ export class TouchControls {
     const dx = e.clientX - p.startX;
     const dy = e.clientY - p.startY;
     p.distance = Math.max(p.distance, Math.hypot(dx, dy));
+    if (p.distance >= CONTEXT_DRAG && canDragContext(p)) {
+      // A field drag can begin on a newly shown chip. Keep the same contact and turn.
+      clearTimeout(p.timer);
+      p.timer = 0;
+      p.gesture = 'context-look';
+      p.look = true;
+    }
     if (p.gesture === 'skill') {
       p.skill = skillGesture(dx, dy, this.root?.dataset.lefty === '1');
       if (p.el) p.el.dataset.selection = p.skill ?? 'cancel';
@@ -315,7 +329,8 @@ export class TouchControls {
     // on the old target; only a loss on our element (or the document, when it was removed) counts.
     if (e.type === 'lostpointercapture' && e.target !== p.el && e.target instanceof Element) return;
     if (e.type === 'pointerup' && e.pointerType !== 'mouse' && e.cancelable) e.preventDefault();
-    const cancelled = e.type !== 'pointerup' || !this.host.gameplayEnabled;
+    const endedAway = canDragContext(p) && Math.hypot(e.clientX - p.startX, e.clientY - p.startY) >= CONTEXT_DRAG;
+    const cancelled = e.type !== 'pointerup' || !this.host.gameplayEnabled || endedAway;
     if (!cancelled && p.kind === K_LOOK) {
       const dx = e.clientX - p.startX;
       const dy = e.clientY - p.startY;
@@ -382,7 +397,7 @@ export class TouchControls {
           }, SLIDE_EXIT_MS);
         } else this.host.touchUp(p.action);
       } else if (!cancelled && p.gesture === 'dodge') this.host.touchTap(DASH);
-      else if (!cancelled && p.gesture === 'context') this.host.touchTap(ACTION_INDEX.get('interact')!);
+      else if (!cancelled && (p.gesture === 'context' || p.gesture === 'context-tap')) this.host.touchTap(ACTION_INDEX.get('interact')!);
       else if (!cancelled && p.skill && p.el?.dataset[p.skill] !== 'off') {
         if (p.skill === 'skill1' && this.host.settings.skillTapMenu) {
           p.el?.dispatchEvent(new CustomEvent('signal:skills', { bubbles: true }));

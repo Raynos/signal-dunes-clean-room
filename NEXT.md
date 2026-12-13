@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[New steps and clay](docs/look/critic/r22/README.md) · [Rahe’s tally and Bayu’s walk](docs/look/story.md) · [The rib landing](docs/look/combat-proof/rematch.md) · [Touch labels and legibility](docs/look/ui.md) · [Field Notes 04, public](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/)
+
+A clean checkout at `41d0843` passed **928 checks in 97 files**, TypeScript and the production build. The 5,272.18 kB kit still warns. At `82594ab` the guide arrives ahead of a fast courier on a fresh start and Continue. Check the approach after other saves and at night. At the water seller, the two render meshes now share the same fitted vessel centres. Keep those centres when changing the glaze or serving gesture.
+
+## The west gate
+
 [Through the returning string](docs/look/critic/r21/README.md) · [Clear prompts](docs/look/ui.md) · [Recoil at the wrist](docs/look/combat-proof/rematch.md#returning-along-the-right-arm) · [Field Notes 04, public](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/)
 
 Through `8a32d35`, a clean checkout passed **907 checks in 92 files**, TypeScript and production bundling. A 5,263.52 kB chunk still triggers a warning. At the west gate the staged return now costs 174 draws and 656,603 triangles by day on the landscape phone tier. Do a real mounted return past a moving string. The 130.91-second keyboard rematch retained full health through the ram, crossing and ascent. The unloaded Singer's spines can still rise above the landing as the courier comes down. Check the revised approach from the actual cast before closing it. Keep improving Lastwater's ordinary material, light and movement, the first enemies, walls and cliffs. The final independent and physical-device checks are still open.

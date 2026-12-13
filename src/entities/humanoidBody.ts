@@ -63,6 +63,7 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
   const k = o.build;
   const AR = o.armour;
   m.sub = m.radialK = 1;
+  if (!hero) m.street = [];
   coat(m,o,hero);
 
   roadBelt(m,o,hero);

@@ -135,6 +135,39 @@ describe('distant skin',()=>{
       full.dispose();
     }
   });
+  test('the street pattern joins both sides of the hem and leaves intervening parts intact',()=>{
+    const m = new MeshBuilder();
+    m.street = [];
+    const parts: number[][] = [];
+    const stud = (x: number) => {
+      const start = m.idx.length;
+      m.blob([x, 1, 0], .018, .01, .009, 0x6b727f, B.spine);
+      parts.push(m.idx.slice(start));
+    };
+    const hem = (flip: boolean) => panel(m, 13, 7, (u, v) => ({
+      p: [120 * Math.cos(u * 2 * Math.PI), 410 + v * 390, 104 * Math.sin(u * 2 * Math.PI)],
+      col: 0x6f6231, pin: [B.spine, B.thighL, v],
+    }), true, flip);
+    stud(-.04);
+    const front=hem(false);
+    stud(0);
+    const back=hem(true);
+    stud(.04);
+    const full=m.build();
+    const stride=13*8;
+    try {
+      const street=Array.from(full.userData.street as Uint16Array);
+      const band=(first:number)=>street.filter(i=>i>=first&&i<first+stride);
+      expect(street.filter(i=>i<front||i>=back+stride||(i>=front+stride&&i<back))).toEqual(parts.flat());
+      const outside=band(front),inside=band(back);
+      expect(outside).toHaveLength(7*4*6);
+      expect(outside).toContain(front+7*13);
+      expect(outside.slice(36,42)).toContain(front);
+      for (let i=0;i<outside.length;i+=3) {
+        expect(inside.slice(i,i+3).map(k=>k-back)).toEqual([outside[i],outside[i+2],outside[i+1]].map(k=>k-front));
+      }
+    } finally { full.dispose(); }
+  });
   test('the lens restores original geometry and respects a new outfit',()=>{
     const scene=new Scene(), cam=new PerspectiveCamera(60,1,.1,2000);
     const subject=new Clatter();

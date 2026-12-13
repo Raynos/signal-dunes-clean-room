@@ -71,6 +71,62 @@ The two town builds registered the same 169 colliders with stamp `b6dc36feb25c50
 
 Run `proof/perimeter`, `proof/grove`, `proof/west-arch` and `zone/lastwater-south-gate` with `--views l --profile`. The figures are staged browser readings on the phone render tier and include scene, shadow, reflection and post. The crowded west-arch profile remains above the zone’s target. Both runs completed without browser errors.
 
+## Nettle’s workshop
+
+The walk from the plaza now shows her work before it shows the sign under the canopy. The south alley has a limewashed wall, a warm repair band and a pegged rail carrying three small dyed cuts. Across the way a larger hide is stretched on an uneven timber frame. The timber, coils, bound handles and separate ties distinguish finished lashes from the pieces still drying. At the bench a lacing board holds split strips beside a burnisher and awl. The awning is lashed to the spar and a caged oil lamp hangs from the existing wall mount.
+
+| Section | Workshop application |
+|---|---|
+| §4.7 and §4.9 | The hanging samples rest against their pins, the ties pass through cut edges, and pegged crosspieces carry both the pelts and the weighted sling. Small details use simpler shadow indices. |
+| §5.9 and §6.2 | The house keeps its opaque volume, and the two rack solids and bench retain their exact placement. Both prop streams match the original town, including the ten rolls consumed by the old whip display. |
+| §7.8 | Nettle turns toward the bench during the day and the hide rack at night. Her hands draw the working braid taut when they separate. She attends to the courier during speech and carries the same day and night stops. |
+| §11.9 | Hold the first turn and the sling view at the same composition in landscape. Add an eye-level fixture at the bench and actual landscape and portrait input runs through the talk and catch. |
+
+[Approach before](story-proof/nettle/approach-before.jpg) and [after](story-proof/nettle/approach-after.jpg) · [daytime work at eye level](story-proof/nettle/working-hands.jpg) · [the weighted sling in play position](story-proof/nettle/range-live.jpg) · [the night knot check](story-proof/nettle/night-work.jpg). These are staged cameras.
+
+| Fixed landscape phone view | Previous draws / triangles | Workshop draws / triangles |
+|---|---:|---:|
+| First street turn | 73 / 231,920 | 74 / 236,778 |
+| Alley and samples | 79 / 247,584 | 80 / 252,469 |
+| Counter | 106 / 342,953 | 107 / 348,015 |
+| Practice frame | 85 / 350,235 | 87 / 355,953 |
+| Work from the street | 130 / 514,155 | 131 / 518,772 |
+| Whip-maker’s fixed vista | 125 / 551,676 | 126 / 556,561 |
+
+Run `proof/nettle-shop zone/whip-maker` with `--views d,l --profile`. All figures include shadow, reflection and post passes. The six paired cameras use identical lighting and their shared town base. On the same revision Grove reverse and across took 153 / 627,639 and 144 / 655,863. The crowded West Arch day frame recorded 176 / 700,291. The browser reported no rendering errors. The two town builds registered identical Rapier colliders and opaque camera volumes, with eight following values matching in each seeded town stream.
+
+Two fresh copies of the earned Nettle checkpoint used ordinary touch actions after Continue at Lastwater’s south gate. The courier spoke with Nettle, aimed at the moving brass eye, caught the load and climbed to the Watch-post. The quest reached Brask with 145 health and three drinks in 10.6 simulation seconds in landscape and 11.1 in portrait. Both runs were on the same workshop revision with no browser exceptions. [Landscape catch](story-proof/nettle/catch-landscape-input.jpg) · [portrait catch](story-proof/nettle/catch-portrait-input.jpg) · [input trace](story-proof/nettle/native.trace.json).
+
+
+## The Warden’s forecourt
+
+From the inside of the south gate, the last clear line to Rahe crosses the open plaza. The hall should read as somewhere people tally crews and wait for news. The new work belongs to the wall, sheltered edge and roof. The porch jambs, route to Rahe, existing stair and west turn to Nettle are the layout reference.
+
+| Section | API and starting values |
+|---|---|
+| §4.7 and §4.9 | Earthen shell, patched shutters, threshold and public fittings inside the existing façade planes. Keep the 9 × 7 × 4.4 m house body and its opaque hull. Structured timber, dyed linen and bronze; exact support at every visible joint. |
+| §5.9 and §6.2 | Close seams use the hall or masonry batch, with low shadow counts. Fit decorative markers flush to the forecourt outside running lines. Preserve all site random streams. |
+| §7.8 and §11.9 | Rahe retains the real slate and gesture. Compare fixed views of arrival, tally, porch, both flanks, the turn back to the plaza and night. Verify the actual quest handover at both normal input scales. |
+
+The finished porch uses subdued indigo and flax, pegged rails, tooth-cut limestone at the stair edge and a roof horn in its timber frame. The closed public board carries the first three entries. Rahe’s split-reed stylus follows her actual writing hand. After the welcome she marks her own slate and the fourth public scratch appears when the count ends. The sheltered slabs follow the ground near the door. The original route from the south gate stays open.
+
+[South approach](story-proof/warden/arrival.jpg) · [porch before](story-proof/warden/porch-before.jpg) and [after](story-proof/warden/porch-after.jpg) · [stairs](story-proof/warden/stairs.jpg) · [public tally](story-proof/warden/ledger.jpg). The same standalone module draws the static objects into the existing town batches. The field prop adds one near scene draw and casts no extra shadow. The world test matched every Rapier collider, the opaque camera volumes and both seeded prop streams, including the shade and vessel rolls.
+
+| Fixed landscape phone view | Previous draws / triangles | Hall draws / triangles |
+|---|---:|---:|
+| Last approach from the south | 102 / 403,128 | 103 / 412,854 |
+| Tally at normal distance | 76 / 287,308 | 77 / 296,916 |
+| Porch | 71 / 222,253 | 72 / 231,861 |
+| Turn back toward the plaza | 118 / 488,830 | 119 / 495,535 |
+| Grove reverse | 148 / 578,798 | 148 / 582,408 |
+| Grove across | 144 / 625,566 | 144 / 632,440 |
+
+Run `proof/warden-hall proof/grove zone/lastwater-south-gate` with `--views d,l --profile`. The table uses the common `d01027d` town base. Six staged takes completed per comparison without browser errors. The southern opening was 106 / 448,711 with the hall rebake.
+
+[Rahe writing in landscape](story-proof/warden/count-landscape-input.jpg) · [the recorded handover in portrait](story-proof/warden/count-portrait-input.jpg) · [native trace](story-proof/warden/native.trace.json). Two copies of the earned Warden checkpoint continued at the actual Lastwater arrival. Each native touch run walked to Rahe, closed the conversation, observed the stylus while she wrote and then saw the fourth mark. Both walked the normal west approach to Nettle, spoke to her and reached Take the Weight with 145 health, three drinks and no browser exceptions.
+
+[Bayu’s first arrival](story-proof/warden/bayu-first-arrival.jpg) · [leaving for Nettle](story-proof/warden/bayu-leads-west.jpg) · [native guide trace](story-proof/warden/bayu.native.trace.json). Originally Bayu still had more than 30 m to walk at Rahe’s handover after Continue. On the new cold portrait route he walked toward Rahe while the courier crossed First Sight, then waited 5.11 m from her when the courier reached Lastwater. The player completed the wreck, Imra, Rahe and Nettle at full health with three drinks. A separate landscape Continue put Bayu 4.97 m from Rahe before the first input. He walked to the workshop and pointed at Nettle’s real position even after her dialogue closed and the load objective appeared. The courier caught it and reached Lastwater Rock at 145 health with three drinks. The water delivery resumes after the point.
+
 ## Lastwater workers and road crews
 
 Sun-faded indigo, madder, fern, flax and ochre mark occupations from the opposite side of the well. Use existing golden daylight for the fixed comparisons. A small copper edge may catch the strongest highlight on a worker, and the worn cloth stays matte. At hand height the slate, sling, snuffer and traces have seams and actual attachment points. The palette, posture and tools tell the same story in sun and under the market awning.

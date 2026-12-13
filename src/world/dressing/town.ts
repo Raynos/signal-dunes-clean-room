@@ -18,12 +18,15 @@ import {
   PAL, awning, banner, barrel, bunting, campfire, cart, crate, fence, goods, house, ladder, lampPost, lanternBody,
   palm, pot, potCluster, rack, rug, sack, signpost, stall, trough,
 } from './furniture';
+import { wellSteps } from './wellSteps';
 import { sowBank } from './reedBed';
 import { makeWater } from './water';
 import { fennMarket } from './lastwaterMarket';
 import { dressChute } from './watchChute';
 import { approachBands, finishTownDetail, gateTextile, tradeCanopy, type HouseStyle } from './lastwaterArchitecture';
-import { braskForge, nettleBench, wellHead } from './lastwaterTrades';
+import { braskForge, wellHead } from './lastwaterTrades';
+import { nettleWorkshop, nettleBench } from './lastwaterNettle';
+import { dressWardenHall, wardenVessels } from './wardenHall';
 import { loomPanel } from './shelter';
 import { oilLantern, streetLamp } from './lastwaterFixtures';
 import { perimeterButtress, perimeterGateTower, perimeterWall } from './lastwaterPerimeter';
@@ -41,13 +44,11 @@ export function buildTown(parent: THREE.Object3D): Area {
   const E = Math.PI / 2, W = -Math.PI / 2, SO = 0;
 
   // ---- the civic buildings ---------------------------------------------------------------------
-  // Warden's hall (Rahe stands in front of it)
-  const hy = house(A, -1, -4.5, 9, 7, 4.4, SO, { color: 0xdcc199, upper: 0.5, stairs: true, awning: [PAL.indigo, PAL.cream], windows: 4, facade: finish('warden') });
-  banner(A, -4.6, 0.2, 5.2, PAL.indigo, { accent: PAL.saffron, yaw: 0, len: 2.6 });
-  banner(A, 2.6, 0.2, 5.2, PAL.indigo, { accent: PAL.saffron, yaw: Math.PI, len: 2.6 });
-  // roof: watch fire bowl and a signal horn frame
-  b.cyl(1.2, hy + 4.4 + 2.6, -6.2, 0.5, 0.2, 0.3, { color: PAL.brass, surf: S.METAL, seg: 8, ground: null });
-  b.cyl(1.2, hy + 4.4 + 2.86, -6.2, 0.3, 0.42, 0.06, { color: PAL.ember, surf: S.STONE, glow: 4, seg: 8, ground: null });
+  // Warden's hall and the public tally in its shelter
+  const hy = house(A, -1, -4.5, 9, 7, 4.4, SO, {
+    color: 0xdcc199, wallSurface: S.RAMMED, upper: 0.5, stairs: true, windows: 4, lantern: false, facade: finish('warden'),
+  });
+  dressWardenHall(A, masonry, parent, hy);
 
   // Archive (Onnoway): domed, with stone tablets stacked outside
   const ay = house(A, -17, -12.5, 7, 6, 3.6, SO, { color: 0xe3caa3, dome: true, awning: [PAL.cream, PAL.teal], windows: 2, facade: finish('archive') });
@@ -58,19 +59,13 @@ export function buildTown(parent: THREE.Object3D): Area {
   b.box(-13.9, ay + 0.77, -8.4, 0.5, 0.05, 0.7, { color: PAL.cream, surf: S.CLOTH, ground: null, ry: 0.2 });
   A.solid(-13.9, ay + 0.4, -8.4, 0.75, 0.4, 0.4);
 
-  // Nettle's whip workshop: open to the west, hides and lashes everywhere
-  const ny = house(A, -19.5, 1, 6, 4.5, 3.1, W, { color: 0xc9a67c, lantern: true, windows: 0, facade: finish('nettle') });
-  tradeCanopy(A, -19.5, ny, 1, W, 5.4, 2.25, 2.75, 3.3, 'nettle');
-  rack(A, -23.4, -2.6, W, 'whips');
-  rack(A, -23.6, 4.9, W + 0.25, 'hides');
-  nettleBench(A, leatherwork);
-  // a long hide stretched to dry on a frame
-  b.frame(-26.4, A.h(-26.4, -3.5), -3.5, 0.5, () => {
-    for (const sx of [-1, 1]) b.beam(sx * 1.1, -0.2, 0, sx * 1.0, 2.3, 0.3, 0.04, { color: PAL.woodDark, surf: S.WOOD, round: true });
-    b.beam(-1.1, 2.2, 0.28, 1.1, 2.2, 0.28, 0.035, { color: PAL.woodDark, surf: S.WOOD, round: true, ground: null });
-    _a.set(-0.85, 2.1, 0.27); _b.set(0.85, 2.1, 0.27); _c.set(0.7, 0.4, 0.06); _d.set(-0.7, 0.4, 0.06);
-    b.add(sheetGeo(_a, _b, _c, _d, 4, 4, { sag: 0.02 }), null, { color: PAL.hide, surf: S.CLOTH, double: true, ground: null, sway: 0.03 });
+  // Nettle's sheltered bench, dyed samples and stretched pelts
+  const ny = house(A, -19.5, 1, 6, 4.5, 3.1, W, {
+    color: 0xc9a67c, wallSurface: S.RAMMED, lantern: false, windows: 0, facade: finish('nettle'),
   });
+  tradeCanopy(A, -19.5, ny, 1, W, 5.4, 2.25, 2.75, 3.3, 'nettle');
+  nettleWorkshop(A, leatherwork, ny);
+  nettleBench(A, leatherwork);
 
   // Brask's forge: house and an open smithy with furnace, anvil and racks
   const fy = house(A, 3.6, 22, 6, 4.2, 3.5, E, { color: 0xbf9566, windows: 0, facade: finish('forge') });
@@ -224,11 +219,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   ];
   for (const [px, pz, ph, pyaw] of palms) palm(A, px, pz, ph, pyaw, 0.1 + r() * 0.12);
   sowBank(A);
-  // stone steps down the plaza bank into the water
-  for (let i = 0; i < 5; i++) {
-    const sx = -12.2 - i * 0.75, sz = 18.6 + i * 0.25;
-    b.box(sx, A.h(sx, sz) - 0.5, sz, 0.85, 0.62, 3.2 - i * 0.2, { color: PAL.stone, surf: S.STONE, ry: 0.2, tint: 0.1, ground: null });
-  }
+  wellSteps(A);
   // the old well-house ruin on the south-west bank (Echo Tablet 1 inside)
   {
     const cx = -30.4, cz = 26.2, y0 = A.h(cx, cz);
@@ -375,12 +366,12 @@ export function buildTown(parent: THREE.Object3D): Area {
   streetLamp(A, -14.4, 6.0, 3.0, 0.3);
   streetLamp(A, 12.4, 14.2, 3.2, -1.2);
   streetLamp(A, -0.4, 47.2, 3.2, 0.2);
-  potCluster(A, -4.8, -0.6, 5, 0.6);
+  wardenVessels(A);
   potCluster(A, 5.9, 18.6, 4, 0.5);
   goods(A, 11.5, -6.2, 4, 0.9);
   goods(A, -14.2, -8.6, 3, 0.7);
   potCluster(A, -21.2, -8.2, 4, 0.6);
-  rug(A, -22.9, 2.0, 1.6, 2.2, W, [PAL.madder, PAL.saffron]);
+  rug(A, -22.9, 2.0, 1.6, 2.2, W, [0x885541, 0xb69361]);
   campfire(A, 14.2, 10.6, true);
   for (let i = 0; i < 3; i++) sack(b, 13.2 + Math.cos(i * 2.1) * 1.4, A.h(13.2, 10.6), 10.6 + Math.sin(i * 2.1) * 1.4, 1, i);
   crate(b, -7.2, A.h(-7.2, 23.4), 23.4, 0.6, 0.3);

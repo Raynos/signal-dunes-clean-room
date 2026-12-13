@@ -29,6 +29,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 
 export interface HouseOpts {
   color?: number;
+  wallSurface?: number;
   /** Awning colours over the door: [a, b] stripes. */
   awning?: [number, number] | null;
   dome?: boolean;
@@ -63,17 +64,18 @@ export function house(A: Area, x: number, z: number, w: number, d: number, h: nu
   const seed = (Math.round(x * 100) | 0) ^ Math.imul(Math.round(z * 100), 731);
   const prevG = b.ground;
   b.ground = y + 0.15;
+  const wallSurface = o.wallSurface ?? S.PLASTER;
   b.frame(x, y, z, yaw, () => {
-    b.box(0, -0.6, 0, w, h + 0.6, d, { color: col, surf: S.PLASTER, taper: 0.045, ao: 0.28, tint: 0.05 });
+    b.box(0, -0.6, 0, w, h + 0.6, d, { color: col, surf: wallSurface, taper: 0.045, ao: 0.28, tint: 0.05 });
     const tw = w * (1 - 0.045), td = d * (1 - 0.045);
     // parapet with worn, uneven corners
     const ph = 0.42;
-    b.box(0, h, td / 2 - 0.14, tw, ph, 0.28, { color: col, surf: S.PLASTER, tint: 0.06 });
-    b.box(0, h, -td / 2 + 0.14, tw, ph, 0.28, { color: col, surf: S.PLASTER, tint: 0.06 });
-    b.box(tw / 2 - 0.14, h, 0, 0.28, ph, td - 0.56, { color: col, surf: S.PLASTER, tint: 0.06 });
-    b.box(-tw / 2 + 0.14, h, 0, 0.28, ph, td - 0.56, { color: col, surf: S.PLASTER, tint: 0.06 });
+    b.box(0, h, td / 2 - 0.14, tw, ph, 0.28, { color: col, surf: wallSurface, tint: 0.06 });
+    b.box(0, h, -td / 2 + 0.14, tw, ph, 0.28, { color: col, surf: wallSurface, tint: 0.06 });
+    b.box(tw / 2 - 0.14, h, 0, 0.28, ph, td - 0.56, { color: col, surf: wallSurface, tint: 0.06 });
+    b.box(-tw / 2 + 0.14, h, 0, 0.28, ph, td - 0.56, { color: col, surf: wallSurface, tint: 0.06 });
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      b.box(sx * (tw / 2 - 0.2), h + ph, sz * (td / 2 - 0.2), 0.4, 0.22 + r() * 0.2, 0.4, { color: col, surf: S.PLASTER, taper: 0.3 });
+      b.box(sx * (tw / 2 - 0.2), h + ph, sz * (td / 2 - 0.2), 0.4, 0.22 + r() * 0.2, 0.4, { color: col, surf: wallSurface, taper: 0.3 });
     }
     // roof beams poking through the wall
     if (o.beams !== false) {
@@ -126,8 +128,8 @@ export function house(A: Area, x: number, z: number, w: number, d: number, h: nu
     if (o.upper) {
       const uw = tw * o.upper, ud = td * 0.62, uh = 2.3;
       const ux = (tw - uw) / 2 - 0.3, uz = -(td - ud) / 2 + 0.3;
-      b.box(ux, h, uz, uw, uh, ud, { color: col, surf: S.PLASTER, taper: 0.04, ao: 0.2, tint: 0.08, ground: null });
-      b.box(ux, h + uh, uz, uw * 0.97, 0.3, ud * 0.97, { color: col, surf: S.PLASTER, taper: 0.03, ground: null });
+      b.box(ux, h, uz, uw, uh, ud, { color: col, surf: wallSurface, taper: 0.04, ao: 0.2, tint: 0.08, ground: null });
+      b.box(ux, h + uh, uz, uw * 0.97, 0.3, ud * 0.97, { color: col, surf: wallSurface, taper: 0.03, ground: null });
       b.box(ux - uw * 0.2, h + 0.95, uz + ud / 2 - 0.04, 0.5, 0.8, 0.12, { color: 0x1a1410, surf: S.VOID });
       b.box(ux + uw * 0.2, h + 0.1, uz + ud / 2 - 0.04, 0.85, 1.8, 0.12, { color: 0x1a1410, surf: S.VOID });
     }
@@ -565,8 +567,8 @@ export function trough(A: Area, x: number, z: number, yaw: number, water = true)
 }
 
 /** A weapon / tool rack: frame with things leaning on it. */
-export function rack(A: Area, x: number, z: number, yaw: number, kind: 'weapons' | 'whips' | 'hides' = 'weapons') {
-  const b = A.props, r = A.rng, y = A.h(x, z);
+export function rack(A: Area, x: number, z: number, yaw: number, kind: 'weapons' | 'hides' = 'weapons') {
+  const b = A.props, y = A.h(x, z);
   const prevG = b.ground;
   b.ground = y;
   b.frame(x, y, z, yaw, () => {
@@ -589,13 +591,6 @@ export function rack(A: Area, x: number, z: number, yaw: number, kind: 'weapons'
           b.beam(gx, 0.05, 0.24, gx, 1.95, 0.03, 0.02, { color: PAL.iron, surf: S.METAL, round: true });
           b.box(gx, 0.05, 0.24, 0.05, 0.6, 0.11, { color: PAL.wood, surf: S.WOOD, rx: -0.11 });
         }
-      }
-    } else if (kind === 'whips') {
-      for (let i = 0; i < 5; i++) {
-        const gx = -0.72 + i * 0.36;
-        b.add(new THREE.TorusGeometry(0.15 + r() * 0.04, 0.022, 5, 12), M(gx, 1.5, 0.05, 0, 0, 0, [1, 1.25, 1]), { color: [0x5a3a22, 0x2c2420, 0x7a4a2a, 0x8a2a1e][i % 4], surf: S.WOOD, ground: null });
-        b.add(new THREE.TorusGeometry(0.12, 0.02, 5, 12), M(gx, 1.47, 0.08, 0.3, 0, 0, [1, 1.3, 1]), { color: 0x4a3020, surf: S.WOOD, ground: null });
-        b.beam(gx, 1.33, 0.06, gx + 0.03, 0.85 - r() * 0.2, 0.08, 0.012, { color: 0x4a3020, surf: S.WOOD, ground: null });
       }
     } else {
       for (let i = 0; i < 2; i++) {

@@ -1,0 +1,1144 @@
+{
+  "method": "tools/look/lenses.mjs --views l --profile with and without --hud at matching staged cameras and fixed-clock beats. Counts are WebGL calls and triangles.",
+  "scene": [
+    {
+      "name": "West-road pack string",
+      "revision": "4ab2d35",
+      "shot": "proof/passing-l.json",
+      "qualityTier": 2,
+      "viewport": [
+        874,
+        402,
+        2
+      ],
+      "total": {
+        "on": [
+          67,
+          203783
+        ],
+        "off": [
+          67,
+          203783
+        ]
+      },
+      "passes": {
+        "shadow": [
+          21,
+          54317
+        ],
+        "scene": [
+          34,
+          149454
+        ],
+        "post": [
+          12,
+          12
+        ]
+      },
+      "frames": [
+        {
+          "beat": "drover",
+          "on": [
+            70,
+            238774
+          ],
+          "off": [
+            70,
+            238774
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "first",
+          "on": [
+            70,
+            238774
+          ],
+          "off": [
+            70,
+            238774
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "eye",
+          "on": [
+            71,
+            246258
+          ],
+          "off": [
+            71,
+            246258
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "pack",
+          "on": [
+            74,
+            285314
+          ],
+          "off": [
+            74,
+            285314
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "head",
+          "on": [
+            75,
+            287834
+          ],
+          "off": [
+            75,
+            287834
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "past",
+          "on": [
+            76,
+            304793
+          ],
+          "off": [
+            76,
+            304793
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "crossing",
+          "on": [
+            102,
+            374625
+          ],
+          "off": [
+            102,
+            374625
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "aside",
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        }
+      ],
+      "refresh": [
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            117,
+            477366
+          ],
+          "off": [
+            117,
+            477366
+          ],
+          "passesMatch": true
+        }
+      ],
+      "matched": true,
+      "errors": {
+        "on": [],
+        "off": []
+      }
+    },
+    {
+      "name": "Rusk approach and fight",
+      "revision": "4ab2d35",
+      "shot": "proof/rusk-l.json",
+      "qualityTier": 2,
+      "viewport": [
+        874,
+        402,
+        2
+      ],
+      "total": {
+        "on": [
+          68,
+          246719
+        ],
+        "off": [
+          68,
+          246719
+        ]
+      },
+      "passes": {
+        "shadow": [
+          25,
+          88264
+        ],
+        "scene": [
+          31,
+          158443
+        ],
+        "post": [
+          12,
+          12
+        ]
+      },
+      "frames": [
+        {
+          "beat": "wait",
+          "on": [
+            58,
+            225583
+          ],
+          "off": [
+            58,
+            225583
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "profile",
+          "on": [
+            70,
+            309441
+          ],
+          "off": [
+            70,
+            309441
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "crown",
+          "on": [
+            56,
+            194682
+          ],
+          "off": [
+            56,
+            194682
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "tack",
+          "on": [
+            62,
+            211359
+          ],
+          "off": [
+            62,
+            211359
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "bridle",
+          "on": [
+            56,
+            200365
+          ],
+          "off": [
+            56,
+            200365
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "chest",
+          "on": [
+            58,
+            222413
+          ],
+          "off": [
+            58,
+            222413
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "fly",
+          "on": [
+            67,
+            273540
+          ],
+          "off": [
+            67,
+            273540
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "before",
+          "on": [
+            66,
+            253632
+          ],
+          "off": [
+            66,
+            253632
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "turn",
+          "on": [
+            66,
+            253632
+          ],
+          "off": [
+            66,
+            253632
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "straight",
+          "on": [
+            66,
+            253632
+          ],
+          "off": [
+            66,
+            253632
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "catch",
+          "on": [
+            66,
+            253632
+          ],
+          "off": [
+            66,
+            253632
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "stand",
+          "on": [
+            54,
+            158897
+          ],
+          "off": [
+            54,
+            158897
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "stare",
+          "on": [
+            54,
+            143567
+          ],
+          "off": [
+            54,
+            143567
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "guard",
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "feint",
+          "on": [
+            58,
+            163863
+          ],
+          "off": [
+            58,
+            163863
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "heel",
+          "on": [
+            58,
+            163863
+          ],
+          "off": [
+            58,
+            163863
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "return",
+          "on": [
+            65,
+            210069
+          ],
+          "off": [
+            65,
+            210069
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "open",
+          "on": [
+            58,
+            163863
+          ],
+          "off": [
+            58,
+            163863
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "hit",
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        }
+      ],
+      "refresh": [
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            54,
+            158923
+          ],
+          "off": [
+            54,
+            158923
+          ],
+          "passesMatch": true
+        }
+      ],
+      "matched": true,
+      "errors": {
+        "on": [],
+        "off": []
+      }
+    },
+    {
+      "name": "Lastwater market",
+      "revision": "61f6453 plus the integrated teaching label CSS",
+      "shot": "features/market-life-l.json",
+      "qualityTier": 2,
+      "viewport": [
+        874,
+        402,
+        2
+      ],
+      "total": {
+        "on": [
+          112,
+          403824
+        ],
+        "off": [
+          112,
+          403824
+        ]
+      },
+      "passes": {
+        "pool": [
+          1,
+          15010
+        ],
+        "shadow": [
+          33,
+          121352
+        ],
+        "scene": [
+          65,
+          267449
+        ],
+        "post": [
+          13,
+          13
+        ]
+      },
+      "frames": [],
+      "refresh": [
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            111,
+            397784
+          ],
+          "off": [
+            111,
+            397784
+          ],
+          "passesMatch": true
+        }
+      ],
+      "matched": true,
+      "errors": {
+        "on": [],
+        "off": []
+      }
+    },
+    {
+      "name": "Nettle’s workbench",
+      "revision": "61f6453 plus the integrated teaching label CSS",
+      "shot": "proof/nettle-shop-l.json",
+      "qualityTier": 2,
+      "viewport": [
+        874,
+        402,
+        2
+      ],
+      "total": {
+        "on": [
+          72,
+          226578
+        ],
+        "off": [
+          72,
+          226578
+        ]
+      },
+      "passes": {
+        "shadow": [
+          19,
+          57234
+        ],
+        "scene": [
+          40,
+          169331
+        ],
+        "post": [
+          13,
+          13
+        ]
+      },
+      "frames": [
+        {
+          "beat": "approach",
+          "on": [
+            72,
+            226578
+          ],
+          "off": [
+            72,
+            226578
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "alley",
+          "on": [
+            80,
+            250139
+          ],
+          "off": [
+            80,
+            250139
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "counter",
+          "on": [
+            101,
+            313559
+          ],
+          "off": [
+            101,
+            313559
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "range",
+          "on": [
+            84,
+            289842
+          ],
+          "off": [
+            84,
+            289842
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "working",
+          "on": [
+            129,
+            484664
+          ],
+          "off": [
+            129,
+            484664
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "hands",
+          "on": [
+            89,
+            321363
+          ],
+          "off": [
+            89,
+            321363
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "night",
+          "on": [
+            97,
+            327594
+          ],
+          "off": [
+            97,
+            327594
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "night-work",
+          "on": [
+            117,
+            481635
+          ],
+          "off": [
+            117,
+            481635
+          ],
+          "passesMatch": true
+        },
+        {
+          "beat": "range-live",
+          "on": [
+            80,
+            270724
+          ],
+          "off": [
+            80,
+            270724
+          ],
+          "passesMatch": true
+        }
+      ],
+      "refresh": [
+        {
+          "on": [
+            80,
+            270866
+          ],
+          "off": [
+            80,
+            270866
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            80,
+            270850
+          ],
+          "off": [
+            80,
+            270850
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            80,
+            270820
+          ],
+          "off": [
+            80,
+            270820
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            80,
+            270804
+          ],
+          "off": [
+            80,
+            270804
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            80,
+            270766
+          ],
+          "off": [
+            80,
+            270766
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            80,
+            270744
+          ],
+          "off": [
+            80,
+            270744
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            80,
+            270876
+          ],
+          "off": [
+            80,
+            270876
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            80,
+            270856
+          ],
+          "off": [
+            80,
+            270856
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            80,
+            270840
+          ],
+          "off": [
+            80,
+            270840
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            80,
+            270812
+          ],
+          "off": [
+            80,
+            270812
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            80,
+            270788
+          ],
+          "off": [
+            80,
+            270788
+          ],
+          "passesMatch": true
+        },
+        {
+          "on": [
+            80,
+            270768
+          ],
+          "off": [
+            80,
+            270768
+          ],
+          "passesMatch": true
+        }
+      ],
+      "matched": true,
+      "errors": {
+        "on": [],
+        "off": []
+      }
+    }
+  ]
+}

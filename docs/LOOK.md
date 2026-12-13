@@ -477,3 +477,7 @@ The perimeter at `6c04620` retains the pier volume inside the battered stone bel
 ## The arch at night
 
 The [left turn and returning sun](look/critic/r21/README.md#looking-back-through-the-gate) both fit the borrowed landscape phone guard as of `448a7f5`. The tighter test uses the boxes of influenced vertices, including both sides of moving joints and both LODs of the Singer. The detailed gate view at the next bank pass has 14,397 triangles and ten draws of headroom. Hold that line as the plants, market, gear and light change. The new `proof/bank` looks up the step, along the surface, across a held fan in two stages of a gust and under the stall. Check it with `proof/water`, `proof/grove`, `proof/wade` and `golden/well-pool` against the [visitor's concerns 3, 6 and 7](look/critic/r18/visit/report.md).
+
+## The water carrier’s way
+
+[Ten treads, six patches of runners, the wet bank and the cost of the crowd](look/critic/r22/README.md). §§4.2–4.6, 6.1–6.8. Compare the first attempt at the landing under a low camera with a walk in both directions. The first collision solution stopped the capsule despite the apparent low rise. Drive the Rapier character through the finished version at three update rates. Walk back through the gate to see the shadow cost of the new shoots. The clothing index in `e8699ad` belongs with §§1.4 and 7.10–7.12. Its commit subject cites the dust section in error.

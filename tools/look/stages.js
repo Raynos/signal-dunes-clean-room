@@ -2093,6 +2093,84 @@ MEDIA_SHOTS.push({
   }
 });
 
+// The same last steps before Rahe, then both sides of the public front.
+MEDIA_SHOTS.push({
+  id:'proof/warden-hall', hour:'golden', keep:true,
+  sequence:['arrival','tally','porch','east','west','return','night','ledger'],
+  async setup(M,A) {
+    A.story('main_02_lastwater:warden');
+    A.place(-8,14,A.face(-8,14,-4,4));
+    M.cam({yaw:A.face(-8,14,-4,4),pitch:-.08});
+    await M.step(36);
+  },
+  async take(key,M,A) {
+    const views={
+      tally:[[-4.83,-11.21,7.19],[-3.81,-11.67,3.59],49],
+      porch:[[2.33,-11.07,6.64],[-1.4,-10.84,-.34],58],
+      east:[[7.56,-11.23,2.74],[2.01,-10.10,-3.2],58],
+      west:[[-10.09,-11.27,3.82],[-3.44,-10.75,-.12],55],
+      return:[[-3.08,-11.19,.01],[-7.19,-12.15,9.27],57],
+      night:[[-5.52,-11.22,8.72],[-2.8,-11.48,1.33],58],
+      ledger:[[-4.21,-11.51,1.47],[-3.48,-11.83,-.75],54],
+    };
+    if(key==='night') await A.hour('night');
+    if(key==='ledger') await A.hour('golden');
+    if(key==='tally'){
+      A.place(-4.98,7.51,A.face(-4.98,7.51,-4,4));
+      A.g.events.emit('story:cue',{id:'rahe_counts'});
+    }
+    if(key!=='arrival'){
+      const [pos,at,fov]=views[key];
+      M.cam({pos,at,fov});
+    }
+    await M.step(key==='night'?132:24);
+    const g=A.g, rahe=g.npcs.get('rahe'), p=g.motor.pos;
+    return {courier:p.toArray(), rahe:rahe?.pos.toArray(), task:rahe?.task, counting:g.life.opening.counting,
+      bayu:g.life.people.find(w=>w.def.id==='bayu')?.pos.toArray()};
+  },
+});
+
+// The first street turn, then working height at the two racks and the practice eye.
+MEDIA_SHOTS.push({
+  id:'proof/nettle-shop', hour:'golden',
+  sequence:['approach','alley','counter','range','working','hands','night','night-work','range-live'],
+  async setup(M,A) {
+    A.clear();
+    A.place(-23.21045,3.14912,.757139,-12.95273);
+    M.cam({yaw:.757139,pitch:-.06});
+    await M.step(28);
+  },
+  async take(key,M,A) {
+    const marks={
+      alley:[[-19.41,-11.1,6.37],[-23.65,-11.56,2.9],55],
+      counter:[[-25.15,-11.12,3.85],[-22.12,-11.95,.31],56],
+      range:[[-28.98,-11.09,3.39],[-26.81,-10.87,-.98],54],
+      working:[[-26.39,-11.32,2.35],[-23.92,-11.75,2.05],48],
+      hands:[[-22.96,-11.39,.69],[-24.11,-11.72,1.98],51],
+      'night-work':[[-26.65,-11.39,3.64],[-24.60,-11.65,3.36],55],
+      'range-live':[[-28.98,-11.09,3.39],[-26.81,-10.87,-.98],54],
+      night:[[-25.15,-11.12,3.85],[-22.12,-11.90,.31],56],
+    };
+    if(key==='night')await A.hour('night');
+    if(key==='range-live'){
+      await A.hour('golden');
+      A.story('main_02_lastwater:load');
+      A.place(-22.79046,3.84154,.757139,-12.94789);
+    }
+    if(key!=='approach'){
+      const [pos,at,fov]=marks[key];
+      M.cam({pos,at,fov});
+    }
+    if(key==='night-work')await M.step(180);
+    else await M.step(key==='night'?108:24);
+    const a=A.g.npcs.get('nettle');
+    const load=A.g.worldState.lesson.load;
+    return { pos:A.g.motor.pos.toArray(),camera:A.g.camera.position.toArray(),nettle:a?.pos.toArray(),task:a?.task,
+      braid:A.g.scene.getObjectByName('Nettle’s working braid')?.visible,
+      load:{active:load.active,caught:load.caught,pos:load.pos.toArray()} };
+  },
+});
+
 // Perimeter assembly, including the closing sightline of the real slide.
 MEDIA_SHOTS.push({
   id:'proof/perimeter',hour:'noon',story:'main_02_lastwater:brask',
@@ -2422,5 +2500,51 @@ MEDIA_SHOTS.push({
     const pos=level(p),at=level(a),fov=f*(M.v==='p'?1.34:1);
     M.cam({pos,at,fov});await M.step(key==='gust'?53:4);
     return {pos,at,fov,eyeHeight:pos[1]-g.terrain.heightAt(p[0],p[2]),now:g.time.now};
+  },
+});
+
+// A whole serving cycle from the customer's eye. Observe the live worker,
+// attachment and cup. The stage owns the camera, never the job or the hand.
+MEDIA_SHOTS.push({
+  id:'proof/pour', hour:'golden', story:'main_02_lastwater',
+  sequence:['reach','lift','turn','tip','pour','stop','lower','cup','reverse','lamp'],
+  async setup(M,A) {
+    await MS.lens(M,A,[-11.01,-11.27,28.21],[-11.93,-11.82,29.75],{fov:42,abs:true,hero:[-9,27]});
+    this.y=A.g.terrain.heightAt(-12,29.9);
+  },
+  async take(key,M,A) {
+    const g=A.g, a=g.npcs.get('fenn');
+    const held=a.body.traveler.prop;
+    const v=a.pos.clone(), axis=a.pos.clone(), w=a.pos.clone();
+    const rail=g.scene.getObjectByName('lastwater:fenn-serve');
+    const small=t=>Math.round(t*10000)/10000;
+    const phase=()=>((a.body.pose.taskTime??0)/2.8+.291)%1;
+    const survey=()=>{
+      const engaged=a.body.point('tool_tip',v);
+      held.localToWorld(axis.set(0,0,0));
+      const dx=v.x+11.95,dz=v.z-29.714;
+      let clearance=10;
+      const p=held.geometry.attributes.position;
+      for(let i=0;i<p.count;i++) {
+        held.localToWorld(w.fromBufferAttribute(p,i));
+        if((w.x+11.95)**2+(w.z-29.714)**2<.171**2)clearance=Math.min(clearance,w.y-this.y-1.066);
+      }
+      const t=a.body.body.bones.handR.getWorldPosition(w).toArray();
+      return [phase(),Number(engaged),v.x,v.y,v.z,axis.x,axis.y,axis.z,v.y-axis.y,Math.hypot(dx,dz),
+        clearance,Number(rail.visible),...t].map(small);
+    };
+    if(key==='lamp')await A.hour('night');
+    const turn=key==='reverse', close=key==='cup';
+    if(turn) M.cam({pos:[-13.35,-11.53,29.1],at:[-11.98,-11.76,29.77],fov:47});
+    if(close) M.cam({pos:[-11.46,-11.86,29.11],at:[-11.95,-11.91,29.74],fov:38});
+    if(key==='lamp')M.cam({pos:[-9.31,-11.19,27.8],at:[-12,-11.59,29.72],fov:50});
+    const target=[.012,.194,.341,.404,.545,.688,.817,.526,.51,.49][this.sequence.indexOf(key)];
+    const trace=[];
+    for(let i=0;i<170;i++){
+      await M.step(1);
+      trace.push(survey());
+      if(((phase()+1-target)%1)<.0061)break;
+    }
+    return {task:a.body.pose.task,base:this.y,stance:a.pos.toArray(),yaw:a.yaw,trace};
   },
 });

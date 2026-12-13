@@ -133,7 +133,7 @@ export class LastwaterLife {
     const nettle = this.npcs.get('nettle'), rahe = this.npcs.get('rahe');
     const scene = this.opening;
     const bayu = this.people[0];
-    scene.directing = !!nettle && this.guide === BAYU_NETTLE && !bayu.path.moving && bayu.task === 'show_workshop';
+    scene.directing = !!nettle && this.guide === BAYU_NETTLE && !bayu.path.moving && bayu.gesture === 'show_workshop';
     if (scene.directing && nettle) scene.bayuTarget.copy(nettle.pos).setY(nettle.pos.y + nettle.height * 0.66);
     scene.counting = !!rahe && this.elapsed < this.countUntil && !this.evacuation;
     if (scene.counting && rahe) {
@@ -197,10 +197,21 @@ export class LastwaterLife {
     w.actor.progress = Math.min(1, w.taskAgo / Math.max(0.5, stop[3]));
   }
 
+  private guideStop(): Stop | null {
+    const visit = G.quests?.currentStep('main_02_lastwater')?.id;
+    if (visit === 'nettle') return BAYU_NETTLE;
+    if (visit === 'warden') return BAYU_WARDEN;
+    const bayu = this.workers[0];
+    if ((visit === 'load' || visit === 'rock') && this.guide === BAYU_NETTLE &&
+      (bayu.actor.path.moving || (bayu.assigned && bayu.taskAgo < 1.5))) return BAYU_NETTLE;
+    // Bayu walks in from his delivery while the courier is still on the Salt Road.
+    const arrival = G.quests?.currentStep('main_01_dead_air')?.id;
+    return arrival === 'first_sight' || arrival === 'last_well' ? BAYU_WARDEN : null;
+  }
+
   private pair(dt: number): void {
     const pair = this.workers.slice(0, 2);
-    const step = G.quests?.currentStep('main_02_lastwater')?.id;
-    const guide = this.evacuation ? null : step === 'warden' ? BAYU_WARDEN : step === 'nettle' ? BAYU_NETTLE : null;
+    const guide = this.evacuation ? null : this.guideStop();
     if (guide !== this.guide) { this.guide = guide; this.pairSetup = false; }
     const show = !this.evacuation && this.workShift === 'morning' && !guide;
     const loop = show ? PAIR : UPPER_PAIR;
@@ -294,6 +305,11 @@ export class LastwaterLife {
       const atBank = index === 1 && !npc.path.moving && Math.hypot(npc.pos.x - FENN_BANK.x, npc.pos.z - FENN_BANK.z) < 1.05;
       npc.workTarget = atCounter ? FENN_ATTENTION : atBank ? { x: -22, z: 20 } : null;
     }
+    if (id === 'nettle') {
+      const atBench = index === 0 && npc.pos.distanceToSquared(npc.home) < .68 ** 2;
+      const atRack = index === 2 && Math.hypot(npc.pos.x + 24.8, npc.pos.z - 3.5) < 1;
+      npc.workTarget = npc.path.moving ? null : atBench ? { x: -22.6, z: .2 } : atRack ? { x: -23.6, z: 4.9 } : null;
+    }
     const waitingForAnvil = id === 'brask' && index === 1 && !atForge;
     npc.task = id === 'rahe' && this.elapsed < this.countUntil ? 'scratch_name'
       : waitingForAnvil ? job.task : dest?.[2] ?? job.task;
@@ -323,8 +339,22 @@ export class LastwaterLife {
     }
     this.evacuation = false;
     this.castIndex.clear();
+    const visit = G.quests?.currentStep('main_02_lastwater')?.id;
+    const waiting = (visit === 'warden' || visit === 'nettle') && !G.story?.has('lastwater_evacuating');
+    const bayu = this.workers[0];
     for (const w of this.workers) {
-      w.actor.reset(); w.index = 0; w.assigned = false; w.retry = 0;
+      w.actor.reset(w === bayu && waiting ? this.target(BAYU_WARDEN) : undefined);
+      w.index = 0;
+      w.assigned = false;
+      w.retry = 0;
+    }
+    // Continue reconstructs the authored meeting stop before the screen opens.
+    // A live handover still sends the same worker along the normal footpath.
+    if (waiting) {
+      this.perform(bayu, BAYU_WARDEN, 0);
+      const at = bayu.actor.pos, toward = bayu.actor.facing!;
+      bayu.actor.yaw = Math.atan2(at.x - toward.x, at.z - toward.z);
+      bayu.actor.root.rotation.y = bayu.actor.yaw;
     }
   }
 }

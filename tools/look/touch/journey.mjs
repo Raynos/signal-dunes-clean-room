@@ -31,6 +31,7 @@ const directory = resolve(options.out);
 const phone = await Phone.attach({ session: options.session, directory, profile: resolve(directory, 'profile') });
 const read = () => phone.page.eval(observeScript, 5000);
 const saveStop = `JSON.parse(localStorage.getItem('signal-dunes.save.v2'))?.sections?.rest?.stop`;
+const loadFrames = new Set();
 const vehicle = (s) => s.rider || s.mode === 'external';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const direction = (a, b) => Math.atan2(a.x - b.x, a.z - b.z);
@@ -532,7 +533,9 @@ async function step(s) {
   }
   const next = s.route?.next ?? s.pin;
   if (next && dist(next, s) > .77) {
-    await drive(s, next, 455, /^Take the sand chute|^Follow the chute/.test(next.name) && s.y < 13.8 ? 'slide' : '');
+    const byTheChute = /^Take the sand chute|^Follow the chute/.test(next.name);
+    const slideNow = byTheChute && await phone.page.eval(`/^Slide down the sand chute/.test(document.querySelector('.track-line')?.textContent ?? '')`);
+    await drive(s, next, 455, slideNow ? 'slide' : '');
   } else {
     await delay(290);
   }
@@ -1221,6 +1224,24 @@ async function castLash(s) {
 }
 
 async function catchLoad(s) {
+  if (options['lash-receipt']) {
+    const phase = s.grip?.id === 'nettle_load' ? 'aligned' : dist(s, s.load) > 5 ? 'approach' : 'finding-loop';
+    if (!loadFrames.has(phase)) {
+      loadFrames.add(phase);
+      // Give the ordinary HUD one tracker tick before photographing the native action.
+      await delay(260);
+      const evidence = await phone.page.eval(`(() => {
+        const label = document.querySelector('.w-tracker .track-line');
+        return {choice:G.combat.lash.choice?.anchor?.id ?? null, yaw:G.cam.yaw, pitch:G.cam.pitch,
+          track:label?.textContent, textSize:label&&getComputedStyle(label).fontSize,
+          worldMark:document.querySelector('.w-grap.on')?.innerText ?? null,
+          pad:document.querySelector('.b-alt')?.getAttribute('aria-label'),
+          seesAction:document.querySelector('.b-alt')?.classList.contains('lesson-ready')};
+      })()`);
+      phone.log('lash-lesson', { phase, ...evidence });
+      await phone.screenshot(`load-${phase}`);
+    }
+  }
   if (s.grip?.id === 'nettle_load') { await castLash(s); return; }
   if (dist(s, s.load) > 5) { await drive(s, s.route?.next ?? s.load); return; }
   if (await aim(s, s.load, .07)) await delay(170);

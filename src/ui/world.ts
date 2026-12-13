@@ -11,6 +11,7 @@ import type { UI } from './index';
 import { raycastWorld } from '../core/physics';
 import { threatBand } from './hudPolicy';
 import { waypointRange } from './guidance';
+import type { Combat } from '../combat/combat';
 
 interface Plate {
   el: HTMLElement;
@@ -47,6 +48,7 @@ export class WorldUI {
   private grapF: Flags;
   private grapTf = '';
   private grappleLabel: Cell;
+  private lessonGrip?: { x: number; y: number };
   private lockBracket: HTMLElement;
   private lockTf = '';
   private pickT = 0;
@@ -55,11 +57,12 @@ export class WorldUI {
   private cands: { a: Actor; d: number }[] = [];
   private usedPlateX = new Float32Array(NP_MAX);
   private usedPlateY = new Float32Array(NP_MAX);
+  private usedPlateHalf = new Float32Array(NP_MAX);
 
   constructor(private ui: UI) {
     const w = ui.worldLayer;
     for (let i = 0; i < NP_MAX; i++) {
-      const e = el('np', `<div class="qm">${icon('p_quest')}</div><div class="fr">${icon('skull')}</div><div class="nn"><span class="nl"></span><span class="nt"></span></div><div class="ttl"></div><div class="bar"><i class="ghost"></i><i class="fill"></i></div>`);
+      const e = el('np', `<div class="qm">${icon('p_quest')}</div><div class="fr">${icon('skull')}</div><div class="nameplate-copy"><div class="nn"><span class="nl"></span><span class="nt"></span></div><div class="ttl"></div></div><div class="bar"><i class="ghost"></i><i class="fill"></i></div>`);
       const nl = e.querySelector('.nl') as HTMLElement;
       this.plates.push({
         el: e, f: new Flags(e), bar: e.querySelector('.bar')!, name: new Cell(e.querySelector('.nt')!), lv: new Cell(nl), lvF: new Flags(nl),
@@ -190,9 +193,9 @@ export class WorldUI {
       this.pickT = 0.15;
       this.pickPlates();
     }
+    this.updateGrapple();
     this.movePlates();
     this.updateWaypoints();
-    this.updateGrapple();
     this.updateLock();
   }
 
@@ -280,6 +283,7 @@ export class WorldUI {
         p.npc = v;
         p.name.set(v.name);
         p.ttl.set(v.title ?? '');
+        p.f.set('with-role', d <= (p.el.classList.contains('with-role') ? 6.6 : 6));
         p.rank.set('normal');
         p.fac.set('npc');
         const mk: string | null = v.marker && v.marker !== 'talk' ? v.marker : null;
@@ -324,16 +328,26 @@ export class WorldUI {
         const v = p.npc;
         ok = this.project(v.pos.x, v.pos.y + 2.25, v.pos.z);
       }
-      let vis = ok && this.sx > 28 && this.sx < W - 28 && this.sy > 45 && this.sy < H - 50;
+      const half = p.npc ? Math.min(W * .21, 78) : 46.5;
+      const edge = p.npc ? half : 28;
+      let vis = ok && this.sx > edge && this.sx < W - edge && this.sy > (p.npc ? 55 : 45) && this.sy < H - 50;
+      const grip = this.lessonGrip;
+      if (p.npc && grip && Math.abs(this.sx - grip.x) < half + 22 && Math.abs(this.sy - grip.y) < 42) vis = false;
       if (vis) {
-        for (let i = 0; i < used; i++) if (Math.abs(this.sx - this.usedPlateX[i]) < 93 && Math.abs(this.sy - this.usedPlateY[i]) < 33) { vis = false; break; }
+        for (let i = 0; i < used; i++) {
+          const crowded = Math.abs(this.sx - this.usedPlateX[i]) < half + this.usedPlateHalf[i] &&
+            Math.abs(this.sy - this.usedPlateY[i]) < (half > 46.5 || this.usedPlateHalf[i] > 46.5 ? 51 : 33);
+          if (crowded) { vis = false; break; }
+        }
       }
       p.f.set('on', vis);
       if (!vis) continue;
       this.usedPlateX[used] = this.sx;
+      this.usedPlateHalf[used] = half;
       this.usedPlateY[used++] = this.sy;
-      const s = Math.max(0.62, Math.min(1, 9 / Math.max(1, this.depth)));
-      const tf = `translate3d(${this.sx.toFixed(1)}px,${this.sy.toFixed(1)}px,0) translateY(-100%) scale(${s.toFixed(2)})`;
+      const s = Math.max(p.npc ? .84 : .62, Math.min(1, 9 / Math.max(1, this.depth)));
+      const anchor = p.npc ? 'translate(-50%,-100%)' : 'translateY(-100%)';
+      const tf = `translate3d(${this.sx.toFixed(1)}px,${this.sy.toFixed(1)}px,0) ${anchor} scale(${s.toFixed(2)})`;
       if (tf !== p.tf) {
         p.tf = tf;
         p.el.style.transform = tf;
@@ -384,7 +398,7 @@ export class WorldUI {
     const mx = 3.4 * rem, top = (boss ? (portrait ? 30 : 15) : portrait ? 16 : 8) * rem, bot = H - (portrait ? 43 : this.ui.layout === 'desktop' ? 16 : 9) * rem;
     for (let i = 0; i < WP_MAX; i++) {
       const w = this.wps[i], q = ways[i];
-      if (!q || !m) {
+      if (!q || !m || (i === 0 && this.lessonGrip && q.questId === 'main_02_lastwater')) {
         w.f.set('on', false);
         continue;
       }
@@ -433,13 +447,18 @@ export class WorldUI {
   }
 
   private updateGrapple() {
+    this.lessonGrip = undefined;
     const c = G.combat as any;
     const g: THREE.Vector3 | null = c?.grappleCandidate ?? null;
     const hint = String(c?.lashHint ?? '');
     const standard = /^(crack|guarded)$/i.test(hint);
-    const ok = !!g && (!standard || !!c.aimingLash) && this.project(g.x, g.y, g.z) && this.sx > 25 && this.sy > 50 && this.sx < this.ui.w - 25 && this.sy < this.ui.h - 65;
+    const ok = !!g && (!standard || !!c?.aimingLash) && this.project(g.x, g.y, g.z) && this.sx > 25 && this.sy > 50 && this.sx < this.ui.w - 25 && this.sy < this.ui.h - 65;
     this.grapF.set('on', ok);
     if (!ok) return;
+    const choice = (G.combat as Combat | undefined)?.lash.choice;
+    const firstLoad = choice?.anchor?.id === 'nettle_load';
+    this.grap.toggleAttribute('data-first-load', firstLoad);
+    if (firstLoad && this.ui.root.hasAttribute('data-lash-lesson')) this.lessonGrip = { x:this.sx, y:this.sy };
     this.grappleLabel.set(hint);
     const tf = `translate3d(${this.sx.toFixed(1)}px,${this.sy.toFixed(1)}px,0)`;
     if (tf !== this.grapTf) {
