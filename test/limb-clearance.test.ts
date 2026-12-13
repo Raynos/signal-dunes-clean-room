@@ -7,6 +7,9 @@ import { UzurTor } from '../src/boss/uzurTor';
 import { copyPose,newPose,type FullPose } from '../src/boss/uzurPose';
 import { LimbClearance } from '../src/boss/limbClearance';
 import poses from './limb-poses.json';
+import { KnuckleRoll } from '../src/boss/knuckleRoll';
+import { ZONE_HALF } from '../src/world/zone';
+import strikes from './knuckle-poses.json';
 
 let u:UzurTor;
 beforeAll(async()=>{
@@ -24,7 +27,9 @@ afterAll(()=>{
 
 const solid=(p:Vector3,bone?:string)=>u['plates'].find(k=>(!bone||bone===k.bone)&&k.cols.some(c=>c.isEnabled()&&c.containsPoint(p)))?.bone;
 
-// Frozen instants at actual contacts in two input pilots. Reconstruct
+// Frozen instants from actual input pilots. The head at 116.4 s uses
+// the midpoint of adjacent recorded poses (the physics step led the
+// observer by one frame). All other angles are sampled. Reconstruct
 // the lines on their tangents and present a crossing at the recorded
 // height and pose. Baseline must penetrate the exact solid first.
 it.each(poses)('clears $tag while supporting the same moving chest',s=>{
@@ -44,7 +49,10 @@ it.each(poses)('clears $tag while supporting the same moving chest',s=>{
   };
   copyPose(f,pose);
   apply();step(1/60);
-  expect(solid(pos.fromArray(s.pos),s.tag.split(' ')[1])).toBe(s.tag.split(' ')[1]);
+  pos.fromArray(s.pos);
+  const bone=s.tag.split(' ')[1];
+  if(bone==='head')pos.y+=1.6;
+  expect(solid(pos,bone)).toBe(bone);
   const chest=sk.bones.chest.matrixWorld.clone();
   for(const hz of [30,60,120]){
     lift.reset();
@@ -86,25 +94,103 @@ it('keeps the lifting rock inside the zone on either flank',()=>{
     }
     return d;
   }
-  for(const s of poses)for(const axis of ['x','z'] as const)for(const sign of [-1,1]){
+  for(const s of [...poses,...strikes])for(const axis of ['x','z'] as const)for(const sign of [-1,1]){
     const [pitch,yaw,roll]=s.angles;
     const pose=s.pose as FullPose;
     copyPose(f,pose);
     sk.applyPose(f);
     sk.place(0,0,0,yaw,pitch,roll);
     const offset=new Vector3();
-    offset[axis]=sign*(249.8-far(axis,sign));
+    offset[axis]=sign*(ZONE_HALF-.2-far(axis,sign));
     const translation=offset.clone().sub(new Vector3().fromArray(s.root));
     const pos=new Vector3().fromArray(s.pos).add(translation);
-    const crest=new Vector3().fromArray(s.crest).add(translation);
+    const arm='bone' in s ? new KnuckleRoll(s.bone.endsWith('R')) : null;
+    const crest='crest' in s ? new Vector3().fromArray(s.crest).add(translation) : undefined;
     for(const w of [.25,.5,.75,1]) {
       copyPose(f,pose);
       sk.applyPose(f);
       sk.place(offset.x,offset.y,offset.z,yaw,pitch,roll);
-      lift.weight.fill(w);
-      lift.solve(sk,f,pos,crest,0);
+      if(arm) {
+        arm.solve(sk,f,pos,-1,.25,!arm.right||s.tag.startsWith('ram'));
+      } else {
+        lift.weight.fill(w);
+        lift.solve(sk,f,pos,crest,0);
+      }
       sk.root.updateMatrixWorld(true);
-      expect(far(axis,sign),s.tag+' '+axis+' '+sign+' x'+w).toBeLessThan(250);
+      expect(far(axis,sign),s.tag+' '+axis+' '+sign+' x'+w).toBeLessThan(ZONE_HALF);
     }
   }
 },30000);
+
+it.each(strikes)('keeps the knuckle on its mark through $tag',s=>{
+  const [x,y,z]=s.root,[pitch,yaw,roll]=s.angles;
+  const pos=new Vector3(),v=new Vector3().fromArray(s.vel);
+  const right=s.bone.endsWith('R');
+  const free=s.tag.startsWith('stagger')||s.tag.startsWith('ram');
+  const arm=new KnuckleRoll(right);
+  const f=newPose(),sk=u.skel;
+  const base=()=>{
+    copyPose(f,s.pose as FullPose);
+    sk.applyPose(f);
+    sk.place(x,y,z,yaw,pitch,roll);
+  };
+  const step=()=>{
+    // Follow the exact transforms sent to the render rig too.
+    sk.applyPose(f);
+    sk.root.updateMatrixWorld(true);
+    u['syncColliders'](1/60);
+    G.physics.step();
+  };
+  base();step();
+  expect(solid(pos.fromArray(s.pos),s.bone)).toBe(s.bone);
+  const mark=sk.contact(right?'fr':'fl',new Vector3());
+  const grip=sk.point('chest',-15,8,-7,new Vector3());
+  for(const hz of [30,60,120]){
+    arm.reset();
+    base();
+    arm.plan(sk);
+    for(let frame=-hz;frame<=0;frame++){
+      base();
+      pos.fromArray(s.pos).addScaledVector(v,frame/hz);
+      arm.solve(sk,f,pos,s.tag.startsWith('stomp')?-frame/hz:-1,1/hz,free);
+    }
+    step();
+    expect(solid(pos)).toBeUndefined();
+    pos.y+=1.6;
+    expect(solid(pos)).toBeUndefined();
+    if(!free) {
+      const k=sk.contact('fr',new Vector3());
+      expect(Math.hypot(k.x-mark.x,k.z-mark.z)).toBeLessThan(.001);
+      expect(Math.abs(k.y-mark.y)).toBeLessThan(2.25);
+    }
+    expect(sk.point('chest',-15,8,-7,new Vector3()).distanceTo(grip)).toBeLessThan(.0001);
+    for(let i=0;i<hz;i++){
+      base();
+      arm.solve(sk,f,null,-1,1/hz);
+    }
+    expect(arm.active).toBe(false);
+    expect(f).toEqual(s.pose);
+  }
+});
+
+
+// A real approaching wrist at the frame where the shot breaks its
+// support. Keep the existing bend while rolling into the walking lift.
+it('keeps the wrist moving through break and the next marked wind-up',()=>{
+  const s=strikes[1],sk=u.skel,arm=new KnuckleRoll(true);
+  const [x,y,z]=s.root,[pitch,yaw,roll]=s.angles;
+  const pos=new Vector3().fromArray(s.pos);
+  const f=newPose();
+  const old=new Vector3(),now=new Vector3();
+  for(let i=0;i<150;i++){
+    copyPose(f,s.pose as FullPose);
+    sk.applyPose(f);
+    sk.place(x,y,z,yaw,pitch,roll);
+    if(!i)arm.plan(sk);
+    arm.solve(sk,f,pos,i<72?-1:(186-i)/60,1/60,i>=36&&i<72);
+    sk.point('handR',0,0,0,now);
+    if(i===36||i===72)expect(arm.shift.length()).toBeGreaterThan(1);
+    if(i>0)expect(now.distanceTo(old)).toBeLessThan(2);
+    old.copy(now);
+  }
+});

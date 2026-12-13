@@ -1933,6 +1933,34 @@ MEDIA_SHOTS.push({
   }
 });
 
+// Perimeter assembly, including the closing sightline of the real slide.
+MEDIA_SHOTS.push({
+  id:'proof/perimeter',hour:'noon',story:'main_02_lastwater:brask',
+  sequence:['slide','east-inner','east-outer','south-inner','south-outer','south-foot','west-inner','night'],
+  async setup(M,A) {
+    A.clear();
+    A.place(19.90857,-8.44072,-1.77,-12.97513);
+    await MS.lens(M,A,[14.90155,-9.67603,-9.05370],[33.60714,-15.65634,-5.26730],{fov:57.72075});
+  },
+  async take(key,M,A) {
+    const marks={
+      slide:[[14.90155,-9.67603,-9.05370],[33.60714,-15.65634,-5.26730],57.72075],
+      'east-inner':[[24.8,-10.24,-3.63],[36.2,-10.25,-3.22],55],
+      'east-outer':[[47.7,-9.45,-8.63],[36.35,-10.48,-5.73],60],
+      'south-inner':[[-9.1,-9.77,48.2],[-2,-10.17,59.52],57],
+      'south-outer':[[-1.6,-8.81,72.1],[-4.6,-10.82,59.4],57],
+      'south-foot':[[3.2,-11.28,66.5],[.35,-9.8,59.88],58],
+      'west-inner':[[-41.3,-9.61,29.21],[-56.98,-11.2,32.2],57],
+      night:[[-9.1,-9.77,48.2],[-2,-10.17,59.52],57],
+    };
+    if(key==='night')await A.hour('night');
+    const [pos,at,fov]=marks[key];
+    M.cam({pos,at,fov});
+    await M.step(26);
+    return {pos,at,fov};
+  }
+});
+
 // One walk around the market palm and the light under it. Include a
 // reverse view of the stall and a wide orbit away from the target view.
 MEDIA_SHOTS.push({

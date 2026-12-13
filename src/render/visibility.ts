@@ -2,6 +2,8 @@
 // independently for each lens and each shadow. Vertex attributes, topology and collision stay
 // untouched. A cell contains full triangles, including their extents outside the nominal cell.
 import * as THREE from 'three';
+import { posedBounds } from './posedBounds';
+import { blockers, hidden } from './occlusion';
 import { faceCode, Facing } from './facing';
 import { cliffIndices, cuts, propCuts, propIndices } from './geology';
 
@@ -234,6 +236,7 @@ export class VisibleTiles {
   readonly mask: Uint8Array;
   private readonly frustum = new THREE.Frustum();
   private readonly matrix = new THREE.Matrix4();
+  private readonly fullBounds = new THREE.Box3();
   count = 0;
   constructor(private table: Table, private caster=false) {
     this.mask = new Uint8Array(table.tiles.length);
@@ -245,12 +248,14 @@ export class VisibleTiles {
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(world);
     const f = this.frustum.setFromProjectionMatrix(this.matrix);
     const { source, tiles, errors=propCuts, protect } = this.table;
+    const volumes=blockers(camera);
     const enter=protect?.[0]??28, leave=protect?.[1]??24;
     let changed = false;
     for (let i = 0; i < tiles.length; i++) {
       const tile = tiles[i];
       let v = !tile.hidden && f.intersectsBox(tile.bounds) && (!reach || reach.reaches(tile.bounds)) ? 1 : 0;
       if(v && eye && tile.facing?.away(eye))v=0;
+      if(v && volumes?.length && hidden(this.fullBounds.copy(tile.bounds).applyMatrix4(world),volumes))v=0;
       if (v && eye && tile.cuts) {
         const d = tile.bounds.distanceToPoint(eye);
         const m = d * footprint;
@@ -286,12 +291,27 @@ export function movingSunReach(light:THREE.Camera,eye:THREE.Camera){
   const sweep=new SunReach(),identity=new THREE.Matrix4();
   const sphere=new THREE.Sphere(),bounds=new THREE.Box3();
   const disabled=skipCut('reach')||skipCut('movingSun');
+  const tight=!skipCut('posed');
+  const clip=new THREE.Matrix4(),frustum=new THREE.Frustum();
   return (camera:THREE.Camera,obj:THREE.Object3D,g:THREE.BufferGeometry)=>{
-    if(disabled || camera!==light || !obj.frustumCulled)return true;
+    const volumes=camera===eye?blockers(eye):undefined;
+    if(!obj.frustumCulled || (camera!==eye && camera!==light))return true;
     const mesh=obj as THREE.SkinnedMesh;
+    if(tight && mesh.isSkinnedMesh && !mesh.morphTargetInfluences) {
+      posedBounds(mesh,bounds);
+      frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      if(!frustum.intersectsBox(bounds))return false;
+      if(camera===eye)return !volumes?.length || !hidden(bounds,volumes);
+      return disabled || sweep.set(eye,light,identity).reaches(bounds);
+    }
+    if(!volumes?.length && (disabled || camera!==light))return true;
     const source='boundingSphere' in obj?mesh.boundingSphere:g.boundingSphere;
     if(!source || source.radius>12)return true;
     sphere.copy(source).applyMatrix4(obj.matrixWorld);
+    if(volumes?.length){
+      if(!mesh.isSkinnedMesh)sphere.radius+=1.2;
+      return !hidden(sphere.getBoundingBox(bounds),volumes);
+    }
     if(obj.userData.liesOnCoat && eye.position.distanceToSquared(sphere.center)>16*16)return false;
     if(!mesh.isSkinnedMesh)sphere.radius+=1.2;
     sphere.getBoundingBox(bounds);

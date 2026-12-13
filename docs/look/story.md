@@ -44,6 +44,33 @@ A separate landscape touch run deliberately rode back into the loose face. Patie
 
 [Storm without the marks](story-proof/razor/storm-before.jpg) · [the same storm with marks](story-proof/razor/storm.jpg) · [night at the first turn](story-proof/razor/night.jpg). The new lamps sit between the rise and the base of the wall. The fixed landscape phone snapshots measured 49 draws and 212,265 triangles before the lamp batch and 51 and 216,425 with it. The night view measured 52 and 215,454. Both shadow and post passes are counted. `proof/razor-waymarks` repeats daylight, storm and night from the same placed camel. These are staged looks. The unaltered touch trace above uses the actual compass and mount controls.
 
+## Lastwater’s perimeter
+
+Lastwater’s towers rise from a low course of dressed local stone. The upper wall is rammed earth dressed in lime, with the foundation exposed where the skim has worn away. The battlements vary along the windy circuit. Sharper crown ledges and splayed watch slits distinguish the gate towers and buttresses from the thinner curtain. Weathered timber ends remain visible above the narrow openings, and the road-facing lamps and cloth hold their original positions.
+
+| Section | Perimeter application |
+|---|---|
+| §4.2 and §5.4 | Shared ring endpoints set the batter, the rise of the original lifts and coping. The adjoining faces meet at the same place and unequal heights leave a stepped seam. |
+| §4.3 and §5.9 | In exposed sections, two sandstone courses follow the terrain. The close mesh gives each stone its own worn face and side return. Tone and fine pores come from the single town material. |
+| §5.9 and §11.3 | The wall and tower shells stay in the town batch. Small quoin and wall details use the existing gate distance ranges. The sun keeps the closed battered silhouettes and the shorter geometry sheds near details once they fall out of view. |
+| §11.9 | Hold the recorded camera at the end of the slide and the same inside and outside frames around the gate in daylight and darkness. |
+
+[Slide exit before](story-proof/perimeter/slide-before.jpg) and [after](story-proof/perimeter/slide-after.jpg) · [east face before](story-proof/perimeter/east-outer-before.jpg) and [after](story-proof/perimeter/east-outer-after.jpg) · [Salt Road gate before](story-proof/perimeter/south-outer-before.jpg) and [after](story-proof/perimeter/south-outer-after.jpg) · [close gate footing](story-proof/perimeter/south-foot.jpg) · [inside at night](story-proof/perimeter/south-night.jpg).
+
+The two town builds registered the same 169 colliders with stamp `b6dc36feb25c50ee` and matching `Area` and `Batch` random streams. The terrain and actor placements use their original sources. The two Razor mount runs, downhill recovery, and the Lastwater slide suite stayed green with the new structures.
+
+| Landscape phone view | Previous draws / triangles | Rebuilt draws / triangles |
+|---|---:|---:|
+| Closing sightline from the slide | 90 / 333,375 | 90 / 323,755 |
+| East curtain from outside | 136 / 423,131 | 136 / 416,419 |
+| Salt Road gate | 141 / 534,569 | 141 / 524,715 |
+| Grove reverse | 184 / 626,385 | 184 / 627,269 |
+| Grove across | 172 / 659,667 | 172 / 655,313 |
+| West arch and Kettle String at night | 180 / 755,117 | 180 / 746,012 |
+| West arch and Kettle String by day | 208 / 797,921 | 208 / 788,153 |
+
+Run `proof/perimeter`, `proof/grove`, `proof/west-arch` and `zone/lastwater-south-gate` with `--views l --profile`. The figures are staged browser readings on the phone render tier and include scene, shadow, reflection and post. The crowded west-arch profile remains above the zone’s target. Both runs completed without browser errors.
+
 ## Lastwater workers and road crews
 
 Sun-faded indigo, madder, fern, flax and ochre mark occupations from the opposite side of the well. Use existing golden daylight for the fixed comparisons. A small copper edge may catch the strongest highlight on a worker, and the worn cloth stays matte. At hand height the slate, sling, snuffer and traces have seams and actual attachment points. The palette, posture and tools tell the same story in sun and under the market awning.

@@ -36,6 +36,39 @@ describe('distant skin',()=>{
       expect(mesh.geometry.drawRange.count).toBe(Infinity);
     }finally{material.dispose();hero.dispose();}
   });
+  test('a distant moving shadow gets a shorter phone index and leaves the visible costume alone',()=>{
+    const porter=buildHumanoid(OUTFITS.villager);
+    const scene=new Scene(), eye=new PerspectiveCamera(60,1,.1,400);
+    const sun=new OrthographicCamera(-34,34,34,-34,1,260), material=new MeshDepthMaterial();
+    scene.add(porter.group);
+    const mesh=porter.mesh, source=mesh.geometry;
+    const cast=(phone:boolean,lens:OrthographicCamera|PerspectiveCamera=sun)=>{
+      crowdDetail(scene,eye,520,phone);
+      const g=mesh.geometry, index=g.index!;
+      const args=[{} as WebGLRenderer,mesh,eye,lens,g,material,new Group()] as const;
+      mesh.onBeforeShadow(...args);
+      const shadow=g.index!;
+      expect(g.getAttribute('skinWeight')).toBe(source.getAttribute('skinWeight'));
+      expect(g.getAttribute('skinIndex')).toBe(source.getAttribute('skinIndex'));
+      mesh.onAfterShadow(...args);
+      expect(mesh.geometry.index).toBe(index);
+      return {index,shadow};
+    };
+    try{
+      eye.position.z=32;
+      const desktop=cast(false), mobile=cast(true);
+      expect(mobile.index).toBe(desktop.index);
+      expect(mobile.index.count).toBeLessThan(15000);
+      expect(mobile.shadow.count).toBeLessThan(mobile.index.count*.55);
+      expect(mobile.shadow.count).toBeGreaterThan(1500);
+      expect(cast(true,eye).shadow).toBe(mobile.index);
+      expect(cast(true).shadow).toBe(mobile.shadow);
+      eye.position.z=4;
+      const full=cast(true);
+      expect(full.index).toBe(source.index);
+      expect(full.shadow.count).toBeGreaterThan(mobile.index.count);
+    }finally{material.dispose();porter.dispose();}
+  });
   test('coarsens the existing skin without touching the bind samples or collapsing across moving joints',()=>{
     const actor=new Clatter();
     try {

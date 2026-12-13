@@ -41,6 +41,7 @@ import { GROUPS_STATIC, QUERY_WORLD, groundYBelow } from '../core/physics';
 import { BONE_NAMES, BossSkeleton, CONTACT, CROWN, LIMBS, type LimbId } from './skeleton';
 import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, copyPose, lerpPose, newPose, smooth } from './uzurPose';
 import { StrideStone, crownSeat } from '../render/strideStone';
+import { KnuckleRoll } from './knuckleRoll';
 import { LimbClearance } from './limbClearance';
 import { Bearing } from './bearing';
 import { SignalSweep } from './signalSweep';
@@ -478,6 +479,8 @@ export class UzurTor {
   private rigDormantY = NaN;
   private savedRespawn: { x: number; z: number; yaw?: number } | null = null;
   private readonly recoil = new LimbClearance();
+  private transferTime=0;
+  private readonly knuckles = [new KnuckleRoll(false),new KnuckleRoll(true)];
   private readonly segs: Seg[] = [];
   private collidersOn = false;
   private readonly plates: Plate[] = [];
@@ -608,6 +611,9 @@ export class UzurTor {
     this.shoulder.clear();
     this.settling.reset();
     this.bearing.reset();
+    this.recoil.reset();
+    this.transferTime=0;
+    for(const roll of this.knuckles)roll.reset();
     this.hazards.clear();
     G.wakes?.clear?.(this.body.id);
     this.sweep.clear();
@@ -848,14 +854,7 @@ export class UzurTor {
     this.pose(dt);
     this.walkRootMotion(dt);
     this.ground(dt);
-    const singer=G.singer;
-    if(this.state==='fight') {
-      const active=this.phase===2 && singer?.riding && singer.headPos && G.motor;
-      if(active || this.recoil.active) {
-        this.skel.place(this.root.x,this.root.y,this.root.z,this.yaw,this.pitch,this.roll);
-        this.recoil.solve(this.skel,this.final,active?G.motor.pos:null,singer?.headPos,dt);
-      }
-    } else this.recoil.reset();
+    this.clearRider(dt);
     this.place();
     this.syncCores();
     this.bearing.update(dt,this.liftW);
@@ -1188,6 +1187,7 @@ export class UzurTor {
       return;
     }
     const tt = A.windup + A.fall;
+    this.knuckles[this.stompSide].plan(this.skel);
     telegraph('circle', this.stompAt.x, this.stompAt.z, A.r, tt);
 
     G.events?.emit('combat:swing', { attacker: this.body, weapon: 'stomp', combo: 0, heavy: true });
@@ -1247,6 +1247,7 @@ export class UzurTor {
       this.poseContact(POSE_SLAM_HIT, 'fl', _v);
       this.poseContact(POSE_SLAM_HIT, 'fr', _v2);
       this.stompAt.copy(_v).add(_v2).multiplyScalar(0.5);
+      for(const roll of this.knuckles)roll.plan(this.skel);
       telegraph('circle', this.stompAt.x, this.stompAt.z, A.r, A.windup + A.fall);
 
       shakeAt(0.3, this.root.x, this.root.z, 300, A.windup);
@@ -2403,6 +2404,35 @@ export class UzurTor {
     }
     if (!Number.isFinite(this.pitch)) this.pitch = 0;
     if (!Number.isFinite(this.roll)) this.roll = 0;
+  }
+
+  /** Run after root motion, before contacts, sockets and the visual rig.
+   * A committed strike uses the same landing pose as its warning. */
+  private clearRider(dt:number) {
+    const s=G.singer;
+    const rider=this.state==='fight' && this.phase<=2 && s?.riding && s.headPos ? G.motor?.pos : null;
+    // A dismount can leave the courier in the same crossing. Let a
+    // leaping or lashing rider finish it without closing the arm.
+    if(rider&&this.phase===2)this.transferTime=2.2;
+    else this.transferTime=Math.max(0,this.transferTime-dt);
+    const transfer=this.phase===2 && this.transferTime>0 && !this.onBoard && G.motor?.state!=='dead';
+    if(!rider && !transfer && !this.recoil.active && !this.knuckles[0].active && !this.knuckles[1].active)return;
+    this.skel.place(this.root.x,this.root.y,this.root.z,this.yaw,this.pitch,this.roll);
+    const feet=this.bearing.feet;
+    for(let i=0;i<2;i++){
+      const roll=this.knuckles[i];
+      if(this.phase!==1 && !roll.active)continue;
+      const hit=this.move==='slam'?UZUR_ATTACKS.slam
+        :this.move==='stomp' && this.stompSide===i?UZUR_ATTACKS.stomp:null;
+      const time=hit?hit.windup+hit.fall-this.moveT:-1;
+      roll.solve(this.skel,this.final,this.phase===1?rider:null,time,dt,!hit&&(this.limbWeak[i]||feet[i].recoil>0));
+    }
+    const limbs=this.phase===2 ? 15 : this.phase===1
+      ? (feet[2].recoil>0?4:0)|(feet[3].recoil>0?8:0) : 0;
+    if(limbs || this.recoil.active){
+      const at=rider || (transfer?G.motor?.pos:null);
+      this.recoil.solve(this.skel,this.final,at,rider?s?.headPos:at??undefined,dt,limbs);
+    }
   }
 
   private place(): void {

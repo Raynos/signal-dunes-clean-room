@@ -1,4 +1,4 @@
-import type { Material, Mesh, SkinnedMesh, Vector3 } from 'three';
+import { type Material, type Mesh, type SkinnedMesh, Vector3 } from 'three';
 import { clamp, smoothstep } from '../core/math';
 import { replaceChunk } from './air';
 import { skipCut } from './visibility';
@@ -7,6 +7,7 @@ import { skipCut } from './visibility';
 // Never put the mask on the hero, the player's saddle or a combat target.
 type Passage = { pack:boolean; amount:{ value:number } };
 const passing = new WeakMap<SkinnedMesh, Passage>();
+const focus={value:new Vector3()};
 
 function stipple(material:Material, source:Material, mask:Passage) {
   const compile=source.onBeforeCompile, key=source.customProgramCacheKey();
@@ -14,11 +15,25 @@ function stipple(material:Material, source:Material, mask:Passage) {
   material.onBeforeCompile=(shader,renderer)=>{
     compile.call(source,shader,renderer);
     shader.uniforms.uPasser=mask.amount;
+    shader.uniforms.uCourier=focus;
     // All surfaces use the same screen-space rank. Nested layers of skin,
     // pack cloth and the back of the saddle cannot accumulate opacity.
-    shader.fragmentShader='uniform float uPasser;\n'+replaceChunk(shader.fragmentShader,
+    shader.fragmentShader='uniform float uPasser;\nuniform vec3 uCourier;\n'+replaceChunk(shader.fragmentShader,
       '#include <opaque_fragment>', /* glsl */ `
-        if(uPasser > 0. && fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) < uPasser) discard;
+        #ifdef USE_FOG
+        if(uPasser > 0.) {
+          vec3 arm=uCourier-cameraPosition, ray=vAtmoWorld-cameraPosition;
+          float t=dot(arm,ray)/max(.01,dot(arm,arm));
+          vec3 off=ray-t*arm;
+          off.y*=.62;
+          // Leave the far shoulder, high lamp and hooves readable outside
+          // the player's outline. Open the centre gradually as they pass.
+          float r=.18+.80*clamp(t,0.,1.);
+          float edge=smoothstep(.37*r,r,length(off));
+          float rank=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+          if(rank < uPasser*(1.-.84*edge)) discard;
+        }
+        #endif
         #include <opaque_fragment>`);
   };
 }
@@ -75,6 +90,7 @@ export function clearPassage(body:SkinnedMesh, world:Vector3, eye:Vector3, feet:
   if(!feet){mask.amount.value=0;return;}
   let target=0;
   if(world.distanceToSquared(eye)<23*23) {
+    focus.value.set(feet.x,feet.y+1.22,feet.z);
     const {x,y,z}=world;
     if(mask.pack){
       const m=body.matrixWorld.elements;

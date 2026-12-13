@@ -465,3 +465,11 @@ Compare `--q nocull=fittings` against default in `tools/look/lenses.mjs` with `-
 | Reverse | 184 | 636,450 | 626,385 | .000115 |
 
 The reverse angle has no draw calls to spare. The view across has headroom for 11,333 triangles. Test the next shore against both. The landscape counts were measured with the phone tier in a desktop browser.
+
+## The line returning home · §§1.2, 8.3, 9.5b
+
+[Clearance, the turn and the two crowded views](look/critic/r21/README.md). The first uncoached trip through the Bone Road gate prompted a repeat in two directions. The eye needed space, then the person did. Walkers turn at a fixed rate and take the same time to reach a rest point. The opening between them holds when a pier blocks one side. `test/string.test.ts` retains the earlier failure at the join between road tangents. The marked wagon is exempt. The next pass should combine an uncoached visit with a moving mount and daylight gear transfers.
+
+Compare the control on `3ae416c` with `--q nocull=buildings` and then the ordinary run, 12 views across `zone/lastwater-south-gate zone/whip-maker golden/well-pool proof/west-arch`. The south-gate return cost fell from 141 calls and 534,569 triangles to 130 calls and 497,996 on landscape. No camera change. The whip-maker portrait is identical in triangle and draw count and the two images still have normalized JPEG RMSE 0.0040. The difference images show activity at the courier and highlights on the palms. Inspect the faces carefully for silhouettes before attributing the difference to the buildings. For the moving load, switch `--q nocull=kits` on and off at `46b5341`. The pictures through the arch include a shadow pass and the full post chain. All captures used desktop Chrome. Recheck the actual device.
+
+The perimeter at `6c04620` retains the pier volume inside the battered stone below its cap and behind both recessed openings. Its first 80 checks cover west movement, camera volumes and carried equipment as well as the lesson and mounted route. See [the separate wall comparison](look/story.md).
