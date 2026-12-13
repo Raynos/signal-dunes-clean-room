@@ -12,6 +12,7 @@ const { values } = parseArgs({ options: {
   session: { type: 'string', default: 'dunes-touch-interface' },
   desktop: { type: 'boolean' },
   board: { type: 'boolean' },
+  controls: { type: 'boolean' },
   strict: { type: 'boolean' },
 } });
 const directory = resolve(values.out);
@@ -22,7 +23,8 @@ try {
   if (values.desktop) await auditDesktop();
   else {
     await phone.rotate('portrait', [360, 740]);
-    if (values.board) await auditBoard(await seedCheckpoint());
+    if (values.controls) await auditControls(await seedCheckpoint());
+    else if (values.board) await auditBoard(await seedCheckpoint());
     else if (values.save) await auditWall(await seedCheckpoint());
     else await auditFirstPlay();
   }
@@ -90,6 +92,42 @@ async function auditFirstPlay() {
     report.idle = await phone.page.eval(hudMeasureScript);
     await phone.screenshot('first-quiet');
     await rotateDuringStrike();
+}
+
+async function auditControls(saved) {
+  if (!await phone.act('continue')) throw Error('The title did not expose Continue.');
+  await phone.waitFor('G.input.gameplayEnabled');
+  await useLargeReading();
+  if (!await phone.pad('pause') || !await phone.act('tab','Controls')) throw Error('Controls is unavailable from touch pause.');
+  report.controls = [];
+  for (const [orientation,size] of [['portrait',[360,740]],['landscape',[640,360]],['landscape',[874,402]],['portrait',[402,874]]]) {
+    await phone.rotate(orientation,size);
+    const screen = await phone.page.eval(`(() => {
+      const rows = [...document.querySelectorAll('.scr.on .control-lesson')];
+      return { rows:rows.length, size:[innerWidth,innerHeight], scale:G.ui.settings.textScale,
+        glyphs:rows.reduce((count,row)=>count+row.querySelectorAll('svg').length,0),
+        overlap:rows.filter(row=>{
+          const r=row.getBoundingClientRect(), text=row.querySelector('dd').getBoundingClientRect();
+          return [...row.querySelectorAll('.control-token')].some(g=>{
+            const p=g.getBoundingClientRect();
+            return p.left<text.right-1 || p.top<r.top-1 || p.bottom>r.bottom+1 || p.right>r.right+1;
+          });
+        }).map(row=>row.querySelector('.control-name').textContent),
+      };
+    })()`);
+    report.controls.push(screen);
+    await phone.screenshot(`controls-${size.join('x')}`);
+    if (values.strict && (screen.overlap.length || screen.rows!==11 || screen.glyphs<16 || screen.scale!==1.3)) throw Error('A pictogram is clipped or the reading options are missing.');
+  }
+  const change = '.scr.on [data-act="tab"][data-arg="settings"]';
+  for (let i=0; i<8 && !await phone.point(change); i++) {
+    const scroll = await phone.point('.scr.on .col.main');
+    if (!scroll) throw Error('The Controls page cannot scroll.');
+    await phone.drag(scroll,0,-205,210);
+  }
+  if (!await phone.tap(change)) throw Error('Cannot reach Change controls.');
+  await phone.waitFor('G.ui.panel === "settings"');
+  if (saved!==readFileSync(values.save,'utf8')) throw Error('The earned save changed.');
 }
 
 async function auditBoard(saved) {

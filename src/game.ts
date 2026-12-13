@@ -116,15 +116,11 @@ export async function startGame(stage: Stage) {
     playerRig.handR.getWorldPosition(fx.whipHand);
     stage.focus.copy(motor.pos);
   });
-  // Dialogue: turn to the speaker and bring them into frame over the shoulder.
-  let talkTo: { x: number; z: number } | null = null;
   G.events.on('dialog:open', (e) => {
-    const n = G.npcs?.list.find((v: { id: string }) => v.id === e.npc);
-    const local = G.social?.people?.find((p: { id: string }) => p.id === e.npc);
-    talkTo = n?.pos ?? local?.pos ?? null;
-    if (talkTo) motor.yaw = Math.atan2(-(talkTo.x - motor.pos.x), -(talkTo.z - motor.pos.z));
+    const speaker = cam.dialogue.open(e.npc);
+    if (speaker) motor.yaw = Math.atan2(motor.pos.x - speaker.pos.x, motor.pos.z - speaker.pos.z);
   });
-  G.events.on('dialog:close', () => { talkTo = null; });
+  G.events.on('dialog:close', () => cam.dialogue.close());
   let titleTime = 0, onTitle = false;
   stage.camera = (_dt, rawDt) => {
     if (G.titleActive) {
@@ -141,14 +137,6 @@ export async function startGame(stage: Stage) {
       stage.focus.copy(motor.pos);
       cam.snap(cam.yaw, cam.pitch);
       onTitle = false;
-    }
-    if (talkTo) {
-      const want = Math.atan2(-(talkTo.x - motor.pos.x), -(talkTo.z - motor.pos.z)) + (G.camera.aspect < 1 ? 0.13 : 0.3);
-      let d = (want - cam.yaw) % (Math.PI * 2);
-      if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2;
-      const k = Math.min(1, rawDt * 3.5);
-      cam.yaw += d * k;
-      cam.pitch += ((G.camera.aspect < 1 ? -0.34 : -0.12) - cam.pitch) * k; // lifts the pair above the dialogue panel
     }
     cam.update(rawDt);
   };

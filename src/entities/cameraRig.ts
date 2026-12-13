@@ -6,6 +6,7 @@ import { SingerView } from './singerView';
 import { CameraArm } from './cameraArm';
 import { DuelFrame } from './duelFrame';
 import { LowMelee } from './lowMelee';
+import { DialogueLens } from '../ui/dialogueLens';
 import { G } from '../core/g';
 import type { CameraRigApi, CameraMode } from '../core/contracts';
 import { groundYBelow, raycastWorld } from '../core/physics';
@@ -78,6 +79,7 @@ export class CameraRig implements CameraRigApi {
   fpBlend = 0;
   readonly aimOrigin = new THREE.Vector3();
   readonly aimDir = new THREE.Vector3(0, 0, -1);
+  readonly dialogue = new DialogueLens();
   /** Override the follow distance / pivot height (mounts, the Singer, boss framing). null = default. */
   follow: { dist: number; height: number; yaw?: number; tow?: number } | null = null;
   /** Cinematic shot: when `active`, the camera eases to it and ignores input. */
@@ -391,6 +393,7 @@ export class CameraRig implements CameraRigApi {
       _f.lerp(_eye, c).normalize();
       fov = lerp(fov, cine.fov, c);
     } else {
+      fov = this.dialogue.apply(dt, _p, _f, fov, Math.abs(look.yaw) + Math.abs(look.pitch) > .004, reduced);
       this.arm.validate(_p);
       cam.position.copy(_p);
     }
