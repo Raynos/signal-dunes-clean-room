@@ -45,3 +45,9 @@ The trace includes an `opening` summary per interval. The `opening-walk` entry r
 With a ranged weapon equipped on the current save, run `node tools/look/desktop/sight.mjs` using the same `--session`, `--url` and `--out` after the journey has stopped. Use a dedicated browser session with one tab. The check opens a single blank tab and closes it to test real focus loss. The pilot releases the media client's focus override first.
 
 The check clicks Continue, draws the current weapon, toggles aim twice, then repeats the first click before Pause, before losing focus and before holding Tab to holster. It verifies button release, lens state and pointer lock in the trace and records the sight, Pause and the final free view.
+
+## Rematch
+
+With a completed campaign in the profile, use the journey command with `--memory uzur --seconds 580` in place of `--fresh --until warden --seconds 180`. Supply an empty output directory. The pilot reloads, clicks Continue, walks from Lastwater to the rubbing and chooses the named memory. Keep the normal controls and watch for blocked approaches. The attempt spends the available water inside the memory and updates the real record on the save. Inspect `result.last`, not the pilot exit code, for a clear. Other accepted names are `rusk`, `cantor` and `relay`. Allow a longer time for the relay.
+
+The `band` records sample live expanding rings while riding. Gap is the signed horizontal distance to the moving front. Compare its magnitude with width and the feet's height above the floor with reach. The dive button and the observed safe flag are separate from the hazard's hit result. These samples use the pilot's observation rate. They can miss a brief overlap.

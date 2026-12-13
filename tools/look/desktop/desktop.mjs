@@ -31,7 +31,13 @@ const read=`(()=>{
     })():null,
     finale:s.mountain?(()=>{
       const u=g.uzur;
-      return {state:u.state,yaw:u.yaw,moveT:u.moveT,rams:u.log.rams,breaks:u.log.coreBreaks,
+      const rings=u.hazards.list.filter(h=>h.shape==='ring').map(h=>{
+        const travelled=Math.max(0,Math.min(1,(h.t-h.delay)/Math.max(.001,h.life)));
+        const gap=Math.hypot(h.x-s.x,h.z-s.z)-(h.r0+(h.r-h.r0)*travelled);
+        const above=s.y-(h.onTerrain?g.terrain.heightAt(s.x,s.z):h.floorY);
+        return {x:h.x,z:h.z,hit:h.hit,age:h.t-h.delay,gap,width:h.w,above,reach:h.reach};
+      });
+      return {state:u.state,yaw:u.yaw,moveT:u.moveT,rams:u.log.rams,breaks:u.log.coreBreaks,rings,hits:u.hazards.hits,
         ground:g.terrain.heightAt(s.x,s.z),speed:g.singer.speed,safe:g.singer.riderInvulnerable,wear:u.bearing.feet.map(f=>f.fall),
         hp:u.cores.map(c=>Math.round(c.hp)),cover:g.wakes.sample(s.x,s.z,{}).sheltered};
     })():null,
@@ -41,6 +47,13 @@ const read=`(()=>{
     })():null,
     windlass:(()=>{const a=g.interact.get('pulpit_windlass');return a&&{x:a.x,y:a.gy,z:a.z};})(),
     saved:JSON.parse(localStorage.getItem('signal-dunes.save.v2'))?.sections?.rest?.stop,
+    memory:g.story?.has('game_complete')?(()=>{
+      const t=g.trials;
+      const spot=g.interact.get('onnoway_rubbing');
+      const wall=spot&&!t.current&&{x:spot.x,y:spot.gy,z:spot.z,name:'Read the rubbing',id:spot.id};
+      return {run:t.current,last:t.last,records:t.records,names:t.names,wall,
+        next:wall&&g.routes.routeTo(wall)?.next,phase:g.uzur?.phase};
+    })():undefined,
     complete:g.story?.has('game_complete'),singerPrompt:g.singer?.prompt,
     overlay:document.querySelector('.sd-ui .w-prompt')?.textContent,
     high:g.actors.list.filter(a=>a.tag&&a.alive&&a.faction==='hostile'&&a.targetable!==false&&Math.abs(a.pos.y-s.y)>=9&&a.pos.distanceTo(m.pos)<68)
