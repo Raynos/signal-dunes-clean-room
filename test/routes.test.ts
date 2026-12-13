@@ -177,9 +177,12 @@ describe('route service', () => {
       expect(routes.routeTo(floor)?.next.name).toBe('Head down the Echoing Stair');
       place(64, 144, -46);
       expect(routes.routeTo(floor)?.next.name).toBe('Echoing Stair floor');
-      place(47.04, 147.79, -54);
       const choir = { x: 68, y: -68, z: 154, name: 'The Choir Loft' };
+      place(44.72, 146.29, -54);
       expect(routes.routeTo(choir)?.next.name).toBe('Head down to the Choir Loft');
+      // Within 1.7 m of the lip and already aligned inside the 4 m ramp approach.
+      place(47.04, 147.79, -54);
+      expect(routes.routeTo(choir)?.next).toMatchObject({ name: 'Choir Loft floor', x: 70, y: -68, z: 149 });
       place(74, 156, -68);
       const court = { x: 64, y: -86, z: 166, name: 'The Cantor' };
       expect(routes.routeTo(court)?.next.name).toBe('Choir balcony');

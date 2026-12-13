@@ -25,6 +25,11 @@ import { PLAY_HALF, POI, BIOMES } from '../world/zone';
 import { singerFooting } from './singerFrame';
 
 const DEG = Math.PI / 180;
+const FINALE_LEAD = 62;
+const FINALE_RUNOUT = 52;
+const FINALE_CLEARANCE = 8;
+const FINALE_SAND_CLEARANCE = 7;
+const FINALE_OFFSETS = [15, 13.5, 16.5];
 
 export const SINGER_TUNING = {
   // --- body ------------------------------------------------------------------------------------
@@ -142,6 +147,7 @@ export const SINGER_TUNING = {
 };
 
 export type SingerMode = 'wild' | 'scripted' | 'called' | 'hooked' | 'climb' | 'riding' | 'lost' | 'boss';
+type FinaleLine = { x: number; z: number; dx: number; dz: number; yaw: number };
 type DepthGoal = 'cruise' | 'surface' | 'dive' | 'deep';
 
 const MAX_CROSS = 8;
@@ -224,6 +230,8 @@ export class Singer extends Actor {
   private passPhase: 'approach' | 'pass' | 'turn' = 'approach';
   private passCount = 0;
   private cradle: 'dive' | 'run' | null = null;
+  private finalePass: { line: FinaleLine; running: boolean } | null = null;
+  private surveyedCall: { x: number; z: number; line: FinaleLine | null } | null = null;
   private modeT = 0;
   // scripted breach
   private readonly scriptPt = { x: 0, z: 0 };
@@ -307,6 +315,39 @@ export class Singer extends Actor {
     return this.mode === 'called' || this.mode === 'boss' ? this.callPt : null;
   }
 
+  canCallAt(x: number, z: number): boolean {
+    return !!this.finaleLineAt(x, z);
+  }
+
+  private finaleLineAt(x: number, z: number): FinaleLine | null {
+    if (!this.nav.built || !G.terrain?.isLooseSand(x, z) || this.nav.sandClear(x, z) < FINALE_SAND_CLEARANCE) return null;
+    const last = this.surveyedCall;
+    if (last && Math.hypot(last.x - x, last.z - z) < 0.35) return last.line;
+    let line: FinaleLine | null = null, best = -Infinity;
+    for (let i = 0; i < 32; i++) {
+      const a = i * Math.PI / 16, dx = Math.sin(a), dz = Math.cos(a);
+      for (const offset of FINALE_OFFSETS) for (const side of [-1, 1]) {
+        const ox = x - dz * offset * side, oz = z + dx * offset * side;
+        let clear = Infinity;
+        for (let d = -FINALE_LEAD; d <= FINALE_RUNOUT; d += 2) {
+          clear = Math.min(clear, this.clearFor('boss', ox + dx * d, oz + dz * d));
+          if (clear < FINALE_CLEARANCE) break;
+        }
+        if (clear < FINALE_CLEARANCE) continue;
+        const score = Math.min(clear, 22) - dz * 3 - Math.abs(offset - SINGER_TUNING.passOffset) * .4;
+        if (score <= best) continue;
+        best = score;
+        line = { x: ox, z: oz, dx, dz, yaw: Math.atan2(-dx, -dz) };
+      }
+    }
+    this.surveyedCall = { x, z, line };
+    return line;
+  }
+
+  private get firstFinaleCall(): boolean {
+    return !!G.story?.has?.('sleeper_awake') && !G.story?.has?.('sleeper_defeated') && !G.story?.has?.('boss_active');
+  }
+
   /** Call it to a point in loose sand (the Caller). It arrives in ~12-20 s and passes alongside. */
   callTo(x: number, z: number, opts?: { boss?: boolean }): boolean {
     if (this.hasPlayer) return false;
@@ -314,6 +355,19 @@ export class Singer extends Actor {
     const T = SINGER_TUNING;
     this.callPt.x = x;
     this.callPt.z = z;
+    this.finalePass = null;
+    if (opts?.boss) {
+      const line = this.finaleLineAt(x, z);
+      if (line) {
+        this.cradle = null;
+        this.finalePass = { line, running: false };
+        this.mode = 'boss';
+        this.modeT = this.passCount = 0;
+        this.songT = Math.max(this.songT, 3);
+        G.events?.emit('singer:hook', { phase: 'call' });
+        return true;
+      }
+    }
     // Chapter V asks for a stationary catch anywhere in the bowl. The
     // roaming planner steers away from the road just north of the stones
     // and can miss every pass. Surface on the east side, facing the Erg.
@@ -380,14 +434,24 @@ export class Singer extends Actor {
   useCaller(): boolean {
     const m = G.motor;
     if (!m || G.dungeon?.inside || !this.callerAllowed() || !G.terrain?.isLooseSand(m.pos.x, m.pos.z)) return false;
-    return this.callTo(m.pos.x, m.pos.z, { boss: !!G.story?.has?.('boss_active') || !!G.story?.has?.('sleeper_awake') });
+    if (this.firstFinaleCall && !this.canCallAt(m.pos.x, m.pos.z)) {
+      G.events?.emit('ui:toast', { text: 'The Sink rim is too tight. Follow the compass to open sand before planting the Caller.', kind: 'warn' });
+      return false;
+    }
+    return this.callTo(m.pos.x, m.pos.z, { boss: !!G.story?.has?.('boss_active') || this.firstFinaleCall });
   }
 
   /** True when holding interact here should plant the Caller (camels then leave the hold alone). */
   callerUsableHere(): boolean {
     const m = G.motor;
-    if (!m || this.hasPlayer || this.mode === 'called' || this.mode === 'boss' || G.dungeon?.inside) return false;
+    if (!m || this.hasPlayer || this.mode === 'called' || G.dungeon?.inside) return false;
+    if (this.mode === 'boss') {
+      const localPass = this.finalePass && Math.hypot(m.pos.x - this.callPt.x, m.pos.z - this.callPt.z) < 35;
+      if (localPass || Math.hypot(m.pos.x - this.headPos.x, m.pos.z - this.headPos.z) < 45) return false;
+      if (!this.canCallAt(m.pos.x, m.pos.z)) return false;
+    }
     if (!SINGER_TUNING.callerOnHold && !G.story?.has?.('sleeper_awake') && !this.undertowRecall) return false;
+    if (this.firstFinaleCall && !this.canCallAt(m.pos.x, m.pos.z)) return false;
     return this.callerAllowed() && !!G.terrain?.isLooseSand(m.pos.x, m.pos.z);
   }
 
@@ -424,6 +488,7 @@ export class Singer extends Actor {
     if (!m) return 'busy';
     if (G.camels?.riding) G.camels.dismount('none');
     this.cradle = null;
+    this.finalePass = null;
     this.hookSeg = k;
     const seg = this.segments[k];
     // Which flank is the player on?
@@ -472,15 +537,29 @@ export class Singer extends Actor {
   }
 
   /** Boss fight: bring it to x,z, rideable, and keep it around (repeat passes). */
-  summonForBoss(x: number, z: number): void {
+  summonForBoss(x: number, z: number, landing?: { x: number; z: number }): void {
     this.rideable = true;
-    if (!this.leash) this.setLeash({ x, z }, 170);
-    this.callTo(x, z, { boss: true });
+    const player = landing ?? G.motor?.pos;
+    const rider = this.hasPlayer ? this.headPos : player;
+    const distance = rider ? Math.hypot(x - rider.x, z - rider.z) : 0;
+    const leash = this.leash;
+    const room = leash ? leash.r - Math.max(Math.hypot(x - leash.x, z - leash.z),
+      rider ? Math.hypot(rider.x - leash.x, rider.z - leash.z) : 0) : -Infinity;
+    if (room < 50) {
+      if (rider && distance > 140) this.setLeash({ x: (x + rider.x) * 0.5, z: (z + rider.z) * 0.5 }, distance * 0.5 + 95);
+      else this.setLeash({ x, z }, 170);
+    }
+    if (this.hasPlayer) return;
+    const point = this.callerSpot;
+    if (player && point && this.finalePass && Math.hypot(player.x - point.x, player.z - point.z) < 17) return;
+    const target = player && this.canCallAt(player.x, player.z) ? player : { x, z };
+    this.callTo(target.x, target.z, { boss: true });
   }
 
   /** Let it out of the Erg (finale): a circle it may roam in, any open sand. null = back to the Erg. */
   setLeash(center: { x: number; z: number } | null, radius = 150): void {
     this.leash = center ? { x: center.x, z: center.z, r: radius } : null;
+    this.surveyedCall = null;
   }
 
   /**
@@ -623,7 +702,8 @@ export class Singer extends Actor {
       }
       case 'called':
       case 'boss':
-        this.thinkPass(dt);
+        if (this.finalePass) this.thinkFinalePass();
+        else this.thinkPass(dt);
         break;
       case 'hooked':
       case 'climb':
@@ -664,6 +744,31 @@ export class Singer extends Actor {
     if (along > 70) {
       if (++this.passCount >= T.passes) this.goLost();
       else this.cradle = 'dive';
+    }
+  }
+
+  /** Bring the whole exposed spine past the Caller before the mountain reaches the road. */
+  private thinkFinalePass(): void {
+    const pass = this.finalePass!;
+    const { line } = pass;
+    this.hasDesire = false;
+    if (!pass.running) {
+      this.depthGoal = 'deep';
+      this.targetSpeed = 12;
+      if (this.ballistic || this.segments.some(s => s.pos.y + s.radius * 1.26 > G.terrain.heightAt(s.pos.x, s.pos.z))) return;
+      this.placeHead(line.x - line.dx * FINALE_LEAD, line.z - line.dz * FINALE_LEAD, line.yaw, true);
+      this.planK = this.bank = this.yawRate = 0;
+      this.speed = 15;
+      this.modeT = 0;
+      pass.running = true;
+    }
+    const along = (this.headPos.x - line.x) * line.dx + (this.headPos.z - line.z) * line.dz;
+    this.depthGoal = along >= -43 ? 'surface' : 'deep';
+    this.targetSpeed = along >= -22 ? SINGER_TUNING.passSpeed : 15;
+    if (along > -45 && along < 12) this.songT = Math.max(this.songT, 0.6);
+    if (along >= FINALE_RUNOUT - 9) {
+      pass.running = false;
+      this.depthGoal = 'deep';
     }
   }
 
@@ -839,7 +944,7 @@ export class Singer extends Actor {
 
   private steer(dt: number) {
     const T = SINGER_TUNING;
-    if (this.mode === 'called' && this.cradle === 'run') {
+    if ((this.mode === 'called' && this.cradle === 'run') || (this.mode === 'boss' && this.finalePass?.running)) {
       this.braking = false;
       return;
     }
@@ -1451,6 +1556,7 @@ export class Singer extends Actor {
     this.mode = 'lost';
     this.modeT = 0;
     this.depthGoal = 'dive';
+    this.finalePass = null;
   }
 
   private onPlayerHit(p: { target: { id: number; kind: string }; amount: number }) {
@@ -1588,6 +1694,9 @@ export class Singer extends Actor {
     } else if (id === 'singer_surface') {
       const [x, z] = (arg ?? '').split(',').map(Number);
       if (Number.isFinite(x) && Number.isFinite(z)) this.breachNear(x, z);
+    } else if (id === 'sleeper_settled' && !G.trials?.current) {
+      this.setLeash(null);
+      if (this.mode === 'boss') this.goLost();
     }
   }
 

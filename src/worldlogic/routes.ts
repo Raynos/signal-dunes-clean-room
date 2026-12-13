@@ -41,6 +41,7 @@ const GRID_SIDE = GRID_LIMIT * 2 + 1;
 const DIRECTIONS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const;
 const NODES = UNDERCROFT_LAYOUT;
 const SINK = NODES.surface;
+const SINK_CALL_SAND = { x: 30.3, z: 110.3 };
 const FINE = 1;
 const toll = (): Place | null => {
   const h = G.happenings;
@@ -209,15 +210,19 @@ export class Routes {
 
   /** Find sand broad enough for the Singer's pass and reachable from the Sink rim. */
   callerGround(): RoutePin | null {
-    const m = G.motor?.pos, nav = G.singer?.nav;
+    const m = G.motor?.pos, singer = G.singer, nav = singer?.nav;
     if (!m || !nav?.built || G.dungeon?.inside) return null;
     const cached = this.callerCache;
     if (cached && dist3(m, cached.origin) < 1.8) return cached.spot;
     const origin = { x: m.x, y: m.y, z: m.z };
     const save = (spot: RoutePin | null) => { this.callerCache = { origin, spot }; return spot; };
-    const sand = (x: number, z: number) => !!G.terrain?.isLooseSand(x, z) && nav.sandClear(x, z) >= 7;
+    const sand = (x: number, z: number) => typeof singer.canCallAt === 'function' ? singer.canCallAt(x, z)
+      : !!G.terrain?.isLooseSand(x, z) && nav.sandClear(x, z) >= 7;
     const name = 'Find open sand to plant the Caller';
     if (sand(m.x, m.z)) return save({ ...origin, name, near: 2.2 });
+    const { x, z } = SINK_CALL_SAND;
+    const broadside = sand(x, z) ? { ...point(x, z, name), near: 2.2 } : null;
+    if (broadside && dist2(m, broadside) < 28 && this.clear(origin, broadside)) return save(broadside);
     const bearing = Math.atan2(m.z - SINK.z, m.x - SINK.x);
     const known: RoutePoint[] = [];
     for (const radius of [7, 12, 19, 27, 36, 46]) for (const turn of [0, -1, 1, -2, 2, -3, 3, 4]) {
@@ -228,7 +233,9 @@ export class Routes {
       if (this.clear(origin, patch)) return save(patch);
       if (known.length < 4) known.push(patch);
     }
-    return save(known.find(p => this.surfacePath(origin, p)) ?? null);
+    const nearby = known.find(p => this.surfacePath(origin, p));
+    if (nearby) return save(nearby);
+    return save(broadside);
   }
 
   private build(from: RoutePoint, final: RoutePoint, mounted: boolean): RouteView {
