@@ -164,7 +164,13 @@ try {
   await fit('bow_kitewing', 'bow_banner', 'Kite-Wing Recurve');
   const restingPose = await portrait();
   await act('pack-turn');
-  await phone.waitFor(`document.querySelector(".pack-preview canvas[data-ready]")?.toDataURL() !== ${JSON.stringify(restingPose)}`);
+  const visiblePose = 'document.querySelector(".pack-preview canvas[data-ready]")';
+  await phone.waitFor(`${visiblePose} && ${visiblePose}.toDataURL() !== ${JSON.stringify(restingPose)}`);
+  const rotated = await portrait();
+  const surface = await phone.point('.pack-preview canvas');
+  if (!surface) throw Error('The courier portrait cannot be touched.');
+  await phone.drag(surface, 62, 0);
+  await phone.waitFor(`${visiblePose} && ${visiblePose}.toDataURL() !== ${JSON.stringify(rotated)}`);
   await capture('bow-large');
 
   await act('tab', 'Journal');
