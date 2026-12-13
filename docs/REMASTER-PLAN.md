@@ -20,6 +20,8 @@
 
 **The listening animal.** [Buried patrol, feet, stopping and gear](look/critic/r16/README.md). On `975a1da` all 787 tests in 75 files and the production build passed in a detached checkout, with the existing large chunk warning. The later skinned kit has 16 focused checks. [The forge](look/audio.md) and [Singer hint](look/ui.md) have new recordings. Continue across the grove, shore and well with the [same camera and materials reference](LOOK.md#at-the-water-before-the-first-wind). Complete the paired approach check at the western shoulder. Verify the full keyboard and touch journeys again after integration.
 
+**From the pool to the summit.** [The date grove](look/critic/r17/README.md), [the eye and cuff](look/courier-view.md), [the keyboard rematch](look/combat-proof/rematch.md) and [the crystal proof](look/combat.md) include separate held views and ordinary input. On `a054b20` all 807 tests in 79 files and production build passed, with the existing 5.24 MB chunk warning. Repeat the camera handoff over the first rib and the [two heavy views](LOOK.md#at-the-water-before-the-first-wind) around the shore on the full build.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.
