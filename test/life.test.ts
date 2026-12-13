@@ -9,6 +9,9 @@ import { Npcs } from '../src/worldlogic/npcs';
 import { Weather, DAY_SECONDS } from '../src/worldlogic/weather';
 import { Interactables } from '../src/worldlogic/interact';
 import { Routes } from '../src/worldlogic/routes';
+import { RoadAftermaths, EVACUATION_WRECK } from '../src/quests/aftermath';
+import { Story } from '../src/quests/story';
+import { standNear } from '../src/worldlogic/walkers';
 
 beforeAll(async () => { await buildWorld(); }, 120_000);
 
@@ -106,5 +109,50 @@ test('local adventurers travel, report real positions and give six named context
     expect(social.reply(reply.id)).toBe(true);
     expect(social.messages.at(-1)?.speaker).toBeTruthy();
     expect(social.messages.at(-1)?.site).toBeTruthy();
+  }
+});
+
+
+test('Jem points at the live marks and drops each report when the trace moves', () => {
+  const previous = { actors: G.actors, motor: G.motor, story: G.story, interact: G.interact, dungeon: G.dungeon, combat: G.combat };
+  G.actors = new ActorManager();
+  G.story = new Story();
+  G.dungeon = { inside: false };
+  G.combat = null as unknown as typeof G.combat;
+  const interact = G.interact = new Interactables();
+  const aftermath = new RoadAftermaths(), social = new DesertSocial(interact, new Routes());
+  try {
+    aftermath.add(EVACUATION_WRECK, 'Evacuation Wagon', { x: -22, z: -86 }, 'lost', false);
+    const jars = interact.get('after_caravan_intercept_0')!;
+    const nearby = standNear(jars.x - 3, jars.z + 2, 1);
+    G.motor = { pos: nearby.clone(), yaw: 0 } as typeof G.motor;
+    social.deserialize({ met: ['jem'], companions: ['jem'] });
+    const jem = social.party[0];
+    jem.pos.copy(nearby).add(new THREE.Vector3(1.2, 0, 0));
+    social.update(.4);
+    expect(jem.actor.gesture).toBe('point_trail');
+    expect(jem.actor.facing).toMatchObject({ x: jars.x, z: jars.z });
+    expect(social.reply('marks')).toBe(true);
+    expect(social.messages.at(-1)).toMatchObject({
+      speaker: jem.name, kind: 'reply', site: { x: jars.x, z: jars.z, name: jars.prompt },
+    });
+
+    G.motor.pos.copy(standNear(jars.x, jars.z, .8));
+    expect(interact.use(jars.id)).toBe(true);
+    const trace = interact.get('after_caravan_intercept_1')!;
+    social.update(.4);
+    expect(social.messages.some(m => m.site?.name === jars.prompt)).toBe(false);
+    expect(social.messages.at(-1)).toMatchObject({
+      speaker: jem.name, kind: 'report', site: { x: trace.x, z: trace.z, name: trace.prompt },
+    });
+    expect(jem.actor.facing).toMatchObject({ x: trace.x, z: trace.z });
+    G.dungeon.silence = true;
+    const count = social.messages.length;
+    social.update(60);
+    expect(social.reply('marks')).toBe(false);
+    expect(social.messages).toHaveLength(count);
+  } finally {
+    aftermath.reset();
+    Object.assign(G, previous);
   }
 });
