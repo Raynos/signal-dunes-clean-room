@@ -284,6 +284,50 @@ export class MountainSignal {
     }
   }
 
+  private voice(u:UzurTor){
+    const t=u.stateT-1.26;
+    if(t<=0)return;
+    const frame=u.shoulder.matrix;
+    // The five cuts take the note in sequence. Each sheds a thread which
+    // curves in to the same empty axis. The ring expands across the stone.
+    for(let i=0;i<5;i++){
+      const angle=2*Math.PI*((i+4)%5)/5;
+      const p=clamp01((t-.064*i)*1.6);
+      const color=i===0?white:voices[i-1];
+      const r=1.32;
+      const x=r*Math.sin(angle),y=r*Math.cos(angle);
+      if(!p)continue;
+      a.set(x,34+y,29.25).applyMatrix4(frame);
+      b.set(x,34+y,29.74+.07*Math.sin(4*t+i)).applyMatrix4(frame);
+      this.ribbon(a,b,.59,.19,color,p*.45,0);
+      for(let j=0;j<18;j++){
+        const q=j/18;
+        if(q>p)break;
+        const k=1-q,theta=angle+.72*q;
+        b.set(r*k*Math.sin(theta),34+r*k*Math.cos(theta),29.25+q*(.98-.54*q)).applyMatrix4(frame);
+        this.ribbon(a,b,.028,.028,color,.87,.72);
+        this.ribbon(a,b,.18,.16,color,.25,.15);
+        a.copy(b);
+      }
+    }
+    const strike=clamp01((t-.69)*2.1);
+    if(strike<=0)return;
+    a.set(0,34,29.45).applyMatrix4(frame);
+    b.set(0,34,29.45+strike*9).applyMatrix4(frame);
+    this.ribbon(a,b,.42,.12,white,.91,.14);
+    this.ribbon(a,b,1.78,.47,vein,.54,0);
+    for(let j=0;j<36;j++){
+      const theta=j*2*Math.PI/36;
+      const s=(t*1.9+j*.37)%1;
+      const life=Math.sin(Math.PI*s)*strike;
+      const r=(1.4-s)*(.31+.42*Math.sin(j));
+      const x=r*Math.sin(theta+s),y=r*Math.cos(theta+s);
+      a.set(x,34+y,29.58+s*3.7).applyMatrix4(frame);
+      b.set(x,34+y,29.68+s*3.7).applyMatrix4(frame);
+      this.ribbon(a,b,.026,.013,heart,.97*life,.47*life);
+    }
+  }
+
   update(u:UzurTor|undefined,dt:number) {
     this.mesh.visible=false;
     if(!u || u.state==='dormant' || u.state==='dead' || G.dungeon?.inside)return;
@@ -301,6 +345,7 @@ export class MountainSignal {
       c.y=p.y+age*16;
       this.arc(c,3+age*5,.78,voices[i],.92*w);
     }
+    if(u.state==='heart')this.voice(u);
     if(u.state==='fight') {
       if(u.phase===1)this.footholds(u,G.time.now);
       if(u.phase===2)this.vent(u,G.time.now);
