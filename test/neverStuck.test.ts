@@ -23,6 +23,9 @@ import { PlayerMotor } from '../src/entities/playerMotor';
 import { resetUnstuck, respawnSpot, startSpot, unstuck } from '../src/entities/unstuck';
 import { Player } from '../src/entities/player';
 import { Camels, stepOffSpot } from '../src/mounts/camels';
+import { Discovery } from '../src/worldlogic/discovery';
+import { Interactables } from '../src/worldlogic/interact';
+import { Story } from '../src/quests/story';
 import { CAMEL_HERDS, CAMP_CAMELS, PEN, ROAD_CAMPS } from '../src/mounts/data';
 import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
 import { ERG_REST, REST_SITES } from '../src/worldlogic/sites';
@@ -532,6 +535,88 @@ describe('Continue from a known stop', () => {
       expect(h.save()).toEqual({ stop: null, town: false });
       expect(motor.pos.x).toBeCloseTo(start.x);
       expect(motor.pos.z).toBeCloseTo(start.z);
+    }
+  });
+
+  test('an earlier Roost save needs a reached summit and the current safe camp even across stamps', () => {
+    const before = { story: G.story, discovery: G.discovery, interact: G.interact, quests: G.quests, actors: G.actors };
+    const story = G.story = new Story();
+    const discovery = G.discovery = new Discovery();
+    const interact = G.interact = new Interactables();
+    const def = REST_SITES.find(site => site.id === 'rest_roost')!;
+    const fire = interact.add({ ...def, x: def.x - 0.7, radius: def.r! });
+    const player = new Player(), h = player.restSave();
+    const ctx = { sameWorld: false };
+    const data = { stop: fire.id, town: true, x: 138, y: 70, z: -178 };
+    const start = startSpot();
+    const returnsToStart = () => {
+      expect(h.save()).toEqual({ stop: null, town: false });
+      expect(motor.pos.x).toBeCloseTo(start.x);
+      expect(motor.pos.z).toBeCloseTo(start.z);
+    };
+    let stage = 'roost';
+    G.quests = { currentStep: () => ({ id: stage }), isDone: () => false };
+    try {
+      discovery.found.add('kite_roost');
+      discovery.found.add('lastwater');
+      motor.teleport(start.x, start.y, start.z);
+      h.load(data, ctx);
+      returnsToStart();
+
+      stage = 'marrow';
+      expect(story.has('visited_rest:rest_roost')).toBe(false);
+      h.load(data, ctx);
+      expect(h.save()).toEqual({ stop: fire.id, town: true });
+      expect(Math.hypot(motor.pos.x - fire.x, motor.pos.z - fire.z)).toBeLessThan(fire.radius);
+      expect(motor.pos.y).toBeGreaterThan(31);
+      run(.5);
+      expect(motor.grounded && atOpen()).toBe(true);
+      expect(motor.rescues).toBe(0);
+
+      motor.teleport(start.x, start.y, start.z);
+      G.actors = { list: [{ alive: true, faction: 'neutral', pos: { x: fire.x, y: fire.gy, z: fire.z }, radius: 4, height: 2 }] } as typeof G.actors;
+      h.load(data, ctx);
+      returnsToStart();
+      G.actors = before.actors;
+      const obstruction = addBox(fire.x, fire.gy + 1, fire.z, 3.1, 1.5, 3.1);
+      h.load(data, ctx);
+      returnsToStart();
+      G.physics.removeCollider(obstruction, false);
+      extra.splice(extra.indexOf(obstruction), 1);
+      G.physics.step();
+
+      interact.remove(fire.id);
+      h.load(data, ctx);
+      returnsToStart();
+      h.load({ stop: { id: fire.id }, town: true }, ctx);
+      returnsToStart();
+    } finally {
+      Object.assign(G, before);
+    }
+  });
+
+  test('a road camp crosses stamps only after an actual rest there', () => {
+    const before = { story: G.story, interact: G.interact };
+    G.story = new Story();
+    const interact = G.interact = new Interactables();
+    const def = REST_SITES.find(site => site.id === 'rest_camp_salt')!;
+    const fire = interact.add({ ...def, radius: def.r! });
+    const player = new Player(), h = player.restSave();
+    const ctx = { sameWorld: false };
+    const rest = { stop: fire.id, town: false };
+    try {
+      h.load(rest, ctx);
+      expect(h.save()).toEqual({ stop: null, town: false });
+      const x = fire.x + 1.5, y = ground(x, fire.z);
+      motor.teleport(x, y, fire.z, Math.PI / 2);
+      expect(interact.useNearby(fire.id)).toBe(true);
+      expect(h.save()).toEqual(rest);
+      expect(G.story.get('visited_rest:rest_camp_salt')).toBe(true);
+      h.load(rest, ctx);
+      expect(h.save()).toEqual(rest);
+      expect(atOpen()).toBe(true);
+    } finally {
+      Object.assign(G, before);
     }
   });
 });

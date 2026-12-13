@@ -4,15 +4,15 @@
 // The envelope (docs/SAVES.md): { v: SAVE_VERSION, world: <world stamp>, savedAt, sections }.
 // `world` is the fingerprint of the solid world the save was written in (core/worldStamp.ts),
 // set once at boot by setWorldStamp() before loadGame(). A section that stores a place in the
-// world (the owned camel, the Sleeper's stride) only trusts it when the stamp matches; any other
-// stamp and it starts from its designed home. Migrate older supported versions. Leave newer versions untouched.
+// world (the owned camel, the Sleeper's stride) only trusts coordinates when the stamp matches.
+// A reached, named rest can resolve against the current world. Leave newer versions untouched.
 // Keys this room wrote before the envelope are removed on first storage access (LEGACY_KEYS).
 
 import { G } from '../core/g';
 
 export interface LoadContext {
   /** The save was written in the world that was just built (same world stamp): saved places may be
-   *  used (still checked for open ground). False: progress loads, saved places are dropped. */
+   *  used (still checked for open ground). False: preserve progress and re-resolve authored stops. */
   sameWorld: boolean;
 }
 
@@ -209,7 +209,7 @@ export function loadGame(): boolean {
   const f = readFile();
   if (!f) return false;
   const ctx: LoadContext = { sameWorld: worldStampNow !== '' && f.world === worldStampNow };
-  if (!ctx.sameWorld) console.info('[save] the world changed since this save: progress loads, saved places do not');
+  if (!ctx.sameWorld) console.info('[save] the world changed: progress loads and known rests are checked again');
   pendingCtx = ctx;
   pending = { ...f.sections };
   for (const [key, h] of handlers) {
