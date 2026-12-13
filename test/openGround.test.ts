@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { buildWorld } from './world';
 import { G } from '../src/core/g';
 import { findOpenGround, groundNear, isOpenGround, onTerrain, spotProblem } from '../src/core/openGround';
-import { PLAY_HALF, PLAYER_START, POOL, TOWN } from '../src/world/zone';
+import { PLAY_HALF, PLAYER_START, POOL, POI, TOWN } from '../src/world/zone';
 import { REST_SITES } from '../src/worldlogic/sites';
 import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
 import { PEN, CAMP_CAMELS } from '../src/mounts/data';
@@ -72,6 +72,15 @@ describe('spotProblem', () => {
 
   test('in the air is not standing anywhere', () => {
     expect(spotProblem(X, y0 + 6, Z)).toBe('no-ground');
+  });
+
+  test('the hidden water rules out a submerged return, with a dry rest nearby',()=>{
+    const {x,z}=POI.mirror_pool,y=surface(x,z);
+    expect(spotProblem(x,y,z)).toBe('water');
+    const p=findOpenGround(x,y,z);
+    expect(p).not.toBeNull();
+    expect(G.terrain.surfaceAt(x,z)).toBe('water');
+    expect(spotProblem(204,surface(204,-49),-49)).toBeNull();
   });
 
   test('deep in the Lastwater pool is not a place to put someone', () => {

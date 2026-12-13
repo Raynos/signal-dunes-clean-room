@@ -4,7 +4,7 @@ A wind-carved desert kept alive by hand. Low dawn for First Sight, clear midday 
 
 ## Read receipts
 
-The remaster note, ten laws, §§1–5, 7–9 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
+The remaster note, ten laws, §§1–9 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
 
 | Section | Interface | Initial values and traps |
 |---|---|---|
@@ -33,6 +33,9 @@ The remaster note, ten laws, §§1–5, 7–9 and 11 and reference notes on rend
 | §5.4–5.6 | Tilted shelves and spurs | Share CPU and shader dip, 7.5–11 m beds, 10–20 m outcrops, keep routes and climbing anchors clear. |
 | §5.7–5.8 | Blended normals and curvature | 40% face on sides, 10% top. Reject over 2.4 m second differences at 3/6/9 m. |
 | §5.9, §5.11–5.13 | Buildings, cave and detail | 0.21 m courses, independent hashes, 0.02–0.11 m veins. No new draws for courses. |
+| §6.1–6.5 | Clumps on soil, bent crown normals and wind | Individual seeds for each species, at least six kinds visible around the wet basin, coherent gust across about 29 m. Rooted 0.5 m plants flex 5 cm at the tip. Check the shaded side under backlight. |
+| §6.6–6.8 | Bed, caustic ripples and wet travel | Reflect the actual well. Couple ripples and fading wet marks to visits. Use the local waterline. Do not repeat a pattern of white crests, or tint the entire garment. |
+| §6.9–6.12 | Planar mirror, ripple field and cutouts | Compare 0.35 and 0.5 resolution, a 128² field and a dry control. Count the second draw. Remove cards inside 3 m. Inspect thin tips at mips 3–5. [Water and foliage trials](reference/max-ladders.md#7-water), [reflection paths](reference/threejs-ecosystem.md#24-reflections) and §§3.4–3.6 read. |
 | §7.1–7.4 | Parameterised weighted head and hands | Shared skeleton, 14+ sides on curved sleeves, 4 influences, dark irises. Inspect deformation and back. |
 | §7.5–7.9 | Skin, lid and expression material | Separate eye regions, 0.3 s attention, weighted corners. Inspect in side light and dialogue. |
 | §7.10 | Bounded skinned mesh | Bind sphere ×1.5 + 1.5 m in object space. Check every gait and projected shadow. |
@@ -199,3 +202,13 @@ Three viewports, 69 staged views across courier, attention, road and wreck, no b
 [Pass through the jumper, corrected dive and four frames around the crossing](look/critic/r3/dive.jpg). At each simulation step within 2.9 m, test the actual skinned vertices under a 44 cm radius centred on the jumping motor. The first attempt used the wrong matrix update for the skinned mesh and reported zero samples. Assert the count first. With the bind inverse refreshed, the highest plate penetrated 1.667, 1.664 and 1.662 metres at 30, 60 and 120 Hz. In a deeper cut the gap is 0.435, 0.438 and 0.439 m over 5,037, 10,613 and 21,269 samples respectively. A shallower variant had 0.165–0.169 m clearance and three detached white tips. Keep the deeper cut. The lip and airborne grains still need to convey the mass beneath.
 
 The brain now needs 3.85 m beyond the target to finish the pass, submerges the physical hit regions alongside the body, keeps camera lock on the traveling ridge and returns the shoulder target on emergence. At the same 8 m approach the three inputs and break still line up at 178, 188, 200 and 228, with 240 HP. The body clears a jumper on this path. Continue testing players who change direction inside the telegraph. 285 checks, type check and build passed.
+
+### The fifth note
+
+[Five photos from the road and Old Clatter](media/v2/first-pass/README.md) · [Grip and open hand](look/critic/r4/grip.jpg) · [Spoilers · moving crown](look/critic/r4/heart.jpg)
+
+The arms had an outward taper at rest. Solving them as two completely vertical segments put a posed hand up to three centimetres from its target. Solve with both true lengths and cancel both rest angles. Gloves now have four separate tapered fingers, an opposed thumb, leather over the palm and free fingertips. Eight more bones in the same skin. The bow belonged in the left palm on the world model, with the other fingers free for the draw. The first-person inserts are separate work. Starter skin now 28,254 triangles.
+
+The crown's final socket used to grow its gem while the courier stood beside it. At 1.27 s the grip was 866 mm from the top. The new hand-off plays from the saved clock. Kneel, set the stone at 1.26 s, look up as the other four answer. The Heart rides the hand from the first bend. The fifth note and pulse fire once on contact. Its spill follows the stone across skin, gloves and cloth. The moving chest, motor, camera and visual body share the crown plane even when it drops away. On the first pass the head lift pulled the arm 24 mm off its mark. Reduce the rib lift and let the neck and eyes lead. The stress run also caught an 18 mm toe penetration and a loose scarf as high as 405 mm over the knot. Transport both cloth samples with the moving floor and let the tails fall over separate shoulders at a bow.
+
+Run `node tools/look/lenses.mjs --session fifth --out shots/fifth --views d,p,l proof/contact proof/grip proof/heart`. The first two are staged exterior detail lenses. The third resumes at an injected final checkpoint and uses the game camera. All seven post-impact samples per layout had less than 1 mm between the hand and the socket before fade-out. At 30/60/120 Hz `test/courier.test.ts` also measures the offered stone, soles, knee and cloth against a translating, pitching and turning support. The remaining gaps are visible. The mantle has hard seams, old sleeves poke through, the skirt stretches across the kneeling legs and the carrier's belts and pockets need a new cut. The distant finale framing is a separate check.

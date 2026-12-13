@@ -14,6 +14,8 @@ export const B = {
   thighL: 12, shinL: 13, footL: 14, thighR: 15, shinR: 16, footR: 17,
   jaw: 18, lidL: 19, lidR: 20, irisL: 21, irisR: 22, browL: 23, browR: 24,
   dropL: 25, dropR: 26, lockL: 27, lockR: 28,
+  knuckleL: 29, middleL: 30, tipL: 31, thumbL: 32,
+  knuckleR: 33, middleR: 34, tipR: 35, thumbR: 36,
 } as const;
 export type BoneId = keyof typeof B;
 export const BONE_NAMES = Object.keys(B) as BoneId[];
@@ -36,6 +38,10 @@ export const REST: Record<BoneId, [number, number, number]> = {
   browL: [-0.034, 1.687, -0.09], browR: [0.034, 1.687, -0.09],
   dropL: [-0.077, 1.629, -0.011], dropR: [0.077, 1.629, -0.011],
   lockL: [-0.065, 1.699, -0.05], lockR: [0.065, 1.699, -0.05],
+  knuckleL: [-.249,.824,-.014], middleL: [-.249,.792,-.014],
+  tipL: [-.249,.768,-.014], thumbL: [-.22,.869,-.041],
+  knuckleR: [.249,.824,-.014], middleR: [.249,.792,-.014],
+  tipR: [.249,.768,-.014], thumbR: [.22,.869,-.041],
 };
 export const PARENT: Record<BoneId, BoneId | null> = {
   root: null, hips: 'root', spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck',
@@ -43,6 +49,8 @@ export const PARENT: Record<BoneId, BoneId | null> = {
   thighL: 'hips', shinL: 'thighL', footL: 'shinL', thighR: 'hips', shinR: 'thighR', footR: 'shinR',
   jaw: 'head', lidL: 'head', lidR: 'head', irisL: 'lidL', irisR: 'lidR',
   browL: 'head', browR: 'head', dropL: 'head', dropR: 'head', lockL: 'head', lockR: 'head',
+  knuckleL: 'handL', middleL: 'knuckleL', tipL: 'middleL', thumbL: 'handL',
+  knuckleR: 'handR', middleR: 'knuckleR', tipR: 'middleR', thumbR: 'handR',
 };
 export const LEG_UPPER = 0.43;
 export const LEG_LOWER = 0.395;

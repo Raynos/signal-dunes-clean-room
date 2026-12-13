@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
 import { catmullRom2, noise2 } from '../../core/math';
+import { WELL_RADIUS } from '../waterLevel';
 import { LASTWATER_REST, MASSIFS, POOL, ROADS, TOWN } from '../zone';
 import { massifD } from '../height';
 import { Area, M, S, DUST, boxGeo, curve, cylGeo, latheGeo, sheetGeo, tubeGeo } from './kit';
@@ -239,7 +240,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   }
 
   // ---- the Well-Pool -----------------------------------------------------------------------------
-  const water = makeWater(POOL.x, POOL.z, POOL.r + 2.5, POOL.waterY);
+  const water = makeWater(POOL.x, POOL.z, WELL_RADIUS, POOL.waterY);
   parent.add(water);
   // palms: a grove on the far (west and south) banks, a few sentinels round the plaza side
   const palms: [number, number, number, number][] = [

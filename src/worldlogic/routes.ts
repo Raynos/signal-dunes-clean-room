@@ -236,7 +236,7 @@ export class Routes {
 
   private ergRunout(from: RoutePoint, final: RoutePoint, wide: boolean, fromRidge = false): RoutePoint[] | null {
     const line = ERG_RUNOUT.map(([x, z], i) => point(x, z, i === 0 ? 'Slide off toward Threadneedle’s runout' : 'Follow the shallow runout toward the Erg Spire'));
-    if (!fromRidge && (from.y < 16 || !line.some((p) => dist2(p, from) < 13))) return null;
+    if (!fromRidge && (from.y < 16 || !line.some((p) => dist2(p, from) < 18))) return null;
     const next = fromRidge ? line : line.filter(({ z }) => z > from.z + 1.2);
     const path: RoutePoint[] = [];
     let last = from;
@@ -253,16 +253,18 @@ export class Routes {
 
   private razorRoute(from: RoutePoint, mounted: boolean): { path: RoutePoint[]; blocked: boolean; action?: RoutePoint } {
     const stages = RAZOR_APPROACH.map(({ x, z }, i) =>
-      point(x, z, i === 0 ? 'Ride to the windward shoulder' : 'Climb the windward shoulder', surfaceY(x, z), 'surface'));
+      point(x, z, i === 0 ? (mounted ? 'Ride to the windward shoulder' : 'Reach the windward shoulder') : 'Climb the windward shoulder', surfaceY(x, z), 'surface'));
     const foot = stages[0];
     const path: RoutePoint[] = [];
     let start = 1;
     let action: RoutePoint | undefined;
-    if (mounted || razorTrailDistance(from.x, from.z) > 6 && from.y < 12) {
+    if (mounted && dist2(from, foot) < 6.5) {
+      action = { ...from, name: 'Dismount and climb the windward shoulder' };
+      path.push(foot);
+    } else if (mounted || razorTrailDistance(from.x, from.z) > 6 && from.y < 12) {
       const arrival = this.surfacePath(from, foot, mounted);
       if (!arrival) return { path: this.partialSurface(from, foot), blocked: true };
       path.push(...arrival);
-      if (mounted && dist2(from, foot) < 3.5) action = { ...foot, name: 'Dismount and climb the windward shoulder' };
     } else {
       let best = Infinity;
       for (let i = 1; i < stages.length; i++) {

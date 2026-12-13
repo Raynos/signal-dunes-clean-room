@@ -34,6 +34,40 @@ function chip(mat:THREE.ShaderMaterial,i:number,plate=false) {
   return flake.mesh(mat);
 }
 
+/** The shaft used to rest on the temporary lip. A permanent shoulder
+ * connects it to the ridge underneath that lip, also in its fallen pose. */
+export function crownSeat(rig:SleeperRig) {
+  const bed=new THREE.Group();
+  bed.name='Uzur • crown roots';
+  const rng=mulberry32(32922);
+  for(let i=-1;i<=1;i++) {
+    const layer=new Fault(new V(16+i,41,20));
+    const ring=(h:number,r:number,k:number)=>{
+      const pts:THREE.Vector3[]=[];
+      for(let n=0;n<10;n++){
+        const a=TAU*(n+rng()*.15)/10;
+        const width=(i===0?8.6:5.2)*r*(.85+rng()*.24);
+        const x=i*(6.1+k*1.37)+Math.cos(a)*width;
+        const y=41.7-11.3*k+Math.sin(a)*width*.91;
+        pts.push(new V(x,y,h+rng()*1.4));
+      }
+      return pts;
+    };
+    const top=ring(i===0?25.6:24,.75,0);
+    const lip=ring(22,.94,.23),heel=ring(14,1.21,.75),inner=ring(6,.95,1.2);
+    layer.close(top,false,.47);
+    layer.join(top,lip,.32);
+    layer.join(lip,heel,.13);
+    layer.join(heel,inner,.05);
+    layer.close(inner,true);
+    const m=layer.mesh(rig.material);
+    m.userData.rock=true;
+    bed.add(m);
+  }
+  rig.bones.chest.add(bed);
+  return bed;
+}
+
 export class StrideStone {
   private readonly group=new THREE.Group();
   private readonly fan:THREE.Mesh[]=[];
@@ -41,7 +75,8 @@ export class StrideStone {
   private readonly mat=makeRockMaterial({...ROCK_PALETTES.sleeper,dark:0x45332d,light:0x946450,dustAmount:.72,strata:2.4},{groundShadow:false,side:THREE.DoubleSide});
   private readonly batch:StoneBatch;
 
-  constructor(private rig:SleeperRig) {
+  constructor(private rig:SleeperRig,seat:THREE.Group) {
+    for(const root of seat.children)(root as THREE.Mesh).material=this.mat;
     this.group.name='Uzur • loose plates';
     this.group.matrixAutoUpdate=false;
     this.mat.uniforms.uLocalTex.value=1;
@@ -57,7 +92,7 @@ export class StrideStone {
 
   update(u:UzurTor) {
     this.group.visible=false;
-    if(u.state!=='fight')return;
+    if(u.state!=='fight' && !u.settling.active)return;
     let used=0;
     for(let i=0;i<this.fan.length;i++) {
       const f=u.bearing.feet[i<3?2:3],m=this.fan[i];
@@ -76,6 +111,16 @@ export class StrideStone {
       m.rotation.set(slope+(1-k)*.53,yaw,leaf*.36,'YXZ');
       m.scale.set(k,.45+k*.62,.78+.36*k);
       this.group.visible=true;
+    }
+    if(u.settling.active)for(const f of u.settling.fragments){
+      if(!f.live || !f.size)continue;
+      const m=this.stone[used++];
+      m.visible=true;
+      m.position.copy(f.pos);
+      m.rotation.set(f.turn+f.offset,f.angle+f.turn*.42,f.angle+.51*f.turn);
+      const radius=(used-1)%6===0?1.15:.36;
+      const s=f.size/radius;
+      m.scale.set(s,.85*s,1.14*s);
     }
     for(const h of u.hazards.list){
       if(h.fxKind!=='stone_chips' || h.active || used>=this.stone.length)continue;

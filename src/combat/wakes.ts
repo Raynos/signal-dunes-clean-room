@@ -102,6 +102,11 @@ export class Wake {
   clipped = false;
   contacted = false;
   revealed = false;
+  /** An airborne front leaves the load-bearing bank behind. Its crest
+   * reaches the same world-space height and width as sweep(). */
+  get frontHeight() { return Math.min(1.05,this.height*.73); }
+  get frontWidth() { return this.cut.width??3; }
+  get throwing() { return this.cut.kind==='shell'||this.cut.kind==='fin'; }
   private grain = 0;
   private spill = 0;
   private opposite = false;
@@ -197,8 +202,8 @@ export class Wake {
     }
     if (dt > 0 && !this.contacted && this.cut.onContact) this.sweep();
     if (!this.contacted && this.tip >= this.length) this.finishContact();
-    if (this.tip < this.length && (this.grain -= dt) <= 0) this.throwSand();
-    if (this.height >= 0.6 && this.tip > 1.8 && dt>0 && (this.spill -= dt) <= 0) this.shed();
+    if (!this.throwing && this.tip < this.length && (this.grain -= dt) <= 0) this.throwSand();
+    if ((!this.throwing || this.tip>=this.length) && this.height >= 0.6 && this.tip > 1.8 && dt>0 && (this.spill -= dt) <= 0) this.shed();
     return this.age < this.length / this.speed + this.linger;
   }
 
@@ -243,10 +248,10 @@ export class Wake {
     if (s < this.previous - 0.42 || s > this.tip + 0.42) return;
     const offset = this.shift[clamp(Math.round(s / this.step), 0, this.rows)];
     const across = -this.dz * dx + this.dx * dz - offset;
-    if (Math.abs(across) > (this.cut.width ?? 3) * 0.5 + 0.28) return;
+    if (Math.abs(across) > this.frontWidth * 0.5 + 0.28) return;
     // One decision at the cutting edge. A jump/dodge cannot be punished as it ends behind it.
     const y = p.y - G.terrain.heightAt(p.x, p.z);
-    if (!m.invulnerable && y > -0.45 && y < Math.min(1.05, this.height * 0.73) && soft(p.x, p.z, this.cut)) {
+    if (!m.invulnerable && y > -0.45 && y < this.frontHeight && soft(p.x, p.z, this.cut)) {
       this.cut.onContact?.();
     }
     this.finishContact();

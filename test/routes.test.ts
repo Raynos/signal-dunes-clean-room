@@ -89,6 +89,10 @@ describe('route service', () => {
     expect(route.final).toMatchObject({ floor: 'surface', name: crest.name });
     place(...RAZOR_TRAIL[0]);
     expect(routes.routeTo(crest)?.next.name).toBe('Dismount and climb the windward shoulder');
+    place(-152.4, 75.4);
+    const erg = { x: POI.spire_erg.x, z: POI.spire_erg.z, near: 40, name: 'Erg Spire' };
+    expect(routes.routeTo(erg)?.next.name).toBe('Dismount and climb the windward shoulder');
+    expect(routes.routeTo(crest)?.next.name).toBe('Dismount and climb the windward shoulder');
     G.camels = { riding: false };
     expect(routes.routeTo(crest)?.next.name).not.toMatch(/Dismount/);
     for (let i = 1; i < RAZOR_TRAIL.length; i++) {
@@ -138,6 +142,12 @@ describe('route service', () => {
         expect(G.terrain.slopeAt(px, pz)).toBeLessThan(34 * Math.PI / 180);
       }
     }
+    place(-146.3, 137.4);
+    expect(routes.routeTo({ x, z, name: 'Erg Spire', near: 40 })?.next).toMatchObject({ x: -130.7, z: 141.9 });
+    place(-131.9, 112.67, 23.26);
+    const landing = routes.routeTo({ x, z, name: 'Erg Spire', near: 40 })!;
+    expect(landing.blocked).toBe(false);
+    expect(landing.next).toMatchObject({ x: -128, z: 116 });
   });
 
   test('a return from the south gate toward Erg does not pin the gate underfoot', () => {
