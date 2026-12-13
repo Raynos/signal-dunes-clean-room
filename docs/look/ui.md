@@ -8,6 +8,7 @@
 | §10.11 · Interface in motion | DOM markers, CSS easing, screen bounds | One marker per target, camera directions from projection, danger suppresses decoration |
 | §10.14 · A quiet HUD, as rules with tests | Pure layout and notice policy, measured DOM boxes | Four groups in safe portrait play, seven fight pads, one 2.5 s notice, no meter when safe |
 | §11.2, §11.5, §11.9 · Baseline and proof | Fixed viewport browser frames, measured controls and registered comparison | 402 × 874, 874 × 402, 1440 × 900 |
+| §7.2, §7.9, §10.13 · Silhouette, character light and pigment | Authored object profiles with layered bevel shading, one deferred atlas, the existing courier rig with neutral fill | 100 unit object profiles, 96 px atlas cells, 48 px mobile controls, matched old and new equipment |
 
 ## Look
 
@@ -145,6 +146,8 @@ A cache-disabled production audit at 402 × 874, 874 × 402 and 1440 × 900 fetc
 
 The arrival toy used to initialize its 2D context during boot. It now displays the sand with CSS until the first pointer or keyboard trace. Three cold boots requested zero toy contexts; a throttled native touch requested one, painted a line and faded it while the world loaded. The same game opened the Pack, rendered the equipped courier and rotated her through the real touch button. No browser exceptions were observed. Local first paint ranged from 32–56 ms across both production builds. [Cold-start audit command](../../tools/look/touch/boot.mjs)
 
+A later integrated production pass with the Choir art and combat UI still made the same three arrival asset requests per layout and no toy context. It painted at 44–76 ms and exposed the title at 7.18–7.50 seconds on the review machine. The largest interval was from Surveying the dunes to Finding firm ground at 3.62–3.90 seconds. Total body transfers were 2.66–2.69 MB, including a 267.6 KB UI script. The Pack’s renderer remained a deferred chunk.
+
 ### Touch HUD under pressure
 
 The player Continued a copy of the real completed expedition, used Settings to raise reading to 130% and controls to 120%, then opened Captain Rusk, the Cantor and Uzur-Tor through Onnoway’s memory choices. The browser used native touch, with each fight approached through movement and the ordinary combat controls.
@@ -159,6 +162,8 @@ Opening the named skill tray through Accessibility previously covered Drink and 
 
 A normally scheduled caravan under attack was approached and defended through the real world at the same four dimensions. A second naturally scheduled run had no overlaps at either stage and the defense countdown remained visible alongside wagon condition, flank and four defenders. The audit uses Chromium phone viewports. Physical reach, safe insets and touch-to-display latency still need the target handset. [Wagon defense](ui-proof/pressure-caravan-short-landscape.jpg), [HUD audit](../../tools/look/touch/README.md#hud-pressure-check)
 
+At the defended wagon, both contextual jobs retained their real proximity and state checks. Native touch braced the wheel under fire and then cut the lead trace while the combat state stayed on. The live wagon recorded a repair and freed the trace. The first pass exposed a long instruction crossing a warning in narrow portrait and short landscape. The final pass retained the full accessible instruction, shortened the visible wheel action and cleared the event, target and caption at all four viewport sizes. [Bracing under fire](ui-proof/pressure-caravan-repair.jpg)
+
 ### Learning Signal Burst
 
 A real level 3 Erg fire save supplied the starting point. Its copy Continued through the normal title, cleared the last guards, opened the buried keyway and seated the First Voice with ordinary touch. The learned cue fired once before the world’s spire event. At that moment the 8 m shockwave, 4.5 damage multiplier and 2 stagger were available. The first wake exposes a camera clip at this socket approach. The banner survives at the top right while nearby stone hides the courier. [Observed first unlock and camera failure](ui-proof/signal-burst-first-voice-camera.jpg)
@@ -166,3 +171,9 @@ A real level 3 Erg fire save supplied the starting point. Its copy Continued thr
 An unchanged copy of the completed touch journey Continued with four Voices and the unlocked 15 m Burst. In the 360 × 740 and 640 × 360 views, both handedness settings opened all three named choices with no blocked points or intersections. Native touch started Whirling Dervish, Mirage Step and Signal Burst and entered their actual cooldowns. The Controls page describes the shockwave, activation input, progression and current reach. [Three learned choices](ui-proof/signal-burst-skill-choices.jpg)
 
 The first Voice stayed armed at 8 m through a real save and Continue. Four strict checks of the regular touch gestures used the same completed copy at both compact dimensions and in both hands. Tap, up and in, and up and out started the distinct moves and activated their cooldowns. The named tray keeps each cooling move visible with its remaining seconds and becomes selectable as the cooldown clears. [Outward gesture](ui-proof/signal-burst-native-landscape.jpg), [Live sound capture](audio-proof/signal-burst.webm)
+
+### Wardrobe brief
+
+The earned Pack currently shows the full courier and totals. Small glyphs give every class an outline, but two blades or two coats have almost the same picture. The optional item detail covers part of the Bag in portrait and compares a number against a name that sits below the stat lines. The dark Journal leaves a large unoccupied area under short discoveries. See the matched portrait [Pack](ui-proof/wardrobe-before-pack.jpg), [coat comparison](ui-proof/wardrobe-before-coat.jpg) and [discovery](ui-proof/wardrobe-before-discovery.jpg).
+
+Use a neutral warm key and cool grey fill on the actual courier, cobalt cloth and gold seams against indigo. Object profiles carry recognizable curved edges, curved layers, lashing and joinery at a 48 CSS px view. Steel has one clean bevel; bone is warmer and rougher; bone, copper and glass retain their own dominant values. Place the worn object beside the candidate and show the effects of fitting it before the gear changes. Keep every occupied slot readable and preserve the complete bag. Record both hands and the portrait and short landscape reading order. Keep procedural textures and the portrait off the title route.

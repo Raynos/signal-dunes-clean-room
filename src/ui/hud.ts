@@ -396,7 +396,13 @@ export class Hud {
       if (this.currentNotice && noticePriority(this.currentNotice) < 3) this.bannerT = 0;
     });
     ev.on('ui:prompt', (p) => {
-      if (p.text) this.cPrompt.set(p.text);
+      const site = G.interact?.nearest;
+      if (p.text) {
+        const text = site?.id === 'caravan_wheel' && site.prompt === p.text ? 'Brace the wheel' : p.text;
+        this.cPrompt.set(text);
+        if (text !== p.text) this.prompt.setAttribute('aria-label', p.text);
+        else this.prompt.removeAttribute('aria-label');
+      }
       const action = p.action === 'jump' || p.action === 'alt' ? p.action : 'interact';
       if (action !== this.promptAction) {
         this.promptAction = action;
@@ -406,7 +412,7 @@ export class Hud {
         if (action !== 'interact') delete this.prompt.dataset.gesture;
       }
       this.promptText = p.text ?? '';
-      this.promptF.set('actionable', isEssentialPrompt(action, this.promptText, G.interact?.nearest));
+      this.promptF.set('actionable', isEssentialPrompt(action, this.promptText, site));
       this.trackerDirty = true;
       this.promptF.set('on', !!p.text);
     });
