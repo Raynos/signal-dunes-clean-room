@@ -194,3 +194,9 @@ In development use ?survey=tor, or call const view = G.uzur.survey() in a live s
 - Gold spheres show open targets, violet closed and red obstructed. A small red sphere marks the obstruction on the aiming ray.
 
 Development Chromium res=1 at 1440 × 900 q2 and 402 × 874 q1 in survey2.png and survey1.png in /tmp/combat-evidence. The elbow marker is clear at the upper end of the preview. The current uphill boom places the hero very close at left. Headless Survey test saw the left rib as reachable before the cast, the opposite core as visible before and after, and no extra scene nodes after disabling the overlay. Typecheck passed.
+
+## When the shoulder drops
+
+The first recovery pass died on each of the seventeen upper surfaces and resumed on open ground 123–125 m from the root every time. Those are independent forced deaths after Teleport to the live centre. They preserve six broken cores and the kneeling phase. A jump from a moving rib inherited the measured horizontal support velocity once, and a subsequent teleport cleared velocity, support and transfer.
+
+Three transfers failed. From the gap, the right-to-left saddle cast drove into the near lip of the floor. Leaving a moving bed downhill now starts by pushing off. Both cast tests made it from one saddle to the gap and down the far side. A cast during the shrug escaped damage but missed the destination on both sides. The bed fell away faster than the player during the short release pop. In a fast folding pose, the rope now stays tense for the last 0.21 seconds of the climb, bringing the feet onto the bed in its own coordinates. The player can still jump free. Tested starting casts on both bands at +1.13 into the shrug, airborne at +1.60, then confirmed support after landing. Typecheck and 40 mountain and full route tests passed.

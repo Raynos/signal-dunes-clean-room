@@ -1514,7 +1514,7 @@ export class UzurTor {
     if(m && G.player?.alive){
       this.shoulder.support=this.shoulder.find('gap');
       this.shoulder.feet.set(-1.03,35.03,29);
-      m.plantHeart(r.feet,this.shoulder.normal,r.yaw);
+      m.plantFeet(r.feet,this.shoulder.normal,r.yaw);
     }
     if(!this.struck && this.stateT>=1.26){
       this.struck=true;
