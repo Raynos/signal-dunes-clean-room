@@ -4,7 +4,7 @@ A wind-carved desert kept alive by hand. Low dawn for First Sight, clear midday 
 
 ## Read receipts
 
-The remaster note, ten laws, §§1–3, 5, 7, 9 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
+The remaster note, ten laws, §§1–3, 5, 7–9 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
 
 | Section | Interface | Initial values and traps |
 |---|---|---|
@@ -31,6 +31,10 @@ The remaster note, ten laws, §§1–3, 5, 7, 9 and 11 and reference notes on re
 | §7.5–7.9 | Skin, lid and expression material | Separate eye regions, 0.3 s attention, weighted corners. Inspect in side light and dialogue. |
 | §7.10 | Bounded skinned mesh | Bind sphere ×1.5 + 1.5 m in object space. Check every gait and projected shadow. |
 | §7.11–7.12 | Code bodies and garment construction | Model silhouettes first. Layered cloth, thick lids. Test against actual rig. |
+| §8.1 | Gaze in the current head frame | 86% head yaw, ±0.8 radians. Eyes max ±0.4, focus beyond 3 m. |
+| §8.2 | Stride and planted contacts | 0.2–0.62 duty, two-link reach under 0.995, pelvis correction ≤0.1 m. Test rock and moving support. |
+| §8.3 | Breathing and hits | Start at 1.7 radians/s and weight shift every 9 s. Preserve the held pose under the hit rim. |
+| §8.4 | Secondary motion and anatomy | Distance phase, 0.05–0.10 s hand half-life, 60 Hz cloth. Vary contacts and pit stops. See max-ladders §13 and procedural-authoring §7. |
 | §9.1–9.1b | Hot rim | 2.6 power, 0.9 gain, 0.015 centre. Verify coverage before intensities. |
 | §9.2–9.3 | Dust and rings | 0.5–1.6 m lens fade, 420 px cap. Same warning within 0.5 m, 15% scale only once. |
 | §9.4 | Blocker fade | Mask posts and foliage in a 0.45–0.8 m cone. Keep walls solid and leave shadows. |
@@ -113,3 +117,9 @@ Greyfin's ridge at (−64,196) reached 70.17° inside the old 14 m hunting radiu
 Use `--q nocull=rings` to submit the full seven levels. With 10-cell tiles and a 1.1-cell margin, 15 matched views saved 74,276–144,996 triangles with unchanged call counts. Boss Dusk landscape now costs 171/598,245 and portrait 166/533,316. First Sight portrait 110/471,222, landscape **136/832,147** remains over. This is a viewport test on the Mac.
 
 One early comparison had a 0.00773 normalized JPEG difference outlining the water seller. A repeat at the same setting matched exactly. The number of geometry UUIDs consumed by Three changed the seeded random sequence used by idle motions. Giving both paths identical allocations isolated the effect. The Well-Pool triple then matched exactly, and in nine corrected checks the largest difference was 0.000177 at First Sight landscape, also seen on a same-setting repeat.
+
+### Title and settings
+
+The first frame used to hold the courier at the world origin. Compose from the actual start for every save and animate the visual rig separately. Seven aspect ratios passed projected spire, hood and boot checks across a 32 s drift. In the running desktop browser the clock stayed at zero across a rotation and the title settings. At 393 × 852 the spire started behind the S of Signal. The revised shot puts it on the open right. The lowest deformed boot vertex was 6 mm above the CPU floor. Two directional contact areas now follow the feet on sand. Revisit foot contact on steps, the moving shell and moving sand.
+
+The mono control changed the live master from two channels to one and back. Reduce Motion fixed the lens across two readings 0.83 s apart. Triggering the room's silent beat directly set the world gain to zero while leaving the UI bus at the master setting. New Game restored the gameplay lens, motor and sound. This is a graph and input check, not a listening test. At this checkpoint 171 tests, type checking and the production build passed. The existing physics chunk still triggers a size warning.

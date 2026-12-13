@@ -8,6 +8,7 @@ import { ActorManager } from './entities/actor';
 import { PlayerMotor } from './entities/playerMotor';
 import { PlayerRig } from './entities/playerRig';
 import { CameraRig } from './entities/cameraRig';
+import { titleLens } from './entities/titleLens';
 import { Rpg } from './rpg/rpg';
 import { registerSave, loadGame, setWorldStamp } from './rpg/save';
 import { stampOfWorld } from './core/physics';
@@ -117,7 +118,23 @@ export async function startGame(stage: Stage) {
     if (talkTo) motor.yaw = Math.atan2(-(talkTo.x - motor.pos.x), -(talkTo.z - motor.pos.z));
   });
   G.events.on('dialog:close', () => { talkTo = null; });
+  let titleTime = 0, onTitle = false;
   stage.camera = (_dt, rawDt) => {
+    if (G.titleActive) {
+      G.input.consumeLook();
+      const still = G.ui?.settings?.reduceMotion;
+      stage.focus.set(start.x, start.y, start.z);
+      if (!still) titleTime += rawDt;
+      const facing = titleLens(G.camera, stage.focus, titleTime);
+      if (!still || !onTitle) playerRig.title(rawDt, stage.focus, facing - 0.1, titleTime);
+      onTitle = true;
+      return;
+    }
+    if (onTitle) {
+      stage.focus.copy(motor.pos);
+      cam.snap(cam.yaw, cam.pitch);
+      onTitle = false;
+    }
     if (talkTo) {
       const want = Math.atan2(-(talkTo.x - motor.pos.x), -(talkTo.z - motor.pos.z)) + (G.camera.aspect < 1 ? 0.13 : 0.3);
       let d = (want - cam.yaw) % (Math.PI * 2);
@@ -131,6 +148,7 @@ export async function startGame(stage: Stage) {
   stage.late.push((dt, rawDt) => {
     fx.update(dt);
     tracks.update(dt);
+    G.terrainMesh.contact(playerRig);
     weapons.update(rawDt);
     singerVis.update(dt);
     sites.update(dt);
