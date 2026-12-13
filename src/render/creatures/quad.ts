@@ -295,6 +295,15 @@ export class Quad extends Beast {
     }
     c[C.headYaw] += p.aimYaw * (a === 'die' || a === 'down' ? 0 : 1);
     c[C.head] += p.aimPitch * 0.5;
+    if (camel && a === 'idle' && p.dead < 0) {
+      const brace = p.brake ?? 0;
+      c[C.neck] -= .43*brace;
+      c[C.head] -= .14*brace;
+      c[C.chest] -= .055*brace;
+      c[C.y] -= .064*brace;
+      c[C.z] -= .065*brace;
+      c[C.headYaw] -= .36*(p.listening ?? 0);
+    }
   }
 
   protected animate(dt: number): void {
