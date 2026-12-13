@@ -99,10 +99,11 @@ export const ROAD_REEL = [
     id:'market', hour:'golden', weather:'clear', story:'main_03_first_voice:report',
     departure:[-8.4,40.7], facing:[-10.2,34.4], pitch:-.11,
     async prelude(M,g) {
-      await M.until(()=>{
+      const working=await M.until(()=>{
         const porter=g.life.people[0];
         return g.life.delivery.visible && porter.path.moving && porter.pos.z<35.65;
       },1140);
+      if (!working) throw Error('The morning water delivery did not reach the market');
     },
     act(reel,g,frame) {
       const p=g.motor.pos;
@@ -112,7 +113,8 @@ export const ROAD_REEL = [
       look(g,follow?[porter.pos.x,porter.pos.z]:reel.turn>=4?WELL:turn,reel.turn>=4?-.34:-.09);
       const watch = reel.turn >= 4 && p.x < -10.45 && frame < 522;
       const reached = within(p,MARKET_PATH.at(-1)) < .16;
-      move(g,turn,watch || reached ? 0 : reel.turn >= 4 || frame < 240 ? .45 : .84);
+      const pace = reel.turn >= 4 ? .45 : frame < 240 ? .61 : .84;
+      move(g,turn,watch || reached ? 0 : pace);
     },
     observe(g) {
       return { porters:g.life.people.slice(0,2).map(w=>({ worker:w.def.name, feet:w.pos.toArray(), task:w.task })),

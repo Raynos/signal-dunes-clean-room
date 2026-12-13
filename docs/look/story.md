@@ -371,3 +371,27 @@ The Chapter V compass follows the open western channel around the Razor’s nort
 | Return and replay | `epilogue_old_salt`, `epilogue_borrowed_camel`, `old_salt_reunion`, `journey_completed`, `memory_started`, `memory_round_cleared`, `memory_ended`. Imra reaches her final stop at (−11.25,51.45). `G.camels.getLeadHalter()` provides the animal endpoint and the rope pays out to her hand before the courier takes it. `G.journey.completed` is the ending card’s fixed summary. |
 | Wayfinder reports | A nearby Jem, Safi or Sava can see the current live jar, blockage, survivors or salvage prompt. A companion turns toward that same x,z using `Walker.facing` and `gesture: point_trail`. The Chart report expires when the prompt is spent or moves. Dialogue and the fifth silence suspend new calls. |
 | Fieldcraft | `G.fieldJournal.notes()` returns observed enemies and named encounters with their cue and response. `G.sideScenes.markers` tags the stage and visible resources of the lamp, salvage, flag and rescue work in town and on the roads. |
+
+## Salt Road, market and Razor portrait reel
+
+The opening positions and the chapter context are staged. Once recording begins, the regular gameplay lens responds to recorded look, movement and slide inputs while the caravan, residents, terrain contact, cloth, wind and water continue on the simulation clock. The market first waits for the actual morning delivery to reach the stalls. Each portrait has 600 recorded ticks at 60 Hz, 14 paired frame samples, zero camera holds and zero runtime errors. These rehearsed controls are separate from the two native campaigns above.
+
+| Scene | Four seconds | Ten seconds | Peak phone draw calls / triangles |
+| --- | --- | --- | --- |
+| Salt Road wreck | A gust carries fine sand through the surviving wheel. Near the hub, the wind lifts separate grains above the sand running under the spokes. | First Sight registers at frame 386. The lead of the real Kettle String travels from z190.78 near the opener to z176.41, below the cleared saddle horizon. | 115 / 427,544 |
+| Lastwater market | Bayu takes the west side of the stall and Dima the lane beyond the split. The courier passes them beneath the cut shade and heads for the pool. | The boot on the east landing registers a wet step at frame 572. The final tread is 0.24 m below the surface while the ripple spreads through the reflection. | 130 / 477,160 |
+| Razor | The courier leans into the slip face at 11.3 m/s with the arch still ahead. | At frame 320 she slides through the arch plane 1.40 m from the eye’s centre at 23.12 m/s. The far-side path comes round the pier into the stone traverse at full health. | 119 / 366,360 |
+
+The Salt Road sign’s broad boards used to cross the skyline. The cloth now hangs close to the original post, on the original physical footing. The wreck wind uses local terrain at each particle origin and the live wind heading. It fades outside the wreck and uses the existing dust batch. The measured world stamp was `03581f64c3a1fb64` both before and after the three changes.
+
+The well pin leads from the market to the dry lip of the existing steps and the shallow treads. Two physical walk tests start at different streets and reach the tread before the deeper bed. Tracking the Erg from the far side of the arch previously led back to the windward shoulder. Two marked bends now keep the player clear of the east pillar before reconnecting to the old stone path. Three tests reproduce the actual positions where a real slide or walk had deposited the courier.
+
+| Read receipt | API | Starting values and traps |
+| --- | --- | --- |
+| §6.4 | Reuse the live atmosphere wind and the existing world-space particle batch | Draw drifting dust only within 35 m of the wreck wheel. The fine sand rides 0.1–0.6 m above the dune, with a separate light grain and a slower-moving puff. Motion reduction scales emission. |
+| §5.4 and §8.2 | Real stone treads and one shared landing survey. Ordinary foot contact drives the pool’s wave field. | The route ends at 9.14 m along the east radial. A pass across the dry course leads to a shallow tread where the player can stop above the deeper bed. |
+| §9.5b and §11.9 | The normal gameplay camera and input, paired clean and HUD capture at fixed ticks | Keep the rider and arch in the same depth-buffer view during the slide. Sample the actual arch-plane crossing and follow the runout. The two versions of a frame use the same simulation tick. |
+
+[Clean portrait beats](story-proof/road-reel/portrait-clean.jpg) · [Paired HUD beats](story-proof/road-reel/portrait-hud.jpg) · [Saddle sightline before and after](story-proof/road-reel/saddle-compare.jpg) · [Coordinates and budgets](story-proof/road-reel/portrait-trace.json) · [Wreck inputs](story-proof/road-reel/wreck.inputs.json.gz) · [Market inputs](story-proof/road-reel/market.inputs.json.gz) · [Razor inputs](story-proof/road-reel/razor.inputs.json.gz)
+
+Regenerate the reels with `node tools/look/lenses.mjs --pair --views p --profile --out shots/road reel/wreck reel/market reel/razor`.
