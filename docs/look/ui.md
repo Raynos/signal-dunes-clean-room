@@ -32,7 +32,7 @@ Source `e209813`. The existing capture set is [HUD](../media/hud/README.md) and 
 
 ### Arrival checkpoint
 
-- The shipped First Sight captures are served locally as two WebPs. The running V1 stage shown in [portrait](ui-proof/live-title-portrait.jpg) and [desktop](ui-proof/live-title-desktop.jpg) appears after the first render. Re-capture the still from V2 late in integration.
+- The First Sight captures are served locally in three aspect ratios. The [touch canvas](ui-proof/arrive-touch.jpg) accepted native emulated touch with boot held. The painted trail changed the canvas and returned it to identical pixels after 4.7 seconds. The running V1 stage shown in [portrait](ui-proof/live-title-portrait.jpg) and [desktop](ui-proof/live-title-desktop.jpg) appears after the first render. Re-capture the still from V2 late in integration.
 - A blocked dynamic import showed the [retry view](ui-proof/boot-retry-portrait.jpg). Removing the request block and activating Try again returned to the live title. The menu buttons are discoverable by role. Typecheck and production build passed at this checkpoint.
 - The title shares the loading seal and uses [Cormorant Garamond](https://fonts.google.com/specimen/Cormorant+Garamond), bundled as a Latin variable font with the SIL Open Font License.
 
@@ -55,6 +55,12 @@ Source `e209813`. The existing capture set is [HUD](../media/hud/README.md) and 
 - The ending ledger takes its numbers from the recorded expedition, then rolls credits and returns control. The death panel uses the encounter's cause and clue when supplied by combat.
 - After the first render, the loader now exposes the live canvas alone during its 420 ms dissolve. The live title interface appears when that transition is done. This closes the double title exposure seen in integration.
 - UI branch build and typecheck passed. All 80 Vitest tests passed across six files. Hardware response, full route completion, and independent art scoring remain integration release gates.
+
+### Integrated controls and reading
+
+- Fresh title to [Salt Road](ui-proof/v2-salt-road-portrait.jpg) used real browser touch events in the 402 × 874 lens. A simultaneous joystick and Attack hold produced forward input and held attack, then released both. The equipment fixture exposed seven pads at 402 × 874 and 874 × 402, with 53 CSS px minimum sides and no overlaps. Rotating during a hold cleared it. Touch activated Dodge and a local [Road Channel](ui-proof/v2-channel-landscape.jpg) reply from Adel Flint with an actual destination. The seven fight slots are also asserted in a unit fixture for a combat state.
+- Integrated desktop at 1440 × 900 kept a warning in a single 263 × 30 px rectangle at x 16 and y 808, with 13 px type. Native mouse yaw, Journal stop and retrack, a persisted key remap, equipped Pack rotation, map pin and clear, and return from credits all passed with zero uncaught browser exceptions.
+- The [Undercroft section](ui-proof/undercroft-section.jpg) uses actual stair stations and their vertical depths. It marks hinged passages and rope egress and keeps button focus after switching levels. This local test opened the Chart with the Sink flag set and selected Choir Loft. It does not represent travel to the room.
 
 ### Re-bake after world art
 
