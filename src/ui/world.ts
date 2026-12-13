@@ -432,10 +432,12 @@ export class WorldUI {
   private updateGrapple() {
     const c = G.combat as any;
     const g: THREE.Vector3 | null = c?.grappleCandidate ?? null;
-    const ok = !!g && this.project(g.x, g.y, g.z) && this.sx > 25 && this.sy > 50 && this.sx < this.ui.w - 25 && this.sy < this.ui.h - 65;
+    const hint = String(c?.lashHint ?? '');
+    const standard = /^(crack|guarded)$/i.test(hint);
+    const ok = !!g && (!standard || !!c.aimingLash) && this.project(g.x, g.y, g.z) && this.sx > 25 && this.sy > 50 && this.sx < this.ui.w - 25 && this.sy < this.ui.h - 65;
     this.grapF.set('on', ok);
     if (!ok) return;
-    this.grappleLabel.set(c.lashHint ?? '');
+    this.grappleLabel.set(hint);
     const tf = `translate3d(${this.sx.toFixed(1)}px,${this.sy.toFixed(1)}px,0)`;
     if (tf !== this.grapTf) {
       this.grapTf = tf;

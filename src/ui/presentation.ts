@@ -1,0 +1,29 @@
+import { G } from '../core/g';
+import { esc } from './dom';
+import { icon } from './icons';
+import { formatDuration } from './journal';
+
+export const seal = '<span class="signal-seal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+const frame = '<div class="arrival-frame" aria-hidden="true"></div>';
+
+export function endingBody() {
+  const found = G.collectibles?.counts?.();
+  const run = G.journey?.completed ?? G.journey?.summary?.() ?? {
+    level: G.rpg?.level ?? 1, elapsed: G.time?.now ?? 0, deaths: G.rpg?.counters?.deaths ?? 0,
+    roadSaves: 0, shards: found?.shard?.have ?? 0, tablets: found?.tablet?.have ?? 0,
+    vistas: found?.vista?.have ?? 0, caches: found?.cache?.have ?? 0, oldSalt: !!G.story?.has?.('caravans_return'),
+  };
+  const numbers = [['Journey time', formatDuration(run.elapsed)], ['Final level', run.level], ['Falls', run.deaths],
+    ['Road rescues', run.roadSaves], ['Shards', run.shards], ['Tablets', run.tablets], ['Vistas', run.vistas], ['Caches', run.caches]];
+  const rows = numbers.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+  const line = run.oldSalt ? 'Old Salt is at the gate. Imra has the lead rope ready for you.' : 'Imra is at the gate with a borrowed camel. She’s saved you the other end of the rope.';
+  return `<div class="dim"></div>${frame}<div class="end-inner"><div class="end-words">${seal}<span>Journey complete</span><h1>The Long<br />Signal</h1><p>${line}</p></div><article class="end-record"><h2>Lastwater ledger</h2><dl>${rows}</dl><button type="button" class="title-action primary" data-act="end-credits">Credits ${icon('next')}</button><button type="button" class="title-action" data-act="close">Return to Lastwater ${icon('back')}</button></article></div>`;
+}
+
+export function creditsBody(still: boolean) {
+  return `<div class="dim"></div>${frame}<div class="credit-crop${still ? ' still' : ''}"><div class="credit-scroll">${seal}<h1>Signal Dunes</h1><p>The Long Signal</p><h2>Made by the Signal Dunes team</h2><p>World, story, combat, art and sound</p><h2>Technology</h2><p>Three.js · Rapier · Web Audio</p><h2>Type</h2><p>Cormorant Garamond<br/>The Cormorant Project Authors</p></div></div><button type="button" class="title-action credit-return" data-act="close">Return to Lastwater ${icon('next')}</button>`;
+}
+
+export function deathBody(cause: string, hint: string, inMemory: boolean) {
+  return `<div class="dim"></div><div class="death-copy">${seal}<h1>The sand takes you</h1>${cause ? `<div class="death-cause">Felled by ${esc(cause)}</div>` : ''}<p>${esc(hint)}</p><button type="button" class="title-action primary" data-act="rise">${inMemory ? 'Leave the memory' : 'Rise at the last camp'}${icon('next')}</button></div>`;
+}

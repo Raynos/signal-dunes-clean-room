@@ -11,27 +11,28 @@ import { ALL_ACTIONS, type Action } from '../core/contracts';
 import { ACTION_NAMES, canBindKey, KEY_DEFAULTS, PAD_DEFAULTS, PAD_LABELS } from '../core/inputBindings';
 import { EQUIP_SLOTS, ITEMS, RARITY_COLOR, RARITY_NAME, type EquipSlot, type ItemDef, type Rarity } from '../rpg/items';
 import { SHOPS, type ShopId } from '../rpg/shops';
-import { hasSave, newGame, saveInfo } from '../rpg/save';
+import { hasSave, newGame, saveGame, saveInfo } from '../rpg/save';
 import { startSpot, unstuck } from '../entities/unstuck';
 import { biomeNameAt } from '../world/zone';
 import { icon } from './icons';
 import { Chart } from './chart';
 import { HeroPreview } from './heroPreview';
+import { controlGuide, formatDuration, journalBody, type JournalTab } from './journal';
+import { creditsBody, deathBody, endingBody, seal } from './presentation';
+import { witnessDrawing } from './witness';
 import { el, esc } from './dom';
 import { optionsBody, settingValue, type BindingKind, type OptionPage, type PendingBind } from './options';
 import { NUMBER_RANGES } from './settings';
 import type { UI, UISettings } from './index';
 
-const seal = '<span class="signal-seal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
-
 export type Panel =
-  | 'inventory' | 'quests' | 'map' | 'settings' | 'pause' | 'shop' | 'bounties' | 'dialog' | 'title' | 'death' | 'character' | 'context' | 'chat' | null;
+  | 'inventory' | 'quests' | 'map' | 'settings' | 'pause' | 'shop' | 'bounties' | 'dialog' | 'title' | 'death' | 'character' | 'context' | 'chat' | 'ending' | 'credits' | 'help' | null;
 
 const HUB = ['inventory', 'quests', 'map', 'settings'] as const;
 const HUB_TABS: [string, string, string, string][] = [
   ['inventory', 'bag', 'Pack', 'I'], ['quests', 'journal', 'Journal', 'J'], ['map', 'map', 'Chart', 'M'], ['settings', 'settings', 'Settings', ''],
 ];
-const PAUSES = new Set<Panel>(['inventory', 'quests', 'map', 'settings', 'pause', 'shop', 'bounties', 'title', 'context', 'chat']);
+const PAUSES = new Set<Panel>(['inventory', 'quests', 'map', 'settings', 'pause', 'shop', 'bounties', 'title', 'context', 'chat', 'ending', 'credits', 'help']);
 const SLOT_ICON: Record<EquipSlot, string> = { melee: 'w_scimitar', whip: 'w_whip', ranged: 'w_bow', garb: 'garb', charm: 'charm' };
 const SLOT_NAME: Record<EquipSlot, string> = { melee: 'Blade', whip: 'Whip', ranged: 'Ranged', garb: 'Garb', charm: 'Charm' };
 /** Rarity inks that read on parchment (RARITY_COLOR is for dark panels). */
@@ -47,8 +48,6 @@ const SHOP_FAIL: Record<string, string> = {
   gold: 'Not enough marks.', bag_full: 'Your pack is full.', level: 'You are not seasoned enough for that yet.', locked: 'Not for sale yet.',
   sold_out: 'Sold out.', owned: 'You already own it.', cannot_sell: 'Nobody will buy that.', requires_previous: 'Buy the earlier work first.',
 };
-const QUEST_PIN: Record<string, string> = { main: 'p_quest', side: 'p_side', bounty: 'bounty', happening: 'star' };
-const QUALITY = ['Low', 'Medium', 'High', 'Ultra'];
 const DEATH_LINES = [
   'The dunes keep what they take. They did not keep you.',
   'Sand in the mouth, the Signal in the ears. Get up.',
@@ -68,10 +67,19 @@ export class Screens {
 
   private sel: string | null = null;
   private selQuest: string | null = null;
+  private journalTab: JournalTab = 'active';
+  private selectedFind: string | null = null;
+  private wrongNotes = new Map<string, number>();
+  private observations = new Map<string, string>();
+  private conversations: { speaker: string; text: string }[] = [];
+  private replayTimers: number[] = [];
+  private awaitingEnding = false;
+  private creditsT = 0;
+  private deathCause = '';
   private dirty = false;
 
   private shopId: ShopId | null = null;
-  private shopTab: 'buy' | 'sell' | 'back' = 'buy';
+  private shopTab: 'buy' | 'sell' | 'back' | 'craft' = 'buy';
   private shopSel: string | null = null;
 
   private dlgView: any = null;
@@ -98,8 +106,8 @@ export class Screens {
   constructor(private ui: UI) {
     this.layer = ui.screenLayer;
     this.chart = new Chart(ui);
-    for (const k of ['win', 'small', 'shop', 'board', 'dlg', 'title', 'death', 'chat', 'context']) {
-      const e = el('scr' + (k === 'dlg' ? ' dlg' : k === 'title' ? ' title' : k === 'death' ? ' death' : ''));
+    for (const k of ['win', 'small', 'shop', 'board', 'dlg', 'title', 'death', 'chat', 'context', 'ending', 'credits', 'help']) {
+      const e = el('scr' + (['dlg', 'title', 'death', 'ending', 'credits'].includes(k) ? ' ' + k : ''));
       this.scr[k] = e;
       this.layer.appendChild(e);
     }
@@ -128,7 +136,8 @@ export class Screens {
       if (this.cur === 'dialog') this.hide();
     });
     ev.on('shop:open', (p) => this.open('shop', p.shop));
-    ev.on('player:died', () => {
+    ev.on('player:died', (e) => {
+      this.deathCause = e.killer?.name ?? '';
       this.deathT = 1.3;
     });
     ev.on('player:respawn', () => {
@@ -139,6 +148,21 @@ export class Screens {
     ev.on('rpg:inventory', inv);
     ev.on('rpg:gold', inv);
     ev.on('quest:tracker', inv);
+    ev.on('world:collect', inv);
+    ev.on('story:cue', (cue) => {
+      if (cue.id === 'journey_completed') this.awaitingEnding = true;
+      if (cue.id === 'uc_wrong_note') {
+        const id = G.quests?.currentStep?.('main_08_undercroft')?.id;
+        if (id) this.wrongNotes.set(id, (this.wrongNotes.get(id) ?? 0) + 1);
+      }
+    });
+    ev.on('quest:completed', (quest) => { if (quest.id === 'main_10_long_signal' && !G.journey) this.awaitingEnding = true; });
+    ev.on('actor:aggro', ({ actor }) => {
+      const name = actor.name;
+      if (this.observations.has(name)) return;
+      const clue = this.fieldClue(name);
+      if (clue) this.observations.set(name, clue);
+    });
   }
 
   /** True while the HUD should be out of the way. */
@@ -156,6 +180,8 @@ export class Screens {
     if (p === null) return this.close();
     if (this.cur === null) this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (p !== 'settings') this.bindPending = null;
+    if (p !== 'quests') this.stopReplay();
+    if (p === 'credits') this.creditsT = 24;
     if (p === 'character') p = 'inventory';
     if (p === 'dialog' && !G.dialog?.isOpen) return;
     if (p === 'shop') {
@@ -209,6 +235,7 @@ export class Screens {
 
   private hide() {
     if (this.cur === 'map') this.chart.unmount();
+    this.stopReplay();
     this.cur = null;
     for (const k in this.scr) this.scr[k].classList.remove('on');
     this.sync();
@@ -274,6 +301,14 @@ export class Screens {
 
   update(dt: number) {
     const inp = G.input;
+    if (this.awaitingEnding && this.cur === null && G.cam?.mode !== 'cinematic' && !G.boss?.active) {
+      this.awaitingEnding = false;
+      this.open('ending');
+    }
+    if (this.cur === 'credits') {
+      this.creditsT -= dt;
+      if (this.creditsT <= 0) { this.hide(); return; }
+    }
     if (this.deathT > 0) {
       this.deathT -= dt;
       if (this.deathT <= 0 && (G.player?.deadTimer ?? 1) > 0) {
@@ -355,6 +390,9 @@ export class Screens {
       case 'death': this.renderDeath(); break;
       case 'context': this.renderContext(); break;
       case 'chat': this.renderChat(); break;
+      case 'ending': this.renderEnding(); break;
+      case 'credits': this.renderCredits(); break;
+      case 'help': this.renderHelp(); break;
     }
   }
 
@@ -485,30 +523,41 @@ export class Screens {
   // ---- journal --------------------------------------------------------------------------------
 
   private questBody(): string {
-    const q = G.quests;
-    const j = q?.journal?.();
-    if (!j) return '<div class="col main"><div class="empty">No journal yet.</div></div>';
-    const all: any[] = [...j.active, ...j.completed];
-    if (!this.selQuest || !all.some((e) => e.id === this.selQuest)) this.selQuest = j.active[0]?.id ?? j.completed[0]?.id ?? null;
-    const row = (e: any) => `<div class="li ${e.kind}${e.id === this.selQuest ? ' sel' : ''}${e.status === 'active' ? '' : ' dis'}" data-act="quest" data-arg="${e.id}"><div class="pin">${icon(e.status === 'active' ? QUEST_PIN[e.kind] ?? 'p_side' : 'check')}</div><div><div class="lt">${esc(e.title)}</div><div class="ls">${e.kind === 'main' ? (e.chapter ? `Chapter ${e.chapter}` : 'Main quest') : e.kind === 'side' ? 'Side quest' : e.kind === 'bounty' ? 'Bounty' : 'Happening'}${e.level ? ` &middot; Level ${e.level}` : ''}${e.region ? ` &middot; ${esc(String(e.region).replace(/^./, (ch) => ch.toUpperCase()))}` : ''}</div></div>${e.tracked && e.status === 'active' ? '<div class="lr"><span class="badge gold">Tracked</span></div>' : ''}</div>`;
-    let list = `<div class="h2">Active</div>${j.active.length ? j.active.map(row).join('') : '<div class="empty">The road is quiet.</div>'}`;
-    if (j.completed.length) list += `<div class="h2" style="margin-top:2rem">Finished</div>${j.completed.map(row).join('')}`;
-    const cc = G.collectibles?.counts?.();
-    if (cc) {
-      const names: Record<string, string> = { shard: 'Signal shards', tablet: 'Echo tablets', vista: 'Vistas', cache: 'Caches' };
-      list += '<div class="h2" style="margin-top:2rem">Discoveries</div><div class="prog">' + Object.keys(cc).map((k) => `<div><b>${cc[k].have}</b> / ${cc[k].total}<small>${names[k] ?? k}</small><u><i style="--v:${cc[k].total ? cc[k].have / cc[k].total : 0}"></i></u></div>`).join('') + '</div>';
-    }
-    const e = all.find((x) => x.id === this.selQuest);
-    let side = '';
-    if (e) {
-      const steps = e.steps.map((s: any, i: number) => {
-        const curStep = e.status === 'active' && i === e.steps.length - 1;
-        const objs = curStep ? `<ul class="steps objs">${e.objectives.map((o: any) => `<li class="${o.done ? 'done' : 'cur'}">${esc(o.text)}${o.need > 1 ? ` <b style="display:inline;font:700 1.25rem var(--f-u)">${Math.min(o.have, o.need)}/${o.need}</b>` : ''}</li>`).join('')}</ul>` : '';
-        return `<li class="${curStep ? 'cur' : 'done'}"><b>${esc(s.title)}</b>${esc(s.journal)}${objs}</li>`;
-      }).reverse().join('');
-      side = `<span class="badge${e.kind === 'main' ? ' gold' : e.kind === 'bounty' ? ' red' : ''}">${e.kind === 'main' ? 'Main quest' : e.kind}</span><div class="h1" style="margin-top:0.6rem">${esc(e.title)}</div><div class="it">${esc(e.summary)}</div><ul class="steps">${steps}</ul>${e.status === 'active' ? `<div class="cardbtns"><div class="bt${e.tracked ? ' ghost' : ' gold'}" data-act="track" data-arg="${e.id}">${icon('p_quest')}${e.tracked ? 'Stop tracking' : 'Track'}</div></div>` : ''}`;
-    }
-    return `<div class="col main">${list}</div><div class="col side">${side}</div>`;
+    return journalBody({ tab: this.journalTab, quest: this.selQuest, find: this.selectedFind,
+      puzzleHints: this.wrongNotes, observations: this.observations, conversations: this.conversations });
+  }
+
+  private fieldClue(name: string): string {
+    if (/Clatter/i.test(name)) return 'When the pale claw lodges, the lash has a short opening. The back of its cut carries you uphill.';
+    if (/Pale Howler/i.test(name)) return 'The pale throat swells before it calls. Break the call before the pack closes.';
+    if (/Gilt Finback|Greyfin/i.test(name)) return 'Watch the split track. Firm ground stops the sand from carrying the false fin.';
+    if (/Gilded Warden/i.test(name)) return 'The hinged shield declares its protected side. Cross behind it when it plants.';
+    if (/Ray|Carrion/i.test(name)) return 'Read the shadow under the dive. Moving sideways lets the wing pass before it climbs.';
+    if (/Rusk/i.test(name)) return 'His lance declares the lane. At the end of a pass the rider can be caught with the lash.';
+    if (/Tyrant|Golem/i.test(name)) return 'The bright branch leads to the strike. The dim flank opens as the charge goes through the ground.';
+    if (/Cantor/i.test(name)) return 'The raised hand takes a breath of dust before the ring. The missing beat opens the chest.';
+    return '';
+  }
+
+  private stopReplay() {
+    for (const timer of this.replayTimers) clearTimeout(timer);
+    this.replayTimers.length = 0;
+  }
+
+  private replayVoices(raw: string) {
+    this.stopReplay();
+    if (!raw) { G.collectibles?.playVoices?.(); return; }
+    const voices = raw.split(',').map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i <= 4).slice(0, 5);
+    if (!voices.length) { G.collectibles?.playVoices?.(); return; }
+    const matches = this.layer.querySelectorAll<HTMLElement>('.scr.on .voice-strip li');
+    const pitch = [.8, .9, 1.06, 1.2];
+    voices.forEach((voice, i) => {
+      this.replayTimers.push(window.setTimeout(() => {
+        for (const mark of matches) mark.classList.toggle('sounding', Number(mark.dataset.voice) === voice);
+        if (voice < 4) G.audio?.play?.('signal_ping', { vol: .45, pitch: pitch[voice] });
+      }, 440 * i));
+    });
+    this.replayTimers.push(window.setTimeout(() => { for (const mark of matches) mark.classList.remove('sounding'); }, 440 * voices.length + 130));
   }
 
   // ---- settings -------------------------------------------------------------------------------
@@ -609,8 +658,15 @@ export class Screens {
     const r = G.rpg, m = G.motor;
     const info = saveInfo();
     const ago = info ? Math.max(0, Math.round((Date.now() - info.savedAt) / 60000)) : -1;
-    const hub = (act: string, arg: string, ic: string, name: string) => `<div class="hubb" data-act="${act}" data-arg="${arg}">${icon(ic)}${name}</div>`;
-    this.show('small', `<div class="dim" data-act="close"></div><div class="win small paper">${this.head('Paused', '', false)}<div class="body"><div class="col main"><div class="h1">${esc(G.discovery?.areaName || (m ? biomeNameAt(m.pos.x, m.pos.z) : 'Signal Dunes'))}</div><div class="muted">Level ${r?.level ?? 1}${ago >= 0 ? ` &middot; saved ${ago < 1 ? 'just now' : ago + ' min ago'}` : ''}</div><div class="hub">${hub('close', '', 'next', 'Resume')}${hub('tab', 'inventory', 'bag', 'Pack')}${hub('tab', 'quests', 'journal', 'Journal')}${hub('tab', 'map', 'map', 'Chart')}${hub('tab', 'chat', 'journal', 'Road Channel' + (this.ui.chatUnread ? ` · ${this.ui.chatUnread}` : ''))}${hub('tab', 'settings', 'settings', 'Settings')}${hub('title', '', 'back', 'Title')}</div><div class="unstuck"><div class="bt sm ghost" data-act="unstuck">Unstuck</div><small>Caught in the rocks? Press again to go back to your last rest.</small></div></div></div></div>`);
+    const hub = (act: string, arg: string, ic: string, name: string) => `<button type="button" class="hubb" data-act="${act}" data-arg="${arg}">${icon(ic)}<span>${name}</span></button>`;
+    const extra = G.trials?.current ? hub('leave-memory', '', 'back', 'Leave memory') : (G.journey?.completed || G.story?.has?.('game_complete')) ? hub('tab', 'ending', 'star', 'Journey record') : '';
+    const retry = G.story?.has?.('dry_run_retry') ? hub('retry-race', '', 'mount', 'Retry the Dry Run') : '';
+    const area = G.discovery?.areaName || (m ? biomeNameAt(m.pos.x, m.pos.z) : 'Signal Dunes');
+    this.show('small', `<div class="dim" data-act="close"></div><div class="win small paper pause-window">${this.head('Paused', '', false)}<div class="body"><div class="col main"><div class="h1">${esc(area)}</div><div class="muted">Level ${r?.level ?? 1}${ago >= 0 ? ` · saved ${ago < 1 ? 'just now' : ago + ' min ago'}` : ''}</div><div class="hub">${hub('close', '', 'next', 'Resume')}${hub('tab', 'inventory', 'bag', 'Pack')}${hub('tab', 'quests', 'journal', 'Journal')}${hub('tab', 'map', 'map', 'Chart')}${hub('tab', 'chat', 'talk', 'Road Channel' + (this.ui.chatUnread ? ` · ${this.ui.chatUnread}` : ''))}${hub('tab', 'settings', 'settings', 'Settings')}${hub('tab', 'help', 'journal', 'Controls')}${extra}${retry}</div><div class="pause-footer"><button type="button" class="bt ghost" data-act="unstuck">Unstuck</button><button type="button" class="bt ghost" data-act="title">Title screen</button></div></div></div></div>`);
+  }
+
+  private renderHelp() {
+    this.show('help', `<div class="dim" data-act="close"></div><div class="win paper help-window">${this.head('Controls', '', false)}<div class="body"><div class="col main">${controlGuide()}<button type="button" class="bt ghost" data-act="tab" data-arg="settings">Change controls</button></div></div></div>`);
   }
 
   // ---- shop -----------------------------------------------------------------------------------
@@ -619,6 +675,7 @@ export class Screens {
     const r = G.rpg, id = this.shopId;
     if (!r || !id) return;
     const def = SHOPS[id], shops = r.shops, tab = this.shopTab;
+    const crafting: { id: string; name: string; item: string; price: number; desc: string; materials: { name: string; have: number; need: number }[]; reason?: string }[] = r.crafting?.list?.(id) ?? [];
     let rows = '', card = '';
     if (tab === 'buy') {
       const list = shops.listing(id);
@@ -648,30 +705,45 @@ export class Screens {
         card = this.itemCard(ITEMS[b.id], 'sell', `<div class="bt gold" data-act="sell" data-arg="1">Sell &middot; ${one}</div>${b.count > 1 ? `<div class="bt" data-act="sell" data-arg="${b.count}">Sell all &middot; ${shops.sellValue(b.id, b.count)}</div>` : ''}`);
       }
       rows = `<div class="row" style="margin-bottom:1rem"><div class="bt sm ghost" data-act="sell-mats">Sell all materials</div></div>` + rows;
+    } else if (tab === 'craft') {
+      if (!crafting.some((entry) => entry.id === this.shopSel)) this.shopSel = crafting[0]?.id ?? null;
+      rows = crafting.map((work) => `<button type="button" class="li${work.id === this.shopSel ? ' sel' : ''}" data-act="shop-sel" data-arg="${esc(work.id)}"><span class="slot has">${icon(ITEMS[work.item]?.icon ?? 'bag')}</span><span><span class="lt">${esc(work.name)}</span><span class="ls">${esc(work.reason ?? 'Ready')}</span></span><span class="lr">${price(work.price)}</span></button>`).join('');
+      const entry = crafting.find((work) => work.id === this.shopSel);
+      if (entry) {
+        const list = entry.materials.map((mat) => `<li><span>${esc(mat.name)}</span><b>${mat.have} / ${mat.need}</b></li>`).join('');
+        card = `<div class="card craft-card"><div class="h1">${esc(entry.name)}</div><p>${esc(entry.desc)}</p><ul>${list}</ul>${entry.reason ? `<div class="note">${esc(entry.reason)}</div>` : ''}<button type="button" class="bt gold" data-act="craft" data-arg="${esc(entry.id)}"${entry.reason ? ' disabled' : ''}>${icon('coin')}Craft · ${entry.price}</button></div>`;
+      }
     } else {
       const list = shops.buybackList;
+      if (list.length && (this.shopSel === null || !list[Number(this.shopSel)])) this.shopSel = '0';
       list.forEach((b: any, i: number) => {
         const d = ITEMS[b.id];
-        if (d) rows += `<div class="li" data-act="buyback" data-arg="${i}"><div class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${icon(d.icon)}${b.count > 1 ? `<span class="ct">${b.count}</span>` : ''}</div><div><div class="lt">${esc(d.name)}</div><div class="ls">Tap to buy back</div></div><div class="lr">${price(b.price, r.gold >= b.price)}</div></div>`;
+        if (d) rows += `<div class="li${this.shopSel === String(i) ? ' sel' : ''}" data-act="shop-sel" data-arg="${i}"><div class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${icon(d.icon)}${b.count > 1 ? `<span class="ct">${b.count}</span>` : ''}</div><div><div class="lt">${esc(d.name)}</div><div class="ls">${b.count || 1} in this lot</div></div><div class="lr">${price(b.price, r.gold >= b.price)}</div></div>`;
       });
       if (!list.length) rows = '<div class="empty">Nothing sold this visit.</div>';
+      const i = Number(this.shopSel); const entry = list[i]; const d = entry ? ITEMS[entry.id] : null;
+      if (d) card = this.itemCard(d, 'buy', `<button type="button" class="bt gold" data-act="buyback" data-arg="${i}"${r.gold < entry.price ? ' disabled' : ''}>Buy back · ${entry.price}</button>`);
     }
-    const tabs = ([['buy', 'coin', 'Buy'], ['sell', 'bag', 'Sell'], ['back', 'back', 'Buy back']] as const).map(([t, ic, n]) => `<div class="tab${t === tab ? ' on' : ''}" data-act="shop-tab" data-arg="${t}">${icon(ic)}<span>${n}</span></div>`).join('');
-    this.show('shop', `<div class="dim" data-act="close"></div><div class="win paper">${this.head(esc(def.name), '')}<div class="tabs">${tabs}</div><div class="body"><div class="col main"><div class="it" style="margin-bottom:1.2rem">&ldquo;${esc(def.greeting)}&rdquo;</div>${rows}</div><div class="col side">${card}</div></div></div>`);
+    const pages = [['buy', 'coin', 'Buy'], ['sell', 'bag', 'Sell'], ['back', 'back', 'Buy back']];
+    if (crafting.length) pages.push(['craft', 'w_scimitar', 'Craft']);
+    const tabs = pages.map(([t, ic, n]) => `<button type="button" class="tab${t === tab ? ' on' : ''}" data-act="shop-tab" data-arg="${t}" aria-pressed="${tab === t}">${icon(ic)}<span>${n}</span></button>`).join('');
+    this.show('shop', `<div class="dim" data-act="close"></div><div class="win paper shop-window">${this.head(esc(def.name), '')}<div class="tabs">${tabs}</div><div class="body"><div class="col main shop-list">${rows}</div><div class="col side shop-detail">${card}</div></div></div>`);
   }
 
   // ---- bounty board ---------------------------------------------------------------------------
 
   private renderBoard() {
     const list: any[] = G.bounties?.list?.() ?? [];
-    const posters = list.map((b, i) => {
+    const posters = list.map((b) => {
       const lines = (b.poster?.[0] ?? []).map((l: string) => `<p>${esc(l)}</p>`).join('');
       const btn = b.state === 'offered' ? `<div class="bt" data-act="bounty-take" data-arg="${b.id}">Take the notice</div>`
         : b.state === 'ready' ? `<div class="bt gold" data-act="bounty-claim" data-arg="${b.id}">${icon('coin')}Claim reward</div>`
         : b.state === 'active' ? '<div class="bt ghost dis">Hunt in progress</div>' : '';
-      return `<div class="poster${b.state === 'done' ? ' done' : ''}" style="--rot:${((i * 37) % 5) * 0.5 - 1}deg"><div class="wl">${b.kind === 'elite' ? 'Wanted' : 'Notice'} &middot; Level ${b.level}</div><div class="sk2">${icon(b.kind === 'elite' ? 'skull' : 'bounty')}</div><div class="pn">${esc(b.title)}</div>${lines}<div class="rw"><span>${icon('coin')}${b.gold}</span><span>${icon('star')}${b.xp} XP</span></div>${btn}${b.state === 'done' ? '<div class="stamp">Paid</div>' : b.state === 'active' ? '<div class="stamp" style="border-color:#27467a;color:#27467a">Taken</div>' : ''}</div>`;
+      const best = b.record?.best ? `Best ${formatDuration(b.record.best)}${b.record.stamps ? ` · ${b.record.stamps} mastery knots` : ''}` : '';
+      return `<article class="poster${b.state === 'done' ? ' done' : ''}"><div class="wl">Level ${b.level}${b.state === 'done' ? ' · Paid' : b.state === 'active' ? ' · Taken' : ''}</div><canvas width="320" height="136" data-witness="${esc(b.id)}" role="img" aria-label="Witness sketch for ${esc(b.title.replace(/^Wanted: /i, ''))}"></canvas><div class="pn">${esc(b.title.replace(/^Wanted: /i, ''))}</div>${lines}${b.clause ? `<p class="mastery-clause">${esc(b.clause)}</p>` : ''}${best ? `<p class="hunt-best">${esc(best)}</p>` : ''}${b.gold || b.xp ? `<div class="rw"><span>${icon('coin')}${b.gold}</span><span>${icon('star')}${b.xp} XP</span></div>` : ''}${btn}</article>`;
     }).join('');
-    this.show('board', `<div class="dim" data-act="close"></div><div class="win paper">${this.head('Bounty Board', 'Lastwater')}<div class="body"><div class="col main">${posters ? `<div class="board">${posters}</div>` : '<div class="empty">The board is bare. Come back when the caravans are in.</div>'}</div></div></div>`);
+    const screen = this.show('board', `<div class="dim" data-act="close"></div><div class="win paper">${this.head('Bounty Board', 'Lastwater')}<div class="body"><div class="col main">${posters ? `<div class="board">${posters}</div>` : '<div class="empty">The board is bare. Come back when the caravans are in.</div>'}</div></div></div>`);
+    for (const canvas of screen.querySelectorAll<HTMLCanvasElement>('[data-witness]')) witnessDrawing(canvas, canvas.dataset.witness ?? '');
   }
 
   // ---- dialogue -------------------------------------------------------------------------------
@@ -679,18 +751,24 @@ export class Screens {
   private renderDialog() {
     const v = G.dialog?.current;
     if (!v) return;
+    if (v !== this.dlgView) {
+      const recent = this.conversations.at(-1);
+      if (!recent || recent.speaker !== v.speaker || recent.text !== v.text) this.conversations.push({ speaker: v.speaker, text: v.text });
+      if (this.conversations.length > 60) this.conversations.shift();
+    }
     this.dlgView = v;
     this.dlgText = v.text;
     this.dlgN = 0;
     this.dlgShown = -1;
     this.dlgDone = false;
     const you = /^you$/i.test(v.speaker) || v.speaker === G.player?.name;
-    const s = this.show('dlg', `<div class="dim"></div><div class="dbox paper typing" data-act="dlg-next"><div class="who${you ? ' you' : ''}">${esc(v.speaker)}${v.title && !you ? `<small>${esc(v.title)}</small>` : ''}</div><div class="txt"><span class="a"></span><span class="rest"></span></div><div class="choices"></div><div class="more"></div><div class="hint">${this.ui.layout === 'desktop' ? 'Space to continue' : 'Tap to continue'}</div></div>`);
+    const s = this.show('dlg', `<div class="dim"></div><div class="dbox paper typing" data-act="dlg-next"><div class="who${you ? ' you' : ''}">${esc(v.speaker)}${v.title && !you ? `<small>${esc(v.title)}</small>` : ''}</div><div class="txt"><span class="a"></span><span class="rest" aria-hidden="true"></span></div><div class="choices"></div><div class="more"></div><div class="dialogue-nav"><button type="button" data-act="dlg-next">Continue ${icon('next')}</button><button type="button" data-act="dlg-skip">Skip to choice</button></div></div>`);
     this.dlgBox = s.querySelector('.dbox');
     this.dlgA = s.querySelector('.a');
     this.dlgRest = s.querySelector('.rest');
     this.dlgRest!.textContent = v.text;
     this.dlgA!.style.whiteSpace = this.dlgRest!.style.whiteSpace = 'pre-line';
+    if (this.ui.settings.dialogueInstant) this.dlgFinish();
   }
 
   private stepDialog(dt: number) {
@@ -723,7 +801,7 @@ export class Screens {
     const plain = ch.length === 0 || (ch.length === 1 && !ch[0].tag && ch[0].text === 'Continue');
     if (!plain) {
       box.classList.add('pick');
-      box.querySelector('.choices')!.innerHTML = ch.map((c, i) => `<div class="choice ${c.tag ?? ''}" data-act="dlg-choice" data-arg="${i}"><span class="n">${i + 1}</span>${icon(CHOICE_ICON[c.tag ?? ''] ?? 'talk')}<span>${esc(c.text)}</span></div>`).join('');
+      box.querySelector('.choices')!.innerHTML = ch.map((c, i) => `<button type="button" class="choice ${c.tag ?? ''}" data-act="dlg-choice" data-arg="${i}"><span class="n" aria-hidden="true">${i + 1}</span>${icon(CHOICE_ICON[c.tag ?? ''] ?? 'talk')}<span>${esc(c.text)}</span></button>`).join('');
     }
   }
 
@@ -735,7 +813,7 @@ export class Screens {
       return;
     }
     const ch = this.dlgView?.choices ?? [];
-    if (ch.length > 1) return; // must pick
+    if (ch.length > 1 || (ch.length === 1 && (ch[0].tag || ch[0].text !== 'Continue'))) return;
     const before = d.current;
     d.advance();
     if (d.current === before && d.isOpen) d.close();
@@ -765,7 +843,15 @@ export class Screens {
 
   private renderDeath() {
     const line = DEATH_LINES[(G.rpg?.counters?.deaths ?? 0) % DEATH_LINES.length];
-    this.show('death', `<div class="dim"></div><h1>The sand takes you</h1><p>${line}</p><div class="bt" data-act="rise">Rise at the last camp</div>`);
+    this.show('death', deathBody(this.deathCause, String(G.deathHint || line), !!G.trials?.current));
+  }
+
+  private renderEnding() {
+    this.show('ending', endingBody());
+  }
+
+  private renderCredits() {
+    this.show('credits', creditsBody(this.ui.settings.reduceMotion));
   }
 
   // ============================================================================== actions
@@ -799,6 +885,23 @@ export class Screens {
       case 'sort': r.sortBag(); break;
       case 'pack-turn': this.preview.turn(Number(arg)); return;
       case 'quest': this.selQuest = arg; break;
+      case 'journal-view': this.journalTab = arg as JournalTab; this.stopReplay(); break;
+      case 'journal-find': this.selectedFind = arg; break;
+      case 'journal-chart': {
+        const find = G.collectibles?.def?.(arg);
+        if (!find || !G.collectibles?.isFound?.(arg)) return;
+        this.ui.chartPin = { x: find.x, z: find.z, y: find.y, label: find.name, kind: 'side', questId: `find-${arg}` };
+        this.open('map');
+        return;
+      }
+      case 'vista-route': {
+        const trail = G.collectibles?.vistaRoutes?.().find((entry: { vista: string }) => entry.vista === arg);
+        if (!trail) return;
+        this.ui.chartPin = { x: trail.x, z: trail.z, label: trail.name, kind: 'side', questId: 'vista-trail' };
+        this.open('map');
+        return;
+      }
+      case 'replay-voices': this.replayVoices(arg); return;
       case 'track': {
         const j = G.quests.journal();
         const e = j.active.find((x: any) => x.id === arg);
@@ -826,6 +929,7 @@ export class Screens {
         break;
       case 'quality': this.ui.settings.quality = parseInt(arg, 10); this.ui.applySettings(); break;
       case 'reload': {
+        if (this.cur !== 'title' && !this.fromTitle && !G.trials?.current) saveGame();
         const u = new URL(location.href);
         if (this.ui.settings.quality < 0) u.searchParams.delete('q');
         else u.searchParams.set('q', String(this.ui.settings.quality));
@@ -833,6 +937,9 @@ export class Screens {
         return;
       }
       case 'title': this.open('title'); return;
+      case 'end-credits': this.open('credits'); return;
+      case 'leave-memory': G.trials?.exit?.(); this.hide(); return;
+      case 'retry-race': if (G.journey?.retryRace?.()) this.hide(); return;
       case 'title-settings': this.cur = 'settings'; this.fromTitle = true; break;
       case 'continue': this.hide(); G.audio?.unlock?.(); return;
       case 'new-cancel': this.armNew = false; break;
@@ -851,8 +958,12 @@ export class Screens {
         this.ui.toast(res === 'moved' ? 'You find your footing.' : 'You make your way back to your last rest.', 'info');
         return;
       }
-      case 'rise': if ((G.player?.deadTimer ?? 0) > 0) G.player.respawn(); else this.hide(); return;
-      case 'shop-tab': this.shopTab = arg as 'buy' | 'sell' | 'back'; this.shopSel = null; break;
+      case 'rise':
+        if (G.trials?.current) { G.trials.exit(); this.hide(); }
+        else if ((G.player?.deadTimer ?? 0) > 0) G.player.respawn();
+        else this.hide();
+        return;
+      case 'shop-tab': this.shopTab = arg as typeof this.shopTab; this.shopSel = null; break;
       case 'shop-sel': this.shopSel = arg; break;
       case 'buy': this.shopResult(r.shops.buy(this.shopId, arg, 1)); break;
       case 'sell': if (this.shopSel) this.shopResult(r.shops.sell(this.shopSel, parseInt(arg, 10) || 1)); break;
@@ -862,9 +973,23 @@ export class Screens {
         break;
       }
       case 'buyback': this.shopResult(r.shops.buyback(parseInt(arg, 10))); break;
+      case 'craft':
+        if (!r.crafting?.craft?.(this.shopId, arg)) this.ui.toast('Crafting materials are unavailable.', 'warn');
+        break;
       case 'bounty-take': G.bounties?.accept(arg); break;
       case 'bounty-claim': G.bounties?.turnIn(arg); break;
       case 'dlg-next': this.dlgNext(); return;
+      case 'dlg-skip': {
+        for (let i = 0; i < 12 && G.dialog?.isOpen; i++) {
+          const current = G.dialog.current;
+          if (!current) break;
+          if (current !== this.dlgView) this.renderDialog();
+          this.dlgFinish();
+          this.dlgNext();
+          if (G.dialog.current === current) break;
+        }
+        return;
+      }
       case 'dlg-choice': this.dlgChoose(parseInt(arg, 10)); return;
       case 'map-zoom': this.chart.zoom(parseFloat(arg)); return;
       case 'map-center': this.chart.center(); return;
@@ -895,7 +1020,11 @@ export class Screens {
     this.ui.zoneMap.reset();
     this.ui.chartPin = null;
     this.ui.hud.resetTips();
-    this.sel = this.selQuest = null;
+    this.sel = this.selQuest = this.selectedFind = null;
+    this.journalTab = 'active';
+    this.observations.clear();
+    this.conversations.length = 0;
+    this.wrongNotes.clear();
     this.hide();
     G.audio?.unlock?.();
   }

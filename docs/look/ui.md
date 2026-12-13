@@ -47,3 +47,11 @@ Source `e209813`. The existing capture set is [HUD](../media/hud/README.md) and 
 - §7.2, §7.9, §8.1 | Reuse equipped humanoid geometry and a settled ground pose. Local orthographic preview at 304 × 386 px, one shared renderer, no shadow maps, asynchronous pixel readback once per equipment or view change. Body and weapon materials need the existing atmosphere declarations. A no-fog scene omitted them, so the preview keeps a fog object and places the lens 3.3 m away.
 - The [Chart](ui-proof/chart-portrait.jpg) displayed the full zone, continuous fog, searchable discoveries, legend and working zoom/recenter in the 402 × 874 browser viewport. Dungeon sections come from the existing room, stair and door layout.
 - The [Pack](ui-proof/pack-portrait.jpg) rendered the equipped L1 heroine and scimitar while the game was paused. Existing item slots stay usable. Settings now exposes per-stance aim, keyboard and pad bindings, picture, volume, captions, text scale and motion controls.
+
+### Narrative and services checkpoint
+
+- The Journal opens the active and finished story, read-back for found tablets, vistas and clues, a controls page shown in active bindings, recent dialogue, and observed hunt notes. The local Road Channel shows neighbors and selectable reports, party members and combat history.
+- The Board has nine locally drawn witness silhouettes. Crafting, buyback inspection and trades keep the list beside the selected item. Opening the menu or changing orientation cancels interrupted holds.
+- The ending ledger takes its numbers from the recorded expedition, then rolls credits and returns control. The death panel uses the encounter's cause and clue when supplied by combat.
+- After the first render, the loader now exposes the live canvas alone during its 420 ms dissolve. The live title interface appears when that transition is done. This closes the double title exposure seen in integration.
+- UI branch build and typecheck passed. All 80 Vitest tests passed across six files. Hardware response, full route completion, and independent art scoring remain integration release gates.
