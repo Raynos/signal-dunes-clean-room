@@ -62,7 +62,7 @@ export class DesertSocial {
   private reportCursor = 0;
   private nextMessage = 1;
   private tick = 0;
-  private lastReply = -10;
+  private readonly lastReply = new Map<ReplyId, number>();
   private lastReport = '';
   private eventNotice: { id: string; result: string; x: number; z: number; name: string; awayAt: number } | null = null;
 
@@ -143,10 +143,10 @@ export class DesertSocial {
   }
 
   reply(id: ReplyId): boolean {
-    if (this.quiet() || this.now - this.lastReply < 1.2) return false;
+    if (this.quiet() || this.now - (this.lastReply.get(id) ?? -10) < 1.2) return false;
     const p = G.motor?.pos;
     if (!p) return false;
-    this.lastReply = this.now;
+    this.lastReply.set(id, this.now);
     const event = G.happenings?.active;
     const here = this.travelers.reduce((a, b) => sqDist(p, a.view.pos) < sqDist(p, b.view.pos) ? a : b);
     const road = this.routes.levelBand(p.x, p.z);
@@ -345,7 +345,7 @@ export class DesertSocial {
     this.messages.length = 0;
     this.unread = this.now = this.reportCursor = this.tick = 0;
     this.reportAt = 47;
-    this.lastReply = -10;
+    this.lastReply.clear();
     this.lastReport = '';
     this.eventNotice = null;
     for (const t of this.travelers) {

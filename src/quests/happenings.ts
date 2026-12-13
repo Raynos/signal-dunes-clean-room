@@ -23,6 +23,7 @@ export interface CaravanIntercept { site: Site; seconds: number; status: 'moving
 
 export class Happenings {
   active: ActiveHappening | null = null;
+  get frozen(): boolean { return !!this.active && this.protectedPlay(); }
   caravan: CaravanEvent | null = null;
   private readonly remains = new RoadAftermaths();
   get aftermath() { return this.remains.list; }
@@ -72,6 +73,12 @@ export class Happenings {
     if (this.quests.mountedKind === 'singer') return 'riding';
     if (this.quests.currentStep('main_02_lastwater')?.id === 'load') return 'training';
     return null;
+  }
+
+  private protectedPlay(): boolean {
+    return this.quests.inSetPiece() || inDungeon() || !!G.dialog?.isOpen ||
+      (this.quests.mountedKind === 'singer' && this.active?.id !== 'singer_surfaces') ||
+      G.quests?.currentStep('main_02_lastwater')?.id === 'load';
   }
 
   private finale(): boolean {
@@ -169,12 +176,14 @@ export class Happenings {
         this.cooldowns[a.id] = this.defs.get(a.id)?.cooldown ?? 0;
         return;
       }
-      a.elapsed += dt;
-      if (this.caravan) this.caravan.update(dt, this.quests.currentStep(a.questId)?.id ?? '');
+      if (!this.frozen) {
+        a.elapsed += dt;
+        if (this.caravan) this.caravan.update(dt, this.quests.currentStep(a.questId)?.id ?? '');
+      }
       const p = playerPos();
       // Walked away, or a story moment took over: end quietly.
       const gone = p && Math.hypot(p.x - a.site.x, p.z - a.site.z) > HAPPENING_PACING.leash;
-      if (gone || this.quests.inSetPiece() || this.finale() || inDungeon() || (this.quests.mountedKind === 'singer' && a.id !== 'singer_surfaces')) this.quests.fail(a.questId);
+      if ((!this.frozen && gone) || this.finale()) this.quests.fail(a.questId);
       return;
     }
     this.quiet = Math.max(0, this.quiet - dt);

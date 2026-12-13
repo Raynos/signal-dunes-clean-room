@@ -225,7 +225,16 @@ export interface FlagObj extends ObjBase {
   /** Numeric flag must be >= min (tracker shows have/need). */
   min?: number;
 }
-export interface DefendWave { at: number; enemy: string; count: number; r?: number; rank?: 'normal' | 'rare' | 'elite' }
+export interface DefendWave {
+  at: number;
+  enemy: string;
+  count: number;
+  r?: number;
+  rank?: 'normal' | 'rare' | 'elite';
+  origin?: Pick<Spot, 'x' | 'z' | 'y'>;
+  tag?: string;
+  cue?: string;
+}
 export interface DefendObj extends ObjBase {
   type: 'defend';
   seconds: number;

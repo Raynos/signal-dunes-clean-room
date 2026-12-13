@@ -10,6 +10,7 @@ import { Bounties } from './bounties';
 import { Happenings } from './happenings';
 import { Collectibles } from './collectibles';
 import { Journey } from './journey';
+import { FieldJournal } from './fieldNotes';
 import { MAIN_QUEST } from './content/mainQuest';
 import { SIDE_QUESTS } from './content/sideQuests';
 import { NPC_SCRIPTS } from './content/npcDialogue';
@@ -48,6 +49,8 @@ export function initQuests(): QuestRuntime {
   G.collectibles = collectibles;
   const journey = new Journey();
   G.journey = journey;
+  const field = new FieldJournal();
+  G.fieldJournal = field;
   // Register content last: chapter 1 auto-starts as soon as it is registered.
   quests.register([...MAIN_QUEST, ...SIDE_QUESTS]);
 
@@ -67,6 +70,7 @@ export function initQuests(): QuestRuntime {
       registerSave('quests', { save: () => quests.serialize(), load: (d) => quests.deserialize(d), reset: () => quests.reset() });
       registerSave('bounties', { save: () => bounties.serialize(), load: (d) => bounties.deserialize(d), reset: () => bounties.reset() });
       registerSave('journey', { save: () => journey.serialize(), load: (d) => journey.deserialize(d), reset: () => journey.reset() });
+      registerSave('field_notes', { save: () => field.serialize(), load: (d) => field.load(d), reset: () => field.load(null) });
       registerSave('happenings', { save: () => happenings.serialize(), load: (d) => happenings.deserialize(d), reset: () => happenings.reset() });
     },
   };

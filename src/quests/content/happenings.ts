@@ -6,6 +6,7 @@ import { catmullRom2 } from '../../core/math';
 import { BIOMES, ROADS, TOWN, type BiomeId } from '../../world/zone';
 import type { Action, Cond, QuestDef } from '../types';
 import { happenGold, happenXp, optionalXp } from '../xp';
+import { caravanFlanks } from '../caravanEvent';
 
 export interface Site {
   x: number;
@@ -120,6 +121,7 @@ export const HAPPENINGS: HappeningDef[] = [
     site: (p, _l, rng) => pickRoadPoint(p, rng, 45, 118),
     build: (s, lvl) => {
       const [a, b] = attackers(lvl);
+      const flanks = caravanFlanks(s);
       return {
         summary: 'A caravan is under attack on the road. Get there, and keep it standing.',
         rewards: { xp: happenXp(lvl), gold: happenGold(lvl), items: [['bitter_coffee', 2]] },
@@ -141,7 +143,10 @@ export const HAPPENINGS: HappeningDef[] = [
             objectives: [{
               type: 'defend', seconds: 70, at: { x: s.x, z: s.z, r: 28 }, grace: 14, text: 'Keep the wagon standing',
               waves: [
-                { at: 0, enemy: b, count: 1 }, { at: 18, enemy: a, count: 2 }, { at: 36, enemy: b, count: 2 }, { at: 54, enemy: a, count: 2 },
+                { at: 1.2, enemy: b, count: 1, origin: flanks[0], r: 4, tag: 'hap_caravan_attack' },
+                { at: 19, enemy: a, count: 2, origin: flanks[1], r: 4, tag: 'hap_caravan_attack' },
+                { at: 37, enemy: b, count: 2, origin: flanks[2], r: 4, tag: 'hap_caravan_attack' },
+                { at: 55, enemy: a, count: 2, origin: flanks[3], r: 4, tag: 'hap_caravan_attack' },
               ],
             }],
           },

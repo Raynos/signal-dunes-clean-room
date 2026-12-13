@@ -5,6 +5,7 @@ import { SLEEPER } from '../world/zone';
 import { actorIs } from '../quests/runtime';
 import type { Rpg } from './rpg';
 import { beginMemorySave, endMemorySave, registerSave, requestSave } from './save';
+import type { Combat } from '../combat/combat';
 
 export type MemoryFight = 'rusk' | 'cantor' | 'uzur';
 export type MemoryId = MemoryFight | 'relay';
@@ -118,7 +119,9 @@ export class Memories {
     const m = G.motor;
     if (!m) return false;
     G.input?.consume?.('interact');
-    (G.combat as typeof G.combat & { holster?: () => void })?.holster?.();
+    const c = G.combat as Combat;
+    c?.cancelInput?.();
+    c?.setStance?.('none', true);
     G.rpg?.setHp?.(Math.max(1, G.rpg.hp));
     if (G.player) G.player.invulnTime = Math.max(G.player.invulnTime || 0, 2.4);
     let spot: Place | null = null;
@@ -197,6 +200,7 @@ export class Memories {
     }
     G.projectiles?.clear?.(this.snapshot?.projectileMark);
     G.wakes?.clear?.();
+    (G.combat as Combat)?.cancelInput?.();
     G.motor?.cancelGrapple?.();
     G.motor?.setExternal?.(false);
     G.interact?.remove?.('leave_memory');

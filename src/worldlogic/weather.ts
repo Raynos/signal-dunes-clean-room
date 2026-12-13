@@ -111,7 +111,7 @@ export class Weather {
     const condition = this.preview ? conditions(this.preview) : armed ? { kind: 'storm', intensity: 0.5 } as const
       : dawn || storyNight || firstRoad ? CLEAR
       : inGlassScene ? { kind: 'lightning', intensity: 0.8 } as const
-      : this.event.kind !== 'clear' ? this.event
+      : this.event.kind !== 'clear' && !G.happenings?.frozen ? this.event
       : this.story.kind === 'lightning' || this.story.kind === 'storm' ? CLEAR : this.story;
     const i = condition.intensity;
     const mix = condition.kind === 'storm' ? i : condition.kind === 'lightning' ? 0.55 * i : condition.kind === 'wind' ? 0.12 * i : 0;

@@ -73,7 +73,7 @@ export class Journey {
       tablets: inventory?.tablet.have ?? 0,
       vistas: inventory?.vista.have ?? 0,
       caches: inventory?.cache.have ?? 0,
-      hunts: quests?.completed.filter((q: { id: string }) => q.id.startsWith('bounty_elite_')).length ?? 0,
+      hunts: G.bounties?.list?.().filter((b: { kind: string; state: string }) => b.kind === 'elite' && b.state === 'done').length ?? 0,
       sideStories: quests?.byKind?.side?.completed.length ?? 0,
       oldSalt: !!G.story?.has('caravans_return'),
     };
