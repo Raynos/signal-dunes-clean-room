@@ -314,7 +314,8 @@ export class Combat implements CombatApi {
     G.wakes?.update(dt);
     this.tickTimers(dt);
     const dead = m.state === 'dead' || !(G.player?.alive ?? true);
-    const live = !!inp && inp.gameplayEnabled !== false && !G.paused && !dead;
+    const live = !!inp && inp.gameplayEnabled !== false && !G.paused && !dead
+      && G.uzur?.state!=='heart' && G.uzur?.state!=='collapse';
 
     // Motor took over (dodge, stagger, grapple, death): drop what we were doing.
     if (this.acting) this.checkInterrupts();

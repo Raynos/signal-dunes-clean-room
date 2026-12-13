@@ -51,6 +51,27 @@ function stratum(b:Stratum,mat:THREE.Material) {
   const centre=b.base;
   const bottom=b.baseRing;
   f.close(b.top,false,.82);
+  if(!b.side){
+    // Five chisel-cut mouths at the end of the long call. The bevel lies
+    // proud of the stone by a palm's width and breaks the line of the sun.
+    for(let i=0;i<5;i++) {
+      const a=i*T/5,cx=1.32*Math.sin(a),cy=1.32*Math.cos(a);
+      const ring=(r:number,h:number)=>Array.from({length:10},(_,j)=>{
+        const d=j*T/10+a;
+        return v(cx+r*Math.sin(d),cy+r*Math.cos(d),h).add(centre);
+      });
+      const bands=[ring(.29,-.02),ring(.25,.08),ring(.193,.092),ring(.15,.04),ring(.134,.018)];
+      for(let k=1;k<bands.length;k++)f.join(bands[k-1],bands[k],k===2?.34:0);
+      f.close(bands[4]);
+    }
+    // Thin fractured channels carry light away from the sockets.
+    const tracks=(r:number,z:number)=>Array.from({length:60},(_,i)=>{
+      const angle=i*T/60;
+      return v(r*Math.sin(angle),r*Math.cos(angle),z).add(centre);
+    });
+    f.join(tracks(1.54,.01),tracks(1.37,.032));
+    f.join(tracks(1.08,.01),tracks(1.17,.032));
+  }
   const slope=b.top.map((p,i)=>p.clone().lerp(bottom[i],0.16+rng()*.11));
   f.join(b.top,slope,.24);
   const lower=slope.map((p,i)=>p.clone().lerp(bottom[i],.24+rng()*.28));
@@ -147,6 +168,23 @@ class Quartz {
     this.vertex(px-dy*d,py+dx*d,z,.53*k,warm);
     this.vertex(px+.03,py,z+h,k,warm);
   }
+  private jewel(q:V,i:number,h:number,k:number) {
+    const phi=T*i/5;
+    const px=q.x+Math.sin(phi)*1.32,py=q.y+Math.cos(phi)*1.32;
+    const color=i===4?.2:.86;
+    for(let j=0;j<6;j++) {
+      const a=phi+j*T/6,b=a+T/6;
+      const ax=px+.118*Math.sin(a),ay=py+.118*Math.cos(a),bx=px+.118*Math.sin(b),by=py+.118*Math.cos(b);
+      const az=q.z+.052+.31*h,bz=az+.016*Math.sin(2*a);
+      const gain=k*(.74+.23*Math.sin(7*a));
+      this.vertex(ax,ay,az,.8*gain,color);
+      this.vertex(bx,by,bz,gain,color);
+      this.vertex(px,py,q.z+h,1.42*k,color);
+      this.vertex(ax,ay,az,gain,color);
+      this.vertex(bx,by,bz,.48*gain,color);
+      this.vertex(px,py,q.z-.08,.13*gain,color);
+    }
+  }
   update(s:Shoulder,t:number) {
     this.used=0;
     const owner=s.owner;
@@ -157,7 +195,10 @@ class Quartz {
       const pulse=.85+.15*Math.sin(3*t+b.index);
       const k=(swell?2.16:1)*pulse;
       // A bright wedge inside an irregular cluster, seen from above and below.
-      for(let i=-2;i<=2;i++) {
+      // Reaching the summit uncovers the fifth cut. Retract the distant
+      // beacon so the socket and the player's hand remain visible.
+      const opened=!b.side && (s.support===b || owner.state==='heart');
+      if(!opened)for(let i=-2;i<=2;i++) {
         const r=i*.29;
         const j=s.fold*Math.sin(37*t+i)*.071;
         this.chip(grip,r+j,-r*.66,1.86-Math.abs(i)*.48,k,i*.68);
@@ -166,11 +207,11 @@ class Quartz {
       if(!summit && b!==s.support && b!==s.transfer)continue;
       const r=summit?1.34:2.81;
       const n=summit?48:32;
-      const weight=(s.braced && b===s.support?1.6:.6)+s.fold*.48;
+      const weight=(opened?.46:1)*((s.braced && b===s.support?1.6:.6)+s.fold*.48);
       for(let i=0;i<n;i++) {
         if(summit?i%10>=8:i%4===0)continue;
         const a=T*i/n,d=T*(i+.84)/n,dx=Math.cos(a),dy=Math.sin(a),ex=Math.cos(d),ey=Math.sin(d);
-        const w=summit?.19:.12;
+        const w=summit?.064:.12;
         this.vertex(q.x+dx*r,q.y+dy*r,q.z+.032,weight);
         this.vertex(q.x+ex*r,q.y+ey*r,q.z+.032,weight);
         this.vertex(q.x+dx*(r-w),q.y+dy*(r-w),q.z+.032,weight*.39);
@@ -180,8 +221,12 @@ class Quartz {
       }
       if(summit) {
         for(let i=0;i<4;i++){
-          const a=T*i/5;
-          this.chip(q,1.32*Math.sin(a),1.32*Math.cos(a),1.17,1.17,a,.88);
+          if(opened)this.jewel(q,i,.31,.72+.13*Math.cos(t+i));
+          else this.chip(q,1.32*Math.sin(T*i/5),1.32*Math.cos(T*i/5),.66,1.17,T*i/5,.88);
+        }
+        if(owner.state==='heart'){
+          const k=Math.min(1,Math.max(0,(owner.stateT-1.1)/.16));
+          if(k>0)this.jewel(q,4,.32*k,1.19);
         }
       }
     }

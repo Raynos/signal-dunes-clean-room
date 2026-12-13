@@ -66,6 +66,7 @@ export class Clatter extends Beast {
     const hammer = impact ? bump(t,.26,.45,1) : 0;
     const lift = cut && p.action==='emerge' ? bump(t,0,.148,.465) : 0;
     const buried = p.buried;
+    const dive = cut ? ramp(buried,.35,.98) : 0;
     const side = p.side || 1;
     const locked = rake && recovering ? 1-ramp(t,.83,.995) : 0;
     const front = this.sample(0,-1.2), back = this.sample(0,1.2);
@@ -78,8 +79,8 @@ export class Clatter extends Beast {
     this.phase=(this.phase+dt*strideRate*min(1,this.spd/.4))%1;
     const rock=sin(this.phase*2*PI)*run;
     b.keel.position.y += .042*breath + .09*rock*rock - .121*Math.abs(this.roll) + .51*raised
-      - .16*locked - .46*breakK - .3*hammer - .52*this.sleep - .78*dp - 2.23*buried + .215*lift - .063*tap;
-    b.keel.rotation.set(this.pitch*.81 + .269*raised - .096*locked - .294*buried - .14*hammer - .127*breakK,
+      - .16*locked - .46*breakK - .3*hammer - .52*this.sleep - .78*dp - 2.23*buried - .72*dive + .215*lift - .063*tap;
+    b.keel.rotation.set(this.pitch*.81 + .269*raised - .096*locked - .294*buried + .26*dive - .14*hammer - .127*breakK,
       .037*rock + (sweep ? (ramp(t,0,.58)-.55)*side*.174 : 0),
       this.roll*.81+.05*rock - side*(.153*breakK+.057*locked) + dp*.232, 'ZXY');
     b.mantle.rotation.x = .033*breath + .074*lift - .11*hammer + .132*raised;
@@ -117,7 +118,7 @@ export class Clatter extends Beast {
         leg.down=plant;
         target.applyMatrix4(this.inverse);
         const h = this.sample(target.x,target.z);
-        target.y=h+.025+.405*run*step.y+dp*.34+(leg.index===0?.675:0)*raised;
+        target.y=h+.025+.405*run*step.y+dp*.34+(leg.index===0?.675:0)*raised-2.6*dive;
         target.applyMatrix4(parentInv);
         leg.ik.solve(target,pole.set(.585*s,1,leg.index*.27-.27));
       }
@@ -148,7 +149,7 @@ export class Clatter extends Beast {
       }
       x+=.41*raised-.57*buried;
       z+=.383*raised+.329*dp+.322*this.sleep;
-      h+=1.2*raised-.326*hammer-.272*breakK-.267*this.sleep-.326*dp-.361*buried;
+      h+=1.2*raised-.326*hammer-.272*breakK-.267*this.sleep-.326*dp-.361*buried-2.44*dive;
       target.set(s*x, h+this.sample(s*x,z),z).applyMatrix4(parentInv);
       arm.arm.solve(target,pole.set(s,-.382,.435));
       // Undo the elbow's rotation before placing the broad scratching hand in the

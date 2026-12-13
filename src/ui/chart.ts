@@ -16,6 +16,8 @@ const FLOOR_ROOMS: Record<Floor, string[]> = {
 const FLOOR_FOCUS: Record<Exclude<Floor, 'surface'>, string> = { hall: 'hall', stair: 'stair', loft: 'loft', cantor: 'chamber' };
 const INK = '#233346';
 const ACCENT = '#9c6632';
+const SURVEY_GOLD = '#edc789';
+const SCALE_STOPS = [5, 10, 20, 50, 100, 200] as const;
 const MAP_LEGEND: [string, string][] = [['p_quest', 'Story route'], ['p_side', 'Pin'], ['p_town', 'Settlement'], ['p_vista', 'Vista'], ['p_elite', 'Hunt'], ['p_dungeon', 'Descent']];
 
 type Place = { id: string; x: number; y?: number; z: number; name: string; kind: string; blurb?: string; level?: number; floor: Floor };
@@ -126,7 +128,7 @@ export class Chart {
     const size = this.floor === 'surface' ? ZONE_SIZE : 98;
     const before = this.minScale;
     this.minScale = Math.min(this.w, this.h) / size * .91;
-    this.scale = this.scale ? this.scale * this.minScale / before : this.minScale * (this.floor === 'surface' ? 1 : 1.32);
+    this.scale = this.scale ? this.scale * this.minScale / before : this.minScale * (this.floor === 'surface' ? 1.48 : 1.32);
     this.clamp();
   }
 
@@ -242,7 +244,8 @@ export class Chart {
     const tracked = !!this.ui.chartPin;
     const manual = tracked ? '<button type="button" class="chart-pin secondary" data-act="map-clear">Clear map pin</button>' : '';
     if (!p) {
-      target.innerHTML = finalName ? `<h3>${esc(finalName)}</h3>${route ? `<p>${Math.round(route.distance)} m · ${esc(floorName(route.final.floor))}</p><small>${esc(route.next.name)}</small>` : ''}${manual}` : '';
+      const readout = route ? `<p class="route-readout">${icon('next')}${Math.round(route.distance)} m · ${esc(floorName(route.final.floor))}</p>${route.next.name !== finalName ? `<small>${esc(route.next.name)}</small>` : ''}` : '';
+      target.innerHTML = finalName ? `<h3>${esc(finalName)}</h3>${readout}${manual}` : '';
       return;
     }
     const band = G.routes?.levelBand?.(p.x, p.z);
@@ -267,10 +270,11 @@ export class Chart {
 
   private resetView() {
     this.scale = 0;
-    const id = this.floor === 'surface' ? '' : FLOOR_FOCUS[this.floor];
-    const room = UNDERCROFT_LAYOUT.rooms.find((r) => r.id === id);
-    this.x = room ? (room.min.x + room.max.x) / 2 : 0;
-    this.z = room ? (room.min.z + room.max.z) / 2 : 0;
+    const position = G.motor?.pos ?? PLAYER_START;
+    const floor = this.floor;
+    const room = floor === 'surface' ? null : UNDERCROFT_LAYOUT.rooms.find((r) => r.id === FLOOR_FOCUS[floor]);
+    this.x = room ? (room.min.x + room.max.x) / 2 : position.x;
+    this.z = room ? (room.min.z + room.max.z) / 2 : position.z;
   }
 
   select(id: string, centre = true) {
@@ -400,11 +404,14 @@ export class Chart {
     if (!c || !this.w || !this.h) return;
     const { dpr, w, h, scale } = this;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.fillStyle = '#ede0c4';
+    c.fillStyle = '#101d2d';
     c.fillRect(0, 0, w, h);
     if (this.floor === 'surface') {
       c.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * this.px(0), dpr * this.py(0));
-      this.ui.zoneMap.draw(c);
+      this.ui.zoneMap.draw(c, true, 'survey');
+      c.strokeStyle = '#dabf8f85';
+      c.lineWidth = 1 / scale;
+      c.strokeRect(-ZONE_HALF, -ZONE_HALF, ZONE_SIZE, ZONE_SIZE);
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.drawGrid(c, 50);
     } else {
@@ -415,11 +422,11 @@ export class Chart {
     this.drawPlaces(c);
     this.drawPlayer(c);
     this.drawCompass(c);
-    const distance = this.floor === 'surface' ? (this.scale > 2 ? 25 : 100) : 10;
+    const distance = [...SCALE_STOPS].reverse().find((step) => step * scale <= Math.min(w * .24, 145)) ?? 5;
     const label = this.root?.querySelector<HTMLElement>('.chart-scale');
     if (label) {
       label.textContent = `${distance} m`;
-      label.style.width = `${Math.min(this.w * .32, distance * this.scale)}px`;
+      label.style.width = `${distance * this.scale}px`;
     }
   }
 
@@ -429,7 +436,7 @@ export class Chart {
     c.beginPath();
     for (let x = xmin; this.px(x) < this.w; x += step) { c.moveTo(this.px(x), 0); c.lineTo(this.px(x), this.h); }
     for (let z = zmin; this.py(z) < this.h; z += step) { c.moveTo(0, this.py(z)); c.lineTo(this.w, this.py(z)); }
-    c.strokeStyle = '#63564728';
+    c.strokeStyle = '#b5bfc229';
     c.lineWidth = .6;
     c.stroke();
   }
@@ -520,17 +527,20 @@ export class Chart {
     for (const area of Object.values(BIOMES)) {
       if (area.id === 'oasis') continue;
       const pX = this.px(area.x), pY = this.py(area.z);
-      if (pX < 24 || pX > this.w - 24 || pY < 22 || pY > this.h - 22) continue;
-      this.mapLabel(c, area.name, pX, pY - 3, 13);
-      this.mapLabel(c, `${area.levelRange[0]}–${area.levelRange[1]}`, pX, pY + 10, 11);
+      if (pX < 18 || pX > this.w - 18 || pY < 35 || pY > this.h - 62) continue;
+      this.mapLabel(c, area.name, pX, pY - 4, 16);
+      this.mapLabel(c, `${area.levelRange[0]}–${area.levelRange[1]}`, pX, pY + 12, 11);
     }
   }
 
   private mapLabel(c: CanvasRenderingContext2D, value: string, x: number, y: number, size: number) {
     c.font = `650 ${size}px "Cormorant Garamond", Georgia, serif`;
+    const inset = c.measureText(value).width / 2 + 6;
+    if (inset * 2 > this.w) return;
+    x = Math.max(inset, Math.min(this.w - inset, x));
     c.textBaseline = 'top'; c.textAlign = 'center'; c.lineJoin = 'round';
-    c.strokeStyle = '#efe2c8'; c.lineWidth = 2.8; c.strokeText(value, x, y);
-    c.fillStyle = INK; c.fillText(value, x, y);
+    c.strokeStyle = '#101d2ce8'; c.lineWidth = 3.2; c.strokeText(value, x, y);
+    c.fillStyle = '#f4e5c8'; c.fillText(value, x, y);
   }
 
   private drawPlayer(c: CanvasRenderingContext2D) {
@@ -542,11 +552,15 @@ export class Chart {
   }
 
   private drawCompass(c: CanvasRenderingContext2D) {
-    const x = 35, y = 44;
-    c.save(); c.translate(x, y); c.beginPath(); c.arc(0, 0, 14, 0, Math.PI * 2);
-    c.strokeStyle = '#514736'; c.lineWidth = 1; c.stroke();
-    c.fillStyle = INK; c.beginPath(); c.moveTo(0, -15); c.lineTo(4, 0); c.lineTo(0, 3); c.lineTo(-4, 0); c.closePath(); c.fill();
-    c.strokeStyle = INK; c.beginPath(); c.moveTo(0, -15); c.lineTo(0, 15); c.moveTo(-15, 0); c.lineTo(15, 0); c.stroke();
-    c.font = '700 11px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText('N', 0, -18); c.restore();
+    c.save(); c.translate(38, 46);
+    c.beginPath(); c.arc(0, 0, 26, 0, Math.PI * 2);
+    c.fillStyle = '#101d2eed'; c.fill();
+    c.strokeStyle = '#c9965c'; c.lineWidth = 1; c.stroke();
+    c.beginPath(); c.arc(0, 0, 13, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.moveTo(0, -14); c.lineTo(4, 0); c.lineTo(0, 3); c.lineTo(-4, 0); c.closePath();
+    c.fillStyle = SURVEY_GOLD; c.fill();
+    c.beginPath(); c.moveTo(0, 3); c.lineTo(0, 16); c.moveTo(-16, 0); c.lineTo(16, 0); c.stroke();
+    c.font = '700 10px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText('N', 0, -14);
+    c.restore();
   }
 }

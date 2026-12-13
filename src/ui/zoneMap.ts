@@ -74,7 +74,9 @@ export const POI_COLOR: Record<string, string> = {
 
 export class ZoneMap {
   readonly canvas = document.createElement('canvas');
-  readonly fogCanvas = document.createElement('canvas');
+  private readonly surveyCanvas = document.createElement('canvas');
+  private readonly fogCanvas = document.createElement('canvas');
+  private readonly surveyFog = document.createElement('canvas');
   readonly fog = new Uint8Array(FOG_N * FOG_N);
   readonly discovered = new Set<string>();
   private fogDirty = true;
@@ -84,7 +86,9 @@ export class ZoneMap {
 
   constructor() {
     this.canvas.width = this.canvas.height = N;
+    this.surveyCanvas.width = this.surveyCanvas.height = N;
     this.fogCanvas.width = this.fogCanvas.height = FOG_TEXTURE;
+    this.surveyFog.width = this.surveyFog.height = FOG_TEXTURE;
     for (const p of POIS) if (p.known) this.discovered.add(p.id);
   }
 
@@ -190,6 +194,7 @@ export class ZoneMap {
       ctx.stroke(path);
     }
     ctx.setLineDash([]);
+    this.surveyCanvas.getContext('2d')!.drawImage(this.canvas, 0, 0);
     // biome names, lettered like a chart
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -265,7 +270,9 @@ export class ZoneMap {
     if (!this.fogDirty) return;
     this.fogDirty = false;
     const ctx = this.fogCanvas.getContext('2d')!;
+    const survey = this.surveyFog.getContext('2d')!;
     const img = ctx.createImageData(FOG_TEXTURE, FOG_TEXTURE);
+    const dark = survey.createImageData(FOG_TEXTURE, FOG_TEXTURE);
     const cell = (x: number, y: number) => this.fog[Math.max(0, Math.min(FOG_N - 1, y)) * FOG_N + Math.max(0, Math.min(FOG_N - 1, x))] / 255;
     for (let j = 0; j < FOG_TEXTURE; j++) for (let i = 0; i < FOG_TEXTURE; i++) {
       const x = i / FOG_TEXTURE * FOG_N - .5;
@@ -280,22 +287,29 @@ export class ZoneMap {
       img.data[o] = 218 + grain;
       img.data[o + 1] = 208 + grain;
       img.data[o + 2] = 185 + grain;
-      img.data[o + 3] = Math.round((1 - reveal * reveal * (3 - 2 * reveal)) * 223);
+      const veil = 1 - reveal * reveal * (3 - 2 * reveal);
+      img.data[o + 3] = Math.round(veil * 223);
+      const weft = (i + (j % 3)) % 5 === 0 ? 2 : 0;
+      dark.data[o] = 15 + grain + weft;
+      dark.data[o + 1] = 25 + grain + weft;
+      dark.data[o + 2] = 41 + grain + weft;
+      dark.data[o + 3] = Math.round(veil * 231);
     }
     ctx.putImageData(img, 0, 0);
+    survey.putImageData(dark, 0, 0);
   }
 
   /**
    * Draw the chart into a context whose transform already maps world metres (x east, z south)
    * to pixels: the zone covers (-250,-250)..(250,250).
    */
-  draw(ctx: CanvasRenderingContext2D, fog = true) {
+  draw(ctx: CanvasRenderingContext2D, fog = true, style: 'mini' | 'survey' = 'mini') {
     if (!this.built) this.build();
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.canvas, -ZONE_HALF, -ZONE_HALF, ZONE_SIZE, ZONE_SIZE);
+    ctx.drawImage(style === 'survey' ? this.surveyCanvas : this.canvas, -ZONE_HALF, -ZONE_HALF, ZONE_SIZE, ZONE_SIZE);
     if (fog) {
       this.syncFog();
-      ctx.drawImage(this.fogCanvas, -ZONE_HALF, -ZONE_HALF, ZONE_SIZE, ZONE_SIZE);
+      ctx.drawImage(style === 'survey' ? this.surveyFog : this.fogCanvas, -ZONE_HALF, -ZONE_HALF, ZONE_SIZE, ZONE_SIZE);
     }
   }
 

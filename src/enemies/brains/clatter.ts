@@ -2,6 +2,7 @@
 // The bank it ploughs on the next pass leads to the same shoulder.
 import { Vector3 } from 'three';
 import { G } from '../../core/g';
+import { smoothstep } from '../../core/math';
 import type { Combat } from '../../combat/combat';
 import type { Wake } from '../../combat/wakes';
 import type { HitZone } from '../../entities/actor';
@@ -141,8 +142,10 @@ export const clatterBrain: Brain = {
   fight(e) {
     const s = shell(e);
     const far = e.tdist > 5.1;
+    // Leave room to rise after crossing a stationary target. At a short
+    // runout it must close or rake before committing to a buried lunge.
     const canCut = G.terrain?.surfaceAt(e.pos.x, e.pos.z) === 'sand' &&
-      runout(e, e.tyaw) > Math.max(7, e.tdist + 0.6);
+      runout(e, e.tyaw) > Math.max(7, e.tdist + 3.85);
     e.facePlayer(4.8);
     if (e.canAttack() && Math.cos(e.tyaw - e.yaw) > 0.79) {
       let a = RAKE;
@@ -194,7 +197,7 @@ export const clatterBrain: Brain = {
   attackTick(e, a, phase, dt) {
     const s = shell(e);
     if (phase === 1 && a === RAKE && (s.taps === 0 && e.actT >= 0.16 || s.taps === 1 && e.actT >= 0.55)) tap(e);
-    if (phase === 1 && a === CUT) e.buried = e.actT * 0.39;
+    if (phase === 1 && a === CUT) e.buried = e.actT * .32 + .17*smoothstep(.65,1,e.actT);
     if (phase !== 2) return;
     if (a === CUT) {
       const w = s.wake;
@@ -207,7 +210,9 @@ export const clatterBrain: Brain = {
         e.endActive();
         return;
       }
-      e.buried = 0.42;
+      // Dive under the leading ridge, then break the surface along the
+      // last two metres. The recover grip is on the exposed plate again.
+      e.buried = .49 + .51*smoothstep(0,2.4,w.tip) - .78*(1-smoothstep(0,2.17,w.length-w.tip));
       e.moveDir(e.atkYaw, (w.tip - w.previous) / dt);
       e.vel.x = e.wantX;
       e.vel.z = e.wantZ;
@@ -227,6 +232,10 @@ export const clatterBrain: Brain = {
     const s = shell(e);
     const recovering = e.atkPh === 3 || !!e.reactA;
     const raised = e.atk === BUCKLE && e.atkPh === 1 && e.actT > 0.3;
+    // Keep the ridge in the camera, but don't let the player hit the
+    // submerged body through a metre of sand.
+    e.trackable = e.buried > .5 && e.inCombat;
+    e.targetable = e.alive && e.buried <= .5;
     e.pose.beat = e.reactA ? 'shell_break' : e.atk?.id;
     e.pose.side = s.side;
     e.pose.broken = s.broken;
