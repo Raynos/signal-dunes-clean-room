@@ -429,27 +429,41 @@ void main() {
   // Dry, raised plates. The Mirror still holds a film over their low
   // centres. At the shore, last season's brine stains lie in long bands.
   float gloss = 0.0;
-  vec2 saltUV = wp.xz/14.32 + (n1.rg-.5)*.14 + (n2.gr-.5)*.018;
+  vec2 saltUV = wp.xz/9.71 + (n1.rg-.5)*.25 + (n2.gr-.5)*.051 + (n3.bg-.5)*.006;
   vec2 saltDx = dFdx(saltUV), saltDy = dFdy(saltUV);
   if (salt > 0.01) {
     vec4 halite = textureGrad(uHalite,saltUV,saltDx,saltDy);
-    float seam = 1.-smoothstep(.021,.37,halite.a);
-    float precip = smoothstep(.47,.82,halite.a);
+    // The crust has two ages. After a broad plate cracks it starts to
+    // fill with windblown fines. A later, finer set of fractures takes
+    // the exposed edges. Only a few reach the dark silt underneath.
+    mat2 recut=mat2(2.43,-2.86,2.86,2.43);
+    vec4 chips = textureGrad(uHalite,recut*saltUV+.419,recut*saltDx,recut*saltDy);
+    float powder = .51*n1.g+.35*n2.r+.42*(n3.g-.44)+.25*(grains.a-.46);
+    float cover = smoothstep(.24,.61,powder);
+    float raw = mix(.15,1.,smoothstep(.41,.72,n2.b+n3.r*.23));
+    float seam = (1.-smoothstep(.017,.29,halite.a))*mix(1.,.16,cover);
+    float flake = (1.-smoothstep(.02,.21,chips.a))*smoothstep(.41,.74,n2.g+n3.b*.27);
+    float precip = smoothstep(.47,.84,halite.a)*(.98-.66*cover)+.44*smoothstep(.52,.84,chips.a);
     float panY = wp.y + 15. + waterline*.58 + (n1.g-.5)*2.35;
     float bath = length((wp.xz-vec2(150.,132.))*vec2(.92,1.17));
     float mirror = 1.-smoothstep(11.,24.,bath + 4.8*waterline);
     float flood = max(.55*smoothstep(.48,.74,n1.g-.21*panY),mirror);
-    float fill = (1.-smoothstep(.46,.74,halite.a))*flood;
+    float fill = (1.-smoothstep(.44,.79,halite.a+(chips.a-.5)*.29))*flood;
     float ledge = smoothstep(.34,1.42,panY) + .28*smoothstep(-.65,.2,panY);
     float brine = smoothstep(.79,1.16,ledge+.43*n2.g);
     float rim = 1.-smoothstep(.12,.86,abs(panY-.76));
-    vec3 sc = uColSalt*(.81+.17*tone+.28*(halite.a-.41));
+    vec3 sc = uColSalt*(.78+.16*tone+.17*(halite.a-.41)+.12*(chips.a-.43)
+         +.23*(grains.a-.52)+.19*(n2.r-.53));
     sc *= mix(vec3(1.),vec3(.61,.74,.80),fill);
     sc *= mix(vec3(1.),vec3(.58,.46,.39),brine*.75+rim*.26);
-    sc += precip*vec3(.24,.24,.21) + .036*rim;
-    sc *= mix(vec3(1.),vec3(.29,.21,.17),seam)*mix(.16,1.,halite.b);
+    sc += precip*vec3(.27,.265,.24) + .036*rim;
+    sc *= mix(vec3(1.),vec3(.44,.33,.25),raw*seam);
+    sc *= mix(.55+.32*cover,1.,halite.b)*mix(.78,1.,chips.b)*(1.-.26*flake);
+    sc *= mix(vec3(1.),vec3(.89,.79,.67),cover*.66*(1.-fill));
     alb = mix(alb, sc, salt);
-    vec2 saltSlope = (halite.rg-.5)*4.2 + (quartz.rg-.5)*.58 + (grains.rg-.5)*.49;
+    vec2 saltSlope = (halite.rg-.5)*(3.65-2.42*cover)
+      + (chips.rg-.5)*mat2(.65,-.76,.76,.65)*(1.09+.61*raw)
+      + (quartz.rg-.5)*.91 + (grains.rg-.5)*.66;
     vec3 beds = normalize(N - vec3(saltSlope.x,0.,saltSlope.y)*(1.-.87*fill));
     Nd = normalize(mix(Nd,beds,salt));
     gloss = salt * (.16 + .78*fill) * (1.-seam*.91);
