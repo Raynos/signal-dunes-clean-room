@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Rusk at eye level](docs/look/critic/r25/README.md) · [The road out of the wash](docs/look/story.md) · [Light at the market](docs/look/critic/r24/README.md) · [Water to the lip](docs/look/critic/r23/README.md) · [Field Notes 04, public](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/)
+
+Through `aeeb9d0` the new Pulpit Key, captain’s clothes and the travelers passed 13 focused checks and type checking. On `c29ecd0` six focused tests on the haulway and belt passed with type checking. A full run on `af6b3c5` has failures under load. Keep the last clean build below until a fresh full pass. Check the night unseat, escape routes and lit road against the incoming Red Gate changes. Compare the dressed gate against the current cameras at all six hours. The first enemies, cliff feet and the end-to-end journey need another pass before the human and physical-device checks.
+
+## Before the return to Red Gate
+
 [New steps and clay](docs/look/critic/r22/README.md) · [Rahe’s tally and Bayu’s walk](docs/look/story.md) · [The rib landing](docs/look/combat-proof/rematch.md) · [Touch labels and legibility](docs/look/ui.md) · [Field Notes 04, public](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/)
 
 A clean checkout at `41d0843` passed **928 checks in 97 files**, TypeScript and the production build. The 5,272.18 kB kit still warns. At `82594ab` the guide arrives ahead of a fast courier on a fresh start and Continue. Check the approach after other saves and at night. At the water seller, the two render meshes now share the same fitted vessel centres. Keep those centres when changing the glaze or serving gesture.
