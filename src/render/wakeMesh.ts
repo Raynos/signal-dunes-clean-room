@@ -3,8 +3,10 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { atmo } from './atmosphere';
+import { COLUMNS,LINES,roll,Spindrift } from './rollingLip';
 import type { WakeField } from '../combat/wakes';
 
+// Four banks with at most 266 x 17 vertices each and a 57 x 17 cutting edge.
 const CAPACITY = 22500;
 const sand = new THREE.Color(0xd4a872);
 const ash = new THREE.Color(0x928578);
@@ -56,8 +58,16 @@ function sandMaterial() {
       float steep = 1. - smoothstep(.38,.56,vCrest.z);
       float fleck = smoothstep(.59,.72,grit.r * .46 + grit.a * .54);
       col *= 1. + raised * (grit.r - .5) * .33 - slip * (.06 + steep*.36);
-      col *= 1. + vCrest.y * .31;
-      col += (col + uColSandLight * atmoAmbient(vec3(0.,1.,0.))) * ridge * (.19+fleck*.65);
+      col *= 1. + vCrest.y * .16;
+      if(vCrest.z>1.5) {
+        // The rising wall is still dark with pressure until it breaks.
+        float exposed=smoothstep(-.23,.68,vCrest.y);
+        vec3 occluded=uColSand * (uAmbSky*.92+uSunColor*.14);
+        col=mix(col,occluded,.75*raised*(1.-exposed));
+        col=mix(col, uColSand * (uAmbSky+.37*uSunColor),.61*raised*exposed);
+        col += uColSandLight * (uSunColor*.45 + uAmbSky) * raised * exposed * .08;
+      }
+      col += (col + uColSandLight * atmoAmbient(vec3(0.,1.,0.))) * ridge * (.08+fleck*.36);
       if(vCrest.z < -.5) col *= vec3(.68,.82,1.06);
       col *= footsteps(wp);`);
   return new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms:source.uniforms,
@@ -73,7 +83,10 @@ export class WakeMesh {
   private readonly geometry = new THREE.BufferGeometry();
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial | THREE.ShaderMaterial>;
 
+  private readonly spindrift:Spindrift;
+
   constructor(scene: THREE.Scene) {
+    this.spindrift=new Spindrift(scene);
     const g = this.geometry;
     g.setAttribute('position', this.position);
     g.setAttribute('normal', this.normal);
@@ -93,13 +106,26 @@ export class WakeMesh {
   }
 
   update(wakes?: WakeField) {
+    this.spindrift.update(wakes);
     let base = 0, n = 0;
     this.mesh.visible = false;
     if (!wakes?.list.length) return;
     const fallback = this.mesh.material instanceof THREE.MeshLambertMaterial;
     const idx = this.indices.array;
-    const pos = this.position.array;
     for (const w of wakes.list) {
+      if(w.throwing && w.tip>0 && w.tip<w.length && base+COLUMNS*LINES<CAPACITY){
+        roll(w,this.position,this.crestData,base);
+        for(let j=0;j<LINES;j++)for(let c=0;c<COLUMNS;c++){
+          const i=base+j*COLUMNS+c;
+          if(fallback)this.color.setXYZ(i,sand.r,sand.g,sand.b);
+          if(c+1===COLUMNS || j+1===LINES)continue;
+          const b=i+COLUMNS;
+          idx[n++]=i;idx[n++]=i+1;idx[n++]=b;
+          idx[n++]=b;idx[n++]=i+1;idx[n++]=b+1;
+        }
+        this.normals(base,COLUMNS,COLUMNS*LINES);
+        base+=COLUMNS*LINES;
+      }
       const cols = w.cols + 1;
       const rows = Math.min(w.rows, Math.ceil(w.tip / w.step));
       const count = (rows + 1) * cols;
@@ -124,16 +150,7 @@ export class WakeMesh {
           idx[n++] = j; idx[n++] = i + 1; idx[n++] = j + 1;
         }
       }
-      for (let i = base; i < base + count; i++) {
-        const c = (i - base) % cols;
-        const p = (c === 0 ? i : i - 1) * 3, q = (c === cols - 1 ? i : i + 1) * 3;
-        const a = (i - base < cols ? i : i - cols) * 3, b = (i - base + cols >= count ? i : i + cols) * 3;
-        const x = pos[q] - pos[p], y = pos[q + 1] - pos[p + 1], z = pos[q + 2] - pos[p + 2];
-        const u = pos[b] - pos[a], v = pos[b + 1] - pos[a + 1], w = pos[b + 2] - pos[a + 2];
-        const nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u;
-        const inv = 1 / Math.max(1e-6, Math.hypot(nx, ny, nz));
-        this.normal.setXYZ(i, nx * inv, ny * inv, nz * inv);
-      }
+      this.normals(base,cols,count);
       base += count;
     }
     if (!n) return;
@@ -144,5 +161,19 @@ export class WakeMesh {
       attr.needsUpdate = true;
     }
     this.mesh.visible = true;
+  }
+
+  private normals(base:number,cols:number,count:number){
+    const pos=this.position.array;
+      for (let i = base; i < base + count; i++) {
+        const c = (i - base) % cols;
+        const p = (c === 0 ? i : i - 1) * 3, q = (c === cols - 1 ? i : i + 1) * 3;
+        const a = (i - base < cols ? i : i - cols) * 3, b = (i - base + cols >= count ? i : i + cols) * 3;
+        const x = pos[q] - pos[p], y = pos[q + 1] - pos[p + 1], z = pos[q + 2] - pos[p + 2];
+        const u = pos[b] - pos[a], v = pos[b + 1] - pos[a + 1], w = pos[b + 2] - pos[a + 2];
+        const nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u;
+        const inv = 1 / Math.max(1e-6, Math.hypot(nx, ny, nz));
+        this.normal.setXYZ(i, nx * inv, ny * inv, nz * inv);
+      }
   }
 }
