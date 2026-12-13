@@ -19,3 +19,5 @@ node tools/look/sound/excerpt.mjs --run shots/sound-cantor --id cantor_erg --eve
 The playback control check uses a deterministic calibration tone to compare the same soft and loud parts through the production graph. Settings and switching browser tabs use normal controls and browser state. The trace distinguishes this tone from the actual journeys. A physical speaker, headphones and OS-level audio interruption are separate measurements.
 
 For the first Voice, choose the earned Erg rest on the fight step. For Clatter choose an earned Erg rest after the First Voice, with the hunter still alive. The fifth socket requires a Choir Loft save before the completed chord. The return from the earned crown save uses the usual Scout and live grips. Preserve the raw report when the pilot stalls.
+
+Use `--singer-camera` on a native Chapter V run to record the moving camera, rider, head and first sixteen body sections at 100 ms wall-clock intervals through the ride and for 2.4 seconds after leaving it. The runner saves `undertow-camera.json` alongside the contact and state trace. Heights, radii and camera clearance come from the running world.

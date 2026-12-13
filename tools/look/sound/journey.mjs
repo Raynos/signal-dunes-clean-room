@@ -17,6 +17,7 @@ const { values } = parseArgs({ options: {
   orientation: { type: 'string', default: 'portrait' },
   title: { type: 'boolean', default: false },
   'turn-tail': { type: 'boolean', default: false },
+  'singer-camera': { type: 'boolean', default: false },
 } });
 if (!values.title && !values.save) throw Error('Supply an earned checkpoint with --save or record --title.');
 const directory = resolve(values.out);
@@ -33,6 +34,7 @@ try {
     await phone.page.eval(`localStorage.setItem('signal-dunes.save.v2', ${JSON.stringify(source)})`);
   }
   await phone.page.initScript(installOutputTap);
+  if (values['singer-camera']) await phone.page.initScript(`(${observeSingerCamera.toString()})()`);
   await phone.open(url.href);
   if (!await phone.page.eval('G.titleActive && !window.__mixProof.context')) throw Error('Audio started before the first gesture.');
   if (values.title) {
@@ -69,11 +71,36 @@ try {
       writeFileSync(resolve(directory, 'mix.webm'), file);
       writeFileSync(resolve(directory, 'mix.json'), JSON.stringify({ ...trace, result, failure, exceptions: phone.audioWarnings }, null, 2));
     }
+    if (values['singer-camera']) {
+      const frames = await phone.page.eval('window.__undertowCamera ?? []');
+      writeFileSync(resolve(directory, 'undertow-camera.json'), JSON.stringify(frames));
+    }
   } finally {
     await phone.release().catch(() => {});
     phone.page.close();
     await closeSession(values.session);
   }
+}
+
+function observeSingerCamera() {
+  const frames = window.__undertowCamera = [];
+  const xyz = (v) => [v.x, v.y, v.z];
+  let lastRide = -Infinity;
+  setInterval(() => {
+    const game = window.G;
+    const singer = game?.singer;
+    if (!singer || !game?.camera || !game.motor) return;
+    const wall = performance.now();
+    if (singer.riding) lastRide = wall;
+    if (wall - lastRide > 2400 || frames.length >= 6000) return;
+    const eye = game.camera.position;
+    const state = game.quests.currentStep('main_05_undertow')?.id;
+    frames.push({ wall, t:game.time.now, state, ride:singer.riding,
+      camera:xyz(eye), rider:xyz(game.motor.pos), camYaw:game.cam.yaw, camPitch:game.cam.pitch,
+      heading:singer.heading, head:xyz(singer.headPos), dive:singer.riderDucked,
+      visualClearance:eye.y-game.terrain.heightAt(eye.x,eye.z),
+      sections:singer.segments.slice(0,16).map(s=>[...xyz(s.pos),s.radius]) });
+  }, 100);
 }
 
 async function turnDuringSpire() {
