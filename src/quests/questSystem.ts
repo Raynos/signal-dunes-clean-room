@@ -12,7 +12,7 @@ import {
   actorArchetype, actorIs, despawnTag, doSpawn, emit, evalCond, fieldOk, grantRewards, grantXp, inArea,
   inv, isEnemy, npcHome, payloadMatches, playerPos, runActions, spotOf, toast,
 } from './runtime';
-import { mainChapterXp, mainStepXp, sideXp } from './xp';
+import { mainChapterXp, mainStepXp, migratedMainXp, sideXp } from './xp';
 
 export interface TrackerObjective {
   text: string;
@@ -101,6 +101,7 @@ export class QuestSystem {
   private states = new Map<string, QState>();
   /** Pinned non-main quests shown in the tracker (most recent last). */
   tracked: string[] = [];
+  mainTracked = true;
   private discovered = new Set<string>();
   private mounted: MountKind | null = null;
   private listened = new Set<string>();
@@ -184,6 +185,10 @@ export class QuestSystem {
     const st = this.states.get(id);
     if (!st || st.status !== 'active') return undefined;
     return this.defs.get(id)?.steps[st.step];
+  }
+  objectiveDone(id: string, index: number): boolean {
+    const st = this.states.get(id);
+    return !!st && st.status === 'active' && index >= 0 && index < this.objs(st, 's').length && this.objDone(st, 's', index);
   }
   active(): QuestDef[] {
     const out: QuestDef[] = [];
@@ -278,6 +283,7 @@ export class QuestSystem {
 
   track(id: string, on: boolean): void {
     const d = this.defs.get(id);
+    if (d?.kind === 'main') this.mainTracked = on;
     this.tracked = this.tracked.filter((t) => t !== id);
     if (on && d && d.kind !== 'main') {
       this.tracked.push(id);
@@ -335,7 +341,7 @@ export class QuestSystem {
     const r = d.rewards ?? {};
     const xp = r.xp ?? (d.kind === 'main' ? mainChapterXp(d.chapter ?? 1) : d.kind === 'side' ? sideXp(d.level) : 0);
     grantRewards({ ...r, xp }, `quest:${d.id}`);
-    this.track(d.id, false);
+    if (d.kind !== 'main') this.track(d.id, false);
     emit('quest:completed', { id: d.id, title: d.title, kind: d.kind });
     if (d.kind === 'main' || d.kind === 'side') {
       emit('ui:banner', { title: d.kind === 'main' ? 'Chapter Complete' : 'Quest Complete', sub: d.title, kind: 'quest' });
@@ -828,7 +834,7 @@ export class QuestSystem {
     const kindOf = (s: QState) => this.defs.get(s.id)!.kind;
     const out: QState[] = [];
     out.push(...act.filter((s) => kindOf(s) === 'happening'));
-    out.push(...act.filter((s) => kindOf(s) === 'main'));
+    if (this.mainTracked) out.push(...act.filter((s) => kindOf(s) === 'main'));
     for (const id of [...this.tracked].reverse()) {
       const s = this.states.get(id);
       if (s && s.status === 'active') out.push(s);
@@ -895,7 +901,10 @@ export class QuestSystem {
     }
     switch (o.type) {
       case 'talk': return npcHome(o.npc);
-      case 'interact': return o.at ? { x: o.at.x, y: o.at.y, z: o.at.z } : null;
+      case 'interact': {
+        const live = G.interact?.get?.(o.id);
+        return live ? { x: live.x, y: live.gy, z: live.z } : o.at ? { x: o.at.x, y: o.at.y, z: o.at.z } : null;
+      }
       case 'reach': {
         if (o.away) return null;
         const s = spotOf(o.at);
@@ -946,7 +955,7 @@ export class QuestSystem {
       const last = st.status === 'active' ? st.step : d.steps.length - 1;
       const e: JournalEntry = {
         id: d.id, title: d.title, kind: d.kind, summary: d.summary, level: d.level, chapter: d.chapter, region: d.region,
-        status: st.status, tracked: d.kind === 'main' || this.tracked.includes(d.id),
+        status: st.status, tracked: d.kind === 'main' ? this.mainTracked : this.tracked.includes(d.id),
         steps: d.steps.slice(0, last + 1).map((s, i) => ({
           title: s.title, journal: s.journal, done: st.status === 'done' || i < st.step,
         })),
@@ -978,12 +987,12 @@ export class QuestSystem {
       const d = this.defs.get(st.id);
       if (!d || d.transient) continue;
       quests.push({
-        id: st.id, status: st.status, step: st.step, prog: st.prog, xprog: st.xprog, seen: st.seen,
+        id: st.id, status: st.status, step: st.step, stepId: d.steps[st.step]?.id, prog: st.prog, xprog: st.xprog, seen: st.seen,
         stepTime: st.stepTime, bonus: st.bonus, runs: st.runs, misses: st.misses,
       });
     }
     // Deep copy: callers may hold on to the snapshot while play continues.
-    return JSON.parse(JSON.stringify({ v: 1, quests, tracked: this.tracked, discovered: [...this.discovered] }));
+    return JSON.parse(JSON.stringify({ v: 2, quests, tracked: this.tracked, mainTracked: this.mainTracked, discovered: [...this.discovered] }));
   }
 
   deserialize(data: unknown): void {
@@ -991,12 +1000,17 @@ export class QuestSystem {
     this.tracked = [];
     this.discovered.clear();
     const dd = data as any;
+    this.mainTracked = dd?.mainTracked !== false;
     if (!dd || typeof dd !== 'object') return;
     for (const poi of Array.isArray(dd.discovered) ? dd.discovered : []) this.discovered.add(String(poi));
+    let earnedBeforeRetune = 0;
     for (const q of Array.isArray(dd.quests) ? dd.quests : []) {
       const d = this.defs.get(q?.id);
       if (!d || d.transient) continue;
-      const step = Math.max(0, Math.min(d.steps.length - 1, Number(q.step) || 0));
+      const named = typeof q.stepId === 'string' ? d.steps.findIndex((s) => s.id === q.stepId) : -1;
+      let legacyIndex = Number(q.step) || 0;
+      if (dd.v === 1 && d.id === 'main_02_lastwater' && legacyIndex >= 2) legacyIndex++;
+      const step = named >= 0 ? named : Math.max(0, Math.min(d.steps.length - 1, legacyIndex));
       const nObj = d.steps[step].objectives.length;
       const st: QState = {
         id: d.id, status: q.status === 'done' || q.status === 'failed' ? q.status : 'active', step,
@@ -1010,12 +1024,18 @@ export class QuestSystem {
       s.objectives.forEach((o, i) => { if (o.type === 'defend' || o.type === 'wait') st.prog[i] = 0; });
       if (st.status === 'active') st.stepTime = 0;
       this.states.set(d.id, st);
+      if (dd.v === 1 && d.kind === 'main' && d.chapter && d.chapter < 10) {
+        const done = st.status === 'done';
+        const completed = done ? d.steps.length - Number(d.chapter === 2) : Number(q.step) || 0;
+        earnedBeforeRetune += migratedMainXp(d.chapter, completed, d.steps.length, done);
+      }
       if (st.status === 'active') {
         // Re-apply the persistent parts of the current step's setup (enemies, weather, mood).
         const persistent = (s.onStart ?? []).filter((a) => a.do === 'spawn' || a.do === 'weather' || a.do === 'mood' || a.do === 'music');
         runActions(persistent, this.ctx(st));
       }
     }
+    grantXp(earnedBeforeRetune, 'campaign:earned_milestones');
     for (const id of Array.isArray(dd.tracked) ? dd.tracked : []) if (this.isActive(id)) this.tracked.push(id);
     this.dirty = true;
     this.schedule('*');
@@ -1026,6 +1046,7 @@ export class QuestSystem {
     for (const st of this.states.values()) this.despawnAll(st);
     this.states.clear();
     this.tracked = [];
+    this.mainTracked = true;
     this.discovered.clear();
     this.mounted = null;
     this.dirty = true;

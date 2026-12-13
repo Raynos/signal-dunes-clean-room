@@ -19,6 +19,7 @@ import { Targets } from './targets';
 import { WorldScript } from './world';
 import { TARGETS } from './sites';
 import { debugJump, makeCheats, type Cheats } from './cheat';
+import { Routes } from './routes';
 
 export { debugJump } from './cheat';
 export type { InteractDef, Interactable } from './interact';
@@ -37,6 +38,7 @@ export interface WorldLogic {
   weather: Weather;
   targets: Targets;
   world: WorldScript;
+  routes: Routes;
   cheat: Cheats;
 }
 
@@ -55,7 +57,8 @@ export function initWorldLogic(): WorldLogic {
   const npcs = new Npcs(interact);
   const targets = new Targets(TARGETS);
   const cheat = makeCheats(discovery);
-  wl = { interact, gate, npcs, discovery, weather, targets, world, cheat };
+  const routes = new Routes();
+  wl = { interact, gate, npcs, discovery, weather, targets, world, routes, cheat };
 
   G.interact = interact;
   G.npcs = npcs;
@@ -63,6 +66,7 @@ export function initWorldLogic(): WorldLogic {
   G.weather = weather;
   G.targets = targets;
   G.worldState = world;
+  G.routes = routes;
   G.cheat = cheat;
   G.debugJump = debugJump;
 

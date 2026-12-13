@@ -6,10 +6,8 @@ import { MAX_LEVEL, clampLevel, defenceReduction, killXpBase, levelAttackMult, p
 export { MAX_LEVEL };
 
 /**
- * XP needed to go from level i to i+1 (index = current level). With QUEST_XP.main below, the
- * main quest + moderate side content lands ~L5 after ch3 (Erg Spire), ~L9 after ch5 (the ride),
- * ~L11 after ch6 (Glass Spire), ~L13 after ch8 (the Undercroft), high L14 after ch9, and L15 at
- * the final boss. The main quest alone (plus the kills it forces) reaches the boss at ~L13.
+ * XP needed to go from level i to i+1 (index = current level). Campaign milestones alone earn
+ * level 15 before the finale. Creature XP and optional routes bring individual levels forward.
  */
 export const XP_TABLE: readonly number[] = [
   0, // (unused)
@@ -32,12 +30,10 @@ export const totalXpForLevel = (level: number): number => {
 
 export const QUEST_XP = {
   /**
-   * Main quest, per chapter (1-based index 1..10). Index 0 unused. Sums to 53,130; the quest's
-   * forced kills add ~19k more by the boss. Chapters 4-6 pay enough that a player who does the
-   * main quest and nothing else (measured with tools/autoplay.js) walks into Kestrel Hold at L10,
-   * not L9. Chapter 9 has no fights, so it carries a pre-boss lump before Uzur-Tor.
+   * Main quest, per chapter (1-based index 1..10). The first nine add up to 82,350 against
+   * the cap's 82,250. The last 100 cover round-off across individual step rewards.
    */
-  main: [0, 180, 250, 900, 3400, 5000, 7400, 6000, 6800, 10000, 13000] as readonly number[],
+  main: [0, 220, 610, 3370, 5900, 8450, 13500, 13800, 18500, 18000, 0] as readonly number[],
   /** Recommended chapter beats the numbers were tuned for (main quest + moderate side content). */
   chapters: [
     '',
@@ -49,8 +45,8 @@ export const QUEST_XP = {
     '6 The Third Voice (Jun, golem cores, Glass Spire; ends ~L11)',
     '7 The Hollow Banner (Kesh, Captain Rusk, the Pulpit, fourth Voice; L11-12)',
     '8 The Undercroft (the Sink, the Cantor, Signal Heart; ends ~L13)',
-    '9 The Mountain Walks (Uzur-Tor wakes, call the Singer; ends high L14)',
-    '10 The Long Signal (Uzur-Tor; L15 during the fight)',
+    '9 The Mountain Walks (Uzur-Tor wakes, call the Singer; ends at L15)',
+    '10 The Long Signal (Uzur-Tor; L15 on entry)',
   ] as readonly string[],
 } as const;
 

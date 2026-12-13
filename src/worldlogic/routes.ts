@@ -1,0 +1,408 @@
+import { G } from '../core/g';
+import { catmullRom2 } from '../core/math';
+import { raycastWorld } from '../core/physics';
+import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
+import { CLIMBS, climbFoot, PULPIT_GATE } from '../world/climbs';
+import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
+import type { Waypoint } from '../quests/questSystem';
+
+export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
+export interface RoutePin { x: number; z: number; y?: number; name: string; id?: string; floor?: RouteFloor }
+export interface RoutePoint extends RoutePin { y: number; floor: RouteFloor }
+export interface RouteView {
+  next: RoutePoint;
+  final: RoutePoint;
+  path: readonly RoutePoint[];
+  distance: number;
+  /** True if the final step crosses unverified terrain or a closed door. */
+  blocked: boolean;
+}
+export interface LevelBand { biome: BiomeId; name: string; min: number; max: number }
+export const ROUTE_FLOORS: Readonly<Record<RouteFloor, string>> = {
+  surface: 'Surface', hall: 'Hall of Wardens', stair: 'Echoing Stair', loft: 'Choir Loft', cantor: 'Cantor’s Chamber',
+};
+
+type Place = Pick<RoutePoint, 'x' | 'y' | 'z'>;
+const ROAD_POINTS = ROADS.map((r) => ({ ...r, line: catmullRom2(r.pts, 6) }));
+const GRID = 3.25;
+const GRID_LIMIT = Math.ceil(PLAY_HALF / GRID);
+const GRID_SIDE = GRID_LIMIT * 2 + 1;
+const DIRECTIONS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const;
+const NODES = UNDERCROFT_LAYOUT;
+const SINK = NODES.surface;
+const FINE = 1;
+const surfaceY = (x: number, z: number) => G.terrain?.heightAt?.(x, z) ?? 0;
+const dist2 = (a: Pick<Place, 'x' | 'z'>, b: Pick<Place, 'x' | 'z'>) => Math.hypot(a.x - b.x, a.z - b.z);
+const dist3 = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+export function floorAt(y: number): RouteFloor {
+  if (y > -24) return 'surface';
+  if (y > -46) return 'hall';
+  if (y > -61) return 'stair';
+  if (y > -75) return 'loft';
+  return 'cantor';
+}
+
+function point(x: number, z: number, name: string, y = surfaceY(x, z), floor = floorAt(y)): RoutePoint {
+  return { x, y, z, name, floor };
+}
+
+function locate(pin: RoutePin): RoutePoint {
+  const y = pin.y ?? surfaceY(pin.x, pin.z);
+  const underground = pin.x >= DUNGEON.min.x && pin.x <= DUNGEON.max.x && pin.z >= DUNGEON.min.z && pin.z <= DUNGEON.max.z;
+  return { ...pin, y, floor: pin.floor ?? (underground && pin.y !== undefined ? floorAt(y) : 'surface') };
+}
+
+function ramp(id: string, end: 'top' | 'bottom', name: string, floor: RouteFloor): RoutePoint {
+  const r = NODES.ramps.find((p) => p.id === id)!;
+  return end === 'top' ? point(r.x0, r.z0, name, r.y0, floor) : point(r.x1, r.z1, name, r.y1, floor);
+}
+
+interface Landing extends RoutePoint { door?: string }
+
+const STAIRS: readonly Landing[] = [
+  { ...NODES.points.entry, name: 'Enter the Sink stair', floor: 'hall' },
+  ramp('ramp_sink', 'top', 'Head down the Sink stair', 'hall'),
+  ramp('ramp_sink', 'bottom', 'Hall entrance', 'hall'),
+  point(73, 119, 'East side of the Hall', -38, 'hall'),
+  { ...point(79, 126.5, 'Hall door', -38, 'hall'), door: 'door1' },
+  point(81, 138, 'Echoing Stair gallery', -38, 'hall'),
+  ramp('ramp_echo', 'top', 'Head down the Echoing Stair', 'stair'),
+  ramp('ramp_echo', 'bottom', 'Echoing Stair floor', 'stair'),
+  { ...point(45, 146.5, 'Choir door', -54, 'stair'), door: 'door2' },
+  ramp('ramp_loft', 'top', 'Head down to the Choir Loft', 'loft'),
+  ramp('ramp_loft', 'bottom', 'Choir Loft floor', 'loft'),
+  point(83, 156, 'Choir balcony', -68, 'loft'),
+  { ...point(89, 161, 'Cantor gate', -68, 'loft'), door: 'door3' },
+  ramp('ramp_flight1', 'top', 'Head down to the Cantor', 'cantor'),
+  ramp('ramp_flight1', 'bottom', 'Stair turn', 'cantor'),
+  point(88, 174, 'Lower landing', -77, 'cantor'),
+  ramp('ramp_flight2', 'top', 'Last flight', 'cantor'),
+  ramp('ramp_flight2', 'bottom', 'Cantor chamber floor', 'cantor'),
+];
+
+const VAULT_ROUTE = [point(46.5, 110, 'West passage', -38, 'hall'), point(44.5, 110, 'Reliquary passage', -38, 'hall'), point(39, 110, 'West threshold', -38, 'hall')];
+const HIDDEN_ROUTE = [{ ...point(41.5, 134, 'Hollow wall', -54, 'stair'), door: 'secret' }, point(37.5, 134, 'Hidden Vault threshold', -54, 'stair')];
+const SLOT_BY_FLOOR: Record<Exclude<RouteFloor, 'surface'>, readonly [number, number]> = { hall: [0, 5], stair: [6, 8], loft: [9, 12], cantor: [13, 17] };
+
+function stairIndex(p: RoutePoint): number {
+  if (p.floor === 'surface') return -1;
+  const [a, b] = SLOT_BY_FLOOR[p.floor];
+  let closest = a;
+  for (let i = a + 1; i <= b; i++) if (dist3(p, STAIRS[i]) < dist3(p, STAIRS[closest])) closest = i;
+  return closest;
+}
+
+function within(p: Place, q: Place, metres: number): boolean {
+  return Math.abs(p.x - q.x) < metres && Math.abs(p.z - q.z) < metres && Math.abs(p.y - q.y) < metres;
+}
+
+function doorOpen(id: string): boolean {
+  return G.dungeon?.doorOpen?.(id) ?? id !== 'secret';
+}
+
+/** Shared routing for the HUD, Chart, and walking behaviors. No collision proxies are constructed. */
+export class Routes {
+  private readonly edgeCosts = new Map<number, number>();
+  private cache: { origin: RoutePoint; final: RoutePoint; route: RouteView; revision: string } | null = null;
+
+  readonly floors = ROUTE_FLOORS;
+  readonly roads = ROAD_POINTS;
+  floorAt(y: number): RouteFloor { return floorAt(y); }
+
+  levelBand(x: number, z: number): LevelBand {
+    if (Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r) return { biome: 'oasis', name: 'Lastwater', min: 1, max: 15 };
+    for (const road of ROAD_POINTS) {
+      if (road.line.some(([rx, rz]) => Math.hypot(x - rx, z - rz) <= ROAD_HALF_WIDTH + 2)) {
+        const [min, max] = road.id === 'south' ? [1, 3] : road.id === 'west' ? [3, 7] : road.id === 'east' ? [8, 12] : [11, 15];
+        return { biome: 'road', name: road.name, min, max };
+      }
+    }
+    let nearest = 1.24;
+    let band: LevelBand = { biome: 'road', name: 'Open Sand', min: 1, max: 15 };
+    for (const [id, area] of Object.entries(BIOMES)) {
+      if (id === 'oasis') continue;
+      const d = Math.hypot(area.x - x, area.z - z) / area.r;
+      if (d >= nearest) continue;
+      nearest = d;
+      band = { biome: area.id, name: area.name, min: area.levelRange[0], max: area.levelRange[1] };
+    }
+    return band;
+  }
+
+  /** Chart destination, including a different floor at the same chart coordinates. */
+  routeTo(pin: RoutePin): RouteView | null {
+    const m = G.motor?.pos;
+    if (!m || !Number.isFinite(pin.x) || !Number.isFinite(pin.z) || (pin.y !== undefined && !Number.isFinite(pin.y))) return null;
+    const from = locate({ x: m.x, y: m.y, z: m.z, name: 'Current position' });
+    const final = locate(pin);
+    const revision = ['door1', 'door2', 'door3', 'secret'].map((door) => Number(doorOpen(door))).join('') + Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('sink_open'));
+    const c = this.cache;
+    if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < (from.floor === 'surface' ? 4 : 1.75) && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
+      return c.route;
+    }
+    const route = this.build(from, final);
+    this.cache = { origin: from, final, route, revision };
+    return route;
+  }
+
+  tracked(pin?: RoutePin): RouteView | null {
+    if (pin) return this.routeTo(pin);
+    const list: Waypoint[] = G.quests?.getWaypoints?.() ?? [];
+    const target = list.find((w) => w.kind === 'main') ?? list.find((w) => w.kind !== 'happening') ?? list[0];
+    return target ? this.routeTo({ ...target, name: target.label }) : null;
+  }
+
+  /** Array of reachable turn points available to walking actors. Empty if no continuous route exists. */
+  walk(from: Place, to: Pick<Place, 'x' | 'z'>, wide = false): RoutePoint[] {
+    const goal = point(to.x, to.z, 'Destination');
+    return this.surfacePath(from, goal, wide) ?? [];
+  }
+
+  private build(from: RoutePoint, final: RoutePoint): RouteView {
+    let path: RoutePoint[];
+    let blocked = false;
+    if (from.floor !== 'surface' || final.floor !== 'surface') {
+      ({ path, blocked } = this.dungeonPath(from, final));
+    } else {
+      const climb = this.climbApproach(from, final);
+      const surfaceTarget = climb?.[0] ?? final;
+      const turns = this.surfacePath(from, surfaceTarget);
+      path = turns ?? this.partialSurface(from, surfaceTarget);
+      blocked = !turns;
+      if (turns && climb) path.push(...climb.slice(1));
+    }
+    let next = path.find((p) => !within(from, p, p.floor === 'surface' ? 3 : 1.7)) ?? path.at(-1) ?? final;
+    if (blocked && path.length === 0) next = { ...from, name: 'Find another approach' };
+    let distance = 0;
+    let previous = from;
+    for (const p of path) {
+      distance += dist3(previous, p);
+      previous = p;
+    }
+    return { next, final, path, distance, blocked };
+  }
+
+  private climbApproach(from: RoutePoint, final: RoutePoint): RoutePoint[] | null {
+    const plateau = MASSIFS.find((m) => final.y >= m.top - 6 && dist2(m, final) < Math.min(m.rx, m.rz) + 5);
+    if (!plateau || from.y >= plateau.top - 3) return null;
+    if (plateau.id === 'lastwater_rock') return [point(-34, 4, 'Reach the Lastwater Rock lash ledges'), final];
+    const climb = CLIMBS.find((c) => c.massif === plateau.id);
+    if (!climb) return null;
+    const foot = climbFoot(climb.id);
+    const first = climb.id === 'pulpit' && !G.story?.has?.('pulpit_gate_open')
+      ? point(PULPIT_GATE.x, PULPIT_GATE.z, 'Pulpit Gate')
+      : point(foot.x, foot.z, `Lash stages to ${final.name}`);
+    return [first, final];
+  }
+
+  private dungeonPath(from: RoutePoint, final: RoutePoint): { path: RoutePoint[]; blocked: boolean } {
+    const entrance = point(SINK.x, SINK.z, 'Enter the Sink');
+    const path: RoutePoint[] = [];
+    if (from.floor === 'surface') {
+      const reaches = this.surfacePath(from, entrance);
+      if (!reaches) return { path: this.partialSurface(from, entrance), blocked: true };
+      path.push(...reaches);
+      if (!G.story?.has?.('sink_open')) return { path, blocked: true };
+    }
+    if (from.floor === 'cantor' && final.floor === 'surface' && (G.story?.has?.('truth_known') || G.dungeon?.state?.cantorDead)) {
+      const rope = NODES.points.exit_shortcut;
+      path.push(point(rope.x, rope.z, 'Use the supply passage exit rope', rope.y, 'cantor'));
+      path.push(...(this.surfacePath(entrance, final) ?? [entrance]));
+      return { path, blocked: false };
+    }
+    if (from.floor === 'hall' && from.x < 45.5 && final.x >= 45.5) path.push(...[...VAULT_ROUTE].reverse());
+    if (from.floor === 'stair' && from.x < 39 && final.x >= 39) path.push(...[...HIDDEN_ROUTE].reverse());
+    const a = stairIndex(from);
+    const b = stairIndex(final);
+    const sameRoom = from.floor === final.floor && from.floor !== 'surface' && Math.abs(from.y - final.y) < 2.5;
+    const inHall = sameRoom && final.floor === 'hall' && from.z > 102 && final.z > 102 && from.x > 45.5 && final.x > 45.5;
+    const nextToVault = sameRoom && final.floor === 'hall' && from.z > 102 && final.x < 45.5;
+    const nextToHidden = sameRoom && final.floor === 'stair' && final.x < 39;
+    const dir = a <= b ? 1 : -1;
+    if (!inHall && !nextToVault && !nextToHidden && !sameRoom) {
+      for (let i = Math.max(0, a); dir > 0 ? i <= b : i >= Math.max(b, 0); i += dir) {
+        const s = STAIRS[i];
+        path.push(s);
+        if (s.door && !doorOpen(s.door)) return { path, blocked: true };
+      }
+    }
+    if (final.floor === 'hall' && final.x < 45.5 && from.x >= 45.5) path.push(...VAULT_ROUTE);
+    if (final.floor === 'stair' && final.x < 39 && from.x >= 39) {
+      path.push(HIDDEN_ROUTE[0]);
+      if (!doorOpen('secret')) return { path, blocked: true };
+      path.push(HIDDEN_ROUTE[1]);
+    }
+    if (final.floor === 'surface') {
+      const rope = NODES.points.exit_rope;
+      path.push(point(rope.x, rope.z, 'Use the Sink stair exit rope', rope.y, 'hall'));
+      const reaches = this.surfacePath(entrance, final);
+      path.push(...(reaches ?? [entrance]));
+      return { path, blocked: !reaches };
+    }
+    path.push(final);
+    return { path, blocked: false };
+  }
+
+  private partialSurface(from: Place, final: RoutePoint): RoutePoint[] {
+    // Offer an actual road choice when a route behind a wall could not be proven.
+    const turns: RoutePoint[] = [];
+    for (const road of ROAD_POINTS) {
+      const gate = road.line.findLast(([x, z]) => Math.hypot(x - TOWN.x, z - TOWN.z) >= 47);
+      if (!gate) continue;
+      const turn = point(gate[0], gate[1], `${road.name} approach`);
+      if (dist2(turn, final) < dist2(from, final) && this.clear(from, turn)) turns.push(turn);
+    }
+    turns.sort((a, b) => dist2(a, final) - dist2(b, final));
+    return turns.length ? [turns[0]] : [];
+  }
+
+  private surfacePath(from: Place, final: RoutePoint, wide = false): RoutePoint[] | null {
+    if (this.clear(from, final, wide)) return [final];
+    const big = this.search(from, final, GRID, wide, 1900);
+    if (big) return big;
+    if (dist2(from, final) < 80) return this.search(from, final, FINE, wide, 1800);
+    return null;
+  }
+
+  /** Ray samples follow the terrain. One high, straight ray would block a walkable convex dune. */
+  private clear(from: Place, to: Place, wide = false, endpoint = false): boolean {
+    const len = dist2(from, to);
+    if (len < 0.01) return Math.abs(from.y - to.y) < 2;
+    const hx = (to.x - from.x) / len;
+    const hz = (to.z - from.z) / len;
+    const count = Math.ceil(len / 3.8);
+    let py = Math.abs(from.y - surfaceY(from.x, from.z)) < 1 ? from.y : surfaceY(from.x, from.z);
+    let px = from.x;
+    let pz = from.z;
+    for (let i = 1; i <= count; i++) {
+      const t = i / count;
+      const x = from.x + (to.x - from.x) * t;
+      const z = from.z + (to.z - from.z) * t;
+      const y = surfaceY(x, z);
+      if (Math.abs(x) > PLAY_HALF + 0.5 || Math.abs(z) > PLAY_HALF + 0.5) return false;
+      if (Math.hypot(x - POOL.x, z - POOL.z) < POOL.r + (wide ? 0.75 : -0.8) && y < POOL.waterY - 0.4) return false;
+      const seg = dist3({ x: px, y: py, z: pz }, { x, y, z });
+      if (Math.abs(y - py) > len / count * (wide ? 0.57 : 0.88) + 0.25) return false;
+      if (G.physics) {
+        const dx = (x - px) / seg;
+        const dy = (y - py) / seg;
+        const dz = (z - pz) / seg;
+        const stop = endpoint && i === count ? -0.35 : 0.08;
+        const side = wide ? 0.66 : 0.26;
+        for (const off of [-side, side]) {
+          if (raycastWorld(px + hz * off, py + 0.8, pz - hx * off, dx, dy, dz, Math.max(0, seg + stop)).hit) return false;
+        }
+      }
+      px = x; py = y; pz = z;
+    }
+    return true;
+  }
+
+  private search(from: Place, goal: RoutePoint, step: number, wide: boolean, budget: number): RoutePoint[] | null {
+    const range = step === FINE ? Math.ceil(PLAY_HALF) : GRID_LIMIT;
+    const side = range * 2 + 1;
+    const key = (x: number, z: number) => (x + range) * side + z + range;
+    const open = new Frontier();
+    const visited = new Map<number, SearchCell>();
+    const baseX = Math.round(from.x / step);
+    const baseZ = Math.round(from.z / step);
+    const heuristic = (p: Place) => dist2(p, goal) * 1.18;
+    for (let xs = -1; xs <= 1; xs++) for (let zs = -1; zs <= 1; zs++) {
+      const cx = baseX + xs;
+      const cz = baseZ + zs;
+      const p = point(cx * step, cz * step, 'Follow the path');
+      if (!this.clear(from, p, wide)) continue;
+      const g = dist3(from, p);
+      const n = { cx, cz, p, g, f: g + heuristic(p), prev: null };
+      visited.set(key(cx, cz), n);
+      open.push(n);
+    }
+    while (open.size && budget-- > 0) {
+      const n = open.pop()!;
+      const k = key(n.cx, n.cz);
+      if (visited.get(k) !== n) continue;
+      if (dist2(n.p, goal) < step * 4 && this.clear(n.p, goal, wide, true)) {
+        const path = [goal];
+        let prev: SearchCell | null = n;
+        while (prev) { path.push(prev.p); prev = prev.prev; }
+        path.reverse();
+        return this.simplify(from, path, wide);
+      }
+      for (const [dx, dz] of DIRECTIONS) {
+        const cx = n.cx + dx;
+        const cz = n.cz + dz;
+        if (Math.abs(cx) >= range || Math.abs(cz) >= range) continue;
+        const nk = key(cx, cz);
+        const v = visited.get(nk);
+        const p = v?.p ?? point(cx * step, cz * step, 'Round the obstruction');
+        const lowerBound = n.g + dist3(n.p, p);
+        if (v && lowerBound >= v.g) continue;
+        const cacheable = step === GRID && !wide && dist2(p, PULPIT_GATE) > 12 && dist2(p, SINK) > 9;
+        const cacheKey = k * GRID_SIDE ** 2 + nk;
+        let cost = cacheable ? this.edgeCosts.get(cacheKey) : undefined;
+        if (cost === undefined) {
+          cost = this.clear(n.p, p, wide) ? dist3(n.p, p) + Math.abs(n.p.y - p.y) * 0.6 : Infinity;
+          if (cacheable) this.edgeCosts.set(cacheKey, cost);
+        }
+        const g = n.g + cost;
+        if (!Number.isFinite(g) || (v && v.g <= g)) continue;
+        const nn = { cx, cz, p, g, f: g + heuristic(p), prev: n };
+        visited.set(nk, nn);
+        open.push(nn);
+      }
+    }
+    return null;
+  }
+
+  private simplify(from: Place, path: RoutePoint[], wide: boolean): RoutePoint[] {
+    const out: RoutePoint[] = [];
+    let origin = from;
+    for (let i = 0; i < path.length;) {
+      let last = i;
+      for (let j = i + 1; j < path.length && dist2(origin, path[j]) < 34; j++) {
+        if (this.clear(origin, path[j], wide, j === path.length - 1)) last = j;
+      }
+      origin = path[last];
+      out.push(path[last]);
+      i = last + 1;
+    }
+    return out;
+  }
+}
+
+interface SearchCell { cx: number; cz: number; p: RoutePoint; g: number; f: number; prev: SearchCell | null }
+
+class Frontier {
+  private readonly items: SearchCell[] = [];
+  get size(): number { return this.items.length; }
+  push(node: SearchCell): void {
+    const heap = this.items;
+    let i = heap.length;
+    let parent = Math.floor((i - 1) / 2);
+    heap.push(node);
+    while (i > 0 && heap[parent].f > node.f) {
+      heap[i] = heap[parent];
+      i = parent;
+      parent = Math.floor((i - 1) / 2);
+    }
+    heap[i] = node;
+  }
+  pop(): SearchCell | undefined {
+    const heap = this.items;
+    const top = heap[0];
+    const last = heap.pop();
+    if (!last || !heap.length) return top;
+    let i = 0;
+    for (;;) {
+      let child = i * 2 + 1;
+      if (child >= heap.length) break;
+      if (child + 1 < heap.length && heap[child + 1].f < heap[child].f) child++;
+      if (heap[child].f >= last.f) break;
+      heap[i] = heap[child];
+      i = child;
+    }
+    heap[i] = last;
+    return top;
+  }
+}

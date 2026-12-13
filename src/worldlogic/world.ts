@@ -2,7 +2,9 @@
 // the bounty board, dungeon hand-offs, found-quest triggers), and plays the world side of story
 // cues and happenings (spire charging and ignition, quakes, the Glassfall seeds).
 
+import * as THREE from 'three';
 import { G } from '../core/g';
+import type { CombatApi } from '../core/contracts';
 import { POI, PLAY_HALF } from '../world/zone';
 import { saveGame } from '../rpg/save';
 import { LOST_CAMELS } from '../mounts/data';
@@ -16,6 +18,10 @@ import {
 import { NPC } from '../world/cast';
 import { groundY, hasItem, settle } from './util';
 
+const NETTLE_LOAD = { x: -27, z: -1 };
+const GLASS_SITE = POI.spire_glass;
+type LessonAnchor = { id: string; pos: THREE.Vector3; label: string; catch: () => boolean };
+const combatWithLessons = () => G.combat as CombatApi & { addAnchor?: (anchor: LessonAnchor) => () => void };
 const SPIRE_IDS = ['spire_erg', 'spire_wormgrave', 'spire_glass', 'spire_redwall'];
 
 interface Seed {
@@ -27,6 +33,18 @@ interface Seed {
 }
 
 export class WorldScript {
+  /** Story props and their physical attachment points, read by traversal and presentation. */
+  readonly lesson = { load: { pos: new THREE.Vector3(), active: false, caught: false, age: 0 }, foundationExposed: false };
+  readonly conduction = { active: false, age: 0, from: new THREE.Vector3(), to: new THREE.Vector3() };
+  readonly barbNests = [
+    { id: 'rib_nest_west', x: -155, z: -160 },
+    { id: 'rib_nest_eye', x: -170, z: -171 },
+    { id: 'rib_nest_spine', x: -139, z: -162 },
+  ];
+  private detachLoad: (() => void) | null = null;
+  private strikeQueued = false;
+  private loadAge = 0;
+
   /** The happening running now, for props (roadblock, glass seeds, smoke). */
   happening: { id: string; x: number; z: number } | null = null;
   private seeds: Seed[] = [];
@@ -42,14 +60,20 @@ export class WorldScript {
     private discovery: Discovery,
   ) {
     this.registerAll();
+    this.registerLessons();
     const ev = G.events;
     if (!ev) return;
     this.offs.push(ev.on('story:cue', (p) => this.onCue(p.id, p.arg)));
+    this.offs.push(ev.on('world:interact', ({ id }) => {
+      const step = G.quests?.currentStep('main_03_first_voice')?.id;
+      if (id === 'erg_foundation' && (step === 'spire_fight' || step === 'light')) this.exposeFoundation();
+    }));
     this.offs.push(ev.on('world:spire', (p) => this.onSpire(p.id, p.lit)));
     this.offs.push(ev.on('world:happening', (p) => this.onHappening(p.id, p.phase)));
   }
 
   dispose(): void {
+    this.detachLoad?.();
     for (const f of this.offs) f();
     this.offs.length = 0;
   }
@@ -83,7 +107,16 @@ export class WorldScript {
   }
 
   private registerAll(): void {
-    for (const s of QUEST_SITES) this.site(s);
+    for (const s of QUEST_SITES) {
+      if (s.id === 'nettle_load') {
+        this.site(s, { enabled: () => this.gate.wants(s.id) && !combatWithLessons()?.addAnchor, onUse: () => this.catchLoad(false) });
+      } else if (s.id === 'erg_foundation') {
+        this.site(s, {
+          enabled: () => this.gate.wants(s.id) && !!G.quests?.objectiveDone('main_03_first_voice', 1),
+          onUse: () => { this.exposeFoundation(); return true; },
+        });
+      } else this.site(s);
+    }
     for (const s of FOUND_SITES) this.site(s);
     for (const s of REST_SITES) this.site(s, { onUse: () => this.rest(s) });
     for (const s of DUNGEON_SITES) {
@@ -119,8 +152,20 @@ export class WorldScript {
     const y = s.y ?? groundY(x, z);
     const fx = (kind: string, scale = 1, dy = 1) => G.events?.emit('fx:spawn', { kind, x, y: y + dy, z, scale });
     switch (s.kind) {
-      case 'spire': fx('signal', 2, 3); break;
-      case 'spire_conductor': fx('spark', 1.5, 1.2); break;
+      case 'spire':
+        if (s.id === 'spire_glass') {
+          G.story?.set('glass_key_placed');
+          this.beginConduction();
+        } else fx('signal', 2, 3);
+        break;
+      case 'spire_conductor':
+        G.story?.set(`set:${s.id}`);
+        this.conduction.from.set(x, y + 1.2, z);
+        this.conduction.to.set(GLASS_SITE.x, groundY(GLASS_SITE.x, GLASS_SITE.z) + 0.25, GLASS_SITE.z);
+        this.conduction.active = true;
+        this.conduction.age = 0;
+        fx('spark', 1.2, 1.2);
+        break;
       case 'take': case 'cut': case 'harvest': fx('pickup', 1, 0.6); break;
       case 'burn': fx('ember', 2, 2); fx('explosion', 0.6, 1); break;
       case 'caller': fx('dust_ring', 1.5, 0.1); G.events?.emit('camera:shake', { amount: 0.15, duration: 0.5 }); break;
@@ -130,6 +175,96 @@ export class WorldScript {
       default: break;
     }
     return true;
+  }
+
+  private registerLessons(): void {
+    for (const nest of this.barbNests) {
+      const p = settle(nest.x, nest.z, 7);
+      nest.x = p.x;
+      nest.z = p.z;
+      const y = groundY(nest.x, nest.z);
+      this.interact.add({ ...nest, y, radius: 2.8, kind: 'harvest', group: 'quest', prompt: 'Take a barb from the nest',
+        enabled: () => G.quests?.currentStep('main_04_bones')?.id === 'barbs' && !G.story?.has(`picked:${nest.id}`) && (G.rpg?.countItem('singer_barb') ?? 0) < 6,
+        onUse: () => {
+          if (!G.rpg?.addItem('singer_barb', 1)) return false;
+          G.story?.set(`picked:${nest.id}`);
+          G.events?.emit('story:cue', { id: 'rib_nest_taken', arg: nest.id });
+          return true;
+        },
+      });
+    }
+  }
+
+  private catchLoad(emitInteract: boolean): boolean {
+    if (!this.gate.wants('nettle_load') || this.lesson.load.caught) return false;
+    this.lesson.load.caught = true;
+    this.lesson.load.age = 0;
+    G.story?.set('nettle_load_caught');
+    const p = this.lesson.load.pos;
+    G.events?.emit('fx:spawn', { kind: 'pickup', x: p.x, y: p.y, z: p.z, scale: 0.5 });
+    if (emitInteract) G.events?.emit('world:interact', { id: 'nettle_load', kind: 'lash_load' });
+    return true;
+  }
+
+  private exposeFoundation(): void {
+    if (G.story?.has('erg_foundation_exposed')) return;
+    this.lesson.foundationExposed = true;
+    G.story?.set('erg_foundation_exposed');
+    this.poiFx('spire_erg', 'sand_burst', 1.5, 0.5);
+    G.events?.emit('story:cue', { id: 'erg_foundation_exposed' });
+  }
+
+  private beginConduction(): void {
+    if (this.strikeQueued) return;
+    this.strikeQueued = true;
+    const c = QUEST_SITES.find((s) => s.id === 'glass_conductor_3')!;
+    this.conduction.from.set(c.x, groundY(c.x, c.z) + 1.6, c.z);
+    this.conduction.to.set(GLASS_SITE.x, groundY(GLASS_SITE.x, GLASS_SITE.z) + 1, GLASS_SITE.z);
+    this.conduction.active = true;
+    this.conduction.age = 0;
+    G.events?.emit('story:cue', { id: 'glass_conduction' });
+  }
+
+  private updateLessons(dt: number): void {
+    const load = this.lesson.load;
+    const wants = this.gate.wants('nettle_load');
+    load.caught = !!G.story?.has('nettle_load_caught');
+    load.active = wants || load.caught;
+    if (load.active) {
+      this.loadAge += dt;
+      load.age += dt;
+      const t = this.loadAge % 5;
+      const fall = Math.min(0.72, Math.max(0, t - 1.8) ** 2 * 0.34);
+      load.pos.set(NETTLE_LOAD.x + Math.sin(this.loadAge * 3) * 0.13, groundY(NETTLE_LOAD.x, NETTLE_LOAD.z) + (load.caught ? 0.95 : 2.35 - fall), NETTLE_LOAD.z);
+    }
+    const combat = combatWithLessons();
+    if (wants && !this.detachLoad && combat?.addAnchor) {
+      this.detachLoad = combat.addAnchor({ id: 'nettle_load', pos: load.pos, label: 'Catch Nettle’s load', catch: () => this.catchLoad(true) });
+    } else if (!wants && this.detachLoad) {
+      this.detachLoad();
+      this.detachLoad = null;
+    }
+    this.lesson.foundationExposed = !!G.story?.has('erg_foundation_exposed') || !!G.story?.has('spire_lit:spire_erg');
+    const stillWaiting = G.quests?.currentStep('main_06_third_voice')?.id === 'strike' && G.story?.has('glass_key_placed') && !G.story?.has('glass_grounded');
+    if (stillWaiting && !this.strikeQueued) this.beginConduction();
+    if (!this.conduction.active) return;
+    this.conduction.age += dt;
+    if (this.conduction.age > (this.strikeQueued ? 2.4 : 0.85)) {
+      this.conduction.active = false;
+      if (stillWaiting && this.strikeQueued) {
+        const p = this.conduction.from;
+        this.weather.strike(p.x, p.z, true);
+        this.poiFx('spire_glass', 'signal', 2.5, 3);
+        this.strikeQueued = false;
+        G.story?.set('glass_grounded');
+      } else this.strikeQueued = false;
+      return;
+    }
+    const t = this.conduction.age / (this.strikeQueued ? 2.4 : 0.85);
+    const a = this.conduction.from, b = this.conduction.to;
+    if (Math.floor(this.conduction.age * 10) !== Math.floor((this.conduction.age - dt) * 10)) {
+      G.events?.emit('fx:spawn', { kind: 'spark', x: THREE.MathUtils.lerp(a.x, b.x, t), y: THREE.MathUtils.lerp(a.y, b.y, t) + 0.3, z: THREE.MathUtils.lerp(a.z, b.z, t), scale: 0.65, color: 0x9bd4fe });
+    }
   }
 
   /** Rest: full health and waterskin, save, and (via world:interact kind) the respawn point. */
@@ -174,6 +309,7 @@ export class WorldScript {
         break;
       case 'first_sight': {
         const p = POI.first_sight;
+        this.weather.lock('dawn', 13);
         this.discovery.reveal(p.x, p.z - 60, 150);
         break;
       }
@@ -267,6 +403,7 @@ export class WorldScript {
   }
 
   update(dt: number): void {
+    this.updateLessons(dt);
     if (this.seeds.length) {
       this.seedT += dt;
       for (const s of this.seeds) {

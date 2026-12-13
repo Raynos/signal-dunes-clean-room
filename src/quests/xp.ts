@@ -26,7 +26,19 @@ const chapterXp = (chapter: number): number => RPG_XP.main[chapter] ?? 0;
 
 /** XP for one step of main chapter `chapter` that has `steps` steps. */
 export function mainStepXp(chapter: number, steps: number): number {
-  return Math.max(1, Math.round((chapterXp(chapter) * QUEST_XP.mainStepShare) / Math.max(1, steps)));
+  return Math.round((chapterXp(chapter) * QUEST_XP.mainStepShare) / Math.max(1, steps));
+}
+
+const LEGACY_MAIN_XP = [0, 180, 250, 900, 3400, 5000, 7400, 6000, 6800, 10000, 13000];
+
+/** Honor the current values for main milestones earned before the campaign retune. */
+export function migratedMainXp(chapter: number, completedSteps: number, totalSteps: number, done: boolean): number {
+  const previous = LEGACY_MAIN_XP[chapter] ?? 0;
+  const previousSteps = chapter === 2 ? totalSteps - 1 : totalSteps;
+  const oldStep = Math.round(previous * QUEST_XP.mainStepShare / Math.max(1, previousSteps));
+  const stepDelta = completedSteps * (mainStepXp(chapter, totalSteps) - oldStep);
+  const endDelta = done ? mainChapterXp(chapter) - Math.round(previous * (1 - QUEST_XP.mainStepShare)) : 0;
+  return Math.max(0, stepDelta + endDelta);
 }
 
 /** XP paid when main chapter `chapter` completes. */

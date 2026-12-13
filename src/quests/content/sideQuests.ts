@@ -14,7 +14,7 @@ const dryRun: QuestDef = {
   id: 'side_dry_run', kind: 'side', level: 4, region: 'erg', giver: 'hask',
   title: 'The Dry Run',
   summary: 'Hask wants to know if you can ride, or if you just sit on camels.',
-  requires: { flag: 'unlock:camel' },
+  requires: { flag: ['unlock:camel', 'camel_first_ride'] },
   offer: {
     pages: [
       ['You rode Patience to the Erg and back. She came home calmer than she left. That never happens.'],
@@ -33,7 +33,7 @@ const dryRun: QuestDef = {
       objectives: [{ type: 'ride', mount: 'camel', text: 'Mount a camel at Hask\'s pen', marker: { x: 20, z: 4 } }],
     },
     {
-      id: 'run', title: 'The Dry Run', timeLimit: 100,
+      id: 'run', title: 'The Dry Run', timeLimit: 100, setPiece: true, failOnDeath: true,
       journal: 'Dry Sister, Threadneedle, back to the pen. Dune Rays like to swoop the runners off the Younger Sister.',
       onStart: [
         { do: 'toast', text: 'Go!', kind: 'info' },
