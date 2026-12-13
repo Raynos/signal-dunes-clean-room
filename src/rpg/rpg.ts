@@ -556,6 +556,7 @@ export class Rpg {
   // -------------------------------------------------------------------------------------------
 
   onEnemyKilled(enemyId: string, level: number, rank: Rank = 'normal'): { xp: number; coin: number; drops: Drop[] } {
+    if (G.trials?.current) return { xp: 0, coin: 0, drops: [] };
     try {
       const st = enemyStats(enemyId, level, rank);
       const xp = Math.max(1, Math.round(st.xp * xpDeltaMult(st.level, this.level)));
@@ -617,6 +618,23 @@ export class Rpg {
       inv: this.inventory.serialize(), ws: this.waterskin.charges, up: { ...this.upgrades },
       ult: this.ultUnlocked, spires: [...this.litSpires], shops: this.shops.serialize(), counters: { ...this.counters },
     };
+  }
+
+  captureMemory() {
+    return {
+      hero: this.serialize(),
+      buffs: structuredClone(this.buffs), hots: structuredClone(this.hots),
+      cooldowns: structuredClone([...this.cds]), sinceHurt: this.sinceHurt,
+    };
+  }
+
+  restoreMemory(saved: ReturnType<Rpg['captureMemory']>): void {
+    this.deserialize(saved.hero);
+    this.buffs = saved.buffs;
+    this.hots = saved.hots;
+    this.cds = new Map(saved.cooldowns);
+    this.sinceHurt = saved.sinceHurt;
+    this.recompute(false);
   }
 
   deserialize(d: any) {

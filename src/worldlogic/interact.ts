@@ -48,6 +48,7 @@ export class Interactables {
   private promptText: string | null = null;
   /** Set by the owner each frame: when false nothing is picked (dialog open, mounted, dead...). */
   active = true;
+  onlyMemory = false;
 
   add(def: InteractDef): Interactable {
     const cur = this.byId.get(def.id);
@@ -91,7 +92,7 @@ export class Interactables {
 
   /** Is `e` usable by a player standing at p facing yaw? Returns a score (lower = better) or -1. */
   score(e: Interactable, px: number, py: number, pz: number, fx: number, fz: number): number {
-    if (e.removed) return -1;
+    if (e.removed || (this.onlyMemory && e.group !== 'memory' && e.id !== 'sleeper_crown')) return -1;
     const dx = e.x - px, dz = e.z - pz;
     const d2 = dx * dx + dz * dz;
     const r = e.radius;

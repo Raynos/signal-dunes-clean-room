@@ -22,6 +22,7 @@ import { debugJump, makeCheats, type Cheats } from './cheat';
 import { Routes } from './routes';
 import { LastwaterLife } from './life';
 import { DesertSocial } from './social';
+import { Memories } from '../rpg/trials';
 
 export { debugJump } from './cheat';
 export type { InteractDef, Interactable } from './interact';
@@ -43,6 +44,7 @@ export interface WorldLogic {
   routes: Routes;
   life: LastwaterLife;
   social: DesertSocial;
+  trials: Memories;
   cheat: Cheats;
 }
 
@@ -64,7 +66,8 @@ export function initWorldLogic(): WorldLogic {
   const routes = new Routes();
   const life = new LastwaterLife(routes, npcs, weather);
   const social = new DesertSocial(interact, routes);
-  wl = { interact, gate, npcs, discovery, weather, targets, world, routes, life, social, cheat };
+  const trials = new Memories();
+  wl = { interact, gate, npcs, discovery, weather, targets, world, routes, life, social, trials, cheat };
 
   G.interact = interact;
   G.npcs = npcs;
@@ -75,6 +78,7 @@ export function initWorldLogic(): WorldLogic {
   G.routes = routes;
   G.life = life;
   G.social = social;
+  G.trials = trials;
   G.cheat = cheat;
   G.debugJump = debugJump;
 
@@ -142,6 +146,7 @@ export function updateWorldLogic(dt: number): void {
   const mountBusy = !!(G.camels?.riding || G.singer?.hasPlayer || G.singer?.riding);
   const act = canAct() && !mountBusy;
   w.interact.active = act;
+  w.interact.onlyMemory = !!w.trials.current;
   let best = w.interact.pick();
   const m = G.motor;
   if (best && camel && m) {
@@ -172,6 +177,7 @@ export function updateWorldLogic(dt: number): void {
     w.interact.use(best);
   }
 
+  if (w.trials.current) { w.trials.update(dt); w.weather.update(dt); return; }
   w.npcs.update(dt);
   w.life.update(dt);
   w.social.update(dt);

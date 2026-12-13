@@ -54,6 +54,7 @@ export function initQuests(): QuestRuntime {
   return {
     story, quests, dialog, bounties, happenings, collectibles, journey,
     update(dt: number) {
+      if (G.trials?.current) return;
       quests.update(dt);
       bounties.update(dt);
       happenings.update(dt);

@@ -17,6 +17,7 @@ import { Cantor } from '../boss/cantor';
 import { registerCantor } from '../boss/index';
 import { HazardField } from '../boss/hazards';
 import { P, fx, shakeAt, snapPlayer, telegraph } from '../boss/util';
+import { UndercroftSignals } from './signals';
 import { UNDERCROFT_LAYOUT, roomAt, type DoorSlot, type Room, type Shape, type TrapDef, type UndercroftLayout } from './layout';
 
 const QUEST = 'main_08_undercroft';
@@ -75,6 +76,9 @@ const _v = new THREE.Vector3();
 export class Undercroft {
   readonly layout: UndercroftLayout = UNDERCROFT_LAYOUT;
   state: UndercroftState = fresh();
+  readonly signals = new UndercroftSignals(this.layout);
+  get silence(): boolean { return this.signals.silence; }
+  private cantorMemory = false;
   inside = false;
   room: Room | null = null;
   /** Chord strikes so far (local mode) per chord. */
@@ -129,7 +133,7 @@ export class Undercroft {
     }
     try {
       registerSave('undercroft', {
-        save: () => this.state,
+        save: () => ({ ...this.state, reading: this.signals.serialize() }),
         load: (d: any) => this.load(d),
         reset: () => this.load(null),
       });
@@ -144,7 +148,7 @@ export class Undercroft {
     this.unsub.length = 0;
   }
 
-  private load(d: Partial<UndercroftState> | null): void {
+  private load(d: (Partial<UndercroftState> & { reading?: unknown }) | null): void {
     const s = fresh();
     if (d) {
       Object.assign(s.doors, d.doors ?? {});
@@ -156,6 +160,7 @@ export class Undercroft {
       s.cantorDead = !!d.cantorDead;
     }
     this.state = s;
+    this.signals.load(d?.reading);
     this.syncDoors();
   }
 
@@ -208,6 +213,7 @@ export class Undercroft {
 
   doorOpen(d: DoorSlot | string): boolean {
     const id = typeof d === 'string' ? d : d.id;
+    if (id === 'supply') return this.state.cantorDead && !this.cantorMemory;
     if (id === 'door3' && this.cantor && this.cantor.engaged) return false;
     return !!this.state.doors[id];
   }
@@ -236,6 +242,8 @@ export class Undercroft {
   }
 
   private onCue(id: string, arg?: string): void {
+    if (id === 'uc_wrong_note') { this.log.wrongNotes++; this.signals.wrong(arg); }
+    if (id === 'uc_fifth_silence') this.signals.holdSilence();
     if (id === 'uc_door' && arg) {
       const n = Number(arg);
       if (n >= 1 && n <= 3) {
@@ -258,8 +266,7 @@ export class Undercroft {
     if (!m) return;
     const n = Number(m[1]) - 1;
     const voice = m[2];
-    const ch = this.layout.chimes.find((c) => c.id === id);
-    if (ch) fx('signal', ch.x, ch.y + 1.2, ch.z, 0.8);
+    this.signals.strike(id);
     if (this.state.chords[n]) return;
     // The quest checks order itself while it is on this chord step.
     if (this.questActive() && G.quests.currentStep?.(QUEST)?.id === CHORD_STEP[n]) return;
@@ -273,8 +280,7 @@ export class Undercroft {
       }
     } else {
       this.chordProgress[n] = order[0] === voice ? 1 : 0;
-      this.log.wrongNotes++;
-      G.events?.emit('story:cue', { id: 'uc_wrong_note' });
+      G.events?.emit('story:cue', { id: 'uc_wrong_note', arg: id });
     }
   }
 
@@ -321,8 +327,18 @@ export class Undercroft {
     const pts = L.points;
     const add = (d: LocalInteract) => this.local.push(d);
     add({ id: 'uc_exit', kind: 'dungeon_exit', x: pts.exit_rope.x, y: pts.exit_rope.y, z: pts.exit_rope.z, radius: 3, prompt: 'Climb the rope to the surface', enabled: () => this.inside, onUse: () => { this.exit(); } });
-    add({ id: 'uc_shortcut', kind: 'dungeon_exit', x: pts.exit_shortcut.x, y: pts.exit_shortcut.y, z: pts.exit_shortcut.z, radius: 3, prompt: 'Climb the broken shaft to the surface', enabled: () => this.state.cantorDead, onUse: () => { this.exit(); } });
-    for (const c of L.chests) add({ id: c.id, kind: 'chest', x: c.x, y: c.y, z: c.z, radius: 2.4, prompt: 'Open the chest', enabled: () => !this.state.chests[c.id] });
+    add({ id: 'uc_shortcut', kind: 'dungeon_exit', x: pts.exit_shortcut.x, y: pts.exit_shortcut.y, z: pts.exit_shortcut.z, radius: 3, prompt: 'Climb the keeper’s supply rope', enabled: () => this.state.cantorDead && !this.cantorMemory, onUse: () => { this.exit(); } });
+    for (const [i, id] of ['hall', 'stair', 'loft'].entries()) {
+      const p = pts[`clue_${id}`];
+      add({ ...p, kind: 'read', radius: 2.8, prompt: ['Read the frieze and replay the Voices', 'Watch the echo climb in reverse', 'Read the five sockets'][i],
+        enabled: () => this.state.cleared[id] && !this.cantorMemory, onUse: () => this.signals.replay(i + 1),
+      });
+    }
+    add({ ...pts.supply_bed, kind: 'read', radius: 2, prompt: 'Read the keeper’s last mark',
+      enabled: () => this.state.cantorDead && !this.cantorMemory,
+      onUse: () => { G.events?.emit('ui:toast', { text: 'The bowl under the pillow is full of fine blue dust. The rope has been replaced many times.', kind: 'info' }); return true; },
+    });
+    for (const c of L.chests) add({ id: c.id, kind: 'chest', x: c.x, y: c.y, z: c.z, radius: 2.4, prompt: 'Open the chest', enabled: () => !this.cantorMemory && !this.state.chests[c.id] });
     const sw = pts.secret_wall;
     add({ id: 'uc_secret_wall', kind: 'secret', x: sw.x, y: sw.y, z: sw.z, radius: 2.6, prompt: 'Knock on the hollow wall', enabled: () => !this.state.doors.secret });
     for (const ch of L.chimes) {
@@ -491,7 +507,9 @@ export class Undercroft {
     this.under += ((this.inside ? 1 : 0) - this.under) * (1 - Math.exp(-4 * dt));
     const U = G.U;
     if (U?.uUnderground) U.uUnderground.value = this.under;
-    if (this.questDone() && !this.state.cantorDead) this.applyQuestDone();
+    if (!this.cantorMemory && this.questDone() && !this.state.cantorDead) this.applyQuestDone();
+    this.signals.update(dt, this.state.chords);
+    this.syncChimeProgress();
     this.localInteract();
     this.regCheckT -= dt;
     if (this.regCheckT <= 0) {
@@ -514,6 +532,46 @@ export class Undercroft {
       this.log.killPlane++;
       this.toCheckpoint();
     }
+  }
+
+  private syncChimeProgress(): void {
+    if (!this.questActive()) return;
+    const idx = CHORD_STEP.indexOf(G.quests.currentStep(QUEST)?.id ?? '');
+    if (idx < 0) return;
+    let n = 0;
+    while (G.quests.objectiveDone(QUEST, n)) n++;
+    this.chordProgress[idx] = n;
+  }
+
+  /** A cleared Cantor can be fought with its original arena. The living gate state is captured separately. */
+  beginCantorMemory(): boolean {
+    if (this.cantorMemory || !G.motor) return false;
+    this.cantorMemory = true;
+    if (this.cantor) { this.cantor.remove = true; this.cantor = null; }
+    this.state.cantorDead = false;
+    this.state.doors.door3 = true;
+    this.hazards.clear();
+    this.trans = null;
+    this.setInside(true);
+    this.spawnCantor();
+    this.syncDoors();
+    const x = this.layout.arena.x, y = this.layout.arena.y, z = this.layout.arena.z - this.layout.arena.hd + 3;
+    G.motor.teleport(x, y + 0.07, z, Math.PI);
+    return true;
+  }
+
+  endCantorMemory(): void {
+    if (!this.cantorMemory) return;
+    this.cantorMemory = false;
+    this.trans = null;
+    if (this.cantor) { this.cantor.reset(); this.cantor.remove = true; this.cantor = null; }
+    registerCantor(null);
+    G.spawner?.despawnTag?.('uc_cantor_adds');
+    this.hazards.clear();
+    this.applyQuestDone();
+    this.setInside(false);
+    this.diedInside = false;
+    this.diedInFight = false;
   }
 
   private applyQuestDone(): void {
@@ -679,6 +737,7 @@ export class Undercroft {
   // --- death / respawn -----------------------------------------------------------------------
 
   private onPlayerDied(): void {
+    if (this.cantorMemory) return;
     this.diedInside = this.inside;
     this.diedInFight = !!this.cantor?.engaged;
   }

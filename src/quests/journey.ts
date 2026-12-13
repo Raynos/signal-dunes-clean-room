@@ -81,6 +81,15 @@ export class Journey {
 
   get completed(): JourneySummary | null { return this.completion; }
 
+  get raceBest(): number | null { return Number(G.story?.get('dry_run_best')) || null; }
+
+  retryRace(): boolean {
+    if (G.quests?.currentStep('side_dry_run')?.id !== 'mount' || !G.story?.has('dry_run_retry') || G.player?.alive === false) return false;
+    const did = !!G.camels?.restartRace?.();
+    if (did) G.story?.set('dry_run_retry', false);
+    return did;
+  }
+
   private teach(lesson: Lesson): boolean {
     if (this.lessons.has(lesson)) return false;
     this.lessons.add(lesson);
