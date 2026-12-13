@@ -20,6 +20,9 @@ const PAIR: readonly Stop[] = [
   [-14, 28, 'pour_well', 5, -22, 20], [-12, 33, 'stack_empty', 2, -13, 30],
 ];
 const UPPER_PAIR: readonly Stop[] = [[-8, 36, 'sort_buckets', 4], [-10, 29, 'fetch_rags', 4], [-13, 29, 'mend_skin', 5], [-12, 38, 'shade_break', 5]];
+const BAYU_WARDEN: Stop = [-6.8, 8.1, 'meet_warden', 5, -4, 4];
+const BAYU_NETTLE: Stop = [-26, 5, 'show_workshop', 5, -24, 2];
+const DIMA_DELIVERY: Stop = [-13, 30, 'deliver_water', 3, -22, 20];
 const RUNS: Record<string, readonly Stop[]> = {
   asha: [[-14, 30, 'fill_jug', 3, -22, 20], [-5, 33, 'carry_jug', 2], [-4, 20, 'set_jug', 3], [-9, 10, 'offer_water', 5]],
   minah: [[-7.2, 13, 'polish_lamp', 3, -6.2, 0.6], [-9, 22, 'trim_lamp', 4, -8.6, 26.4], [-4, 42, 'trim_lamp', 5, -0.4, 47.2]],
@@ -57,6 +60,7 @@ export class LastwaterLife {
   readonly delivery = { pos: new THREE.Vector3(), left: new THREE.Vector3(), right: new THREE.Vector3(), state: 'receiving', progress: 0, visible: false };
   readonly recoveredKite = { pos: new THREE.Vector3(), yaw: 0, visible: false };
   readonly nightLamp = { pos: new THREE.Vector3(), yaw: 0, visible: false };
+  readonly opening = { bayuTarget: new THREE.Vector3(), raheTarget: new THREE.Vector3(), directing: false, counting: false };
   private readonly workers: WorkCycle[];
   private readonly castIndex = new Map<string, number>();
   private readonly stops = new Map<string, THREE.Vector3>();
@@ -67,7 +71,7 @@ export class LastwaterLife {
   private pairPause = 0;
   private pairSetup = false;
   private countUntil = 0;
-  private guide = false;
+  private guide: Stop | null = null;
   private reelUntil = 0;
   private evacuation = false;
   private castCursor = 0;
@@ -76,7 +80,7 @@ export class LastwaterLife {
     this.people = WORKERS.map((d) => new Walker(d));
     this.workers = this.people.map((actor) => ({ actor, index: 0, assigned: false, retry: 0, taskAgo: 0, stop: null }));
     G.events?.on('story:cue', ({ id }) => {
-      if (id === 'rahe_counts') { this.countUntil = this.elapsed + 4; this.guide = true; this.pairSetup = false; }
+      if (id === 'rahe_counts') this.countUntil = this.elapsed + 4;
       if (id === 'brask_kite_glyph' && this.elapsed >= this.reelUntil) this.reelKite();
     });
     G.events?.on('quest:progress', ({ id, objective, have, need }) => {
@@ -88,6 +92,7 @@ export class LastwaterLife {
   update(dt: number): void {
     this.elapsed += dt;
     this.tick += dt;
+    this.openingTargets();
     if (this.tick < 0.25) return;
     const step = this.tick;
     this.tick = 0;
@@ -108,6 +113,19 @@ export class LastwaterLife {
     this.carryNightLamp();
     this.directResident();
     if (!G.actors) for (const w of this.people) w.update(step);
+  }
+
+  private openingTargets(): void {
+    const nettle = this.npcs.get('nettle'), rahe = this.npcs.get('rahe');
+    const scene = this.opening;
+    const bayu = this.people[0];
+    scene.directing = !!nettle && this.guide === BAYU_NETTLE && !bayu.path.moving && bayu.task === 'show_workshop';
+    if (scene.directing && nettle) scene.bayuTarget.copy(nettle.pos).setY(nettle.pos.y + nettle.height * 0.66);
+    scene.counting = !!rahe && this.elapsed < this.countUntil && !this.evacuation;
+    if (scene.counting && rahe) {
+      const s = Math.sin(rahe.yaw), c = Math.cos(rahe.yaw);
+      scene.raheTarget.set(rahe.pos.x - 0.34 * s + 0.16 * c, rahe.pos.y + 1.14, rahe.pos.z - 0.34 * c - 0.16 * s);
+    }
   }
 
   private reelKite(): void {
@@ -171,26 +189,35 @@ export class LastwaterLife {
 
   private pair(dt: number): void {
     const pair = this.workers.slice(0, 2);
-    const show = !this.evacuation && this.workShift === 'morning' && !this.guide;
+    const step = G.quests?.currentStep('main_02_lastwater')?.id;
+    const guide = this.evacuation ? null : step === 'warden' ? BAYU_WARDEN : step === 'nettle' ? BAYU_NETTLE : null;
+    if (guide !== this.guide) { this.guide = guide; this.pairSetup = false; }
+    const show = !this.evacuation && this.workShift === 'morning' && !guide;
     const loop = show ? PAIR : UPPER_PAIR;
     const stop = loop[this.pairIndex % loop.length];
     if (!this.pairSetup) {
       this.pairPause = 0;
       this.pairSetup = true;
       pair.forEach((w, i) => {
-        const guide: Stop = i === 0 ? [-26, 5, 'show_workshop', 5, -24, 2] : [-13, 30, 'deliver_water', 3, -22, 20];
-        this.send(w, this.evacuation ? EVACUATE[w.actor.def.id] : this.guide ? guide : stop, show ? (i * 2 - 1) * 0.78 : 0);
-        w.actor.speed = show ? 1.55 : 1.95;
+        const work = this.evacuation ? EVACUATE[w.actor.def.id] : guide ? (i === 0 ? guide : DIMA_DELIVERY) : stop;
+        this.send(w, work, show ? (i * 2 - 1) * 0.78 : 0);
+        w.actor.speed = guide && i === 0 ? 2.9 : show ? 1.55 : 1.95;
       });
     }
     const moving = pair.some((w) => w.actor.path.moving);
-    if (!moving) {
+    if (guide) {
+      for (const w of pair) {
+        if (!w.stop) continue;
+        if (w.actor.path.moving) w.actor.task = w.stop[2];
+        else if (w.assigned) this.perform(w, w.stop, dt);
+        else if ((w.retry -= dt) <= 0) this.send(w, w.stop);
+      }
+    } else if (!moving) {
       this.pairPause += dt;
       for (const w of pair) if (w.stop) this.perform(w, w.stop, dt);
-      if (this.pairPause >= (this.guide ? 7 : stop[3]) && !this.evacuation) {
+      if (this.pairPause >= stop[3] && !this.evacuation) {
         this.pairSetup = false;
         this.pairIndex++;
-        this.guide = false;
       }
     } else if (show) {
       for (const w of pair) {
@@ -242,10 +269,12 @@ export class LastwaterLife {
     this.pairIndex = 0;
     this.pairSetup = false;
     this.pairPause = 0;
-    this.guide = false;
+    this.guide = null;
     this.reelUntil = 0;
     this.recoveredKite.visible = false;
     this.nightLamp.visible = false;
+    this.opening.directing = false;
+    this.opening.counting = false;
     this.countUntil = 0;
     this.evacuation = false;
     this.castIndex.clear();
