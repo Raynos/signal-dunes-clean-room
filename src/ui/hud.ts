@@ -16,6 +16,7 @@ import type { UI } from './index';
 import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, soundBearing, threatBand, touchPads, type Notice, type SoundBearing, type TouchPad } from './hudPolicy';
 import { distinctPins, floorName, primaryPin, routeInstruction, routeTo, type Pin, type RouteView } from './guidance';
 import { ContextPromptLayout } from './contextPrompt';
+import type { Combat } from '../combat/combat';
 
 interface Btn {
   el: HTMLElement;
@@ -118,6 +119,8 @@ export class Hud {
   private rangeReady = false;
   private seenTips = new Set<string>();
   private activeTime = 0;
+  private loadLesson = '';
+  private loadAlignedT = 0;
 
   constructor(private ui: UI) {
     this.root = ui.root;
@@ -644,6 +647,7 @@ export class Hud {
     this.updateTarget();
     this.updateBoss();
     this.updateReticle();
+    this.updateLoadLesson(dt);
     this.updateTracker(dt);
     this.updateMap(dt, slow);
     this.updateThreat();
@@ -954,6 +958,24 @@ export class Hud {
     }
   }
 
+  private updateLoadLesson(dt: number) {
+    const q = G.quests, c = G.combat as Combat | undefined;
+    const enabled = this.ui.settings.hints && !this.combatOn && this.lashReady && !this.ui.chartPin && q?.mainTracked &&
+      q.currentStep('main_02_lastwater')?.id === 'load';
+    const aligned = enabled && c?.lash.choice?.anchor?.id === 'nettle_load';
+    this.loadAlignedT = aligned ? Math.min(.12, this.loadAlignedT + dt) : 0;
+    const ready = this.loadAlignedT >= .075;
+    const input = G.input as Input | undefined;
+    const key = input?.controlHint?.('alt') ?? ACTION_NAMES.alt;
+    const press = input?.device === 'touch' ? 'Tap Lash' : `Press ${key}`;
+    const text = enabled ? ready ? `${press} to catch the loop` : 'Face the brass loop on Nettle’s load' : '';
+    this.btn.alt.f.set('lesson-ready', ready);
+    if (text === this.loadLesson) return;
+    this.loadLesson = text;
+    this.root.toggleAttribute('data-lash-lesson', !!text);
+    this.trackerDirty = true;
+  }
+
   private updateTracker(dt: number) {
     this.trackerT -= dt;
     if (!this.trackerDirty && this.trackerT > 0) return;
@@ -978,11 +1000,13 @@ export class Hud {
     }
     const main = list.find((e) => e.kind === 'main') ?? list.find((e) => e.kind !== 'happening');
     const next = main?.objectives.find((o: any) => !o.done && !o.optional);
-    const line = routeInstruction(this.waypoints[0], this.route) ?? this.ui.chartPin?.label ?? next?.text ?? main?.stepTitle ?? '';
+    const lesson = main?.questId === 'main_02_lastwater' ? this.loadLesson : '';
+    const line = lesson || (routeInstruction(this.waypoints[0], this.route) ?? this.ui.chartPin?.label ?? next?.text ?? main?.stepTitle ?? '');
     const count = next?.need > 1 ? `<span class="track-count">${Math.min(next.have, next.need)} / ${next.need}</span>` : '';
     const time = main?.timeLeft !== undefined ? `<span class="track-count">${this.clock(main.timeLeft)}</span>` : '';
     const floor = floorName(this.route?.final.floor);
-    let html = line ? `<div class="q ${esc(main?.kind ?? 'side')}"><span class="track-mark" aria-hidden="true"></span><span class="track-line">${esc(line)}${floor && floor !== 'Surface' ? ` <small>· ${esc(floor)}</small>` : ''}</span>${count}${time}</div>` : '';
+    const mark = lesson && this.loadAlignedT >= .075 ? `<span class="track-lash" aria-hidden="true">${icon('w_whip')}</span>` : '<span class="track-mark" aria-hidden="true"></span>';
+    let html = line ? `<div class="q ${esc(main?.kind ?? 'side')}">${mark}<span class="track-line">${esc(line)}${floor && floor !== 'Surface' ? ` <small>· ${esc(floor)}</small>` : ''}</span>${count}${time}</div>` : '';
     if (memory) {
       const water = Math.min(memory.waterBudget, G.rpg.waterskin.charges);
       const detail = memory.stage === 'handoff'
