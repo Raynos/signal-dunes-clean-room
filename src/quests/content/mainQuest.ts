@@ -42,6 +42,7 @@ export const SLEEPER_CORES = ['leg_fl', 'leg_fr', 'leg_bl', 'leg_br', 'chest_l',
 export const SLEEPER_PHASES = { stride: 1, heart: 2, kneel: 3 } as const;
 
 const PULPIT_TOP = onTop('mesa_pulpit', 0);
+const WATCH_POST = { x: -36, y: onTop('lastwater_rock', 0), z: -14, r: 9 };
 
 const SPIRE = {
   erg: { x: -176, z: 196 },
@@ -149,7 +150,7 @@ const ch2: QuestDef = {
       journal: 'The watch-post on Lastwater Rock looks out over every road. The only way up is the lash.',
       objectives: [
         { type: 'event', on: { event: 'player:grapple', match: { phase: 'latch' } }, text: 'Crack the lash at a rock lip' },
-        { type: 'reach', at: { x: -36, z: -14, r: 9 }, minY: onTop('lastwater_rock'), text: 'Climb to the watch-post on Lastwater Rock' },
+        { type: 'reach', at: WATCH_POST, minY: onTop('lastwater_rock'), text: 'Climb to the watch-post on Lastwater Rock' },
       ],
       onComplete: [
         { do: 'cue', id: 'watchpost_view' },

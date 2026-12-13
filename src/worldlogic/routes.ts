@@ -2,7 +2,7 @@ import type { GrapplePoint } from '../combat/grapplePoints';
 import { G } from '../core/g';
 import { catmullRom2 } from '../core/math';
 import { raycastWorld } from '../core/physics';
-import { groundBelow } from '../core/openGround';
+import { groundBelow, isOpenGround, reachFrom } from '../core/openGround';
 import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
 import { CLIMBS, climbFoot, PULPIT_GATE } from '../world/climbs';
 import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
@@ -44,6 +44,8 @@ const GRID_LIMIT = Math.ceil(PLAY_HALF / GRID);
 const GRID_SIDE = GRID_LIMIT * 2 + 1;
 const DIRECTIONS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const;
 const NODES = UNDERCROFT_LAYOUT;
+const WATCH_ROCK = MASSIFS.find((m) => m.id === 'lastwater_rock')!;
+const WATCH_THRESHOLD = WATCH_ROCK.top - 6;
 const SINK = NODES.surface;
 const SINK_CALL_SAND = { x: 30.3, z: 110.3 };
 const SINGER_WAGON_TURNS = [
@@ -77,6 +79,7 @@ const RAZOR_FOOT_RECOVERY = [{ x: -149, z: 70 }, { x: -157.08, z: 75.1 }];
 const surfaceY = (x: number, z: number) => G.terrain?.heightAt?.(x, z) ?? 0;
 const dist2 = (a: Pick<Place, 'x' | 'z'>, b: Pick<Place, 'x' | 'z'>) => Math.hypot(a.x - b.x, a.z - b.z);
 const dist3 = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const isWatchPost = (p: Place) => p.y >= WATCH_THRESHOLD && dist2(p,WATCH_ROCK) < .9;
 const looseRazorToe = ({x,y,z}: Place) => x > -152.1 && x < -142 && z > 67 && z < 80 && y < -4.5
   && razorTrailDistance(x,z) > 2.5 && !!G.terrain?.isLooseSand(x,z);
 const onRazorFace = ({x,y,z}: Place, mounted: boolean): boolean =>
@@ -400,6 +403,8 @@ export class Routes {
     } else if (dist2(final, POI.razor_crest) < 2) {
       ({ path, blocked, action } = this.razorRoute(from, mounted));
     } else {
+      const watch = this.watchApproach(from, final, mounted);
+      if (watch) return this.finishRoute(from, final, watch, false);
       const climb = this.climbApproach(from, final, mounted);
       if (climb && !climb.walkTo) {
         return this.finishRoute(from, final, climb.path, false);
@@ -728,11 +733,32 @@ export class Routes {
     return { path, blocked: false, action };
   }
 
+  private watchApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): RoutePoint[] | null {
+    if (mounted || !isWatchPost(final) || from.y < WATCH_THRESHOLD) return null;
+    const gap = dist2(from, final);
+    const radius = final.near ?? 9;
+    if (gap <= radius) return [final];
+    if (gap > radius + 5) return null;
+    const reachable = reachFrom(from);
+    // The outer ledge belongs to the massif mesh. Look down onto that ledge at
+    // the first usable edge of the reach disk, above the terrain's buried seam.
+    const heading = Math.atan2(from.z - final.z, from.x - final.x);
+    for (const sweep of [0, -.25, .25]) {
+      const angle = heading + sweep;
+      const x = final.x + Math.cos(angle) * radius * .86;
+      const z = final.z + Math.sin(angle) * radius * .86;
+      const ground = groundBelow(x, Math.max(from.y,final.y) + 2.5, z, 8);
+      if (!ground || ground.y < WATCH_THRESHOLD || !isOpenGround(x,ground.y,z)) continue;
+      const edge = point(x,z,final.name,ground.y,'surface');
+      if (reachable(edge)) return [edge];
+    }
+    return null;
+  }
+
   private watchDescent(from: RoutePoint, final: RoutePoint): RoutePoint[] {
-    if (final.y > 8 || from.y < -11) return [];
+    if (from.y < -11 || final.y > WATCH_THRESHOLD || isWatchPost(final)) return [];
     const spine = watchChuteSpine();
-    const plateau = MASSIFS.find((m) => m.id === 'lastwater_rock')!;
-    const onWatch = from.y > 9 && dist2(from, plateau) < plateau.rx + 4;
+    const onWatch = from.y > 9 && dist2(from, WATCH_ROCK) < WATCH_ROCK.rx + 4;
     let section = 0;
     let best = Infinity;
     for (let i = 1; i < spine.length; i++) {
