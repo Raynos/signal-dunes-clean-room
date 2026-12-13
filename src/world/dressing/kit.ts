@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { finishGrove } from './dateGrove';
 import { ceramicSurface } from './ceramicSurface';
 import { G } from '../../core/g';
+import { Solid, registerBuildings } from '../../render/occlusion';
 import { tileMesh, type Panels } from '../../render/visibility';
 import { weaving } from '../../render/weaving';
 import { U, atmo } from '../../render/atmosphere';
@@ -786,6 +787,7 @@ export const DUST = { sand: 0xcfa06a, ash: 0x5a4d4e, salt: 0xe6ddd0, red: 0xb979
 
 /** One named cluster of dressing: a prop batch, a rock batch, colliders and interactables. */
 export class Area {
+  readonly occluders:Solid[]=[];
   readonly props: Batch;
   readonly rocks = new RockBatch();
   readonly hearths: THREE.Vector3[] = [];
@@ -818,6 +820,7 @@ export class Area {
     if (!this.rocks.empty) g.add(this.rocks.build(rockMaterial(this.rockPalette), this.name + ':rocks'));
     for (const mesh of g.children) mesh.userData.sunCaster = true;
     finishGrove(this,g);
+    registerBuildings(parent,g,this.occluders);
     parent.add(g);
     return g;
   }

@@ -2,6 +2,7 @@
 // Everything goes into an Area's prop batch; solid pieces add their own colliders.
 
 import * as THREE from 'three';
+import { Solid } from '../../render/occlusion';
 import { carpet, loomPanel, pitch } from './shelter';
 import { Area, Batch, M, S, boxGeo, curve, cylGeo, latheGeo, panelGrid, sheetGeo, tubeGeo, rnd } from './kit';
 import { mulberry32, type Rng } from '../../core/math';
@@ -53,6 +54,7 @@ export function house(A: Area, x: number, z: number, w: number, d: number, h: nu
     y = Math.min(y, A.h(x + lx * cs + lz * sn, z - lx * sn + lz * cs));
   }
   y -= 0.15;
+  if(A.name==='lastwater')A.occluders.push(new Solid(x,y+h/2,z,w*.46,h/2-.08,d*.46,yaw));
   const col = o.color ?? PAL.plaster[Math.floor(r() * PAL.plaster.length)];
   const facade = o.facade;
   const detail = (fn: (detailBatch: Batch, style: HouseStyle) => void) => {

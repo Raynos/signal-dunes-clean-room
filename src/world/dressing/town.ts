@@ -7,6 +7,7 @@
 //  - the Well-Pool (-22, 20) fills the west side; the plaza with its shade sails is east of it.
 
 import * as THREE from 'three';
+import { Solid } from '../../render/occlusion';
 import { G } from '../../core/g';
 import { catmullRom2, noise2 } from '../../core/math';
 import { WELL_RADIUS } from '../waterLevel';
@@ -413,6 +414,8 @@ function townGate(A: Area, detail: Batch, x: number, z: number, yaw: number, col
     });
     const seed = (Math.round(tx * 100) | 0) ^ Math.imul(Math.round(tz * 100), 619);
     detail.frame(tx, ty, tz, yaw, () => gatePier(detail, s, color, seed));
+    // Inscribed behind the recessed slits, below the tapered rim.
+    A.occluders.push(new Solid(tx,ty+2.61,tz,1.31,2.99,1.16,yaw));
     A.solid(tx, ty + 3, tz, 1.6, 3.4, 1.7, yaw);
   }
   b.ground = null;
