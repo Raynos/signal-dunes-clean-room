@@ -721,10 +721,14 @@ export function installAudioDirector(): void {
         play(signalBurstSound('burst', e.scale ?? 8), e);
         caption('The Signal rings out');
         break;
-      case 'cantor_erg': case 'cantor_marrow': case 'cantor_glass': case 'cantor_high':
-        play(`voice_${e.kind.slice(7)}`, e, .91);
-        caption(`${voiceName(e.kind.slice(7) as RoadVoice)} answers the baton`, e, 'danger');
+      case 'cantor_erg': case 'cantor_marrow': case 'cantor_glass': case 'cantor_high': {
+        const voice=e.kind.slice(7) as RoadVoice;
+        const finalPhrase=G.dungeon?.cantor?.attack === 'crescendo';
+        const source=finalPhrase ? (voice === 'high' ? 'the baton' : 'a hand') : 'the pillar';
+        play(`voice_${voice}`, e, .91);
+        caption(`${voiceName(voice)} rings from ${source}`, e, 'danger');
         break;
+      }
       case 'cantor_hymn':
         play('cantor_baton', e);
         caption('The Cantor raises the baton', e, 'danger');
@@ -736,7 +740,7 @@ export function installAudioDirector(): void {
       case 'cantor_silence':
         S.cantorQuietUntil = S.t + clamp(e.scale ?? 4.2, 1, 8);
         engine()?.setQuietRoom(true);
-        caption('The room falls silent', e, 'danger');
+        caption('The chest opens in the silence', e, 'danger');
         break;
     }
   });

@@ -84,28 +84,33 @@ export class CantorFloor {
     }
   }
 
-  // Dust detaches from the four bezels and moves into the empty fifth
-  // socket. Arcs shorten as the wrists close. A held breath has no trails.
+  // Each voice leaves a thin filament from its moving wrist to the
+  // shutter. The pulse travels inwards. Silence clears all four paths.
   private inhale(c:Cantor,k:number) {
     const s=c.score,to=s.chest;
     if(!s.chord || c.silent)return;
     const clock=c.stage===1?(c.pose.progress??0)*4:4+(c.pose.progress??0);
+    const withdrawal=Math.min(1,Math.max(0,4.83-clock)*2.6);
+    const acrossX=Math.cos(c.yaw),acrossZ=-Math.sin(c.yaw);
     for(let j=0;j<s.chord;j++){
       const from=s.wrist[j];
-      const a=clock-j;
-      const fade=Math.min(1,a*5,Math.max(0,5-clock)*2.6);
+      const age=Math.max(0,clock-j);
+      const head=Math.min(1,.05+age*1.44);
+      const accent=Math.max(0,1-age*.83);
       const dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z;
-      voice.setHex(VOICE_COLOR[ANSWERS[j]]).multiplyScalar(1.7);
-      for(let i=0;i<9;i++) {
-        const q=(i*.618+a*(.86+.072*i))%1;
-        const tail=Math.max(0,q-.04-.032*(i%3));
-        const theta=i*2.4+j*.92;
-        const bow=.13+(i%4)*.055;
-        const u=Math.sin(q*Math.PI)*bow,v=Math.sin(tail*Math.PI)*bow;
-        const rx=Math.sin(theta),rz=Math.cos(theta);
-        this.stroke(from.x+tail*dx+rx*v,from.y+tail*dy+v,from.z+tail*dz+rz*v,
-                    from.x+q*dx+rx*u,from.y+q*dy+u,from.z+q*dz+rz*u,
-                    .022+.013*(i%3),voice,fade*k*(.58+.23*Math.sin(q*Math.PI)),Math.abs(dy)<.42);
+      const bowX=(j%2?1:-1)*.24*acrossX,bowZ=(j%2?1:-1)*.24*acrossZ;
+      const lift=j<2?.21:-.16;
+      voice.setHex(VOICE_COLOR[ANSWERS[j]]).multiplyScalar(2.0);
+      for(let i=0;i<16;i++){
+        const a=i/16,b=(i+1)/16;
+        const bowA=Math.sin(a*Math.PI),bowB=Math.sin(b*Math.PI);
+        const pulse=Math.max(0,1-Math.abs((a+b)*.5-head)*4.5)*accent;
+        const tail=Math.min(1,(a+b)*4,(2-a-b)*5);
+        this.stroke(
+          from.x+a*dx+bowA*bowX,from.y+a*dy+bowA*lift,from.z+a*dz+bowA*bowZ,
+          from.x+b*dx+bowB*bowX,from.y+b*dy+bowB*lift,from.z+b*dz+bowB*bowZ,
+          (.021+.029*pulse)*tail,voice,withdrawal*k*(.18+.7*pulse)*tail,true,
+        );
       }
     }
   }
