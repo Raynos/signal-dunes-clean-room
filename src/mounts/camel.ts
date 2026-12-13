@@ -272,6 +272,7 @@ export class Camel extends Actor {
     } else if (this.alive && this.state === 'enemy') {
       // Riderless: bolt, then stay out in the sand as a stray anyone can take.
       this.role = 'stray';
+      this.state = 'idle'; // release enemy control before asking the herd AI to flee
       this.flee(this.pos.x + Math.sin(this.yaw) * 5, this.pos.z + Math.cos(this.yaw) * 5, 5);
     }
   }
