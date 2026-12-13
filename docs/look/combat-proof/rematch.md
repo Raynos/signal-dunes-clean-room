@@ -63,3 +63,30 @@ Landscape 874 × 402 on 14e207c with the return arc and view forecast. Import an
 | 31.55–33.60 | In the final approach the rider passed through the right folded ankle. The eye also entered the shin and thigh. Health remained 535. This needs a separate clearance correction. |
 | 35.12–35.86 | Hold Jump for 643 ms with the movement stick 0.303 radians to the right of forward. Airborne at (−81.35, −6.55, −129.66), then land at (−92.95, −5.43, −123.77). The measured separation from any segment sphere remained above 3.42 m starting 0.20 s after release. |
 | 37.55–39.00 | Drag to face the open rib, [press Lash](touch-rib.jpg) for 100 ms. The grip catches and lifts the courier onto the [physical support](touch-seat.jpg) at (−96.71, 6.53, −115.60). Still 535 health and three drinks. |
+
+### Keyboard return and the first rise
+
+On 9db1505, resume the same earned post-credits desktop profile and start the Uzur memory at the wall. Scripted keyboard and mouse input, independent read-only observer. The clock below is simulation time from Continue. The memory’s own result was **cleared in 231.87 s**, one drink, no deaths and no automatic rescues. Lowest health 247, health at summit 488. Three rams. At 2,665 mounted samples the foot point was inside a limb on 169 and the eye on 139. The release itself cleared, but earlier shots passed into a moving wrist. This is a baseline for measuring physical clearance during the ride.
+
+| Time | Controls and outcome |
+| --- | --- |
+| 203.21 | At (42.25, 5.18, −135.50), hold W and A, Space for 657 ms of wall time. Jump toward the left rib. |
+| 203.97–204.31 | Select melee with 1, release W and A, aim for Loose rib and press secondary in the air. The [crossing](keyboard-rib.jpg) opens above the Singer. From the first grappling sample the boots clear the nearest measured plate sphere by over 7 m. |
+| 205.59–210.89 | Stand at (41.29, 19.60, −125.00), switch to ranged with 2. Secondary and primary fire from this moving rib until the remaining chest breaks. |
+| 211.54–217.16 | Lash to Cleft, Cheek and Brow in order as the mountain turns. |
+| 217.56–223.12 | Cast to Shoulder on the first roar, landing at 75.87 m elevation. Two more casts to Saddle and the Gap. Trigger the Heart and wait for the return to the wall. |
+
+### Passing a broken joint
+
+The first steering experiment scored wider flanks on top of the normal heading forecast. It preserved the ram at 30, 60 and 120 Hz on a straight test line. In a real landscape run, though, it softened the turn and carried the rider into the opposite foot. Reserving the adjustment for straight approaches still left 23 samples inside a joint. The final change keeps normal steering, including when missing a target or cancelling a leap. Uzur pulls its damaged wrist or foot out of the passing wake. The old pose remains responsible for root motion.
+
+The following run used 9db1505 with the physical recoil change, before the outer zone guard. A browser at 874 × 402 loaded an independent copy of the earned desktop save with four legs and one chest broken. An input pilot read the route and grip positions and used the touch pads and camera drag. The independent observer tested the foot point, a second point 1.6 m higher, and the camera against the moving rock solids. None of these points were inside a rock over the 224 mounted samples. This is a point check at sampled instants. It cannot exclude every crossing of a garment, a plate of the Singer itself, or motion between samples.
+
+| Game time | Controls and outcome |
+| --- | --- |
+| 12.45–20.31 | Take the scout route to (−136.64, −2.08, −211.11). Hook at 18.55 and climb at 19.00. Mount at (−121.14, 6.96, −226.11). |
+| 29.75–34.79 | Steer toward the left rib, southwest from the low side of the mountain. The right rear foot lifts, carries the [rider beneath the leg](open-stride.jpg) and settles. The ram deals 372. |
+| 35.01–35.76 | Hold Jump 643 ms with a small right bias on the stick (0.194, 0.981). The first airborne sample is (−84.96, −6.93, −130.55). Land beside the rib at (−96.32, −6.03, −123.49). |
+| 37.61–38.74 | Turn and hold Lash 100 ms on Loose rib. The [transfer](rib-approach.jpg) ends on its moving support at (−95.57, 6.86, −116.58) with all 535 health and three drinks. |
+
+The separate headless check put the test rider back on prior lines at their recorded angles and heights. Of 2,606 sampled mounted instants during the chest phase, 164 used to put the boots in a rock. Replaying those poses with the joint reaction gave zero for both sampled points on the courier. The camera is checked in the live run. Six difficult instants were kept in `test/limb-poses.json` for reproducible 30, 60 and 120 Hz checks.

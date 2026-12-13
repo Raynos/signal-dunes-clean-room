@@ -6,7 +6,7 @@ import { faceCode, Facing } from './facing';
 import { cliffIndices, cuts, propCuts, propIndices } from './geology';
 
 type Indices = Uint16Array | Uint32Array;
-type Tile = { bounds: THREE.Box3; start: number; end: number; cuts?: Indices[]; hidden?: boolean; facing?:Facing };
+type Tile = { bounds: THREE.Box3; start: number; end: number; cuts?: Indices[]; caster?: Indices; hidden?: boolean; facing?:Facing };
 export interface Table {
   source: Indices;
   tiles: Tile[];
@@ -21,6 +21,8 @@ export interface Panel {
   vertices: number;
   back: boolean;
   levels: readonly (readonly number[])[];
+  /** Use a selected authored silhouette in the local shadow only. */
+  shadowLevel?: number;
 }
 export type Panels = Map<number, Panel>;
 
@@ -88,6 +90,7 @@ export function propTable(g: THREE.BufferGeometry, width: number, sway: number, 
   const lookup = new Map<number,number>();
   const tiles: Tile[] = [];
   const tailored = new Map<Tile,number[][]>();
+  const casting = new Map<Tile,number[]>();
   let prev = 0;
   for (const end of ends) {
     if (end <= prev) continue;
@@ -112,7 +115,12 @@ export function propTable(g: THREE.BufferGeometry, width: number, sway: number, 
       let sets = tailored.get(target);
       if (!sets) tailored.set(target,sets=propCuts.map(()=>[]));
       for (let layer=0;layer<sets.length;layer++) panelIndices(sets[layer],prev,panel,layer);
-      pinned.fill(2,prev,end);
+      if (panel.shadowLevel !== undefined) {
+        let sun=casting.get(target);
+        if (!sun) casting.set(target,sun=[]);
+        panelIndices(sun,prev,panel,panel.shadowLevel);
+        pinned.fill(3,prev,end);
+      } else pinned.fill(2,prev,end);
     } else if (dressed && box.max.distanceToSquared(box.min) >= .85*.85 && end-prev <= 180) {
       pinned.fill(1,prev,end);
     }
@@ -140,6 +148,17 @@ export function propTable(g: THREE.BufferGeometry, width: number, sway: number, 
     const n = tile.end - tile.start;
     const ids = new Uint32Array(n), xyz = new Float32Array(n*3), remap = new Uint32Array(n);
     let k = 0, used = 0;
+    // A torn thread or a grain cut is smaller than one sun texel. A
+    // plank still casts its bevel and broken end. Carry the exact source
+    // faces for everything else, including the undersides of double sheets.
+    const shadow=casting.get(tile);
+    if (shadow) {
+      for (let i=tile.start; i<tile.end; i+=3) {
+        if (pinned[source[i]]!==3) shadow.push(source[i],source[i+1],source[i+2]);
+      }
+      if (shadow.length>n) throw Error('Shadow proxy exceeds source');
+      tile.caster=source instanceof Uint32Array ? new Uint32Array(shadow) : new Uint16Array(shadow);
+    }
     const keep: number[] = [];
     for (let i=0; i<n; i++) {
       const vertex = source[tile.start+i];
@@ -216,7 +235,7 @@ export class VisibleTiles {
   private readonly frustum = new THREE.Frustum();
   private readonly matrix = new THREE.Matrix4();
   count = 0;
-  constructor(private table: Table) {
+  constructor(private table: Table, private caster=false) {
     this.mask = new Uint8Array(table.tiles.length);
     this.attribute = new THREE.BufferAttribute(table.source.slice(), 1).setUsage(THREE.DynamicDrawUsage);
   }
@@ -246,8 +265,9 @@ export class VisibleTiles {
     let n = 0;
     for (let i = 0; i < tiles.length; i++) {
       if (!this.mask[i]) continue;
-      const { start, end, cuts } = tiles[i];
-      const index = this.mask[i] > 1 ? cuts![this.mask[i]-2] : source.subarray(start, end);
+      const { start, end, cuts, caster } = tiles[i];
+      const index = this.caster && caster ? caster :
+        this.mask[i] > 1 ? cuts![this.mask[i]-2] : source.subarray(start, end);
       buffer.array.set(index, n);
       n += index.length;
     }
@@ -318,7 +338,7 @@ export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff'
       while (view.level+1 < levels.length && distance > 60 && metres > cuts[view.level]*.95) view.level++;
       while (view.level > 0 && (distance < 52 || metres < cuts[view.level-1]*.77)) view.level--;
     }
-    const v = view.select[view.level] ??= new VisibleTiles(levels[view.level]);
+    const v = view.select[view.level] ??= new VisibleTiles(levels[view.level],!!receiver && !skipCut('fittings'));
     const reach = receiver && !skipCut('reach') && (camera as THREE.OrthographicCamera).isOrthographicCamera
       ? sun.set(receiver,camera,mesh.matrixWorld) : undefined;
     const facing=view.level>0&&!Array.isArray(mesh.material)&&mesh.material.side===THREE.FrontSide;

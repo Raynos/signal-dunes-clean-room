@@ -41,6 +41,7 @@ import { GROUPS_STATIC, QUERY_WORLD, groundYBelow } from '../core/physics';
 import { BONE_NAMES, BossSkeleton, CONTACT, CROWN, LIMBS, type LimbId } from './skeleton';
 import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, copyPose, lerpPose, newPose, smooth } from './uzurPose';
 import { StrideStone, crownSeat } from '../render/strideStone';
+import { LimbClearance } from './limbClearance';
 import { Bearing } from './bearing';
 import { SignalSweep } from './signalSweep';
 import { MountainSurvey } from './survey';
@@ -476,6 +477,7 @@ export class UzurTor {
   private freshPlacement=false;
   private rigDormantY = NaN;
   private savedRespawn: { x: number; z: number; yaw?: number } | null = null;
+  private readonly recoil = new LimbClearance();
   private readonly segs: Seg[] = [];
   private collidersOn = false;
   private readonly plates: Plate[] = [];
@@ -846,6 +848,14 @@ export class UzurTor {
     this.pose(dt);
     this.walkRootMotion(dt);
     this.ground(dt);
+    const singer=G.singer;
+    if(this.state==='fight') {
+      const active=this.phase===2 && singer?.riding && singer.headPos && G.motor;
+      if(active || this.recoil.active) {
+        this.skel.place(this.root.x,this.root.y,this.root.z,this.yaw,this.pitch,this.roll);
+        this.recoil.solve(this.skel,this.final,active?G.motor.pos:null,singer?.headPos,dt);
+      }
+    } else this.recoil.reset();
     this.place();
     this.syncCores();
     this.bearing.update(dt,this.liftW);

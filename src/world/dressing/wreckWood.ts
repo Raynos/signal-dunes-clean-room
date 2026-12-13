@@ -64,7 +64,7 @@ export function plank(b: Batch, a: TimberPoint, z: TimberPoint, normal: TimberPo
     plankIndices([0, 4], [0, 2, 4, 6]),
   ];
   g.computeVertexNormals();
-  b.add(g, frame, warmWood);
+  b.add(g, frame, {...warmWood,shadowLevel:0});
   g.dispose();
   if (width < .105 || length < .65) return;
   const chips: number[] = [], chipUV: number[] = [], lines: number[] = [], chipsColor: number[] = [];
