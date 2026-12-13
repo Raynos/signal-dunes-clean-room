@@ -35,3 +35,14 @@ export function bellStrike(note: Note): VoiceCue | undefined {
   if (voice === 'fifth' || note.muted) return { x, y, z, at: 0, sound: '', text: 'The empty socket stays silent' };
   return { x, y: y + 1.19, z, at: 0, sound: `bell_strike_${voice}`, text: `${voiceName(voice as RoadVoice)} chime rings` };
 }
+
+/** Decisions that are not already announced by the actual hymn or four hands. */
+export function cantorDecision(attack: string): readonly [sound: string, text: string] | undefined {
+  switch (attack) {
+    case 'baton_sweep': return ['cantor_sweep', 'The baton sweeps across the chamber'];
+    case 'quad_slash': return ['cantor_blades', 'Four stone hands draw back'];
+    case 'tempo_step': return ['cantor_step', 'Stone feet gather under the Cantor'];
+    case 'beam': return ['cantor_charge', 'A high tone gathers at the raised hand'];
+    default: return undefined;
+  }
+}

@@ -20,7 +20,7 @@ import { LIFE_WARM, LifeAudio } from './lifeAudio';
 import type { Camel, HoofListener } from '../mounts/camel';
 import { MOUNTAIN_WARM, mountainCue } from './mountainAudio';
 import { signalBurstSound } from './signalSounds';
-import { bellStrike, spireMechanism, voiceName, type VoiceCue } from './voiceMechanisms';
+import { bellStrike, cantorDecision, spireMechanism, voiceName, type VoiceCue } from './voiceMechanisms';
 import type { CaptionCue } from '../ui/hud';
 
 // ---------------------------------------------------------------------------------------------
@@ -829,7 +829,11 @@ function enemySwing(a: ActorRef, weapon: string, heavy: boolean) {
   const d = def(a);
   const w = (weapon || '').toLowerCase();
   if (id === 'sleeper' || id === 'cantor') {
-    if (id === 'cantor' && !w.includes('hymn')) play(w.includes('beam') ? 'tell_prism' : 'tell_stone', p, .82, heavy ? .9 : 1.05);
+    const cue = id === 'cantor' ? cantorDecision(w) : undefined;
+    if (cue) {
+      play(cue[0], p);
+      caption(cue[1], p, 'danger');
+    }
     return;
   }
   switch (id || d?.archetype) {

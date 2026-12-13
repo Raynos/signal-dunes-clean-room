@@ -2,12 +2,10 @@
 // (distance gain + equal-power pan + distance low-pass), keyed loops, ambience and the score.
 //
 // Graph:
-//   voices ─┬─> sfxBus ──┐
-//           └─> verbSend ┼─> world ─> pauseLP ─> master ─> comp ─> limiter ─> out
-//   ambience ─> ambBus ──┤
-//   score ─> musicDuck ─> musicBus ┘          uiBus ─> master (skips pause filter)
-//   verbSend ─> smallIn ─> convolver(small) ─┐
-//            └> largeIn ─> convolver(large) ─┴─> verbReturn ─> world
+//   dry effects ────────────────────────────────────────────────> world ─> pauseLP
+//   score, ambience, and acoustic returns ─> roomResonance ─────> world
+//   UI actions and gated notifications ─────────────────────────> master
+//   world, UI ─> master (mono/stereo) ─> comp ─> optional peak knee ─> limiter ─> out
 //
 // Nothing is created until unlock() (iOS requires a user gesture). Every public method is
 // exception-safe: audio must never break the game loop.

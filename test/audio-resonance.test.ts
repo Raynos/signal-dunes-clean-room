@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { remainingStride } from '../src/audio/music';
 import { renderRecipe, SFX } from '../src/audio/sfx';
-import { bellStrike, spireMechanism } from '../src/audio/voiceMechanisms';
+import { bellStrike, cantorDecision, spireMechanism } from '../src/audio/voiceMechanisms';
 import { ROAD_VOICES, VOICE_SPIRE } from '../src/audio/voices';
 import { ERG_ACCESS, HIGH_ACCESS, PULPIT_TOP } from '../src/world/spireAccess';
 
@@ -49,6 +49,14 @@ describe('physical strike cues', () => {
     expect(SFX.clatter_shell_break.send).toBeLessThan(.1);
     expect(rms(sound.data, sound.sr, .001, .15)).toBeGreaterThan(rms(sound.data, sound.sr, .58, .98));
     expect(rms(sound.data, sound.sr, .60, 1.1)).toBeGreaterThan(.006);
+  });
+
+  it('voices each Cantor decision once without masking the hymn or physical hand strikes', () => {
+    const cues = ['baton_sweep', 'quad_slash', 'tempo_step', 'beam'].map(cantorDecision);
+    expect(new Set(cues.map(cue => cue?.[0])).size).toBe(4);
+    expect(cues.every(cue => cue && (SFX[cue[0]].focus ?? 0) > .8)).toBe(true);
+    expect(cantorDecision('hymn_ring')).toBeUndefined();
+    expect(cantorDecision('crescendo')).toBeUndefined();
   });
 
   it('leaves the actual broken foot spaces in the mountain score', () => {

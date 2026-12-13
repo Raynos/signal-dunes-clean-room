@@ -58,6 +58,19 @@ export function threatBand(delta: number): 'trivial' | 'lower' | 'even' | 'highe
   return delta < 3 ? 'higher' : 'danger';
 }
 
+export type SoundBearing = 'ahead' | 'left' | 'right' | 'behind';
+
+/** A narrow turn near the edge of a sector should not keep rereading a caption. */
+export function soundBearing(angle: number, previous?: SoundBearing): SoundBearing {
+  const turn = Math.abs(angle);
+  const side = angle < 0 ? 'left' : 'right';
+  if (previous === 'ahead' && turn <= .51) return 'ahead';
+  if (previous === 'behind' && turn >= 1.96) return 'behind';
+  if (previous === side && turn >= .25 && turn <= 2.23) return side;
+  if (turn > 2.1) return 'behind';
+  return turn > .38 ? side : 'ahead';
+}
+
 export interface Notice {
   title: string;
   sub?: string;
