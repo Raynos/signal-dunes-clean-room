@@ -9,6 +9,7 @@ import type { GameEvents } from '../core/events';
 import { gateWidth, gateZ } from '../combat/gatePass';
 import { U, ATMO_PARS } from './atmosphere';
 import { MountainSignal } from './mountainSignal';
+import { SummitFall } from './summitFall';
 import { CantorFloor } from './cantorFloor';
 import { SignalChord } from './signalChord';
 import { GroundShock } from './groundShock';
@@ -548,6 +549,7 @@ export class Fx {
   private scourAcc=0;
   private arcFlip = 1;
   private runAcc = 0;
+  private readonly summit = new SummitFall();
   private wreckDrift = 0;
   private readonly wreckGrain = mulberry32(284533);
   /** Where the whip leaves the hand; the player rig sets this each frame. */
@@ -557,7 +559,7 @@ export class Fx {
 
   constructor() {
     const scene = G.scene;
-    scene.add(this.dust.mesh, this.glow.mesh);
+    scene.add(this.dust.mesh, this.glow.mesh,this.summit.mesh);
 
     const arcGeo = makeArcGeometry();
     for (let i = 0; i < 10; i++) {
@@ -835,6 +837,7 @@ export class Fx {
         break;
       }
       case 'uzur_shale': {
+        this.summit.release(x,y,z,dx,dz,s);
         // The fines separate first in the wind. Shards keep some of the
         // downward velocity and fall through the trailing dust.
         const sand=this.sand;
@@ -1280,6 +1283,7 @@ export class Fx {
       this.groundShock.update();
       this.cantorFloor.update(G.dungeon?.cantor);
       this.mountainSignal.update(G.uzur,dt);
+      this.summit.update(dt);
     }
     this.playerSand(dt);
     this.dust.update(dt);

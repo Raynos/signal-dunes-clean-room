@@ -116,6 +116,9 @@ export class Weather {
     const i = condition.intensity;
     const mix = condition.kind === 'storm' ? i : condition.kind === 'lightning' ? 0.55 * i : condition.kind === 'wind' ? 0.12 * i : 0;
     blendMood(this.mix, k, MOODS.storm, mix);
+    // Grit stays low in the Sleeper's storm. Keep distant stone and the
+    // four spires visible in the light above it as the horizon changes.
+    if (armed && !this.preview) this.mix.fogDensity *= .55;
     if (condition.kind === 'wind') this.mix.wind = Math.max(k.wind, 0.4 + 0.6 * i);
     if (condition.kind === 'lightning') this.mix.wind = Math.max(this.mix.wind, 0.6);
     this.night = k.stars;
