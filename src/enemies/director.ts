@@ -2,6 +2,7 @@
 // a second time at contact, including shots released just before the Singer took the rider.
 import { findOpenGround, onTerrain } from '../core/openGround';
 import { G } from '../core/g';
+import { raycastWorld } from '../core/physics';
 import { REST_SITES } from '../worldlogic/sites';
 import { ctx, enemies } from './util';
 import { abortToken, attackLimit, contactPending, enforceLimit, tokensHeld } from './tokens';
@@ -125,6 +126,26 @@ export class ThreatDirector {
   private respite = 0;
   get count() { return tokensHeld(); }
   get limit() { return attackLimit(); }
+
+  /** A missed volley is still a fight. A watcher on a different floor,
+   * a blocked cast or an enemy walking home should not keep it alive. */
+  get pressing() {
+    if (!tokensHeld() || this.safe || readingDialogue()) return false;
+    const p = G.motor?.pos;
+    if (!p || G.motor.state === 'dead' || G.player?.alive === false) return false;
+    for (const e of enemies) {
+      if (!e.alive || e.remove || e.sleeping || e.mode !== 'combat') continue;
+      if (!(e.token && (e.atkPh === 1 || e.atkPh === 2)) && !contactPending(e)) continue;
+      if (!this.eligible(e)) continue;
+      if (e.tag?.startsWith('uc_') && G.dungeon?.room?.tag !== e.tag) continue;
+      const x = e.pos.x - p.x, z = e.pos.z - p.z;
+      if (x*x + z*z > 24*24 || Math.abs(e.pos.y - p.y) > 5.5) continue;
+      const y = e.pos.y + e.height * .55 - (p.y + 1);
+      const d = Math.hypot(x,y,z);
+      if (!G.physics || d < .6 || !raycastWorld(p.x,p.y+1,p.z,x/d,y/d,z/d,d-.25).hit) return true;
+    }
+    return false;
+  }
 
   start(e: Enemy, a: AttackDef) {
     this.end(e);
