@@ -18,7 +18,7 @@ import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import type { SingerSegment } from '../core/contracts';
 import { SingerNav } from './singerNav';
-import { groundYBelow } from '../core/physics';
+import { groundYBelow, raycastWorld } from '../core/physics';
 import { haptic } from '../core/input';
 import { angleDelta, clamp, clamp01, damp, lerp, mulberry32, smoothstep, type Rng } from '../core/math';
 import { PLAY_HALF, POI, BIOMES } from '../world/zone';
@@ -555,8 +555,11 @@ export class Singer extends Actor {
       } else this.setLeash({ x, z }, DEFAULT_BOSS_LEASH);
     }
     if (this.hasPlayer) return;
-    const point = this.callerSpot;
-    if (player && point && this.finalePass && Math.hypot(player.x - point.x, player.z - point.z) < 17) return;
+    const line = this.finalePass?.line;
+    if (player && line && Math.hypot(player.x - this.callPt.x, player.z - this.callPt.z) < 17) {
+      const side = Math.abs((player.x - line.x) * line.dz - (player.z - line.z) * line.dx);
+      if (side >= 10 && side <= 16.5) return;
+    }
     const target = player && this.canCallAt(player.x, player.z) ? player : { x, z };
     this.callTo(target.x, target.z, { boss: true });
   }
@@ -760,7 +763,7 @@ export class Singer extends Actor {
     if (!pass.running) {
       this.depthGoal = 'deep';
       this.targetSpeed = 12;
-      if (this.ballistic || this.segments.some(s => s.pos.y + s.radius * 1.26 > G.terrain.heightAt(s.pos.x, s.pos.z))) return;
+      if (this.segments.some(s => this.visibleForFinalePass(s))) return;
       this.placeHead(line.x - line.dx * FINALE_LEAD, line.z - line.dz * FINALE_LEAD, line.yaw, true);
       this.planK = this.bank = this.yawRate = 0;
       this.speed = 15;
@@ -775,6 +778,22 @@ export class Singer extends Actor {
       pass.running = false;
       this.depthGoal = 'deep';
     }
+  }
+
+  private visibleForFinalePass(segment: SingerSegment): boolean {
+    const { x, y, z } = segment.pos;
+    const top = y + segment.radius * 1.26;
+    if (top <= G.terrain.heightAt(x, z)) return false;
+    if (this.playerSees(x, z, 140)) return true;
+    const camera = G.camera;
+    if (!camera || !G.physics) return false;
+    const screen = _v.set(x, top, z).project(camera);
+    if (Math.abs(screen.x) > 1.06 || Math.abs(screen.y) > 1.06 || Math.abs(screen.z) > 1) return false;
+    const eye = camera.position;
+    const dir = _v.set(x - eye.x, top - eye.y, z - eye.z);
+    const distance = dir.length();
+    dir.multiplyScalar(1 / distance);
+    return !raycastWorld(eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, distance - segment.radius * 0.4).hit;
   }
 
   private thinkPass(dt: number) {

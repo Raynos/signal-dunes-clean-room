@@ -175,3 +175,52 @@ it.each(scoutArrivals)('preserves a verified landing through a summon with the S
     G.singer = previous;
   }
 });
+
+it('re-centres the pass after a moved scout arrives beyond lash reach', () => {
+  const previous = G.singer;
+  const first = { x: 82.15, z: -22.65 };
+  const d = new Duel(first.x, first.z, 15), s = G.singer = new Singer();
+  try {
+    s.summonForBoss(69, -156, first);
+    expect(s.callerSpot).toEqual(first);
+    d.frame();
+    const dx = -Math.sin(s.heading), dz = -Math.cos(s.heading);
+    const side = Math.sign((first.x - s.headPos.x) * dz - (first.z - s.headPos.z) * dx);
+    const shift = [4, 6, 8].map(m => ({ x: first.x + dz * side * m, z: first.z - dx * side * m }))
+      .find(p => s.canCallAt(p.x, p.z));
+    expect(shift).toBeDefined();
+    s.summonForBoss(69, -156, shift);
+    expect(s.callerSpot).toEqual(shift);
+  } finally {
+    s.dispose();
+    d.close();
+    G.singer = previous;
+  }
+});
+
+it('brings a distant offscreen Singer onto the checked scout pass before the first contact', () => {
+  const previous = G.singer;
+  const land = { x: 74.67, z: -18.16 };
+  const d = new Duel(land.x, land.z, 15), s = G.singer = new Singer();
+  const phases: string[] = [];
+  let prompted = false;
+  G.events.on('singer:hook', e => phases.push(e.phase));
+  G.events.on('ui:prompt', e => { if (e.action === 'alt' && e.text === 'Hook the Singer') prompted = true; });
+  try {
+    d.rpg.addItem('singer_hook');
+    // The initial Erg body can be visible far above its own sand, out of the arrival lens.
+    s.headPos.set(-205.9, 33.7, 105.6);
+    s.segments[3].pos.set(-216, 34, 107);
+    s.summonForBoss(50.7, -150, land);
+    d.until(() => prompted, 11);
+    d.tap('alt');
+    d.frame(15);
+    d.tap('jump');
+    d.until(() => s.riding, 4);
+    expect(phases).toEqual(['call', 'hooked', 'climb', 'riding']);
+  } finally {
+    s.dispose();
+    d.close();
+    G.singer = previous;
+  }
+});
