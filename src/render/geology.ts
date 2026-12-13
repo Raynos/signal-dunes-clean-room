@@ -78,3 +78,13 @@ export function propIndices(src: Uint32Array, xyz: Float32Array) {
   }
   return out;
 }
+
+/** All positions here are in metres. A shadow is a separate surface
+ * from the rendered and physical cliff, with a known texel footprint.
+ * Start from the survey to avoid accumulating two sets of error. */
+export function shadowIndex(src: Index, positions: Float32Array, texel: number): Index {
+  if (!enabled || src.length<96 || !(texel>0) || !Number.isFinite(texel)) return src;
+  const [next] = opt.simplify(src, positions, 3, 0, texel,
+    ['ErrorAbsolute','Prune','Permissive']);
+  return next;
+}

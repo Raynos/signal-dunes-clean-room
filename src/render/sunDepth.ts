@@ -1,6 +1,7 @@
 // Directional shadow beyond the character camera. The town and bedrock are static. The
 // mountain can walk, so only its palette is redrawn during a step, even during the reveal.
 import * as THREE from 'three';
+import { plateauGeometry } from './plateau';
 import { oldLight, replaceChunk } from './air';
 import { PIECE_PARS, type StoneBatch } from './stoneBatch';
 import { G } from '../core/g';
@@ -148,6 +149,7 @@ class SunView {
 
 export class SunDepth {
   private land?: SunView;
+  private plateau?: THREE.BufferGeometry;
   private peak?: SunView;
   private layout = 0;
   private built = false;
@@ -171,16 +173,31 @@ export class SunDepth {
     this.followers.length = 0;
     land.centre.set(0,42,0);
     const mat = depthMaterial();
+    const compact = tier <= 2 && options.get('shadows') !== 'full' &&
+      !['all','plateau'].includes(options.get('nocull')??'');
+    this.plateau?.dispose();
+    this.plateau=undefined;
+    const fixed:THREE.Mesh[]=[];
     if (active) G.scene.traverseVisible(o=>{
       const m = o as THREE.Mesh;
       if (!m.isMesh || !m.userData.sunCaster) return;
       m.updateWorldMatrix(true,false);
+      if (compact) { fixed.push(m); return; }
       const proxy = new THREE.Mesh(m.geometry,mat);
       proxy.matrixAutoUpdate = false;
       proxy.matrix.copy(m.matrixWorld);
       proxy.name = m.name;
       land.scene.add(proxy);
     });
+    if(fixed.length) {
+      this.plateau=plateauGeometry(fixed,u.uFarTexel.value.y);
+      if(this.plateau) {
+        const proxy=new THREE.Mesh(this.plateau,mat);
+        proxy.matrixAutoUpdate=false;
+        proxy.name='plateau';
+        land.scene.add(proxy);
+      }
+    }
     if (follow) for (const batch of G.sleeperRig.stone as StoneBatch[]) {
       const reduced = tier <= 2 && options.get('shadows') !== 'full';
       const proxy = new THREE.Mesh(reduced ? batch.shadow : batch.mesh.geometry,depthMaterial(batch));

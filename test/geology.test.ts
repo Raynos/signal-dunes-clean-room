@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { prepareGeology,cliffIndices } from '../src/render/geology';
 import { tileMesh, propTable, VisibleTiles } from '../src/render/visibility';
+import { plateauGeometry } from '../src/render/plateau';
 import { panelGrid } from '../src/world/dressing/kit';
 
 beforeAll(prepareGeology);
@@ -164,4 +165,51 @@ test('the far silhouette includes the complete indices of each narrow overhead f
     expect(cuts.length).toBe(3);
     for(const cut of cuts)expect([...cut.slice(-pennants[i].length)]).toEqual(pennants[i]);
   }
+});
+
+test('a distant sun keeps separate world transforms on shared, indexed and loose faces',()=>{
+  const base=new THREE.BufferGeometry();
+  base.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0, 1,0,0, 0,1,0, 0,0,1],3));
+  base.setIndex(new THREE.BufferAttribute(new Uint16Array([0,1,2, 0,2,3]),1));
+  const before=base.index;
+  const meshes=[new THREE.Mesh(base),new THREE.Mesh(base),new THREE.Mesh(base.toNonIndexed())];
+  for(const [i,mesh] of meshes.entries()){
+    mesh.position.set(2+i*6,3-i,8);
+    mesh.scale.set(2,1+i,.5);
+    mesh.rotation.y=.2*i;
+    mesh.updateMatrixWorld();
+  }
+  const g=plateauGeometry(meshes,724/2048)!;
+  expect(g.getAttribute('position').count).toBe(4+4+6);
+  expect(g.index!.count).toBe(18);
+  for (let tri=0;tri<18;tri++){
+    const p=new THREE.Vector3().fromBufferAttribute(g.getAttribute('position'),g.index!.getX(tri));
+    const q=new THREE.Vector3().fromBufferAttribute(base.getAttribute('position'),before!.getX(tri%6));
+    expect(p.distanceTo(q.applyMatrix4(meshes[Math.floor(tri/6)].matrixWorld))).toBeLessThan(.00001);
+  }
+  expect(base.index).toBe(before);
+  expect(meshes[2].geometry.index).toBeNull();
+  expect(plateauGeometry([],724/2048)).toBeUndefined();
+});
+
+test('far shadow uses the texel in world units and cannot alter eye, local shadow or ray indices',()=>{
+  const geometry=new THREE.SphereGeometry(12,96,72);
+  const original=geometry.index!, copy=original.array.slice();
+  const mesh=new THREE.Mesh(geometry);
+  tileMesh(mesh,8,0,'cliff');
+  const first=plateauGeometry([mesh],724/2048)!;
+  expect(first.index!.count).toBeLessThan(original.count/4);
+  expect(first.index!.count).toBeGreaterThan(100);
+  expect(first.index!.array.every(i=>i<first.getAttribute('position').count)).toBe(true);
+  const points=new Set(Array.from({length:geometry.attributes.position.count},(_,i)=>
+    new THREE.Vector3().fromBufferAttribute(geometry.attributes.position,i).toArray().join()));
+  for (let i=0;i<first.attributes.position.count;i++)
+    expect(points.has(new THREE.Vector3().fromBufferAttribute(first.attributes.position,i).toArray().join())).toBe(true);
+  mesh.scale.setScalar(3);
+  mesh.updateMatrixWorld();
+  const larger=plateauGeometry([mesh],724/2048)!;
+  expect(larger.index!.count).toBeGreaterThan(first.index!.count);
+  expect(geometry.index).toBe(original);
+  expect(geometry.index!.array).toEqual(copy);
+  expect(geometry.drawRange.count).toBe(Infinity);
 });

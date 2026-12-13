@@ -499,3 +499,20 @@ The [left turn and returning sun](look/critic/r21/README.md#looking-back-through
 [The Cradle, the Glass Flats and the return from the Sink](look/critic/r26/README.md) · §§4.4, 5.9, 9.1b, 9.5 and 11.9. Compare the instant the whip becomes available, the instant the storm chooses an arm and the instant a peak breaks free of the skyline. The new motion option records thirty paired frames per second and the controls for every simulation tick.
 
 [Ten chapters with controls](look/critic/r26/crossings.mp4) · [Matched photographs, costs and input traces](look/critic/r26/README.md). The recorder checks contiguous input, paired pictures and accidental camera holds. The film checks H.264 timing, chapter starts and 3,000 decoded pictures. The ten-second takes still need scrutiny during the first caravan pass, the turn over a pale shell, the Singer dive and the shift in light over the Sink. Red Gate uses a common band of iron dust across both the terrain and cliff shader, with the same travel width under the arch.
+
+### Changing light over the Cradle and Sink
+
+At `81eb9d5`, moving the sun during the return from the Sink could redraw the whole plateau in one frame. The old map took 56 calls and 928,738 triangles in the new integrated zone. The §1.4 and §2.1–2.3 change uses one static depth mesh on the phone tier. At 724 m across and 2048 texels, the simplification allowance is 35.35 cm in world space, adjusted for each mesh's scale. Each reduction starts from the original survey. It leaves the eye, collision, rising mountain, near shadow and desktop map on their own geometry.
+
+The first attempt reused the distant visible mesh. It still cost 56 calls and 300,732 triangles, taking a wide frame at the Sink to 890,823. The final cut uses one call and 73,283 triangles. Here are peak submissions over the recorded controls, including refreshes. Peak submissions can occur on different ticks. Each sample describes the most recent render at that simulation step. Repeated samples do not imply additional renders.
+
+| Ten seconds at the phone tier | Original calls / triangles | Revised calls / triangles | Input samples outside 184 / 671k, before → after |
+|---|---:|---:|---:|
+| Cradle portrait | 177 / 1,408,912 | 122 / 553,457 | 302 → 0 |
+| Cradle wide | 190 / 1,478,832 | 135 / 623,377 | 302 → 0 |
+| Sink portrait | 147 / 1,355,253 | 92 / 499,798 | 342 → 0 |
+| Sink wide | 199 / 1,519,913 | 144 / 664,458 | 342 → 0 |
+
+[The pool paving and north tent, before above and after below](look/critic/r27/light.jpg). Of 70 matched views the largest normalized JPEG RMSE was .03222 at the portrait well. Some ground in the foreground gets more sunlight. The shadow of the roof, the gaps in the canopy and the courtyard still read. At First Sight the upright stone and slope shadow remain, RMSE .00761. The largest change during either scripted crossing was .01089 at tick 65 of the Sink. In all four runs the largest absolute change in a player or camera coordinate was below 0.000000001 m. Fourteen focused checks passed. The depth mesh costs a build-time reduction and extra memory. Cold start, throughput and temperature on real phones remain unverified.
+
+Compare `--q nocull=plateau` to the default with `node tools/look/lenses.mjs --session valley --views p,l --profile --out shots/valley reel/cradle reel/sink golden/well-pool golden/first-sight golden/the-pulpit golden/erg-from-above golden/boss-dusk`. Use a different output directory for each version. The five reference views are separate from the two playable routes. The comparison precedes subsequent changes to the riding camera.
