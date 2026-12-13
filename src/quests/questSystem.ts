@@ -36,6 +36,7 @@ export interface Waypoint {
   x: number;
   y?: number;
   z: number;
+  near?: number;
   label: string;
   kind: QuestKind;
   questId: string;
@@ -925,53 +926,56 @@ export class QuestSystem {
           if (o.hidden || this.objDone(st, list, i)) continue;
           if (o.type === 'talk' && (list !== 's' || !this.talkOpen(st, i))) continue;
           const w = this.objSpot(st, list, i, o);
-          if (w) out.push({ x: w.x, y: w.y, z: w.z, label: o.text, kind: d.kind, questId: d.id });
+          if (w) out.push({ x: w.x, y: w.y, z: w.z, near: w.near, label: o.text, kind: d.kind, questId: d.id });
         }
       }
     }
     return out;
   }
 
-  private objSpot(st: QState, list: List, i: number, o: Objective): { x: number; y?: number; z: number } | null {
+  private objSpot(st: QState, list: List, i: number, o: Objective): { x: number; y?: number; z: number; near?: number } | null {
     if (o.marker) {
       const s = spotOf(o.marker);
-      return s ? { x: s.x, y: s.y, z: s.z } : null;
+      return s ? { x: s.x, y: s.y, z: s.z, near: s.r } : null;
     }
     switch (o.type) {
-      case 'talk': return npcHome(o.npc);
+      case 'talk': {
+        const npc = npcHome(o.npc);
+        return npc && { ...npc, near: 2.65 };
+      }
       case 'flag': {
         if (o.flag === 'glass_grounded' && !G.story?.has('glass_grounded_via')) {
           const p = playerPos();
           const choices = ['west', 'east', 'south'].map((side) => G.interact?.get(`ground_${side}_conductor`)).filter(Boolean);
           if (p && choices.length) {
             choices.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-            return { x: choices[0].x, y: choices[0].gy, z: choices[0].z };
+            return { x: choices[0].x, y: choices[0].gy, z: choices[0].z, near: choices[0].radius };
           }
         }
         return null;
       }
       case 'interact': {
         const live = G.interact?.get?.(o.id);
-        return live ? { x: live.x, y: live.gy, z: live.z } : o.at ? { x: o.at.x, y: o.at.y, z: o.at.z } : null;
+        return live ? { x: live.x, y: live.gy, z: live.z, near: live.radius } : o.at ? { x: o.at.x, y: o.at.y, z: o.at.z } : null;
       }
       case 'reach': {
         if (o.away) return null;
         const s = spotOf(o.at);
-        return s ? { x: s.x, y: o.minY ?? s.y, z: s.z } : null;
+        return s ? { x: s.x, y: o.minY ?? s.y, z: s.z, near: s.r } : null;
       }
       case 'discover': {
         const p = POI[o.poi];
-        return p ? { x: p.x, y: o.minY, z: p.z } : null;
+        return p ? { x: p.x, y: o.minY, z: p.z, near: p.r } : null;
       }
-      case 'defend': return { x: o.at.x, y: o.at.y, z: o.at.z };
+      case 'defend': return { x: o.at.x, y: o.at.y, z: o.at.z, near: o.at.r };
       case 'ride': {
         const wp = o.via?.[this.progArr(st, list)[i] ?? 0] ?? o.at;
         return wp ? { x: wp.x, z: wp.z } : null;
       }
       case 'kill': {
         if (o.area) {
-          if ('x' in o.area) return { x: o.area.x, z: o.area.z };
-          if ('poi' in o.area) { const p = POI[o.area.poi]; return p ? { x: p.x, z: p.z } : null; }
+          if ('x' in o.area) return { x: o.area.x, z: o.area.z, near: Math.min(o.area.r, 18) };
+          if ('poi' in o.area) { const p = POI[o.area.poi]; return p ? { x: p.x, z: p.z, near: Math.min(o.area.r ?? p.r, 18) } : null; }
           if ('biome' in o.area) { const b = (BIOMES as any)[o.area.biome]; return b ? { x: b.x, z: b.z } : null; }
           if ('box' in o.area) {
             const { min, max } = o.area.box;

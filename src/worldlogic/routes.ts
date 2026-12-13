@@ -9,7 +9,7 @@ import { watchChuteSpine } from '../world/dressing/watchChute';
 import { RAZOR_TRAIL, razorTrailDistance } from '../world/razorTrail';
 
 export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
-export interface RoutePin { x: number; z: number; y?: number; name: string; id?: string; floor?: RouteFloor }
+export interface RoutePin { x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
 export interface RoutePoint extends RoutePin { y: number; floor: RouteFloor }
 export interface RouteView {
   next: RoutePoint;
@@ -185,7 +185,7 @@ export class Routes {
       const surfaceTarget = climb?.[0] ?? final;
       const descent = this.watchDescent(from, surfaceTarget);
       const entry = descent.at(-1) ?? from;
-      const turns = this.surfacePath(entry, surfaceTarget, mounted && !descent.length);
+      const turns = this.destinationPath(entry, surfaceTarget, mounted && !descent.length);
       path = [...descent, ...(turns ?? this.partialSurface(entry, surfaceTarget))];
       blocked = !turns;
       if (turns && climb) path.push(...climb.slice(1));
@@ -338,6 +338,26 @@ export class Routes {
     const big = this.search(from, final, GRID, wide, 1900);
     if (big) return big;
     if (dist2(from, final) < 80) return this.search(from, final, FINE, wide, 1800);
+    return null;
+  }
+
+  /** Quest pins belong to the object or place. Navigation can end at its usable edge. */
+  private destinationPath(from: Place, goal: RoutePoint, wide: boolean): RoutePoint[] | null {
+    const radius = Math.min(42, goal.near ?? 0);
+    if (radius < 2 || this.clear(from, goal, wide)) return this.surfacePath(from, goal, wide);
+    const bearing = Math.atan2(from.z - goal.z, from.x - goal.x);
+    const probes = [0, -1, 1, -2, 2, -3, 3, 4].map((turn) => {
+      const a = bearing + turn * Math.PI / 4, r = radius * 0.78;
+      return point(goal.x + Math.cos(a) * r, goal.z + Math.sin(a) * r, 'Reach the marked area');
+    }).filter((q) => Math.abs(q.x) < PLAY_HALF && Math.abs(q.z) < PLAY_HALF &&
+      (radius > 8 || Math.abs(q.y - goal.y) < 1.8));
+    for (const q of probes) if (this.clear(from, q, wide)) return [q];
+    const direct = this.surfacePath(from, goal, wide);
+    if (direct) return direct;
+    for (const q of probes.slice(0, 4)) {
+      const path = this.surfacePath(from, q, wide);
+      if (path) return path;
+    }
     return null;
   }
 

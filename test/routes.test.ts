@@ -79,6 +79,18 @@ describe('route service', () => {
     expect(G.terrain.isLooseSand(-168, 134)).toBe(true);
     G.camels = null;
   });
+
+  test('an Erg approach keeps the spire centre on the chart and routes to its usable radius', () => {
+    const routes = new Routes();
+    place(-120.4, 117.9);
+    const spire = POI.spire_erg;
+    const view = routes.routeTo({ x: spire.x, z: spire.z, name: 'Reach the Erg Spire', near: 40 })!;
+    const arrival = view.path.at(-1)!;
+    expect(view.blocked).toBe(false);
+    expect(view.final).toMatchObject({ x: spire.x, z: spire.z });
+    expect(Math.hypot(arrival.x - spire.x, arrival.z - spire.z)).toBeLessThan(40);
+    expect(Math.hypot(arrival.x - spire.x, arrival.z - spire.z)).toBeGreaterThan(6);
+  });
 });
 
 test('the watch-post has a supported gentle-enough descent and a path to Brask', async () => {
