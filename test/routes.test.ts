@@ -17,6 +17,9 @@ import { climbFoot, PULPIT_GATE } from '../src/world/climbs';
 import { ERG_KEYWAY, LASTWATER_REST, POI } from '../src/world/zone';
 import { RAZOR_TRAIL } from '../src/world/razorTrail';
 import { waterLevel } from '../src/world/waterLevel';
+import { IMRA_WRECK_APPROACH } from '../src/world/wreckOpening';
+import { NPC_SCRIPTS } from '../src/quests/content/npcDialogue';
+import { evalCond } from '../src/quests/runtime';
 import { buildWorld } from './world';
 import { Undercroft } from '../src/dungeon/dungeon';
 import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
@@ -53,17 +56,26 @@ describe('route service', () => {
       expect(outrider.pos.toArray()).toEqual(lookout.toArray());
       expect(outrider.actor.path.moving).toBe(false);
 
+      const barks = () => NPC_SCRIPTS.find(script => script.npc === 'imra')!.barks.filter(v => evalCond(v.when)).flatMap(v => v.lines);
+      expect(barks()).toContain('Mind the claws.');
+      expect(barks()).not.toContain('I will follow.');
       quests.deserialize({v:2, quests:[{id,status:'active',stepId:'imra'}]});
+      expect(barks()).not.toContain('I will follow.');
       const prompt = registry.get('npc_imra')!;
-      const result = routes.routeTo({x: prompt.x, y: prompt.gy, z: prompt.z, near: 2.3, name: prompt.prompt})!;
+      const pin = quests.getWaypoints().find(w => w.label === 'Speak with Imra Voss')!;
+      expect(pin).toMatchObject(IMRA_WRECK_APPROACH);
+      const result = routes.routeTo({...pin,name:pin.label})!;
       expect(result.blocked).toBe(false);
       const end = result.path.at(-1)!;
       const d = Math.hypot(imra.pos.x - end.x, imra.pos.z - end.z);
+      expect(d).toBeGreaterThan(1.2);
       expect(d).toBeLessThan(2.8);
       expect(registry.score(prompt, end.x, end.y, end.z, (imra.pos.x-end.x)/d, (imra.pos.z-end.z)/d)).toBeGreaterThanOrEqual(0);
       for (let i = 0; i < 5; i++) social.update(.34);
       expect(outrider.actor.path.moving).toBe(true);
       expect(outrider.pos.x).toBeLessThan(0);
+      quests.deserialize({v:2, quests:[{id,status:'active',stepId:'first_sight'}]});
+      expect(barks()).toContain('I will follow.');
     } finally {
       quests.dispose();
       Object.assign(G, previous);

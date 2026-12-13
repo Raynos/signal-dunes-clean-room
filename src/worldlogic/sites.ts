@@ -2,6 +2,7 @@
 // (src/quests/content/*): each interact objective id with its `at` spot, plus the found-quest
 // triggers that have no spot in the content (placed here from their journal text). A coverage
 // check in the headless test asserts nothing in the content is missing from this table.
+import { WRECK_WATER_CART } from '../world/wreckOpening';
 
 import { NPC } from '../world/cast';
 import { POI, MASSIFS, ERG_KEYWAY, LASTWATER_REST } from '../world/zone';
@@ -49,7 +50,7 @@ const chimes = (room: 1 | 2 | 3, order: string[], at: { x: number; y: number; z:
 /** Quest interact objectives (main + side). Lost camels are the mount system's (G.camels). */
 export const QUEST_SITES: SiteDef[] = [
   // I. Dead Air
-  { id: 'wreck_watercart', kind: 'take', prompt: 'Take a waterskin from the water-cart', x: 13, z: 208, r: 2.6 },
+  { id: 'wreck_watercart', kind: 'take', prompt: 'Take a waterskin from the water-cart', ...WRECK_WATER_CART, r: 2.6 },
   // II. Lastwater
   { id: 'nettle_load', kind: 'lash_load', prompt: 'Examine Nettle’s practice load', x: -27, z: -1, r: 2.5 },
   // III. The First Voice
