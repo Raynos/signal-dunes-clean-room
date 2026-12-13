@@ -3,6 +3,7 @@
 // projectiles in flight and the whip cord. No allocations per frame.
 
 import * as THREE from 'three';
+import { PLAYER_MOTOR_TUNING } from '../entities/playerMotorTuning';
 import { G } from '../core/g';
 import { U, ATMO_PARS } from './atmosphere';
 import { MountainSignal } from './mountainSignal';
@@ -539,18 +540,32 @@ export class Fx {
     ev.on('player:land', (e) => {
       const m = G.motor;
       if (!m) return;
-      const k = clamp01(e.impact);
-      if (k < 0.08) return;
-      this.ringOfDust(m.pos.x, m.pos.y + 0.08, m.pos.z, 8 + ((k * 16) | 0), 1.6 + k * 4.5, 0.3 + k * 0.45, 0.42);
-      if (k > 0.55) this.ring(m.pos.x, m.pos.y + 0.06, m.pos.z, 1.6 + k * 2.4, 0.4, this.sand.r * 0.5, this.sand.g * 0.42, this.sand.b * 0.3, 0.06);
+      const k=clamp01(e.impact/PLAYER_MOTOR_TUNING.hardLandImpact);
+      if(k<.12 || e.surface==='water')return;
+      if(e.surface==='rock'||e.surface==='salt'||e.surface==='scree'){
+        this.shingle(m.pos,k);
+        return;
+      }
+      const loose=e.surface==='sand'||e.surface==='ash';
+      const load=loose?k:k*.48;
+      this.ringOfDust(m.pos.x,m.pos.y+.05,m.pos.z,5+Math.round(load*11),
+        1.3+load*3.7,.11+load*.22,.15+load*.16);
+      if(load>.84)this.ring(m.pos.x,m.pos.y+.06,m.pos.z,1.2+load, .24,
+        this.sand.r*.5,this.sand.g*.42,this.sand.b*.3,.045);
     });
     ev.on('player:jump', () => {
       const m = G.motor;
-      if (m) this.puffs(m.pos.x, m.pos.y + 0.05, m.pos.z, 5, 1.1, 0.2, 0.55, 0.34);
+      if(!m || m.surface==='water')return;
+      if(m.surface==='rock'||m.surface==='salt')this.shingle(m.pos,.26);
+      else this.puffs(m.pos.x,m.pos.y+.05,m.pos.z,5,1.1,.2,.55,.34);
     });
     ev.on('player:dodge', (e) => {
       const m = G.motor;
-      if (!m) return;
+      if (!m || m.surface==='water') return;
+      if(m.surface==='rock'||m.surface==='salt'){
+        this.shingle(m.pos,.46,-e.dirX,-e.dirZ);
+        return;
+      }
       for (let i = 0; i < 9; i++) {
         this.dust.add(m.pos.x + rnd(-0.2, 0.2), m.pos.y + rnd(0.05, 0.3), m.pos.z + rnd(-0.2, 0.2),
           -e.dirX * rnd(0.5, 2.6) + rnd(-0.6, 0.6), rnd(0.3, 1.2), -e.dirZ * rnd(0.5, 2.6) + rnd(-0.6, 0.6),
@@ -560,6 +575,21 @@ export class Fx {
   }
 
   // ---- building blocks ----
+
+  /** Crumbs of dry stone kick away from each sole. The strongest landing
+   * lifts them by less than a shin, even on a motionless support. */
+  private shingle(pos:THREE.Vector3,k:number,dx=0,dz=0){
+    const n=2+Math.floor(k*7),m=G.motor;
+    const s=Math.sin(m.yaw),c=Math.cos(m.yaw);
+    for(let i=0;i<n;i++){
+      const foot=(i&1?1:-1)*.12,angle=rnd(0,6.28);
+      const speed=rnd(.4,1)*(1+2*k),light=rnd(.48,1.42);
+      this.dust.add(pos.x+c*foot,pos.y+.047,pos.z-s*foot,
+        (Math.cos(angle)+dx)*speed,rnd(.5,1)*(1+1.46*k),(Math.sin(angle)+dz)*speed,
+        rnd(.14,.33),rnd(.013,.032),.008,.69*light,.42*light,.27*light,
+        .85,CHIP,15,.62);
+    }
+  }
 
   /** Low rolling puffs of sand. */
   puffs(x: number, y: number, z: number, n: number, speed: number, size: number, life: number, alpha: number) {
@@ -949,6 +979,10 @@ export class Fx {
   private playerSand(dt: number) {
     const m = G.motor;
     if (!m || dt <= 0) return;
+    if(m.surface==='rock'||m.surface==='salt'||m.surface==='water'){
+      this.slideAcc=this.runAcc=0;
+      return;
+    }
     const sp = m.speed;
     const s = this.sand;
     if (m.state === 'slide' && m.grounded && sp > 2.5) {

@@ -290,8 +290,17 @@ async function step(s) {
   }
   if (s.step === 'surf') { await surf(s); return; }
   if (s.step === 'roost' && s.pin) { await climbStages(s, 'roost', 'kite_roost'); return; }
+  if (s.step === 'barbs' && s.requirement?.npc === 'ysolde' && s.pin) {
+    if (!await useNearby(s, 'npc_ysolde')) await climbStages(s, 'roost', 'kite_roost');
+    return;
+  }
   if (s.step === 'climb' && s.quest === 'main_07_hollow_banner' && s.pin) { await climbStages(s, 'pulpit', 'mesa_pulpit'); return; }
   if (s.step === 'hook') { await hookSinger(s); return; }
+  if (s.step === 'call') {
+    if (s.requirement?.kind === 'flag') await plantCaller(s);
+    else await hookSinger(s);
+    return;
+  }
   if (s.step === 'ride' && s.singer === 'riding') { await rideSinger(s); return; }
   if (s.step === 'saltcutters' && s.singer === 'riding') { await phone.pad('jump', 880); await delay(780); return; }
   const wave = s.warnings.find((w) => /^fin_/.test(w.kind) && w.remaining < .42 && w.d < 16);
@@ -310,8 +319,11 @@ async function step(s) {
   if (s.step === 'hold' && s.pin && dist(s.pin, s) > 18) { await drive(s, s.route?.next ?? s.pin); return; }
   const kill = s.requirement?.kind === 'kill' ? s.requirement : null;
   const codes = kill?.target ? [].concat(kill.target) : [];
-  const target = s.enemy.find((e) => kill?.tag ? e.tag === kill.tag : codes.some((code) => e.codes.includes(code)) && e.d < 47);
-  const fighting = target ?? s.enemy.find((e) => e.d < 8 && s.inCombat && s.step !== 'razor');
+  const huntBarbs = s.step === 'barbs' && s.requirement?.kind === 'collect' && s.nests.length === 0;
+  const tag = huntBarbs ? 'ms04_rib' : kill?.tag;
+  const target = s.enemy.find((e) => tag ? e.tag === tag : codes.some((code) => e.codes.includes(code)) && e.d < 47);
+  const threats = s.enemy.filter((e) => e.d < 8 && s.inCombat && s.step !== 'razor');
+  const fighting = target ?? (s.step === 'barbs' ? threats.sort((a, b) => a.hp - b.hp)[0] : threats[0]);
   if (fighting) { await fight(s, fighting); return; }
   if (s.step === 'razor' && !s.rider && (razorStation || dist(s, RAZOR_STOPS[0]) <= 12)) { await climbRazor(s); return; }
   if (s.step === 'load' && s.load) { await catchLoad(s); return; }
@@ -357,14 +369,14 @@ async function approachErg(s) {
   if (!next) { await delay(190); return; }
   const name = next.name ?? '';
   const atShoulder = s.z < 87 && s.y < 8 && dist(s, RAZOR_STOPS[0]) < 13;
-  const runout = { x: -128, z: 116 };
+  const runout = ERG_CAIRNS[0];
   if (atShoulder && s.z < 80 && s.y < -5.8 && (razorStation > 2 || ergRidgeReached || ergRunoutReached)) {
     razorStation = 0;
     shoulderAround = -1;
     ergRidgeReached = ergRunoutReached = false;
   }
   if (s.y > 36 && dist(s, RAZOR_STOPS.at(-1)) < 13) ergRidgeReached = true;
-  if (s.y > 16 && dist(s, runout) < 5.5) ergRunoutReached = true;
+  if (s.y > 16 && dist(s, runout) < 8.5) ergRunoutReached = true;
   if (s.rider && (name.startsWith('Dismount') || atShoulder)) {
     if (!await phone.pad('interact', 120)) throw new Error('The mounted layout does not expose Dismount.');
     await delay(620);
@@ -374,8 +386,13 @@ async function approachErg(s) {
     await climbRazor(s);
     return;
   }
-  if (ergRidgeReached && !ergRunoutReached && s.y > 16) { await drive(s, runout, 445, 'slide'); return; }
-  if (s.route?.blocked && s.z > 106 && s.y > 13) {
+  if (ergRidgeReached && !ergRunoutReached && s.y > 16) {
+    const entry = s.x < -140 ? { x: -137, z: 124 } : { x: -128, z: 118 };
+    const bearing = wrapped(direction(s, entry) - s.cam);
+    await phone.walk(-Math.sin(bearing), Math.cos(bearing), 385, 'slide');
+    return;
+  }
+  if ((s.route?.blocked || ergRunoutReached) && s.z > 106 && s.y > 13) {
     const station = ERG_CAIRNS.findIndex((cairn) => cairn.z > s.z + 1.4);
     const cairn = ERG_CAIRNS[station];
     if (cairn) {
@@ -418,8 +435,9 @@ async function harvestBarb(s) {
   const nest = [...s.nests].sort((a, b) => dist(s, a) - dist(s, b))[0];
   if (await useNearby(s, nest.id)) return;
   const pin = JSON.stringify({ x: nest.x, z: nest.z, name: 'Barb nest' });
-  const next = await phone.page.eval(`G.routes?.routeTo(${pin})?.next`);
-  await drive(s, next ?? nest, 430);
+  const route = await phone.page.eval(`G.routes?.routeTo(${pin})`);
+  if (route?.blocked && s.y > 12) { await drive(s, nest, 450, 'slide'); return; }
+  await drive(s, route?.next ?? nest, 430);
 }
 
 async function hookSinger(s) {
@@ -436,6 +454,25 @@ async function hookSinger(s) {
     return;
   }
   await delay(160);
+}
+
+async function plantCaller(s) {
+  if (await phone.tap('.sd-ui .w-prompt[data-action="interact"]', 'Caller', 1080)) {
+    phone.log('caller', { position: [s.x, s.y, s.z] });
+    await delay(400);
+    return;
+  }
+  const sand = await phone.page.eval(`(() => {
+    const {x,z} = G.motor.pos;
+    for (let d = 2; d <= 22; d += 2) for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6;
+      const point = {x: x + Math.sin(angle) * d, z: z + Math.cos(angle) * d};
+      if (G.terrain.isLooseSand(point.x, point.z) && G.routes.walk(G.motor.pos, point).length) return point;
+    }
+    return null;
+  })()`);
+  if (sand) await drive(s, sand, 455);
+  else await delay(230);
 }
 
 async function rideSinger(s) {
@@ -548,13 +585,22 @@ async function practice(s) {
 }
 
 async function fight(s, enemy) {
-  if (enemy.d > 8 && enemy.d < 27 && s.grounded && (s.stance === 'ranged' || enemy.tag === 'ms03_guard' && enemy.y < s.y - 3.6)) {
+  const shot = s.stance === 'ranged' || enemy.tag === 'ms03_guard' && enemy.y < s.y - 3.6 || enemy.codes.includes('kite') && enemy.y > s.y + 2.2;
+  if (enemy.d < 27 && s.grounded && shot && (enemy.d > 8 || enemy.codes.includes('kite'))) {
     await rangedFight(s, enemy);
     return;
   }
   if (s.stance === 'ranged' && s.grounded && await phone.pad('swap')) { await delay(275); return; }
+  const warning = s.warnings.find((w) => w.d < 5 && w.remaining < .3);
+  if (warning && Date.now() - lastDodge > 1070) {
+    lastDodge = Date.now();
+    const angle = wrapped(direction(s, warning) - s.cam);
+    const side = enemy.id % 2 ? 1 : -1;
+    await phone.walk(Math.cos(angle) * side, Math.sin(angle) * side, 180, 'dash');
+    return;
+  }
   const bearing = wrapped(direction(s, enemy) - s.cam);
-  if (Math.abs(bearing) > .30) {
+  if (s.lock !== enemy.id && Math.abs(bearing) > .34 && enemy.d > 2.55) {
     await phone.look(bearing, -.26 - s.pitch, s.touch);
     return;
   }
@@ -565,13 +611,7 @@ async function fight(s, enemy) {
       await delay(85);
     }
   }
-  const warning = s.warnings.find((w) => w.d < 4.5 && w.remaining < .19);
-  if (warning && Date.now() - lastDodge > 1150) {
-    lastDodge = Date.now();
-    await phone.walk((enemy.id % 2 ? 1 : -1) * .82, .24, 200, 'dash');
-    return;
-  }
-  if (enemy.d > 2.15) { await drive(s, enemy, 220); return; }
+  if (enemy.d > 2.55) { await drive(s, enemy, 220); return; }
   if (s.skillReady && Date.now() - lastSkill > 1800 && await phone.pad('skill1')) {
     lastSkill = Date.now();
     await delay(255);
@@ -579,6 +619,7 @@ async function fight(s, enemy) {
   }
   if (Date.now() - lastStrike > 350 && await phone.pad('attack', 93)) {
     lastStrike = Date.now();
+    phone.log('combat-strike', { target: enemy.name, distance: enemy.d, hp: enemy.hp });
     await delay(135);
   } else await delay(110);
 }
@@ -630,7 +671,11 @@ async function restAt(id) {
     const at = s.nearby.find((e) => e.id === id);
     if (at) {
       const direct = s.prompt?.id === id;
-      if (!await phone.pad('interact', direct ? 65 : 460)) throw new Error('The rest interaction button was unavailable.');
+      if (!await phone.pad('interact', direct ? 65 : 460)) {
+        if (s.lock) await phone.pad('lock');
+        await delay(330);
+        continue;
+      }
       if (!direct && !await phone.act('context-use', at.prompt)) throw new Error('The Nearby choices did not expose the rest point.');
       await delay(350);
       const saved = await read();

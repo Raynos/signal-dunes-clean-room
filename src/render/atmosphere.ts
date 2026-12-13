@@ -13,6 +13,10 @@ import { WIND_DIR } from '../world/zone';
 
 export const U = {
   ...SUN_UNIFORMS,
+  uLeftHeel: {value:new THREE.Vector3(0,-999,0)},
+  uLeftToe: {value:new THREE.Vector3(0,-999,0)},
+  uRightHeel: {value:new THREE.Vector3(0,-999,0)},
+  uRightToe: {value:new THREE.Vector3(0,-999,0)},
   uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(-0.5, 0.3, -0.8).normalize() },
   uSunColor: { value: new THREE.Color(1, 0.8, 0.6) },
@@ -73,6 +77,25 @@ uniform vec3 uAmbGround;
 uniform vec4 uWind;
 uniform sampler2D uTShadow;
 uniform float uUnderground;
+uniform vec3 uLeftHeel, uLeftToe, uRightHeel, uRightToe;
+
+// Attach the narrow shadow to each tilted last. A heel lifts while its
+// toe remains in contact during the roll of a step. All in world metres.
+float soleOcclusion(vec3 point,vec3 heel,vec3 toe) {
+  vec3 sole=toe-heel;
+  float t=clamp(dot(point-heel,sole)/max(.00001,dot(sole,sole)),0.,1.);
+  vec3 p=point-(heel+sole*t);
+  float air=max(0.,abs(p.y)-.026);
+  float radius=.078+.012*t+air*.64;
+  return exp2(-dot(p.xz,p.xz)*1.27/(radius*radius)-air*16.);
+}
+float footsteps(vec3 point) {
+  vec3 d=point-(uLeftHeel+uRightHeel+uLeftToe+uRightToe)*.25;
+  if(dot(d,d)>2.56)return 1.;
+  float k=exp2(-4.2*dot(d,d));
+  float foot=max(soleOcclusion(point,uLeftHeel,uLeftToe),soleOcclusion(point,uRightHeel,uRightToe));
+  return (1.-.38*k)*(1.-.82*foot);
+}
 
 ${oldLight ? V1_FOG : AIR}
 // Large-scale terrain shadow (dunes, mesas) from the baked shadow-clearance map.
@@ -128,6 +151,8 @@ export function patchShaderChunks() {
 }
 
 export interface AtmoOpts {
+  /** A walkable receiver such as a stair or a plank. */
+  groundContact?: boolean;
   /** Receive the large-scale terrain shadow (default true). */
   terrainShadow?: boolean;
   /** Back-light rim strength (default 0.35). */
@@ -186,6 +211,7 @@ export function atmo<T extends THREE.Material>(mat: T, opts: AtmoOpts = {}): T {
         vec3 ambOnly = atmoAmbient(normalize((vec4(normal, 0.0) * viewMatrix).xyz)) * diffuseColor.rgb * 0.55;
         outgoingLight = mix(min(outgoingLight, ambOnly + outgoingLight * 0.32), outgoingLight, tsh);
         ` : 'float tsh = 1.0;'}
+        ${opts.groundContact ? 'outgoingLight *= footsteps(vAtmoWorld);' : ''}
         ${rim > 0 ? `
         vec3 vdir = normalize(cameraPosition - vAtmoWorld);
         vec3 wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
@@ -199,7 +225,7 @@ export function atmo<T extends THREE.Material>(mat: T, opts: AtmoOpts = {}): T {
     );
   };
   // Distinct cache key per option set so three does not share programs incorrectly.
-  const key = `atmo:${useTS ? 1 : 0}:${rim}:${sway}:${opts.swayHeight ?? 4}`;
+  const key = `atmo:${useTS ? 1 : 0}:${rim}:${sway}:${opts.swayHeight ?? 4}:${opts.groundContact ? 1 : 0}`;
   const prevKey = mat.customProgramCacheKey?.bind(mat);
   mat.customProgramCacheKey = () => (prevKey ? prevKey() : '') + key;
   return mat;

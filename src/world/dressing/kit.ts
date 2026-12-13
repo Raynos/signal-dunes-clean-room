@@ -553,7 +553,7 @@ uniform vec4 uSightline;`)
 }`);
   };
   mat.customProgramCacheKey = () => 'prop';
-  atmo(mat, { rim: 0.12 });
+  atmo(mat, { rim: 0.12, groundContact: true });
   propMats.set(dust, mat);
   return mat;
 }
