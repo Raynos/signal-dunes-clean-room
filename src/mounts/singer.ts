@@ -1286,6 +1286,20 @@ export class Singer extends Actor {
         );
       }
     }
+    // The back cannot fold through the saddle at the bottom of a dive.
+    // Preserve the path in plan. Ease the inside of a tight bend upward
+    // before solving each plate's tangent and its rigid footing.
+    for(let j=0;j<6;j++){
+      let change=false;
+      let back=segs[0].pos.y;
+      for(let i=1;i<segs.length-1;i++) {
+        const p=segs[i].pos;
+        const curve=back+segs[i+1].pos.y-2*p.y;
+        back=p.y;
+        if(curve>.74){p.y+=.45*(curve-.74);change=true;}
+      }
+      if(!change)break;
+    }
     segs[0].dir.copy(this.headDir);
     for (let s = 1; s < segs.length; s++) {
       const d = segs[s].dir.subVectors(segs[s - 1].pos, segs[s].pos);
@@ -1473,7 +1487,7 @@ export class Singer extends Actor {
         this.stamina = 1;
         this.rideBreachT = 10 + this.rng() * 6;
         this.songT = 4;
-        G.cam?.setMode('mount');
+        G.cam?.setMode(G.combat?.stance==='ranged'?'first':'mount');
         G.events?.emit('singer:hook', { phase: 'riding' });
         G.events?.emit('mount:on', { kind: 'singer', id: this.id });
       }
@@ -1482,8 +1496,10 @@ export class Singer extends Actor {
     // riding
     this.backPoint(T.riderSeg, _w);
     const gy = ter ? ter.heightAt(_w.x, _w.z) : _w.y;
-    if (this.riderDucked) _w.y = Math.max(gy + 0.1, Math.min(_w.y, gy + 0.6));
-    else _w.y = Math.max(_w.y, gy + 0.05);
+    // The rider braces as soon as the dive starts. The saddle, ten
+    // metres behind the head, may still be climbing at that instant.
+    // Follow its actual plate until that plate goes under the sand.
+    _w.y = Math.max(_w.y, gy + 0.05);
     m.pos.copy(_w);
     m.yaw = this.segYaw(T.riderSeg);
     m.vel.set(-Math.sin(this.heading) * this.speed, this.vy, -Math.cos(this.heading) * this.speed);
@@ -1548,7 +1564,7 @@ export class Singer extends Actor {
     } else if (m && m.state === 'external') {
       m.setExternal(false);
     }
-    G.cam?.setMode('third');
+    G.cam?.setMode(G.combat?.stance==='ranged'?'first':'third');
     this.camFrame(false);
     if (wasRiding) G.events?.emit('mount:off', how === 'thrown' ? { kind: 'singer', id: this.id, thrown: true } : { kind: 'singer', id: this.id });
     G.events?.emit('singer:hook', { phase: 'lost' });

@@ -282,6 +282,16 @@ export interface CreaturePose {
   power: number;
   /** Rider visibility for mounted enemies (false once pulled off). */
   mounted: boolean;
+  /** Metres in the untilted root frame. Gait is shared with audio and impressions in the ground. */
+  steps?: {
+    phase:number;
+    run:number;
+    pads:readonly {x:number; y:number; z:number; pitch:number; roll:number; yaw:number; lift:number}[];
+  };
+  /** Signed flick toward a sound under the sand, positive to the rider’s right. */
+  listening?: number;
+  /** Weight taken onto the forelegs at the start of a stop. */
+  brake?: number;
   /** Authoritative action variant and local side chosen by the encounter. */
   beat?: string;
   side?: number;

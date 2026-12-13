@@ -239,6 +239,10 @@ function inDungeon(): boolean {
   return p.x > min.x && p.x < max.x && p.z > min.z && p.z < max.z && p.y > min.y - 2 && p.y < max.y + 2;
 }
 
+function streetSoundBusy(): boolean {
+  return S.inCombat || !!G.boss?.active || S.t < S.victoryFrom || S.t < S.bossWakeUntil || !!G.dialog?.isOpen || S.riding === 'singer';
+}
+
 function biomeAt(x: number, z: number): string {
   let best = 'road';
   let bestD = Infinity;
@@ -360,9 +364,7 @@ export function installAudioDirector(): void {
   if (!G.audio) G.audio = new AudioEngine();
   const on = G.events.on.bind(G.events);
   const hoof: HoofListener = (camel, foot, power, surface, x, y, z) => {
-    const side = foot % 2 ? .21 : -.21, along = foot < 2 ? .56 : -.6;
-    const s = Math.sin(camel.yaw), c = Math.cos(camel.yaw);
-    const pos = { x: x + c * side - s * along, y, z: z - s * side - c * along };
+    const pos = {x, y, z};
     const hard = surface === 'road' || surface === 'rock' || surface === 'salt' || surface === 'scree';
     const close = camel.playerRiding ? 1 : .78;
     play(hard ? 'hoof_hard' : 'hoof_soft', pos, close * clamp(power * .74, .42, 1.1), 1 + (foot - 1.5) * .052);
@@ -603,6 +605,8 @@ export function installAudioDirector(): void {
   on('story:cue', (e) => {
     if (e.id === 'sleeper_wakes') {
       beginWake();
+    } else if (e.id === 'brask_strike') {
+      if (!G.titleActive && !G.paused && !inDungeon() && !streetSoundBusy()) life.braskStrike();
     } else if (e.id === 'uc_fifth_silence') {
       engine()?.setSilence(true);
     } else if (e.id.startsWith('spire_ignite')) {
@@ -991,7 +995,7 @@ export function directorUpdate(dt: number): void {
 
     if (m?.pos && !G.titleActive && !G.paused && !silent) {
       field.update(m.pos, G.threats?.warnings ?? [], G.wakes?.list ?? []);
-      if (!inDungeon()) life.update(dt, m.pos, S.inCombat || !!G.boss?.active || S.t < S.victoryFrom || S.t < S.bossWakeUntil || !!G.dialog?.isOpen || S.riding === 'singer');
+      if (!inDungeon()) life.update(dt, m.pos, streetSoundBusy());
     }
 
     if (S.slide && m) {

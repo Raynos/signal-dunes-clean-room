@@ -4,6 +4,11 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[What Patience hears](docs/look/critic/r16/README.md) and [what changes under the saddle](docs/LOOK.md#a-sound-on-the-left). The ear follows buried traffic, the neck counters a stop and four measured feet drive the hoof sounds and prints. At `975a1da` a detached checkout passed 787 tests in 75 files, type checking and production build. The 5.23 MB chunk warning remains. Through `0352dba` the new seat passed 16 focused checks and the TypeScript build. The [forge contact](docs/look/audio.md) is audible. The [Singer hint](docs/look/ui.md) moved clear of the driver.
+
+At Lastwater, inspect the [work order for the grove and the pool](docs/LOOK.md#at-the-water-before-the-first-wind) against the registered well target. Guard the wide Nettle bench, Supply climb and Narrows in addition to the plaza views. Check the Singer’s descent and the route from the western shoulder together. The portrait tip needs another pass through the crest.
+
+
 [The Hollow Banner and Patience](docs/look/critic/r15/README.md) are in. The [second keyboard journey](docs/look/combat-proof/journey.md) took an empty profile on `b71b8cd` through the closing ledger in 29m 54s of game time, level 15. No deaths or automatic position rescues. One wagon saved and returned. The pilot knew the route and could read combat state. The later bank, Singer steering, dismount and mounted controls still need a fresh pass together. [Opening and stationary fire](docs/look/combat-proof/review.md) include the interrupted runs and late-game kit. On `8cbac55` a clean checkout passed 771 tests in 73 files with a type-checked production build and a warning on the 5.23 MB chunk. A later run caught a low wrist on Kesh during one breath. Check the revised gesture and key transfer.
 
 Next review the Singer tail at the last shore, the blue flash on a breaking leg, the captain’s warning in shadow, the well and the street from ground level, and the two mounts on a slope. Handset, independent play and release checks remain open.

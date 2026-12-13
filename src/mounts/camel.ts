@@ -11,6 +11,8 @@
 
 import * as THREE from 'three';
 import { G } from '../core/g';
+import { Listening } from './listening';
+import { Hoofbeats } from './hoofbeats';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import type { CreatureAction, CreatureVisual } from '../core/contracts';
 import type { SurfaceKind } from '../world/height';
@@ -118,14 +120,6 @@ export type CamelRole = 'owned' | 'pen' | 'herd' | 'camp' | 'caravan' | 'enemy' 
 export type HoofListener = (camel: Camel, foot: number, strength: number, surface: SurfaceKind, x: number, y: number, z: number) => void;
 export const CAMEL_HOOF: HoofListener[] = [];
 
-// Footfall phases within one stride, per gait (walk = lateral 4-beat, trot = camel pace, gallop).
-const FOOT_PHASES: readonly (readonly number[])[] = [
-  [0, 0.25, 0.5, 0.75],
-  [0, 0.25, 0.5, 0.75],
-  [0, 0.03, 0.5, 0.53],
-  [0, 0.09, 0.36, 0.45],
-];
-
 const _v = new THREE.Vector3();
 const _n = { x: 0, y: 0, z: 0 };
 const shoulder = new THREE.Vector3(), tangent = new THREE.Vector3();
@@ -216,13 +210,15 @@ export class Camel extends Actor {
   private action: CreatureAction = 'idle';
   private actionT = 0;
   private actionDur = 0;
+  private readonly ears = new Listening();
   private skidT = 0;
   private gatherT = 0;
   private surgeT = 0;
   private prevGaitCtl = 0;
   private vy = 0;
   private stuckT = 0;
-  private prevStride = 0;
+  private readonly steps = new Hoofbeats();
+  private followingGround = false;
   private girth?: Ball;
   private flash = 0;
   private deadT = -1;
@@ -259,6 +255,9 @@ export class Camel extends Actor {
     x = clamp(x, -lim, lim);
     z = clamp(z, -lim, lim);
     this.pos.set(x, G.terrain ? G.terrain.heightAt(x, z) : 0, z);
+    this.ears.quiet();
+    this.steps.reset();
+    this.followingGround = false;
     this.yaw = this.moveYaw = yaw;
     this.speed = 0;
     this.vy = 0;
@@ -797,21 +796,27 @@ export class Camel extends Actor {
     const sp = Math.abs(this.speed);
     this.gait = sp < 0.25 ? 0 : sp < (T.walkSpeed + trot) * 0.5 ? 1 : sp < (trot + T.gallopSpeed) * 0.5 ? 2 : 3;
     const len = this.gait <= 1 ? T.strideWalk : this.gait === 2 ? T.strideTrot : T.strideGallop;
-    this.prevStride = this.stride;
-    if (this.grounded && sp > 0.1) this.stride = (this.stride + (sp * dt) / len) % 1;
+    this.followingGround = this.grounded && !this.sitting && !!G.terrain && this.distToPlayer < 70;
+    if (this.followingGround) {
+      this.steps.advance(dt,this,G.terrain,this.body?.radius ?? 1,T);
+      this.stride=this.steps.phase;
+    } else {
+      this.steps.reset();
+      if (this.grounded && sp > .1) this.stride = (this.stride + sp*dt/len)%1;
+    }
     const amp = this.gait <= 1 ? T.bobWalk : this.gait === 2 ? T.bobTrot : T.bobGallop;
     this.bob = this.grounded ? Math.sin(this.stride * Math.PI * 4) * amp * clamp01(sp / 1.5) : 0;
-    if (!this.grounded || sp < 0.1 || this.distToPlayer > 70 || CAMEL_HOOF.length === 0) return;
-    const ph = FOOT_PHASES[this.gait];
-    const a = this.prevStride, b = this.stride;
+    if (!this.followingGround) return;
     for (let f = 0; f < 4; f++) {
-      const p = ph[f];
-      const crossed = a <= b ? p > a && p <= b : p > a || p <= b;
-      if (!crossed) continue;
-      const strength = this.gait === 3 ? 1.4 : this.gait === 2 ? 1 : 0.6;
-      for (let i = 0; i < CAMEL_HOOF.length; i++) {
-        CAMEL_HOOF[i](this, f, strength, this.surface, this.pos.x, this.pos.y, this.pos.z);
-      }
+      const pad = this.steps.pads[f];
+      if (!pad.landed) continue;
+      const {wx:x,wy:y,wz:z}=pad;
+      const surface = G.terrain.surfaceAt(x,z);
+      const strength = this.gait === 3 ? 1.4 : this.gait === 2 ? 1 : sp<.1?.32:.6;
+      for (let i = 0; i < CAMEL_HOOF.length; i++) CAMEL_HOOF[i](this,f,strength,surface,x,y,z);
+      if (this.distToPlayer < 23) G.events?.emit('camel:step', {
+        x,y,z,surface,foot:f,yaw:pad.heading,strength,skid:this.skidding,
+      });
     }
   }
 
@@ -892,7 +897,9 @@ export class Camel extends Actor {
     }
     if (this.gatherT > 0) pitchT -= 0.12; // haunches down, nose low
     if (this.surgeT > 0) pitchT += 0.06;
-    if (this.skidding) pitchT += 0.16; // sitting back on the brakes
+    // Stretch the neck down first. Sit back on the haunches once the forefeet have braced.
+    const skidAge = T.skidTime - this.skidT;
+    if (this.skidding) pitchT += .15 * clamp01((skidAge-.068)/.15);
     this.pitch = damp(this.pitch, pitchT, 10, dt);
 
     this.syncRoot();
@@ -924,12 +931,20 @@ export class Camel extends Actor {
     }
     p.action = act;
     p.actionT = at;
+    p.steps = this.followingGround && this.alive && (act==='idle' || act==='alert' || act==='work') ? this.steps : undefined;
     p.buried = 0;
     p.altitude = 0;
     p.bank = this.bank;
     p.pitch = this.pitch;
     p.aimYaw = clamp(this.yawRate * 0.35, -0.6, 0.6);
     p.aimPitch = this.gatherT > 0 ? -0.2 : 0;
+    p.brake = this.skidding ? clamp01(skidAge/.061)*clamp01((.47-skidAge)/.255) : 0;
+    if (this.playerRiding && this.grounded && this.alive && G.actors?.list) {
+      p.listening = this.ears.update(dt, this.pos, this.yaw, G.actors.list);
+    } else {
+      this.ears.quiet();
+      p.listening = 0;
+    }
     if (this.flash > p.flash) p.flash = this.flash;
     p.telegraph = 0;
     p.dead = this.alive ? -1 : this.deadT;

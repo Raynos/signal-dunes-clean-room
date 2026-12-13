@@ -99,6 +99,7 @@ export interface GameEvents {
   'shop:close': { shop: string };
 
   // --- mounts ------------------------------------------------------------------------------
+  'camel:step': { x:number; y:number; z:number; surface:SurfaceKind; foot:number; yaw:number; strength:number; skid:boolean };
   'mount:on': { kind: 'camel' | 'singer' | 'boss'; id: number };
   'mount:off': { kind: 'camel' | 'singer' | 'boss'; id: number; thrown?: boolean };
   'singer:breach': { x: number; y: number; z: number; size: number };

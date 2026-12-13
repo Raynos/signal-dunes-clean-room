@@ -396,6 +396,99 @@ for(const indoors of [true,false]) MEDIA_SHOTS.push({
   }
 });
 
+// Count courier pixels twice from the same camera, with and without
+// the Singer. Measure just the skinned body, excluding gear, particles
+// and loose cloth. This separates apparent size from occlusion.
+async function crestMask(g,back){
+  const T=g.THREE,renderer=g.renderer,rider=g.playerRig.body.mesh;
+  const w=innerWidth*2,h=innerHeight*2;
+  const rt=new T.WebGLRenderTarget(w,h);
+  const oldTarget=renderer.getRenderTarget(),oldShadow=renderer.shadowMap.enabled;
+  const oldCamera=g.camera.layers.mask,oldBackground=g.scene.background;
+  const clear=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha(),auto=renderer.autoClear;
+  const objects=[rider,back],masks=objects.map(o=>o.layers.mask);
+  const materials=objects.map(o=>o.material);
+  const colors=[0xffffff,0].map(color=>new T.MeshBasicMaterial({color,fog:false,toneMapped:false}));
+  const pass=()=>{
+    renderer.setRenderTarget(rt);
+    renderer.render(g.scene,g.camera);
+    return renderer.readRenderTargetPixelsAsync(rt,0,0,w,h,new Uint8Array(w*h*4));
+  };
+  let alone,both;
+  try {
+    renderer.shadowMap.enabled=false;
+    renderer.setClearColor(0,0);
+    renderer.autoClear=true;
+    g.scene.background=null;
+    g.camera.layers.set(27);
+    rider.layers.set(27);
+    rider.material=colors[0];
+    alone=pass();
+    back.layers.set(27);
+    back.material=colors[1];
+    both=pass();
+  } finally {
+    objects.forEach((o,i)=>{o.layers.mask=masks[i];o.material=materials[i];});
+    g.scene.background=oldBackground;
+    g.camera.layers.mask=oldCamera;
+    renderer.setRenderTarget(oldTarget);
+    renderer.setClearColor(clear,alpha);
+    renderer.shadowMap.enabled=oldShadow;
+    renderer.autoClear=auto;
+  }
+  const extent=bytes=>{
+    let n=0,y0=h,y1=-1;
+    for(let i=0;i<bytes.length;i+=4)if(bytes[i]>127){
+      const y=Math.floor(i/(w*4));
+      n++;
+      y0=Math.min(y0,y);y1=Math.max(y1,y);
+    }
+    return {area:n/4,height:n?(1+y1-y0)/2:0};
+  };
+  try {
+    const total=extent(await alone),visible=extent(await both);
+    if(!total.area)throw Error('Courier absent in measuring pass');
+    return {total,visible,fraction:visible.area/total.area};
+  } finally {
+    rt.dispose();
+    colors.forEach(c=>c.dispose());
+  }
+}
+
+// A recorded fourth-gate approach, including the steep descent while the
+// plated back is still above the rider. Keep the game's own follow camera.
+MEDIA_SHOTS.push({
+  id:'proof/crest',hour:'golden',story:'main_05_undertow:ride',keep:true,
+  sequence:[61,145,190,214,232,255,278,305,339,363,397,426,473],
+  async setup(M,A){
+    const g=A.g,S=g.singer;
+    await MEDIA_SHOTS.find(v=>v.id==='proof/undertow').setup.call(this,M,A);
+    for(let i=0;i<30&&!S.riding;i++)await M.frames(12);
+    if(!S.riding)throw Error('No saddle on the approach to the fourth gate');
+    S.placeHead(-39.9,201.4,-2.014,false);
+    S.speed=15;
+    S.rideBreachT=.52;
+    g.cam.snap(-2.014,-.46);
+    this.start=g.time.frame;
+    g.stage.update.push(dt=>{
+      if(dt<=0||!S.riding)return;
+      const angle=Math.atan2(S.headPos.x-26,S.headPos.z-163)-g.cam.yaw;
+      g.input.virtualMove(-Math.sin(angle),Math.cos(angle));
+    });
+  },
+  async take(key,M,A){
+    const g=A.g;
+    await M.step(Math.max(0,key+this.start-g.time.frame));
+    const p=g.motor.pos,eye=g.camera.position;
+    const S=g.singer, T=g.THREE;
+    const body=g.scene.getObjectByName('singer');
+    const h=p.clone();h.y+=1.3;
+    const ray=new T.Raycaster(eye,h.clone().sub(eye).normalize(),0,h.distanceTo(eye));
+    return {seat:p,head:S.headPos,eye,heading:S.heading,aim:g.cam.aimDir,rider:await crestMask(g,body),
+      hit:ray.intersectObjects([body],false)[0]?.point,screen:h.project(g.camera)};
+  },
+});
+
 // Free look from the road. At 60 Hz the exposed upper fault comes into
 // profile just left of the summit on frame 200, before the first piece sinks.
 for(const [id,x,z,pitch] of [
@@ -1414,7 +1507,7 @@ MEDIA_SHOTS.push({
 // action. Compare the pelvis to the top of the moving cushion all the way.
 MEDIA_SHOTS.push({
   id:'proof/seat',hour:'noon',story:'main_04_bones',
-  sequence:['side','back','belt','bridle','eye','lift','step','trot','lope','reach','far','sun','stop'],
+  sequence:['side','back','belt','flank','roll','bridle','eye','lift','step','trot','lope','reach','far','sun','stop'],
   async setup(M,A){
     const g=A.g,a=A.face(-60,14,-120,20);
     this.c=await MS.camel(M,A,-60,14,a);
@@ -1442,10 +1535,13 @@ MEDIA_SHOTS.push({
     const at=(x,y,z)=>[f.x+Math.sin(a)*z+Math.cos(a)*x,f.y+y,f.z+Math.cos(a)*z-Math.sin(a)*x];
     const lens=(x,y,z,h,v,w)=>M.cam({pos:at(x,y,z),at:at(0,h,v),fov:g.camera.aspect<.8?w*1.65:w});
     if(key==='side')lens(5.2,1.79,-.63,1.94,-.2,51);
-    if(key==='back')lens(-3.96,2.5,4.1,1.91,.05,51);
+    // Stay inside the newly dressed western gatepost.
+    if(key==='back')lens(-2.68,2.51,2.22,1.91,.05,61);
     if(key==='bridle')lens(1.08,2.276,-2.14,2.23,-1.32,38);
     if(key==='eye')lens(-.718,2.501,-1.535,2.36,-1.32,36);
     if(key==='belt')lens(-2.5,2,.21,2,.08,37);
+    if(key==='flank')lens(2.14,1.51,.223,1.427,.022,31);
+    if(key==='roll')lens(1.209,2.13,1.65,1.968,.53,33);
     if(key==='lift'){this.drive=true;this.h=[];}
     if(this.drive)M.cam({yaw:a,pitch:-.15});
     await M.step(this.drive?key==='stop'?62:24:6);
@@ -1455,6 +1551,85 @@ MEDIA_SHOTS.push({
       cushion:top.toArray(),hip:hips.toArray(),gap:hips.y-top.y,delta:this.h.slice()};
     this.h=[];
     return info;
+  }
+});
+
+// Regular steer, dash and brake under an independent camera. Re-measure
+// the actual pad pivots after skinning as well as the marks from the road.
+MEDIA_SHOTS.push({
+  id:'proof/pads',hour:'golden',story:'main_04_bones',
+  sequence:['stance','start','walk','pace','run','load','brace','dust','print','settle'],
+  async setup(M,A){
+    const g=A.g, heading=A.face(-60,14,-120,20);
+    this.c=await MS.camel(M,A,-60,14,heading);
+    this.time=0;
+    this.drive=false;
+    this.stamps=[];
+    this.samples=[];
+    const c=this.c;
+    M.cam({yaw:heading,pitch:-.185});await M.frames(2);
+    // The actor updates before this script's input callback.
+    g.events.on('camel:step',p=>{if(this.drive)this.stamps.push({t:this.time+1,...p});});
+    g.stage.update.push(dt=>{
+      if(dt<=0 || !this.drive)return;
+      this.time++;
+      const turn=g.cam.yaw-heading;
+      A.stick(this.time<173?{x:Math.sin(turn),y:Math.cos(turn)}:null);
+      if(this.time===84)g.input.virtualPress('dash',true);
+      if(this.time===173)g.input.virtualPress('dash',false);
+    });
+    const v=c.pos.clone();
+    g.stage.late.push(()=>{
+      const p=c.body?.pose.steps;
+      if(!this.drive || !p)return;
+      const toes=['fore left','fore right','hind left','hind right'].map((name,i)=>{
+        const b=c.body.root.getObjectByName(name),f=p.pads[i];
+        b.localToWorld(v.set(0,-.069,0));
+        return [v.x,v.y,v.z,f.wx,f.wy,f.wz,+f.contact,+f.landed,f.lift];
+      });
+      this.samples.push([this.time,c.speed,c.yaw,c.pitch,+c.skidding,toes]);
+    });
+  },
+  async take(key,M,A){
+    const c=this.c,p=c.pos;
+    const lens=(x,y,z)=>()=>[p.x+Math.cos(c.yaw)*x+Math.sin(c.yaw)*z,p.y+y,p.z-Math.sin(c.yaw)*x+Math.cos(c.yaw)*z];
+    const side=key==='run'||key==='brace';
+    const print=key==='print',near=key==='stance';
+    const fov=A.g.camera.aspect<.8?68:42;
+    M.cam(near?{pos:lens(.96,.21,-1.13),at:lens(.07,.19,-.53),fov}
+      :print?{pos:lens(-1.7,3.05,5.7),at:lens(0,.05,2.74),fov}
+      :side?{pos:lens(5.89,.94,.11),at:lens(0,1.44,-.04),fov}
+      :{pos:lens(2.81,.59,-.48),at:lens(0,.825,.0),fov});
+    if(!near)this.drive=true;
+    const times={stance:0,start:29,walk:48,pace:83,run:151,load:169,brace:181,dust:199,print:244,settle:292};
+    await M.step(Math.max(4,times[key]-this.time));
+    return {t:this.time,speed:c.speed,position:p.toArray(),yaw:c.yaw,footsteps:this.stamps.splice(0),feet:this.samples.splice(0)};
+  }
+});
+
+// A real under-sand patrol moves in from the rider's left. The test camera
+// holds on both ears. No pose setters or direct motion of the source.
+MEDIA_SHOTS.push({
+  id:'proof/listen',hour:'golden',story:'main_04_bones',sequence:['quiet','flick','listen','release','wide'],
+  async setup(M,A){
+    this.c=await MS.camel(M,A,-60,14,0);
+    const {x,y,z}=this.c.pos;
+    const target=this.c.pos.clone();
+    this.c.body.point('head',target);
+    this.focus=target.toArray();
+    M.cam({pos:[x+.08,target.y+.236,target.z+.69],at:[target.x,target.y+.052,target.z+.16],fov:A.g.camera.aspect<.8?64:38});
+    await M.frames(4);
+  },
+  async take(key,M,A){
+    const c=this.c,{x,y,z}=c.pos;
+    if(key==='flick') this.fin=A.spawn('burrower',x-16,z-6,{level:5,yaw:-Math.PI/2,aggro:false});
+    if(key==='wide')M.cam({pos:[x-2,y+4.18,z+2],at:[x-8,y+1,z-4],fov:71});
+    let n=0;
+    if(key==='flick')while(n<40 && Math.abs(c.body.pose.listening)<.68){await M.step(1); n++;}
+    else await M.step(key==='quiet'?2:key==='listen'?10:key==='release'?23:5);
+    const e=this.fin;
+    return {cue:c.body.pose.listening,focus:this.focus,pitch:c.pitch,yaw:c.yaw,frames:n,eye:A.g.camera.position.toArray(),at:c.pos.toArray(),
+      mounted:c.playerRiding,source:e&&{id:e.id,position:e.pos.toArray(),buried:e.buried,speed:e.vel.length()}};
   }
 });
 

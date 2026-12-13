@@ -62,7 +62,7 @@ const start = `(${function start() {
   G.events.on('combat:hit', event => proof.marker('hit', { who: event.attacker?.name, target: event.target?.name, kind: event.kind, amount: event.amount }));
   const play = G.audio.play;
   G.audio.play = function (id, options) {
-    if (/^(voice|spire|bell|clatter|cantor|rusk|tell|uzur)_/.test(id)) proof.marker('source', { id, ...options });
+    if (/^(voice|spire|bell|clatter|cantor|rusk|tell|uzur)_/.test(id) || id === 'work_anvil') proof.marker('source', { id, ...options });
     return play.call(this, id, options);
   };
   const original = G.audio.startVoice;

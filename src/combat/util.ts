@@ -3,6 +3,7 @@
 // fields that the enemy layer may or may not provide.
 
 import { G } from '../core/g';
+import { protectedRide } from '../enemies/director';
 import type { GameEvents } from '../core/events';
 import type { Actor, HitZone } from '../entities/actor';
 import type * as THREE from 'three';
@@ -103,6 +104,9 @@ export function isMountedRider(a: Actor): boolean {
 /** Bystanders sent home during a named duel must not divert an assisted
  * attack or a lock flick. Free aim, projectiles and area strikes stay physical. */
 export function canFocus(a: Actor): boolean {
+  // A bystander below the tow cannot steal the camera or catch a
+  // stroke meant for a boss core, even if locked before the call.
+  if (a.kind === 'enemy' && protectedRide()) return false;
   const rival = G.threats?.duel;
   if (!rival?.alive || rival.mode !== 'combat' || rival === a) return true;
   const pack = (a as Actor & { packId?: string }).packId;

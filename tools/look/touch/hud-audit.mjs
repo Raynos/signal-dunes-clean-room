@@ -17,6 +17,7 @@ const { values } = parseArgs({ options: {
   'exercise-skills': { type: 'boolean' },
   'record-burst': { type: 'boolean' },
   sizes: { type: 'string' },
+  'safe-area': { type: 'boolean' },
   strict: { type: 'boolean' },
 } });
 if (!values.save) throw Error('Supply a copy of the completed journey save for the isolated review profile.');
@@ -59,11 +60,13 @@ try {
   for (const hand of values.hands.split(',')) {
     if (!['right', 'left'].includes(hand)) throw Error(`Unknown handedness ${hand}.`);
     await phone.rotate('portrait');
+    if (values['safe-area']) await applySafeArea('portrait');
     await useLargeControls(hand === 'left');
     for (const fight of values.fights.split(',')) {
       if (!names[fight]) throw Error(`Unknown memory ${fight}.`);
       for (const [orientation, size] of views) {
         await phone.rotate(orientation, size);
+        if (values['safe-area']) await applySafeArea(orientation);
         await enterMemory(fight);
         await phone.waitFor('G.ui.root.dataset.cine !== "1" && G.input.gameplayEnabled', 16000);
         const entry = { fight, hand, orientation, size, frames: [] };
@@ -126,6 +129,15 @@ if (values.strict) {
   if (failures.length || phone.audioWarnings.length) {
     throw Error(`${failures.length} of ${measured.length} HUD samples failed, with ${phone.audioWarnings.length} runtime warnings. See the audit report.`);
   }
+}
+
+async function applySafeArea(orientation) {
+  const insets = orientation === 'portrait' ? { '--sat':47, '--sar':0, '--sab':34, '--sal':0 }
+    : { '--sat':0, '--sar':47, '--sab':21, '--sal':47 };
+  await phone.page.eval(`(() => {
+    const root=document.querySelector('.sd-ui');
+    for (const [property,pixels] of Object.entries(${JSON.stringify(insets)})) root.style.setProperty(property,pixels+'px');
+  })()`);
 }
 
 async function useLargeControls(left) {

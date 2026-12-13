@@ -3,6 +3,7 @@
 // set of damped channels, so every action blends into the next without a pop.
 
 import * as THREE from 'three';
+import { setPad } from './pads';
 import type { CreatureAction } from '../../core/contracts';
 import { Beast, Geo, Limb, R, RigDef, bump, clamp, damp, ease, hash, lerp, mixc, ramp, sat, shadec, sstep, stepCycle, type BeastModel, type Ring, type Skin, type V3 } from './beastKit';
 
@@ -75,7 +76,7 @@ export function spineSkin(S: QuadSpec, z: number): Skin {
 }
 
 /** One leg as a single tube from the hip to the toe, with knobby joints. */
-export function quadLeg(g: Geo, L: LegSpec, sx: number, parent: number, b: [number, number, number], col: number, low: number, o: { radial?: number; knob?: number; footCol?: number; footR?: number; bands?: boolean } = {}) {
+export function quadLeg(g: Geo, L: LegSpec, sx: number, parent: number, b: [number, number, number], col: number, low: number, o: { radial?: number; knob?: number; footCol?: number; footR?: number; bands?: boolean; separatePad?: boolean } = {}) {
   const m = (p: V3): V3 => [p[0] * sx, p[1], p[2]];
   const mid = (a: V3, c: V3, k: number): V3 => [lerp(a[0], c[0], k) * sx, lerp(a[1], c[1], k), lerp(a[2], c[2], k)];
   const kn = o.knob ?? 1.18;
@@ -95,6 +96,7 @@ export function quadLeg(g: Geo, L: LegSpec, sx: number, parent: number, b: [numb
     radial: o.radial ?? 8, cap0: 0.3, cap1: 0.2, side: [1, 0, 0],
     shade: o.bands ? (ring) => (ring >= 4 && ring % 2 === 0 ? 1.5 : 1) : undefined,
   });
+  if(o.separatePad)return;
   // foot / hoof / pad
   const fr = o.footR ?? L.r[3];
   g.tube([
@@ -295,6 +297,15 @@ export class Quad extends Beast {
     }
     c[C.headYaw] += p.aimYaw * (a === 'die' || a === 'down' ? 0 : 1);
     c[C.head] += p.aimPitch * 0.5;
+    if (camel && a === 'idle' && p.dead < 0) {
+      const brace = p.brake ?? 0;
+      c[C.neck] -= .43*brace;
+      c[C.head] -= .14*brace;
+      c[C.chest] -= .055*brace;
+      c[C.y] -= .064*brace;
+      c[C.z] -= .065*brace;
+      c[C.headYaw] -= .36*(p.listening ?? 0);
+    }
   }
 
   protected animate(dt: number): void {
@@ -311,12 +322,14 @@ export class Quad extends Beast {
     const dead = p.dead >= 0;
     const sp = dead ? 0 : this.spd;
     const mv = sstep(0.05, 0.6, sp);
-    const runK = sstep(S.walk * 1.2, S.run * 0.85, sp);
+    const steps = S.kind === 'camel' && !dead ? p.steps : undefined;
+    const runK = steps?.run ?? sstep(S.walk * 1.2, S.run * 0.85, sp);
     this.gallop = damp(this.gallop, runK, 6, dt);
     const g = this.gallop;
     const L = lerp(S.strideWalk, S.strideRun, g);
     const duty = lerp(S.dutyWalk, S.dutyRun, g);
-    if (sp > 0.02) this.phase += (dt * sp * duty) / L;
+    if (steps) this.phase = steps.phase;
+    else if (sp > 0.02) this.phase += (dt * sp * duty) / L;
     const ph = this.phase;
     const w2 = ph * Math.PI * 2;
     const bob = (Math.sin(w2 * 2) * S.bobWalk * (1 - g) + Math.sin(w2 + 0.6) * S.bobRun * g) * mv;
@@ -332,6 +345,7 @@ export class Quad extends Beast {
     body.position.x += ch[C.x] + sway;
     body.position.y += ch[C.y] + bob - sitDrop - side * (H - S.lieH);
     body.position.z += ch[C.z];
+    if (steps) body.position.y -= mv * (.045 + .023*g);
     body.rotation.set(ch[C.pitch] + rock, ch[C.yaw], ch[C.roll] + side * 1.48 * this.fallDir + Math.sin(w2) * 0.025 * mv * (1 - g), 'YXZ');
     const flex = Math.sin(w2 + 2.2) * 0.16 * g * mv;
     b[QB.chest].rotation.x = ch[C.chest] + flex * 0.5;
@@ -372,6 +386,11 @@ export class Quad extends Beast {
       const leg = this.legs[i];
       const rest = this.toeRest[i];
       const front = i < 2;
+      if (steps && sit<.002 && plant>.998) {
+        if (i%2===0) this.boneSpace(this.parents[i],_mp);
+        setPad(leg,steps.pads[i],this.body.quaternion,this.scale,_mp,front,i%2===0?-1:1);
+        continue;
+      }
       const off = lerp(S.offWalk[i], S.offRun[i], g);
       stepCycle(ph + off, duty, _st);
       const fy = ch[C.flY + i * 2], fz = ch[C.flZ + i * 2];

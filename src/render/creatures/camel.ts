@@ -2,6 +2,8 @@
 // raiders' armoured war camel. Same rig and gait as the other quadrupeds (it paces, then gallops).
 
 import { head, lidBone } from './dromedary';
+import { softPad } from './pads';
+import { travellingRug, travelKit } from './saddlery';
 import { MountSkin, barding, folds, hollowBanner, ridingHalter } from './bridle';
 import { R, cachedModel, hash, lerp, mixc, shadec, type BeastModel, type Ring, type Skin, type V3 } from './beastKit';
 import { QB, Quad, quadLeg, quadRig, spineSkin, type QuadSpec } from './quad';
@@ -69,7 +71,6 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
   const T = mode === 'armoured' ? RAIDER_TACK : TACKS[tackI];
   const LEATHER = mode === 'armoured' ? 0x1c1412 : 0x4a2f1e;
   const WOOD = 0x6e4a2a;
-  const IRON = 0x4c4a50;
   // ---- body ----
   g.tube(TORSO.map(([z, y, rx, ry]) => R([0, y, z], rx, ry, C.back, spineSkin(S, z))), {
     radial: 14, under: C.belly, underAmt: 0.85, cap0: 0.6, cap1: 0.5,
@@ -108,8 +109,8 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     R(S.tail[3], 0.008, 0.008, C.dark, QB.tail3),
   ], { radial: 6, cap0: -1, cap1: 0.5 });
   for (const s of [-1, 1]) {
-    quadLeg(g, S.front, s, QB.chest, s < 0 ? [QB.flU, QB.flL, QB.flF] : [QB.frU, QB.frL, QB.frF], C.back, mixc(C.back, C.dark, 0.5), { radial: 8, knob: 1.3, footCol: C.foot, footR: 0.09 });
-    quadLeg(g, S.hind, s, QB.hips, s < 0 ? [QB.hlU, QB.hlL, QB.hlF] : [QB.hrU, QB.hrL, QB.hrF], C.back, mixc(C.back, C.dark, 0.5), { radial: 8, knob: 1.3, footCol: C.foot, footR: 0.09 });
+    quadLeg(g, S.front, s, QB.chest, s < 0 ? [QB.flU, QB.flL, QB.flF] : [QB.frU, QB.frL, QB.frF], C.back, mixc(C.back, C.dark, 0.5), { radial: 8, knob: 1.3, separatePad:true });
+    quadLeg(g, S.hind, s, QB.hips, s < 0 ? [QB.hlU, QB.hlL, QB.hlF] : [QB.hrU, QB.hrL, QB.hrF], C.back, mixc(C.back, C.dark, 0.5), { radial: 8, knob: 1.3, separatePad:true });
     // knee callus
     g.blob([s * 0.185, 0.57, -0.585], 0.045, 0.05, 0.03, C.dark, s < 0 ? QB.flL : QB.frL, 6, 4);
   }
@@ -117,6 +118,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
   // ---- tack ----
   const band = (z: number, w: number, col: number, out = 0.03) => {
     g.use('leather');
+    out=.012;
     const rings: Ring[] = [];
     for (const dz of [-w, w]) {
       const [y, rx, ry] = prof(z + dz);
@@ -125,75 +127,16 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     g.tube(rings, { radial: 14, cap0: -1, cap1: -1 });
   };
   const halter=()=>ridingHalter(g,T,LEATHER,mode==='armoured');
-  const blanket = (z0: number, z1: number, drop: number) => {
-    g.use('weave');
-    const rows = 8, cols = 13;
-    g.sheet(rows, cols, (i, j) => {
-      const z = lerp(z1, z0, i / (rows - 1));
-      const [y, rx, ry] = prof(z);
-      const a = lerp(-drop, Math.PI + drop, j / (cols - 1));
-      const edge = j === 0 || j === cols - 1;
-      const fl = edge ? 0.07 : 0.028; // the hem stands off the flank
-      const jj = Math.min(j, cols - 1 - j);
-      const col = i === 0 || i === rows - 1 || jj <= 1 ? T.border : jj === 3 || (jj === 5 && i % 2 === 0) ? T.stripe : T.field;
-      return {
-        p: [Math.cos(a) * (rx + fl), y + Math.sin(a) * (ry + 0.028) - (edge ? 0.03 + (i % 2) * 0.05 : 0), z],
-        col, skin: spineSkin(S, z), shade: 0.9 + 0.1 * hash(i * 7.1 + j * 3.3),
-      };
-    });
-    // tassels along the hem
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < rows; i += 1) {
-        const z = lerp(z1, z0, i / (rows - 1));
-        const [y, rx, ry] = prof(z);
-        const a = -drop;
-        const x = s * Math.cos(a) * (rx + 0.07), yy = y + Math.sin(a) * (ry + 0.028) - 0.05 - (i % 2) * 0.05;
-        g.limb([[x, yy, z], [x * 1.02, yy - 0.07, z], [x * 1.02, yy - 0.15, z]], 0.008, 0.02, T.tassel, s < 0 ? QB.bagL : QB.bagR, { radial: 4, cap1: 0.8 });
-      }
-    }
-  };
   if (mode === 'saddle' || mode === 'armoured') {
     halter();
-    blanket(-0.52, 0.62, mode === 'armoured' ? 0.75 : 0.42);
+    travellingRug(g,S,prof,T,mode==='armoured',false);
     band(-0.4, 0.035, LEATHER);
     band(0.42, 0.035, LEATHER);
-    g.use('weave');
-    // seat: a quilted cushion over the hump between two wooden horns
-    g.tube([
-      R([0, 1.86, 0.5], 0.14, 0.05, T.cushion, QB.body),
-      R([0, 1.9, 0.36], 0.25, 0.1, T.cushion, QB.body),
-      R([0, 1.93, 0.1], 0.28, 0.125, T.cushion, QB.body),
-      R([0, 1.93, -0.16], 0.27, 0.12, T.cushion, QB.body),
-      R([0, 1.9, -0.36], 0.22, 0.09, T.cushion, QB.body),
-      R([0, 1.86, -0.46], 0.12, 0.04, T.cushion, QB.body),
-    ], { radial: 12, cap0: 0.4, cap1: 0.4, shade: (i, a) => 0.85 + 0.15 * Math.abs(Math.sin(a * 4 + i * 1.3)), color: (_i, a) => (Math.abs(Math.sin(a)) < 0.2 ? T.stripe : null) });
-    g.use('leather');
-    // pommel and cantle
-    g.limb([[0, 1.92, -0.4], [0, 2.12, -0.46], [0, 2.3, -0.44]], 0.045, 0.028, WOOD, QB.body, { radial: 6 });
-    g.blob([0, 2.33, -0.44], 0.045, 0.045, 0.045, mode === 'armoured' ? IRON : T.tassel, QB.body, 6, 4);
-    g.limb([[0, 1.9, 0.4], [0, 2.08, 0.48], [0, 2.2, 0.47]], 0.05, 0.03, WOOD, QB.body, { radial: 6 });
-    g.limb([[-0.17, 2.14, 0.47], [0, 2.2, 0.47], [0.17, 2.14, 0.47]], 0.03, 0.03, WOOD, QB.body, { radial: 5, side: [0, 0, 1] });
-    // stirrup loops
-    for (const s of [-1, 1]) g.limb([[s * 0.3, 1.8, -0.2], [s * 0.4, 1.4, -0.22], [s * 0.4, 1.12, -0.2]], 0.012, 0.012, LEATHER, [QB.body, s < 0 ? QB.bagL : QB.bagR, 0.5], { radial: 4 });
-    // saddlebags, bedroll, waterskin
-    for (const s of [-1, 1]) {
-      const bone = s < 0 ? QB.bagL : QB.bagR;
-      g.tube([
-        R([s * 0.38, 1.62, 0.28], 0.07, 0.18, LEATHER, bone, 0, 3),
-        R([s * 0.44, 1.48, 0.28], 0.1, 0.21, mode === 'armoured' ? 0x2a1c18 : 0x7a5232, bone, 0, 3),
-        R([s * 0.46, 1.28, 0.28], 0.105, 0.2, mode === 'armoured' ? 0x2a1c18 : 0x7a5232, bone, 0, 3),
-        R([s * 0.43, 1.18, 0.28], 0.07, 0.15, LEATHER, bone, 0, 3),
-      ], { radial: 8, cap0: 0.4, cap1: 0.6 });
-      g.blob([s * 0.54, 1.5, 0.28], 0.02, 0.02, 0.02, 0xc9a25a, bone, 5, 3);
-      g.limb([[s * 0.2, 1.98, 0.28], [s * 0.34, 1.84, 0.28], [s * 0.4, 1.64, 0.28]], 0.022, 0.022, LEATHER, [QB.body, bone, 0.4], { radial: 4, squash: 0.4 });
-    }
-    g.tube([R([-0.34, 1.98, 0.62], 0.1, 0.1, T.stripe, QB.body), R([-0.12, 1.99, 0.62], 0.105, 0.105, T.field, QB.body), R([0.12, 1.99, 0.62], 0.105, 0.105, T.stripe, QB.body), R([0.34, 1.98, 0.62], 0.1, 0.1, T.field, QB.body)],
-      { radial: 8, cap0: 0.3, cap1: 0.3, side: [0, 0, 1] });
-    g.blob([-0.4, 1.56, -0.3], 0.08, 0.15, 0.1, 0x8a6a48, QB.bagL, 7, 5);
+    travelKit(g,T,LEATHER,mode==='armoured');
   }
   if (mode === 'pack') {
     halter();
-    blanket(-0.5, 0.66, 0.3);
+    travellingRug(g,S,prof,T,false,true);
     band(-0.4, 0.035, LEATHER);
     band(0.44, 0.035, LEATHER);
     g.use('weave');
@@ -227,6 +170,14 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     barding(g,captain);
     if(captain)hollowBanner(g,rig);
   }
+  for(const s of [-1,1]){
+    const left=s<0;
+    for(const front of [true,false]){
+      const [x,y,z]=(front?S.front:S.hind).toe;
+      softPad(g,rig,[x*s,y,z],front?(left?QB.flF:QB.frF):(left?QB.hlF:QB.hrF),
+        (front?'fore':'hind')+(left?' left':' right'),mixc(C.back,C.dark,.5),C.foot);
+    }
+  }
   const tall = mode === 'pack' || mode === 'armoured';
   return {
     geometry: g.build(), rig,
@@ -256,6 +207,15 @@ class Dromedary extends Quad {
   }
   protected override animate(dt:number) {
     super.animate(dt);
+    const signal=this.pose.listening ?? 0;
+    if(signal && this.pose.dead<0 && this.pose.action==='idle'){
+      const side=signal<0?-1:1;
+      const ear=this.bones[side<0?QB.earL:QB.earR];
+      ear.rotation.y-=signal*.91;
+      ear.rotation.z+=signal*.36;
+      ear.rotation.x-=Math.abs(signal)*.44;
+      this.bones[QB.head].rotation.z-=signal*.071;
+    }
     const beat=this.t%7.38;
     const blink=(t:number)=>Math.max(0,Math.min(1,t/.076,(.213-t)/.124));
     this.bones[lidBone].position.y-=.028*Math.max(blink(beat-1.32),blink(beat-4.12),blink(beat-4.47)*.63,this.pose.dead>=0?1:0);
