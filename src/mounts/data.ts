@@ -5,6 +5,7 @@
 export const PEN = {
   x: 23,
   z: 4,
+  westGate: { x: 19.4, z: 4 },
   /** Tether slots [x, z, yaw]. Slot 0 is Patience, the player's camel once Hask hands her over. */
   slots: [
     [21, 3, -2.2],

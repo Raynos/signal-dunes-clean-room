@@ -6,6 +6,7 @@ import { G } from '../core/g';
 import { QUERY_WORLD } from '../core/physics';
 import { clamp, damp, smoothstep } from '../core/math';
 
+const vertical=new THREE.Vector3(0,1,0);
 const rotation = {x:0,y:0,z:0,w:1};
 const vec = new THREE.Vector3(), candidate = new THREE.Vector3();
 const tries = [[1,.15],[0,0],[1,.3],[0,.22],[1,.48],[0,.47],[0,.73]];
@@ -84,6 +85,7 @@ export class CameraArm {
     }
     this.start.copy(origin);
     this.anchor.copy(anchor);
+    const turn=Math.atan2(this.right.z*right.x-this.right.x*right.z,this.right.dot(right));
     this.right.copy(right);
     this.clearance = shoulder;
     this.offset.copy(forward).multiplyScalar(-reach);
@@ -138,7 +140,22 @@ export class CameraArm {
       }
     }
     const dist = start.distanceTo(out);
-    const limit = this.free(start,out);
+    let limit = this.free(start,out);
+    // A corner can cut a four-metre orbit to 15 cm in a single input
+    // sample. Probe the next fifth of a second of the same turn, then
+    // budget the approach to that wall across the preceding frames.
+    // Keep the current authoritative cast, including during reversals.
+    if(!init && dt>0 && Math.abs(turn)>.002 && reach<8 && up<.52 && limit>1.05) {
+      const speed=clamp(turn/dt,-3.9,3.9);
+      for (let i=1;i<=6;i++) {
+        const ahead=i*.033;
+        candidate.subVectors(out,start).applyAxisAngle(vertical,speed*ahead).add(start);
+        const predicted=this.free(start,candidate);
+        const ease=ahead/.198;
+        const allowance=ahead*18+ease*ease*Math.max(0,reach-3.3);
+        limit=Math.min(limit,predicted+allowance);
+      }
+    }
     const back = reach > 10 ? 11 : 3.8;
     this.length = init ? limit : Math.min(limit,this.length+back*dt,damp(this.length,limit,5,dt));
     out.lerpVectors(start,out,clamp(this.length/Math.max(.0001,dist),0,1));

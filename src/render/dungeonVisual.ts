@@ -3,14 +3,23 @@
 // stairs from the ramps; doors, the collapsing plate, chimes and chests follow G.dungeon's state.
 import * as THREE from 'three';
 import { G } from '../core/g';
+import { Builder, MAT_ID } from './undercroftStone';
+import { BELL_TAG, bellRail, PIVOT_Y, singingBell, STRIKE_Y } from './chimeRail';
+import { balanceHouses, hangingHand } from './balanceHouse';
+import { greatMural } from './greatMural';
+import { foot, resonator } from './acousticMetal';
+import { heartCut } from '../entities/heartStone';
+import { stoneLight } from './stoneLight';
+import { VOICE_COLOR } from '../dungeon/signals';
 import { U } from './atmosphere';
 import type { BoxShape, CylShape, UndercroftLayout } from '../dungeon/layout';
 
-const MAT_ID: Record<string, number> = { stone_block: 0, carved: 1, sand_floor: 2, bronze: 3, signal_glass: 4, mural: 5, rubble: 6, stair: 7, wood: 8 };
 const MAXL = 20;
 
 const VERT = /* glsl */ `
-attribute float aMat;
+attribute float aMat, aShade;
+varying vec3 vRay;
+varying float vShade;
 uniform vec4 uLPos[${MAXL}];
 uniform vec3 uLCol[${MAXL}];
 varying vec3 vW; varying vec3 vN; varying vec3 vLight; varying float vMat;
@@ -19,6 +28,8 @@ void main() {
   vW = w.xyz;
   vN = normalize(mat3(modelMatrix) * normal);
   vMat = aMat;
+  vShade=aShade;
+  vRay=vec3(0.);
   vec3 acc = vec3(0.0);
   for (int i = 0; i < ${MAXL}; i++) {
     vec3 d = uLPos[i].xyz - w.xyz;
@@ -28,124 +39,10 @@ void main() {
     att = att * att / (1.0 + dist * dist * 0.02);
     float nl = max(dot(vN, d / max(dist, 0.001)), 0.0) * 0.8 + 0.2;
     acc += uLCol[i] * att * nl;
+    vRay+=d/max(dist,.001)*dot(uLCol[i],vec3(.23,.61,.16))*att*nl;
   }
   vLight = acc;
   gl_Position = projectionMatrix * viewMatrix * w;
-}`;
-
-const FRAG = /* glsl */ `
-precision highp float;
-uniform float uTime;
-uniform vec3 uLantern;
-uniform vec3 uLanternCol;
-uniform float uGlass;
-uniform float uOffset;
-varying vec3 vW; varying vec3 vN; varying vec3 vLight; varying float vMat;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float fbm(vec2 p) { return vnoise(p) * 0.6 + vnoise(p * 2.3) * 0.28 + vnoise(p * 5.1) * 0.12; }
-// running-bond blocks: returns x = distance to the joint (m), y = per-block random
-vec2 blocks(vec2 uv, vec2 size) {
-  vec2 b = uv / size;
-  b.x += 0.5 * mod(floor(b.y), 2.0);
-  vec2 f = fract(b), id = floor(b);
-  float e = min(min(f.x, 1.0 - f.x) * size.x, min(f.y, 1.0 - f.y) * size.y);
-  return vec2(e, hash(id));
-}
-void main() {
-  vec3 n = normalize(vN);
-  vec3 an = abs(n);
-  bool flat_ = an.y > 0.6;
-  vec2 uv = flat_ ? vW.xz : (an.x > an.z ? vec2(vW.z, vW.y) : vec2(vW.x, vW.y));
-  float grain = fbm(uv * 3.0);
-  float big = fbm(uv * 0.35 + 7.0);
-  vec3 alb; float spec = 0.04; vec3 emis = vec3(0.0); float rough = 0.9;
-  int m = int(vMat + 0.5);
-  if (m == 0 || m == 7) {
-    vec2 bl = flat_ ? blocks(uv, vec2(1.8, 1.8)) : blocks(uv, vec2(3.0, 1.5));
-    float joint = smoothstep(0.0, 0.06, bl.x);
-    alb = mix(vec3(0.27, 0.235, 0.20), vec3(0.44, 0.39, 0.32), bl.y * 0.6 + grain * 0.4);
-    alb *= 0.72 + 0.28 * big;
-    alb *= mix(0.32, 1.0, joint) * (0.9 + 0.1 * smoothstep(0.06, 0.2, bl.x));
-    if (flat_ && n.y > 0.0) { // drifted sand in the low corners of the flags
-      float drift = smoothstep(0.52, 0.74, fbm(uv * 0.22 + 3.0) + (1.0 - joint) * 0.2);
-      alb = mix(alb, vec3(0.62, 0.47, 0.30) * (0.85 + 0.15 * grain), drift * 0.8);
-    }
-    if (m == 7) alb *= 0.88 + 0.12 * smoothstep(0.0, 0.3, fract(vW.y * 3.0));
-  } else if (m == 1) {
-    // carved courses with a frieze of signal glyphs
-    vec2 bl = blocks(uv, vec2(1.2, 0.6));
-    alb = mix(vec3(0.36, 0.29, 0.22), vec3(0.52, 0.43, 0.32), bl.y * 0.5 + grain * 0.5);
-    alb *= mix(0.4, 1.0, smoothstep(0.0, 0.04, bl.x));
-    vec2 g = uv * vec2(1.6, 1.6);
-    vec2 gi = floor(g), gf = fract(g);
-    float pick = hash(gi + 11.0);
-    float line = 0.0;
-    if (pick > 0.45) {
-      float a = hash(gi + 3.0), b = hash(gi + 5.0);
-      line = max(line, step(abs(gf.x - (0.25 + a * 0.5)), 0.035) * step(0.2, gf.y) * step(gf.y, 0.8));
-      line = max(line, step(abs(gf.y - (0.3 + b * 0.4)), 0.035) * step(0.2, gf.x) * step(gf.x, 0.25 + a * 0.5));
-      line = max(line, step(abs(length(gf - vec2(0.7, 0.3 + b * 0.4)) - 0.12), 0.03) * step(0.6, a));
-    }
-    alb *= 1.0 - line * 0.55;
-    emis = vec3(0.15, 0.85, 0.75) * line * (0.05 + 0.5 * uGlass) * (0.6 + 0.4 * sin(uTime * 1.3 + gi.x * 0.7 + gi.y));
-  } else if (m == 2) {
-    float rip = sin(uv.x * 5.0 + fbm(uv * 0.6) * 5.0) * 0.5 + 0.5;
-    alb = vec3(0.60, 0.46, 0.30) * (0.8 + 0.2 * rip) * (0.85 + 0.15 * grain);
-  } else if (m == 3) {
-    float pat = fbm(uv * 1.7 + 2.0);
-    alb = mix(vec3(0.34, 0.22, 0.10), vec3(0.16, 0.30, 0.25), smoothstep(0.45, 0.7, pat));
-    float rivet = smoothstep(0.07, 0.05, length(fract(uv * 1.6) - 0.5));
-    alb += vec3(0.25, 0.18, 0.08) * rivet;
-    float band = step(0.9, fract(uv.y * 0.8)) + step(0.94, fract(uv.x * 0.8));
-    alb = mix(alb, vec3(0.42, 0.30, 0.13), clamp(band, 0.0, 1.0) * 0.7);
-    spec = 0.5; rough = 0.45;
-  } else if (m == 4) {
-    float streak = fbm(vec2(uv.x * 2.0, uv.y * 0.5 - uTime * 0.25));
-    float pulse = 0.65 + 0.35 * sin(uTime * 2.1 + vW.y * 0.8);
-    alb = vec3(0.05, 0.16, 0.16);
-    emis = mix(vec3(0.05, 0.5, 0.45), vec3(0.5, 1.0, 0.9), streak) * (0.25 + 1.5 * uGlass * pulse) * (0.4 + streak);
-    spec = 0.6; rough = 0.2;
-  } else if (m == 5) {
-    // the mural: three friezes, the kneeling mountain between two rows of singers
-    vec2 q = uv;
-    float fy = fract(q.y * 0.33);
-    float row = floor(q.y * 0.33);
-    vec3 ground = mix(vec3(0.50, 0.36, 0.22), vec3(0.42, 0.28, 0.18), grain);
-    vec2 c = vec2(fract(q.x * 0.7) - 0.5, fy - 0.42);
-    float fig = max(smoothstep(0.13, 0.11, length(c * vec2(1.0, 0.75) - vec2(0.0, 0.2))), step(abs(c.x), 0.08 + c.y * -0.25) * step(-0.36, c.y) * step(c.y, 0.14));
-    float arm = step(abs(c.y - 0.05 - abs(c.x) * 0.9), 0.03) * step(abs(c.x), 0.3);
-    vec3 ink = mod(row, 2.0) < 0.5 ? vec3(0.10, 0.16, 0.34) : vec3(0.48, 0.13, 0.08);
-    alb = mix(ground, ink, max(fig, arm) * 0.9);
-    float border = step(0.9, fy) + step(fy, 0.04);
-    alb = mix(alb, vec3(0.62, 0.50, 0.22), clamp(border, 0.0, 1.0));
-    alb *= 0.75 + 0.25 * big;
-    emis = vec3(0.2, 0.9, 0.8) * arm * 0.12 * (0.5 + 0.5 * sin(uTime + q.x));
-  } else if (m == 6) {
-    alb = vec3(0.20, 0.16, 0.13) * (0.5 + grain);
-  } else {
-    float gr = fbm(vec2(uv.x * 9.0, uv.y * 0.8));
-    alb = mix(vec3(0.20, 0.12, 0.07), vec3(0.36, 0.23, 0.13), gr);
-  }
-
-  vec3 toL = uLantern - vW;
-  float dl = length(toL);
-  vec3 ldir = toL / max(dl, 0.001);
-  float latt = 1.0 / (1.0 + dl * dl * 0.035) * max(0.0, 1.0 - dl / 22.0);
-  float lnl = max(dot(n, ldir), 0.0) * 0.85 + 0.15;
-  vec3 v = normalize(cameraPosition - vW);
-  vec3 h = normalize(ldir + v);
-  float sp = pow(max(dot(n, h), 0.0), mix(60.0, 8.0, rough)) * spec;
-  vec3 light = vLight + uLanternCol * latt * lnl + vec3(0.012, 0.011, 0.012);
-  vec3 col = alb * light + uLanternCol * latt * sp + emis;
-  col += vLight * spec * 0.25 * pow(1.0 - max(dot(n, v), 0.0), 3.0);
-  float d = length(cameraPosition - vW);
-  col = mix(col, vec3(0.010, 0.012, 0.014), 1.0 - exp(-d * 0.011));
-  gl_FragColor = vec4(col, 1.0);
 }`;
 
 const SPRITE_VERT = /* glsl */ `
@@ -193,57 +90,6 @@ void main() {
   gl_FragColor = vec4(col * a, a);
 }`;
 
-class Builder {
-  pos: number[] = []; nor: number[] = []; mat: number[] = []; idx: number[] = [];
-  private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v = new THREE.Vector3(); private n = new THREE.Vector3();
-  /** Tessellated oriented box; faces are cut into ~cell-sized quads so vertex lighting has something to chew. */
-  box(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, yaw: number, pitch: number, mat: number, cell = 2.4) {
-    this.q.setFromEuler(this.e.set(pitch, yaw, 0, 'YXZ'));
-    const H = [hx, hy, hz];
-    for (let ax = 0; ax < 3; ax++) for (const s of [-1, 1]) {
-      const u = (ax + 1) % 3, w = (ax + 2) % 3;
-      const nu = Math.max(1, Math.min(24, Math.ceil((H[u] * 2) / cell))), nw = Math.max(1, Math.min(24, Math.ceil((H[w] * 2) / cell)));
-      const base = this.pos.length / 3;
-      this.n.set(0, 0, 0).setComponent(ax, s).applyQuaternion(this.q);
-      for (let j = 0; j <= nw; j++) for (let i = 0; i <= nu; i++) {
-        this.v.setComponent(ax, s * H[ax]).setComponent(u, -H[u] + (i / nu) * H[u] * 2).setComponent(w, -H[w] + (j / nw) * H[w] * 2).applyQuaternion(this.q);
-        this.pos.push(cx + this.v.x, cy + this.v.y, cz + this.v.z);
-        this.nor.push(this.n.x, this.n.y, this.n.z);
-        this.mat.push(mat);
-      }
-      for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) {
-        const a = base + j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1;
-        if (s > 0) this.idx.push(a, b, d, a, d, c); else this.idx.push(a, d, b, a, c, d);
-      }
-    }
-  }
-  cyl(cx: number, cy: number, cz: number, r: number, hh: number, mat: number, seg = 12, rTop = r) {
-    const rings = Math.max(1, Math.ceil((hh * 2) / 2.4)), base = this.pos.length / 3;
-    for (let j = 0; j <= rings; j++) for (let i = 0; i <= seg; i++) {
-      const a = (i / seg) * Math.PI * 2, t = j / rings, rr = r + (rTop - r) * t;
-      this.pos.push(cx + Math.cos(a) * rr, cy - hh + t * hh * 2, cz + Math.sin(a) * rr);
-      this.nor.push(Math.cos(a), 0, Math.sin(a));
-      this.mat.push(mat);
-    }
-    for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
-      const a = base + j * (seg + 1) + i, b = a + 1, c = a + seg + 1, d = c + 1;
-      this.idx.push(a, c, b, b, c, d);
-    }
-    const top = this.pos.length / 3;
-    this.pos.push(cx, cy + hh, cz); this.nor.push(0, 1, 0); this.mat.push(mat);
-    for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI * 2; this.pos.push(cx + Math.cos(a) * rTop, cy + hh, cz + Math.sin(a) * rTop); this.nor.push(0, 1, 0); this.mat.push(mat); }
-    for (let i = 0; i < seg; i++) this.idx.push(top, top + 2 + i, top + 1 + i);
-  }
-  build(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('aMat', new THREE.Float32BufferAttribute(this.mat, 1));
-    g.setIndex(this.idx);
-    return g;
-  }
-}
-
 interface Mover { mesh: THREE.Mesh; id: string; y0: number; drop: number; k: number; kind: string }
 
 export class DungeonVisual {
@@ -258,6 +104,14 @@ export class DungeonVisual {
   private plateY = 0;
   private lids: { mesh: THREE.Mesh; id: string; k: number }[] = [];
   private chimeBase = 0;
+  private notes:THREE.Vector4[]=[];
+  private bells:(THREE.Mesh|null)[]=[];
+  private frameRooms:THREE.Group[]=[];
+  private tilt=new Float32Array(26);
+  private impulse=new Float32Array(26);
+  private balance:THREE.Mesh;
+  private heart=new THREE.Mesh(heartCut(),new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false}));
+  private choir=new THREE.Group();
   private lantern = new THREE.PointLight(0xffc98a, 0, 16, 1.6);
   private near = new THREE.PointLight(0xff9a4a, 0, 20, 1.6);
   private fill = new THREE.AmbientLight(0x93a6b8, 0);
@@ -271,20 +125,47 @@ export class DungeonVisual {
       this.lpos.push(l ? new THREE.Vector4(l.x, l.y, l.z, l.range * 1.9) : new THREE.Vector4(0, -999, 0, 1));
       this.lcol.push(new THREE.Color(0, 0, 0));
     }
+    const well=L.lights.find(l=>l.room==='chamber'&&l.kind==='signal')!;
     this.mat = new THREE.ShaderMaterial({
-      vertexShader: VERT, fragmentShader: FRAG,
+      vertexShader: VERT, fragmentShader: stoneLight,
       uniforms: {
+        uChime: { value:this.notes },
         uTime: U.uTime, uLPos: { value: this.lpos }, uLCol: { value: this.lcol }, uGlass: { value: 0.4 },
-        uLantern: { value: new THREE.Vector3() }, uLanternCol: { value: new THREE.Color(0, 0, 0) }, uOffset: { value: 0 },
+        uLantern: { value: new THREE.Vector3() }, uLanternCol: { value: new THREE.Color(0, 0, 0) },
+        uNoiseTex: U.uNoiseTex, uBell: { value: new THREE.Vector4(0,0,0,0) },
+        uDais: { value: new THREE.Vector4(well.x,L.arena.y,well.z,well.y-L.arena.y) },
+        uPillars: { value: L.arena.pillars.map(a=>new THREE.Vector3(a.x,L.arena.y,a.z)) },
+        uQuiet: { value: 0 },
+        uSource: { value: new THREE.Vector4(0,0,0,0) }, uNote: { value: new THREE.Color() },
       },
     });
-    const b = new Builder();
+    const b=new Builder(), choir=new Builder();
+    this.choir.name='Choir • metal and enamel';
     for (const s of L.shapes) {
       if (s.role === 'ramp' || s.role === 'door') continue;
+      if(s.kind==='cyl'&&s.mat==='signal_glass'){
+        resonator(s.room==='chamber'?choir:b,s);
+        continue;
+      }
+      if(s.id==='heart_pedestal'&&s.kind==='cyl'){
+        foot(choir,s.cx,s.cy-s.hh,s.cz,1,true);
+        this.heart.position.set(s.cx,s.cy+s.hh+.34,s.cz);
+        this.heart.name='Heart in the cradle';
+        this.choir.add(this.heart);
+        continue;
+      }
       const m = MAT_ID[s.mat] ?? 0;
       if (s.kind === 'box') { const x = s as BoxShape; b.box(x.cx, x.cy, x.cz, x.hx, x.hy, x.hz, x.yaw, x.pitch, m); }
       else { const c = s as CylShape; b.cyl(c.cx, c.cy, c.cz, c.r, c.hh, m, c.mat === 'signal_glass' ? 8 : 14, c.mat === 'signal_glass' ? c.r * 0.72 : c.r); }
     }
+    const hand=new Builder();
+    hangingHand(hand);
+    balanceHouses(b,L);
+    this.balance=new THREE.Mesh(hand.build(),this.mat);
+    this.balance.name='The fourth casting';
+    this.root.add(this.balance);
+    const wall=L.shapes.find(s=>s.mat==='mural');
+    if(wall?.kind==='box')greatMural(choir,wall);
     // stairs
     for (const r of L.ramps) {
       const dx = r.x1 - r.x0, dz = r.z1 - r.z0, len = Math.hypot(dx, dz), n = Math.max(2, r.steps), yaw = Math.atan2(dx, dz);
@@ -302,14 +183,19 @@ export class DungeonVisual {
         b.cyl(l.x, l.y - 0.32, l.z, 0.3, 0.2, MAT_ID.bronze, 10, 0.72);
       } else if (l.kind === 'signal' || l.kind === 'glow') {
         const fy = this.floorUnder(l.x, l.y, l.z);
-        b.cyl(l.x, fy + 0.2, l.z, 0.7, 0.2, MAT_ID.carved, 8, 0.55);
-        b.cyl(l.x, (fy + 0.4 + l.y + 0.6) / 2, l.z, 0.3, (l.y + 0.6 - fy - 0.4) / 2, MAT_ID.signal_glass, 5, 0.05);
+        const cut=l.room==='chamber', g=cut?choir:b;
+        // The Glass voice on the balcony occupies this socket itself.
+        if(l.room==='loft')return;
+        const height=l.y-fy+.6;
+        if(cut)foot(g,l.x,fy,l.z,.85);
+        else g.cyl(l.x,fy+.2,l.z,.7,.2,MAT_ID.carved,8,.55);
+        g.lathe(l.x,fy,l.z,[
+          [cut?.753:.389,.312,MAT_ID.signal_glass],[height*.54,.183,MAT_ID.signal_glass,1,.06],
+          [height-.21,.076,MAT_ID.signal_glass],[height,0,MAT_ID.signal_glass]],12,4);
       }
     });
-    for (const s of L.shapes) if (s.kind === 'cyl' && s.mat === 'signal_glass') {
-      b.cyl(s.cx, s.cy - s.hh + 0.3, s.cz, s.r * 1.35, 0.3, MAT_ID.bronze, 8, s.r * 1.1);
-      b.cyl(s.cx, s.cy + s.hh - 0.25, s.cz, s.r * 0.85, 0.25, MAT_ID.bronze, 8, s.r * 1.1);
-    }
+    this.choir.add(new THREE.Mesh(choir.build(),this.mat));
+    this.root.add(this.choir);
     const rope = L.points.exit_rope;
     if (rope) { b.cyl(rope.x, rope.y + 5, rope.z, 0.05, 5, MAT_ID.wood, 5); b.cyl(rope.x, rope.y + 0.25, rope.z, 0.22, 0.25, MAT_ID.wood, 6, 0.3); }
     const mesh = new THREE.Mesh(b.build(), this.mat);
@@ -361,14 +247,26 @@ export class DungeonVisual {
       this.root.add(base);
       this.lids.push({ mesh: lid, id: c.id, k: 0 });
     }
-    // chimes: bronze tubes on cords
-    const cb = new Builder();
-    for (const c of L.chimes) {
-      cb.cyl(c.x, c.y, c.z, 0.13, 0.7 + (c.order % 3) * 0.12, MAT_ID.bronze, 8);
-      cb.cyl(c.x, c.y + 2.2, c.z, 0.02, 1.5, MAT_ID.wood, 4);
-      cb.cyl(c.x, c.y - 0.95 - (c.order % 3) * 0.12, c.z, 0.2, 0.04, MAT_ID.signal_glass, 8);
+    for(const chord of [1,2,3]){
+      const rack=new Builder(),room=new THREE.Group();
+      bellRail(rack,L,chord);
+      room.name='Sounding board '+chord;
+      room.add(new THREE.Mesh(rack.build(),this.mat));
+      this.frameRooms.push(room);
+      this.root.add(room);
     }
-    this.root.add(new THREE.Mesh(cb.build(), this.mat));
+    L.chimes.forEach((c,i)=>{
+      const lit=new THREE.Color(VOICE_COLOR[c.voice]??0x000000);
+      this.notes.push(new THREE.Vector4(lit.r,lit.g,lit.b,0));
+      if(c.voice==='fifth'){ this.bells.push(null);return; }
+      const cast=new Builder();
+      singingBell(cast,c,BELL_TAG+i);
+      const bell=new THREE.Mesh(cast.build(),this.mat);
+      bell.name=c.id;
+      bell.position.set(c.x,c.y+PIVOT_Y,c.z);
+      this.frameRooms[c.chord-1].add(bell);
+      this.bells.push(bell);
+    });
 
     // glows, flames, the shaft of daylight
     const sp: { c: number[]; info: number[]; col: number[] }[] = [];
@@ -383,7 +281,9 @@ export class DungeonVisual {
       else add(l.x, l.y, l.z, 4.5, 0, i, l.color, 0.55);
     });
     this.chimeBase = MAXL;
-    L.chimes.forEach((c, i) => add(c.x, c.y, c.z, 2.2, 0, this.chimeBase + i, 0x8ff0e0, 0.9));
+    L.chimes.forEach((c,i)=>{
+      if(c.voice!=='fifth')add(c.x,c.y+STRIKE_Y,c.z,2.65,0,this.chimeBase+i,VOICE_COLOR[c.voice],.91);
+    });
     const sg = new THREE.BufferGeometry();
     const P: number[] = [], UV: number[] = [], C: number[] = [], I: number[] = [], K: number[] = [], IX: number[] = [];
     sp.forEach((s, n) => {
@@ -455,16 +355,66 @@ export class DungeonVisual {
       this.near.intensity = 26 * l.intensity * this.lvl[nearI] * this.under;
     }
     const st = D.state;
-    for (let i = 0; i < this.L.chimes.length; i++) {
-      const c = this.L.chimes[i], done = st.chords[c.chord - 1] || c.order < D.chordProgress[c.chord - 1];
-      const tgt = done ? 1 : 0.06;
-      const cur = this.lvl[this.chimeBase + i];
-      this.lvl[this.chimeBase + i] = cur + (tgt - cur) * Math.min(1, dt * 6);
+    const weight=D.signals.counterweight;
+    this.balance.visible=weight.visible;
+    this.balance.position.set(weight.x,weight.y,weight.z);
+    this.balance.rotation.y=weight.yaw;
+    this.choir.visible=Math.min(p.y,G.camera.position.y)< -49;
+    if(this.choir.visible) {
+      const job=G.quests?.currentStep?.('main_08_undercroft')?.id;
+      this.heart.visible=!!st.cantorDead && (job==='mural'||job==='heart');
+      if(this.heart.visible){
+        this.heart.rotation.y=t*.47;
+        this.heart.material.color.setScalar(.8+.14*Math.sin(t*2.82));
+      }
+    }
+    const note=D.signals.note;
+    const listener=G.camera.position;
+    for(let j=0;j<3;j++){
+      const seat=this.L.chimes[j*4];
+      this.frameRooms[j].visible=Math.min(Math.abs(listener.y-seat.y),Math.abs(p.y-seat.y))<23 &&
+        Math.min(Math.abs(listener.z-seat.z),Math.abs(p.z-seat.z))<28;
+    }
+    for(let i=0;i<this.L.chimes.length;i++){
+      const c=this.L.chimes[i], h=this.bells[i];
+      if(!h||!this.frameRooms[c.chord-1].visible)continue;
+      const done=st.chords[c.chord-1]||c.order<D.chordProgress[c.chord-1];
+      const age=note?.id===c.id?note.age:10;
+      const strike=age<1.5?Math.exp(-age*3.8)*(1-age/1.5):0;
+      const k=this.chimeBase+i,cur=this.lvl[k];
+      const tgt=(done?.72:.035)+strike*2.04*(G.ui?.settings?.flash??1);
+      this.notes[i].w=this.lvl[k]=cur+(tgt-cur)*Math.min(1,dt*(tgt>cur?22:6));
+      // Yield to a passing shoulder. The chimes hang at the exact
+      // interaction coordinates and remain free to swing on their pins.
+      const dx=c.x-p.x,dz=c.z-p.z;
+      const hit=Math.abs(p.y-c.y)<1.85?Math.max(0,.98-Math.hypot(dx,dz)):0;
+      const kx=2*i, kz=kx+1;
+      const n=Math.max(1,Math.ceil(dt*120)), step=dt/n;
+      const sway=hit/Math.max(.015,Math.hypot(dx,dz))*.65;
+      for(let j=0;j<n;j++){
+        this.impulse[kx]+=step*((dx*sway-this.tilt[kx])*190-this.impulse[kx]*7.5);
+        this.impulse[kz]+=step*((dz*sway-this.tilt[kz])*190-this.impulse[kz]*7.5);
+        this.tilt[kx]+=step*this.impulse[kx];
+        this.tilt[kz]+=step*this.impulse[kz];
+      }
+      h.rotation.set(-this.tilt[kz]+strike*.175*Math.sin(age*13),0,this.tilt[kx]);
     }
     const chords = (st.chords[0] ? 1 : 0) + (st.chords[1] ? 1 : 0) + (st.chords[2] ? 1 : 0);
     this.mat.uniforms.uGlass.value = 0.35 + chords * 0.22;
     (this.mat.uniforms.uLantern.value as THREE.Vector3).set(p.x, p.y + 1.5, p.z);
     (this.mat.uniforms.uLanternCol.value as THREE.Color).setRGB(1.25, 1.0, 0.72).multiplyScalar(0.26 + 0.012 * Math.sin(t * 11));
+    const bell=D.cantor;
+    if(bell){
+      const fade=bell.alive?1:Math.max(0,1-bell.pose.dead*.62);
+      this.mat.uniforms.uBell.value.set(bell.pos.x,bell.pos.y,bell.pos.z,fade);
+    } else this.mat.uniforms.uBell.value.w=0;
+    this.mat.uniforms.uQuiet.value+=(Number(!!bell?.silent)-this.mat.uniforms.uQuiet.value)*Math.min(1,dt*8);
+    const score=bell?.score;
+    if(score?.conducting&&bell.alive) {
+      const {x,z}=score.origin;
+      this.mat.uniforms.uSource.value.set(x,z,1,G.ui?.settings?.flash??1);
+      this.mat.uniforms.uNote.value.setHex(VOICE_COLOR[score.voice]);
+    } else this.mat.uniforms.uSource.value.z=0;
     const cp = G.camera.position;
     const cdx = cp.x - p.x, cdz = cp.z - p.z, cl = Math.hypot(cdx, cdz) || 1;
     this.lantern.position.set(p.x + (cdx / cl) * 1.1, p.y + 1.9, p.z + (cdz / cl) * 1.1);

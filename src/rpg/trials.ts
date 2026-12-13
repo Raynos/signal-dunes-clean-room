@@ -73,19 +73,34 @@ export class Memories {
 
   get available(): readonly MemoryId[] { return G.story?.has('game_complete') ? [...FIGHTS, 'relay'] : []; }
 
+  private entryBlock(): string | null {
+    const notice = G.happenings?.active;
+    if (notice) return `“${notice.name}” is still active on the road. Return to the rubbing when it ends.`;
+    if (G.combat?.inCombat) return 'Settle the fight nearby before entering a memory.';
+    if (G.camels?.riding || G.singer?.hasPlayer) return 'Dismount before touching the rubbing.';
+    if (G.dungeon?.inside) return 'Return to Onnoway’s wall in Lastwater.';
+    if (!G.motor || !G.rpg || G.rpg.hp <= 0) return 'The rubbing needs a living hand.';
+    return null;
+  }
+
   menu(): boolean {
     if (!this.available.length) return false;
+    const reason = this.entryBlock();
     return !!G.dialog?.startLocal?.('onnoway', 'Per Onnoway', 'Archivist of the Spires',
-      'A rubbing keeps the shape, even after the stone is gone. Press a hand to a fight you remember.',
+      reason ?? 'A rubbing keeps the shape, even after the stone is gone. Press a hand to a fight you remember.',
       [
-        ...this.available.map((id) => ({ text: MEMORY_NAMES[id], tag: 'quest', run: () => this.start(id) })),
+        ...(reason ? [] : this.available.map((id) => ({ text: MEMORY_NAMES[id], tag: 'quest', run: () => this.start(id) }))),
         { text: 'Put the rubbing down.', tag: 'leave' },
       ]);
   }
 
   start(id: MemoryId): boolean {
-    if (this.current || !this.available.includes(id) || G.combat?.inCombat || G.camels?.riding || G.singer?.hasPlayer || !G.motor || !G.rpg || G.rpg.hp <= 0) return false;
-    if (G.happenings?.active || G.dungeon?.inside) return false;
+    if (this.current || !this.available.includes(id)) return false;
+    const reason = this.entryBlock();
+    if (reason) {
+      G.events?.emit('ui:toast', { text:reason, kind:'info' });
+      return false;
+    }
     const m = G.motor;
     const safe = this.place(m.pos.x, m.pos.y, m.pos.z, m.yaw, 6);
     if (!safe) return false;

@@ -4,7 +4,7 @@ import { findOpenGround, onTerrain } from '../core/openGround';
 import { G } from '../core/g';
 import { REST_SITES } from '../worldlogic/sites';
 import { ctx, enemies } from './util';
-import { abortToken, attackLimit, enforceLimit, tokensHeld } from './tokens';
+import { abortToken, attackLimit, contactPending, enforceLimit, tokensHeld } from './tokens';
 import type { Enemy, AttackDef } from './enemy';
 
 export interface Warning {
@@ -18,12 +18,19 @@ export interface Warning {
   duration: number;
 }
 
+// Resolve against the live view. A quest can advance to the next page or the
+// speaker's hub without ever closing the conversation. This isn't a menu pause.
+export function readingDialogue() {
+  return !!G.dialog?.isOpen && !G.boss?.active && !G.trials?.current;
+}
+
 export function protectedRide(): boolean {
   const s = G.singer;
   return !!s?.hasPlayer || s?.mode === 'called' || s?.mode === 'boss' || s?.mode === 'climb'
     || s?.mode === 'riding' || s?.mode === 'hooked' || (G.threats?.landingGrace ?? 0) > 0;
 }
 
+export const MARROW_HOLD = 'main_04_bones:hold';
 export const WRECK = 'ms01_skitters';
 
 export function onFirstRoad(x: number, z: number) {
@@ -99,6 +106,7 @@ export class ThreatDirector {
   readonly warnings: Warning[] = [];
   duel: Enemy | null = null;
   landingGrace = 0;
+  private readonly admitted = new WeakSet<Enemy>();
   private wasRiding = false;
   private camp = false;
   private hostileAtFire = 0;
@@ -109,7 +117,9 @@ export class ThreatDirector {
   }
   rest() { this.hostileAtFire = 0; }
   private sheltered(e:Enemy) {
-    return this.camp && !this.hostileAtFire && !e.scripted && e.tag!==WRECK;
+    // The Saltcutter excursion is a hunt beyond the camp, unlike a live
+    // defence at a site. Attraction or pursuit cannot bring it into the fire.
+    return this.camp && !this.hostileAtFire && (!e.scripted || e.tag === 'ms06_golems') && e.tag!==WRECK;
   }
   private retreat = 0;
   private respite = 0;
@@ -136,7 +146,7 @@ export class ThreatDirector {
 
   /** Boss-created adds can be enabled by their encounter, ambient bystanders cannot. */
   eligible(e: Enemy): boolean {
-    if (this.safe || this.sheltered(e) || sleepingHunt(e.eliteId)) return false;
+    if (this.safe || readingDialogue() || this.sheltered(e) || sleepingHunt(e.eliteId)) return false;
     if (G.boss?.active && e.tag !== 'uc_cantor_adds' && !e.tag?.startsWith('uzur')) return false;
     if (this.duel && this.duel.alive && this.duel.mode === 'combat' && this.duel !== e && e.packId !== this.duel.packId) return false;
     return true;
@@ -153,7 +163,24 @@ export class ThreatDirector {
     }
     let pursuing = 0;
     for (const o of enemies) if (o.alive && o.mode === 'combat') pursuing++;
-    return pursuing < (this.limit === 1 ? 4 : 5);
+    if (pursuing >= (this.limit === 1 ? 4 : 5)) {
+      if (e.tag !== MARROW_HOLD || this.admitted.has(e)) return false;
+      // Five early pursuers used to keep the late waves standing idle at
+      // arm's reach. Hand the next arrival a place once. The current duel,
+      // a wounded target and every committed attack still run to completion.
+      let out: Enemy | undefined;
+      for (const o of enemies) {
+        if (o.mode !== 'combat' || !o.alive || o.isElite || o.atk || o.hp < o.maxHp ||
+            o.sinceAggro < 2.5 || o.tdist < 4.75 || contactPending(o)) continue;
+        if (o.scripted && o.tag !== MARROW_HOLD) continue;
+        if (o.tag === MARROW_HOLD && o.id >= e.id) continue;
+        if (!out || o.id < out.id) out = o;
+      }
+      if (!out) return false;
+      out.startReturn();
+    }
+    if (e.tag === MARROW_HOLD) this.admitted.add(e);
+    return true;
   }
 
   update(dt: number) {
@@ -178,6 +205,9 @@ export class ThreatDirector {
     enforceLimit();
     for (const e of enemies) {
       if (e.mode !== 'combat' || !e.alive) continue;
+      // Keep the fight and its injuries. A dialogue must not reset or heal
+      // an already engaged enemy. The camp still sends pursuers home.
+      if (readingDialogue() && !this.sheltered(e) && !this.safe) continue;
       if (!this.eligible(e)) {
         e.startReturn();
         if(this.sheltered(e)) e.vel.multiplyScalar(.2);

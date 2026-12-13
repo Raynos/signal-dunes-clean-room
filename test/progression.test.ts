@@ -12,6 +12,9 @@ import { Journey } from '../src/quests/journey';
 import { ITEMS } from '../src/rpg/items';
 import { RECIPES } from '../src/rpg/crafting';
 import { MAIN_QUEST } from '../src/quests/content/mainQuest';
+import { runAction } from '../src/quests/runtime';
+import { SIGNAL_BURST, signalBurst } from '../src/rpg/moves';
+import { POI, SPIRE_IDS } from '../src/world/zone';
 import { Discovery } from '../src/worldlogic/discovery';
 import { Dialogue } from '../src/quests/dialogue';
 import { Interactables } from '../src/worldlogic/interact';
@@ -32,6 +35,57 @@ beforeEach(() => {
   G.spawner = null;
   G.uzur = null;
   G.combat = null as unknown as typeof G.combat;
+});
+
+test('the first Voice teaches Signal Burst before the spire event and later Voices only strengthen it', () => {
+  const {story, rpg, quests, events} = G;
+  const quest = 'main_03_first_voice';
+  const at = POI.spire_erg;
+  quests.register(MAIN_QUEST.find(row => row.id === quest)!);
+  quests.deserialize({v:2, quests:[{id:quest, status:'active', stepId:'light'}]});
+  G.motor.pos.set(at.x, 0, at.z);
+  rpg.addItem('voice_key_erg');
+  const timeline: string[] = [];
+  events.on('story:cue', ({id}) => {
+    if (id !== 'signal_burst_learned') return;
+    expect(story.get(SIGNAL_BURST.unlockFlag)).toBe(true);
+    expect(rpg.skillReady(SIGNAL_BURST.id)).toBe(true);
+    expect(rpg.signalBurst).toMatchObject({...signalBurst(1), unlocked:true});
+    timeline.push(id);
+  });
+  events.on('world:spire', ({id}) => {
+    expect(rpg.signalBurst).toMatchObject({...signalBurst(SPIRE_IDS.indexOf(id as typeof SPIRE_IDS[number])+1), unlocked:true});
+    timeline.push(id);
+  });
+  expect(rpg.skillReady(SIGNAL_BURST.id)).toBe(false);
+  events.emit('world:interact', {id:at.id, x:at.x, z:at.z});
+  for (const id of SPIRE_IDS) runAction({do:'spire', id}, {source:'test'});
+  expect(timeline).toEqual(['signal_burst_learned', ...SPIRE_IDS]);
+  expect(story.get('voices_lit')).toBe(4);
+});
+
+test('legacy earned Voice flags restore the Burst silently and a fresh story removes it', () => {
+  const {story, rpg, events} = G;
+  const cue = vi.fn(), flag = vi.fn();
+  events.on('story:cue', cue);
+  events.on('story:flag', flag);
+  const previous = rpg.serialize();
+  story.deserialize({v:1, flags:{voices_lit:4, 'spire_lit:unrecognized':true, 'spire_lit:spire_erg':'false'}});
+  rpg.deserialize({...previous, ult:false, spires:['unrecognized']});
+  expect(rpg.ultimateUnlocked).toBe(false);
+
+  story.deserialize({v:1, flags:Object.fromEntries(SPIRE_IDS.map(id => [`spire_lit:${id}`, true]))});
+  rpg.deserialize({...previous, ult:false, spires:[SPIRE_IDS[0]]});
+  expect(story.get(SIGNAL_BURST.unlockFlag)).toBe(true);
+  expect(rpg.serialize().ult).toBe(true);
+  expect(rpg.signalBurst).toMatchObject({...signalBurst(4), unlocked:true});
+  expect(cue).not.toHaveBeenCalled();
+  expect(flag).not.toHaveBeenCalled();
+
+  story.reset();
+  rpg.reset();
+  expect(rpg.spiresLit).toBe(0);
+  expect(rpg.ultimateUnlocked).toBe(false);
 });
 
 test('the Caller can recover a missed hook or an interrupted voyage after the first planting', () => {
@@ -65,6 +119,63 @@ test('the Caller can recover a missed hook or an interrupted voyage after the fi
   } finally {
     singer.dispose();
     G.terrain = terrain;
+  }
+});
+
+test('the Threadneedle launch pays once after the required slide reaches the arch', () => {
+  const quest = 'main_03_first_voice';
+  const q = G.quests as QuestSystem;
+  q.register(MAIN_QUEST.find(step => step.id === quest)!);
+  q.deserialize({ v:2, quests:[{ id:quest, status:'active', stepId:'surf', prog:[0,0,0] }] });
+  Object.assign(G.motor,{ state:'slide' });
+  G.motor.pos.set(-128,21.85,110.86);
+  G.events.emit('player:slide',{ active:true });
+  q.update(.25);
+  expect(q.currentStep(quest)?.id).toBe('spire_fight');
+  const snapshot = () => q.serialize().quests.find(q => q.id === quest)!;
+  expect(snapshot().bonus['x:0']).toBeUndefined();
+  G.motor.pos.set(-112,20,110);
+  q.update(.25);
+  expect(snapshot().bonus['x:0']).toBe(true);
+  expect(snapshot().xprog[0]).toBe(1);
+  const paid = G.rpg.xp;
+  q.deserialize(q.serialize());
+  q.update(.25);
+  expect(G.rpg.xp).toBe(paid);
+  const surf = MAIN_QUEST.find(row=>row.id===quest)!.steps.findIndex(step=>step.id==='surf');
+  q.deserialize({ v:2, quests:[{ id:quest, status:'active', stepId:'spire_fight', bonus:{[`s${surf}:2`]:true} }] });
+  q.update(.25);
+  expect(snapshot().xprog[0]).toBe(1);
+  expect(G.rpg.xp).toBe(paid);
+});
+
+test('the Marrow defense and its next wave wait for an open NPC conversation', () => {
+  const previous = G.dialog;
+  const dialogue = G.dialog = new Dialogue();
+  const quest = 'main_04_bones', q = G.quests as QuestSystem;
+  q.register(MAIN_QUEST.find(step => step.id === quest)!);
+  q.deserialize({ v:2, quests:[{ id:quest, status:'active', stepId:'hold' }] });
+  const at = q.currentStep(quest)?.objectives[0];
+  if (at?.type !== 'defend') throw Error('Marrow defense objective is missing');
+  G.motor.pos.set(at.at.x,0,at.at.z);
+  const cues: string[] = [];
+  G.events.on('story:cue', ({id}) => cues.push(id));
+  const progress = () => q.serialize().quests.find(row=>row.id===quest)!.prog[0];
+  try {
+    q.update(1);
+    expect(progress()).toBe(1);
+    expect(cues).toEqual(['marrow_lee']);
+    dialogue.startLocal('ysolde','Kite-Mother Ysolde','Hermit of the Roost','Watch the western ribs.',[{text:'Continue'}]);
+    q.update(16);
+    expect(progress()).toBe(1);
+    expect(cues).toEqual(['marrow_lee']);
+    dialogue.close();
+    q.update(13);
+    expect(progress()).toBe(14);
+    expect(cues).toEqual(['marrow_lee','marrow_notch']);
+  } finally {
+    dialogue.close();
+    G.dialog = previous;
   }
 });
 

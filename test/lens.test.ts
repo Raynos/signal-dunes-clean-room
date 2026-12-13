@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { G } from '../src/core/g';
 import { gripBloom } from '../src/render/shoulderStone';
 import { CameraRig } from '../src/entities/cameraRig';
+import { Cantor, CANTOR_TUNING } from '../src/boss/cantor';
+import { CantorPose, toWorld } from '../src/combat/duelPose';
+import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
 import { Undercroft } from '../src/dungeon/dungeon';
 import { SLEEPER } from '../src/world/zone';
 import { Events } from '../src/core/events';
@@ -252,4 +255,75 @@ test('keeps distant quartz legible but lets the next grip show past the old one'
   expect(gripBloom(6.2,1.4)).toBe(0);
   expect(gripBloom(7,8)).toBeGreaterThan(.12);
   expect(gripBloom(7,8)).toBeLessThan(.48);
+});
+
+test.each([[.46,30],[1.6,60],[2.16,120]])('a fast turn beside an arch does not bury the view in the hood (%f, %i Hz)', async(aspect,hz)=>{
+  const {hoodCoverage}=await import('../src/entities/nearHood');
+  const {rig,combat,look}=stage(aspect,40);
+  const m=G.motor;
+  combat.lockTarget=null;
+  m.pos.z=1.945;
+  const lens=new G.RAPIER.Ball(.19);
+  rig.snap(-Math.PI,-.14);
+  const eye=new THREE.Vector3();
+  let gap=0,contacts=0, open=0, faded=0;
+  const dt=1/hz;
+  for(let i=0;i<=2*hz;i++){
+    look.yaw=i>0?Math.PI*dt:0;
+    rig.update(dt);
+    const p=G.camera.position;
+    if(i)gap=Math.max(gap,eye.distanceTo(p));
+    eye.copy(p);
+    const k=hoodCoverage(p,m.pos,G.camera.rotation.x);
+    if(k===0)faded++;
+    if(k===1)open++;
+    if(rig.boom<.45)expect(k).toBe(0);
+    if(G.physics.intersectionWithShape(p,G.camera.quaternion,lens,undefined,QUERY_WORLD))contacts++;
+  }
+  if(process.env.LENS_TRACE)console.log({aspect,hz,gap,open,faded});
+  expect(contacts).toBe(0);
+  expect(faded).toBeGreaterThan(0);
+  expect(open).toBeGreaterThan(0);
+  expect(gap*hz).toBeLessThan(42);
+  expect(hoodCoverage(new THREE.Vector3(.72,1.01,0),new THREE.Vector3(),1.28)).toBe(1);
+});
+
+test.each([.41,402/874,.62,.81,1,1.6,2.16])('keep the answering hands in the chamber at aspect %f',aspect=>{
+  const {rig,combat}=stage(aspect);
+  combat.lockTarget=null;
+  const {points,arena}=UNDERCROFT_LAYOUT;
+  const old=G.dungeon;
+  const c=new Cantor(arena), s=new CantorPose();
+  const q=points.cantor, v=new THREE.Vector3();
+  c.pos.set(q.x,q.y,q.z);
+  c.yaw=q.yaw;
+  G.motor.pos.set(63,q.y,159);
+  G.dungeon={inside:true,cantor:c};
+  rig.snap(Math.PI,-.09);
+  rig.update(1/60);
+  let max=0, min=Infinity, right=-1, left=1;
+  try {
+    c.awaken();
+    for(let i=1;i<CANTOR_TUNING.awakenTime*60;i++){
+      c.update(1/60);
+      rig.update(1/60);
+      const eye=G.camera.position;
+      for(const p of arena.pillars)min=Math.min(min,Math.hypot(p.x-eye.x,p.z-eye.z));
+      if(i<42)continue;
+      s.solve(c.pose);
+      for(const p of [...s.wrist,s.tip,s.chest]){
+        toWorld(v,p,c.pos,c.yaw).project(G.camera);
+        max=Math.max(max,Math.abs(v.x),Math.abs(v.y));
+        left=Math.min(left,v.x);
+        right=Math.max(right,v.x);
+      }
+    }
+    if(process.env.LENS_TRACE)console.log({aspect,min,max,left,right});
+    expect(min).toBeGreaterThan(1.3+.22);
+    expect(max).toBeLessThan(.88);
+    if(aspect<.7)expect(right-left).toBeGreaterThan(1.1);
+  } finally {
+    c.dispose();
+    G.dungeon=old;
+  }
 });

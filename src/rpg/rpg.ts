@@ -8,6 +8,7 @@
 import { G } from '../core/g';
 import { hashString, mulberry32, type Rng } from '../core/math';
 import type { GameEvents } from '../core/events';
+import { SPIRE_IDS } from '../world/zone';
 import { MAX_LEVEL, xpDeltaMult } from './curves';
 import { rollEnemyHit, rollPlayerHit, type HitRoll } from './combatMath';
 import { enemyStats, type Rank } from './enemyStats';
@@ -598,13 +599,11 @@ export class Rpg {
     this.requestSave();
   }
 
-  /** 0..4: max of spires seen lit via world:spire and the story flag 'spires_lit'. */
+  /** Unique earned Voices from the story and previously observed spire activations. */
   get spiresLit(): number {
-    let flag = 0;
-    try {
-      flag = Number(G.story?.get('spires_lit')) || 0;
-    } catch { /* ignore */ }
-    return Math.max(0, Math.min(4, Math.max(this.litSpires.size, flag)));
+    let count = 0;
+    for (const id of SPIRE_IDS) if (this.litSpires.has(id) || G.story?.spireLit?.(id)) count++;
+    return count;
   }
 
   /** Signal Burst numbers right now. */
@@ -713,8 +712,8 @@ export class Rpg {
     this.deliveries = {};
     for (const [id, n] of Object.entries(d.deliveries ?? {})) if (ITEMS[id] && Number.isFinite(n) && Number(n) > 0) this.deliveries[id] = Math.min(999, Math.floor(Number(n)));
     if (d.up && typeof d.up === 'object') for (const k of Object.keys(d.up)) if (UPGRADES[k] && d.up[k]) this.upgrades[k] = true;
-    this.ultUnlocked = !!d.ult;
-    this.litSpires = new Set(Array.isArray(d.spires) ? d.spires.filter((s: any) => typeof s === 'string') : []);
+    this.litSpires = new Set(SPIRE_IDS.filter(id => Array.isArray(d.spires) && d.spires.includes(id)));
+    this.ultUnlocked = d.ult === true || this.spiresLit > 0;
     this.shops.deserialize(d.shops);
     if (d.counters && typeof d.counters === 'object') {
       this.counters = {

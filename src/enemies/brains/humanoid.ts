@@ -9,9 +9,9 @@ import { ROADS } from '../../world/zone';
 import type { AttackDef, Brain, Enemy } from '../enemy';
 import { fireAt } from '../shots';
 import { tryToken } from '../tokens';
-import { ctx, enemies, fx, rnd, rndRange } from '../util';
+import { ctx, enemies, fx, rnd, rndRange, telegraph, yawTo } from '../util';
 import { angleDelta, segClosest } from '../../core/math';
-import { attack, engage, reachOf } from './common';
+import { leadMarrowCircuit, attack, engage, reachOf } from './common';
 
 const CUT1 = attack({
   id: 'cut1', windup: 0.45, active: 0.18, recover: 0.3, range: 1.4, arc: 1.7, mult: 0.9, kind: 'slash',
@@ -182,6 +182,12 @@ export const humanoidBrain: Brain = {
 
   attackEvent(e, a, ev) {
     const s = st(e);
+    if (a === JAVELIN && ev === 'commit' && leadMarrowCircuit(e, e.windupDur(a) - e.atkT, 26)) {
+      const dx = e.atkX - e.pos.x, dz = e.atkZ - e.pos.z;
+      e.atkYaw = yawTo(dx, dz);
+      const d = Math.hypot(dx, dz);
+      telegraph('line', e.pos.x, e.pos.z, d, e.windupDur(a) - e.atkT + d / 26, e.atkYaw, { w: 1.2 });
+    }
     if (a === JAVELIN && ev === 'active') {
       fireAt(e, e.pos.x + e.fwdX * 0.4, e.pos.y + e.height * 0.85, e.pos.z + e.fwdZ * 0.4,
         e.atkX, ctx.py + ctx.pHeight * 0.6, e.atkZ, { kind: 'javelin', speed: 26, gravity: 9.8, mult: a.mult, dmgKind: 'pierce', knockback: 3, stagger: 0.5 });

@@ -271,6 +271,7 @@ describe('route service', () => {
     const crest = { ...POI.razor_crest, name: 'The Razor’s Edge' };
     const route = routes.routeTo(crest)!;
     expect(route.blocked).toBe(false);
+    expect(route.next).toMatchObject({ x: 21.5, z: 4, name: 'Line up with Hask’s gate' });
     expect(route.path.map((p) => p.name)).toContain('Ride to the windward shoulder');
     expect(route.path.map((p) => p.name)).toContain('Climb the windward shoulder');
     expect(route.final).toMatchObject({ floor: 'surface', name: crest.name });
@@ -280,8 +281,11 @@ describe('route service', () => {
     const erg = { x: POI.spire_erg.x, z: POI.spire_erg.z, near: 40, name: 'Erg Spire' };
     expect(routes.routeTo(erg)?.next.name).toBe('Dismount and climb the windward shoulder');
     expect(routes.routeTo(crest)?.next.name).toBe('Dismount and climb the windward shoulder');
+    place(-150.1,75.75);
+    expect(routes.routeTo(crest)?.next.name).not.toMatch(/Dismount/);
     G.camels = { riding: false };
     expect(routes.routeTo(crest)?.next.name).not.toMatch(/Dismount/);
+    expect(routes.routeTo(crest)?.next).toMatchObject({x:-149,z:70,name:'Circle the loose toe of the Razor'});
     for (let i = 1; i < RAZOR_TRAIL.length; i++) {
       const [ax, az] = RAZOR_TRAIL[i - 1], [bx, bz] = RAZOR_TRAIL[i];
       const n = Math.ceil(Math.hypot(ax - bx, az - bz));
@@ -335,6 +339,10 @@ describe('route service', () => {
     const landing = routes.routeTo({ x, z, name: 'Erg Spire', near: 40 })!;
     expect(landing.blocked).toBe(false);
     expect(landing.next).toMatchObject({ x: -128, z: 116 });
+    place(-117.95,103.1);
+    const overshoot = routes.routeTo({ x, z, name: 'Erg Spire', near: 40 })!;
+    expect(overshoot.blocked).toBe(false);
+    expect(overshoot.next).toMatchObject({ x: -113.75, z: 110.5 });
     for (const [sx, sy, sz] of [[-159.46, 39.33, 129.55], [-147.6, 32, 124]]) {
       place(sx, sz, sy);
       expect(routes.routeTo({ ...ERG_KEYWAY.pry, name: 'Erg keyway', near: 3.65 })?.next)

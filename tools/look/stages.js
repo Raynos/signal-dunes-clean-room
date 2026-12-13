@@ -1037,3 +1037,113 @@ MEDIA_SHOTS.push({
       target:this.b.grip.clone().project(g.camera).toArray(),pull:this.release};
   }
 });
+
+// A guided return to the jam under Threadneedle seen on the first earned
+// keyboard run. Hold the original view first, then make a full yaw sweep.
+MEDIA_SHOTS.push({
+  id:'proof/threadneedle',hour:'golden',story:'main_03_first_voice:spire_fight',
+  sequence:[0,1,2,3,4,5,6,7,8,9,10,11,12],
+  async setup(M,A){
+    const g=A.g;
+    this.start=-3.803354531;this.pitch=-.14018669;
+    A.place(-117.9629674,103.0962053,.5896627,11.91325025);
+    A.clear();
+    A.god(true);
+    M.cam({yaw:this.start,pitch:this.pitch});
+    this.roll=[];
+    g.stage.late.push(()=>{
+      const eye=g.camera.position, p=g.motor.pos;
+      const d=Math.hypot(eye.x-p.x,eye.z-p.z,Math.max(0,p.y+.22-eye.y,eye.y-p.y-1.82));
+      this.roll.push([g.cam.boom,d,g.camera.rotation.x,g.cam.yaw,g.playerRig.handR.visible,eye.x,eye.y,eye.z]);
+    });
+    await M.step(28);
+  },
+  async take(i,M,A) {
+    const g=A.g;
+    if(i>0) for(let j=1;j<=9;j++){
+      M.hold.yaw=this.start+(i-1+j/9)*Math.PI/6;
+      await M.step(1);
+    }
+    return {hero:g.motor.pos,state:g.motor.state,roll:this.roll.splice(0)};
+  }
+});
+
+// Inspect the mask, hand bearings and the worn socket at actual height.
+// The game camera lives in play/choir, these are stopped assembly views.
+MEDIA_SHOTS.push({
+  id:'proof/mask',hour:'night',keep:true,
+  sequence:['mask','front','back','hand','hem','dais','wall','socket'],
+  async setup(M,A){
+    const shot=MEDIA_SHOTS.find(s=>s.id==='play/choir');
+    await shot.setup.call(this,M,A);
+    await M.step(39);
+    A.g.paused=true;
+  },
+  async take(key,M,A){
+    const e=this.cantor,a=e.pos,T=A.g.THREE;
+    const project=(u,v,w)=>new T.Vector3(u,v,w).applyAxisAngle(new T.Vector3(0,1,0),e.yaw).add(a).toArray();
+    const frame=(pos,at,fov)=>M.cam({pos,at,fov});
+    if(key==='mask')frame(project(.36,3.51,-2.21),project(.02,3.556,-.15),36);
+    if(key==='front')frame(project(0,1.97,-6),project(0,2.157,0),47);
+    if(key==='back')frame(project(2.152,1.73,4.91),project(0,2.2,0),52);
+    if(key==='hand'){
+      const hand=e.score.wrist[3];
+      frame([hand.x+.42,hand.y+.42,hand.z-1.16],[hand.x,hand.y,hand.z],35);
+    }
+    if(key==='hem')frame(project(.341,.452,-3.321),project(0,.732,-.21),37);
+    if(key==='dais')frame([62.573,-84.678,168.932],[64,-85.234,170],48);
+    if(key==='wall')frame([60,-82.365,166],[64,-80.358,175.4],72);
+    if(key==='socket')frame([64.959,-84.773,173.566],[64,-84.803,175.39],52);
+    await M.step(2);
+    return {actor:e.pos,yaw:e.yaw,baton:e.score.baton,wrist:e.score.wrist[3]};
+  }
+});
+
+// Each plate is lit by its actual room. Only the viewpoint and chord
+// progression are supplied. The balance moves on the game clock.
+for(const [index,step] of ['chord1','chord2','chord3','heart'].entries())MEDIA_SHOTS.push({
+  id:'proof/bell'+(index+1),hour:'night',story:'main_08_undercroft:'+step,
+  sequence:['wide','line','mouth','case','casting','release','lower'],
+  async setup(M,A) {
+    const g=A.g,d=g.dungeon;
+    const l=d.layout;
+    const i=index,h=l.chimes.find(v=>v.chord===i+1&&v.order===1)??l.points.heart;
+    this.bell=h;
+    this.stop=d.signals.counterweight.stops[i];
+    A.god(true);
+    A.clear();
+    if(index<3)d.state.cleared[h.room]=true;
+    A.place(h.x+1.73,h.z+(index===2?3.22:-2.7),Math.PI,h.y+.05);
+    d.signals.counterweight.set(index);
+    for(let j=0;j<3;j++)d.state.chords[j]=j<index;
+    await M.step(65);
+    A.clear();
+    await M.step(3);
+    g.paused=true;
+  },
+  async take(k,M,A) {
+    const g=A.g,d=g.dungeon,w=d.signals.counterweight;
+    const spot=this.stop;
+    const point=(a,h,dist)=>[spot.x-Math.sin(spot.yaw)*dist+Math.cos(spot.yaw)*a,spot.y+h,spot.z-Math.cos(spot.yaw)*dist-Math.sin(spot.yaw)*a];
+    const {x,y,z}=this.bell;
+    const b=(a,h,dist)=>[x+a,y+h,z-dist];
+    const set=(pos,at,fov)=>M.cam({pos,at,fov});
+    if(k==='wide'){
+      const back=[-10.1,-7.1,-9.28,8.42][index];
+      set(b(index===2?3.91:2,2.07,back),b(index===2?4:2,3.26,.05),index===1?76:71);
+    }
+    if(k==='line')set(b(-1.66,1.22,index===2?-3.1:3.1),b(.4,1.97,0),59);
+    if(k==='mouth')set(b(.41,1.18,1.25),b(0,1.38,0),55);
+    if(k==='case')set(point(1.12,-1.39,6),point(0,.94,.1),53);
+    if(k==='casting')set(point(-.4,-.42,2.555),point(0,-.083,0),46);
+    if(k==='release'||k==='lower'){
+      if(index<3)d.state.chords[index]=true;
+      g.paused=false;
+      await M.step(k==='release'?31:204);
+      g.paused=true;
+      set(point(0,0,2.7),point(0,0,0),52);
+    }
+    await M.step(2);
+    return {x:w.x,y:w.y,z:w.z,station:w.station,travel:w.travel,room:d.room?.id};
+  }
+});

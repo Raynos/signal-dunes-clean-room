@@ -20,6 +20,11 @@ interface Reservation {
 
 const held = new Map<TokenHolder, Reservation>();
 
+// A weapon can finish recovering before its projectile lands.
+export function contactPending(e: TokenHolder) {
+  return (held.get(e)?.outstanding ?? 0) > 0;
+}
+
 export function tokensHeld(kind?: TokenKind) {
   if (!kind) return held.size;
   let n = 0;

@@ -3,6 +3,7 @@ import { afterEach,beforeAll,expect,it } from 'vitest';
 import { G } from '../src/core/g';
 import { addStaticBox,initPhysics } from '../src/core/physics';
 import { PULPIT_HOIST } from '../src/world/pulpitHoist';
+import { Dialogue } from '../src/quests/dialogue';
 import { Story } from '../src/quests/story';
 import { SPAWN_POINTS } from '../src/enemies/spawnTable';
 import { validSpawn } from '../src/enemies/util';
@@ -21,7 +22,7 @@ beforeAll(async()=>{
   addStaticBox(-64,-1,-184,60,1,54);
   G.physics.step();
 },30000);
-afterEach(()=>{d?.close();d=undefined;G.interact=G.happenings=G.story=undefined;});
+afterEach(()=>{d?.close();d=undefined;G.interact=G.happenings=G.story=G.dialog=G.quests=undefined;});
 
 it.each([[98.75,132.84],[104,129]])('a grazing Strider leaves the fire at %s, %s alone',(x,z)=>{
   d=new Duel(x,z,8);
@@ -160,4 +161,58 @@ it('keeps Rusk out of the restored gate without closing his memory or an earlier
   d.frame(36);
   expect(point.members).toHaveLength(1);
   expect(point.members[0].mounted).toBe(true);
+});
+
+it('keeps Jun and the Saltcutters fire quiet against the golem excursion only',()=>{
+  d=new Duel(102.75,129.05,9);
+  d.frame();
+  const [golem,glass]=['golem','glassling'].map(id=>d!.spawner.spawnGroup(id,1,108,135,0,{level:9,tag:'ms06_golems',aggro:true})[0]);
+  d.frame(35);
+  expect([golem.mode,glass.mode]).toEqual(['idle','idle']);
+  d.motor.teleport(104,.1,148);
+  d.frame();
+  golem.aggro(false);glass.aggro(false);
+  expect([golem.mode,glass.mode]).toEqual(['combat','combat']);
+  d.motor.teleport(102.75,.1,129.05);
+  d.frame();
+  expect([golem.mode,glass.mode]).toEqual(['idle','idle']);
+  G.events.emit('combat:swing',{attacker:d.player} as any);
+  expect(G.threats.eligible(golem)).toBe(true);
+});
+
+it('holds pursuit and scripted damage over a chained dialogue, then returns control',()=>{
+  d=new Duel(90,136,9);
+  const talk=G.dialog=new Dialogue();
+  let index=0;
+  G.quests={
+    pendingTalks:()=>index<2?[{kind:'main',questId:'jun',open:true,direct:true,index,
+      obj:{say:{pages:[index?'Storm':'Salt']}}}]:[],
+    completeTalk:()=>index++,
+    availableAt:()=>[],
+  };
+  const [current,newcomer]=d.spawner.spawnGroup('jackal',2,86,136,0,{level:9});
+  d.frame();
+  current.aggro(false);
+  current.hp-=8;
+  const hp=current.hp;
+  expect(talk.start('jun')).toBe(true);
+  expect(talk.current?.text).toBe('Salt');
+  expect(G.threats.eligible(current)).toBe(false);
+  expect(d.player.takeDamage({attacker:null,amount:43,kind:'shock'}).dealt).toBe(0);
+  talk.advance();
+  expect(talk.current?.text).toBe('Storm');
+  d.frame(60);
+  newcomer.aggro(false);
+  expect(newcomer.mode).toBe('idle');
+  expect(current.mode).toBe('combat');
+  expect(current.hp).toBe(hp);
+  expect(current.hitPlayer(1,'crush',2,1)).toBe(false);
+  expect(d.received).toBe(0);
+  talk.advance();
+  expect(talk.isOpen).toBe(false);
+  newcomer.aggro(false);
+  expect(newcomer.mode).toBe('combat');
+  expect(d.player.takeDamage({attacker:null,amount:43,kind:'shock'}).dealt).toBe(0);
+  d.frame(35);
+  expect(d.player.takeDamage({attacker:null,amount:43,kind:'shock'}).dealt).toBeGreaterThan(0);
 });
