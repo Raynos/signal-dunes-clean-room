@@ -836,6 +836,10 @@ async function castLash(s) {
   lastUse = Date.now();
   phone.log('lash', { step: s.step, grip: s.grip, label: s.lashHint, position: [s.x, s.y, s.z] });
   await delay(390);
+  if (s.step === 'rusk' && s.lashHint === 'Unseat' && await phone.page.eval('G.story.has("rusk_unseated")')) {
+    phone.log('rusk-unseated', { layout: s.layout, position: [s.x, s.y, s.z] });
+    await phone.screenshot('rusk-unseated');
+  }
 }
 
 async function catchLoad(s) {

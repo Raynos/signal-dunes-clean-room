@@ -972,6 +972,7 @@ export class QuestSystem {
         return npc && { ...npc, near: 2.65 };
       }
       case 'flag': {
+        if (o.flag === 'singer_finale_called') return G.routes?.callerGround?.() ?? null;
         if (o.flag === 'glass_grounded' && !G.story?.has('glass_grounded_via')) {
           const p = playerPos();
           const choices = ['west', 'east', 'south'].map((side) => G.interact?.get(`ground_${side}_conductor`)).filter(Boolean);
@@ -997,6 +998,10 @@ export class QuestSystem {
       }
       case 'defend': return { x: o.at.x, y: o.at.y, z: o.at.z, near: o.at.r };
       case 'ride': {
+        if (st.id === 'main_09_mountain_walks' && o.mount === 'singer') {
+          const call = G.singer?.callerSpot;
+          return call ? { ...call, near: 10 } : G.routes?.callerGround?.() ?? null;
+        }
         const wp = o.via?.[this.progArr(st, list)[i] ?? 0] ?? o.at;
         return wp ? { x: wp.x, z: wp.z } : null;
       }

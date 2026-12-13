@@ -41,6 +41,7 @@ for (const r of ROADS) for (const [x, z] of catmullRom2(r.pts, 8)) ROAD_PTS.push
 
 const dist = (a: Site, b: Site) => Math.hypot(a.x - b.x, a.z - b.z);
 const inTown = (s: Site, pad = 20) => dist(s, TOWN) < TOWN.r + pad;
+const KITE_ROOST_CLEARING = { x: -198, z: -197 };
 
 function biomeAt(s: Site): BiomeId | 'open' {
   const t = G.terrain;
@@ -234,21 +235,25 @@ export const HAPPENINGS: HappeningDef[] = [
     fail: 'The swarm moves on, fat and loud.',
     levels: [5, 12], cooldown: 900, weight: 2,
     requires: { done: 'main_03_first_voice' },
-    site: (p) => (inBiome(p, 'wormgrave') ? { x: Math.round(p.x), z: Math.round(p.z) } : null),
+    site: (p) => inBiome(p, 'wormgrave') && dist(p, KITE_ROOST_CLEARING) < 105 ? KITE_ROOST_CLEARING : null,
     build: (s, lvl) => ({
       summary: 'Carrion kites are migrating over the Wormgrave, and they are hungry.',
       rewards: { xp: happenXp(lvl), gold: happenGold(lvl), items: [['kite_feather', 4]] },
       steps: [{
+        id: 'approach', title: 'Wings Over the Grave', timeLimit: 85,
+        journal: 'The flock circles a clearing beyond the Skull. Follow it to the bones if you want to hunt.',
+        onStart: [{ do: 'cue', id: 'kite_migration', arg: arg(s) }],
+        objectives: [{ type: 'reach', at: { ...s, r: 32 }, text: 'Follow the flock beyond the Skull' }],
+      }, {
         id: 'swarm', title: 'Wings Over the Grave', timeLimit: 150, failOnDeath: true,
         journal: 'Bring enough of them down and the swarm will break.',
         onStart: [
-          { do: 'cue', id: 'kite_migration', arg: arg(s) },
-          { do: 'spawn', enemy: 'kite', count: 10, x: s.x, z: s.z, r: 34, level: lvl, tag: 'hap_kite_migration', aggro: true },
-          { do: 'spawn', enemy: 'kite_storm', count: 1, x: s.x, z: s.z, r: 20, level: lvl + 1, tag: 'hap_kite_migration', rank: 'rare', aggro: true },
+          { do: 'spawn', enemy: 'kite', count: 10, x: s.x, z: s.z, r: 34, level: lvl, tag: 'hap_kite_migration', aggro: false },
+          { do: 'spawn', enemy: 'kite_storm', count: 1, x: s.x, z: s.z, r: 20, level: lvl + 1, tag: 'hap_kite_migration', rank: 'rare', aggro: false },
         ],
         objectives: [
-          { type: 'kill', target: 'kite', count: 10, text: 'Bring down Carrion Kites' },
-          { type: 'kill', target: 'kite_storm', count: 1, optional: true, text: 'Bring down the Stormwing leading them', bonus: { xp: optionalXp(lvl) } },
+          { type: 'kill', target: 'kite', tag: 'hap_kite_migration', count: 10, text: 'Bring down Carrion Kites' },
+          { type: 'kill', target: 'kite_storm', tag: 'hap_kite_migration', count: 1, optional: true, text: 'Bring down the Stormwing leading them', bonus: { xp: optionalXp(lvl) } },
         ],
       }],
     }),

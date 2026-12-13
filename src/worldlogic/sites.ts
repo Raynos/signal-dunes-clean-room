@@ -8,6 +8,8 @@ import { POI, MASSIFS, ERG_KEYWAY, LASTWATER_REST } from '../world/zone';
 import { UC_ROOMS } from '../quests/content/mainQuest';
 import { ROAD_CAMPS } from '../mounts/data';
 import { PULPIT_GATE } from '../world/climbs';
+import { PULPIT_HOIST } from '../world/pulpitHoist';
+import { MARROW_ACCESS, SPIRE_OUTER_KEY_REACH } from '../world/spireAccess';
 
 /** By the west shoulder of the south gate, beside Rahe’s evacuation count. */
 export const UZUR_SCOUT = { x: -6.05, z: 50.3, radius: 2.3 };
@@ -54,17 +56,18 @@ export const QUEST_SITES: SiteDef[] = [
   { id: 'erg_foundation', kind: 'foundation', prompt: 'Pry open the packed keyway', ...ERG_KEYWAY.pry, r: 3.65 },
   { id: 'spire_erg', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.erg.x, z: SPIRE.erg.z, r: 4, item: 'voice_key_erg' },
   // IV. What the Bones Know
-  { id: 'spire_wormgrave', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.marrow.x, z: SPIRE.marrow.z, r: 4, item: 'voice_key_marrow' },
+  { id: 'spire_wormgrave', kind: 'spire', prompt: 'Set the Voice-Key in the bronze socket',
+    x: MARROW_ACCESS.socket.x, z: MARROW_ACCESS.socket.z, r: MARROW_ACCESS.socket.radius, item: 'voice_key_marrow' },
   // V. Ride the Undertow
   { id: 'cradle_caller', kind: 'caller', prompt: 'Plant the Caller in the singing sand', x: -196, z: 30, r: 5, item: 'singer_caller' },
   // VI. The Third Voice
   { id: 'glass_conductor_1', kind: 'spire_conductor', prompt: 'Set a charged core in the west conductor', x: SPIRE.glass.x - 9, z: SPIRE.glass.z - 5, r: 2.4, item: 'fulgurite_core' },
   { id: 'glass_conductor_2', kind: 'spire_conductor', prompt: 'Set a charged core in the east conductor', x: SPIRE.glass.x + 9, z: SPIRE.glass.z - 5, r: 2.4, item: 'fulgurite_core' },
   { id: 'glass_conductor_3', kind: 'spire_conductor', prompt: 'Set a charged core in the south conductor', x: SPIRE.glass.x, z: SPIRE.glass.z + 10, r: 2.4, item: 'fulgurite_core' },
-  { id: 'spire_glass', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.glass.x, z: SPIRE.glass.z, r: 4, item: 'voice_key_glass' },
+  { id: 'spire_glass', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.glass.x, z: SPIRE.glass.z, r: SPIRE_OUTER_KEY_REACH, item: 'voice_key_glass' },
   // VII. The Hollow Banner
   { id: 'pulpit_gate', kind: 'gate', prompt: 'Unlock the Pulpit gate', x: PULPIT_GATE.x, z: PULPIT_GATE.z, r: 3.2, item: 'pulpit_key', setFlag: 'pulpit_gate_open' },
-  { id: 'spire_redwall', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.high.x, z: SPIRE.high.z, y: PULPIT_TOP, r: 4, item: 'voice_key_high' },
+  { id: 'spire_redwall', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.high.x, z: SPIRE.high.z, y: PULPIT_TOP, r: SPIRE_OUTER_KEY_REACH, item: 'voice_key_high' },
   // VIII. The Undercroft (the dungeon builder may re-add these at the real chime positions)
   ...chimes(1, ['erg', 'marrow', 'glass', 'high'], UC_ROOMS.hall, 4),
   ...chimes(2, ['high', 'glass', 'marrow', 'erg'], UC_ROOMS.stair, 4),
@@ -139,6 +142,8 @@ export const TARGETS: TargetDef[] = [
 /** Rest points: resting refills hp + waterskin, saves, and becomes the respawn point. */
 export const ERG_REST: SiteDef = { id: 'rest_erg_runout', kind: 'campfire', prompt: 'Rest at the Erg wayfarer’s fire',
   x: -150.4, z: 159.3, r: 2.6, gate: 'none' };
+export const KESH_REST: SiteDef = { id: 'rest_kesh', kind: 'campfire', prompt: 'Rest at Kesh’s fire',
+  x: 171.6, z: 86.7, r: 2.6, gate: 'none' };
 
 export const REST_SITES: SiteDef[] = [
   { id: 'rest_lastwater', kind: 'bed', ...LASTWATER_REST, r: 2.6, gate: 'none' },
@@ -147,8 +152,10 @@ export const REST_SITES: SiteDef[] = [
   ERG_REST,
   { id: 'rest_saltcutters', kind: 'campfire', prompt: 'Rest at the Saltcutter Camp', x: 100, z: 132, r: 2.6, gate: 'none' },
   { id: 'rest_roost', kind: 'campfire', prompt: 'Rest at the Roost', x: -89, z: -195, r: 2.6, gate: 'none' },
-  { id: 'rest_kesh', kind: 'campfire', prompt: 'Rest at Kesh\'s fire', x: 164, z: 74, r: 2.6, gate: 'none', settle: 14 },
-  { id: 'rest_listeners', kind: 'campfire', prompt: 'Rest with the Pilgrim', x: 55, z: -140, r: 2.6, gate: 'none', settle: 8 },
+  { id: PULPIT_HOIST.upperStop, kind: 'rest', prompt: 'Banner windlass', ...PULPIT_HOIST.board, r: 2.65, gate: 'none' },
+  { id: PULPIT_HOIST.lowerStop, kind: 'rest', prompt: 'Windlass landing', ...PULPIT_HOIST.landing, r: 2.65, gate: 'none' },
+  KESH_REST,
+  { id: 'rest_listeners', kind: 'campfire', prompt: 'Rest with the Pilgrim', x: 62.8, z: -139, r: 2.6, gate: 'none' },
   { id: 'rest_hidden_pool', kind: 'campfire', prompt: 'Rest at the Hidden Pool', x: 204, z: -49, r: 2.6, gate: 'none' },
 ];
 

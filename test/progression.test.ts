@@ -20,6 +20,7 @@ import { ERG_REST, TARGETS, UZUR_SCOUT } from '../src/worldlogic/sites';
 import { Targets } from '../src/worldlogic/targets';
 import { Weather } from '../src/worldlogic/weather';
 import { WorldScript } from '../src/worldlogic/world';
+import { Singer } from '../src/mounts/singer';
 
 beforeEach(() => {
   G.events = new Events();
@@ -31,6 +32,40 @@ beforeEach(() => {
   G.spawner = null;
   G.uzur = null;
   G.combat = null as unknown as typeof G.combat;
+});
+
+test('the Caller can recover a missed hook or an interrupted voyage after the first planting', () => {
+  const terrain = G.terrain;
+  G.terrain = { surfaceAt: () => 'sand', heightAt: () => 0, isLooseSand: () => true } as unknown as typeof G.terrain;
+  G.motor.pos.set(-196, 0, 30);
+  G.rpg.addItem('singer_caller');
+  const quest = 'main_05_undertow';
+  G.quests.register(MAIN_QUEST.find(q => q.id === quest)!);
+  const resume = (stepId: string, prog: number[]) => G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId, prog, status: 'active' }] });
+  const singer = new Singer();
+  try {
+    resume('caller', [0]);
+    expect(singer.callerUsableHere()).toBe(false);
+    resume('hook', [0, 0]);
+    expect(singer.callerUsableHere()).toBe(true);
+    expect(singer.useCaller()).toBe(true);
+    expect(singer.mode).toBe('called');
+    expect(singer.callerUsableHere()).toBe(false);
+
+    resume('ride', [2]);
+    singer.mode = 'riding';
+    singer.dismiss('drop');
+    expect(singer.callerUsableHere()).toBe(true);
+    expect(singer.useCaller()).toBe(true);
+    G.quests.deserialize(G.quests.serialize());
+    expect(G.quests.getTracker().find(row => row.questId === quest)?.objectives[0].have).toBe(2);
+    singer.dismiss('drop');
+    expect(singer.callerUsableHere()).toBe(true);
+    expect(G.story.has('unlock:singer_call')).toBe(false);
+  } finally {
+    singer.dispose();
+    G.terrain = terrain;
+  }
 });
 
 test('workshop recipes resolve to registered materials and charge only on a committed craft', () => {

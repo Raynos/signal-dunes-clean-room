@@ -1,3 +1,4 @@
+import type { GrapplePoint } from '../combat/grapplePoints';
 import { G } from '../core/g';
 import { catmullRom2 } from '../core/math';
 import { raycastWorld } from '../core/physics';
@@ -8,6 +9,10 @@ import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH,
 import type { Waypoint } from '../quests/questSystem';
 import { watchChuteSpine } from '../world/dressing/watchChute';
 import { ERG_RUNOUT, RAZOR_TRAIL, razorTrailDistance } from '../world/razorTrail';
+import { PULPIT_HOIST } from '../world/pulpitHoist';
+import {
+  MARROW_ACCESS, MARROW_BONE_LINE, SPIRE_ACCESSES, SPIRE_PLATFORM_RISE, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess,
+} from '../world/spireAccess';
 import { ROOST, ROOST_LEE_DECKS, ROOST_LEE_HALF_WIDTH, ROOST_LEE_LIP, ROOST_LEE_TOE, roostLeeDistance, roostLeePoint } from '../world/roostDescent';
 import { MIRROR_RADIUS, WELL_RADIUS, waterLevel } from '../world/waterLevel';
 
@@ -125,6 +130,7 @@ function doorOpen(id: string): boolean {
 export class Routes {
   private readonly edgeCosts = new Map<number, number>();
   private cache: { origin: RoutePoint; final: RoutePoint; route: RouteView; revision: string } | null = null;
+  private callerCache: { origin: Place; spot: RoutePin | null } | null = null;
 
   readonly floors = ROUTE_FLOORS;
   readonly roads = ROAD_POINTS;
@@ -158,10 +164,10 @@ export class Routes {
     const from = locate({ x: m.x, y: mounted ? surfaceY(m.x, m.z) : m.y, z: m.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
     const final = locate(pin);
     const revision = ['door1', 'door2', 'door3', 'secret'].map((door) => Number(doorOpen(door))).join('') +
-      Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('sink_open')) + Number(mounted) +
+      Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('spire_lit:spire_redwall')) + Number(!!G.story?.has?.('sink_open')) + Number(mounted) +
       (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
-    if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < (from.floor === 'surface' ? 4 : 1.75) && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
+    if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && final.near === c.final.near && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < (from.floor === 'surface' ? 4 : 1.75) && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
       return c.route;
     }
     const route = this.build(from, final, mounted);
@@ -182,6 +188,30 @@ export class Routes {
     return this.surfacePath(from, goal, wide) ?? [];
   }
 
+  /** Find sand broad enough for the Singer's pass and reachable from the Sink rim. */
+  callerGround(): RoutePin | null {
+    const m = G.motor?.pos, nav = G.singer?.nav;
+    if (!m || !nav?.built || G.dungeon?.inside) return null;
+    const cached = this.callerCache;
+    if (cached && dist3(m, cached.origin) < 1.8) return cached.spot;
+    const origin = { x: m.x, y: m.y, z: m.z };
+    const save = (spot: RoutePin | null) => { this.callerCache = { origin, spot }; return spot; };
+    const sand = (x: number, z: number) => !!G.terrain?.isLooseSand(x, z) && nav.sandClear(x, z) >= 7;
+    const name = 'Find open sand to plant the Caller';
+    if (sand(m.x, m.z)) return save({ ...origin, name, near: 2.2 });
+    const bearing = Math.atan2(m.z - SINK.z, m.x - SINK.x);
+    const known: RoutePoint[] = [];
+    for (const radius of [7, 12, 19, 27, 36, 46]) for (const turn of [0, -1, 1, -2, 2, -3, 3, 4]) {
+      const a = bearing + turn * Math.PI / 4;
+      const x = m.x + Math.cos(a) * radius, z = m.z + Math.sin(a) * radius;
+      if (!sand(x, z)) continue;
+      const patch = { ...point(x, z, name), near: 2.2 };
+      if (this.clear(origin, patch)) return save(patch);
+      if (known.length < 4) known.push(patch);
+    }
+    return save(known.find(p => this.surfacePath(origin, p)) ?? null);
+  }
+
   private build(from: RoutePoint, final: RoutePoint, mounted: boolean): RouteView {
     let path: RoutePoint[];
     let blocked = false;
@@ -191,18 +221,27 @@ export class Routes {
     } else if (dist2(final, POI.razor_crest) < 2) {
       ({ path, blocked, action } = this.razorRoute(from, mounted));
     } else {
-      const climb = this.climbApproach(from, final);
-      const surfaceTarget = climb?.[0] ?? final;
-      const descent = this.roostDescent(from, surfaceTarget) ?? this.watchDescent(from, surfaceTarget);
+      const climb = this.climbApproach(from, final, mounted);
+      if (climb && !climb.walkTo) {
+        return this.finishRoute(from, final, climb.path, false);
+      }
+      const surfaceTarget = climb?.walkTo ?? final;
+      const descent = this.roostDescent(from, surfaceTarget) ?? this.spireDescent(from, surfaceTarget) ?? this.watchDescent(from, surfaceTarget);
+      const hoist = this.pulpitDescent(descent.at(-1) ?? from, surfaceTarget);
+      if (hoist) descent.push(...hoist.path);
       const entry = descent.at(-1) ?? from;
       const ride = mounted && !descent.length;
-      const erg = this.ergApproach(entry, surfaceTarget, ride);
-      const turns = erg?.path ?? this.destinationPath(entry, surfaceTarget, ride);
-      action = erg?.action;
+      const approach = this.ergApproach(entry, surfaceTarget, ride) ?? this.spireApproach(entry, surfaceTarget, ride);
+      const turns = approach?.path ?? this.destinationPath(entry, surfaceTarget, ride);
+      action = hoist && dist2(from, hoist.board) < PULPIT_HOIST.board.radius && Math.abs(from.y - hoist.board.y) < 2.6 ? hoist.board : approach?.action;
       path = [...descent, ...(turns ?? this.partialSurface(entry, surfaceTarget))];
       blocked = !turns;
-      if (turns && climb) path.push(...climb.slice(1));
+      if (turns && climb) path.push(...climb.path);
     }
+    return this.finishRoute(from, final, path, blocked, action);
+  }
+
+  private finishRoute(from: RoutePoint, final: RoutePoint, path: RoutePoint[], blocked: boolean, action?: RoutePoint): RouteView {
     const close = (p: RoutePoint) => p.name === 'Climb the windward shoulder' && p.z < 86
       ? dist2(from, p) < 1.15 && Math.abs(from.y - p.y) < 1.5
       : within(from, p, p.floor === 'surface' ? (p.name.includes('chute') ? 3 : 1.5) : 1.7);
@@ -261,6 +300,70 @@ export class Routes {
     }
     const arrival = this.destinationPath(last, final, wide);
     return arrival ? [...path, ...arrival] : null;
+  }
+
+  private spireHeight(access: SpireAccess): number {
+    const { x, z } = access.centre;
+    return spireBase(access, surfaceY(x, z)) + SPIRE_PLATFORM_RISE;
+  }
+
+  private onSpireDais(from: RoutePoint, access: SpireAccess): boolean {
+    const lift = from.y - this.spireHeight(access);
+    return dist2(from, access.centre) < 6.6 && lift > -0.5 && lift < 1.65;
+  }
+
+  private spireDescent(from: RoutePoint, final: RoutePoint): RoutePoint[] | null {
+    const access = SPIRE_ACCESSES.find(v => dist2(final, v.centre) > 7.2 && this.onSpireDais(from, v));
+    if (!access) return null;
+    const top = point(access.top.x, access.top.z, 'Leave by the lantern stair', this.spireHeight(access));
+    return [top, point(access.foot.x, access.foot.z, 'Return to open ground')];
+  }
+
+  private pulpitDescent(from: RoutePoint, final: RoutePoint): { path: RoutePoint[]; board: RoutePoint } | null {
+    const lift = PULPIT_HOIST;
+    const mesa = lift.massif;
+    if (!G.story?.has?.('spire_lit:spire_redwall') || from.y < mesa.top - 4 || dist2(from, mesa) > mesa.rx + 7 ||
+      (final.y > mesa.top - 8 && dist2(final, mesa) < mesa.rx + 4)) return null;
+    const board = point(lift.board.x, lift.board.z, 'Ride the Banner windlass down', lift.board.y);
+    // The rim is mesh stone above the underlying heightfield. Use the summit's
+    // actual walking plane when the ordinary ground samples drop below it.
+    const stairs = this.surfacePath(from, board) ?? this.walkInside(from, board);
+    if (!stairs) return null;
+    return { path: [...stairs, point(lift.landing.x, lift.landing.z, 'Leave the windlass landing')], board };
+  }
+
+  private spireApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; action?: RoutePoint } | null {
+    const access = SPIRE_ACCESSES.find(v => dist2(final, v.socket) < 0.75 ||
+      (dist2(final, v.centre) < 1 && (final.near ?? 0) < 6));
+    const marrow = MARROW_ACCESS.centre;
+    const marrowGrounds = dist2(final, marrow) < 1 && (final.near ?? 0) >= 18;
+    if (!marrowGrounds && !access) return null;
+    const path: RoutePoint[] = [];
+    let last = from;
+    if ((marrowGrounds || access === MARROW_ACCESS) && from.z < -138 && MARROW_BONE_LINE.some(([x, z]) => dist2(from, { x, z }) < 23)) {
+      for (const [x, z] of MARROW_BONE_LINE) {
+        if (z <= from.z + 1.15) continue;
+        const turn = point(x, z, 'Follow the dry shoulder toward Marrow');
+        const leg = this.surfacePath(last, turn, mounted);
+        if (!leg) return null;
+        path.push(...leg);
+        last = turn;
+        if (marrowGrounds && final.near && dist2(turn, final) < final.near * 0.9) return { path };
+      }
+    }
+    if (!access) return null;
+    const summit = this.spireHeight(access);
+    const socket = point(access.keyLanding.x, access.keyLanding.z, final.name, summit + 0.17);
+    if (this.onSpireDais(from, access)) return { path: [socket] };
+    const foot = point(access.foot.x, access.foot.z, 'Reach the lantern stair');
+    const top = point(access.top.x, access.top.z, 'Climb the lantern stair to the socket', summit);
+    const dx = from.x - access.centre.x, dz = from.z - access.centre.z;
+    const run = dx * Math.sin(access.face) + dz * Math.cos(access.face);
+    const side = dx * Math.cos(access.face) - dz * Math.sin(access.face);
+    if (mounted && dist2(from, foot) < 6) return { path: [foot, top, final], action: { ...from, name: 'Dismount at the lantern stair' } };
+    if (!mounted && run <= access.outer + 0.75 && run > 5.5 && Math.abs(side) < SPIRE_STAIR_WIDTH * 0.47) return { path: [top, socket] };
+    const approach = this.surfacePath(last, foot, mounted);
+    return approach ? { path: [...path, ...approach, top, socket] } : null;
   }
 
   private razorRoute(from: RoutePoint, mounted: boolean): { path: RoutePoint[]; blocked: boolean; action?: RoutePoint } {
@@ -338,17 +441,32 @@ export class Routes {
     return descent;
   }
 
-  private climbApproach(from: RoutePoint, final: RoutePoint): RoutePoint[] | null {
+  private climbApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { walkTo?: RoutePoint; path: RoutePoint[] } | null {
     const plateau = MASSIFS.find((m) => final.y >= m.top - 6 && dist2(m, final) < Math.min(m.rx, m.rz) + 5);
     if (!plateau || from.y >= plateau.top - 3) return null;
-    if (plateau.id === 'lastwater_rock') return [point(-34, 4, 'Reach the Lastwater Rock lash ledges'), final];
+    if (plateau.id === 'lastwater_rock') return { walkTo: point(-34, 4, 'Reach the Lastwater Rock lash ledges'), path: [final] };
     const climb = CLIMBS.find((c) => c.massif === plateau.id);
     if (!climb) return null;
     const foot = climbFoot(climb.id);
-    const first = climb.id === 'pulpit' && !G.story?.has?.('pulpit_gate_open')
-      ? point(PULPIT_GATE.x, PULPIT_GATE.z, 'Pulpit Gate')
-      : point(foot.x, foot.z, `Lash stages to ${final.name}`);
-    return [first, final];
+    if (climb.id === 'pulpit' && !G.story?.has?.('pulpit_gate_open')) {
+      return { walkTo: { ...point(PULPIT_GATE.x, PULPIT_GATE.z, 'Unlock the Pulpit gate'), near: 3.2 }, path: [] };
+    }
+    const grips: readonly GrapplePoint[] = G.grapplePoints?.list ?? [];
+    const stages = grips.filter(p => p.enabled && p.kind === 'stage' && p.src.startsWith(`${climb.id}_`))
+      .sort((a, b) => a.pos.y - b.pos.y);
+    const walkTo = point(foot.x, foot.z, 'Reach the marked lash climb');
+    const atFoot = dist2(from, walkTo) < 3.75 && Math.abs(from.y - walkTo.y) < 3;
+    if (atFoot && mounted) return { path: [{ ...walkTo, name: 'Dismount for the lash climb' }] };
+    const current = mounted ? -1 : stages.findIndex(({ pos }) => dist2(from, pos) < 4.75 && Math.abs(from.y - pos.y) < 3);
+    const remaining = stages.slice(current + 1).map(({ pos }) => point(pos.x, pos.z, 'Lash to the next timber deck', pos.y));
+    const last = stages.at(-1)?.pos;
+    if (last) {
+      const rim = grips.filter(p => p.enabled && p.kind === 'rim' && p.massif?.id === plateau.id)
+        .reduce<GrapplePoint | undefined>((nearest, grip) =>
+          !nearest || dist3(grip.pos, last) < dist3(nearest.pos, last) ? grip : nearest, undefined);
+      if (rim) remaining.push(point(rim.pos.x, rim.pos.z, 'Lash over the rim', rim.pos.y));
+    }
+    return { walkTo: stages.length && (atFoot || current >= 0) ? undefined : walkTo, path: [...remaining, final] };
   }
 
   private dungeonPath(from: RoutePoint, final: RoutePoint): { path: RoutePoint[]; blocked: boolean } {

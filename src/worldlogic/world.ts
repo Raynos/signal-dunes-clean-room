@@ -6,12 +6,14 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import type { CombatApi } from '../core/contracts';
 import { POI, PLAY_HALF } from '../world/zone';
+import { isPulpitHoistStop } from '../world/pulpitHoist';
 import { saveGame } from '../rpg/save';
 import { LOST_CAMELS } from '../mounts/data';
 import type { Interactables, InteractDef } from './interact';
 import type { QuestGate } from './questGate';
 import type { Weather } from './weather';
 import type { Discovery } from './discovery';
+import { PulpitHoist } from './pulpitHoist';
 import {
   BOARD_SITE, DUNGEON_SITES, ERG_REST, FOUND_SITES, QUEST_SITES, REST_SITES, SHOP_SITES, UZUR_SCOUT, type SiteDef,
 } from './sites';
@@ -33,6 +35,7 @@ interface Seed {
 }
 
 export class WorldScript {
+  readonly pulpitHoist: PulpitHoist;
   /** Story props and their physical attachment points, read by traversal and presentation. */
   readonly lesson = { load: { pos: new THREE.Vector3(), active: false, caught: false, age: 0 }, foundationExposed: false };
   readonly conduction = { active: false, age: 0, from: new THREE.Vector3(), to: new THREE.Vector3() };
@@ -62,6 +65,7 @@ export class WorldScript {
   ) {
     this.registerAll();
     this.registerLessons();
+    this.pulpitHoist = new PulpitHoist(interact);
     const ev = G.events;
     if (!ev) return;
     this.offs.push(ev.on('story:cue', (p) => this.onCue(p.id, p.arg)));
@@ -121,7 +125,11 @@ export class WorldScript {
       } else this.site(s);
     }
     for (const s of FOUND_SITES) this.site(s);
-    for (const s of REST_SITES) this.site(s, s.id === ERG_REST.id ? { enabled: () => this.canRestAtErg() } : {});
+    for (const s of REST_SITES) {
+      if (s.id === ERG_REST.id) this.site(s, { enabled: () => this.canRestAtErg() });
+      else if (isPulpitHoistStop(s.id)) this.site(s, { enabled: () => false });
+      else this.site(s);
+    }
     for (const s of DUNGEON_SITES) {
       if (s.kind === 'dungeon_enter') {
         this.site(s, {
@@ -510,6 +518,7 @@ export class WorldScript {
   }
 
   update(dt: number): void {
+    this.pulpitHoist.update(dt);
     this.scoutReturn(dt);
     this.updateLessons(dt);
     if (this.seeds.length && !G.happenings?.frozen) {
