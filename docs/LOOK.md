@@ -4,7 +4,7 @@ A wind-carved desert kept alive by hand. Low dawn for First Sight, clear midday 
 
 ## Read receipts
 
-The remaster note, ten laws, §§1–3, 5, 7 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
+The remaster note, ten laws, §§1–3, 5, 7, 9 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
 
 | Section | Interface | Initial values and traps |
 |---|---|---|
@@ -31,6 +31,11 @@ The remaster note, ten laws, §§1–3, 5, 7 and 11 and reference notes on rende
 | §7.5–7.9 | Skin, lid and expression material | Separate eye regions, 0.3 s attention, weighted corners. Inspect in side light and dialogue. |
 | §7.10 | Bounded skinned mesh | Bind sphere ×1.5 + 1.5 m in object space. Check every gait and projected shadow. |
 | §7.11–7.12 | Code bodies and garment construction | Model silhouettes first. Layered cloth, thick lids. Test against actual rig. |
+| §9.1–9.1b | Hot rim | 2.6 power, 0.9 gain, 0.015 centre. Verify coverage before intensities. |
+| §9.2–9.3 | Dust and rings | 0.5–1.6 m lens fade, 420 px cap. Same warning within 0.5 m, 15% scale only once. |
+| §9.4 | Blocker fade | Mask posts and foliage in a 0.45–0.8 m cone. Keep walls solid and leave shadows. |
+| §9.5–9.5b | First shot and camera arm | 0.22 m lens, smooth return, swing increments of 0.15 rad, actual projected feet and chest in three layouts. |
+| §9.5c–9.7 | Aim, effects, composition | Hold hand lighting to sky and canopy visibility. Follow threat projection, respect manual input, avoid white flashes. |
 | §11.2, §11.5, §11.9 | Evidence and targets | All original lenses. Additional unassisted input and anonymous review separate from staged or generated work. Five gaps max per reference. |
 
 ## Baseline and directions
@@ -86,3 +91,7 @@ The combined slopes of the large Razor and transverse dunes reached 40.51° on a
 ### Night and cloud
 
 [Early in-engine checks](look/baseline/cloud-check.jpg). Top four use the second cirrus pass. Bottom pair are the first sky iteration. A warped field with a 0.32 coefficient looked like smoke rising from the Pulpit. Reducing warp to 0.087, adding fine tears and breaking it up with the envelope made the darker zenith visible. The larger moon uses a seeded relief map lit at runtime. Shadowed geometry, especially night town, still needs the light and material passes. All ten desktop sky takes on the first run, and five on the second, compiled and drew.
+
+### The moving mountain
+
+Independent matrices per rock, original scene graph for simulation, bounded draws for body and crust, skip hidden index ranges. Compare `--q nocull=sleeper` to default. Boss Dusk fell 265 → 165 desktop and 264 → 164 portrait, unchanged triangle counts. Across eight desktop and portrait views, peak normalized JPEG RMSE was 0.00072. The first version accidentally submitted 110,984 dormant body triangles through the shared summit material until the index range was trimmed.
