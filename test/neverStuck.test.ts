@@ -25,7 +25,7 @@ import { Player } from '../src/entities/player';
 import { Camels, stepOffSpot } from '../src/mounts/camels';
 import { CAMEL_HERDS, CAMP_CAMELS, PEN, ROAD_CAMPS } from '../src/mounts/data';
 import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
-import { REST_SITES } from '../src/worldlogic/sites';
+import { ERG_REST, REST_SITES } from '../src/worldlogic/sites';
 
 const X = 20, Z = 196;
 let y0 = 0;
@@ -499,6 +499,8 @@ describe('Continue from a known stop', () => {
     expect(atOpen()).toBe(true);
     expect(motor.pos.x).toBeCloseTo(-8, 1);
     expect(motor.pos.z).toBeCloseTo(14, 1);
+    const previous = G.worldState;
+    G.worldState = { ergRestReached: true };
     for (const site of REST_SITES) {
       G.events.emit('world:interact', { id: site.id, kind: site.kind });
       player.setRespawn(138, -178, 1);
@@ -518,13 +520,14 @@ describe('Continue from a known stop', () => {
       G.events.emit('world:discover', { poi: 'lastwater', name: 'Lastwater', kind: 'town', xp: 0 });
       expect(h.save()).toEqual(data);
     }
+    G.worldState = previous;
   });
 
   test('unknown stops, tampered coordinates and changed worlds leave the safe start in place', () => {
     const player = new Player(), h = player.restSave();
     const start = startSpot();
     motor.teleport(start.x, start.y, start.z);
-    for (const [stop, sameWorld] of [['sleeper_crown', true], ['rest_kesh', false], [null, true]] as const) {
+    for (const [stop, sameWorld] of [['sleeper_crown', true], [ERG_REST.id, true], ['rest_kesh', false], [null, true]] as const) {
       h.load({ stop, town: true, x: 138, y: 70, z: -178 }, { sameWorld });
       expect(h.save()).toEqual({ stop: null, town: false });
       expect(motor.pos.x).toBeCloseTo(start.x);
