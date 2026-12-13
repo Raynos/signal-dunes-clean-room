@@ -910,8 +910,9 @@ export class Hud {
       this.trackerHtml = html;
       this.tracker.innerHTML = html;
     }
-    const event = list.find((e) => e.kind === 'happening');
-    const cart = G.happenings?.caravan;
+    const roadVisible = !G.dungeon?.inside && !G.happenings?.frozen;
+    const event = roadVisible ? list.find((e) => e.kind === 'happening') : undefined;
+    const cart = roadVisible ? G.happenings?.caravan : undefined;
     const eventTitle = event?.title ?? (cart ? 'Caravan Under Attack' : '');
     const participants = Array.isArray(cart?.participants) ? cart.participants.length : Number(cart?.participants ?? 0);
     const detail = cart?.flank ?? event?.objectives?.find((o: any) => !o.done)?.text ?? '';

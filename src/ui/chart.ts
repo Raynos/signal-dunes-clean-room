@@ -165,7 +165,7 @@ export class Chart {
     const allowed = FLOOR_ROOMS[this.floor];
     return UNDERCROFT_LAYOUT.rooms.filter((r) => allowed.includes(r.id) && r.id !== 'passage' && r.id !== 'reliquary' && (r.id !== 'supply' || G.dungeon?.doorOpen?.('supply'))).map((r) => ({
       id: r.id, x: r.anchor?.x ?? (r.min.x + r.max.x) / 2, z: r.anchor?.z ?? (r.min.z + r.max.z) / 2, y: r.floorY,
-      name: r.name, kind: 'dungeon', floor: this.floor,
+      name: r.id === 'landing' ? 'Sink landing' : r.name, kind: 'dungeon', floor: this.floor,
     }));
   }
 
