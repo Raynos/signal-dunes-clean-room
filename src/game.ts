@@ -18,6 +18,7 @@ import { bootCombat } from './combat';
 import { installAudioDirector, directorUpdate } from './audio/director';
 import { Fx } from './render/fx';
 import { installVisuals } from './render/visuals';
+import { escortVisual } from './render/escortVisual';
 import { Tracks } from './render/tracks';
 import { PlayerWeapons } from './render/humans';
 import { SingerVisual } from './render/singerVisual';
@@ -53,6 +54,7 @@ export async function startGame(stage: Stage) {
   G.tracks = tracks;
   const weapons = new PlayerWeapons(playerRig);
   const singerVis = new SingerVisual();
+  const wagon = escortVisual();
 
   const quests = initQuests();
   quests.registerSaves(registerSave);
@@ -151,6 +153,7 @@ export async function startGame(stage: Stage) {
     G.terrainMesh.contact(playerRig);
     weapons.update(rawDt);
     singerVis.update(dt);
+    wagon(dt);
     sites.update(dt);
     dungeonVis.update(dt);
     ui.update(rawDt);
