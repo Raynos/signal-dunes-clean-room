@@ -22,6 +22,7 @@ import { UndercroftSignals } from './signals';
 import { UNDERCROFT_LAYOUT, roomAt, type DoorSlot, type Room, type Shape, type TrapDef, type UndercroftLayout } from './layout';
 
 const QUEST = 'main_08_undercroft';
+const ESCAPE_QUEST = 'main_09_mountain_walks';
 /** Quest steps whose completion clears / opens a room (for loads mid-quest). */
 const ROOM_KILL_STEP: Record<string, string> = { hall: 'hall', stair: 'stair', loft: 'loft' };
 const CHORD_STEP = ['chord1', 'chord2', 'chord3'];
@@ -439,9 +440,19 @@ export class Undercroft {
     return true;
   }
 
+  private carryingHeartToSurface(): boolean {
+    return G.quests?.currentStep?.(ESCAPE_QUEST)?.id === 'climb_out';
+  }
+
   /** A marked return line starts on reached, settled stone after a Continue. */
   resumePoint(): Footing | null {
     if (this.cantorMemory || this.inside || !this.sinkEnterable()) return null;
+    if (this.state.cantorDead) {
+      const { supply_door, exit_shortcut, heart } = this.layout.points;
+      // Return to the actual reached floor. Leave the supply room clear of its bench and rope.
+      if (this.carryingHeartToSurface()) return { x: supply_door.x - 4, y: exit_shortcut.y, z: exit_shortcut.z, yaw: exit_shortcut.yaw };
+      return { x: heart.x, y: heart.y, z: heart.z + 2.7, yaw: heart.yaw + Math.PI };
+    }
     if (this.state.cantorPhase > 1 && !this.state.cantorDead) {
       const r = this.layout.ramps.find((r) => r.id === 'ramp_flight2')!;
       return { x: r.x0 + 2.4, y: r.y0, z: r.z0, yaw: Math.PI / 2 };
@@ -483,7 +494,7 @@ export class Undercroft {
         // Give the first view out of the supply passage to the mountain.
         // Turn once, under the rope fade, while the player has no reference
         // to the surface. Every look from that first frame belongs to them.
-        const emerging=G.quests?.currentStep?.('main_09_mountain_walks')?.id==='climb_out';
+        const emerging=this.carryingHeartToSurface();
         const dx=SLEEPER.x-s.x,dz=SLEEPER.z-s.z;
         const yaw=emerging?Math.atan2(-dx,-dz):s.yaw;
         m?.teleport?.(s.x, s.y + 0.2, s.z, yaw);
@@ -493,6 +504,7 @@ export class Undercroft {
         }
         this.setInside(false);
         this.log.exits++;
+        if (emerging) G.story?.set?.('undercroft_escaped_with_heart');
       }
       G.events?.emit('ui:fade', { to: 0, dur: 0.7 });
     }

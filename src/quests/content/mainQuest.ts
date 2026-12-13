@@ -749,9 +749,9 @@ const ch9: QuestDef = {
   steps: [
     {
       id: 'climb_out', title: 'Out of the Dark', setPiece: true,
-      journal: 'The Undercroft is shaking itself apart. Get to the surface.',
+      journal: 'The Undercroft is shaking itself apart. Take the keeper’s supply rope to the surface.',
       onStart: [{ do: 'cue', id: 'undercroft_quake' }, { do: 'flag', flag: 'lastwater_evacuating' }],
-      objectives: [{ type: 'reach', at: { poi: 'the_sink', r: 26 }, minY: -20, text: 'Climb out of the Sink' }],
+      objectives: [{ type: 'flag', flag: 'undercroft_escaped_with_heart', text: 'Climb out of the Sink' }],
       onComplete: [
         { do: 'cue', id: 'sleeper_wakes' },
         { do: 'flag', flag: 'sleeper_awake' },

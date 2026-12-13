@@ -248,6 +248,12 @@ describe('route service', () => {
       place(74, 156, -68);
       const court = { x: 64, y: -86, z: 166, name: 'The Cantor' };
       expect(routes.routeTo(court)?.next.name).toBe('Choir balcony');
+      for (const [x,z,y] of [[88.89,163.40,-69.26],[88.81,165.49,-71.14],[89,168,-73.4]]) {
+        place(x,z,y);
+        const view = routes.routeTo(court)!;
+        expect(view.blocked).toBe(false);
+        expect(view.next).toMatchObject({ name: 'Stair turn', x: 89, z: 172, y: -77 });
+      }
     } finally {
       G.dungeon = previous;
     }
@@ -294,6 +300,66 @@ describe('route service', () => {
       Object.assign(G, previous);
     }
   });
+
+  test('a reached escape Continue returns to the supply room and wakes the Sleeper only on leaving it', () => {
+    const previous = {...G};
+    const d = new Duel(57.7, 73.1, 15, [], 60);
+    const story = G.story = new Story(), dungeon = G.dungeon = new Undercroft();
+    const routes = G.routes = new Routes(), interact = G.interact = new Interactables();
+    const gate = new QuestGate(), weather = new Weather();
+    const world = new WorldScript(interact, gate, weather, new Discovery());
+    const id = 'main_09_mountain_walks';
+    const quests = G.quests = new QuestSystem(MAIN_QUEST.filter(q => q.id === id));
+    const beats: string[] = [];
+    G.events.on('story:cue', e => { if (e.id === 'sleeper_wakes') beats.push(e.id); });
+    try {
+      (dungeon as unknown as { registerInteracts(): void }).registerInteracts();
+      dungeon.state.cantorDead = true;
+      story.set('sink_open');
+      story.set('truth_known');
+      d.rpg.addItem('signal_heart');
+      quests.deserialize({ v:2, quests:[{ id, status:'active', stepId:'climb_out', prog:[0] }] });
+      quests.update(1);
+      expect(quests.currentStep(id)?.id).toBe('climb_out');
+      expect(story.has('sleeper_awake')).toBe(false);
+      expect(beats).toEqual([]);
+      const route = routes.tracked()!;
+      expect(route.blocked).toBe(false);
+      expect(route.path.some(p => /reached Undercroft landing/i.test(p.name))).toBe(true);
+      const { x, y, z } = UNDERCROFT_LAYOUT.points.exit_shortcut;
+      expect(route.final).toMatchObject({ x, y, z, floor:'cantor' });
+      const resumed = interact.get('sink_resume')!;
+      d.motor.teleport(resumed.x,resumed.gy,resumed.z,0);
+      expect(interact.useNearby('sink_resume')).toBe(true);
+      d.beforeActors = dt => { dungeon.update(dt); quests.update(dt); };
+      d.frame(90);
+      expect(dungeon.room?.id).toBe('supply');
+      expect(d.motor.pos.y).toBeCloseTo(-86, 1);
+      expect(story.has('sleeper_awake')).toBe(false);
+      const rope = interact.get('uc_shortcut')!;
+      d.aim.set(rope.x,rope.gy + 1.55,rope.z);
+      d.walk(0,1);
+      d.until(() => interact.alternatives().some(p => p.id === rope.id), 4);
+      d.walk(0,0);
+      expect(interact.useNearby(rope.id)).toBe(true);
+      expect(quests.currentStep(id)?.id).toBe('climb_out');
+      d.until(() => !dungeon.inside, 2);
+      const surface = dungeon.surface();
+      expect(d.motor.pos.x).toBeCloseTo(surface.x, 1);
+      expect(d.motor.pos.z).toBeCloseTo(surface.z, 1);
+      expect(quests.currentStep(id)?.id).toBe('it_walks');
+      expect(story.has('sleeper_awake')).toBe(true);
+      expect(beats).toEqual(['sleeper_wakes']);
+    } finally {
+      quests.dispose();
+      world.dispose();
+      gate.dispose();
+      weather.dispose();
+      dungeon.dispose();
+      d.close();
+      Object.assign(G, previous);
+    }
+  }, 30_000);
 
   test('the seven Glassfall strikes connect on real salt and leave a walkable way between the circles', () => {
     const previous = { happenings: G.happenings, quests: G.quests, interact: G.interact, dialog: G.dialog, dungeon: G.dungeon };

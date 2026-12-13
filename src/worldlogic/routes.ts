@@ -145,7 +145,8 @@ function stairProgress(p: RoutePoint): number {
   const [first, last] = SLOT_BY_FLOOR[p.floor];
   let best = first;
   let distance = Infinity;
-  for (let i = Math.max(first - 1, 0); i <= Math.min(last, STAIRS.length - 2); i++) {
+  // A ramp may belong to the next chart floor before the courier crosses its height cutoff.
+  for (let i = Math.max(first - 1, 0); i <= Math.min(last + 1, STAIRS.length - 2); i++) {
     const a = STAIRS[i], b = STAIRS[i + 1];
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz)));
