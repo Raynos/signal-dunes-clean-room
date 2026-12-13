@@ -11,6 +11,48 @@ import { buildWorld } from './world';
 const points=[[-128,116],[-126,125],[-128,133],[-130.7,141.9],[-138,150],[-149,162],[-164,179],[-174,194]];
 beforeAll(async()=>{await buildWorld()},90_000);
 
+it('Continue and Jun remain quiet when ordinary packs stream into Saltcutter Camp',()=>{
+  const d=new Duel(98.75,132.84,8,[],30,513);
+  const p=SPAWN_POINTS.find(s=>s.id==='str_e1')!;
+  const aggro:string[]=[];
+  G.events.on('actor:aggro',e=>aggro.push((e.actor as any).packId));
+  try{
+    expect(validSpawn(p.x,p.z)).toBe(true);
+    d.player.restSave().load({stop:'rest_saltcutters',town:true},{sameWorld:true} as any);
+    expect(Math.hypot(d.motor.pos.x-100,d.motor.pos.z-132)).toBeLessThanOrEqual(6);
+    d.spawner.suppressed=false;
+    d.frame(240);
+    d.motor.teleport(104,G.terrain.heightAt(104,129)+.12,129);
+    d.frame(300);
+    expect(aggro).toEqual([]);
+    expect(d.received).toBe(0);
+    expect(G.threats.count).toBe(0);
+  }finally{d.close();}
+},30000);
+
+it('a live charge stops at the fire, while a quest defender can still fight',()=>{
+  const d=new Duel(89,132,8);
+  try{
+    const e=d.spawn({id:'strider',x:78,z:132,yaw:-Math.PI/2,level:8,pointId:'str_e1'});
+    e.aimPoint(d.aim);
+    d.until(()=>e.atkPh===2 && e.atk?.id==='charge' && e.pos.x>81);
+    expect(G.threats.count).toBe(1);
+    d.motor.teleport(98.75,G.terrain.heightAt(98.75,132.84)+.1,132.84);
+    d.frame();
+    expect(e.mode).toBe('return');
+    expect(G.threats.count).toBe(0);
+    expect(e.hitPlayer(1,'crush',1,1)).toBe(false);
+    expect(d.received).toBe(0);
+    const [quest]=d.spawner.spawnGroup('strider',1,89,132,0,{level:8,tag:'defend',aggro:true});
+    expect(quest.mode).toBe('combat');
+    expect(G.threats.eligible(e)).toBe(false);
+    G.events.emit('combat:shoot',{attacker:d.player,weapon:'bow_horn'});
+    expect(G.threats.eligible(e)).toBe(true);
+    G.events.emit('world:interact',{id:'rest_saltcutters',kind:'campfire'});
+    expect(G.threats.eligible(e)).toBe(false);
+  }finally{d.close();}
+},30000);
+
 it('keeps the optional nests on valid ground including the guaranteed rare',()=>{
   for(const id of ['sk_erg_2','jk_erg_1','jk_erg_2','ray_razor','ray_erg_2','bur_erg_2','bur_erg_4']) {
     const p=SPAWN_POINTS.find(s=>s.id===id)!;
