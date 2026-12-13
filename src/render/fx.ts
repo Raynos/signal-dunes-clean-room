@@ -669,6 +669,9 @@ export class Fx {
           this.strikeLines.add(kind==='echo_cord', x,y,z,e.tx,e.ty,e.tz);
         }
         break;
+      case 'rusk_fall':
+        this.sparks(x,y,z,5,2.4,1.55,0.71,2.8,dx,0.2,dz);
+        break;
       case 'wake_spray': {
         // A dark falloff in the lee is easier to read against the spray.
         // The chip trajectories start on the displaced surface, not the dune.
