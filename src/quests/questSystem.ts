@@ -1019,7 +1019,7 @@ export class QuestSystem {
       case 'reach': {
         if (o.away) return null;
         const s = spotOf(o.at);
-        return s ? { x: s.x, y: o.minY ?? s.y, z: s.z, near: s.r } : null;
+        return s ? { x: s.x, y: s.y ?? o.minY, z: s.z, near: s.r } : null;
       }
       case 'discover': {
         const p = POI[o.poi];

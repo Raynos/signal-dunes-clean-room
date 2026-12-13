@@ -206,6 +206,41 @@ describe('route service', () => {
     expect(view.path[0]).not.toEqual(view.final);
   });
 
+  test('keeps the watch-post uphill until reached and then guides the courier down to Brask', () => {
+    const previous = { quests: G.quests, motor: G.motor, camels: G.camels };
+    const id = 'main_02_lastwater';
+    const quests = G.quests = new QuestSystem(MAIN_QUEST.filter(q => q.id === id));
+    G.camels = null;
+    const routes = new Routes();
+    try {
+      quests.deserialize({ v: 2, quests: [{ id, status: 'active', stepId: 'rock', prog: [1, 0] }] });
+      const watch = quests.getWaypoints().find(p => p.questId === id)!;
+      expect(watch.y).toBeGreaterThan(12);
+      expect(watch.near).toBe(9);
+      const final = { ...watch, name: watch.label, id };
+      place(-34, 4);
+      expect(routes.routeTo(final)?.path.map(p => p.name)).toContain('Reach the Lastwater Rock lash ledges');
+      place(-29, -8.7, 13.6);
+      const onRock = routes.routeTo(final)!;
+      expect(onRock.blocked).toBe(false);
+      expect(onRock.distance).toBeLessThan(12);
+      expect(onRock.path.map(p => p.name).join(' ')).not.toContain('chute');
+      const olderPin = routes.routeTo({ ...final, y: 8 })!;
+      expect(olderPin.path.map(p => p.name).join(' ')).not.toContain('chute');
+      place(-27.7, -9.8, 13.6);
+      const lips = routes.routeTo(final)!;
+      expect(lips.blocked).toBe(false);
+      expect(lips.next.y).toBeGreaterThan(12);
+      expect(lips.distance).toBeLessThan(6);
+      place(-29, -8.7, 13.6);
+      const brask = routes.routeTo({ ...NPC.brask, name: 'Speak with Brask', near: 2.65 });
+      expect(brask?.path.map(p => p.name)).toContain('Take the sand chute down to Lastwater');
+    } finally {
+      quests.dispose();
+      Object.assign(G, previous);
+    }
+  });
+
   test.each([['roost', 'kite_roost'], ['pulpit', 'spire_redwall']] as const)(
     '%s guidance advances from the marked foot through the real timber decks and rim', (id, poi) => {
       const previous = { story: G.story, camels: G.camels };
