@@ -371,6 +371,7 @@
   .sd-ui[data-layout="landscape"][data-lefty="1"]:not([data-memory]):not(:has(.w-event:not([hidden])))
     .w-prompt.riding-leap[data-action="jump"] { left: auto; right: calc(50% + 35px); }
   .sd-ui[data-layout="landscape"]:not([data-memory]):not(:has(.w-event:not([hidden]))) .w-prompt.riding-leap[data-action="jump"] .pic { display: none; }
+  .sd-ui[data-layout="landscape"] .w-prompt.riding-leap .pt { text-wrap: balance; }
 }
 .sd-ui[data-layout="desktop"][data-ride="singer"] .w-prompt[data-action="jump"] {
   top: auto; bottom: calc(13rem + var(--sab)); left: calc(50% + min(22vw, 19rem));
