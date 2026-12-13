@@ -396,6 +396,26 @@ for(const indoors of [true,false]) MEDIA_SHOTS.push({
   }
 });
 
+// Isolate the slivers at one contact, including their actual instancing.
+MEDIA_SHOTS.push({
+  id:'proof/strikeLight',hour:'dawn',sequence:['quiet','hit','arc','fall','gone','muted'],
+  async setup(M,A){
+    const g=A.g;
+    A.place(14,232);
+    const y=g.terrain.heightAt(5,226);
+    M.cam({pos:[6.9,y+1.95,228.25],at:[5,y+1.3,226],fov:51});
+    this.contact=()=>g.fx.sparks(5,y+1.3,226,26,4.1,2.3,.74,7);
+    await M.frames(15);
+  },
+  async take(key,M,A){
+    const g=A.g;
+    if(key==='muted')g.ui.settings.flash=0;
+    if(key==='hit'||key==='muted')this.contact();
+    await M.step(({quiet:2,hit:2,arc:3,fall:6,gone:17,muted:2})[key]);
+    return {count:g.fx.glow.geo.instanceCount,flash:g.ui.settings.flash};
+  }
+});
+
 // Follow one embedded joint from the same angles at two scales.
 // Damage and the lens are staged. Exposure, position and break are live.
 MEDIA_SHOTS.push({
