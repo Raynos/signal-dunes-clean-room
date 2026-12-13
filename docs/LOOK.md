@@ -1,0 +1,39 @@
+# Signal Dunes | The long shadow
+
+A wind-carved desert kept alive by hand. Low dawn for First Sight, clear midday for the Erg test, warm market stone, blue-green water and deep indigo shade at the well, cool open sky above storms. The sun, a struck rim, a wet glint or an actual lamp owns the brightest point. Keep the heroine's cobalt and gold, the living dune ripples, layered cliffs, mountain scale and road lines. Keep timing, collision and sightlines honest. [Build status and stop rule](REMASTER-PLAN.md) · [game](V2-PLAN.md) · [technical source](HOW-TO-GRAPHICS-BIBLE.md).
+
+## Read receipts
+
+The remaster note, ten laws, §§1 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
+
+| Section | Interface | Initial values and traps |
+|---|---|---|
+| §1.1, §1.6–1.8 | WebGLRenderer vs WebGPURenderer, GLSL port audit | 10 hand shader constructors, 8 compile hook assignments, four shared fog chunks. One tone map. Unsupported built-in hooks would silently disappear. Test the worst view. |
+| §1.2 | Quality before world creation | Explicit phone 2, desktop 3. 2× DPR cap. 184 draws / 671k guard on phone tier, 600 / 2.65M on desktop. Desktop measurements only. |
+| §1.3, §1.8b | Named shader patches | Use shared GLSL, visible fallback and fail on lost chunk. No renderer swap for a single effect. |
+| §1.4–1.4c | Static and rig culling | Start 24 m cells, 75/150 m far thresholds, 0.15/0.30 m error, conservative animation bounds and caster sweep. Count triangles too. |
+| §1.5 | Warm the actual offscreen render target | Draw first frame under loading art. Budget HUD and construction separately. Record stalls above 50 ms. |
+| §1.8c–1.9 | Pinned scale and renderer accounting | Pinned res=1 for comparisons. Count renderBufferDirect by target and shadow map. Fixed clock only measures work. |
+| §11.2, §11.5, §11.9 | Evidence and targets | All original lenses. Additional unassisted input and anonymous review separate from staged or generated work. Five gaps max per reference. |
+
+## Baseline and directions
+
+V1 source `080ac79`, plan `e209813`, preserved production output. Plain desktop New Game lost health at 3.38 simulation seconds with four hostiles within 11 m and died by 18.31, 93.29 and 116.28 s without input. First Sight under V1's q=2 at 1440×900 submitted 148 draws and 1,249,498 triangles including 38/375,369 shadow and 12/12 post. The tall viewport submitted 141/1,158,978. The primary problem is wasted geometry and uniform shading. See [the original 25 lenses](media/golden/README.md).
+
+Hold **First Sight**, **Well-Pool** and the **wreck** as principal proof views. Keep the Pulpit, Erg from Above, day and night markets, undercroft, three boss approaches and bench views in the regression set. Use `node tools/look/lenses.mjs --out shots/now golden/` on port 5462. Add `--v1` for a preserved build on 5471. For plain play, `node tools/look/road.mjs http://127.0.0.1:5462/ shots/road 900`. The driver sends browser inputs and reads state. It has route knowledge. A human test is still owed.
+
+### Photographic references before lighting
+
+These rough measurements are projected in the photograph, not surveyed world dimensions. Measure shadow / caster height in image space. Horizon y and sky area are percentages of the frame from the top and of the whole frame respectively. For the value steps sample a 100×100 area reduction, weight sRGB by 0.213/0.715/0.072 and round on 0–255. S is HSV saturation of the distant land sample. Use these to check depth separation and scale. Real shadows are longer than some of these foreshortened projections.
+
+| Photograph | Shadow / height | Horizon y | Near to far Y′ | S | Sky |
+|---|---:|---:|---|---:|---:|
+| [Moroccan Explorations, guide and camel](https://www.tripadvisor.es/Attraction_Review-g293734-d27933780-Reviews-Moroccan_Explorations-Marrakech_Marrakech_Safi.html) | ~1.4, guide | ~8% | 93 → 152 → 171 | 21% | ~7% |
+| [Adam Weist, Martian Daybreak](https://www.adamweist.com/shop/martian-daybreak) | ~2.1, sloping foreground rock, tip partly outside frame | ~16% | 40 → 104 → 130 | 21% | ~13% |
+| [Jordan, evening rock shelf](https://turistipercaso.it/diari-di-viaggio/giordania-un-paese-da-scoprire.html) | ~1.6, projection from central outcrop | ~53% | 61 → 75 → 86 → 106 | 80% | ~40% |
+
+Inspect [Fint's pool](https://www.trailsofmorocco.com/private-day-trip-to-fint-oasis-from-ouarzazate.html) for reflection breakup and wet rock, [Zagora](https://viaggiarenelmondo.com/blog/zagora-marocco) for cloth turn, lead and muzzle, [dromedaries](https://www.bookmundi.com/ng/morocco-in-april-spring-in-africas-north) for moving silhouettes, [Wadi Rum](https://www.stjernegaard-rejser.dk/blog/de-stoerste-naturoplevelser/) for talus and [Erg Chebbi](https://jonistravelling.com/backpacking-morocco-costs-tips-guide/) for crest scale. Reference photos stay out of the game.
+
+### Registered art targets
+
+[First Sight](look/targets/first-sight.jpg) · [prompt](look/targets/README.md) · [V1 control](media/golden/first-sight-d.jpg). Concept only, never a game frame or source of light values. The apex, antenna, pillar, roofs and moon held to within roughly 1% of the frame. Exclude the new far-left rock shoulder from the brief. At 1440 width, fix 10–35 px buttress cuts, 3–9 px chipped ledges, 30–80 px broken talus silhouettes, 2–8 px crest wisps and a ~135 px featureless moon. Recheck from directly below the same ledge and around the bend.

@@ -1,6 +1,10 @@
 # Signal Dunes V2 | Build and remaster plan
 
-**Planning only · baseline `080ac79` · next order 0.** Read the [master plan](V2-PLAN.md) for the intended game. [Research](V2-RESEARCH.md) explains the five sibling comparisons, boss studies, ten clips and two published builds. Apply the [room note](REMASTER.md), [graphics bible](HOW-TO-GRAPHICS-BIBLE.md) and [remaster skill](../.claude/skills/remaster-room/SKILL.md) to the work. This file holds the work order and should carry the last verified commit, evidence links, open faults and next order once building starts. It is not a read receipt, sign-off or authorization to start.
+**Build active · source baseline `080ac79` · plan `e209813` · order 0 with parallel development of order 1.** Read the [master plan](V2-PLAN.md) for the intended game. [Research](V2-RESEARCH.md) explains the five sibling comparisons, boss studies, ten clips and two published builds. Apply the [room note](REMASTER.md), [graphics bible](HOW-TO-GRAPHICS-BIBLE.md) and [remaster skill](../.claude/skills/remaster-room/SKILL.md) to the work.
+
+**Build goal and stop rule, 13 December.** Build the V2 master plan through completion, including the full graphics remaster and traversal combat. Protect the last **5% of weekly Codex usage**. Check the current weekly meter throughout the work. Consolidate branches, tests, evidence and handoff notes early enough to pause when reported usage reaches 95%. At that point stop work, leave unfinished items identified and wait for the owner's direction. A pause does not constitute sign-off.
+
+**Progress.** Source unchanged at `e209813`. 76/76 baseline tests, type check and production build pass. The plain New Game at the wreck loses health to four skitterers with no player input. V1 is also served from its separate production build for direct comparisons. The owner selected an Astra combat lane and up to three Sol workers. UI, story and combat have separate worktrees and ports. Main owns shared integration, graphics, motion, sound and play checks. Preserve the [original golden library](media/golden/README.md) and track active look work in [LOOK.md](LOOK.md).
 
 ## 1. The work order
 

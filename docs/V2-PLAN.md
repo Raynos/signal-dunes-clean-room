@@ -1,6 +1,6 @@
 # Signal Dunes V2 | The Long Signal
 
-**Master plan · 13 December 2026 · proposed against `080ac79` · build has not started**
+**Master plan · 13 December 2026 · proposed against `080ac79` · [build in progress](REMASTER-PLAN.md)**
 
 Jake's target is **9.5/10**. His first priority is **action combat and boss mastery, with traversal as a combat skill**. The picture has to be extraordinary in motion. Those are the decisions from this conversation. The designs, names for new moves, tuning numbers and milestones below are proposals. [The build and remaster plan](REMASTER-PLAN.md) gives the work order, evidence and failure rules.
 
