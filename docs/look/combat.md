@@ -74,3 +74,21 @@ Static dressing builds at enemy boot through `buildHuntSites`. One group per are
 | Salt pillars | 118, 91 and 127, 79 and 109, 80 |
 | Kestrel shade roofs | 208, 68 and 222, 65 |
 | Red Gate shelters | 187, 3.4 and 193, −7.3 |
+
+## Red Gate drill
+
+In the working tree after 0c5d34d I staged a level-ten rider at (182, −2), facing east. The live q=1 desktop run used the lock camera, a virtual move and attack script and the original rider model. A slash against a guarded saddle did not register a dismount. The framed catch fired the story flag once at 3.45 s. The first win was too short and another pack reached the hero within six seconds. This led to alternating heel strikes, the exposed pause after the second hoofbeat and a brief quiet period to collect the key. A lash during a memory strips the saddle without keeping the stray or issuing the story flag.
+
+Repeat with `DUEL_TRACE=1 pnpm exec vitest run test/hunts.test.ts --disableConsoleIntercept`. The long bow case found a stall at the south gate post on the fourth pass. Limit the bowed approach to 2.48 m and commit its end to the centre line. At 30 simulation updates per second the pass ends now fall on the opposite side of the gate, at least ten metres from centre. A moving archer crosses to each shoulder during the second windup. The quiet interval is 7.5 s and ends on the first new fight. A defeat instead uses a one-time position on open ground beyond detection range, facing back into the gate. Test these returns at all nine sites. The prior rest point remains unchanged.
+
+| Model | Pose hooks |
+|---|---|
+| Rusk | rusk_pass and rusk_hook while riding, then rusk_feint, rusk_heel and rusk_return on foot. Two foot plants at 0.22 and 0.61 s. Outside shoulder follows side. Opening on the pass marks the saddle. |
+| Howler | pack_call, opening on the throat |
+| Kite | dive and stoop, side at bank |
+| Longhorn | horn_charge, broken side and opening |
+| Tyrant | prism_charge, side gives the lit branch |
+| Vane | deadeye_glint |
+| Heartstone | listener_pulse |
+
+Both level-ten answers ended cleanly on seeded gear in this fixture. The first-pass lash followed by heel escapes and slashes took 82.80 s. The archer took 135.87 s with nine straight passes, eight wide hooks and thirteen weak hits. These are scripted simulations without human delays or the camera. The faster route comes in below the 90 s first target.

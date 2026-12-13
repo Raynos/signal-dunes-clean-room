@@ -1356,6 +1356,7 @@ export class PlayerMotor implements PlayerMotorApi {
    * this spot if it is open ground, else there is none.
    */
   teleport(x: number, y: number, z: number, yaw?: number): void {
+    G.wakes?.clear?.();
     this.wakeClock = 0;
     this.bank.id = 0;
     this.bank.rideable = false;

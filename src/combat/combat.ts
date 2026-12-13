@@ -1210,6 +1210,16 @@ export class Combat implements CombatApi {
     const dx = m.pos.x - t.pos.x, dz = m.pos.z - t.pos.z;
     const d = Math.hypot(dx, dz) || 1;
     const rider = isMountedRider(t);
+    const reach = this.weapon('whip')?.pullRange ?? 9;
+    const height = m.pos.y + T.whipHandHeight;
+    _q.copy(this.whipLatch).sub(_hand.set(m.pos.x, height, m.pos.z));
+    const len = _q.length();
+    _q.normalize();
+    if (d > reach + t.radius + 1.75 || (G.physics && len > 1.6 &&
+        raycastWorld(_hand.x, height, _hand.z, _q.x, _q.y, _q.z, len - Math.max(0.5, t.radius)).hit)) {
+      this.whipBack();
+      return;
+    }
     const yank = rider || isYankable(t, WHIP.pull.yanks);
     // Pull damage pushes toward the player.
     const o = this.resetHo();

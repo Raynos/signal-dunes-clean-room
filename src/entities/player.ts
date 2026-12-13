@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from './actor';
 import { PLAYER_START, TOWN } from '../world/zone';
+import { huntApproach, huntHints } from '../enemies/director';
 import { respawnSpot } from './unstuck';
 import { COMBAT_TUNING as T } from '../combat/tuning';
 import { emit, haptic, hitStop, shake, slowMo } from '../combat/util';
@@ -33,6 +34,7 @@ export class Player extends Actor {
   /** Last attacker that hurt us (for death recaps / music). */
   lastAttacker: Actor | null = null;
   private perfectCd = 0;
+  private retry?: ReturnType<typeof huntApproach>;
   private townKnown = false;
 
   private protectedUntil = -1;
@@ -204,6 +206,7 @@ export class Player extends Actor {
   protected override onKilled(hit: HitInfo): void {
     const source = hit.attacker as import('../enemies/enemy').Enemy | null;
     G.deathHint = hit.kind === 'fall' ? 'Slide into the slope to soften a long drop.'
+      : source?.eliteId && huntHints[source.eliteId] ? huntHints[source.eliteId]
       : source?.atk?.tele?.shape === 'line' ? 'Move across the line when the charge settles.'
       : source?.atk?.tele?.shape === 'circle' ? 'Run clear of the widening mark before it closes.'
       : source?.atk?.token === 'ranged' ? 'Move across the glint or find cover.'
@@ -213,6 +216,7 @@ export class Player extends Actor {
   }
 
   private die(killer: Actor | null) {
+    this.retry = huntApproach(G.threats?.duel);
     this.deadTimer = T.respawnDelay;
     G.motor?.setDead(true);
     shake(0.6, 0.6);
@@ -225,9 +229,11 @@ export class Player extends Actor {
     const m = G.motor;
     if (m) {
       // The designed respawn on open ground (the ground at the fire, not the roof of a rock over it).
-      const s = respawnSpot();
+      const s = this.retry ?? respawnSpot();
       m.setDead(false);
       m.teleport(s.x, s.y, s.z, s.yaw);
+      if (this.retry) (G.cam as any)?.snap?.(s.yaw, -0.09);
+      this.retry = undefined;
     }
     this.alive = true;
     this.deadTimer = 0;

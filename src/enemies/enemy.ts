@@ -293,6 +293,7 @@ export class Enemy extends Actor {
   weakOpen = true;
   /** A surfacing fin can remain in the lens while its buried body ignores new hits. */
   trackable = false;
+  saddleOpen = true;
 
   deadT = -1;
 
@@ -397,7 +398,7 @@ export class Enemy extends Actor {
   /** Read by combat: may the whip pull this enemy (unseat / yank / bring down)? */
   get whipYankable(): boolean {
     if (!this.alive || this.buried > 0.5) return false;
-    return this.mounted || (this.flyer && this.altitude > 1) || this.isLight;
+    return (this.mounted && this.saddleOpen) || (this.flyer && this.altitude > 1) || this.isLight;
   }
   get inCombat(): boolean {
     return this.mode === 'combat';
@@ -849,6 +850,7 @@ export class Enemy extends Actor {
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * ENEMY_TUNING.returnHealPerSec * dt);
       if (d < 2 || this.returnT > 25 || (this.blockedT > 0 && this.returnT > 4)) {
         this.hp = this.maxHp;
+        this.sinceHit = this.sincePlayerHit = 99;
         this.mode = 'idle';
         this.bs.wPause = 1;
         if (this.isElite && d >= 2) {
@@ -921,7 +923,10 @@ export class Enemy extends Actor {
   protected override onDamaged(hit: HitInfo, res: HitResult): void {
     this.pose.flash = 1;
     const a = hit.attacker;
-    if (a && a.faction === 'player') this.sincePlayerHit = 0;
+    if (a && a.faction === 'player') {
+      this.sincePlayerHit = 0;
+      if (hit.kind !== 'fire') G.threats?.challenge();
+    }
     if (!this.alive) return;
     // Knockback
     let dx = hit.dirX ?? 0, dz = hit.dirZ ?? 0;
@@ -938,10 +943,7 @@ export class Enemy extends Actor {
     if (this.mode === 'idle') this.aggro(true);
     else if (this.mode === 'return' && this.returnT > 1.5) {
       const hx = this.pos.x - this.home.x, hz = this.pos.z - this.home.z;
-      if (hx * hx + hz * hz < this.leashR * this.leashR * 0.6) {
-        this.mode = 'combat';
-        this.lostT = 0;
-      }
+      if (hx * hx + hz * hz < this.leashR * this.leashR * 0.6) this.aggro(false);
     }
     // Poise
     const st = (hit.stagger ?? 0.3) * (res.blocked ? 0.5 : 1);
@@ -999,6 +1001,7 @@ export class Enemy extends Actor {
     this.reactA = null;
     this.ghost = false;
     G.threats?.end(this);
+    G.threats?.finishDuel(this);
     abortToken(this);
     this.tokenCool = 0;
     this.targetable = false;

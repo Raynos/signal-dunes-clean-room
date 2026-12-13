@@ -25,7 +25,9 @@ const LANCE = attack({
 /** Body while mounted: camel + rider. */
 const MOUNTED_R = 1.0, MOUNTED_H = 3.4;
 
-interface CamelLike extends Actor {
+export interface CamelLike extends Actor {
+  placeAt?(x: number, z: number, yaw?: number): void;
+  playerRiding?: boolean;
   setRider(a: Actor | null): void;
   steer(dirX: number, dirZ: number, gait: number | 'stop' | 'walk' | 'trot' | 'gallop'): void;
   saddlePoint(out: THREE.Vector3): THREE.Vector3;
@@ -52,7 +54,7 @@ function speedOfGait(g: number): number {
 }
 
 /** Translate the brain's desired velocity into camel steering (or our own movement). */
-function drive(e: Enemy, gait: number): void {
+export function drive(e: Enemy, gait: number): void {
   const s = st(e);
   if (!s.camel) {
     // No mount system: move ourselves at the gait speed.
@@ -69,7 +71,7 @@ function drive(e: Enemy, gait: number): void {
   else s.camel.steer(e.wantX / l, e.wantZ / l, gait);
 }
 
-function unseat(e: Enemy, dirX: number, dirZ: number): void {
+export function dismount(e: Enemy, dirX: number, dirZ: number): void {
   const s = st(e);
   if (!e.mounted) return;
   e.mounted = false;
@@ -88,6 +90,10 @@ function unseat(e: Enemy, dirX: number, dirZ: number): void {
   e.kbX += dirX * 4;
   e.kbZ += dirZ * 4;
   fx('sand_burst', e.pos.x, e.groundY, e.pos.z, 1.2);
+}
+
+function unseat(e: Enemy, dirX: number, dirZ: number) {
+  dismount(e, dirX, dirZ);
   // On foot from here on.
   e.brain = humanoidBrain;
   humanoidBrain.init(e);
@@ -226,7 +232,8 @@ export const riderBrain: Brain = {
         const side = Math.abs(dx * -e.fwdZ + dz * e.fwdX);
         if (fwd > -0.5 && fwd < 3.0 && side < 1.3 + ctx.pRadius && Math.abs(e.tdy) < 2.5) {
           const m = (e.stats.charge?.damage ?? e.stats.damage * 1.5) / Math.max(1, e.stats.damage);
-          if (e.hitPlayer(m, a.kind, a.knockback, a.pStagger, e.fwdX, e.fwdZ)) e.atkHit = true;
+          e.atkHit = true;
+          e.hitPlayer(m, a.kind, a.knockback, a.pStagger, e.fwdX, e.fwdZ);
         }
       }
       const ahead = inTownKeepOut(e.pos.x + e.fwdX * 4, e.pos.z + e.fwdZ * 4, 2);
@@ -244,7 +251,7 @@ export const riderBrain: Brain = {
     const c = s.camel;
     if (!c) return;
     if (!c.alive || c.remove) {
-      riderBrain.onMountLost!(e);
+      e.brain.onMountLost?.(e);
       return;
     }
     if (e.reactA || e.busy) c.steer(0, 0, 'stop');
