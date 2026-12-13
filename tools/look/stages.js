@@ -1442,7 +1442,8 @@ MEDIA_SHOTS.push({
     const at=(x,y,z)=>[f.x+Math.sin(a)*z+Math.cos(a)*x,f.y+y,f.z+Math.cos(a)*z-Math.sin(a)*x];
     const lens=(x,y,z,h,v,w)=>M.cam({pos:at(x,y,z),at:at(0,h,v),fov:g.camera.aspect<.8?w*1.65:w});
     if(key==='side')lens(5.2,1.79,-.63,1.94,-.2,51);
-    if(key==='back')lens(-3.96,2.5,4.1,1.91,.05,51);
+    // Stay inside the newly dressed western gatepost.
+    if(key==='back')lens(-2.68,2.51,2.22,1.91,.05,61);
     if(key==='bridle')lens(1.08,2.276,-2.14,2.23,-1.32,38);
     if(key==='eye')lens(-.718,2.501,-1.535,2.36,-1.32,36);
     if(key==='belt')lens(-2.5,2,.21,2,.08,37);

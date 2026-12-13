@@ -71,7 +71,6 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
   const T = mode === 'armoured' ? RAIDER_TACK : TACKS[tackI];
   const LEATHER = mode === 'armoured' ? 0x1c1412 : 0x4a2f1e;
   const WOOD = 0x6e4a2a;
-  const IRON = 0x4c4a50;
   // ---- body ----
   g.tube(TORSO.map(([z, y, rx, ry]) => R([0, y, z], rx, ry, C.back, spineSkin(S, z))), {
     radial: 14, under: C.belly, underAmt: 0.85, cap0: 0.6, cap1: 0.5,
@@ -133,22 +132,6 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     travellingRug(g,S,prof,T,mode==='armoured',false);
     band(-0.4, 0.035, LEATHER);
     band(0.42, 0.035, LEATHER);
-    g.use('weave');
-    // seat: a quilted cushion over the hump between two wooden horns
-    g.tube([
-      R([0, 1.86, 0.5], 0.14, 0.05, T.cushion, QB.body),
-      R([0, 1.9, 0.36], 0.25, 0.1, T.cushion, QB.body),
-      R([0, 1.93, 0.1], 0.28, 0.125, T.cushion, QB.body),
-      R([0, 1.93, -0.16], 0.27, 0.12, T.cushion, QB.body),
-      R([0, 1.9, -0.36], 0.22, 0.09, T.cushion, QB.body),
-      R([0, 1.86, -0.46], 0.12, 0.04, T.cushion, QB.body),
-    ], { radial: 12, cap0: 0.4, cap1: 0.4, shade: (i, a) => 0.85 + 0.15 * Math.abs(Math.sin(a * 4 + i * 1.3)), color: (_i, a) => (Math.abs(Math.sin(a)) < 0.2 ? shadec(T.cushion,.51) : null) });
-    g.use('leather');
-    // pommel and cantle
-    g.limb([[0, 1.92, -0.4], [0, 2.12, -0.46], [0, 2.3, -0.44]], 0.045, 0.028, WOOD, QB.body, { radial: 6 });
-    g.blob([0, 2.33, -0.44], 0.045, 0.045, 0.045, mode === 'armoured' ? IRON : T.tassel, QB.body, 6, 4);
-    g.limb([[0, 1.9, 0.4], [0, 2.08, 0.48], [0, 2.2, 0.47]], 0.05, 0.03, WOOD, QB.body, { radial: 6 });
-    g.limb([[-0.17, 2.14, 0.47], [0, 2.2, 0.47], [0.17, 2.14, 0.47]], 0.03, 0.03, WOOD, QB.body, { radial: 5, side: [0, 0, 1] });
     travelKit(g,T,LEATHER,mode==='armoured');
   }
   if (mode === 'pack') {
