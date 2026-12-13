@@ -11,6 +11,7 @@ import { CantorFloor } from './cantorFloor';
 import { StrikeLines } from './strikeLines';
 import { DiveShadows } from './diveShadow';
 import { WakeMesh } from './wakeMesh';
+import { BladeTrail } from './bladeTrail';
 import { groundYBelow } from '../core/physics';
 import { clamp01, lerp } from '../core/math';
 
@@ -459,6 +460,7 @@ export class Fx {
   readonly strikeLines = new StrikeLines(G.scene);
   readonly diveShadows = new DiveShadows(G.scene);
   readonly wakeMesh = new WakeMesh(G.scene);
+  readonly bladeTrail = new BladeTrail(G.scene);
   private shots: Shot[] = [];
   private shotGeo: Record<string, THREE.BufferGeometry> = {};
   private shotMat: THREE.MeshBasicMaterial;
@@ -1100,6 +1102,11 @@ export class Fx {
       pos[o + 3] = pts[ic] - _b.x * wdt; pos[o + 4] = pts[ic + 1] - _b.y * wdt; pos[o + 5] = pts[ic + 2] - _b.z * wdt;
     }
     this.whip.geometry.attributes.position.needsUpdate = true;
+  }
+
+  /** The equipment pass writes the current hand-space tip transforms. */
+  updateWeapons(dt:number) {
+    this.bladeTrail.update(dt);
   }
 
   update(dt: number) {
