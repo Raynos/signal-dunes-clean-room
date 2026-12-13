@@ -33,3 +33,17 @@ Run `node tools/look/lenses.mjs --views l,p,d --profile --out shots/arch proof/w
 The first saving uses a smaller solid inside each house or gate pier. For every near face and every edge between a facing and hidden side, build a plane of the volume behind it. Drop only a bound entirely inside one volume. The separate sun and water views keep their own selections. `test/occlusion.test.ts` also traces corners back through the solid in its own coordinates. Compare with `--q nocull=buildings` on `3ae416c`.
 
 The second saving puts the distant tools, belts and jugs into a shared draw. Each still receives its current hand or hip matrix. A separate shadow selection keeps an object that casts into the picture from outside the frame. A close tool, a reflected copy or the forty-first piece uses the ordinary draw. Test moving a jug from hand to hip and taking the actor out of the scene in `test/carried.test.ts`. The 15 matched moments submitted identical triangle counts in all three sizes. The saving ranged from six to 22 draws. Compare with `--q nocull=kits` on `46b5341`. The shared draw alone left the landscape view above the triangle target.
+
+[![The passing string under the new piers in moonlight and daylight](arch.jpg)](arch.jpg)
+
+A turn further left still put the game over budget. The night shadow map held a 22,068-triangle Singer from outside the view. One sphere around the whole animal touched the edge of the lit region. For every bone, keep the positions of *all* the vertices it can move. Transform those boxes with the skeleton and put a bound around the results. A vertex between two bones stays between their two boxes, inside this bound. This second test runs at submission, after the ordinary sphere test. Test against the actual open mouth, twisted saddle and tail of both meshes in `test/singer-skin.test.ts`. The off-screen shadow test also moves a joint of less than half weight back into the frame.
+
+| Landscape after the new piers | Arch at night | Turn left | Day |
+|---|---:|---:|---:|
+| New wall and towers | 159 / 667,294 | 160 / 689,067 | 176 / 699,110 |
+| Smaller distant shadows | 159 / 650,028 | 160 / 671,801 | 176 / 658,790 |
+| Posed bounds | 155 / 620,985 | 153 / 627,932 | 174 / 656,603 |
+
+All five paired gate views after the first change have the same decoded JPEG pixels. Reproduce with `--q nocull=crowdSun` on `cc5d09e`. For the second, compare `--q nocull=posed` and ordinary rendering on `448a7f5`. The five landscape comparisons measure up to .00186 RMS on the 0–1 scale. Include `proof/passing proof/saddleSight proof/undertow` when testing. The largest difference on that repeat was .01923 at `turn`, concentrated on the airborne grit at both edges. The two cameras have identical transforms. The figures and the gate remain in the frame.
+
+The [interaction prompt](../../ui.md) has also moved out of the middle of the passing shot. The touch trial checks long-press and both sides of the action cluster. Repeat on a handset. These are still measurements on a desktop GPU.

@@ -2236,3 +2236,31 @@ MEDIA_SHOTS.push({
     return {p:A.g.motor.pos.toArray()};
   },
 });
+
+// The lip of the well and its working edge. Keep the loading step,
+// shadowed ground, low reed fan and nearest foot rings in the frame.
+MEDIA_SHOTS.push({
+  id:'proof/bank',hour:'golden',story:'main_02_lastwater',
+  sequence:['climb','waterline','fan','gust','pots','drink','shade','sun','night'],
+  async setup(M,A) {
+    await MS.lens(M,A,[-4,3,34],[-28,1,16],{fov:50});
+  },
+  async take(key,M,A) {
+    const g=A.g;
+    if(key==='shade')await A.hour('noon');
+    if(key==='night')await A.hour('night');
+    const fan=[[-11.7,1.04,24.34],[-14.46,1.03,26.53],56];
+    const step=[[-15.16,1.28,20.29],[-11.4,.45,18.56],57];
+    const street=[[-6.8,2.93,31.93],[-14.5,1.97,26.7],56];
+    const shots={
+      climb:step,waterline:[[-13.45,.33,17.3],[-12.15,.08,18.61],51],
+      fan,gust:fan,pots:[[-8.74,2.03,30.53],[-9.67,1.46,31.25],51],
+      drink:[[-10.84,2.77,28.36],[-12,2.06,29.37],53],
+      shade:street,sun:[[-24,2.34,13],[-12,1.12,23],62],night:street,
+    };
+    const [p,a,f]=shots[key],level=([x,y,z])=>[x,y-14.1,z];
+    const pos=level(p),at=level(a),fov=f*(M.v==='p'?1.34:1);
+    M.cam({pos,at,fov});await M.step(key==='gust'?53:4);
+    return {pos,at,fov,eyeHeight:pos[1]-g.terrain.heightAt(p[0],p[2]),now:g.time.now};
+  },
+});
