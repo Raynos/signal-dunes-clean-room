@@ -1,6 +1,10 @@
-// Sky dome: gradient, sun, haze, wind-combed cirrus, two moons, stars. Drawn first, at infinity.
+// Sky dome: gradient, sun, haze, wind-combed cirrus, two moons, stars. Drawn last among opaques, at infinity.
 
 import * as THREE from 'three';
+import { oldLight } from './air';
+import { VAULT, BANKS } from './clouds';
+import { lunarRelief } from './lunar';
+import { makeNoiseTexture } from './textures';
 import { U, ATMO_PARS, mood } from './atmosphere';
 
 const VERT = /* glsl */ `
@@ -11,7 +15,7 @@ void main() {
   gl_Position = p.xyww;
 }`;
 
-const FRAG = /* glsl */ `
+const V1 = /* glsl */ `
 precision highp float;
 varying vec3 vDir;
 ${ATMO_PARS}
@@ -115,10 +119,12 @@ export class Sky {
     const geo = new THREE.IcosahedronGeometry(1, 4);
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT,
-      fragmentShader: FRAG,
+      fragmentShader: oldLight ? V1 : ['precision highp float;',ATMO_PARS,VAULT,BANKS].join('\n'),
       uniforms: {
         ...U,
         uStars: { value: 0 },
+        uCloud: { value: oldLight ? null : makeNoiseTexture(512,true) },
+        uCrater: { value: oldLight ? null : lunarRelief() },
         uMoonDir: { value: new THREE.Vector3(0.52, 0.5, -0.69).normalize() },
         uMoon2Dir: { value: new THREE.Vector3(0.2, 0.74, -0.64).normalize() },
       },
@@ -129,7 +135,8 @@ export class Sky {
     });
     this.mesh = new THREE.Mesh(geo, this.mat);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -1000;
+    this.mesh.name = 'Sky';
+    this.mesh.renderOrder = oldLight ? -1000 : 1000;
     this.mesh.matrixAutoUpdate = false;
   }
 

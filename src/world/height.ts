@@ -429,6 +429,16 @@ export function rawHeight(x: number, z: number, bwOut?: BiomeWeights): number {
     const crown = 0.12 * (1 - smoothstep(0, ROAD_HALF_WIDTH, ri.d));
     h = lerp(h, ri.h + crown, ri.w);
   }
+  // Wind scours a shallow saddle at Greyfin's tongue. Leave the long north-facing descent
+  // beyond the hunt, easing the ends into the crest rather than cutting a circular shelf.
+  if (Math.abs(x+64)<31 && Math.abs(z-196)<31) {
+    const dx = x+64, dz = z-196;
+    const d = Math.hypot(dx,dz);
+    if (d<31) {
+      const shelf = 13.7 + .407*dz + .056*dx - .0078*dx*dx + .003*dx*dz;
+      h = lerp(h,shelf,1-smoothstep(14.8,27+4*smoothstep(-12,12,dz),d));
+    }
+  }
   // The Razor crosses a short transverse dune just below Old Clatter. Soften that
   // saddle on both the rendered grid and Rapier's grid. Keep the fall line for a
   // voluntary slide, and two opposing low shoulders for a traverse back uphill.

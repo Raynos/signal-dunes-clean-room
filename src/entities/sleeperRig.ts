@@ -7,6 +7,8 @@
 // Local space: faces -z, y up, x to its right. All sizes in metres.
 
 import * as THREE from 'three';
+import { StoneBatch } from '../render/stoneBatch';
+import { skipCut } from '../render/visibility';
 import { mulberry32, lerp, clamp01, easeInOutCubic, smoothstep, noise2, fbm2, ridged2 } from '../core/math';
 import { buildBoulderGeometry, makeRockMaterial, ROCK_PALETTES } from '../world/rocks';
 
@@ -440,6 +442,7 @@ const LOBES: number[][] = [
 
 export class SleeperRig {
   readonly root = new THREE.Group();
+  readonly stone: StoneBatch[] = [];
   readonly bones = {} as Record<BoneName, THREE.Group>;
   readonly material: THREE.ShaderMaterial;
   readonly shellMaterial: THREE.ShaderMaterial;
@@ -480,6 +483,11 @@ export class SleeperRig {
     this.buildShell();
     this.applyPose(this.pose);
     this.setShellIntact(true);
+    if (!skipCut('sleeper')) {
+      this.root.updateMatrixWorld(true);
+      this.stone.push(new StoneBatch(this.root,this.material,'Sleeper • body'));
+      this.stone.push(new StoneBatch(this.root,this.shellMaterial,'Sleeper • shell'));
+    }
   }
 
   private bone(name: BoneName, parent: THREE.Object3D, x: number, y: number, z: number): THREE.Group {
@@ -941,6 +949,8 @@ export class SleeperRig {
   }
 
   update(_dt: number, time: number) {
+    this.root.updateMatrixWorld(true);
+    for (const batch of this.stone) batch.update();
     const a = this.awake;
     this.material.uniforms.uVeinGlow.value = a * (0.75 + 0.25 * Math.sin(time * 1.7));
     const flick = 0.85 + 0.15 * Math.sin(time * 9.0);
