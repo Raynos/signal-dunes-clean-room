@@ -13,15 +13,16 @@ import { haptic } from '../core/input';
 import { angleDelta, clamp, clamp01, dampAngle, easeInOutCubic, hashString } from '../core/math';
 import { PLAY_HALF } from '../world/zone';
 import { findOpenGround, groundNear, isOpenGround, onTerrain, reachFrom, type Spot } from '../core/openGround';
+import { raycastWorld } from '../core/physics';
 
 export const CAMELS_TUNING = {
   /** Hold interact this long with nothing in reach to whistle for your camel. */
   whistleHold: 0.45,
-  /** A called camel further than this is moved (unseen) to `callSpawnDist` behind you first. */
+  /** A distant camel answers from a reachable offscreen approach behind the player. */
   callTeleportDist: 60,
   callSpawnDist: 62,
   callArrive: 3.2,
-  callStuckTeleport: 4,
+  callReplanTime: 3.5,
   /** Herds bolt when you come this close at a sprint / in a fight. */
   herdSpookDist: 9,
   herdSpookSpeed: 6.8,
@@ -40,6 +41,14 @@ export const CAMELS_TUNING = {
 };
 
 type Phase = 'none' | 'mounting' | 'riding';
+interface Recall {
+  turns: Spot[];
+  index: number;
+  request: Spot;
+  arrival: number;
+  refresh: number;
+  stalled: number;
+}
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -88,7 +97,7 @@ export class Camels {
   private hopFromYaw = 0;
   private prompt: string | null = null;
   private whistled = false;
-  private calledT = 0;
+  private recall: Recall | null = null;
   private time = 0;
   private slowT = 0;
   private readonly herds: { def: (typeof CAMEL_HERDS)[number]; camels: Camel[]; spookT: number }[] = [];
@@ -275,7 +284,7 @@ export class Camels {
     c.state = 'player';
     c.ctl.mag = 0;
     c.ctl.gait = 0;
-    if (this.called === c) this.called = null;
+    if (this.called === c) this.stopRecall();
     if (c.role !== 'owned') c.role = 'stray';
     c.strayT = 0;
     this.setPrompt(null);
@@ -506,43 +515,29 @@ export class Camels {
   callMount(): boolean {
     const m = G.motor;
     const c = this.owned;
-    if (!m || this.phase !== 'none' || !c || !this.unlocked) {
+    if (!m || this.phase !== 'none' || !c?.alive || !this.unlocked || G.dungeon?.inside) {
       for (const f of this.onWhistle) f(null);
       return false;
     }
-    if (!c.alive) {
-      // Patience is too stubborn to die; this only guards against scripts removing her.
+    const pos = m.pos;
+    const distant = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z) > CAMELS_TUNING.callTeleportDist;
+    const yaw = G.cam?.yaw ?? m.yaw;
+    const origins = distant ? this.callOrigins(pos, yaw) : [c.pos];
+    const plan = this.planCall(origins, pos, yaw);
+    if (!plan) {
       for (const f of this.onWhistle) f(null);
       return false;
-    }
-    const mp = m.pos;
-    const d = Math.hypot(c.pos.x - mp.x, c.pos.z - mp.z);
-    if (d > CAMELS_TUNING.callTeleportDist) {
-      // Bring her in from off-screen: behind the camera, on open ground.
-      const camYaw = G.cam ? G.cam.yaw : m.yaw;
-      const bx = Math.sin(camYaw), bz = Math.cos(camYaw); // behind = -forward
-      let placed = false;
-      for (const dist of [CAMELS_TUNING.callSpawnDist, CAMELS_TUNING.callSpawnDist * 0.7, 40]) {
-        for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) {
-          const ca = Math.cos(off), sa = Math.sin(off);
-          const dx = bx * ca - bz * sa, dz = bx * sa + bz * ca;
-          const x = mp.x + dx * dist, z = mp.z + dz * dist;
-          if (!this.openGround(x, z)) continue;
-          c.placeAt(x, z, Math.atan2(dx, dz));
-          placed = true;
-          break;
-        }
-        if (placed) break;
-      }
-      if (!placed) c.placeAt(mp.x + bx * 8, mp.z + bz * 8, Math.atan2(bx, bz));
     }
     c.sitting = false;
     c.role = 'owned';
-    c.goto(mp.x, mp.z, 3, CAMELS_TUNING.callArrive);
     c.stamina = Math.max(c.stamina, 0.8);
     c.exhausted = false;
+    if (distant) {
+      const first = plan.turns[0];
+      c.placeAt(plan.origin.x, plan.origin.z, Math.atan2(plan.origin.x - first.x, plan.origin.z - first.z));
+    }
     this.called = c;
-    this.calledT = 0;
+    this.followCall(c, plan.turns, pos);
     for (const f of this.onWhistle) f(c);
     return true;
   }
@@ -558,32 +553,106 @@ export class Camels {
     return s !== 'water' && s !== 'rock';
   }
 
+  private callGround(x: number, z: number): Spot | null {
+    if (!this.openGround(x,z)) return null;
+    const y = G.terrain?.heightAt(x,z) ?? 0;
+    if (G.physics) {
+      if (!isOpenGround(x,y,z)) return null;
+      const radius = CAMEL_TUNING.radius + 0.27;
+      for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const hit = raycastWorld(x,y+1.15,z,dx,0,dz,radius);
+        if (hit.hit && hit.ny < 0.55) return null;
+      }
+      if (raycastWorld(x,y+1.22,z,0,1,0,1.39).hit) return null;
+    }
+    return {x,y,z};
+  }
+
+  private callOrigins(player: Spot, yaw: number): Spot[] {
+    const start: Spot[] = [];
+    for (const run of [CAMELS_TUNING.callSpawnDist, 43, 26, 13]) {
+      for (const side of [0,0.50,-0.50,1.0,-1.0,1.48,-1.48]) {
+        const a = yaw + side;
+        const ground = this.callGround(player.x + Math.sin(a)*run, player.z + Math.cos(a)*run);
+        if (ground) start.push(ground);
+      }
+    }
+    return start;
+  }
+
+  private planCall(origins: readonly Spot[], player: Spot, yaw: number): { origin: Spot; turns: Spot[] } | null {
+    if (!origins.length) return null;
+    const goals: Spot[] = [];
+    const near = this.callGround(player.x, player.z);
+    if (near && Math.abs(near.y - player.y) < 2) goals.push(near);
+    // Whistling while wading or behind a low door uses the nearest dry land.
+    for (const distance of [4.5,7.5,11.5]) {
+      if (goals.length >= 4) break;
+      for (const off of [0,1,-1,2,-2,3,-3,4]) {
+        const a = yaw + off * Math.PI / 4;
+        const stop = this.callGround(player.x + Math.sin(a)*distance,player.z + Math.cos(a)*distance);
+        if (stop && Math.abs(stop.y-player.y) < 3.1) goals.push(stop);
+        if (goals.length >= 4) break;
+      }
+    }
+    for (const goal of goals) {
+      const direct = origins.find((p) => !G.routes || G.routes.rideLine(p,goal));
+      if (direct) return { origin: direct, turns:[goal] };
+    }
+    for (const goal of goals) {
+      for (const origin of origins.slice(0,3)) {
+        const turns: Spot[] | undefined = G.routes?.walk(origin, goal, true);
+        if (turns?.length) return { origin, turns };
+      }
+    }
+    return null;
+  }
+
+  private followCall(c: Camel, turns: Spot[], player: Spot): void {
+    const end = turns[turns.length-1];
+    // Stop at the dry meeting point itself when there is a bank, doorway or ledge
+    // beside the rider. The ordinary three-metre stop could still be in the water.
+    const arrival = Math.hypot(end.x-player.x,end.z-player.z) > 2.2 ? 0.9 : CAMELS_TUNING.callArrive;
+    this.recall = { turns, index:0, request:{ x:player.x, y:player.y, z:player.z }, arrival, refresh:0.9, stalled:0 };
+    this.callTurn(c, this.recall);
+  }
+
+  private callTurn(c: Camel, plan: Recall): void {
+    const pole = plan.turns[plan.index], final = plan.index === plan.turns.length - 1;
+    c.goto(pole.x, pole.z, final ? 3 : 2, final ? plan.arrival : 0.95);
+  }
+
+  private stopRecall(): void { this.called = this.recall = null; }
+
   private updateCalled(dt: number) {
     const c = this.called;
     const m = G.motor;
-    if (!c || !m) return;
-    if (!c.alive || c.playerRiding || c.state !== 'goto') {
-      this.called = null;
+    const plan = this.recall;
+    if (!c || !m || !plan) return;
+    if (!c.alive || c.playerRiding || (c.state !== 'goto' && c.state !== 'idle')) {
+      this.stopRecall();
       return;
     }
-    this.calledT += dt;
-    c.target.x = m.pos.x;
-    c.target.z = m.pos.z;
-    const d = Math.hypot(c.pos.x - m.pos.x, c.pos.z - m.pos.z);
-    if (d <= CAMELS_TUNING.callArrive + 0.5 && Math.abs(c.speed) < 0.5) {
-      c.stay(false);
-      this.called = null;
-      return;
-    }
-    if (c.speed < 0.6 && this.calledT > 2) {
-      (c as any)._stuck = ((c as any)._stuck ?? 0) + dt;
-      if ((c as any)._stuck > CAMELS_TUNING.callStuckTeleport) {
-        (c as any)._stuck = 0;
-        const yaw = m.yaw;
-        c.placeAt(m.pos.x + Math.sin(yaw) * 7, m.pos.z + Math.cos(yaw) * 7, yaw);
-        c.goto(m.pos.x, m.pos.z, 2, CAMELS_TUNING.callArrive);
+    plan.refresh = Math.max(0,plan.refresh-dt);
+    plan.stalled = Math.abs(c.speed) < .62 ? plan.stalled+dt : 0;
+    const moved = Math.hypot(m.pos.x-plan.request.x,m.pos.z-plan.request.z) > 4.6;
+    if (plan.refresh === 0 && (moved || plan.stalled > CAMELS_TUNING.callReplanTime)) {
+      const next = this.planCall([c.pos],m.pos,G.cam?.yaw ?? m.yaw);
+      if (next) {
+        this.followCall(c,next.turns,m.pos);
+        return;
       }
-    } else (c as any)._stuck = 0;
+      plan.refresh = 1.5;
+    }
+    const destination = plan.turns[plan.index];
+    const gap = Math.hypot(c.pos.x-destination.x,c.pos.z-destination.z);
+    if (plan.index + 1 < plan.turns.length && gap < 1.25) {
+      plan.index++;
+      this.callTurn(c,plan);
+    } else if (plan.index === plan.turns.length - 1 && gap < plan.arrival + 0.24 && Math.abs(c.speed) < 0.52) {
+      c.stay(false);
+      this.stopRecall();
+    }
   }
 
   // --- herds / strays / lost string ------------------------------------------------------------------
@@ -769,6 +838,7 @@ export class Camels {
    * spot within 10 m), else the pen.
    */
   loadState(d: { x?: number; z?: number; yaw?: number } | null | undefined, sameWorld = true) {
+    this.stopRecall();
     const c = this.owned;
     if (!c || !d || typeof d.x !== 'number' || typeof d.z !== 'number' || !Number.isFinite(d.x + d.z)) return;
     if (!sameWorld) return;
@@ -785,6 +855,7 @@ export class Camels {
   }
 
   resetState() {
+    this.stopRecall();
     this.removeLead();
     const c = this.owned;
     if (!c) return;
@@ -794,6 +865,7 @@ export class Camels {
   }
 
   dispose() {
+    this.stopRecall();
     this.removeLead();
     for (const f of this.offs) f();
     this.offs.length = 0;

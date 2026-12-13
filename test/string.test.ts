@@ -14,6 +14,9 @@ import { Caravans } from '../src/mounts/caravans';
 import { Camels } from '../src/mounts/camels';
 import { isOpenGround } from '../src/core/openGround';
 import { initWorldLogic, updateWorldLogic } from '../src/worldlogic';
+import { Routes } from '../src/worldlogic/routes';
+import { Interactables } from '../src/worldlogic/interact';
+import { addStaticBox } from '../src/core/physics';
 
 beforeAll(buildWorld,120000);
 beforeEach(()=>{
@@ -24,6 +27,86 @@ beforeEach(()=>{
   G.happenings=null;
   G.trials=null;
   G.uzur=null;
+});
+
+test('Patience answers a far-away whistle from the well and waits on dry, reachable ground', () => {
+  G.story.set('unlock:camel');
+  const x = -22.21, z = 26.39;
+  G.motor = { pos:new Vector3(x,G.terrain.heightAt(x,z),z), vel:new Vector3(), state:'ground', yaw:2.266, speed:0 } as typeof G.motor;
+  const previous = { camera:G.cam, routes:G.routes };
+  G.cam = { yaw:2.266 } as typeof G.cam;
+  G.routes = new Routes();
+  const camels = new Camels();
+  const patience = camels.owned!;
+  patience.placeAt(-148.94,73.31,0);
+  try {
+    expect(camels.callMount()).toBe(true);
+    expect(camels.called).toBe(patience);
+    expect(Math.hypot(patience.pos.x - 16.43,patience.pos.z + 5.14)).toBeGreaterThan(2);
+    for (let i=0;i<60*34 && camels.called;i++) {
+      camels.update(1/60);
+      G.actors.update(1/60);
+    }
+    expect(camels.called).toBeNull();
+    expect(Math.hypot(patience.pos.x - x,patience.pos.z - z)).toBeLessThan(10);
+    expect(G.terrain.surfaceAt(patience.pos.x,patience.pos.z)).not.toBe('water');
+  } finally {
+    camels.dispose();
+    G.cam = previous.camera;
+    G.routes = previous.routes;
+  }
+});
+
+test('a nearby whistle leads Patience out of the pen without moving her spawn', () => {
+  G.story.set('unlock:camel');
+  const x = -8, z = 14;
+  G.motor = { pos:new Vector3(x,G.terrain.heightAt(x,z),z), vel:new Vector3(), state:'ground', yaw:0, speed:0 } as typeof G.motor;
+  const previous = G.routes;
+  G.routes = new Routes();
+  const camels = new Camels();
+  const patience = camels.owned!;
+  const start = patience.pos.clone();
+  try {
+    expect(camels.callMount()).toBe(true);
+    expect(patience.pos).toEqual(start);
+    let gate = false;
+    for (let i=0;i<60*34 && camels.called;i++) {
+      camels.update(1/60);
+      G.actors.update(1/60);
+      if (patience.pos.x < 19.65 && patience.pos.x > 19.15 && Math.abs(patience.pos.z - 4) < 1.6) gate = true;
+    }
+    expect(gate).toBe(true);
+    expect(camels.called).toBeNull();
+    expect(Math.hypot(patience.pos.x - x,patience.pos.z - z)).toBeLessThan(4);
+  } finally {
+    camels.dispose();
+    G.routes = previous;
+  }
+});
+
+test('both talk routes reject a solid wall and admit the speaker over a low counter', () => {
+  const interaction = new Interactables();
+  const x = -50, z = 9, y = G.terrain.heightAt(x,z) + 12;
+  G.motor = { pos:new Vector3(x,y,z), yaw:0 } as typeof G.motor;
+  let called = false;
+  const speaker = interaction.add({ id:'speaker', kind:'npc', x, z:z-2.1, y, radius:2.8,
+    prompt:'Talk', requiredTalk:()=>true, onUse:()=>{ called=true; } });
+  const box = addStaticBox(x,y+0.37,z-1.03,.8,.37,.15);
+  const wall = addStaticBox(x,y+1.37,z-1.03,.8,.64,.15);
+  try {
+    G.physics.step();
+    expect(interaction.pick()).toBeNull();
+    expect(interaction.useNearby(speaker.id)).toBe(false);
+    expect(called).toBe(false);
+    wall.setEnabled(false);
+    G.physics.step();
+    expect(interaction.pick()).toBe(speaker);
+    expect(interaction.useNearby(speaker.id)).toBe(true);
+    expect(called).toBe(true);
+  } finally {
+    G.physics.removeCollider(box,true);
+    G.physics.removeCollider(wall,true);
+  }
 });
 
 test('the last rope follows a loan, its return and the rescued camel on reload',()=>{

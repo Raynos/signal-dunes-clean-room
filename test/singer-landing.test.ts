@@ -3,6 +3,8 @@ import { G } from '../src/core/g';
 import { groundYBelow } from '../src/core/physics';
 import { Singer } from '../src/mounts/singer';
 import { Story } from '../src/quests/story';
+import { QuestSystem } from '../src/quests/questSystem';
+import { MAIN_QUEST } from '../src/quests/content/mainQuest';
 import { Routes } from '../src/worldlogic/routes';
 import { Duel } from './duel';
 import { buildWorld } from './world';
@@ -16,6 +18,40 @@ const catches = [
   [ -194, 27, 60, 1.9 ], [ -197, 34, 30, 2.1 ], [ -196, 25.4, 30, .2 ],
   [ -200.9, 30, 60, 0 ], [ -196, 30, 120, 4.1 ], [ -196, 30, 30, -1 ],
 ];
+it('credits the actual first climb when the rider lands outside the old Cradle marker', () => {
+  const d = new Duel(-192.495,27.326,7,undefined,60);
+  const previous = { quests:G.quests, singer:G.singer };
+  const s = G.singer = new Singer();
+  const q = G.quests = new QuestSystem();
+  const quest = 'main_05_undertow';
+  let prompted = false, boarded = 0;
+  G.events.on('ui:prompt', e => { if (e.action === 'alt' && e.text === 'Hook the Singer') prompted = true; });
+  G.events.on('mount:on', e => {
+    if (e.kind === 'singer') boarded = Math.hypot(d.motor.pos.x + 196, d.motor.pos.z - 30);
+  });
+  try {
+    q.register(MAIN_QUEST.find(m => m.id === quest)!);
+    q.deserialize({ v:2, quests:[{ id:quest, status:'active', stepId:'hook', prog:[0,0] }] });
+    d.rpg.addItem('singer_hook');
+    d.frame(2);
+    G.events.emit('story:cue', { id:'singer_call', arg:'singers_cradle' });
+    d.until(() => prompted, 20);
+    d.tap('alt');
+    d.frame(8);
+    expect(s.mode).toBe('hooked');
+    d.tap('jump');
+    d.until(() => s.riding, 4);
+    expect(boarded).toBeGreaterThan(12);
+    expect(q.currentStep(quest)?.id).toBe('ride');
+    expect(d.rpg.hp).toBe(d.rpg.maxHp);
+  } finally {
+    q.dispose();
+    s.dispose();
+    d.close();
+    Object.assign(G,previous);
+  }
+},30_000);
+
 it.each(catches)('boards from (%f,%f) at %i Hz with %f s delay', (x,z,hz,delay) => {
   const d = new Duel(x,z,6,undefined,hz);
   const s = G.singer = new Singer();

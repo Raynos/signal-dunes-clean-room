@@ -68,6 +68,63 @@ test('the Caller can recover a missed hook or an interrupted voyage after the fi
   }
 });
 
+test('the Threadneedle launch pays once after the required slide reaches the arch', () => {
+  const quest = 'main_03_first_voice';
+  const q = G.quests as QuestSystem;
+  q.register(MAIN_QUEST.find(step => step.id === quest)!);
+  q.deserialize({ v:2, quests:[{ id:quest, status:'active', stepId:'surf', prog:[0,0,0] }] });
+  Object.assign(G.motor,{ state:'slide' });
+  G.motor.pos.set(-128,21.85,110.86);
+  G.events.emit('player:slide',{ active:true });
+  q.update(.25);
+  expect(q.currentStep(quest)?.id).toBe('spire_fight');
+  const snapshot = () => q.serialize().quests.find(q => q.id === quest)!;
+  expect(snapshot().bonus['x:0']).toBeUndefined();
+  G.motor.pos.set(-112,20,110);
+  q.update(.25);
+  expect(snapshot().bonus['x:0']).toBe(true);
+  expect(snapshot().xprog[0]).toBe(1);
+  const paid = G.rpg.xp;
+  q.deserialize(q.serialize());
+  q.update(.25);
+  expect(G.rpg.xp).toBe(paid);
+  const surf = MAIN_QUEST.find(row=>row.id===quest)!.steps.findIndex(step=>step.id==='surf');
+  q.deserialize({ v:2, quests:[{ id:quest, status:'active', stepId:'spire_fight', bonus:{[`s${surf}:2`]:true} }] });
+  q.update(.25);
+  expect(snapshot().xprog[0]).toBe(1);
+  expect(G.rpg.xp).toBe(paid);
+});
+
+test('the Marrow defense and its next wave wait for an open NPC conversation', () => {
+  const previous = G.dialog;
+  const dialogue = G.dialog = new Dialogue();
+  const quest = 'main_04_bones', q = G.quests as QuestSystem;
+  q.register(MAIN_QUEST.find(step => step.id === quest)!);
+  q.deserialize({ v:2, quests:[{ id:quest, status:'active', stepId:'hold' }] });
+  const at = q.currentStep(quest)?.objectives[0];
+  if (at?.type !== 'defend') throw Error('Marrow defense objective is missing');
+  G.motor.pos.set(at.at.x,0,at.at.z);
+  const cues: string[] = [];
+  G.events.on('story:cue', ({id}) => cues.push(id));
+  const progress = () => q.serialize().quests.find(row=>row.id===quest)!.prog[0];
+  try {
+    q.update(1);
+    expect(progress()).toBe(1);
+    expect(cues).toEqual(['marrow_lee']);
+    dialogue.startLocal('ysolde','Kite-Mother Ysolde','Hermit of the Roost','Watch the western ribs.',[{text:'Continue'}]);
+    q.update(16);
+    expect(progress()).toBe(1);
+    expect(cues).toEqual(['marrow_lee']);
+    dialogue.close();
+    q.update(13);
+    expect(progress()).toBe(14);
+    expect(cues).toEqual(['marrow_lee','marrow_notch']);
+  } finally {
+    dialogue.close();
+    G.dialog = previous;
+  }
+});
+
 test('workshop recipes resolve to registered materials and charge only on a committed craft', () => {
   for (const recipe of RECIPES) {
     expect(ITEMS[recipe.item]).toBeDefined();
