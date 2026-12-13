@@ -3,6 +3,7 @@
 import { Vector3 } from 'three';
 import { gesture, RuskPose, toWorld } from '../../combat/duelPose';
 import { G } from '../../core/g';
+import { GATE_HALF_WIDTH, gateZ, insideGate } from '../../combat/gatePass';
 import { clamp } from '../../core/math';
 import type { Brain, Enemy } from '../enemy';
 import { ctx, fx, telegraph, yawTo } from '../util';
@@ -154,7 +155,7 @@ function reset(e: Enemy) {
 }
 
 function pathZ(s: Captain, k: number) {
-  return s.sz + (s.tz - s.sz) * k + s.bend * Math.sin(k * Math.PI);
+  return gateZ(s.sz,s,k);
 }
 
 function commit(e: Enemy, wide: boolean) {
@@ -166,14 +167,12 @@ function commit(e: Enemy, wide: boolean) {
   s.tx = e.home.x + side * 13.5;
   s.tz = e.home.z + (wide ? 0 : clamp(ctx.pz - e.home.z, -0.42, 0.42));
   s.bend = wide ? s.side * 2.48 : 0;
-  const n = wide ? 4 : 1;
-  for (let i = 0; i < n; i++) {
-    const x = s.sx + (s.tx - s.sx) * i / n, z = pathZ(s, i / n);
-    const dx = (s.tx - s.sx) / n, dz = pathZ(s, (i + 1) / n) - z;
-    const yaw = yawTo(dx, dz);
-    if (!i) e.atkYaw = yaw;
-    telegraph('line', x, z, Math.hypot(dx, dz), e.windupDur(e.atk!) - e.atkT, yaw, { w: 2.62 });
-  }
+  const dx=s.tx-s.sx, dz=s.tz-s.sz;
+  const focus=wide?.25:1;
+  e.atkYaw=yawTo(dx*focus, pathZ(s,focus)-s.sz);
+  telegraph('line',s.sx,s.sz,Math.hypot(dx,dz),e.windupDur(e.atk!)-e.atkT,e.atkYaw,{
+    w:GATE_HALF_WIDTH*2, pass:{tx:s.tx,tz:s.tz,bend:s.bend},
+  });
 }
 
 // Wind stirs the shoulder he has already chosen. The moving streak
@@ -195,7 +194,11 @@ function pass(e: Enemy, dt: number) {
   const s = state(e);
   const k = clamp((e.pos.x - s.sx) / (s.tx - s.sx), 0, 1);
   e.actT = k;
-  const aim = Math.min(1, k + 4.3 / Math.abs(s.tx - s.sx));
+  // Lead farther through the turn as the camel gathers speed. Look
+  // through the exit, so the lead does not collapse before the hind legs
+  // have cleared the outside of the bend.
+  const lead=4.3+(s.bend ? 8.65*clamp(k*4,0,1) : 0);
+  const aim=Math.min(s.bend?1.12:1, k+lead/Math.abs(s.tx-s.sx));
   const x = s.sx + (s.tx - s.sx) * aim, z = pathZ(s, aim);
   const left = Math.abs(e.pos.x - s.tx);
   steer(e, x - e.pos.x, z - e.pos.z, left < 5.5 ? 2 : 3);
@@ -205,7 +208,8 @@ function pass(e: Enemy, dt: number) {
   }
   const fwd = e.tdx * e.fwdX + e.tdz * e.fwdZ;
   const across = Math.abs(e.tdx * -e.fwdZ + e.tdz * e.fwdX);
-  if (!e.atkHit && fwd > -0.6 && fwd < 3.15 && across < 1.31 + ctx.pRadius && Math.abs(e.tdy) < 2.3) {
+  if (!e.atkHit && fwd > -0.6 && fwd < 3.15 && across < GATE_HALF_WIDTH + ctx.pRadius &&
+      Math.abs(e.tdy) < 2.3 && insideGate(s.sx,s.sz,s,ctx.px,ctx.pz,ctx.pRadius)) {
     e.atkHit = true;
     const a = e.atk!;
     e.hitPlayer(a.mult, a.kind, a.knockback, a.pStagger, e.fwdX, e.fwdZ);

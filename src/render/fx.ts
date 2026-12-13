@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { PLAYER_MOTOR_TUNING } from '../entities/playerMotorTuning';
 import { G } from '../core/g';
+import type { GameEvents } from '../core/events';
+import { gateWidth, gateZ } from '../combat/gatePass';
 import { U, ATMO_PARS } from './atmosphere';
 import { MountainSignal } from './mountainSignal';
 import { CantorFloor } from './cantorFloor';
@@ -337,7 +339,35 @@ const TG_FRAG = /* glsl */ `
   uniform float uT; uniform vec3 uColor; uniform vec4 uShape; // x: 0 circle 1 cone 2 line, y: arc/2, z: width/length
   uniform float uTime; uniform float uFlash;
   varying vec2 vUv;
+
+  // The gate pennants cast a split tail down the committed route. The
+  // warm and dark edges both survive without bloom or colour separation.
+  vec4 gatePass() {
+    float lane = vUv.y * uShape.y;
+    float side = abs(vUv.x * 2.0 - 1.0);
+    float rim = (1.0 - side) * uShape.z;
+    float cut = min(min(lane, uShape.y-lane), rim);
+    float filterW = min(.045, max(.008,fwidth(cut)));
+    float ink = 1.0-smoothstep(.138-filterW,.138+filterW,cut);
+    float thread = 1.0-smoothstep(.027,.046+filterW,abs(cut-.061));
+    // A row of little folded flags, tails opening toward the rider.
+    float row = mod(lane + side*.74,2.36);
+    float fold = 1.0-smoothstep(.024,.042+filterW,abs(row-1.49));
+    fold *= smoothstep(.31,.6,side) * (1.0-smoothstep(.72,.83,side));
+    float offset = lane - uT*uShape.y + side*.83;
+    float crest = 1.0-smoothstep(.056,.11+filterW,abs(offset));
+    float fill = 1.0-smoothstep(-.39,.12,offset);
+    float light = max(crest,max(thread,fold));
+    float glow = (1.0-smoothstep(.05,.91,abs(offset))) * .25;
+    float brighten = smoothstep(.83,1.0,uT)*uFlash;
+    float alpha = (.064+.12*fill+.045*side*side) + glow + light*.67 + ink*.43;
+    vec3 c = mix(vec3(.79,.048,.012),vec3(.099,.015,.003),ink);
+    c = mix(c,vec3(1.39,.242,.03),light);
+    c = mix(c,vec3(1.69,.84,.29),crest*(.48+.37*brighten)+thread*.29);
+    return vec4(c, min(.98,alpha)*smoothstep(0.0,.05,uT+.025));
+  }
   void main() {
+    if (uShape.x > 2.5) { gl_FragColor=gatePass(); return; }
     // First row of PlaneGeometry has V=1 at local -Z. Keep the cone and
     // the fill aligned with the physical sweep, whose local forward is -Z.
     vec2 q = vec2(vUv.x, 1.0 - vUv.y) * 2.0 - 1.0;
@@ -926,7 +956,7 @@ export class Fx {
     }
   }
 
-  telegraph(e: { shape: 'circle' | 'cone' | 'line'; x: number; z: number; r: number; dur: number; yaw?: number; arc?: number; w?: number; hostile?: boolean }) {
+  telegraph(e: GameEvents['fx:telegraph']) {
     const yaw0 = e.yaw ?? 0;
     for (const t of this.tgs) {
       const old = t.warning;
@@ -949,7 +979,8 @@ export class Fx {
       sx = Math.max(0.3, (e.w ?? 1) * 0.5);
       sz = e.r * 0.5;
       ox = -Math.sin(yaw) * sz; oz = -Math.cos(yaw) * sz;
-      u.uShape.value.set(2, 0, 1, 0);
+      if (e.pass) u.uShape.value.set(3, e.r, sx, 0);
+      else u.uShape.value.set(2, 0, 1, 0);
     } else if (e.shape === 'cone') {
       u.uShape.value.set(1, (e.arc ?? 1.2) * 0.5, 0, 0);
     } else u.uShape.value.set(0, 0, 0, 0);
@@ -965,6 +996,16 @@ export class Fx {
     const terrain = G.terrain;
     let i = 0;
     for (let r = 0; r <= TG_N; r++) {
+      if (e.pass) {
+        const k=1-r/TG_N;
+        const wx=e.x+(e.pass.tx-e.x)*k, centre=gateZ(e.z,e.pass,k);
+        const extent=Math.sign(e.pass.tx-e.x)*sx*gateWidth(e.x,e.z,e.pass,k);
+        for(let c=0;c<=TG_N;c++,i++){
+          const wz=centre+extent*(c*2/TG_N-1);
+          pos.setXYZ(i,wx,terrain.heightAt(wx,wz)+(G.wakes?.heightAt(wx,wz)??0)+lift,wz);
+        }
+        continue;
+      }
       for (let c = 0; c <= TG_N; c++, i++) {
         const lx = ((c / TG_N) * 2 - 1) * sx, lz = ((r / TG_N) * 2 - 1) * sz;
         // rotate by yaw: local -z is forward

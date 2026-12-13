@@ -1,6 +1,8 @@
 import { Scene, Vector3 } from 'three';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { G } from '../src/core/g';
+import type { GameEvents } from '../src/core/events';
+import { GATE_HALF_WIDTH, gateWidth, gateZ, insideGate } from '../src/combat/gatePass';
 import { addStaticBox, initPhysics } from '../src/core/physics';
 import { Cantor } from '../src/boss/cantor';
 import { seedBoss } from '../src/boss/util';
@@ -337,4 +339,43 @@ describe.each([30,60,120])('the Cantor’s crossing at %d Hz',hz=>{
     expect(boss.weak.center.y-a.y).toBeCloseTo(1.56,2);
     expect(d.received).toBe(0);
   },30000);
+});
+
+describe.each([30,60,120])('Red Gate at %d Hz',hz=>{
+  it.each([-6,2])('rides the committed shoulder facing z=%d',z=>{
+    const r=gate(180,z,hz);
+    const marks:GameEvents['fx:telegraph'][]=[];
+    G.events.on('fx:telegraph',p=>{if(p.pass)marks.push(p);});
+    for(let n=0;n<3;n++) {
+      d.until(()=>r.atkPh===2,12);
+      expect(marks).toHaveLength(n+1);
+      const mark=marks[n],path=mark.pass!;
+      const {x:sx,z:sz}=mark;
+      expect(mark.shape).toBe('line');
+      expect(mark.w).toBe(GATE_HALF_WIDTH*2);
+      expect(path.bend).toBe(n===1?(z<0?-2.48:2.48):0);
+
+      // Every drape row spans the same perpendicular half-width.
+      for(let i=0;i<=32;i++){
+        const t=i/32,x=sx+(path.tx-sx)*t;
+        const mid=gateZ(sz,path,t),width=gateWidth(sx,sz,path,t);
+        for(const sign of [-1,1]){
+          const zEdge=mid+sign*width*GATE_HALF_WIDTH;
+          expect(insideGate(sx,sz,path,x,zEdge+.01*sign,0)).toBe(false);
+          expect(insideGate(sx,sz,path,x,zEdge-.01*sign,0)).toBe(true);
+        }
+      }
+      let drift=0,point=0;
+      while(r.atkPh===2){
+        const t=(r.pos.x-sx)/(path.tx-sx);
+        drift=Math.max(drift,Math.abs(gateZ(sz,path,t)-r.pos.z));
+        const k=t+r.fwdX*3.15/(path.tx-sx);
+        point=Math.max(point,Math.abs(gateZ(sz,path,k)-r.pos.z-r.fwdZ*3.15));
+        d.frame();
+      }
+      trace('trajectory',hz,n,z,drift,point);
+      expect(drift).toBeLessThan(.20);
+      expect(point).toBeLessThan(.28);
+    }
+  });
 });
