@@ -8,7 +8,7 @@ const steps = [.014, .028, .059, .123, .236];
 const GENERAL=2;
 const lods = new WeakMap<THREE.BufferGeometry, Array<THREE.BufferGeometry|undefined>>();
 const surfaceIds = new WeakMap<THREE.BufferGeometry, Uint32Array>();
-interface Pick {source:THREE.BufferGeometry; active:THREE.BufferGeometry; level:number}
+interface Pick {source:THREE.BufferGeometry; active:THREE.BufferGeometry; level:number; shadowLevel:number}
 const picks = new WeakMap<THREE.SkinnedMesh,Pick>();
 const world = new THREE.Vector3();
 
@@ -67,7 +67,9 @@ export function reducedSkin(g:THREE.BufferGeometry, cell:number, keepSurfaces=g.
     }
     owner[i]=p;
   }
-  const src=index.array;
+  // At a 14 mm footprint a distant profile can use the same position,
+  // colour and bind samples without the in-between arcs or fine stitchwork.
+  const src=cell>=steps[0] && !skipCut('fine') ? g.userData.silhouette??index.array : index.array;
   const dst=n>65535?new Uint32Array(index.count):new Uint16Array(index.count);
   let k=0;
   for(let i=0;i<src.length;i+=3) {
@@ -99,19 +101,18 @@ function levelFor(g:THREE.BufferGeometry,level:number,shadow=false) {
   return set[slot]??=reducedSkin(g,steps[level-1],!shadow && g.userData.tailored === true);
 }
 
-// The local sun atlas covers 68 m with at most 2048 texels. Use the
-// 14 mm joint-safe index for sub-texel leather seams and fingers. A
-// separate index buffer is sufficient. Keep every live cloth and bone
-// sample, and restore the eye index before any visible or physics pass.
+// The 68 m sun atlas has 33 mm texels at 2048. The desktop shadow keeps
+// the 14 mm index. The phone shadow can use 28 mm while retaining bind
+// samples, motion and the exact index used by the colour pass.
 function sunDetail(mesh:THREE.SkinnedMesh) {
   if(skipCut('sunSkin'))return;
   let original:THREE.BufferAttribute|null=null;
   mesh.onBeforeShadow=(_r,_o,_c,shadow,g)=>{
     if(!g.index || g.index.count<15000 || !(shadow as THREE.OrthographicCamera).isOrthographicCamera) return;
     const current=picks.get(mesh);
-    if(!current || current.source!==g || current.level!==0) return;
-    const reduced=levelFor(g,1,true);
-    if(reduced===g || !reduced.index) return;
+    if(!current || current.active!==g || current.shadowLevel<=current.level) return;
+    const reduced=levelFor(current.source,current.shadowLevel,true);
+    if(!reduced.index || reduced.index.count>=g.index.count) return;
     original=g.index;
     g.setIndex(reduced.index);
   };
@@ -124,18 +125,20 @@ function sunDetail(mesh:THREE.SkinnedMesh) {
 
 /** Pixel footprint with hysteresis on both transitions. Evaluate once before the shadow
  * and colour passes so they agree. Re-arm if the player changes outfit. */
-export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height:number) {
+export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height:number,phone=false) {
   if(skipCut('crowd'))return;
   const footprint=2*Math.tan(cam.fov*Math.PI/360)/height;
+  const shadowLevel=phone?2:1;
   scene.traverseVisible(obj=>{
     const mesh=obj as THREE.SkinnedMesh;
     if(!mesh.isSkinnedMesh||!mesh.frustumCulled)return;
     let pick=picks.get(mesh);
     if(!pick||pick.active!==mesh.geometry){
       if(!pick)sunDetail(mesh);
-      pick={source:mesh.geometry,active:mesh.geometry,level:0};
+      pick={source:mesh.geometry,active:mesh.geometry,level:0,shadowLevel};
       picks.set(mesh,pick);
     }
+    pick.shadowLevel=shadowLevel;
     mesh.getWorldPosition(world);
     const dist=world.distanceTo(cam.position);
     // Extra steps for the detailed people in the market. Keep faces

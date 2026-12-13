@@ -3,7 +3,7 @@ import { G } from '../src/core/g';
 import { Input } from '../src/core/input';
 import { skillGesture, slideGesture } from '../src/core/inputGestures';
 import { distinctPins } from '../src/ui/guidance';
-import { enqueueNotice, isEssentialPrompt, threatBand, touchPads, type Notice } from '../src/ui/hudPolicy';
+import { enqueueNotice, isEssentialPrompt, soundBearing, threatBand, touchPads, type Notice } from '../src/ui/hudPolicy';
 
 const ready = { danger: true, ride: null, singerFight: false, whip: true, bow: true, ranged: false, skill: true, water: true, call: true, context: false } as const;
 
@@ -143,6 +143,14 @@ describe('touch action prompts', () => {
 });
 
 describe('touch combat and guidance', () => {
+  it('keeps a cue readable through small camera movement and follows a deliberate turn', () => {
+    expect(soundBearing(.42, 'ahead')).toBe('ahead');
+    expect(soundBearing(.69, 'ahead')).toBe('right');
+    expect(soundBearing(.29, 'right')).toBe('right');
+    expect(soundBearing(-.97, 'right')).toBe('left');
+    expect(soundBearing(-2.4, 'left')).toBe('behind');
+    expect(soundBearing(2.04, 'behind')).toBe('behind');
+  });
   it('keeps the attack, evasion and jump pads within the seven-pad combat limit', () => {
     expect([...touchPads(ready)].sort()).toEqual(['alt', 'attack', 'dodge', 'heal', 'jump', 'skill1', 'swap']);
     expect(touchPads({ ...ready, context: true }).has('swap')).toBe(false);

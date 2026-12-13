@@ -94,11 +94,14 @@ export interface ScoreScene {
   voices: number;
   room: string;
   cantor: boolean;
+  cantorPhase: number;
   encounter: string;
-  cores: number;
+  legsBroken: number;
 }
 
-export const FIRST_SCORE_SCENE: Readonly<ScoreScene> = { biome: 'road', voices: 0, room: '', cantor: false, encounter: '', cores: 0 };
+export const FIRST_SCORE_SCENE: Readonly<ScoreScene> = {
+  biome: 'road', voices: 0, room: '', cantor: false, cantorPhase: 0, encounter: '', legsBroken: 0,
+};
 
 const VOICE_WARM: Arr['warm'] = ROAD_VOICES.map((name) => [voiceInstrument(name), [...new Set([VOICE_PITCH[name], ...ROAD_PHRASES[name].map((n) => n[1])])]]);
 
@@ -252,6 +255,15 @@ const OST_ACC = [1, 0.55, 0.75, 0.55, 0.9, 0.55, 0.75, 0.55];
 
 function combatBar(b: Bar, brass: boolean, intensity: number) {
   const i = b.i;
+  if (b.scene.encounter === 'old_clatter') {
+    // Two weight transfers and open ground. The third scrape stays with the real claw.
+    if (i % 3 === 2) return;
+    b.hit('doum', 0, .51);
+    b.hit('tek', .61, .27);
+    b.n('str', 1.36, i % 2 ? 51 : 50, .47, .48);
+    if (i % 4 === 0) b.n('str', 2.5, 53, .55, .34);
+    return;
+  }
   const rusk = b.scene.encounter === 'captain_rusk';
   // Heel–toe–heel for the rider. The last beat stays open for the attack tell.
   const rhythm = rusk ? [0, .72, 1.03, 2.34] : i % 2 ? [0, 1.5, 2.75] : [0, 1.78, 2.48];
@@ -266,15 +278,20 @@ function combatBar(b: Bar, brass: boolean, intensity: number) {
   if (i % 4 === 2 && brass) b.n('brass', 1.25, rusk ? 51 : 45, .65, .52);
 }
 
+export function remainingStride(mask: number): number[] {
+  return [0, .93, 1.86, 2.83].filter((_, index) => !(mask & (1 << index)));
+}
+
 function bossBar(b: Bar, final: boolean) {
-  const { cores } = b.scene;
+  const { legsBroken } = b.scene;
   const i = b.i;
   const phrase = i % 4;
   // As legs fall away the percussion loses the corresponding foot and exposes its empty space.
-  const stride = [0, .93, 1.86, 2.83].slice(0, Math.max(1, 4 - cores));
+  const stride = remainingStride(legsBroken);
   for (const beat of stride) b.hit('taiko', beat, beat === 0 ? .74 : .36);
-  if (cores > 0 && phrase % 2 === 1) b.hit('doum', 3.1, .42);
-  if (cores < 3 && phrase === 1) b.hit('tek', 2.56, .42);
+  if (stride.length === 2 && phrase % 2 === 1) b.hit('doum', 3.1, .39);
+  if (stride.length >= 3 && phrase === 1) b.hit('tek', 2.56, .36);
+  if (!stride.length && phrase === 3) return;
   const low = phrase % 2 ? 39 : 38;
   b.n('brass', 0, low, 1.15, .53);
   if (phrase !== 3) {
@@ -286,19 +303,19 @@ function bossBar(b: Bar, final: boolean) {
 }
 
 const ARR_CANTOR: Arr = {
-  bpm: 78, beats: 5, gain: .72, fadeIn: .45,
-  warm: [...VOICE_WARM, ['choir_u', [51, 57, 63]], ['ping', [63, 69]], ['tek', [0, 1, 2]]],
+  bpm: 78, beats: 5, gain: .68, fadeIn: .45,
+  warm: [...VOICE_WARM, ['choir_u', [51, 57, 63]], ['pluck', [63, 66, 69]], ['tek', [0, 1, 2]]],
   bar(b) {
     const phase = b.i % 4;
-    if (phase === 2) return;
-    const reverse = b.i % 8 >= 4;
-    ROAD_VOICES.forEach((v, i) => {
-      const voice = reverse ? ROAD_VOICES[3 - i] : v;
-      b.n(voiceInstrument(voice), i, VOICE_PITCH[voice], .38, phase === 0 ? .63 : .43, { pan: (i - 1.5) * .18 });
-    });
-    if (phase === 0) b.chord('choir_u', 0, [51, 57, 63], 2.75, .49);
-    else if (phase === 3) b.n('ping', 2.24, 63, .65, .29);
-    // The fifth beat is bare even as the arms move faster.
+    if (phase === 2 || b.scene.cantorPhase >= 3 && phase !== 0) return;
+    if (phase === 0) b.chord('choir_u', .16, [51, 57, 63], 2.52, .39);
+    else if (phase === 1) {
+      b.n('pluck', .38, 63, .24, .35);
+      b.n('pluck', 1.34, 66, .29, .30);
+      b.n('pluck', 2.38, 69, .41, .34);
+      b.hit('tek', 3.21, .25);
+    } else b.n('pluck', 1.42, 63, .55, .28);
+    // The arms own the pitches of their replies and the fifth beat belongs to the room.
   },
 };
 
@@ -332,7 +349,6 @@ const ARR: Record<Exclude<MusicState, 'none'>, Arr> = {
       const restored = roadVoiceAt(b.scene, b.i);
       if (!section) {
         if (restored) roadPhrase(b, restored, .61, -.14);
-        else if (local) b.n(voiceInstrument(local), .8, VOICE_PITCH[local], 1.17, .31, { pan: -.24 });
         else {
           b.n('pluck', .27, 57, .98, .52);
           b.n('pluck', 1.62, 62, .74, .42, { pan: .2 });
@@ -385,8 +401,8 @@ const ARR: Record<Exclude<MusicState, 'none'>, Arr> = {
       const reverse = b.scene.room === 'stair';
       if (loft || reverse) {
         if (b.i % (loft ? 3 : 4) !== 0) return;
-        ROAD_VOICES.forEach((_, i) => {
-          const voice = ROAD_VOICES[3 - i];
+        ROAD_VOICES.forEach((v, i) => {
+          const voice = reverse ? ROAD_VOICES[3 - i] : v;
           b.n(voiceInstrument(voice), i, VOICE_PITCH[voice], loft ? .48 : .74, .44, { pan: (i - 1.5) * .16 });
         });
         if (loft) b.chord('choir_u', 0, [63, 69], 3.18, .28);
@@ -446,13 +462,16 @@ const ARR: Record<Exclude<MusicState, 'none'>, Arr> = {
   },
   victory: {
     bpm: 62, beats: 4, gain: .86,
-    warm: [['pluck', [45, 50, 54, 57, 62, 66, 69, 71, 74]], ['choir_u', [50, 57, 62, 66, 69]], ['lead', notes(62, 81, MAJOR)], ...VOICE_WARM],
+    warm: [['pluck', [45, 50, 54, 57, 62, 66, 69, 71, 74]], ['choir_u', [50, 57, 62, 66, 69]], ['lead', notes(62, 81, MAJOR)],
+      ...VOICE_WARM, ['voice_high', [74]]],
     bar(b) {
       const phrase = b.i % 8;
       if (phrase === 0) {
-        b.chord('choir_u', .4, [50, 57, 62], 6.5, .6);
-        b.n('pluck', 1.12, 57, .78, .53);
-        b.n('pluck', 2.42, 62, 1.12, .58);
+        b.chord('choir_u', .23, [50, 57, 62], 6.5, .54);
+        ROAD_VOICES.forEach((voice, i) => {
+          b.n(voiceInstrument(voice), [.47, 1.10, 1.93, 2.91][i], [62, 66, 69, 74][i],
+            [1.33, .42, 1.45, 1.06][i], [.65, .60, .58, .49][i], { pan: [-.17, .16, -.12, .16][i] });
+        });
       }
       if (phrase === 2) {
         [69, 71, 69, 66, 62].forEach((m, i) => b.n('lead', [.17, .98, 1.4, 2.39, 3.2][i], m, [.6, .28, .77, .71, 1.6][i], .57));

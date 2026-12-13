@@ -2,12 +2,10 @@
 // (distance gain + equal-power pan + distance low-pass), keyed loops, ambience and the score.
 //
 // Graph:
-//   voices ─┬─> sfxBus ──┐
-//           └─> verbSend ┼─> world ─> pauseLP ─> master ─> comp ─> limiter ─> out
-//   ambience ─> ambBus ──┤
-//   score ─> musicDuck ─> musicBus ┘          uiBus ─> master (skips pause filter)
-//   verbSend ─> smallIn ─> convolver(small) ─┐
-//            └> largeIn ─> convolver(large) ─┴─> verbReturn ─> world
+//   dry effects ────────────────────────────────────────────────> world ─> pauseLP
+//   score, ambience, and acoustic returns ─> roomResonance ─────> world
+//   UI actions and gated notifications ─────────────────────────> master
+//   world, UI ─> master (mono/stereo) ─> comp ─> optional peak knee ─> limiter ─> out
 //
 // Nothing is created until unlock() (iOS requires a user gesture). Every public method is
 // exception-safe: audio must never break the game loop.
@@ -38,6 +36,8 @@ export const AUDIO_TUNE = {
 
 /** Sounds that travel at the speed of sound (heard later the farther away). */
 const SOS = new Set(['rifle_shot', 'thunder_near', 'thunder_far']);
+const NOTIFICATION = new Set(['coin', 'xp_tick', 'level_up', 'loot_common', 'loot_rare', 'loot_epic',
+  'quest_accept', 'quest_progress', 'quest_complete', 'discover', 'happening_horn']);
 
 const SPACES: Record<ReverbSpace, [number, number, number]> = {
   // [small-room in, large-space in, overall send]
@@ -68,6 +68,18 @@ interface Voice {
   end: number;
   done: boolean;
   needsFocus: boolean;
+  position?: VoicePosition;
+}
+
+interface VoicePosition {
+  x: number;
+  y: number;
+  z: number;
+  level: number;
+  pan?: StereoPannerNode;
+  filter?: BiquadFilterNode;
+  lastPan?: number;
+  lastCutoff?: number;
 }
 
 class LoopVoice implements LoopHandle {
@@ -134,6 +146,7 @@ export class AudioEngine implements AudioApi {
   private pauseLP!: BiquadFilterNode;
   private sfxBus!: GainNode;
   private uiBus!: GainNode;
+  private notices!: GainNode;
   private ambBus!: GainNode;
   private musicBus!: GainNode;
   private musicDuck!: GainNode;
@@ -144,6 +157,7 @@ export class AudioEngine implements AudioApi {
   private ambFocus!: GainNode;
   private ambWetFocus!: GainNode;
   private uiFocus!: GainNode;
+  private roomResonance!: GainNode;
   private verbSend!: GainNode;
   private smallIn!: GainNode;
   private largeIn!: GainNode;
@@ -160,11 +174,13 @@ export class AudioEngine implements AudioApi {
   private paused = false;
   private mono = false;
   private silent = false;
+  private quietRoom = false;
   private pageVisible = true;
   private protectPeaks = false;
   private playInSilentMode = false;
   private timer = 0;
   private lastUpdate = -1e9;
+  private nextSpatialUpdate = 0;
 
   // Music: a director drives `auto`; a direct setMusic pins until released.
   private autoMusic: MusicState | null = null;
@@ -281,18 +297,24 @@ export class AudioEngine implements AudioApi {
     this.world = ctx.createGain();
     this.world.gain.value = this.worldLevel();
     this.world.connect(this.pauseLP);
+    this.roomResonance = ctx.createGain();
+    this.roomResonance.gain.value = this.quietRoom ? 0 : 1;
+    this.roomResonance.connect(this.world);
 
     this.sfxBus = ctx.createGain();
     this.sfxBus.connect(this.world);
     this.ambBus = ctx.createGain();
     this.ambFocus = ctx.createGain();
     this.ambBus.connect(this.ambFocus);
-    this.ambFocus.connect(this.world);
+    this.ambFocus.connect(this.roomResonance);
     this.musicBus = ctx.createGain();
-    this.musicBus.connect(this.world);
+    this.musicBus.connect(this.roomResonance);
     this.musicDuck = ctx.createGain();
     this.musicDuck.connect(this.musicBus);
     this.uiBus = ctx.createGain();
+    this.notices = ctx.createGain();
+    this.notices.gain.value = this.silent || this.quietRoom ? 0 : 1;
+    this.notices.connect(this.uiBus);
     this.uiFocus = ctx.createGain();
     this.uiBus.connect(this.uiFocus);
     this.uiFocus.connect(this.master);
@@ -313,7 +335,7 @@ export class AudioEngine implements AudioApi {
     this.largeIn = ctx.createGain();
     const ret = ctx.createGain();
     ret.gain.value = 0.7;
-    ret.connect(this.world);
+    ret.connect(this.roomResonance);
     this.verbSend.connect(this.smallIn);
     this.verbSend.connect(this.largeIn);
     try {
@@ -457,7 +479,25 @@ export class AudioEngine implements AudioApi {
   setSilence(on: boolean): void {
     if (on === this.silent) return;
     this.silent = on;
-    if (this.ctx) this.world.gain.setTargetAtTime(this.worldLevel(), this.ctx.currentTime, on ? 0.012 : 0.14);
+    if (this.ctx) {
+      this.world.gain.setTargetAtTime(this.worldLevel(), this.ctx.currentTime, on ? .012 : .14);
+      this.updateNotices();
+    }
+  }
+
+  /** A still room can lose its reverberance and air while the player's dry contacts remain audible. */
+  setQuietRoom(on: boolean): void {
+    if (on === this.quietRoom) return;
+    this.quietRoom = on;
+    if (this.ctx) {
+      this.roomResonance.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, on ? .018 : .22);
+      this.updateNotices();
+    }
+  }
+
+  private updateNotices(): void {
+    const quiet = this.silent || this.quietRoom;
+    this.notices.gain.setTargetAtTime(quiet ? 0 : 1, this.ctx!.currentTime, quiet ? .009 : .14);
   }
 
   /** Muffle the world (not UI) while a menu/pause is up. */
@@ -577,24 +617,30 @@ export class AudioEngine implements AudioApi {
       }
       const ctx = this.ctx;
       if (!ctx || ctx.state !== 'running' || !this.bank) return;
+      const notice = !!R.ui && NOTIFICATION.has(id);
+      if (notice && (this.silent || this.quietRoom)) return;
+      const bus = notice ? this.notices : R.ui ? this.uiBus : this.sfxBus;
       const now = ctx.currentTime;
       const last = this.lastPlay.get(id);
       if (last !== undefined && now - last < (R.gap ?? 0.025)) return;
 
-      let g = (o?.vol ?? 1) * (R.vol ?? 1);
+      const level = (o?.vol ?? 1) * (R.vol ?? 1) * (1 + (Math.random() * 2 - 1) * .08);
+      let g = level;
       let pan = 0;
       let lp = 20000;
+      let position: VoicePosition | undefined;
       let delay = o?.delay && o.delay > 0 && Number.isFinite(o.delay) ? Math.min(o.delay, 10) : 0;
       if (!R.ui && o && o.x !== undefined && o.z !== undefined) {
-        this.spatial(R, o.x, o.y ?? this.lis.y, o.z);
+        const y = o.y ?? this.lis.y;
+        this.spatial(R, o.x, y, o.z);
         g *= this._g;
         pan = this._pan;
         lp = this._lp;
+        if (R.dur >= 1.4 && this._g > 0) position = { x: o.x, y, z: o.z, level };
         if (SOS.has(id) && this._d > 30) delay += Math.min(2.5, this._d / 343);
       }
       if (!(g > 0.003)) return;
       const rate = (o?.pitch && Number.isFinite(o.pitch) ? Math.max(0.1, Math.min(4, o.pitch)) : 1) * (1 + (Math.random() * 2 - 1) * (R.pv ?? 0.04));
-      g *= 1 + (Math.random() * 2 - 1) * 0.08;
 
       const n = varCount(R);
       let v = Math.floor(Math.random() * n);
@@ -614,14 +660,14 @@ export class AudioEngine implements AudioApi {
             const c = this.ctx;
             if (!c || c.currentTime - t0 > Math.max(AUDIO_TUNE.lateLimit, delay)) return;
             const e2 = this.bank?.get(sfxKey(id, 0));
-            if (e2) this.startVoice(id, R, e2.buf, g, pan, lp, rate, Math.max(0, t0 + delay - c.currentTime), R.ui ? 0 : R.send ?? 0.12, R.ui ? this.uiBus : this.sfxBus);
+            if (e2) this.startVoice(id, R, e2.buf, g, pan, lp, rate, Math.max(0, t0 + delay - c.currentTime), R.ui ? 0 : R.send ?? 0.12, bus, position);
           });
           return;
         }
       }
       if (!e) return;
       this.lastPlay.set(id, now);
-      this.startVoice(id, R, e.buf, g, pan, lp, rate, delay, R.ui ? 0 : R.send ?? 0.12, R.ui ? this.uiBus : this.sfxBus);
+      this.startVoice(id, R, e.buf, g, pan, lp, rate, delay, R.ui ? 0 : R.send ?? 0.12, bus, position);
     } catch (err) {
       this.warnOnce('play:' + id, err);
     }
@@ -641,7 +687,7 @@ export class AudioEngine implements AudioApi {
     this.startVoice(id, R, e.buf, vol * (R.vol ?? 1), pan, lp, 1 + (Math.random() - 0.5) * 0.08, 0, 0.35, this.ambBus);
   }
 
-  private startVoice(id: string, R: Recipe, buf: AudioBuffer, g: number, pan: number, lp: number, rate: number, delay: number, send: number, bus: AudioNode): void {
+  private startVoice(id: string, R: Recipe, buf: AudioBuffer, g: number, pan: number, lp: number, rate: number, delay: number, send: number, bus: AudioNode, position?: VoicePosition): void {
     const ctx = this.ctx!;
     const now = ctx.currentTime;
     const priority = R.focus ? 2 : R.ui || bus === this.ambBus ? -1 : 0;
@@ -654,7 +700,7 @@ export class AudioEngine implements AudioApi {
     src.connect(head);
     const nodes: AudioNode[] = [head];
     let tail: AudioNode = head;
-    if (lp < 15000) {
+    if (lp < 15000 || position) {
       const f = ctx.createBiquadFilter();
       f.type = 'lowpass';
       f.frequency.value = lp;
@@ -662,13 +708,15 @@ export class AudioEngine implements AudioApi {
       tail.connect(f);
       tail = f;
       nodes.push(f);
+      if (position) { position.filter = f; position.lastCutoff = lp; }
     }
-    if (pan !== 0 && this.hasPanner) {
+    if ((pan !== 0 || position) && this.hasPanner) {
       const p = ctx.createStereoPanner();
       p.pan.value = pan;
       tail.connect(p);
       tail = p;
       nodes.push(p);
+      if (position) { position.pan = p; position.lastPan = pan; }
     }
     tail.connect(bus);
     if (send > 0.001) {
@@ -679,7 +727,7 @@ export class AudioEngine implements AudioApi {
       nodes.push(s);
     }
     const t = now + delay;
-    const voice: Voice = { id, src, head, nodes, gain: g, priority, start: t, end: t + buf.duration / rate, done: false, needsFocus: delay >= .1 && !!(R.focus || R.duck) };
+    const voice: Voice = { id, src, head, nodes, gain: g, priority, start: t, end: t + buf.duration / rate, done: false, needsFocus: delay >= .1 && !!(R.focus || R.duck), position };
     src.onended = () => {
       voice.done = true;
     };
@@ -691,6 +739,26 @@ export class AudioEngine implements AudioApi {
   private protectVoice(R: Recipe, gain: number) {
     if (R.focus && gain > .055) this.focusCue(R.focus);
     else if (R.duck && gain > .17) this.duckMusic(R.duck * Math.min(1, gain));
+  }
+
+  private moveVoice(voice: Voice, now: number): void {
+    const p = voice.position;
+    if (!p || voice.done || voice.end <= now) return;
+    this.spatial(SFX[voice.id], p.x, p.y, p.z);
+    const level = this._g * p.level;
+    if (Math.abs(level - voice.gain) > .004) {
+      voice.gain = level;
+      voice.head.gain.setTargetAtTime(level, now, .06);
+    }
+    if (level < .004) return;
+    if (p.pan && Math.abs(this._pan - (p.lastPan ?? 0)) > .025) {
+      p.lastPan = this._pan;
+      p.pan.pan.setTargetAtTime(this._pan, now, .045);
+    }
+    if (p.filter && Math.abs(this._lp - (p.lastCutoff ?? 0)) > 250) {
+      p.lastCutoff = this._lp;
+      p.filter.frequency.setTargetAtTime(this._lp, now, .07);
+    }
   }
 
   /** Voice limiting: per-id cap, then global cap stealing the quietest / most-finished voice. */
@@ -937,9 +1005,12 @@ export class AudioEngine implements AudioApi {
       this.updateLoops(now);
       // Reap finished voices in place.
       const vs = this.voices;
+      const moveSources = now >= this.nextSpatialUpdate;
+      if (moveSources) this.nextSpatialUpdate = now + .05;
       let w = 0;
       for (let i = 0; i < vs.length; i++) {
         const v = vs[i];
+        if (moveSources && v.position) this.moveVoice(v, now);
         if (v.needsFocus && !v.done && v.start <= now + .025 && v.end > now) {
           this.protectVoice(SFX[v.id], v.gain);
           v.needsFocus = false;

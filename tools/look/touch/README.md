@@ -65,3 +65,12 @@ Use the completed route with Banner-Breaker's Mail, Bonepicker Harness, and both
 The four phone sizes match the HUD pressure check. Reading size is set to 130% through the actual Settings panel for the fittings, Journal and vendor. The matching 1440 × 900 captures show the desktop layout. The control checks measure rendered gear and trade targets at each phone size. Scroll both panes during manual review to see the complete bag, descriptions and all item measures.
 
 Regenerate the original illustrated inventory atlas with `node tools/look/item-art/bake.mjs`. The local bake uses Vite's item registry, `rsvg-convert` and `cwebp`. It fails if a registered item has no profile or shares identical drawing markup.
+
+## First play and conversation
+
+```sh
+node tools/look/touch/interface.mjs --url http://127.0.0.1:5474/ --strict
+node tools/look/touch/interface.mjs --url http://127.0.0.1:5474/ --save /path/to/completed-journey.json --out shots/touch-reading --strict
+```
+
+Start the first command with an empty browser profile. It starts the journey, photographs the opening notice and settled HUD, then rotates the viewport during a simultaneous touch movement and Strike hold. The second command uses a separate copy of an earned completed save. It cancels New Game, uses Continue, sets 130% reading size and walks to the rubbing wall. All five revealed memory choices must survive native size changes and be reachable by touch. The same run searches for Lastwater in Chart, rotates the open map, tracks the filtered place and clears the pin. Both write the browser measurements and screenshots under the specified output directory.

@@ -5,6 +5,8 @@ import { POOL, POI } from '../src/world/zone';
 import { inWater, validSpawn } from '../src/enemies/util';
 import { MAIN_QUEST } from '../src/quests/content/mainQuest';
 import { ERG_REST } from '../src/worldlogic/sites';
+import { Routes } from '../src/worldlogic/routes';
+import { THREADNEEDLE_TRAVERSE } from '../src/world/razorTrail';
 import { Camels } from '../src/mounts/camels';
 import { Story } from '../src/quests/story';
 import { PULPIT_HOIST } from '../src/world/pulpitHoist';
@@ -154,4 +156,51 @@ it('the earned windlass stop survives both patrol turns after Continue',()=>{
   }finally{
     d.close();G.camels=undefined;G.story=story;
   }
+},30_000);
+
+
+it.each([[-112.35,119.06],[-113.0,117.7],[-107.9,117.6],[-117.95,103.1]])('recovers from the actual Threadneedle slip on foot at (%f,%f)', (x,z) => {
+  const previous = { dungeon:G.dungeon, camels:G.camels };
+  const d = new Duel(x,z,3,[],60);
+  G.dungeon = { inside:false };
+  G.camels = { riding:false };
+  const routes = new Routes(), p = d.motor.pos;
+  const purpose = { x: -176, z: 196, name:'Clear the spire grounds', near:25 };
+  try {
+    expect(G.terrain.isLooseSand(-113.0,113.0)).toBe(true);
+    expect(G.terrain.isLooseSand(-114.0,119.55)).toBe(false);
+    let used = false;
+    for(let i=0; i<60*13 && Math.hypot(p.x+126,p.z-125)>2; i++) {
+      const course = routes.routeTo(purpose)!;
+      expect(course.blocked, p.toArray().join(',')).toBe(false);
+      const next = course.next;
+      used ||= next.id === 'threadneedle_traverse';
+      d.aim.set(next.x,p.y+1.55,next.z);
+      d.walk(0,1);
+      d.frame();
+    }
+    expect(used).toBe(true);
+    expect(Math.hypot(p.x+126,p.z-125),p.toArray().join(',')).toBeLessThan(2.5);
+    expect(d.rpg.hp).toBe(d.rpg.maxHp);
+  } finally {
+    d.close();
+    Object.assign(G, previous);
+  }
+},30_000);
+
+it('walks back down the stone traverse without taking away the nearby slide', () => {
+  const [x,z] = THREADNEEDLE_TRAVERSE.at(-1)!;
+  const d = new Duel(x,z,3,[],60), p = d.motor.pos;
+  try {
+    for(const [tx,tz] of [...THREADNEEDLE_TRAVERSE].reverse().slice(1)) {
+      d.aim.set(tx,p.y+1.55,tz);
+      d.walk(0,1);
+      d.until(() => Math.hypot(p.x-tx,p.z-tz) < .92,5);
+      expect(d.motor.grounded).toBe(true);
+      expect(d.motor.state).toBe('ground');
+    }
+    expect(G.terrain.isLooseSand(-114,113)).toBe(true);
+    expect(G.terrain.isLooseSand(-116,120)).toBe(false);
+    expect(d.rpg.hp).toBe(d.rpg.maxHp);
+  } finally { d.close(); }
 },30_000);

@@ -13,7 +13,7 @@ import { ICONS, icon, iconKey } from './icons';
 import { POI_COLOR, drawIcon } from './zoneMap';
 import { Cell, Flags, clamp01, el, esc, replay } from './dom';
 import type { UI } from './index';
-import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, threatBand, touchPads, type Notice, type TouchPad } from './hudPolicy';
+import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, soundBearing, threatBand, touchPads, type Notice, type SoundBearing, type TouchPad } from './hudPolicy';
 import { distinctPins, floorName, primaryPin, routeTo, type Pin, type RouteView } from './guidance';
 
 interface Btn {
@@ -30,6 +30,8 @@ interface Btn {
 }
 
 type BannerMsg = Notice;
+export type CaptionCue = 'ordinary' | 'grapple' | 'signal' | 'danger' | 'scene';
+const CAPTION_PRIORITY: Record<CaptionCue, number> = { ordinary: 0, grapple: 0, signal: 1, danger: 2, scene: 3 };
 
 const KICKER: Record<string, string> = { area: 'Now Entering', discover: 'Discovered', quest: 'The Long Signal', level: 'Level Up', boss: 'The Signal Wakes' };
 const MAP_REM: Record<string, number> = { portrait: 9.2, landscape: 8.8, desktop: 17 };
@@ -93,6 +95,8 @@ export class Hud {
   private captions!: HTMLElement;
   private captionT = 0;
   private captionText = '';
+  private captionCue: CaptionCue = 'ordinary';
+  private captionSide: SoundBearing | undefined;
   private captionPoint?: { x: number; z: number; source?: number; kind?: string };
   private warning!: HTMLElement;
   private warningKey = '';
@@ -346,6 +350,7 @@ export class Hud {
     this.cBh = new Cell(b.querySelector('.bh')!);
     this.cBs = new Cell(b.querySelector('.bs')!);
     this.captions = el('w-caption');
+    this.captions.setAttribute('role', 'status');
     this.warning = el('w-warning');
     this.captions.hidden = this.warning.hidden = true;
     const cues = el('w-combat-cues');
@@ -533,10 +538,11 @@ export class Hud {
     if (!m) return;
     this.currentNotice = m;
     const kind = m.kind ?? 'info';
+    const chapter = kind === 'quest' ? /^The Long Signal · (Chapter \d+)$/.exec(m.sub ?? '')?.[1] : undefined;
     this.banner.dataset.kind = kind;
-    this.cBk.set(KICKER[kind] ?? '');
+    this.cBk.set(chapter ?? KICKER[kind] ?? '');
     this.cBh.set(m.count && m.count > 1 ? `${m.title} ×${m.count}` : m.title);
-    this.cBs.set(m.sub ?? '');
+    this.cBs.set(chapter ? '' : m.sub ?? '');
     this.toasts.textContent = m.title;
     replay(this.banner, 'go');
     this.rootF.set('has-banner', true);
@@ -602,6 +608,7 @@ export class Hud {
       this.root.dataset.cine = cine ? '1' : '0';
     }
     this.stepBanner(dt);
+    this.captionT = Math.max(0, this.captionT - dt);
     if (!r || ui.screens.hidesHud) {
       this.skillTray.hidden = true;
       return;
@@ -632,7 +639,7 @@ export class Hud {
     this.updateReticle();
     this.updateTracker(dt);
     this.updateMap(dt, slow);
-    this.updateThreat(dt);
+    this.updateThreat();
     if (slow) this.updateTips();
 
     if (inp && inp.device === 'touch') {
@@ -1126,24 +1133,28 @@ export class Hud {
     return Math.atan2(Math.sin(angle), Math.cos(angle));
   }
 
-  caption(text: string, point?: { x: number; z: number; source?: number; kind?: string }, cue?: 'grapple') {
-    if (point && G.motor && Math.hypot(point.x - G.motor.pos.x, point.z - G.motor.pos.z) > 105) return;
+  caption(text: string, point?: { x: number; z: number; source?: number; kind?: string }, cue: CaptionCue = 'ordinary') {
+    const range = cue === 'scene' ? Infinity : cue === 'signal' ? 185 : 105;
+    if (point && G.motor && Math.hypot(point.x - G.motor.pos.x, point.z - G.motor.pos.z) > range) return;
+    if (this.captionT > 1.15 && CAPTION_PRIORITY[this.captionCue] > CAPTION_PRIORITY[cue]) return;
+    this.captionCue = cue;
+    this.captionSide = undefined;
     this.captions.toggleAttribute('data-grapple', cue === 'grapple');
+    this.captions.toggleAttribute('data-scene', cue === 'scene');
     this.captionText = text;
     this.captionPoint = point && { x: point.x, z: point.z, source: point.source, kind: point.kind };
-    this.captionT = 2.4;
+    this.captionT = cue === 'scene' ? 3.4 : 2.4;
   }
 
-  private updateThreat(dt: number) {
-    this.captionT -= dt;
-    const visible = this.captionT > 0 && this.ui.settings.subtitles && !this.cine;
+  private updateThreat() {
+    const visible = this.captionT > 0 && this.ui.settings.subtitles && (!this.cine || this.captionCue === 'scene');
     this.captions.hidden = !visible;
     const point = visible ? this.captionPoint : undefined;
     if (visible) {
       let text = this.captionText;
-      if (point) {
-        const angle = this.direction(point);
-        text += Math.abs(angle) > 2.1 ? ' · behind' : angle < -0.38 ? ' · left' : angle > 0.38 ? ' · right' : ' · ahead';
+      if (point && !this.cine) {
+        this.captionSide = soundBearing(this.direction(point), this.captionSide);
+        text += ' · ' + this.captionSide;
       }
       if (this.captions.textContent !== text) this.captions.textContent = text;
     }

@@ -7,6 +7,7 @@ import { mainChapterGold, optionalXp } from '../xp';
 import { onTop } from '../runtime';
 import { PULPIT_GATE } from '../../world/climbs';
 import { ERG_ACCESS, MARROW_ACCESS } from '../../world/spireAccess';
+import { UNDERTOW_MARKS } from '../../world/undertow';
 import type { Area, Objective, Page, QuestDef, ScriptChoice, TalkObj } from '../types';
 
 // ---------------------------------------------------------------------------------------------
@@ -429,11 +430,7 @@ const ch5: QuestDef = {
       objectives: [
         {
           type: 'ride', mount: 'singer', text: 'Ride the Singer to the Glass Flats',
-          via: [
-            // The last marker is the shore: the Singer will not swim east of x = 36 (the pan is not sand).
-            { x: -150, z: 72, r: 26 }, { x: -104, z: 150, r: 26 }, { x: -36, z: 196, r: 26 },
-            { x: 26, z: 170, r: 26 },
-          ],
+          via: [...UNDERTOW_MARKS],
         },
       ],
     },

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
-import { ERG_RUNOUT } from '../razorTrail';
+import { ERG_RUNOUT, THREADNEEDLE_TRAVERSE } from '../razorTrail';
 import { POI } from '../zone';
 import type { LastwaterLife } from '../../worldlogic/life';
 import type { WorldScript } from '../../worldlogic/world';
@@ -81,7 +81,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   scoutCord.position.set(UZUR_SCOUT.x, h(UZUR_SCOUT.x, UZUR_SCOUT.z), UZUR_SCOUT.z);
   scoutCord.updateMatrix();
   scoutCord.visible = false;
-  prop(mesh, 'wind-frayed cairns along Threadneedle’s runout', (b) => {
+  const cairns = prop(mesh, 'wind-frayed cairns along Threadneedle’s runout', (b) => {
     for (const i of [1, 3, 5]) {
       const [px, pz] = ERG_RUNOUT[i];
       const x = px - 2.8, z = pz + 0.25, y = h(x, z);
@@ -95,6 +95,19 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
         p(x + 0.4, y + 1.16, z - 0.14), p(x - 0.07, y + 1.19, z), 6, 3,
         { sag: 0.04, scallop: 0.045, stripes: [0xc09a76, PAL.madder, 5] });
       b.add(cloth, null, { surf: S.CLOTH, ground: null, double: true, sway: (v) => Math.max(0, (v - x) * 0.85) });
+      cloth.dispose();
+    }
+    for (const i of [0,2]) {
+      const [x, crest] = THREADNEEDLE_TRAVERSE[i];
+      const z = crest + 1.9, y = h(x,z);
+      for (let j = 0; j < 4; j++) {
+        b.box(x + .065 * j, y + .11 * j, z - .027 * j, .61 - .10 * j, .15, .47 - .075 * j,
+          { color:0xc5ab83, color2:0x887356, surf:S.STONE, ground:null, taper:.16, ry:j*.82 });
+      }
+      b.beam(x+.02,y+.19,z,x+.14,y+1.19,z+.08,.036,{ ...WOOD, round:true });
+      const cloth = sheetGeo(p(x+.13,y+1.14,z+.08),p(x-.29,y+1.10,z+.16),
+        p(x-.25,y+.92,z+.24),p(x+.10,y+.93,z+.09),5,3,{ sag:.027, scallop:.025, stripes:[0xbd9d58,0xd4bf85,3] });
+      b.add(cloth,null,{ surf:S.CLOTH, ground:null, double:true, sway:v=>Math.max(0,(x-v)*.83) });
       cloth.dispose();
     }
   });
@@ -170,6 +183,8 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   let age = 0;
   return (dt) => {
     age += dt;
+    const eye = G.camera?.position;
+    cairns.visible = !eye || Math.hypot(eye.x + 134, eye.z - 138) < 120;
     lead.update(dt);
     scoutCord.visible = world.canReturnToUzur;
     fire.visible = world.ergRestReached;
@@ -207,6 +222,9 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     for (const n of nests) n.barb.visible = !G.story?.has(`picked:${n.id}`);
     const via = Number(G.story?.get('glass_grounded_via')) || 0;
     for (const [i, c] of conductors.entries()) {
+      // The plinth still marks the site at a distance. Its moving lever and
+      // small contact only matter within sight of the working assembly.
+      c.mount.visible = !eye || eye.distanceToSquared(c.mount.position) < (c.mount.visible ? 66 : 62) ** 2;
       c.handle.rotation.x = via === i + 1 ? -0.86 : G.story?.has('glass_key_placed') ? -0.13 : 0.18;
       c.core.visible = !!G.story?.has(`set:glass_conductor_${i + 1}`);
     }
@@ -310,7 +328,7 @@ function barbNest(parent: THREE.Object3D, id: string): { holder: THREE.Group; ba
   return { holder, barb };
 }
 
-function makeConductorHandle(parent: THREE.Object3D, side: string, x: number, z: number): { handle: THREE.Group; core: THREE.Mesh } {
+function makeConductorHandle(parent: THREE.Object3D, side: string, x: number, z: number): { mount: THREE.Group; handle: THREE.Group; core: THREE.Mesh } {
   const a = Math.atan2(POI.spire_glass.x - x, POI.spire_glass.z - z);
   const mount = new THREE.Group();
   mount.name = `${side} conductor linkage`;
@@ -333,7 +351,7 @@ function makeConductorHandle(parent: THREE.Object3D, side: string, x: number, z:
     b.cyl(0, 0.72, 0.72, 0.11, 0.15, 0.6, { color: 0x8fcdcf, color2: 0x9ef0df, surf: S.GLASS, glow: 1.15, ry: 0.75, ground: null });
     b.box(0, 0.99, 0.72, 0.3, 0.035, 0.28, { ...IRON, color: 0x696c48, ry: 0.3 });
   });
-  return { handle, core };
+  return { mount, handle, core };
 }
 
 class GroundWire {

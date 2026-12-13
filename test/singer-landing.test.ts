@@ -310,3 +310,56 @@ it('clears the Singer’s own strike during a voluntary leap while outside damag
     Object.assign(G, previous);
   }
 }, 30_000);
+
+it.each([30, 60])('follows all four Undertow marks from the recorded desktop mount at %i Hz', hz => {
+  const previous = { singer:G.singer, story:G.story, quests:G.quests, dungeon:G.dungeon };
+  const d = new Duel(-192.495,27.326,8,['whip_drover'],hz);
+  const singer = G.singer = new Singer();
+  G.story = new Story();
+  const id = 'main_05_undertow';
+  const quests = G.quests = new QuestSystem(MAIN_QUEST.filter(q => q.id === id));
+  G.dungeon = { inside:false };
+  const routes = new Routes(), hero = d.motor.pos;
+  let hook = false;
+  G.events.on('ui:prompt', p => { if(p.text==='Hook the Singer')hook=true; });
+  try {
+    quests.deserialize({ v:2, quests:[{ id, status:'active', stepId:'hook', prog:[0,0] }] });
+    d.rpg.addItem('singer_hook');
+    d.frame(2);
+    G.events.emit('story:cue', { id:'singer_call', arg:'singers_cradle' });
+    d.until(() => hook,20);
+    d.tap('alt');
+    d.frame(Math.ceil(.45*hz));
+    d.tap('jump');
+    d.until(() => singer.riding,6);
+    expect(quests.currentStep(id)?.id).toBe('ride');
+    const recorded = singer as unknown as { placeHead(x: number,z: number,yaw: number,deep: boolean): void; speed: number };
+    recorded.placeHead(-183.50,48.549,Math.PI,false);
+    recorded.speed = 8;
+    const headings = new Set<string>();
+    let clearance = Infinity;
+    const start = G.time.now;
+    d.walk(0,1);
+    for(let i=0; i<45*hz && quests.currentStep(id)?.id==='ride'; i++) {
+      const route = routes.tracked()!;
+      expect(route.blocked).toBe(false);
+      const next = route.next;
+      headings.add(next.name);
+      d.aim.set(next.x,hero.y+1.55,next.z);
+      d.frame();
+      quests.update(d.dt);
+      clearance = Math.min(clearance,singer.nav.rideClear(singer.headPos.x,singer.headPos.z));
+    }
+    expect(quests.currentStep(id)?.id).toBe('saltcutters');
+    expect(singer.riding).toBe(true);
+    expect(headings.has('Turn east beyond the Razor')).toBe(true);
+    expect(G.time.now-start).toBeLessThan(27);
+    expect(clearance).toBeGreaterThan(12);
+    expect(d.rpg.hp).toBe(d.rpg.maxHp);
+  } finally {
+    quests.dispose();
+    singer.dispose();
+    d.close();
+    Object.assign(G, previous);
+  }
+},30_000);

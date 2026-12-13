@@ -165,7 +165,7 @@ export const NPCS: NpcDef[] = [
     blurb: 'Cuts salt between lightning strikes. Counts under his breath.' },
   { id: 'kesh', name: 'Kesh', title: 'Banner Deserter', role: 'quest', x: 172.3, z: 81.4, yaw: -2.9, look: 'raider',
     blurb: 'Cut the hole out of his own flag and walked.' },
-  { id: 'pilgrim', name: 'The Listening Pilgrim', title: '', role: 'lore', x: 60, z: -144, yaw: -0.6, look: 'pilgrim',
+  { id: 'pilgrim', name: 'The Listening Pilgrim', title: '', role: 'lore', x: 60, z: -133, yaw: -0.6, look: 'pilgrim',
     blurb: 'Sits with the standing stones. Says the mountain breathes once a year.' },
   { id: 'board', name: 'Bounty Board', title: 'Lastwater', role: 'bounty', x: 2, z: 12, yaw: 0, look: 'villager',
     blurb: 'Nailed notices, most of them old.' },

@@ -14,6 +14,8 @@
 
 **Four Voices and a clean relay.** [The seals](look/critic/r13/README.md) came through two additional touch continuations to Chapter IV. [The relay](look/story.md) uses an earned campaign finish and real inputs for all three memories. The desktop pilot earned the climb, Cantor and first ascent to Chapter X across revisions. The timed wagon rescue and a dive during a ring still need work. The locked integration at `4eec9b5` passed 671 tests in 66 files, TypeScript and the production bundle. The largest chunk was 5,226.98 kB. All existing media records validated.
 
+**Both rides and the descent.** [Mounted transfers and the road home](look/critic/r14/README.md) cover the actual saddle, sightlines at speed, climbing off on either side and a replay of the last fall from a campaign save. Keep the three automatic rescues in the first pilot on record. The separate save replay had none after the shelf change. On `a5fd41e` all 742 tests passed in a clean checkout with a type-checked production build and a warning on the 5,227.18 kB chunk. Complete the next full fresh route, including the Singer approach, Rusk and descent on a single revision. The campaign and art gates below remain open.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.

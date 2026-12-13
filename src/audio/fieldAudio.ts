@@ -65,7 +65,7 @@ export class FieldAudio {
       this.told.add(tell);
       const scale = Math.min(1.15, Math.max(.82, .96 / Math.max(.48, tell.duration)));
       G.audio.play(sound, { x: tell.x, y: tell.y, z: tell.z, pitch: scale, vol: .92 });
-      G.ui?.hud?.caption?.(caption, tell);
+      G.ui?.hud?.caption?.(caption, tell, 'danger');
     }
 
     for (const [id, voice] of this.wakes) {

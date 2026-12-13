@@ -328,7 +328,7 @@ export interface VisualFactory {
   /** `npcId` from cast.ts NPCS; raiders, drovers and caravan guards use `kind` instead. */
   npc(npcId: string): CreatureVisual;
   humanoid(kind: 'raider' | 'drover' | 'guard' | 'pilgrim' | 'villager', seed: number, appearance?: WalkerAppearance): CreatureVisual;
-  camel(opts?: { seed?: number; saddled?: boolean; packs?: boolean }): CreatureVisual;
+  camel(opts?: { seed?: number; saddled?: boolean; packs?: boolean; armoured?: boolean; captain?: boolean }): CreatureVisual;
 }
 
 /** One vertebra of the great Singer, written by the mount system and skinned by the renderer. */

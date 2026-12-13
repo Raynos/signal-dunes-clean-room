@@ -10,7 +10,7 @@ import type { Waypoint } from '../quests/questSystem';
 import type { CaravanIntercept } from '../quests/happenings';
 import { DUNGEON_SITES } from './sites';
 import { watchChuteSpine } from '../world/dressing/watchChute';
-import { ERG_RUNOUT, RAZOR_TRAIL, razorTrailDistance } from '../world/razorTrail';
+import { ERG_RUNOUT, RAZOR_TRAIL, THREADNEEDLE_TRAVERSE, razorTrailDistance, threadneedleTraverseDistance } from '../world/razorTrail';
 import { PULPIT_HOIST } from '../world/pulpitHoist';
 import {
   MARROW_ACCESS, MARROW_BONE_LINE, SPIRE_ACCESSES, SPIRE_PLATFORM_RISE, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess,
@@ -19,6 +19,7 @@ import { ROOST, ROOST_LEE_DECKS, ROOST_LEE_HALF_WIDTH, ROOST_LEE_LIP, ROOST_LEE_
 import { MIRROR_RADIUS, WELL_RADIUS, waterLevel } from '../world/waterLevel';
 import { PEN } from '../mounts/data';
 import { CRADLE_DRAW } from '../world/cradleDraw';
+import { UNDERTOW_MARKS, UNDERTOW_TURNS } from '../world/undertow';
 
 export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
 export interface RoutePin { x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
@@ -74,7 +75,6 @@ const RAZOR_APPROACH = RAZOR_TRAIL.flatMap(([x, z], i) => {
 // The far edge of the ride is a shallow run just below the first rock switchback.
 const RAZOR_RIDE_STOP = { x: -157.08, z: 75.1 };
 const RAZOR_FOOT_RECOVERY = [{ x: -149, z: 70 }, { x: -157.08, z: 75.1 }];
-const THREADNEEDLE_RECOVERY = [[-113.75,110.5],[-113.75,117],[-117,120.25],[-126,125]] as const;
 const surfaceY = (x: number, z: number) => G.terrain?.heightAt?.(x, z) ?? 0;
 const dist2 = (a: Pick<Place, 'x' | 'z'>, b: Pick<Place, 'x' | 'z'>) => Math.hypot(a.x - b.x, a.z - b.z);
 const dist3 = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -170,6 +170,7 @@ export class Routes {
   private cache: { origin: RoutePoint; final: RoutePoint; route: RouteView; revision: string } | null = null;
   private callerCache: { origin: Place; spot: RoutePin | null } | null = null;
   private wagonRoute: { wagon: CaravanIntercept; actor: number; turn: number } | null = null;
+  private undertowRoute: { actor: number; mark: number; turn: number } | null = null;
 
   readonly floors = ROUTE_FLOORS;
   readonly roads = ROAD_POINTS;
@@ -201,6 +202,10 @@ export class Routes {
     if (!m || !Number.isFinite(pin.x) || !Number.isFinite(pin.z) || (pin.y !== undefined && !Number.isFinite(pin.y))) return null;
     if (pin.id === 'hap_caravan_intercept') {
       const riding = this.singerEvacuation(pin);
+      if (riding) return riding;
+    }
+    if (pin.id === 'main_05_undertow') {
+      const riding = this.undertow(pin);
       if (riding) return riding;
     }
     const mounted = !!G.camels?.riding;
@@ -254,6 +259,31 @@ export class Routes {
     return this.search(from,goal,FINE,true,1800);
   }
 
+  private undertow(pin: RoutePin): RouteView | null {
+    const singer = G.singer;
+    const mark = UNDERTOW_MARKS.findIndex(m => dist2(m,pin) < .8);
+    if (!singer?.riding || !singer.nav?.built || mark < 0 || G.quests?.currentStep?.('main_05_undertow')?.id !== 'ride') {
+      this.undertowRoute = null;
+      return null;
+    }
+    const from = locate({ ...singer.headPos, name:'Singer', floor:'surface' });
+    const turns = UNDERTOW_TURNS[mark].map(([x,z,name]) => point(x,z,name));
+    let route = this.undertowRoute;
+    if (!route || route.actor !== singer.id || route.mark !== mark) {
+      const turn = mark === 1 && from.x >= -157 ? 2 : mark === 1 && from.z >= 137 ? 1 : 0;
+      route = this.undertowRoute = { actor:singer.id, mark, turn };
+    }
+    while (route.turn < turns.length - 1 && dist2(from,turns[route.turn]) < 16) route.turn++;
+    const final = locate(pin);
+    return this.finishRoute(from,final,turns.slice(route.turn),false,this.saddleBearing(from,turns[route.turn]));
+  }
+
+  /** The camera looks from the saddle while the head clears the channel. */
+  private saddleBearing(head: RoutePoint, next: RoutePoint): RoutePoint {
+    const rider = G.motor?.pos;
+    return rider ? point(next.x + rider.x - head.x,next.z + rider.z - head.z,next.name) : next;
+  }
+
   private singerEvacuation(pin: RoutePin): RouteView | null {
     const singer = G.singer, wagon = G.happenings?.intercept;
     if (!singer?.riding || !singer.nav?.built || wagon?.status !== 'moving') {
@@ -287,12 +317,7 @@ export class Routes {
       point(final.x + 24, final.z - 14, 'Ride through to lay a wake beside the wagon'),
     ];
     while (route.turn < path.length - 1 && this.passedWagonTurn(from, path, route.turn)) route.turn++;
-    const next = path[route.turn], rider = G.motor?.pos;
-    // The rider sits behind the head. Aim from that saddle along the head's desired line.
-    const guide = rider
-      ? point(next.x + rider.x - from.x, next.z + rider.z - from.z, next.name)
-      : next;
-    return this.finishRoute(from, final, path.slice(route.turn), false, guide);
+    return this.finishRoute(from, final, path.slice(route.turn), false, this.saddleBearing(from,path[route.turn]));
   }
 
   private passedWagonTurn(from: RoutePoint, path: RoutePoint[], index: number): boolean {
@@ -378,6 +403,7 @@ export class Routes {
   private finishRoute(from: RoutePoint, final: RoutePoint, path: RoutePoint[], blocked: boolean, action?: RoutePoint): RouteView {
     const close = (p: RoutePoint) => p.name === 'Line up with Hask’s gate' ? dist2(from,p) < .65
       : p.id === 'cradle_draw' ? dist2(from, p) < .75
+      : p.id === 'threadneedle_traverse' ? dist2(from,p) < .9
       : p.name === 'Climb the windward shoulder' && p.z < 86
       ? dist2(from, p) < 1.15 && Math.abs(from.y - p.y) < 1.5
       : within(from, p, p.floor === 'surface' ? (p.name.includes('chute') ? 3 : 1.5) : 1.7);
@@ -394,20 +420,24 @@ export class Routes {
 
   private ergApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; action?: RoutePoint } | null {
     if (dist2(final, POI.spire_erg) > 32) return null;
-    const runout = this.ergRunout(from, final, mounted, !mounted && this.onThreadneedleFace(from));
+    const lowerBank = from.x > -124 && from.z < 124.5 && from.z > 114 && from.y < 26;
+    const runout = lowerBank ? null : this.ergRunout(from, final, mounted, !mounted && this.onThreadneedleFace(from));
     if (runout) return { path: runout };
-    if (from.x > -122 && from.x < -106 && from.z > 99 && from.z < 124) {
-      let last = from;
+    if (from.x > -126.5 && from.x < -103 && from.z > 100 && from.z < 124.5) {
+      const traverse = THREADNEEDLE_TRAVERSE.map(([x,z]) => ({ ...point(x,z,'Cross the exposed stone below Threadneedle'), id:'threadneedle_traverse' }));
       const path: RoutePoint[] = [];
-      for (const [x,z] of THREADNEEDLE_RECOVERY) {
-        if (z < from.z + 1.25) continue;
-        const turn = point(x,z,'Follow the low shelf around Threadneedle');
-        const leg = this.surfacePath(last,turn,true);
-        if (!leg) return null;
-        path.push(...leg);
-        last = turn;
+      let start = 0;
+      if (threadneedleTraverseDistance(from.x,from.z) < 2) {
+        const ahead = traverse.findIndex(p => p.x < from.x - .92);
+        start = ahead < 0 ? traverse.length : ahead;
+      } else {
+        const approach = this.surfacePath(from,traverse[0],mounted);
+        if (!approach) return null;
+        path.push(...approach);
+        start = 1;
       }
-      const arrival = this.ergRunout(last, final, mounted);
+      path.push(...traverse.slice(start));
+      const arrival = this.ergRunout(path.at(-1) ?? from, final, mounted);
       if (arrival) return { path:[...path,...arrival] };
     }
     if (from.x < -175 || (from.x < -116 && from.z >= 127)) return null;
@@ -448,7 +478,7 @@ export class Routes {
     if (from.y < 18) return false;
     const [ax, az] = RAZOR_TRAIL.at(-1)!;
     const [bx, bz] = ERG_RUNOUT[0];
-    if (Math.hypot(from.x - bx, from.z - bz) < 3.4) return false;
+    if ((from.x >= bx - 7 && from.z >= bz + 2) || Math.hypot(from.x - bx, from.z - bz) < 3.4) return false;
     const dx = bx - ax, dz = bz - az;
     const t = Math.max(0, Math.min(1, ((from.x - ax) * dx + (from.z - az) * dz) / (dx * dx + dz * dz)));
     return Math.hypot(from.x - ax - t * dx, from.z - az - t * dz) < 8;

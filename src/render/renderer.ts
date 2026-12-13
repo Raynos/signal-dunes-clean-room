@@ -148,7 +148,7 @@ export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
       sun.position.copy(_v).addScaledVector(sd, 130);
       sun.target.updateMatrixWorld();
       markSightline(!G.titleActive && !G.view?.on,G.motor?.pos);
-      crowdDetail(scene,camera,post.sceneTarget.height);
+      crowdDetail(scene,camera,post.sceneTarget.height,quality.isMobile);
       post.render(scene, camera, dt, G.time.now);
     },
   };

@@ -71,7 +71,7 @@ function shed(e: Enemy, side: number, brokenByPlayer: boolean) {
   const p = s.side === side ? e.weak!.center : s.other.center;
   const dx = side * Math.cos(e.yaw), dz = -side * Math.sin(e.yaw);
   fxDir('chitin', p.x, p.y, p.z, dx, 1, dz, 1.9);
-  G.audio?.play('rock_break', { x: p.x, y: p.y, z: p.z, vol: 0.88, pitch: 1.34 });
+  G.audio?.play('clatter_shell_break', { x: p.x, y: p.y, z: p.z });
   if (brokenByPlayer) {
     s.side = side;
     e.react('down', 2.18);

@@ -14,6 +14,7 @@ const wood = { surf: S.WOOD, color: PAL.woodDark, ground: null };
 interface Display {
   target: TrainingTarget;
   hinge: THREE.Group;
+  foot?: THREE.Mesh;
   yaw: number;
   line?: THREE.Mesh;
   mast?: THREE.Vector3;
@@ -97,8 +98,9 @@ export function buildPracticeDressing(parent: THREE.Object3D, targets: Targets, 
     hinge.add(fly ? makeKite(COLOUR[i % COLOUR.length]) : makeFace(COLOUR[i % COLOUR.length], mark));
     target.root.add(hinge);
     if (!fly) {
-      target.root.add(stand.clone());
-      return { target, hinge, yaw };
+      const foot=stand.clone();
+      target.root.add(foot);
+      return { target, hinge, yaw, foot };
     }
     const line = new THREE.Mesh(threadGeo, threadMat);
     line.visible = false;
@@ -117,8 +119,11 @@ export function buildPracticeDressing(parent: THREE.Object3D, targets: Targets, 
       recovered.position.copy(kit.pos);
       recovered.rotation.set(0.24, kit.yaw + 2.97, -0.39 + Math.sin(t * 5) * 0.12);
     }
-    for (const { target, hinge, yaw, line, mast } of displays) {
+    for (const { target, hinge, yaw, line, mast, foot } of displays) {
       if (!target.def.fly) {
+        // Preserve the complete face and falling motion downrange.
+        // Only the little wooden foot can disappear beyond the range.
+        if(foot)foot.visible=!G.camera || G.camera.position.distanceToSquared(target.pos)<78**2;
         const u = Math.min(1, target.fallingFor / 0.52);
         hinge.rotation.x = 1.29 * u * (2 - u) + Math.sin(u * 7.2) * u * (1 - u) * 0.12;
         continue;

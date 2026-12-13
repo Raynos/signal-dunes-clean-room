@@ -24,6 +24,15 @@ describe('distant skin',()=>{
         mesh.onAfterShadow(...args);
         expect(mesh.geometry.index).toBe(original);
       }
+      mesh.onBeforeShadow(...args);
+      const desktop = g.index!.count;
+      mesh.onAfterShadow(...args);
+      crowdDetail(scene,eye,804,true);
+      mesh.onBeforeShadow(...args);
+      expect(g.index!.count).toBeLessThan(desktop);
+      expect(g.attributes.skinWeight).toBe(mesh.geometry.attributes.skinWeight);
+      mesh.onAfterShadow(...args);
+      expect(mesh.geometry.index).toBe(original);
       expect(mesh.geometry.drawRange.count).toBe(Infinity);
     }finally{material.dispose();hero.dispose();}
   });

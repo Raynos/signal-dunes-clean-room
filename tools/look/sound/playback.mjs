@@ -31,9 +31,12 @@ async function tap(selector) {
 async function setRange(id, high) {
   const field = `.scr.on #opt-${id}`;
   if (!await phone.point(field)) throw Error('Slider unavailable: ' + id);
-  const rect = await page.eval(`document.querySelector(${JSON.stringify(field)}).getBoundingClientRect().toJSON()`);
+  const { rect, target } = await page.eval(`(() => {
+    const input = document.querySelector(${JSON.stringify(field)});
+    return {rect:input.getBoundingClientRect().toJSON(),target:Number(${high ? 'input.max' : 'input.min'})};
+  })()`);
   await phone.press({ x: high ? rect.right - 2 : rect.left + 2, y: rect.y + rect.height * .5 });
-  await phone.waitFor(`G.ui.settings.${id} === ${Number(high)}`);
+  await phone.waitFor(`G.ui.settings.${id} === ${target}`);
   await delay(260);
 }
 
@@ -127,11 +130,20 @@ try {
   report.interruption = { before, hidden, stayed, visible, recovered };
   if (recovered.strong.peak <= .04) throw Error('The context resumed without output.');
 
+  if (!await phone.act('option-page', 'Accessibility')) throw Error('Accessibility page unavailable.');
+  await setRange('textScale', true);
+  if (!await phone.act('option-page', 'Audio')) throw Error('Audio page unavailable after setting reading size.');
   for (const [orientation, size] of [['portrait', [360, 740]], ['landscape', [640, 360]], ['portrait', [402, 874]], ['landscape', [874, 402]]]) {
     await phone.rotate(orientation, size);
     await delay(170);
     await tap('.scr.on #opt-protectPeaks');
-    report.controls[size.join('x')] = await page.eval('({setting:G.ui.settings.protectPeaks,layout:G.ui.layout})');
+    const measured = await page.eval(`(() => {
+      const pane = document.querySelector('.scr.on .option-body');
+      return {setting:G.ui.settings.protectPeaks,layout:G.ui.layout,reading:G.ui.settings.textScale,
+        overflow:Math.max(0, pane.scrollWidth - pane.clientWidth)};
+    })()`);
+    report.controls[size.join('x')] = measured;
+    if (measured.overflow > 2) throw Error('Audio settings overflowed at ' + size.join(' × '));
     await phone.screenshot('audio-settings-' + size.join('x'));
   }
   if (phone.audioWarnings.length) throw Error('The browser recorded audio exceptions.');

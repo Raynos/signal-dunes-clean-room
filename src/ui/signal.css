@@ -156,6 +156,7 @@
 .sd-ui .w-tracker { width: max-content; max-width: min(73vw, 360px); }
 .sd-ui[data-layout="portrait"] .w-tracker { left: calc(13px + var(--sal)); top: calc(73px + var(--sat)); }
 .sd-ui[data-layout="landscape"] .w-tracker { left: calc(15px + var(--sal)); top: calc(76px + var(--sat)); max-width: min(30vw, 235px); }
+.sd-ui[data-layout="landscape"]:not([data-combat="1"]) .w-tracker { max-width: min(42vw, 280px); }
 .sd-ui[data-layout="landscape"][data-lefty="1"] .w-tracker { left: auto; right: calc(15px + var(--sar)); }
 .sd-ui[data-layout="desktop"] .w-tracker { right: 24px; top: 26rem; max-width: min(27vw, 350px); }
 .sd-ui[data-layout="portrait"][data-memory] .w-tracker { max-width: min(69vw, 360px); }
@@ -796,14 +797,59 @@
 .sd-ui .pause-window .hubb { min-height: 57px; padding: 9px 5px; letter-spacing: .055em; }
 .sd-ui .pause-window .hubb .ic { font-size: 23px; }
 .sd-ui .pause-window .hub { gap: 6px; }
-.sd-ui .scr .dbox.paper { background: #f4e8d1; border-color: #a48763; }
-.sd-ui .scr .dbox .txt { min-height: 0; color: #21354a; font: 590 calc(2.15rem * var(--text-scale, 1))/1.2 var(--signal-display); }
-.sd-ui .scr .dbox .who { color: #8b5a29; font: 650 calc(1.2rem * var(--text-scale, 1))/1.2 system-ui, sans-serif; }
-.sd-ui .dbox .choice { width: 100%; min-height: 48px; color: #26374b; text-align: left; font: 650 calc(12px * var(--text-scale, 1))/1.26 system-ui, sans-serif; }
-.dialogue-nav { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
-.dialogue-nav button { display: inline-flex; min-height: 42px; padding: 5px 9px; align-items: center; gap: 7px; color: #24364a; border: 1px solid #a59276; background: #fff1d2; font: 650 12px/1.2 system-ui, sans-serif; cursor: pointer; }
-.dialogue-nav button:hover { background: #daba7f; }
-.pick .dialogue-nav { display: none; }
+.scr.dlg {
+  align-items: flex-end; justify-content: center;
+  padding: calc(58px + var(--sat)) max(12px, var(--sar)) max(12px, var(--sab)) max(12px, var(--sal));
+}
+.sd-ui .scr.dlg .dim {
+  background: linear-gradient(0deg, #0d141cc4, #0d141c38 48%, transparent 75%);
+  backdrop-filter: none;
+}
+.dbox.paper {
+  position: relative; display: flex; flex-direction: column; width: min(100%, 748px); max-height: 100%; min-height: 0;
+  border: 1px solid #b38e5c; background: #f4e8d1;
+  box-shadow: 0 0 0 1px #141d2a, 0 10px 34px #0b142166;
+}
+.dbox .who {
+  display: flex; flex: 0 0 auto; align-items: baseline; flex-wrap: wrap; gap: 1px 12px; margin: 0;
+  padding: 8px 15px; border-bottom: 1px solid #9c764b;
+  background: #202e40; color: #fff2d7; font: 660 calc(14px * var(--text-scale, 1))/1.2 system-ui, sans-serif;
+}
+.dbox .who small { color: #e8cca2; font: 575 calc(11px * var(--text-scale, 1))/1.25 system-ui, sans-serif; }
+.dbox .who.you { background: #dfc394; color: #28384a; }
+.dialogue-body { display: flex; flex-direction: column; min-height: 0; gap: 9px; padding: 10px 14px 13px; }
+.dbox .txt {
+  position: relative; min-height: 0; padding: 2px 0; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-line;
+  color: #203348; font: 570 calc(clamp(17px, 2.18rem, 26px) * var(--text-scale, 1))/1.25 var(--signal-display);
+}
+.dialogue-line { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dialogue-options { display: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #8a6e4d transparent; }
+.dbox.pick .dialogue-options { display: block; flex: 0 1 auto; min-height: min(110px, 40dvh); }
+.dbox .choices { display: grid; gap: 4px; margin: 0; }
+.dbox .choice, .dialogue-nav button {
+  min-width: 0; min-height: 48px; border: 1px solid #ad9676; padding: 6px 10px;
+  color: #203348; background: #fff3dc; text-align: left; overflow-wrap: anywhere;
+  font: 650 calc(12px * var(--text-scale, 1))/1.22 system-ui, sans-serif;
+}
+.dbox .choice { width: 100%; gap: 8px; transform: none; }
+.dbox .choice .ic, .dialogue-nav .ic { flex: none; font-size: 16px; }
+.dbox .choice.quest .ic { color: #8a5a23; }
+.dbox .choice:hover, .dbox .choice:active, .dialogue-nav button:hover { background: #e9cb91; border-color: #8a6945; }
+.dbox button:focus-visible { outline: 2px solid #345471; outline-offset: -3px; }
+.dialogue-nav { display: flex; flex-wrap: wrap; gap: 5px; }
+.dialogue-nav button { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; }
+.dialogue-nav [data-act="dlg-next"] { background: #283b50; color: #fff1d5; border-color: #283b50; }
+.dialogue-nav [data-act="dlg-next"]:hover { background: #36546c; color: #fff1d5; }
+.dialogue-nav [data-act="dlg-next"]:focus-visible { outline-color: #f8d49b; }
+.dbox.pick .dialogue-nav { display: none; }
+.sd-ui[data-layout="portrait"] .dialogue-body { padding: 10px 10px 11px; }
+.sd-ui[data-layout="landscape"] .dbox.pick .dialogue-body {
+  display: grid; grid-template-columns: minmax(0, .66fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px;
+}
+.sd-ui[data-layout="landscape"] .dbox.pick .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sd-ui[data-contrast="high"] .dbox .who { background: #111c2b; color: #fff6e5; }
+.sd-ui[data-contrast="high"] .dbox :is(.choice, .dialogue-nav button) { border-color: #493b2b; }
+.sd-ui[data-dialogue] .w-banner[data-kind="warn"] { top: calc(5px + var(--sat)); bottom: auto; }
 .sd-ui .scr.ending, .sd-ui .scr.credits, .sd-ui .scr.death { color: var(--signal-ivory); }
 .sd-ui .scr.ending.on, .sd-ui .scr.credits.on { animation: none; }
 .sd-ui .scr.ending .dim, .sd-ui .scr.credits .dim { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -924,3 +970,13 @@
 .sd-ui[data-flash="none"] .vig.beat, .sd-ui[data-flash="none"] .b-skill3.ready .face { animation: none; }
 .sd-ui .scr .bt.report-reply { min-height: 48px; }
 .sd-ui[data-combat="1"] .w-prompt:not(.actionable) { opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
+.sd-ui[data-cine="1"] .sd-hud > .w-combat-cues:has(.w-caption[data-scene]:not([hidden])) {
+  display: grid; position: absolute; place-items: center;
+  top: auto; right: auto; left: 50%; bottom: calc(max(36px, 12dvh) + var(--sab));
+  width: min(520px, calc(100vw - 28px - var(--sal) - var(--sar))); transform: translateX(-50%); opacity: 1;
+}
+.sd-ui[data-cine="1"] .w-caption[data-scene] {
+  position: static; inset: auto; transform: none; max-width: 100%; padding: 7px 12px;
+  font-size: clamp(13px, calc(14px * var(--text-scale, 1)), 19px);
+  border-bottom: 1px solid #cfaf7b; background: #141b26ee;
+}

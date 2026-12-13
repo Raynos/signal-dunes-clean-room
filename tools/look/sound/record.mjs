@@ -60,6 +60,11 @@ const start = `(${function start() {
   });
   G.events.on('combat:swing', event => proof.marker('swing', { who: event.attacker.name, weapon: event.weapon }));
   G.events.on('combat:hit', event => proof.marker('hit', { who: event.attacker?.name, target: event.target?.name, kind: event.kind, amount: event.amount }));
+  const play = G.audio.play;
+  G.audio.play = function (id, options) {
+    if (/^(voice|spire|bell|clatter|cantor|rusk|tell|uzur)_/.test(id)) proof.marker('source', { id, ...options });
+    return play.call(this, id, options);
+  };
   const original = G.audio.startVoice;
   if (original) {
     G.audio.startVoice = function (id, recipe, buffer, gain, pan, lowpass, rate, delay, ...rest) {
@@ -69,6 +74,8 @@ const start = `(${function start() {
     };
   }
   recorder.start();
+  let previousCaption = '';
+  const caption = document.querySelector('.w-caption');
   proof.timer = setInterval(() => {
     for (const { reader, buffer } of ears) reader.getFloatTimeDomainData(buffer);
     const a = ears[0].buffer, b = ears[1].buffer;
@@ -82,9 +89,13 @@ const start = `(${function start() {
     proof.levels.push({ t: ctx.currentTime - proof.zero, wall: performance.now() - proof.started,
       left: Math.sqrt(left / a.length), right: Math.sqrt(right / a.length),
       difference: Math.sqrt(difference / a.length), peak, state: ctx.state });
+    const text = caption && !caption.hidden && getComputedStyle(caption.parentElement).opacity !== '0' ? caption.textContent : '';
+    if (text !== previousCaption) proof.marker('caption', { text, scene: caption?.hasAttribute('data-scene') });
+    previousCaption = text;
   }, 55);
   proof.detach = () => {
     clearInterval(proof.timer);
+    G.audio.play = play;
     if (original) G.audio.startVoice = original;
     proof.output.disconnect(stream);
     proof.output.disconnect(split);

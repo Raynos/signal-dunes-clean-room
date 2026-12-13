@@ -47,10 +47,22 @@ describe('Old Clatter at the Razor', () => {
     d.frame(20);
     expect(d.latches).toBe(1);
     expect(d.motor.pos.distanceTo(c.pos)).toBeLessThan(3.3);
-    d.tap('attack');
-    d.frame(13);
+    const audio = G.audio;
+    const fracture: { id: string; pos: { x: number; y: number; z: number } }[] = [];
+    G.audio = { play: (id: string, pos: { x: number; y: number; z: number }) => fracture.push({ id, pos }) } as typeof G.audio;
+    try {
+      d.tap('attack');
+      d.frame(13);
+      d.frame(15);
+    } finally {
+      G.audio = audio;
+    }
     expect(c.pose.broken).toBe(2);
     expect(c.reactA).toBe('down');
+    const cues = fracture.filter(cue => cue.id === 'clatter_shell_break');
+    expect(cues).toHaveLength(1);
+    expect(Math.hypot(cues[0].pos.x - c.pos.x, cues[0].pos.z - c.pos.z)).toBeLessThan(2.5);
+    expect(fracture.map(cue => cue.id)).not.toContain('rock_break');
   });
 
   it('holds the embedded claw for a lash and retracts the grip on return', () => {
