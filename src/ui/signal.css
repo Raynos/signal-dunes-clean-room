@@ -446,9 +446,14 @@
 .sd-ui[data-layout="landscape"] .w-combat-cues .w-caption { line-height: 1.2; }
 .sd-ui[data-layout="landscape"]:has(.w-prompt.on.actionable) .w-combat-cues {
   --cue-keepout: calc(11.8rem * var(--control-scale, 1) + max(24px, 2.65rem * var(--control-scale, 1)) + 9px + max(var(--sal), var(--sar)));
-  top: calc(119px + var(--sat)); bottom: auto;
+  top: calc(114px + var(--sat)); bottom: auto;
   width: min(520px, max(128px, calc(100vw - 2 * var(--cue-keepout))));
   display: flex; align-items: start; justify-content: center;
+}
+.sd-ui[data-layout="landscape"]:has(.w-event:not([hidden])):has(.w-prompt.on.actionable) .w-combat-cues {
+  --event-clearance: calc(min(30vw, 232px) + 18px + max(var(--sal), var(--sar)));
+  top: calc(135px + var(--sat));
+  width: min(520px, max(128px, calc(100vw - 2 * var(--event-clearance))));
 }
 @keyframes sd-signal-notice { 0% { opacity: 0; transform: translateY(-4px); } 9%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .sd-ui[data-motion="reduced"] .w-banner.go { animation-name: sd-signal-notice-still; }
