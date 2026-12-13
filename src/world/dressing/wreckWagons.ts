@@ -4,6 +4,7 @@ import { type Area, type Batch, M, S, latheGeo, tubeGeo } from './kit';
 import { earthenware } from './lastwaterCeramics';
 import { type TimberPoint, plank, wagonWheel, waterCask } from './wreckWood';
 import { loomPanel } from './shelter';
+import { wreckStone } from './wreckShelters';
 
 const timber = { surf: S.WOOD, color: 0x6f5034, color2: 0xa17e53, ground: null, round: true };
 const lashing = { surf: S.WOOD, color: 0x93754c, color2: 0xc3a577, ground: null, round: true };
@@ -355,6 +356,31 @@ export function drawWreckCampGoods(A: Area, x: number, z: number) {
   saltBag(A.props,x-.82,A.h(x-.82,z-.59)-.05,z-.59,2.9,.83,0x8f7957,3246);
 }
 
+/** The light ends of the spill lie along the banks, away from the route up the saddle. */
+function splashAlongRoad(A: Area, wx: number, wz: number) {
+  const b = A.props, r = mulberry32(0xa6b3ae);
+  const dents = [[-3.4,-3.65,.91],[3.92,-7.46,1.14],[-2.79,-10.05,.68]];
+  for (let i = 0; i < dents.length; i++) {
+    const [dx,dz,reach] = dents[i], x = wx+dx, z = wz+dz;
+    const lean = [-1,1,1][i];
+    const tipX = x + .379*reach*lean, tipZ = z - .753*reach;
+    const origin: TimberPoint = [x,A.h(x,z)+.022,z];
+    const tip: TimberPoint = [tipX,A.h(tipX,tipZ)+.027,tipZ];
+    plank(b,origin,tip,up,.115-reach*.028,.045,0x746044,73314+i*91,.134);
+    for (let j = 0; j < 4; j++) {
+      const mx = x + (.5 - r()) * .73, mz = z - .86 * r(), stone = .037 + .078 * r();
+      wreckStone(b,mx,A.h(mx,mz)-.015,mz,stone,stone*.38,.69+.31*r(),32122+i*811+j*97);
+    }
+  }
+  const x = wx - 3.31, z = wz - 3.97;
+  const line: TimberPoint[] = [];
+  for (let i = 0; i < 6; i++) {
+    const t = i/5, lx = x + .33*Math.sin(t*5.7)+.228*t, lz = z - .62*t;
+    line.push([lx,A.h(lx,lz)+.021,lz]);
+  }
+  rope(b,line,.014,true);
+}
+
 export const WRECK_WAGON_LAYOUT = [
   { dx:1.6,dz:0,yaw:.5,lean:-.31,pitch:.116,seed:32410,load:'water',lost:1 },
   { dx:-7,dz:9,yaw:2.2,lean:.26,pitch:.087,seed:6704,load:'salt',lost:-1 },
@@ -365,4 +391,5 @@ export function drawWreckWagons(A: Area, x: number, z: number) {
   for (const {dx,dz,...w} of WRECK_WAGON_LAYOUT) crashedWagon(A,{...w,x:x+dx,z:z+dz});
   droppedCargo(A,x,z);
   scatteredHarness(A,x,z);
+  splashAlongRoad(A,x,z);
 }

@@ -1,0 +1,49 @@
+{
+  "inputs": "Independent fresh runs through browser-emulated portrait touch controls",
+  "imra": {
+    "x": 1.12,
+    "z": 217.69
+  },
+  "before": {
+    "at": "2026-12-13T19:36:07.574Z",
+    "x": 1.0847782249672377,
+    "y": -1.2775594887472743,
+    "z": 217.68623328829426,
+    "layout": "portrait",
+    "device": "touch",
+    "step": "imra",
+    "panel": "dialog",
+    "hp": 120,
+    "water": 3,
+    "objective": "Speak with Imra Voss",
+    "target": {
+      "x": 1.12,
+      "y": -1.2786378721337293,
+      "z": 217.69,
+      "near": 2.65
+    },
+    "distanceToImra": 0.03542261358980526,
+    "frame": "imra-overlap-before.jpg"
+  },
+  "after": {
+    "at": "2026-12-13T19:39:31.994Z",
+    "x": 2.8544662881222393,
+    "y": -1.4917701386850148,
+    "z": 216.6243732797211,
+    "layout": "portrait",
+    "device": "touch",
+    "step": "imra",
+    "panel": "dialog",
+    "hp": 120,
+    "water": 3,
+    "objective": "Speak with Imra Voss",
+    "target": {
+      "x": 2.72,
+      "y": -1.4582107769673307,
+      "z": 216.83,
+      "near": 0.64
+    },
+    "distanceToImra": 2.0356653977520156,
+    "frame": "imra-overlap-after.jpg"
+  }
+}

@@ -178,6 +178,15 @@ const HOLD_INJURED_RIBS = defineClip('resident:wreck-recovery', [
     hL: [.087,-.267,-.238], dL: [.72,-.24,-.64], hR: [.228,-.422,-.148], dR: [-.09,-.92,-.374] }],
 ]);
 
+const INDICATE_CART = defineClip('resident:indicate-water-cart', [
+  [0, { hL: [.087,-.267,-.238], dL: [.72,-.24,-.64], hR: [.228,-.42,-.15], dR: [-.09,-.92,-.37],
+    hipsY: -.060, spineX: -.16, headX: -.072 }],
+  [.22, { hR: [.267,-.15,-.31], dR: [.14,-.29,-.95], spineX: -.13, headX: -.078 }],
+  [.40, { hR: [.261,-.048,-.487], dR: [.09,.93,-.35], uR: [.11,.29,-.951], spineX: -.094, headX: -.095 }],
+  [.72, { hR: [.270,-.069,-.464], dR: [.09,.93,-.35], uR: [.11,.29,-.951], spineX: -.107 }],
+  [1, { hR: [.237,-.398,-.166], dR: [-.10,-.81,-.57], spineX: -.151, headX: -.081 }],
+]);
+
 const TASKS: Record<string, string | undefined> = {
   check_names: 'n_work@write', scratch_name: 'n_work@write', count_evacuation: 'n_work@write',
   copy_wall: 'n_work@write', carry_ledger: 'n_work@write',
@@ -196,6 +205,14 @@ export function poseResident(id: string, drive: HumanoidDrive, pose: CreaturePos
     drive.actionT = ((pose.taskTime ?? 0) / look.rhythm + (seed % 5) * .13) % 1;
     drive.lookPitch = look.listen;
     if (pose.gesture === 'listen_to_courier') drive.action = null;
+    if (id === 'imra' && (pose.gesture === 'steady_wreck' || pose.gesture === 'show_wreck_cart')) {
+      const pointing = pose.gesture === 'show_wreck_cart';
+      drive.expression = pointing ? { attention:.82, voice:.72, squint:.24, brow:.09 }
+        : { attention:.69, voice:.63, squint:.31, brow:-.40 };
+      drive.action = (pointing ? INDICATE_CART : HOLD_INJURED_RIBS).name;
+      drive.actionT = pointing ? Math.min(1, (pose.taskTime ?? 0) / 3.5) : ((pose.taskTime ?? 0) / 3.5) % 1;
+      drive.lookPitch = pointing ? pose.aimPitch : look.listen;
+    }
     if (pose.gesture?.startsWith('receive_')) {
       drive.action = RECEIVE.name;
       drive.actionT = pose.progress ?? 0;

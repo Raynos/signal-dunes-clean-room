@@ -11,6 +11,8 @@ const BELOW: Cond = { active: 'main_08_undercroft' };
 const FOUR: Cond = { flagMin: { voices_lit: 4 } };
 const SOME: Cond = { flagMin: { voices_lit: 1 } };
 const ARRIVED: Cond = { done: 'main_01_dead_air' };
+const WRECK_CLAWS: Cond = { beforeStep: { quest: 'main_01_dead_air', step: 'imra' } };
+const IMRA_CAN_FOLLOW: Cond = { atStep: { quest: 'main_01_dead_air', step: 'first_sight' }, noFlag: 'imra_at_lastwater' };
 
 const shop = (shopId: string, text: string): NonNullable<NpcScript['topics']>[number] => ({
   id: 'shop', text, tag: 'shop', effects: [{ do: 'shop', shop: shopId }], close: true,
@@ -263,7 +265,9 @@ export const NPC_SCRIPTS: NpcScript[] = [
       { when: WALKS, say: 'I have ridden away from a lot of things. I have never seen a thing ride toward me.' },
       { when: { flag: 'caravans_return' }, say: 'Five camels and a short string. It will grow.' },
       { when: { flag: 'imra_at_lastwater' }, say: 'The leg is healing. The rest of me is still on the Salt Road.' },
-      { say: 'Still here. Go on. Lastwater is north.' },
+      { when: IMRA_CAN_FOLLOW, say: 'Still here. Go on. Lastwater is north.' },
+      { when: WRECK_CLAWS, say: 'Mind the claws. They come around the wagon.' },
+      { say: 'I can stand. The water-cart is down the slope.' },
     ],
     again: 'What else?',
     topics: [
@@ -274,7 +278,8 @@ export const NPC_SCRIPTS: NpcScript[] = [
     ],
     barks: [
       { when: { flag: 'imra_at_lastwater' }, lines: ['Old Salt would have smelled it coming.', 'Twenty years.', 'Leg is fine.', 'First light. Always first light.', 'Load it twice.'] },
-      { when: { noFlag: 'imra_at_lastwater' }, lines: ['Go on.', 'I will follow.', 'Forty camels.'] },
+      { when: IMRA_CAN_FOLLOW, lines: ['Go on.', 'I will follow.', 'Forty camels.'] },
+      { when: WRECK_CLAWS, lines: ['Mind the claws.', 'Keep clear of the axle.'] },
     ],
   },
   // -------------------------------------------------------------------------------------------

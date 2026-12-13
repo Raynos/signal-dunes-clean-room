@@ -9,6 +9,7 @@ import { ERG_REST, KESH_REST } from '../../worldlogic/sites';
 import { ERG_ACCESS, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
 import { POI, ROADS } from '../zone';
 import { CRADLE_CAIRNS } from '../cradleDraw';
+import { WRECK_WATER_CART } from '../wreckOpening';
 import { Area, M, S, DUST, cylGeo, sheetGeo } from './kit';
 import { PAL, banner, cairn, campfire, carcass, crate, goods, lanternBody, rug, sack, signpost, tent } from './furniture';
 import { wreckFirstCairn, wreckPennant, wreckShelter } from './wreckShelters';
@@ -282,7 +283,7 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
   }
 
   // the broken caravan at the start of the Salt Road
-  const wc = site('wreck_watercart') ?? { x: 13, z: 208, y: 0 };
+  const wc = site('wreck_watercart') ?? WRECK_WATER_CART;
   drawWreckWagons(A, wc.x, wc.z);
   preserveSiteRolls(A, 116, 51);
 

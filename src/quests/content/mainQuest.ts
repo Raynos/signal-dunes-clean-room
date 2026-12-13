@@ -8,6 +8,7 @@ import { onTop } from '../runtime';
 import { PULPIT_GATE } from '../../world/climbs';
 import { ERG_ACCESS, MARROW_ACCESS } from '../../world/spireAccess';
 import { UNDERTOW_MARKS } from '../../world/undertow';
+import { WRECK_WATER_CART } from '../../world/wreckOpening';
 import type { Area, Objective, Page, QuestDef, ScriptChoice, TalkObj } from '../types';
 
 // ---------------------------------------------------------------------------------------------
@@ -76,10 +77,10 @@ const ch1: QuestDef = {
       journal: 'The caravan master is alive. The water-cart is on its side, but a skin might have survived.',
       objectives: [
         talk('imra', [
-          ['Easy. They are done. So are we, nearly. Imra Voss. That was my string. Forty camels at dawn.'],
-          ['Something came up under the lead camel. Take a skin from the cart. Lastwater is north, past the saddle.'],
+          { s: 'imra', t: ['Easy. They are done. So are we, nearly. Imra Voss. That was my string. Forty camels at dawn.'], gesture: 'steady_wreck' },
+          { s: 'imra', t: ['Something came up under the lead camel. Take a skin from the cart. Lastwater is north, past the saddle.'], gesture: 'show_wreck_cart' },
         ]),
-        interact('wreck_watercart', 'Take a waterskin from the water-cart', 13, 208),
+        interact('wreck_watercart', 'Take a waterskin from the water-cart', WRECK_WATER_CART.x, WRECK_WATER_CART.z),
       ],
       onComplete: [
         { do: 'give', item: 'waterskin', once: true },
