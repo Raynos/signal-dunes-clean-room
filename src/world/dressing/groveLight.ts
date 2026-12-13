@@ -99,6 +99,13 @@ const pigment=/* glsl */`
     c*=.42+.84*drop;
     float peak=1.-smoothstep(.045,.23,length(cell-vec2(.14)));
     c+=vec3(.27,.096,.023)*peak;
+  } else if(vKind>5.5){
+    float tip=smoothstep(.61,1.,vLeaf.y);
+    vec4 fleck=texture2D(uNoiseTex,vLeaf*.57+p.yx*.29);
+    c*=.76+.58*fleck.a-.17*tip;
+    float shine=pow(max(0.,dot(reflect(-uSunDir,wN),V)),16.);
+    float warm=pow(max(0.,dot(-uSunDir,V)),3.)*max(0.,dot(-wN,uSunDir));
+    totalEmissiveRadiance+=uSunColor*(.16*shine*vec3(1.,.82,.61)+warm*.41*c)*terrainShadow(p,p.y-.42);
   } else if(vKind<4.5) {
     // Each exposed side of the leaflet sees the same warm sun through
     // the back. A folded edge reflects a thin cool line from the sky.

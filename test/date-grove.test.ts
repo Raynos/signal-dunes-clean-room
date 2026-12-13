@@ -131,3 +131,41 @@ it('exchanges a near frond once for individual, rolled blades and keeps the sun 
   near.geometry.dispose();
   mesh.geometry.dispose();
 });
+
+it('separates the fruit on near strands and restores the light hull across the water',()=>{
+  const tree={x:0,y:-1,z:0,h:7.2,yaw:0,lean:0,seed:211};
+  const mesh=buildGrove([tree],'dates');
+  const geo=mesh.geometry,scene=new THREE.Scene();
+  const kind=geo.getAttribute('aPalm'),p=geo.getAttribute('position');
+  const camera=new THREE.PerspectiveCamera(76,1.6,.12,100);
+  const renderer={getRenderTarget:()=>({height:800})} as unknown as THREE.WebGLRenderer;
+  const shot=(range:number)=>{
+    camera.position.set(0,5.25,range);
+    camera.lookAt(0,5.25,0);
+    camera.updateMatrixWorld();
+    mesh.onBeforeRender(renderer,scene,camera,geo,mesh.material,null!);
+    const count=geo.drawRange.count;
+    const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+    let solid=0,hull=0,bad=0;
+    for(let i=0;i<count;i+=3){
+      const q=geo.index!,j=q.getX(i),mode=kind.getX(j);
+      if(mode===3)hull++;
+      if(mode!==6)continue;
+      solid++;
+      a.fromBufferAttribute(p,j);
+      b.fromBufferAttribute(p,q.getX(i+1));
+      c.fromBufferAttribute(p,q.getX(i+2));
+      if(!(a.y>3.7&&a.y<6.2&&a.distanceTo(b)<.096&&b.distanceTo(c)<.096))bad++;
+    }
+    mesh.onAfterRender(renderer,scene,camera,geo,mesh.material,null!);
+    expect(bad).toBe(0);
+    return {solid,hull};
+  };
+  const near=shot(2.5),far=shot(11);
+  expect(near.solid).toBeGreaterThan(2400);
+  expect(near.hull).toEqual(0);
+  expect(far.solid).toEqual(0);
+  expect(far.hull).toBeGreaterThan(0);
+  expect(shot(2.5)).toEqual(near);
+  geo.dispose();
+});

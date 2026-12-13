@@ -21,3 +21,9 @@ The [workload table](../../../LOOK.md#at-the-water-before-the-first-wind) includ
 [![Raised bases and the UV coordinates that run over each old cut](sheaths.jpg)](sheaths.jpg)
 
 **LW02.** The first volume pass on the leaf bases runs 7,079 triangles above the flat trunk at 'bank', 'trunk', 'spray' and 'higher'. The new rim looks blocky at each side and the grain stretches over the top. Set `--q palmStudy=fibre` for the texture coordinates in the second frame or `--q palmStudy=normal` for the light-facing planes. The wide cyan strip runs from lip to stem, where the last two rows sample the same height within 19 mm across as much as 120 mm of wood. Both ends run straight along a tangent to a cylinder. Curl them back to the stem, turn the grain over the lip by surface distance, and inspect the scale of the fibres. In the crown the fruit still shares a single regular surface. Keep exposed stems hanging from the original hook.
+
+[![Fruit before and after, close and looking up from the bank](fruit.jpg)](fruit.jpg)
+
+**LW02 repeat.** The old cut now follows the curve of the living stem, including both ends. Fibre distance runs up the broken face and over the raised lip. In the first row the bunch is a solid with a dot pattern. Below, an irregular number of hanging strands grow from the same hook. The sun retains the smaller hull. A near and far regression crosses the switch twice and checks for a long triangle between two fruit.
+
+In the landscape phone viewport the upper camera at 'higher' submits 68 draws and 308,169 triangles. The camera facing the stall at 'reverse' submits 182 and 615,715. Looking across the water uses 170 and 652,864. The six desktop and six landscape sequences completed without a browser error. These are browser counts on desktop hardware. Individual dates are more golden than the distant hull, and a few creases still make sharp turns at arm's length. Check the change from the roof in motion alongside the water and wet bank.

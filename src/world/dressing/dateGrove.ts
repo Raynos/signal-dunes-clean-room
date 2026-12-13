@@ -308,10 +308,58 @@ function crown(g:Grove,base:THREE.Vector3,r:Rng,size:number) {
 }
 
 
+// At the same distance as the old leaf bases the dense hanging shapes
+// resolve into fruit on separate, staggered strands. The changing bend at
+// the stalk follows the crown. Keep the older hull in the shadow map.
+function strands(g:Grove,out:number[],hook:THREE.Vector3,a:number,h:number,extent:number,tint:number) {
+  const r=mulberry32(Math.floor(18373*a)),d=axis(a);
+  const col=[0xd68923,0xc46121,tint,0xb34610,0x912e12,0xb65415,0xda8d24];
+  const n=13+Math.floor(4*r());
+  for(let j=0;j<n;j++){
+    const phi=j*2.3999632;
+    const spread=Math.sqrt((j+.4)/n);
+    const outward=axis(phi),width=extent*spread*(.85+.48*r());
+    const length=h*(1.18-.32*spread+.23*(r()-.5));
+    const num=Math.ceil(length/.065);
+    const side=axis(phi+pi/2);
+    let prevL=0,prevR=0;
+    for(let i=0;i<=num;i++){
+      const t=i/num;
+      const pt=hook.clone().addScaledVector(outward,width*Math.pow(Math.sin(2.8*t),.63))
+        .addScaledVector(d,.154*(1.-(1.-t)**3)).addScaledVector(up,-length*t);
+      const flex=.083+.089*t;
+      const l=g.vertex(pt.clone().addScaledVector(side,-.005),outward,0xcc8934,.9,0,0,5,flex,a,t);
+      const q=g.vertex(pt.clone().addScaledVector(side,.005),outward,0xcb8332,1,0,0,5,flex,a,t);
+      if(i)band(out,prevL,prevR,l,q);
+      prevL=l;prevR=q;
+      if(!i||r()<.089)continue;
+      const radius=.019+r()*.012;
+      const height=(.038+.016*r())*(1.-.18*t);
+      const colour=r()<.61?tint:col[Math.floor(r()*col.length)];
+      const gain=(.56+.54*r())*(.52+.53*spread+.18*t);
+      const lean=(r()-.5)*radius*1.7;
+      const top=g.vertex(pt,up,colour,gain*.59,0,0,6,flex,a,t);
+      const toe=g.vertex(pt.clone().addScaledVector(up,-height*1.61).addScaledVector(outward,radius*.77)
+        .addScaledVector(side,lean),v(0,-1,0),colour,gain*.47,0,1,6,flex,a,t);
+      for(let k=0;k<2;k++)for(let j=0;j<5;j++){
+        const dir=axis(phi+tau*j/5);
+        const p=pt.clone().addScaledVector(up,-height*(k?.995:.436)).addScaledVector(outward,radius*.58)
+          .addScaledVector(side,k?lean:0).addScaledVector(dir,(k?1.:.82)*radius);
+        dir.y=k?-.32:.54;
+        g.vertex(p,dir.normalize(),colour,gain*(k?1:1.12),j/5,k?.72:.26,6,flex,a,t);
+      }
+      for(let j=0;j<5;j++){
+        const A=top+2+j,B=top+2+(j+1)%5;
+        out.push(top,A,B,toe,B+5,A+5,A,A+5,B,B,A+5,B+5);
+      }
+    }
+  }
+}
+
 function fruit(g:Grove,base:THREE.Vector3,r:Rng) {
   const count=3+Math.floor(5*r());
   const seed=tau*r();
-  const bunches=fresh();
+  const bunches=fresh(),close:number[]=[];
   for(let i=0;i<count;i++){
     const a=seed+tau*(i+r()*.61)/count;
     const d=axis(a),w=axis(a+pi*.5);
@@ -328,6 +376,8 @@ function fruit(g:Grove,base:THREE.Vector3,r:Rng) {
       band(list,m,l,n,b);
     }
     const extent=.113+r()*.068;
+    band(close,L,m,R,n);
+    strands(g,close,hook,a,h,extent,tint);
     for(let k=0;k<3;k++) {
       const at=centre.clone().addScaledVector(w,k===0?0:(k===1?-1:1)*extent*.69);
       const scale=k===0?1:.61;
@@ -350,7 +400,7 @@ function fruit(g:Grove,base:THREE.Vector3,r:Rng) {
       }
     }
   }
-  g.part(bunches);
+  g.part(bunches,1,close);
 }
 
 export function buildGrove(trees:readonly Palm[],name:string) {
