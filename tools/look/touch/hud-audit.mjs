@@ -14,6 +14,9 @@ const { values } = parseArgs({ options: {
   hands: { type: 'string', default: 'right,left' },
   samples: { type: 'string', default: '12' },
   'skill-tray': { type: 'boolean' },
+  'exercise-skills': { type: 'boolean' },
+  'record-burst': { type: 'boolean' },
+  sizes: { type: 'string' },
   strict: { type: 'boolean' },
 } });
 if (!values.save) throw Error('Supply a copy of the completed journey save for the isolated review profile.');
@@ -25,17 +28,34 @@ const phone = await Phone.attach({ session: values.session, directory, profile: 
 const views = [
   ['portrait', [402, 874]], ['landscape', [874, 402]],
   ['portrait', [360, 740]], ['landscape', [640, 360]],
-];
+].filter(([, size]) => !values.sizes || values.sizes.split(',').includes(size.join('x')));
+if (!views.length) throw Error('Select at least one audited viewport.');
 const names = { rusk: 'Captain Rusk', cantor: 'The Cantor', uzur: 'Uzur-Tor' };
 const results = [];
+let recoveredBurst;
 const samples = Number(values.samples);
 if (!Number.isInteger(samples) || samples < 1) throw Error('Samples must be a positive integer.');
 
 try {
+  if (values['record-burst']) {
+    await phone.page.initScript(`(() => {
+      const create = AudioContext.prototype.createDynamicsCompressor;
+      AudioContext.prototype.createDynamicsCompressor = function() {
+        const node = create.call(this);
+        window.hudAuditLimiter = node;
+        window.hudAuditStream ??= this.createMediaStreamDestination();
+        return node;
+      };
+    })()`);
+  }
   await phone.rotate('portrait');
   await phone.page.open(new URL('signal/OFL.txt', values.url).href);
   await phone.page.eval(`localStorage.setItem('signal-dunes.save.v2', ${JSON.stringify(saved)})`);
   await continueJourney();
+  recoveredBurst = await phone.page.eval(`({ armed:G.rpg.ultimateUnlocked, tier:G.rpg.spiresLit, radius:G.rpg.signalBurst.radius })`);
+  if (values['exercise-skills'] && (!recoveredBurst.armed || recoveredBurst.tier !== 4 || recoveredBurst.radius !== 15)) {
+    throw Error('The completed journey did not restore the fully voiced Signal Burst.');
+  }
   for (const hand of values.hands.split(',')) {
     if (!['right', 'left'].includes(hand)) throw Error(`Unknown handedness ${hand}.`);
     await phone.rotate('portrait');
@@ -54,6 +74,7 @@ try {
           await phone.screenshot(`skills-${fight}-${hand}-${size.join('x')}`);
           if (tray.rects.some(r => r.role === 'skill')) await phone.pad('skill1');
         }
+        if (values['exercise-skills']) entry.skills = await exerciseSkills(hand, size);
         let best = -1;
         for (let sample = 0; sample < samples; sample++) {
           const hud = await phone.page.eval(hudMeasureScript);
@@ -68,8 +89,8 @@ try {
             await phone.screenshot(`${fight}-${hand}-${size.join('x')}`);
           }
           if (hud.hp < 240 && await phone.pad('heal')) { await delay(350); continue; }
-          if (sample % 8 === 1 && await phone.pad('swap')) { await delay(310); continue; }
-          if (sample % 8 === 2 && await phone.pad('lock')) { await delay(220); continue; }
+          if (sample % 8 === 1 && await phone.pad('lock')) { await delay(220); continue; }
+          if (sample % 8 === 2 && await phone.pad('swap')) { await delay(310); continue; }
           if (sample % 8 === 4 && hud.stance === 'ranged' && await phone.pad('alt')) { await delay(240); continue; }
           if (fight === 'uzur' && sample % 8 === 0 && sample < 16) await frameMountain();
           const side = (sample % 2 ? 1 : -1) * .77;
@@ -86,7 +107,7 @@ try {
     }
   }
 } finally {
-  writeFileSync(resolve(directory, 'hud-audit.json'), JSON.stringify({ results, exceptions: phone.audioWarnings }, null, 2));
+  writeFileSync(resolve(directory, 'hud-audit.json'), JSON.stringify({ recoveredBurst, results, exceptions: phone.audioWarnings }, null, 2));
   await phone.release();
   phone.page.close();
   await closeSession(values.session);
@@ -115,6 +136,62 @@ async function useLargeControls(left) {
   if (!await phone.act('option-page', 'Controls')) throw Error('Control settings unavailable.');
   await moveSlider('controlScale');
   if (!await phone.act('close')) throw Error('Could not return from Settings.');
+}
+
+async function exerciseSkills(hand, size) {
+  const ids = await phone.page.eval(`[...G.rpg.skillsFor('melee').slice(0, 2).map(skill=>skill.id), 'signal_burst']`);
+  const mode = values['skill-tray'] ? 'tray' : 'gesture';
+  const proof = [];
+  for (const [index, id] of ids.entries()) {
+    const action = `skill${index + 1}`;
+    await phone.waitFor('G.input.gameplayEnabled && !G.combat.action', 6000);
+    if (!await phone.page.eval(`G.rpg.skillReady(${JSON.stringify(id)})`)) throw Error(`${id} entered the memory on cooldown.`);
+    const record = index === 2 && values['record-burst'];
+    if (record) await startRecordingBurst();
+    const point = await phone.point('.sd-ui .b-skill1.on');
+    if (!point) throw Error('Skill control unavailable.');
+    if (values['skill-tray']) {
+      await phone.press(point);
+      if (!await phone.tap(`.skill-tray:not([hidden]) button[data-skill="${action}"]`)) throw Error(`Cannot tap ${id} in the skill tray.`);
+    } else if (index === 0) await phone.press(point);
+    else await phone.drag(point, (index === 1 ? 1 : -1) * (hand === 'left' ? 1 : -1) * 28, -36, 175);
+    await phone.waitFor(`G.rpg.cooldownLeft(${JSON.stringify(id)}) > 0`, 2500);
+    const live = await phone.page.eval(`({ action:G.combat.action?.id, remaining:G.rpg.cooldownLeft(${JSON.stringify(id)}) })`);
+    if (index === 2) {
+      await delay(625);
+      await phone.screenshot(`signal-burst-${mode}-${hand}-${size.join('x')}`);
+      live.sounds = await phone.page.eval(`(G.audio.voices ?? []).filter(voice=>voice.id.startsWith('signal_')).map(voice=>voice.id)`);
+      if (record) await finishRecordingBurst(`signal-burst-${mode}-${hand}-${size.join('x')}`);
+    }
+    proof.push({ id, mode, ...live });
+  }
+  return proof;
+}
+
+async function startRecordingBurst() {
+  await phone.page.eval(`(() => {
+    const output = window.hudAuditStream;
+    if (!output || !window.hudAuditLimiter) throw Error('The audio context has no live output.');
+    window.hudAuditLimiter.connect(output);
+    const rec = new MediaRecorder(output.stream);
+    const chunks = [];
+    rec.ondataavailable = event => chunks.push(event.data);
+    window.hudAuditCapture = rec;
+    window.hudAuditResult = new Promise(resolve => {
+      rec.onstop = () => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.readAsDataURL(new Blob(chunks, {type:rec.mimeType}));
+      };
+    });
+    rec.start();
+  })()`);
+}
+
+async function finishRecordingBurst(name) {
+  await delay(1550);
+  const bytes = await phone.page.eval('window.hudAuditCapture.stop(); window.hudAuditResult', 5000);
+  writeFileSync(resolve(directory, `${name}.webm`), Buffer.from(bytes, 'base64'));
 }
 
 async function moveSlider(id) {

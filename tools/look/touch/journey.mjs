@@ -471,7 +471,7 @@ async function step(s) {
     if (!await useNearby(s, 'pulpit_gate')) await drive(s, s.route?.next ?? s.pin, 690, 'dash');
     return;
   }
-  if (s.step === 'light' && s.pin) {
+  if (s.step === 'light' && s.quest === 'main_07_hollow_banner' && s.pin) {
     const goal = dist(s, s.pin) < 9 ? s.pin : s.route?.next ?? s.pin;
     if (!await useNearby(s, 'spire_redwall')) await drive(s, goal, 555, 'dash');
     return;
