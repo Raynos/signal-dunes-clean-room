@@ -8,6 +8,7 @@
 | §10.11 · Interface in motion | DOM markers, CSS easing, screen bounds | One marker per target, camera directions from projection, danger suppresses decoration |
 | §10.14 · A quiet HUD, as rules with tests | Pure layout and notice policy, measured DOM boxes | Four groups in safe portrait play, seven fight pads, one 2.5 s notice, no meter when safe |
 | §9.5b · Travel framing and a boom that respects walls | Existing camera-relative stick, actual motor velocity, boom collision | While walking, explicit sideways movement holds the bearing. Forward drift still yields to deliberate look. Ship the same travel controls on both phone shapes. |
+| §§9.4, 9.5b · A clear dialogue lens | Project the two current speakers into the live panel’s remaining frame and test sightlines to both | Start near eye height to hold faces below the awning, with a split over-shoulder shot and no edits to world occluders. Test phone layouts and keep the mounted and fight lenses separate. |
 | §11.2, §11.5, §11.9 · Baseline and proof | Fixed viewport browser frames, measured controls and registered comparison | 402 × 874, 874 × 402, 1440 × 900 |
 | §7.2, §7.9, §10.13 · Silhouette, character light and pigment | Authored object profiles with layered bevel shading, one deferred atlas, the existing courier rig with neutral fill | 100 unit object profiles, 96 px atlas cells, 48 px mobile controls, matched old and new equipment |
 
@@ -242,3 +243,13 @@ The saved Lastwater route repeated the visitor's diagonal correction and full si
 Neither new phone shape turned the lens under these two inputs. The side step moved 7.24 m left with less than 4 cm of longitudinal drift in both orientations, then the normal stick led the courier through the gate. The same fixture tests controller movement ratios and blocked-forward travel. [Before](ui-proof/first-visit/gate-side-before.jpg) · [Portrait after](ui-proof/first-visit/gate-side-after.jpg) · [Landscape after](ui-proof/first-visit/gate-landscape-after.jpg) · [Portrait measurements](ui-proof/first-visit/gate-portrait.json) · [Landscape measurements](ui-proof/first-visit/gate-landscape.json)
 
 Reproduce at the south entrance with `node tools/look/touch/gate-steering.mjs --strict --save /tmp/combat-evidence/keyboard/1797177294989-5-rock.json` and repeat with `--layout landscape` in a separate proof profile.
+
+### First visit · Dialogue camera brief
+
+The independent report’s Nettle and Imra captures show the travel lens pitching from above the subjects while the dialogue box covers their torsos. A native Continue to Nettle reproduced her obscured portrait and left only 4 and 8 pixels of space between the two face centres and the box after rotation to 874 × 402. Both were at a similar screen x under the awning. Measure the eyes and shoulders as a pair, reserve the section above the live box, and use a nearby camera at actual eye height with visible cheeks and cloth. The authored directional preference is across the conversation with the speaker’s face toward the lens. Sample both sides for a physical opening. The portrait should still carry some of the alcove, and the short landscape should retain at least a readable waist-up speaker and near shoulder. [Portrait baseline](ui-proof/first-visit/nettle-portrait-before.jpg) · [Landscape baseline](ui-proof/first-visit/nettle-landscape-before.jpg) · [Baseline geometry](ui-proof/first-visit/nettle-before.json)
+
+§§9.4 and 9.5b call for measuring occlusion and sharing the tested collision path. Use the camera's existing 0.22 m clearance, held in a static sweep test while picking the dialogue composition, and preserve the frame's existing boom validation and scene lighting. Keep the normal transition and choose again on a genuine device layout change. [Camera reference](../reference/max-ladders.md#17-camera-and-lens)
+
+### First visit · Read the diamond and the route
+
+The in-world diamond reports its own live 3D range, including a handhold above the courier. Chart still reports the full route distance. A nearby turn stays visible past the ordinary destination cutoff. The live objective slot gives the authored Razor approach or summit descent when that is the actual next turn. At Lastwater Watch it names the striped gate, then the sand chute. The physical watch-post surface and descent path are checked in the shared route service.
