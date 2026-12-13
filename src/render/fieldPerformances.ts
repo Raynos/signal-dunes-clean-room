@@ -181,6 +181,6 @@ export class FieldHandProp {
   dispose(): void {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
-    (this.mesh.material as THREE.Material).dispose();
+    // The wearer's body owns all material bindings.
   }
 }

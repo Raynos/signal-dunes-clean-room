@@ -1,6 +1,7 @@
 // The camel: riding dromedary with a desert saddle, pack camel with a caravan load, and the
 // raiders' armoured war camel. Same rig and gait as the other quadrupeds (it paces, then gallops).
 
+import { registerPasser } from '../passing';
 import { head, lidBone } from './dromedary';
 import { softPad } from './pads';
 import { travellingRug, travelKit } from './saddlery';
@@ -242,5 +243,7 @@ export function makeCamel(o: CamelOpts = {}): Quad {
   const captain=!!o.captain && !!o.armoured;
   const model = cachedModel(`camel:${coat}:${mode === 'bare' || mode === 'armoured' ? 0 : tack}:${mode}:${+captain}`, () => buildCamel(coat, tack, mode,captain));
   const sc = (o.scale ?? 1) * (0.97 + 0.06 * hash(seed * 5.3));
-  return new Dromedary(model, CAMEL, sc, seed);
+  const v=new Dromedary(model, CAMEL, sc, seed);
+  if(mode==='pack')registerPasser(v.mesh,true);
+  return v;
 }

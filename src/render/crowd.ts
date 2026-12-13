@@ -2,6 +2,7 @@
 // scales the small rings of a boot can share vertices, but feet moving in opposite
 // directions cannot. Build an index only, preserving the actual bind-space samples.
 import * as THREE from 'three';
+import { clearPassage } from './passing';
 import { skipCut } from './visibility';
 
 const steps = [.014, .028, .059, .123, .236];
@@ -125,7 +126,7 @@ function sunDetail(mesh:THREE.SkinnedMesh) {
 
 /** Pixel footprint with hysteresis on both transitions. Evaluate once before the shadow
  * and colour passes so they agree. Re-arm if the player changes outfit. */
-export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height:number,phone=false) {
+export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height:number,phone=false,focus?:THREE.Vector3,dt=0) {
   if(skipCut('crowd'))return;
   const footprint=2*Math.tan(cam.fov*Math.PI/360)/height;
   const shadowLevel=phone?2:1;
@@ -140,6 +141,7 @@ export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height
     }
     pick.shadowLevel=shadowLevel;
     mesh.getWorldPosition(world);
+    clearPassage(mesh,world,cam.position,focus,dt);
     const dist=world.distanceTo(cam.position);
     // Extra steps for the detailed people in the market. Keep faces
     // complete at conversational distance and the player at full quality.
