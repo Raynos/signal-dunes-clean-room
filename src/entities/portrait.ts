@@ -30,10 +30,11 @@ function sample(y: number, i: number) {
 }
 
 function face(o: Outfit, hero: boolean) {
+  const fit = o.resident?.face;
   const strong = clamp((o.build - .98)*7 + (!hero && o.seed%3 === 0 ? .32 : 0));
-  const jaw = (y: number) => 1 + (.17 * strong - .018) * clamp((1665-y)/62);
-  const nose = hero ? 1 : 1 + .11 * Math.sin(3.1 * o.seed + 1) + .18 * strong;
-  const shape = (y: number) => sample(y, 1) * jaw(y);
+  const jaw = (y: number) => 1 + (.17 * strong - .018 + (fit?.jaw ?? 0)) * clamp((1665-y)/62);
+  const nose = fit?.nose ?? (hero ? 1 : 1 + .11 * Math.sin(3.1 * o.seed + 1) + .18 * strong);
+  const shape = (y: number) => sample(y, 1) * (jaw(y) + (fit?.cheeks ?? 0) * oval(0,y,0,1642,1,19));
   function front(x: number, y: number) {
     const a = Math.abs(x);
     const u = a / shape(y);
@@ -41,8 +42,8 @@ function face(o: Outfit, hero: boolean) {
     const plane = sample(y,2);
     const z = plane + (sample(y,3)-plane)*.5 * (1 - Math.pow(clamp(1-u**2.5),flat));
     const socket = 7.2*oval(a,y,32,1666,20,12);
-    const cheek = 7.8*oval(a,y,42,1645,24,18) + 3*oval(a,y,27,1637,19,23);
-    const line = 2.2*oval(a,y,23-(y-1608)*.24,1615,5,15);
+    const cheek = (7.8+(fit?.cheeks ?? 0)*13)*oval(a,y,42,1645,24,18) + 3*oval(a,y,27,1637,19,23);
+    const line = (2.2+(fit?.weathering ?? 0)*3.6)*oval(a,y,23-(y-1608)*.24,1615,5,15);
     const brow = (4.4+strong*2)*oval(a,y,27,1684,24,10);
     const bridge = 14*oval(a,y,0,1647,9+strong*3,28) + 3.6*oval(a,y,0,1676,12,14);
     const tip = 14.2*oval(a,y,0,1631,11,9.1) + 4.5*oval(a,y,0,1624,4,4);
@@ -55,12 +56,19 @@ function face(o: Outfit, hero: boolean) {
 
 export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
   const { front, shape, strong, nose } = face(o, hero);
+  const fit = o.resident?.face;
   const C = o.colors, skin = C.skin;
-  const hair = hero ? 0x28191b : o.seed%5 === 0 ? 0x514338 : 0x241918;
+  const hair = fit?.hair ?? (hero ? 0x28191b : o.seed%5 === 0 ? 0x514338 : 0x241918);
   const lip = ink(skin,0x9d3937,hero ? .72 : .49);
   const dark = ink(lip,0x36171a,.63);
-  const rows = hero ? skull : skull.filter((_,i) => i%2 === 0 || i === 13 || i === 19);
-  const frontSteps = hero ? 48 : 28, backSteps = hero ? 16 : 12;
+  const chinHair = (x: number, y: number) => {
+    const side = Math.abs(x), saw = Math.sin(x*1.34+y*.42)*1.06;
+    const line = 1589+47*(side/65)**2 + saw;
+    const middle = clamp((line-y)/8)*clamp((y-1563)/11);
+    return middle*clamp((shape(y)-side+1)/6);
+  };
+  const rows = hero || fit ? skull : skull.filter((_,i) => i%2 === 0 || i === 13 || i === 19);
+  const frontSteps = hero ? 48 : fit ? 36 : 28, backSteps = hero ? 16 : 12;
   panel(m,frontSteps+backSteps,rows.length-1,(_u,_v,i,j) => {
     const [y,,z0,z1] = rows[j], w = shape(y);
     const back = i > frontSteps;
@@ -70,10 +78,13 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
     const z = back ? (z0+z1)*.5 + (z1-z0)*.5*Math.sin(a) : front(x,y);
     const ax = Math.abs(x);
     const cheek = oval(ax,y,40,1640,24,18), lids = oval(ax,y,35,1667,24,14);
-    const blush = cheek*.38 + .21*oval(ax,y,0,1633,15,12);
-    const col = back ? skin : ink(ink(skin,0xc45c49,blush),0x6c3530,lids*.35);
+    const blush = cheek*(.38-(fit?.weathering ?? 0)*.13) + .21*oval(ax,y,0,1633,15,12);
+    let col = back ? skin : ink(ink(skin,0xc45c49,blush),0x6c3530,lids*.35);
+    if (fit?.beard && !back) col = ink(col,hair,chinHair(x,y)*(fit.beard === 'trimmed' ? .73 : .39));
     const seal = clamp((1599-y)/11) * clamp((-z-10)/35);
-    const shadow = .28*lids+.42*oval(ax,y,4,1621,15,5)+.22*oval(ax,y,5,1587,17,4);
+    const crease = (fit?.weathering ?? 0)*(.22*oval(ax,y,48,1656,14,6)
+      +.13*oval(ax,y,27,1702+ax*.08,25,2.5)+.09*oval(ax,y,21,1712,31,2.8));
+    const shadow = .28*lids+.42*oval(ax,y,4,1621,15,5)+.22*oval(ax,y,5,1587,17,4)+crease;
     const lum = back ? .76 : (1.08 - shadow)*(1-.22*clamp((y-1682)/52))*(1-.18*clamp((ax-48)/20));
     return { p:[x,y,z], pin:[B.head,B.jaw,seal], col, light:lum, finish:3 };
   },true);
@@ -96,12 +107,12 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
     const curve = (u:number) => Math.pow(clamp(1-u*u),.78);
     const eye = (u:number, v:number): V => {
       const x = s * (eyeX + u*half);
-      const y = line(u) + curve(u)*v*(v<0 ? 4.2 : 5.8);
+      const y = line(u) + curve(u)*v*(v<0 ? 4.2 : 5.8)*(fit?.eyes ?? 1);
       const z = front(x,y) - 1.7 - (5.9-2*v*v)*curve(u);
       return [x,y,z];
     };
     const n = hero ? 16 : 10;
-    panel(m,n,4,(u,v) => ({p:eye(u*2-1,v*2-1),col:0xdcc5ab,pin:blink,finish:5,
+    panel(m,n,4,(u,v) => ({p:eye(u*2-1,v*2-1),col:fit ? 0xcdbaa4 : 0xdcc5ab,pin:blink,finish:5,
       light:(1-.38*v*v)*(.78+.17*Math.sin(u*Math.PI))}),false,s<0);
     for (const dir of [-1,1]) {
       panel(m,n,3,(u,v,_,j) => {
@@ -111,7 +122,7 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
         const col = ink(skin,dir>0 ? 0x603329 : 0x77352e,j===0 ? .64 : j===1 ? .28 : .08);
         return { p:[x,y,z],col,light:dir>0 ? .82 : 1,pin:[blink,B.head,v],finish:3 };
       },false,dir*s<0);
-      const r = dir>0 ? 1.05 : .44;
+      const r = (dir>0 ? 1.05 : .44)*(fit ? .78 : 1);
       const edge: [number,number,number,number][] = [];
       for (let i=0;i<=n;i++) {
         const q = 2*i/n-1, [x,y,z] = eye(q,dir);
@@ -121,11 +132,13 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
         const [x,y,z]=eye(1,1);
         edge.push([x+s*4.5,y+2,z+.55,.12]);
       }
-      cord(m,edge,dir>0 ? 0x1e1214 : 0x462626,blink,4,0);
+      const lash = fit ? ink(skin,0x21191b,dir>0 ? .86 : .46) : dir>0 ? 0x1e1214 : 0x462626;
+      cord(m,edge,lash,blink,4,0);
     }
     // Iris on the cornea, inside the real lid margins. Dark limbic ring
     // and pupil surround a band of local honey / umber pigment.
-    const irisColors = [0x130f12,0x151116,0x553629,hero?0x895f3a:0x684436,0x38231c,0x1b1517];
+    const irisColors = [0x130f12,0x151116,fit?.iris ?? 0x553629,
+      fit ? ink(fit.iris,0xb98454,.27) : hero ? 0x895f3a : 0x684436,0x38231c,0x1b1517];
     const radii=[.04,.49,.57,.78,.91,1];
     panel(m,hero?20:12,5,(u,v,_,j)=>{
       const t = u*Math.PI*2, h = Math.cos(t)*radii[j], k = Math.sin(t)*radii[j];
@@ -135,8 +148,10 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
     },true,s>0);
     panel(m,n,2,(u,v)=>{
       const x=s*(13+u*44);
-      const y=1681+8*Math.sin(2.56*u)-1.6*u+u*s*1.55+(.5-v)*(2.7+3.15*Math.sin(4*u)+strong);
-      return {p:[x,y,front(x,y)-1.45-.7*Math.sin(v*Math.PI)],pin:brow,col:hair,light:.68+.44*u,finish:0};
+      const y=1681+8*Math.sin(2.56*u)-1.6*u+u*s*1.55+(.5-v)*(2.7+3.15*Math.sin(4*u)+strong)
+        +(fit?.brow ?? 0)*(u*.8 + .4);
+      const dye = fit ? ink(hair,skin,.17+.43*Math.abs(2*v-1)+.29*u*u) : hair;
+      return {p:[x,y,front(x,y)-1.45-.7*Math.sin(v*Math.PI)],pin:brow,col:dye,light:.68+.44*u,finish:0};
     },false,s>0);
     if (hero) {
       for (let i=0;i<10;i++) {
@@ -152,7 +167,7 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
   // A relaxed mouth. Lower lip and chin hinge at the jaw while the upper
   // edge of the opening stays tucked beneath the cupid's bow.
   const mouth = (row: number, u: number): SampleLip => {
-    const q = 2*u-1, arc = clamp(1-q*q), x = q*(23+strong*3);
+    const q = 2*u-1, arc = clamp(1-q*q), x = q*(23+strong*3)*(fit?.mouth ?? 1);
     const seam = 1600 + 2.28*q*q + 1.1*q - .65*Math.cos(q*7.3);
     const f = Math.pow(arc,.72);
     const y = seam + [ -7*f, -4*f, -1*f, .6*f, 3.9*f, (6.4+1.5*Math.sin(Math.abs(q)*8))*f ][row];
@@ -163,12 +178,40 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
     return {p:[x,y,z],pin,light,col,finish:3};
   };
   panel(m,hero?22:12,5,(u,_,i,j)=>mouth(j,u));
+  if (fit?.beard) {
+    // Short whiskers with the same jaw blend as the skin. The lower chin
+    // stays continuous while shorter patches break up the edges by the ear.
+    const trimmed = fit.beard === 'trimmed';
+    for (let i=0;i<(trimmed ? 370 : 220);i++) {
+      const x = ((i*97%373)/373*2-1)*65;
+      const y = 1572+(i*163%379)/379*65;
+      const mask = chinHair(x,y);
+      if (mask < .25+(i%7)*.083) continue;
+      const length = (trimmed ? 1.4+(i%11)*.28 : .51+(i%7)*.16)*mask;
+      const colour = ink(hair,0xc0a98d,(i%13)*.031+fit.weathering*.12);
+      panel(m,1,2,(u,v)=>{
+        const px = x + (u-.5)*.78*(1-.91*v) - Math.sign(x)*v*length*.26;
+        const py = y-v*length;
+        const z = front(px,py)-.78-.98*v-1.15*Math.sin(v*Math.PI);
+        const pin: Pin = [B.head,B.jaw,clamp((1599-py)/11)*clamp((-z-10)/35)];
+        return {p:[px,py,z],pin,col:colour,light:.8+.24*v,finish:0};
+      },false,true);
+    }
+  }
+  if (fit?.scar) {
+    const s = fit.scar;
+    const points = [[54,1679,.42],[52,1674,.72],[50,1669,.76],[48,1664,.45],[46,1660,.23]] as const;
+    cord(m,points.map(([x,y,r])=>[x*s,y,front(x*s,y)-.44,r]),ink(skin,0xb8816c,.47),B.head,4,3,.76);
+  }
   if (hero || !o.veil) {
     // Two fine strands sweep over the temple. The lighter edges trace the part.
     for (const s of [-1,1]) {
       const bone = s<0 ? B.lockL : B.lockR;
       const pin = (j: number):Pin => [B.head,bone,clamp((j-1)/3)];
-      const path:[number,number,number,number,number][] = [
+      const path:[number,number,number,number,number][] = fit && o.head !== 'hood' ? [
+        [s*61,1712,-52,6,4],[s*68,1697,-49,7.2,5.3],[s*71,1681,-41,6.2,4.8],
+        [s*73,1667,-31,4.8,3.2],[s*72,1659,-32,3.4,2.8],[s*72,1648,-26,.8,.9]
+      ] : [
         [s*25,1753,-75,11,7],[s*46,1731,-74,16,12],[s*60,1710,-62,14,11],
         [s*68,1682,-51,9,10],[s*70,1651,-38,6,7],[s*64,1629,-44,3,3],[s*61,1615,-49,.35,.4]];
       cord(m,path,hair,pin,8);
@@ -176,7 +219,7 @@ export function portrait(m: MeshBuilder, o: Outfit, hero: boolean) {
         cord(m,path.map(([x,y,z,r],j)=>[x+s*(i-2)*r*.28,y+i*.6,z-r*.81-2*Math.sin(j*.9+i),r*.097]),
           ink(hair,0xb58462,.086+(i%3)*.1),pin,4);
       }
-      if (hero || o.seed%2) {
+      if (hero || (fit ? fit.jewelry === 'both' || fit.jewelry === (s < 0 ? 'left' : 'right') : o.seed%2)) {
         const drop = s<0 ? B.dropL : B.dropR;
         const len = s===1 ? 22:33;
         bead(m,[s*76,1630,-15],[4,4,4],C.metal,B.head);

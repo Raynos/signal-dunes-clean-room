@@ -14,6 +14,7 @@ import { replaceChunk } from './air';
 import { makePose } from './creatures/beastKit';
 import { TravelerGear, travelerOutfit } from './travelers';
 import { poseTraveler } from './travelerGestures';
+import { poseResident, residentLook } from './residents';
 import { makeHeldWeapon, makeViewWeapon, viewArm, viewArrow, viewDrawHand, viewForeHand, viewTrigHand, VIEW_ARMS, BOW_STRING } from './viewmodel';
 
 // ---------------------------------------------------------------------------------------------
@@ -165,7 +166,7 @@ const ACT_CLIP: Partial<Record<CreatureAction, [string, 'unit' | 'phase' | 'loop
   talk: ['n_talk', 'loop'],
 };
 
-export interface HumanOpts { weapon?: string | null; scale?: number; idle?: string | null; offhand?: boolean; aura?: number; traveler?: WalkerAppearance }
+export interface HumanOpts { weapon?: string | null; scale?: number; idle?: string | null; offhand?: boolean; aura?: number; traveler?: WalkerAppearance; resident?: string }
 
 export class HumanVisual implements CreatureVisual {
   readonly root = new THREE.Group();
@@ -187,14 +188,16 @@ export class HumanVisual implements CreatureVisual {
   private scale: number;
   private readonly pulse = { value: new THREE.Vector2() };
   private readonly traveler?: TravelerGear;
+  private readonly resident?: string;
   private readonly leftPorter: boolean;
 
   constructor(outfit: Outfit, o: HumanOpts = {}) {
     this.scale = o.scale ?? 1;
     this.body = buildHumanoid(outfit, { unique: true });
     this.anim = new HumanoidAnimator(this.body);
+    this.resident = o.resident;
     this.leftPorter = o.traveler?.carrySide === 'left';
-    if (o.traveler) this.traveler = new TravelerGear(this.body, o.traveler);
+    if (o.traveler) this.traveler = new TravelerGear(this.body, o.traveler, o.resident ? 25 : Infinity);
     if (o.weapon) {
       const mat = this.body.material, prev = mat.onBeforeCompile, key = mat.customProgramCacheKey();
       mat.onBeforeCompile = (shader, r) => {
@@ -266,7 +269,8 @@ export class HumanVisual implements CreatureVisual {
       d.action = clip[0];
       d.actionT = clip[1] === 'phase' ? 1 + p.actionT * 2 : clip[1] === 'loop' ? this.actTime % 4 : p.actionT;
     } else { d.action = null; d.actionT = 0; }
-    if (this.traveler) poseTraveler(d, p, this.body.outfit.seed, this.leftPorter);
+    if (this.resident) poseResident(this.resident, d, p, this.body.outfit.seed);
+    else if (this.traveler) poseTraveler(d, p, this.body.outfit.seed, this.leftPorter);
     this.anim.update(dt, d);
     this.traveler?.update(p, dt);
     // the sand takes the body
@@ -376,7 +380,12 @@ export function makeNpc(id: string): CreatureVisual | null {
   if (id === 'board') return new BoardVisual();
   const def = NPCS.find((n) => n.id === id);
   const look = NPC_LOOK[def?.look ?? 'villager'] ?? NPC_LOOK.villager;
-  return new HumanVisual(look.o(), { weapon: look.w ?? null, idle: look.idle });
+  const costume = look.o();
+  const person = residentLook(id, costume);
+  return new HumanVisual(person?.outfit ?? costume, {
+    weapon: id === 'rahe' ? null : look.w ?? null, idle: person?.idle ?? look.idle,
+    resident: person ? id : undefined, traveler: person?.tools,
+  });
 }
 
 export function makeHumanKind(kind: string, seed: number, appearance?: WalkerAppearance): CreatureVisual | null {

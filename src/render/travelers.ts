@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CreaturePose, WalkerAppearance } from '../core/contracts';
+import { G } from '../core/g';
 import type { HumanoidBody, Outfit } from '../entities/humanoidBody';
 import { clamp01 } from '../core/math';
 import { Batch, M, S, latheGeo, makePropMaterial, type AddOpts } from '../world/dressing/kit';
@@ -203,6 +204,21 @@ function toolMesh(seed: number, look: WalkerAppearance): THREE.Mesh {
       pot(b, [[0, -.117], [.074, -.115], [.105, -.072], [.103, .048], [.074, .082], [.025, .098], [0, .099]], DARK_LEATHER, [1, 1, .63]);
       ring(b, .088, .007, 0, .025, 0, binding, Math.PI / 2, .69);
       break;
+    case 'hammer':
+      b.beam(0, -.115, .018, .008, .29, .010, .026, { ...TIMBER, round: true, t2: .021 });
+      b.box(.008, .267, .013, .147, .073, .068, { ...STEEL, taper: .11 });
+      b.box(-.068, .267, .013, .023, .077, .075, { ...STEEL, color: 0x89908d });
+      b.box(.081, .267, .013, .017, .056, .063, { ...STEEL, taper: .42 });
+      ring(b,.015,.006,.001,-.097,.018,binding,Math.PI/2);
+      break;
+    case 'brush':
+      b.beam(0, -.105, .002, .002, .100, -.008, .021, { ...TIMBER, round: true, t2: .015 });
+      b.box(0, .148, -.007, .095, .132, .041, { ...TIMBER, taper: .38 });
+      for (let i=0;i<15;i++) {
+        const x=(i%3-1)*.027, y=.105+Math.floor(i/3)*.021;
+        b.beam(x,y,-.023,x*1.11,y,-.067-((i*7)%5)*.002,.022,{ ...TWINE, round: true, t2: .011 });
+      }
+      break;
   }
   return b.build(makePropMaterial(), `Walker kit · ${look.gear}`);
 }
@@ -220,6 +236,8 @@ const IDLE: Partial<Record<WalkerAppearance['gear'], Mount>> = {
   lever: [.04, -.085, .18, 0, 0, -.45],
   reeds: [-.01, -.097, .19, .15, .13, .54],
   shears: [.19, -.32, -.14, 0, -.34, .72],
+  hammer: [.19, -.22, -.133, 0, -.29, .93],
+  brush: [.22, -.22, -.06, 0, .48, .68],
 };
 
 export class TravelerGear {
@@ -229,10 +247,11 @@ export class TravelerGear {
   private handoff = 1;
   private readonly source = new THREE.Vector3();
   private readonly destination = new THREE.Vector3();
+  private readonly wearer = new THREE.Vector3();
   private readonly sourceRotation = new THREE.Quaternion();
   private readonly destinationRotation = new THREE.Quaternion();
 
-  constructor(private readonly body: HumanoidBody, private readonly look: WalkerAppearance) {
+  constructor(private readonly body: HumanoidBody, private readonly look: WalkerAppearance, private readonly streetRange = Infinity) {
     this.cloth = beltMesh(body.outfit, look);
     if (this.cloth) body.bones.spine.add(this.cloth);
     this.prop = look.gear === 'patch' ? null : toolMesh(body.outfit.seed, look);
@@ -247,8 +266,9 @@ export class TravelerGear {
     const bone = place === 'right' ? this.body.bones.handR : place === 'left' ? this.body.bones.handL :
       this.look.gear === 'visor' ? this.body.bones.head : this.body.bones.spine;
     const hip = this.look.gear === 'snuffer' || this.look.gear === 'cup' ? -.229 : .23;
-    const m: Mount = place === 'body' ? IDLE[this.look.gear] ?? [hip, -.29, -.017, 0, .3, -.13] :
-      this.look.gear === 'snuffer' ? [0, -.075, -.083, -Math.PI / 2, .04] : [0, -.09, -.04, Math.PI / 2];
+    const grip: Mount = this.look.gear === 'snuffer' ? [0, -.075, -.083, -Math.PI / 2, .04] :
+      [0, -.09, -.04, (this.look.gear === 'hammer' || this.look.gear === 'brush' ? -1 : 1) * Math.PI / 2];
+    const m: Mount = place === 'body' ? IDLE[this.look.gear] ?? [hip, -.29, -.017, 0, .3, -.13] : grip;
     if (transition) {
       mesh.getWorldPosition(this.source);
       mesh.getWorldQuaternion(this.sourceRotation);
@@ -266,16 +286,28 @@ export class TravelerGear {
   }
 
   update(p: CreaturePose, dt: number): void {
+    if (G.camera && Number.isFinite(this.streetRange)) {
+      this.body.group.getWorldPosition(this.wearer);
+      const visible = G.camera.position.distanceToSquared(this.wearer) < this.streetRange ** 2;
+      if (this.cloth) this.cloth.visible = visible;
+      if (this.prop) this.prop.visible = visible;
+    }
     if (!this.prop) return;
-    const job = p.gesture || p.task;
+    const job = p.gesture || (p.action === 'talk' ? '' : p.task);
     let place: TravelerGear['placement'] = 'body';
     if (p.dead < 0) {
       if (this.look.gear === 'jug' && (job === 'carry_jug' || job === 'fill_jug' || job === 'set_jug' ||
-        job === 'carry_water_evacuation' || job === 'offer_water')) place = 'right';
+        job === 'carry_water_evacuation' || job === 'offer_water' || job === 'pour_cups' || job === 'pour_evacuation')) place = 'right';
       if ((this.look.gear === 'cup' || this.look.gear === 'waterskin') && (job === 'drink_cup' || job === 'pour_cups' ||
         job === 'refilling' || job === 'offer_water')) place = 'right';
       if (this.look.gear === 'snuffer' && (job === 'trim_lamp' || job === 'polish_lamp')) place = 'left';
-      if (this.look.gear === 'reel' && (job === 'reel_kite' || job === 'splice_kite')) place = 'left';
+      if (this.look.gear === 'reel' && (job === 'reel_kite' || job === 'splice_kite' || job === 'braid_lash' ||
+        job === 'test_knot' || job === 'tie_evacuation')) place = 'left';
+      if (this.look.gear === 'slate' && (job === 'check_names' || job === 'scratch_name' ||
+        job === 'count_evacuation' || job === 'copy_wall' || job === 'carry_ledger')) place = 'left';
+      if (this.look.gear === 'trace' && job === 'mend_trace') place = 'left';
+      if (this.look.gear === 'hammer' && job === 'tend_forge') place = 'right';
+      if (this.look.gear === 'brush' && job === 'brush_camel') place = 'right';
     }
     if (place !== this.placement) this.mount(place, true);
     if (this.handoff < 1) {
