@@ -16,7 +16,7 @@ const read=`(()=>{
   const g=G,m=g.motor;
   return {...s,
     now:g.time.now,frame:g.time.frame,camMode:g.cam.mode,locked:g.input.pointerLocked,speed:m.speed,
-    rescues:m.rescues,equipment:g.rpg.inventory.equipped,keys:g.input.lookScale,
+    yaw:m.yaw,rescues:m.rescues,equipment:g.rpg.inventory.equipped,keys:g.input.lookScale,
     bag:g.rpg.inventory.bag.map(i=>i.id),money:g.rpg.gold,camelTarget:g.camels.target?.pos,
     selected:g.interact?.nearest&&{x:g.interact.nearest.x,z:g.interact.nearest.z},
     choices:g.dialog?.current?.choices?.map(c=>({tag:c.tag,label:c.text}))??s.choices,

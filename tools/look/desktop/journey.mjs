@@ -21,7 +21,7 @@ const tiers={
   garb:[['garb_saltcutter',3],['garb_bonepicker',6],['garb_bannerbreaker',9]],
 };
 const circle=Array.from({length:10},(_,i)=>({x:-128+17*Math.sin(i*Math.PI/5),z:-118+17*Math.cos(i*Math.PI/5)}));
-let circling=-1,ringSide=1,shore=0;
+let circling=-1,ringSide=1,shore=0,unseated=false;
 let track,saving=false,bend=0,label='',progress=0,last,blocked=0,station=0;
 try{
   while(!stopping&&d.wall<Number(o.seconds)){
@@ -417,7 +417,78 @@ async function glass(s){
   return steer(s,goal,.55,distance(s,goal)>10?['ShiftLeft']:[]);
 }
 
+async function redwall(s){
+  const guide=s.route?.next??s.pin;
+  if(s.step==='kesh'){
+    const fire={x:171.6,z:86.7};
+    if(s.saved!=='rest_kesh'&&distance(s,fire)<15){
+      if(s.prompt?.id==='rest_kesh')return use();
+      if(distance(s,fire)<3&&s.inCombat){
+        const foe=s.enemy.find(e=>e.mode==='combat'&&e.d<5);
+        if(foe)return hit(s,foe);
+      }
+      return steer(s,fire,.66);
+    }
+    if(s.prompt?.id==='npc_kesh')return use();
+    return steer(s,guide,.5,distance(s,guide)>6?['ShiftLeft']:[]);
+  }
+  if(s.step==='rusk'){
+    const yard={x:188,z:-4.9};
+    const rusk=s.enemy.find(e=>e.codes.includes('captain_rusk')||e.name==='Captain Rusk');
+    if(!rusk||distance(s,yard)>19)return steer(s,guide??yard,.5,['ShiftLeft']);
+    if(rusk.mounted&&rusk.mode!=='combat')return steer(s,yard,.6,['ShiftLeft']);
+    if(s.stance==='whip')return d.move();
+    if(s.stance!=='melee'){
+      await d.release();
+      if(d.ready('Tab',1.05))await d.tap('Tab');
+      return;
+    }
+    if(!rusk.mounted&&!unseated){
+      unseated=true;
+      const credited=await d.page.eval('G.story.has("rusk_unseated")');
+      d.log('unseated',{x:s.x,z:s.z,credited,health:rusk.hp,hp:s.hp},true);
+      await d.shot('unseated');
+    }
+    if(!s.lock)await head(s,rusk.aimPoint??rusk,true,0);
+    if(s.lock!==rusk.id&&d.ready('KeyT',.84)&&Math.abs(angle(bearing(s,rusk)-s.cam))<.38){
+      await d.tap('KeyT');
+      return;
+    }
+    if(rusk.mounted&&s.lashHint==='Unseat'&&s.grip?.actor===rusk.id&&d.ready('right',1.15)){
+      d.log('pull',{x:s.x,z:s.z,d:rusk.d,hp:s.hp},true);
+      await d.release();
+      return d.click('right',86);
+    }
+    const warning=s.warnings.find(w=>w.source===rusk.id);
+    if(rusk.mounted){
+      const flank={x:Math.min(193,Math.max(181,s.x)),z:s.z< -2?-6.9:2.9};
+      await walk(s,flank,.6);
+      if(warning?.remaining<.36&&Math.abs(s.z+2)<2.1&&d.ready('ShiftLeft',1.34)){
+        await d.move('KeyD');
+        await d.tap('ShiftLeft',114);
+      }
+      return;
+    }
+    if(warning?.remaining<.26&&rusk.d<6.5&&d.ready('ShiftLeft',1.12)){
+      await d.release();
+      if(rusk.beat==='rusk_heel'&&d.ready('Space',1))return d.tap('Space',274);
+      await d.move('KeyA');
+      return d.tap('ShiftLeft',140);
+    }
+    await walk(s,rusk,2);
+    if(rusk.d<3.1&&s.skillReady&&d.ready('KeyQ',2)&&!warning)await d.tap('KeyQ');
+    else if(rusk.d<3.55&&(!warning||warning.remaining>.65)&&d.ready('left',.36))await d.click('left',78);
+    return;
+  }
+  if(s.step==='climb')return climb(s,'pulpit','mesa_pulpit');
+  if(s.prompt&&s.prompt.id===s.requirement?.id)return use();
+  const danger=s.enemy.find(e=>e.mode==='combat'&&e.d<4.7);
+  if(danger)return hit(s,danger);
+  if(guide)return steer(s,guide,.52,distance(s,guide)>8?['ShiftLeft']:[]);
+}
+
 async function road(s){
+  if(s.quest==='main_07_hollow_banner')return redwall(s);
   if(['mount','razor','surf'].includes(s.step)||s.step==='spire_fight'&&s.requirement?.kind==='reach')return erg(s);
   if(s.step==='report'&&s.quest==='main_03_first_voice'){
     const guide=s.route?.next??s.pin;
