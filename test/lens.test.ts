@@ -101,3 +101,21 @@ test('sweep a physical lens around two walls in all mounts and on foot',()=>{
   }
   expect(contacts).toBe(0);
 });
+
+test.each([.46,1.6,2.16])('a rising look to the loose rib survives ground compression at aspect %f',aspect=>{
+  const {rig,combat}=stage(aspect);
+  combat.lockTarget=null;
+  combat.aimingLash=true;
+  const lens=new G.RAPIER.Ball(.19);
+  for(const [d,h] of [[14,27],[6,27],[10,29],[21,24]]) {
+    const angle=Math.atan2(h-1.42,d);
+    rig.snap(0,angle);
+    for(let i=0;i<40;i++)rig.update(1/60);
+    const grip=new THREE.Vector3(0,h,-d).project(G.camera);
+    expect(Math.abs(grip.y)).toBeLessThan(.14);
+    expect(Math.abs(grip.x)).toBeLessThan(.19);
+    expect(G.camera.rotation.x).toBeCloseTo(angle,3);
+    expect(rig.aimDir.y).toBeCloseTo(Math.sin(angle),3);
+    expect(G.physics.intersectionWithShape(G.camera.position,G.camera.quaternion,lens,undefined,QUERY_WORLD)).toBeNull();
+  }
+});

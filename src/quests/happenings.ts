@@ -9,6 +9,8 @@ import { HAPPENINGS, HAPPENING_PACING, type HappeningDef, type Site } from './co
 import { emit, evalCond, inDungeon, playerLevel, playerPos, runActions, toast } from './runtime';
 import { CaravanEvent } from './caravanEvent';
 import { RoadAftermaths, type EventOutcome } from './aftermath';
+import { wakeSample } from '../combat/wakes';
+import { requestSave } from '../rpg/save';
 
 export interface ActiveHappening {
   id: string;
@@ -19,7 +21,26 @@ export interface ActiveHappening {
   elapsed: number;
 }
 
-export interface CaravanIntercept { site: Site; seconds: number; status: 'moving' | 'saved' | 'missed' }
+export interface CaravanIntercept {
+  /** Shelter at the end of the approach. */
+  site: Site;
+  position: Site;
+  heading: number;
+  seconds: number;
+  sheltered: boolean;
+  status: 'moving' | 'saved' | 'missed';
+}
+
+const INTERCEPT_SITE = { x: -22, z: -86 };
+const INTERCEPT_DURATION = 62;
+const INTERCEPT_LEAD = { x: 9, z: 17 };
+const INTERCEPT_HEADING = Math.atan2(INTERCEPT_LEAD.x, INTERCEPT_LEAD.z);
+const WHEEL_LINE = [[0, 0], [4.6, 0], [-4.6, 0], [2.2, 3.8], [-2.2, -3.8], [0, 4.8], [0, -4.8]];
+const field = wakeSample();
+const makeIntercept = (site: Site, seconds = INTERCEPT_DURATION): CaravanIntercept => ({
+  site: { ...site }, position: { x: site.x + INTERCEPT_LEAD.x, z: site.z + INTERCEPT_LEAD.z },
+  heading: INTERCEPT_HEADING, seconds, sheltered: false, status: 'moving',
+});
 
 export class Happenings {
   active: ActiveHappening | null = null;
@@ -44,8 +65,8 @@ export class Happenings {
       this.unsubs.push(ev.on('story:flag', ({ flag, value }) => {
         if (flag !== 'sleeper_awake' || !value || G.story?.has('sleeper_defeated') || G.trials?.current) return;
         if (this.active) this.quests.fail(this.active.questId);
-        this.intercept = { site: { x: -22, z: -86 }, seconds: 62, status: 'moving' };
-        emit('story:cue', { id: 'caravan_intercept', arg: '-22,-86' });
+        this.intercept = makeIntercept(INTERCEPT_SITE);
+        emit('story:cue', { id: 'caravan_intercept', arg: `${INTERCEPT_SITE.x},${INTERCEPT_SITE.z}` });
       }));
     }
   }
@@ -147,6 +168,7 @@ export class Happenings {
         G.story?.set('caravan_shade_repaired');
         emit('story:cue', { id: 'caravan_saved', arg: `${a.site.x},${a.site.z}` });
       } else if (outcome === 'evacuation') emit('story:cue', { id: 'caravan_evacuation', arg: `${a.site.x},${a.site.z}` });
+      else if (outcome === 'lost') emit('story:cue', { id: 'caravan_grounded', arg: `${a.site.x},${a.site.z}` });
       caravan?.finish();
       this.caravan = null;
     }
@@ -212,19 +234,26 @@ export class Happenings {
   private updateIntercept(dt: number): void {
     const run = this.intercept;
     if (!run || run.status !== 'moving') return;
+    const lead = Math.max(0, 1 - (INTERCEPT_DURATION - run.seconds) / 17);
+    const x = run.position.x = run.site.x + INTERCEPT_LEAD.x * lead;
+    const z = run.position.z = run.site.z + INTERCEPT_LEAD.z * lead;
     const p = playerPos();
-    if (p && this.quests.mountedKind === 'singer' && Math.hypot(p.x - run.site.x, p.z - run.site.z) < 56) {
+    const riding = this.quests.mountedKind === 'singer';
+    if (p && riding && Math.hypot(p.x - x, p.z - z) < 40 &&
+      WHEEL_LINE.some(([dx, dz]) => G.wakes?.sample?.(x + dx, z + dz, field).sheltered)) {
       run.status = 'saved';
+      run.sheltered = true;
       G.story?.set('intercept_saved');
-      emit('story:cue', { id: 'caravan_intercept_saved', arg: `${run.site.x},${run.site.z}` });
+      emit('story:cue', { id: 'caravan_intercept_saved', arg: `${x},${z}` });
+      requestSave();
       return;
     }
     run.seconds -= dt;
     if (run.seconds > 0 && !G.story?.has('sleeper_defeated')) return;
     run.status = 'missed';
     G.story?.set('intercept_missed');
-    this.remains.add('caravan_attack', 'Evacuation Wagon', run.site, 'lost');
-    emit('story:cue', { id: 'caravan_intercept_missed', arg: `${run.site.x},${run.site.z}` });
+    this.remains.add('caravan_attack', 'Evacuation Wagon', run.position, 'lost');
+    emit('story:cue', { id: 'caravan_intercept_missed', arg: `${x},${z}` });
   }
 
   serialize(): unknown {
@@ -243,7 +272,14 @@ export class Happenings {
     this.caravan?.finish();
     this.caravan = null;
     this.remains.deserialize(d?.aftermath);
-    this.intercept = d?.intercept && Number.isFinite(d.intercept.seconds) && Number.isFinite(d.intercept.site?.x) && Number.isFinite(d.intercept.site?.z) ? d.intercept : null;
+    const run = d?.intercept;
+    this.intercept = null;
+    if (run && Number.isFinite(run.seconds) && Number.isFinite(run.site?.x) && Number.isFinite(run.site?.z) &&
+      (run.status === 'moving' || run.status === 'saved' || run.status === 'missed')) {
+      this.intercept = { ...makeIntercept(run.site, Math.max(0, Math.min(INTERCEPT_DURATION, run.seconds))),
+        status: run.status, sheltered: run.status === 'saved' };
+      if (Number.isFinite(run.position?.x) && Number.isFinite(run.position?.z)) this.intercept.position = { ...run.position };
+    }
     const a = d?.unfinished;
     if (a && Number.isFinite(a.site?.x) && Number.isFinite(a.site?.z)) this.remains.add('caravan_attack', 'Caravan Under Attack', a.site, this.finale() ? 'evacuation' : a.arrived ? 'lost' : 'ignored', false);
     G.weather?.setEvent?.('clear', 0);

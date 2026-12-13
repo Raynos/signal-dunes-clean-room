@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Ball } from '@dimforge/rapier3d-compat';
 import { G } from '../core/g';
 import { QUERY_WORLD } from '../core/physics';
-import { clamp, damp } from '../core/math';
+import { clamp, damp, smoothstep } from '../core/math';
 
 const rotation = {x:0,y:0,z:0,w:1};
 const vec = new THREE.Vector3(), candidate = new THREE.Vector3();
@@ -70,8 +70,10 @@ export class CameraArm {
     const full = start.distanceTo(out);
     let best = this.free(start,out);
     let tilt = 0, side = 1;
+    const up = smoothstep(-.15,.085,forward.y);
     if (best < full-.1 && reach > 1.) {
       for (const [s,t] of tries) {
+        if (t > .73*(1-up)) continue;
         this.place(candidate,s,t);
         const safe = this.free(start,candidate);
         const value = safe - reach*(t*.24 + (1-s)*.07);
@@ -86,6 +88,13 @@ export class CameraArm {
     this.shoulder = init ? side : damp(this.shoulder,side,11,dt);
     this.raise = init ? tilt : this.raise + clamp(tilt-this.raise,-1.65*dt,2.5*dt);
     this.place(out,this.shoulder,this.raise);
+    // A short uphill cast would shrink the shoulder to almost zero, placing
+    // the grip behind the courier's head. Retain lateral clearance by moving
+    // the goal before the final sweep, so no untested offset can touch a wall.
+    if (up > 0 && side && reach > 1 && best < reach*.8) {
+      const shoulderK = up*clamp(reach/Math.max(1.05,best)-1,0,2.6);
+      out.addScaledVector(this.right,this.clearance*this.shoulder*shoulderK);
+    }
     const dist = start.distanceTo(out);
     const limit = this.free(start,out);
     const back = reach > 10 ? 11 : 3.8;

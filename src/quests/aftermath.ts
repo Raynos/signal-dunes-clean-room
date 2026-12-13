@@ -69,6 +69,7 @@ export class RoadAftermaths {
       const home = CaravanEvent.shadeSpot;
       a.detail = a.outcome === 'saved' ? 'The patched wagon is bound for Lastwater.' : a.outcome === 'rescued' ? 'The survivors are under the repaired shade.' : 'The roads are open and the stragglers are home.';
       a.markers = [{ ...home, name: a.detail, kind: 'repaired_shade' }];
+      if (a.outcome === 'rescued') a.markers.push({ ...start, name: 'Pulled off the road', kind: 'cleared_trail' });
       return;
     }
     if (a.outcome === 'evacuation') {
@@ -113,8 +114,9 @@ export class RoadAftermaths {
       a.outcome = 'rescued';
       a.recovery = 3;
       G.story?.inc('caravans_saved');
+      G.story?.set('caravan_rescued_once');
       G.story?.set('caravan_shade_repaired');
-      emit('ui:toast', { text: 'The drovers can walk. They’ll follow the cart trail back to Lastwater.', kind: 'quest' });
+      emit('ui:toast', { text: 'Salek and Nadi can walk. They’ll follow the cart trail back to Lastwater.', kind: 'quest' });
       SIGNAL('caravan_rescued', shelter);
       SIGNAL('caravan_saved', start);
       this.rebuild(a);

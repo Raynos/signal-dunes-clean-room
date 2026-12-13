@@ -205,6 +205,13 @@ export function buildRoadStory(parent: THREE.Object3D, events: Happenings | null
       flag.position.set(c.flankPoint.x, A.h(c.flankPoint.x, c.flankPoint.z) + 0.06, c.flankPoint.z);
       flag.rotation.y = Math.atan2(c.site.x - c.flankPoint.x, c.site.z - c.flankPoint.z);
     }
+    const escape = events?.intercept;
+    if (escape?.status === 'moving') {
+      const { x, z } = escape.site;
+      flag.visible = true;
+      flag.position.set(x, A.h(x, z) + 0.06, z);
+      flag.rotation.y = escape.heading;
+    }
     const marks: Mark[] = events?.aftermath.flatMap((a) => a.markers) ?? [];
     const active = new Set<string>();
     for (const m of marks) {
