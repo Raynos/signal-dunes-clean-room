@@ -7,6 +7,7 @@ import { Phone, delay, wrapped } from './phone.mjs';
 const { values } = parseArgs({ options: {
   url:{type:'string',default:'http://127.0.0.1:5474/'}, save:{type:'string'}, session:{type:'string',default:'dunes-gate-steering'},
   out:{type:'string',default:'shots/gate-steering'}, layout:{type:'string',default:'portrait'}, strict:{type:'boolean'},
+  'check-actions':{type:'boolean'},
 } });
 if (!values.save || !['portrait','landscape'].includes(values.layout)) throw Error('Use an earned Lastwater save and a phone orientation.');
 const directory=resolve(values.out), url=new URL(values.url), report={layout:values.layout,steps:[]};
@@ -14,7 +15,7 @@ url.searchParams.set('tier','phone');
 const phone=await Phone.attach({session:values.session,directory,profile:resolve(directory,'profile')});
 const page=phone.page;
 const state=()=>page.eval(`({x:G.motor.pos.x,y:G.motor.pos.y,z:G.motor.pos.z,yaw:G.cam.yaw,pitch:G.cam.pitch,
-  boom:G.cam.boom,hp:G.rpg.hp,speed:G.motor.speed,input:[G.input.move.x,G.input.move.y],mode:G.motor.state,
+  boom:G.cam.boom,hp:G.rpg.hp,speed:G.motor.speed,input:[G.input.move.x,G.input.move.y],mode:G.motor.state,sprinting:G.motor.sprinting,
   look:G.input.settings.touchSensitivity*G.input.lookScale})`);
 const planar=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
 
@@ -40,6 +41,7 @@ try {
   await phone.screenshot('through-gate');
   report.reached=await state();
   if (values.strict && report.steps.some(s=>Math.abs(s.yawShift)>.055 || s.distance<2.1)) throw Error('The move stick did not keep the view steady or advance at the gate.');
+  if (values['check-actions']) await checkActions();
 } catch (e) {
   report.failure=String(e);
   await phone.screenshot('gate-blocker').catch(()=>{});
@@ -81,4 +83,22 @@ async function hold(name,x,y,ms) {
   const to=await state();
   report.steps.push({name,from,to,yawShift:wrapped(to.yaw-from.yaw),distance:planar(from,to)});
   await phone.screenshot(name);
+}
+
+async function checkActions() {
+  const labels=await page.eval(`Object.fromEntries(['jump','dodge'].map(name=>{
+    const p=document.querySelector('.b-'+name+'.on');
+    return [name,p&&{spoken:p.getAttribute('aria-label'),ink:getComputedStyle(p,'::after').content,side:p.getBoundingClientRect().toJSON()}];
+  }))`);
+  if(!labels.jump?.ink?.includes('Jump') || !labels.dodge?.ink?.includes('Dodge')) throw Error('The novice pads lack their action names.');
+  const before=await state();
+  if(!await phone.pad('jump'))throw Error('The named Jump pad is unavailable.');
+  await phone.waitFor('G.motor.state==="air"',900);
+  const jump=await state();
+  await phone.screenshot('first-jump');
+  await phone.waitFor('G.motor.grounded && G.motor.state==="ground"',2600);
+  const sprint=await phone.walk(0,1,770,'dash',state);
+  await delay(210);
+  report.actions={labels,before,jump,sprint,released:await state()};
+  if(jump.y <= before.y || !sprint?.sprinting || report.actions.released.input.some(Boolean)) throw Error('Jump, hold to sprint or touch release did not match the labels.');
 }
