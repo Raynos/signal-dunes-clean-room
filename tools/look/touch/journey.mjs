@@ -959,7 +959,6 @@ async function restAt(id) {
     if (s.panel) { await modal(s); continue; }
     if (await drinkIfNeeded(s)) continue;
     const distance = dist(s, rest.pin);
-    if (distance < 9 && s.enemy[0]?.d < 7 && s.inCombat) { await fight(s, s.enemy[0]); continue; }
     const at = s.nearby.find((e) => e.id === id);
     if (at) {
       const direct = s.prompt?.id === id;
@@ -978,7 +977,8 @@ async function restAt(id) {
         return;
       }
     }
-    await drive(s, rest.next, distance > 14 ? 690 : 420, distance > 14 ? 'dash' : '');
+    const next = distance < 7.6 ? rest.pin : rest.next;
+    await drive(s, next, distance > 14 ? 690 : 420, distance > 14 ? 'dash' : '');
   }
   throw new Error(`No completed rest at ${id}.`);
 }
