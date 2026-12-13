@@ -1,6 +1,7 @@
 import { B, MeshBuilder, type Outfit, r } from './humanoidKit';
 import { bead, panel, cord, ink, mix, type Pin, type V } from './tailor';
 import { hairUnderCap, residentCollar, residentHat } from './residentHats';
+import { bannerCrown } from './bannerCrown';
 
 const { cos, sin, PI, pow, max, min } = Math;
 const clamp = (x: number) => max(0,min(1,x));
@@ -141,6 +142,10 @@ export function headdress(m: MeshBuilder,o: Outfit,hero:boolean) {
     r([0,1.56,.012],.051,.055,c.skin,B.neck,B.head,.42),
     r([0,1.62,.014],.054,.056,c.skin,B.head),
   ],{radial:16,cap0:-1,shade:(i,a)=>.63+.15*cos(3*a)});
+  if (o.captain) {
+    bannerCrown(m,o);
+    return;
+  }
   if (o.resident && o.head !== 'hood') hairUnderCap(m,hair);
   else {
     // Hairline with a swept off-centre part. Both sides turn under the ear.
