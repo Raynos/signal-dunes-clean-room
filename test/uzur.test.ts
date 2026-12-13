@@ -1266,3 +1266,78 @@ it.each([30,60,120])('lands as the eastern elbow rises for the first roar at %i 
   expect(u.supportId).toBe('elbow_r');
   expect(d.motor.rescues).toBe(0);
 },30000);
+
+it.each([30,60,120])('opens the fist above Lastwater, with each visible piece on its moving hull at %i Hz',hz=>{
+  start(ids,{x:-128,z:-183,yaw:-2.816},hz);
+  const rig=G.sleeperRig as SleeperRig;
+  const joints=u['fingers'];
+  expect(joints).toHaveLength(16);
+  expect(joints.every(p=>!p.cols[0].isEnabled())).toBe(true);
+  d.until(()=>u.move==='enter3'&&u.moveT>=3.3,6);
+  const band=u.shoulder.find('band_l');
+  d.motor.teleport(band.centre.x,band.centre.y+.1,band.centre.z);
+  const fingertip=new Vector3(),centre=new Vector3(),wrist=new Vector3();
+  let peak=0,mismatch=0,reach=0,spread=0,minGap=Infinity,minHeight=Infinity,town=Infinity,opened=0;
+  const bounds=surveyBody(u);
+  for(let i=0;i<Math.floor(hz*3.14);i++){
+    d.frame();
+    rig.root.updateMatrixWorld(true);
+    const active=joints.filter(j=>j.part.mesh.visible);
+    bounds.sample();
+    if(!active.length)continue;
+    peak=Math.max(peak,active.length);
+    const left=active.filter(j=>j.bone==='handL');
+    if(left.length===8){
+      opened++;
+      const a=fingertip.setFromMatrixPosition(left[1].part.mesh.matrixWorld);
+      const b=centre.setFromMatrixPosition(left[7].part.mesh.matrixWorld);
+      spread=Math.max(spread,a.distanceTo(b));
+    }
+    for(const j of active){
+      const mesh=j.part.mesh;
+      if(!j.cols[0].isEnabled())throw Error('Missing finger hull');
+      centre.setFromMatrixPosition(mesh.matrixWorld);
+      mismatch=Math.max(mismatch,centre.distanceTo(j.body.nextTranslation()));
+      minGap=Math.min(minGap,centre.distanceTo(d.motor.pos));
+      wrist.setFromMatrixPosition(u.skel.bones[j.bone].matrixWorld);
+      const pt=j.part.points;
+      for(let k=0;k<pt.length;k+=27){
+        fingertip.fromArray(pt,k).applyMatrix4(mesh.matrixWorld);
+        reach=Math.max(reach,wrist.distanceTo(fingertip));
+        town=Math.min(town,Math.hypot(fingertip.x-TOWN.x,fingertip.z-TOWN.z));
+        if(j.bone==='handL')minHeight=Math.min(minHeight,fingertip.y-G.terrain.heightAt(fingertip.x,fingertip.z));
+      }
+    }
+  }
+  trace('grasp',{hz,peak,mismatch,reach,spread,opened,minGap,minHeight,town});
+  expect(peak).toBe(16);
+  expect(minHeight).toBeGreaterThan(5);
+  expect(town).toBeGreaterThan(TOWN.r+5);
+  expect(mismatch).toBeLessThan(.002);
+  expect(opened/hz).toBeGreaterThan(1.4);
+  expect(reach).toBeLessThan(43);
+  expect(spread).toBeGreaterThan(28);
+  expect(minGap).toBeGreaterThan(40);
+  expect(bounds.inside).toBe(true);
+  expect(u.supportId).toBe('band_l');
+  expect(joints.every(p=>!p.cols[0].isEnabled()&&!p.part.mesh.visible)).toBe(true);
+},30000);
+
+it('keeps a fist shut beside the courier for the entire heave and clears the other on exit',()=>{
+  start(ids,{x:-128,z:-183,yaw:-2.816});
+  d.until(()=>u.move==='enter3'&&u.moveT>=3.46,6);
+  const wrist=u.skel.point('handL',0,0,0,new Vector3());
+  d.motor.teleport(wrist.x-24,G.terrain.heightAt(wrist.x-24,wrist.z)+.1,wrist.z);
+  d.until(()=>u.moveT>=3.72,.5);
+  const band=u.shoulder.find('band_l');
+  d.motor.teleport(band.centre.x,band.centre.y+.1,band.centre.z);
+  d.until(()=>u.moveT>=4.76,1.3);
+  const joints=u['fingers'];
+  for(const j of joints){
+    expect(j.part.mesh.visible).toBe(j.bone==='handR');
+    expect(j.cols[0].isEnabled()).toBe(j.bone==='handR');
+  }
+  u.restore({state:'awake',broken:ids,...west});
+  d.frame();
+  expect(joints.every(p=>!p.cols[0].isEnabled()&&!p.part.mesh.visible)).toBe(true);
+},30000);

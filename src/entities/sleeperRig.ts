@@ -13,6 +13,7 @@ import { CoreMineral } from '../render/coreMineral';
 import { CELL, X0, Z0, TOE, ridgeHeight, ridgeSurvey } from './ridge';
 import { ridgeBreak } from '../render/ridgeBreak';
 import { shedSlab } from '../boss/shellFall';
+import { StoneGrasp } from '../boss/stoneGrasp';
 import { StoneBatch } from '../render/stoneBatch';
 import { skipCut } from '../render/visibility';
 import { mulberry32, lerp, clamp01, easeInOutCubic, smoothstep, noise2, fbm2, ridged2 } from '../core/math';
@@ -417,6 +418,7 @@ export class SleeperRig {
   readonly root = new THREE.Group();
   readonly stone: StoneBatch[] = [];
   readonly bones = {} as Record<BoneName, THREE.Group>;
+  readonly grasp:StoneGrasp;
   readonly material: THREE.ShaderMaterial;
   readonly shellMaterial: THREE.ShaderMaterial;
   /**
@@ -456,6 +458,7 @@ export class SleeperRig {
     this.spire = this.buildCrownSpire();
     this.buildCores();
     this.buildShell();
+    this.grasp=new StoneGrasp(this.bones,(parent,w,h,d)=>this.chunk(parent,0,0,0,w,h,d));
     this.applyPose(this.pose);
     this.setShellIntact(true);
     if (!skipCut('sleeper')) {
@@ -650,7 +653,7 @@ export class SleeperRig {
     const v = new THREE.Vector3();
     const walk = (o: THREE.Object3D, parent: THREE.Matrix4) => {
       for (const ch of o.children) {
-        if (bones.has(ch)) continue;
+        if (bones.has(ch)||ch.userData.finger) continue;
         ch.updateMatrix();
         const local = parent.clone().multiply(ch.matrix);
         const mesh = ch as THREE.Mesh;
