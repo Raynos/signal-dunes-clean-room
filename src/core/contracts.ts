@@ -292,6 +292,7 @@ export interface CreaturePose {
   task?: string;
   gesture?: string;
   progress?: number;
+  taskTime?: number;
 }
 
 export interface CreatureVisual {
@@ -310,12 +311,23 @@ export interface CreatureVisual {
   dispose(): void;
 }
 
+export interface WalkerAppearance {
+  color: number;
+  trim: number;
+  head: 'wrap' | 'hood' | 'turban';
+  garment: 'shawl' | 'sash' | 'apron' | 'jacket';
+  gear: 'pole' | 'patch' | 'jug' | 'snuffer' | 'spear' | 'reel' | 'waterskin' | 'slate' | 'visor' |
+    'spade' | 'rubbing' | 'basket' | 'lever' | 'cup' | 'reeds' | 'trace' | 'shears' | 'pouch';
+  veil?: boolean;
+  carrySide?: 'left' | 'right';
+}
+
 export interface VisualFactory {
   /** `enemyId` is an id from world/cast.ts ENEMIES / ELITES / BOSSES. */
   enemy(enemyId: string, opts?: { rare?: boolean; elite?: boolean; scale?: number }): CreatureVisual;
   /** `npcId` from cast.ts NPCS; raiders, drovers and caravan guards use `kind` instead. */
   npc(npcId: string): CreatureVisual;
-  humanoid(kind: 'raider' | 'drover' | 'guard' | 'pilgrim' | 'villager', seed: number): CreatureVisual;
+  humanoid(kind: 'raider' | 'drover' | 'guard' | 'pilgrim' | 'villager', seed: number, appearance?: WalkerAppearance): CreatureVisual;
   camel(opts?: { seed?: number; saddled?: boolean; packs?: boolean }): CreatureVisual;
 }
 

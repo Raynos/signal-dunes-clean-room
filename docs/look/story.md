@@ -2,10 +2,24 @@
 
 An inhabited desert seen at walking height. At first sight the white road and the well catch low light beneath the forked summit. Lastwater’s work is made of cloth, rope, clay and water, with night lamps showing the work under roofs. Beneath the town’s roads, the four Voices lead down into cut basalt and worn bronze. The missing fifth note leaves one empty socket and a physical stillness.
 
+## Lastwater workers and road crews
+
+Sun-faded indigo, madder, fern, flax and ochre mark occupations from the opposite side of the well. Use existing golden daylight for the fixed comparisons. A small copper edge may catch the strongest highlight on a worker, and the worn cloth stays matte. At hand height the slate, sling, snuffer and traces have seams and actual attachment points. The palette, posture and tools tell the same story in sun and under the market awning.
+
+The staged lenses use the same runtime actors, positions, daylight and frame crop before and after.
+
+- Road cast at talking distance. [Before](story-proof/travelers/road-close-before.jpg) and [after](story-proof/travelers/road-close-after.jpg).
+- Road cast at 16 m. [Before](story-proof/travelers/road-distant-before.jpg), [after](story-proof/travelers/road-distant-after.jpg) and [phone render tier](story-proof/travelers/road-distant-phone.jpg).
+- Well workers at actual work poses. [Before](story-proof/travelers/well-work-before.jpg), [after](story-proof/travelers/well-work-after.jpg) and [phone render tier](story-proof/travelers/well-work-phone.jpg).
+
+The work scene drew 35 scene calls and 26 shadow calls on desktop, and 27 and 26 on the phone tier. Across all passes it stayed at 73 and 65 calls, respectively. The original profiles in the same measurement fixture were 64 and 56 calls. Total triangles in those views were about 300,000 and 203,000. These are browser measurements. At 16 m the original and new outer garments both show dark breakup. Disabling standard receive-shadow and hide-grain slope independently did not remove it.
+
 ## Read receipts
 
 | Entry | API | Starting values and traps |
 |---|---|---|
+| §7.1–7.3 Shared cast and silhouette | Keep the existing skinned body and vary the worker’s headwrap, robe, trim and tool from the live definition | The new profiles use the same weights as the model’s existing gear. Check the jaw and shoulder seams close enough to see cloth intersections. |
+| §7.9 Character light | Existing skin and cloth shading and the prop kit’s existing material | Saturated complementary fill blacks out skin and dark cloth. Keep the same neutral environment while judging the new dyes. |
 | §7.10 Bone-sphere culling | `SkinnedMesh.boundingSphere` via bones | 30-frame rescan, grow by max(1 m, 35%) plus 0.5 m. Avoid full CPU skinning. Character rigs and draw budgets are owned by integration. |
 | §8.1 Gaze | Body yaw and `CreaturePose.aimYaw` | Head takes 86% within ±0.8 rad, deadband for casual look, facing blend around 0.3 s. Evaluate current pose. |
 | §8.2 Planted feet | `CreaturePose.speed` and terrain height | Work routes report actual metres per second after starts and stops. Flat-plane gait requires separate slope handling. |
@@ -62,6 +76,7 @@ An inhabited desert seen at walking height. At first sight the white road and th
 |---|---|
 | Broken trace and First Sight | `story:cue` `dead_air`, `first_sight`; first direct exposure owns `G.weather.base === 'dawn'`. The note ends at the crest and the curtain stays clear. |
 | Warden’s tally and the way to Nettle | Bayu walks to the Warden’s awning during `warden`, then to Nettle when `nettle` becomes active. Both are derived from the current step after Continue. `G.life.opening` gives the world-space tally and pointing targets with `counting` and `directing` flags. The player can follow Bayu or go straight to the workshop. |
+| Worker rigs | The live `WalkerDef` supplies the dye, trim, headwrap, garment, tools and pace. Task time drives the gesture. Tools move from the wearer to the working hand over 0.26 s. The current hands supply the lantern, shared skin and folded kite after pose update. |
 | Work at the well | `G.life.people` has `def`, `body`, `pos`, `task`, `gesture`, and `progress`. `G.life.delivery` has a common position, two named hand positions, a stage, progress and visibility. On the night shift `G.life.nightLamp` carries Minah’s lamp from her hand while the water service and watch move to their night stops. The cast reports work on its `CreaturePose` and a `receive_<quest id>` gesture at hand-ins. |
 | Nettle’s catch and Brask’s kite | `G.worldState.lesson.load` carries position, active, caught and age. On success `nettle_load_caught`. After both kites fall, Nim carries the folded paper and the glyph follows `G.life.recoveredKite` at his actual hand. The hand-in triggers `brask_kite_glyph` and `kite_glyph_seen`. |
 | Lastwater Rock descent | `watchChuteSpine()` starts at the two cloth strips near (−27,14,−15), opens out near (10,−13,−14) and takes the player around the north side to Brask. Crouch to ride the sand after clearing the lip. |

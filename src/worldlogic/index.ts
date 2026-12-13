@@ -82,6 +82,11 @@ export function initWorldLogic(): WorldLogic {
   if (G.scene && G.terrain) {
     dressPractice = buildPracticeDressing(G.scene, targets, life);
     dressStoryWork = buildStoryWork(G.scene, life, world);
+    G.stage?.late?.push(function drawStoryWork(dt: number) {
+      if (G.trials?.current) return;
+      life.sampleWorkProps();
+      dressStoryWork?.(dt);
+    });
     dressKiteMigration = buildKiteMigration(G.scene);
   }
   if (G.terrainMesh) dressSleeperScar = buildSleeperScar(G.terrainMesh);
@@ -205,7 +210,10 @@ export function updateWorldLogic(dt: number): void {
   w.weather.update(dt);
   w.world.update(dt);
   dressPractice?.(dt);
-  dressStoryWork?.(dt);
+  if (!G.stage?.late) {
+    w.life.sampleWorkProps();
+    dressStoryWork?.(dt);
+  }
   dressRoadStory?.(dt);
   dressKiteMigration?.();
 }

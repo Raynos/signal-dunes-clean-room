@@ -20,15 +20,24 @@ const SHADE = stop(-8, 10, 'Lastwater shade', 'resting', 30);
 type Help = 'water' | 'flank' | 'trail';
 interface Adventurer extends WalkerDef { help: Help; hello: string; way: readonly Stop[] }
 const PEOPLE: readonly Adventurer[] = [
-  { id: 'orun', name: 'Orun Tarn', role: 'Retired outrider', kind: 'guard', seed: 4170, color: 0x42657c, kit: 'moon-blue cape, worn spear', start: { x: 7, z: 214 }, help: 'flank', way: [stop(20, 163, 'Salt Road saddle', 'watching the crossing', 35), GATE, POOL, RED], hello: 'I was on the string before Imra’s. I’ll watch the side you can’t see, if you want company.' },
-  { id: 'mira', name: 'Mira of the Cups', role: 'Well runner', kind: 'villager', seed: 8385, color: 0x94769c, kit: 'violet stole, water harness', start: { x: 11, z: 113 }, help: 'water', way: [GATE, POOL, SHADE, stop(29, 139, 'Salt Road Camp', 'leaving water', 18)], hello: 'My sister runs a stall. I run between people who forgot to take water. You look like my kind of customer.' },
-  { id: 'jem', name: 'Jem Silt', role: 'Wayfinder', kind: 'pilgrim', seed: 1120, color: 0xc9956e, kit: 'split hood and chalkboard', start: { x: -2, z: 61 }, help: 'trail', way: [GATE, POOL, BONE, stop(-81, 62, 'Dry Sister', 'checking tracks', 22)], hello: 'Every road is two journeys. Let me know when you want the quieter one.' },
-  { id: 'nara', name: 'Nara Reed', role: 'West-road scout', kind: 'guard', seed: 1963, color: 0x646c43, kit: 'reed-green shawl, bent spear', start: { x: -51, z: 10 }, help: 'flank', way: [BONE, POOL, stop(-119, 24, 'Bone Road Camp', 'watching the ribs', 32)], hello: 'I can keep one eye on the dunes while you keep yours on the quarry.' },
-  { id: 'safi', name: 'Safi Copper', role: 'Glass salvager', kind: 'drover', seed: 4695, color: 0xbd773a, kit: 'copper visor and sample roll', start: { x: 46, z: 18 }, help: 'trail', way: [RED, stop(86, 75, 'Glass approach', 'reading strike scars', 18), POOL, SHADE], hello: 'A fresh branch is cloudy on top. Glass only gets clear once the heat has gone.' },
-  { id: 'tavi', name: 'Tavi Moss', role: 'Track mender', kind: 'villager', seed: 1505, color: 0x5b785a, kit: 'green scarf and travel spade', start: { x: -15, z: -27 }, help: 'water', way: [PILGRIM, SHADE, POOL, GATE], hello: 'I mend the places where a wheel drops. I carry water for those who fall farther.' },
-  { id: 'adel', name: 'Adel Flint', role: 'Gate runner', kind: 'guard', seed: 3928, color: 0xbb614a, kit: 'rust half-cloak and padded cuffs', start: { x: 52, z: 10 }, help: 'flank', way: [RED, stop(99, 18, 'Red Road bend', 'checking the cairn', 18), GATE, POOL], hello: 'I used to carry the Banner’s orders. Now I carry word of which road is clear.' },
-  { id: 'sava', name: 'Sava Line', role: 'Tablet finder', kind: 'pilgrim', seed: 2979, color: 0x62718a, kit: 'narrow indigo hood and rubbing paper', start: { x: -4, z: 20 }, help: 'trail', way: [SHADE, POOL, stop(51, 84, 'Sink approach', 'counting the survey stakes', 15), BONE], hello: 'I have a book of marks that all point somewhere. Most of the places look different now.' },
-  { id: 'tessel', name: 'Tessel Furl', role: 'Bone-road porter', kind: 'drover', seed: 4025, color: 0x8a5066, kit: 'mulberry turban and rope basket', start: { x: -15, z: 31 }, help: 'water', way: [POOL, BONE, stop(-94, -38, 'Wormgrave trail', 'checking a water rack', 20), SHADE], hello: 'I bring things to people who can’t leave their posts. I know that feeling myself.' },
+  { id: 'orun', name: 'Orun Tarn', role: 'Retired outrider', kind: 'guard', seed: 4170, color: 0x42657c, kit: 'moon-blue cape, worn spear', pace: 1.83,
+    wardrobe: { trim: 0xb89c70, head: 'wrap', garment: 'shawl', gear: 'spear' }, start: { x: 7, z: 214 }, help: 'flank', way: [stop(20, 163, 'Salt Road saddle', 'watching the crossing', 35), GATE, POOL, RED], hello: 'I was on the string before Imra’s. I’ll watch the side you can’t see, if you want company.' },
+  { id: 'mira', name: 'Mira of the Cups', role: 'Well runner', kind: 'villager', seed: 8385, color: 0x836c8a, kit: 'violet stole, water harness', pace: 2.19,
+    wardrobe: { trim: 0xc4a78f, head: 'turban', garment: 'sash', gear: 'waterskin' }, start: { x: 11, z: 113 }, help: 'water', way: [GATE, POOL, SHADE, stop(29, 139, 'Salt Road Camp', 'leaving water', 18)], hello: 'My sister runs a stall. I run between people who forgot to take water. You look like my kind of customer.' },
+  { id: 'jem', name: 'Jem Silt', role: 'Wayfinder', kind: 'pilgrim', seed: 1120, color: 0xc9956e, kit: 'split hood and chalkboard', pace: 1.94,
+    wardrobe: { trim: 0x5f6467, head: 'hood', garment: 'jacket', gear: 'slate' }, start: { x: -2, z: 61 }, help: 'trail', way: [GATE, POOL, BONE, stop(-81, 62, 'Dry Sister', 'checking tracks', 22)], hello: 'Every road is two journeys. Let me know when you want the quieter one.' },
+  { id: 'nara', name: 'Nara Reed', role: 'West-road scout', kind: 'guard', seed: 1963, color: 0x646c43, kit: 'reed-green shawl, bent spear', pace: 2.13,
+    wardrobe: { trim: 0xb09f6a, head: 'wrap', garment: 'shawl', gear: 'spear' }, start: { x: -51, z: 10 }, help: 'flank', way: [BONE, POOL, stop(-119, 24, 'Bone Road Camp', 'watching the ribs', 32)], hello: 'I can keep one eye on the dunes while you keep yours on the quarry.' },
+  { id: 'safi', name: 'Safi Copper', role: 'Glass salvager', kind: 'drover', seed: 4695, color: 0xbd773a, kit: 'copper visor and sample roll', pace: 1.87,
+    wardrobe: { trim: 0xbe8258, head: 'hood', garment: 'jacket', gear: 'visor', veil: true }, start: { x: 46, z: 18 }, help: 'trail', way: [RED, stop(86, 75, 'Glass approach', 'reading strike scars', 18), POOL, SHADE], hello: 'A fresh branch is cloudy on top. Glass only gets clear once the heat has gone.' },
+  { id: 'tavi', name: 'Tavi Moss', role: 'Track mender', kind: 'villager', seed: 1505, color: 0x5b785a, kit: 'green scarf and travel spade', pace: 1.69,
+    wardrobe: { trim: 0xb99877, head: 'wrap', garment: 'jacket', gear: 'spade' }, start: { x: -15, z: -27 }, help: 'water', way: [PILGRIM, SHADE, POOL, GATE], hello: 'I mend the places where a wheel drops. I carry water for those who fall farther.' },
+  { id: 'adel', name: 'Adel Flint', role: 'Gate runner', kind: 'guard', seed: 3928, color: 0xbb614a, kit: 'rust half-cloak and padded cuffs', pace: 2.22,
+    wardrobe: { trim: 0x8a8d85, head: 'wrap', garment: 'shawl', gear: 'pouch' }, start: { x: 52, z: 10 }, help: 'flank', way: [RED, stop(99, 18, 'Red Road bend', 'checking the cairn', 18), GATE, POOL], hello: 'I used to carry the Banner’s orders. Now I carry word of which road is clear.' },
+  { id: 'sava', name: 'Sava Line', role: 'Tablet finder', kind: 'pilgrim', seed: 2979, color: 0x62718a, kit: 'narrow indigo hood and rubbing paper', pace: 1.6,
+    wardrobe: { trim: 0xc3a147, head: 'hood', garment: 'jacket', gear: 'rubbing' }, start: { x: -4, z: 20 }, help: 'trail', way: [SHADE, POOL, stop(51, 84, 'Sink approach', 'counting the survey stakes', 15), BONE], hello: 'I have a book of marks that all point somewhere. Most of the places look different now.' },
+  { id: 'tessel', name: 'Tessel Furl', role: 'Bone-road porter', kind: 'drover', seed: 4025, color: 0x8a5066, kit: 'mulberry turban and rope basket', pace: 1.73,
+    wardrobe: { trim: 0x9b7b48, head: 'turban', garment: 'sash', gear: 'basket' }, start: { x: -15, z: 31 }, help: 'water', way: [POOL, BONE, stop(-94, -38, 'Wormgrave trail', 'checking a water rack', 20), SHADE], hello: 'I bring things to people who can’t leave their posts. I know that feeling myself.' },
 ];
 
 export const SOCIAL_REPLIES = [
@@ -251,6 +260,7 @@ export class DesertSocial {
     t.check = 1.5;
     const target = this.target(s);
     const ready = sqDist(a.pos, target) < 2.2 ** 2 || a.path.start(a, target, this.routes);
+    a.speed = t.def.pace;
     t.assigned = ready;
     t.hold = ready ? s.pause : 0;
     if (!ready) { t.stop++; return; }

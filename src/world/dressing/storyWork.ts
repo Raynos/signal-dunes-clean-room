@@ -63,6 +63,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   mesh.name = 'Lastwater’s water and field equipment';
   parent.add(mesh);
   const skin = prop(mesh, 'seamed morning delivery skin', (b) => skinPack(b, 0.89));
+  skin.matrixAutoUpdate = true;
   const lead = new LeadTrace(mesh);
   const scoutCord = prop(mesh, 'blue cord at the evacuation gate', (b) => {
     b.beam(0, -0.12, 0, -0.04, 2.31, 0, 0.056, { ...WOOD, round: true });
@@ -78,6 +79,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     }
   });
   scoutCord.position.set(UZUR_SCOUT.x, h(UZUR_SCOUT.x, UZUR_SCOUT.z), UZUR_SCOUT.z);
+  scoutCord.updateMatrix();
   scoutCord.visible = false;
   prop(mesh, 'wind-frayed cairns along Threadneedle’s runout', (b) => {
     for (const i of [1, 3, 5]) {
@@ -107,12 +109,26 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   });
   const fire = rest.finish(mesh);
   fire.visible = false;
-  const lamp = prop(mesh, 'lamp keeper’s hand lantern', (b) => {
-    lanternBody(b, 0, -0.43, 0, 0.78);
-    const handle = new THREE.TorusGeometry(0.112, 0.018, 7, 15, Math.PI);
-    b.add(handle, M(0, -0.025, 0), { ...IRON, color: 0xa48953 });
+  const makeHandLamp = (lit: boolean) => prop(mesh, lit ? 'lamp keeper’s lit lantern' : 'lamp keeper’s unlit lantern', (b) => {
+    if (lit) lanternBody(b, 0, -0.43, 0, 0.78);
+    else {
+      b.box(0, -.454, 0, .132, .024, .132, { ...IRON, color: PAL.brass });
+      b.box(0, -.43, 0, .101, .156, .101, { ...IRON, surf: S.GLASS, color: 0x8f8068 });
+      b.cyl(0, -.274, 0, .016, .086, .070, { ...IRON, color: PAL.brass, seg: 4, ry: Math.PI / 4 });
+    }
+    for (const x of [-.053, .053]) for (const z of [-.053, .053]) {
+      b.beam(x, -.449, z, x, -.268, z, .012, { ...IRON, color: PAL.brass, round: true });
+    }
+    const handle = new THREE.TorusGeometry(0.067, 0.012, 6, 14, Math.PI);
+    b.add(handle, M(0, -0.211, 0, 0, 0, 0, [1, 2.8, 1]), { ...IRON, color: 0xa48953 });
     handle.dispose();
+    for (const side of [-1, 1]) {
+      b.beam(side * .067, -.219, 0, side * .053, -.273, 0, .019, { ...IRON, color: PAL.brass, round: true });
+    }
   });
+  const nightLamp = makeHandLamp(true), dayLamp = makeHandLamp(false);
+  nightLamp.matrixAutoUpdate = dayLamp.matrixAutoUpdate = true;
+  nightLamp.visible = dayLamp.visible = false;
   const left = tie(mesh), right = tie(mesh), stream = tie(mesh, SEA);
   stream.scale.x = stream.scale.z = 0.42;
   const pourFrom = new THREE.Vector3(), pourTo = new THREE.Vector3();
@@ -136,6 +152,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     eye.dispose();
     b.beam(-0.32, -0.30, -0.11, 0.28, -0.29, -0.11, 0.055, IRON);
   });
+  load.matrixAutoUpdate = true;
   const lashLine = tie(mesh);
   const loadTop = new THREE.Vector3();
   const fulcrum = p(lx, ly + 0.42, lz);
@@ -158,7 +175,9 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     scoutCord.visible = world.canReturnToUzur;
     fire.visible = world.ergRestReached;
     const d = life.delivery;
-    lamp.visible = life.nightLamp.visible;
+    const lamp = life.nightLamp.lit ? nightLamp : dayLamp;
+    nightLamp.visible = life.nightLamp.visible && life.nightLamp.lit;
+    dayLamp.visible = life.nightLamp.visible && !life.nightLamp.lit;
     if (lamp.visible) {
       lamp.position.copy(life.nightLamp.pos);
       lamp.rotation.set(Math.sin(age * 4) * 0.11, life.nightLamp.yaw, Math.cos(age * 3.4) * 0.10);
@@ -295,6 +314,8 @@ function ergFoundation(parent: THREE.Object3D): [THREE.Mesh, THREE.Mesh] {
   packed.position.set(x, y, z);
   open.position.copy(packed.position);
   packed.rotation.y = open.rotation.y = Math.PI / 3;
+  packed.updateMatrix();
+  open.updateMatrix();
   return [packed, open];
 }
 
