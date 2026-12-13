@@ -239,6 +239,10 @@ function inDungeon(): boolean {
   return p.x > min.x && p.x < max.x && p.z > min.z && p.z < max.z && p.y > min.y - 2 && p.y < max.y + 2;
 }
 
+function streetSoundBusy(): boolean {
+  return S.inCombat || !!G.boss?.active || S.t < S.victoryFrom || S.t < S.bossWakeUntil || !!G.dialog?.isOpen || S.riding === 'singer';
+}
+
 function biomeAt(x: number, z: number): string {
   let best = 'road';
   let bestD = Infinity;
@@ -603,6 +607,8 @@ export function installAudioDirector(): void {
   on('story:cue', (e) => {
     if (e.id === 'sleeper_wakes') {
       beginWake();
+    } else if (e.id === 'brask_strike') {
+      if (!G.titleActive && !G.paused && !inDungeon() && !streetSoundBusy()) life.braskStrike();
     } else if (e.id === 'uc_fifth_silence') {
       engine()?.setSilence(true);
     } else if (e.id.startsWith('spire_ignite')) {
@@ -991,7 +997,7 @@ export function directorUpdate(dt: number): void {
 
     if (m?.pos && !G.titleActive && !G.paused && !silent) {
       field.update(m.pos, G.threats?.warnings ?? [], G.wakes?.list ?? []);
-      if (!inDungeon()) life.update(dt, m.pos, S.inCombat || !!G.boss?.active || S.t < S.victoryFrom || S.t < S.bossWakeUntil || !!G.dialog?.isOpen || S.riding === 'singer');
+      if (!inDungeon()) life.update(dt, m.pos, streetSoundBusy());
     }
 
     if (S.slide && m) {

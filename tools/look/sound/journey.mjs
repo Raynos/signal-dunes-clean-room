@@ -18,6 +18,7 @@ const { values } = parseArgs({ options: {
   title: { type: 'boolean', default: false },
   'turn-tail': { type: 'boolean', default: false },
   'singer-camera': { type: 'boolean', default: false },
+  forge: { type: 'boolean', default: false },
 } });
 if (!values.title && !values.save) throw Error('Supply an earned checkpoint with --save or record --title.');
 const directory = resolve(values.out);
@@ -48,6 +49,8 @@ try {
   recording = true;
   if (values.title) {
     await delay(Number(values.seconds) * 1000);
+  } else if (values.forge) {
+    await listenAtForge();
   } else {
     pilot = spawn(process.execPath, ['tools/look/touch/journey.mjs', '--url', url.href,
       '--session', values.session, '--out', directory, '--orientation', values.orientation,
@@ -80,6 +83,42 @@ try {
     phone.page.close();
     await closeSession(values.session);
   }
+}
+
+async function listenAtForge() {
+  const end = Date.now() + 48_000;
+  while (Date.now() < end) {
+    const s = await phone.page.eval(`(() => {
+      const pos=G.motor.pos, place={x:9.4,z:31.2,near:1.1,name:'Forge approach'}, smith=G.npcs.get('brask');
+      return { distance:Math.hypot(pos.x-place.x,pos.z-place.z), x:pos.x,z:pos.z, yaw:G.cam.yaw,pitch:G.cam.pitch,
+        touch:G.input.settings.touchSensitivity*G.input.lookScale, smith:{x:smith.pos.x,z:smith.pos.z}, next:G.routes.routeTo(place)?.next??place };
+    })()`);
+    if (s.distance > 1.35) {
+      const turn = wrapped(Math.atan2(s.x - s.next.x, s.z - s.next.z) - s.yaw);
+      await phone.walk(-Math.sin(turn), Math.cos(turn), Math.min(500, Math.max(135, s.distance * 155)));
+      continue;
+    }
+    const turn = wrapped(Math.atan2(s.x - s.smith.x, s.z - s.smith.z) - s.yaw);
+    if (Math.abs(turn) > .13 && await phone.look(turn, -.08 - s.pitch, s.touch)) continue;
+    const since = await phone.page.eval('__mixProof.context.currentTime-__mixProof.zero');
+    const count = `__mixProof.events.filter(e=>e.t>=${since} && e.type==='story:cue' && e.id==='brask_strike').length`;
+    await phone.waitFor(`${count} >= 2`, 44000);
+    await phone.screenshot('brask-at-the-anvil');
+    await delay(1300);
+    const proof = await phone.page.eval(`(() => {
+      const events=__mixProof.events.filter(e=>e.t>=${since});
+      return {
+        contacts:events.filter(e=>e.type==='story:cue' && e.id==='brask_strike').map(e=>e.t),
+        sources:events.filter(e=>e.type==='source' && e.id==='work_anvil').map(e=>({t:e.t,x:e.x,y:e.y,z:e.z})),
+        output:events.filter(e=>e.type==='voice' && e.id==='work_anvil').map(e=>({t:e.t,gain:e.gain,pan:e.pan})),
+      };
+    })()`);
+    phone.log('forge-contact', proof);
+    if (proof.contacts.length < 2 || proof.sources.length !== proof.contacts.length || proof.output.length !== proof.contacts.length ||
+        proof.contacts.some((t,i)=>Math.abs(t-proof.sources[i].t) > .008)) throw Error('Forge audio did not match the actual hammer contacts.');
+    return;
+  }
+  throw Error('The normal walk could not reach the forge.');
 }
 
 function observeSingerCamera() {

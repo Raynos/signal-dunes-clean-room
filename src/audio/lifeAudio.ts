@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { G } from '../core/g';
 import type { Vec3Like } from '../core/events';
+import { BRASK_ANVIL, BRASK_FURNACE } from '../world/townTrades';
 import { POI, TOWN } from '../world/zone';
 
 type WorkCue = readonly [sound: string, beat: number, volume: number];
@@ -15,7 +16,7 @@ const writing: WorkCue = ['work_quill', .58, .84];
 const TASKS: Record<string, WorkCue> = {
   pour_cups: pour, fill_jug: pour, deliver_water: pour, offer_water: ceramic, pour_evacuation: pour,
   set_jug: ceramic, stack_empty: ceramic, sort_buckets: ceramic,
-  polish_lamp: lamp, trim_lamp: lamp, tend_forge: ['work_anvil', .57, 1.02],
+  polish_lamp: lamp, trim_lamp: lamp,
   braid_lash: rope, test_knot: rope, tie_evacuation: rope, splice_kite: rope, check_trace: rope, check_names: writing,
   scratch_name: writing, take_count: writing, copy_wall: writing, mending: rope, mend_trace: rope, mend_skin: skin,
   reel_kite: ['work_reel', .36, .93], brush_camel: brush, calm_camel: brush, lead_evacuation: skin, load_evacuation: skin,
@@ -55,6 +56,12 @@ export class LifeAudio {
   private lastTerritory = new Map<string, number>();
   private lastAnimal = 0;
 
+  braskStrike() {
+    const { strikeX: x, strikeZ: z, surface } = BRASK_ANVIL;
+    const y = G.terrain.heightAt(BRASK_FURNACE.x, BRASK_FURNACE.z) + surface;
+    G.audio.play('work_anvil', { x, y, z, vol: 1.02 });
+  }
+
   update(dt: number, listener: Vec3Like, busy: boolean) {
     this.roadTime += dt;
     this.tick -= dt;
@@ -89,7 +96,7 @@ export class LifeAudio {
   }
 
   private worker(actor: Worker, listener: Vec3Like) {
-    if (dist(actor.pos, listener) > (actor.task === 'tend_forge' ? 92 : 35)) return;
+    if (dist(actor.pos, listener) > 35) return;
     const moving = !!actor.path?.moving;
     const task = moving ? 'walking' : actor.task;
     const phase = actor.body?.pose?.actionT ?? 0;
