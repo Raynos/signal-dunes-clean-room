@@ -162,7 +162,7 @@ export class WorldScript {
       case 'spire':
         if (s.id === 'spire_glass') {
           G.story?.set('glass_key_placed');
-          this.beginConduction();
+          fx('signal', 0.7, 1.25);
         } else fx('signal', 2, 3);
         break;
       case 'spire_conductor':
@@ -200,6 +200,24 @@ export class WorldScript {
         },
       });
     }
+    for (const [index, side] of ['west', 'east', 'south'].entries()) {
+      const s = QUEST_SITES.find((s) => s.id === `glass_conductor_${index + 1}`)!;
+      this.interact.add({ id: `ground_${side}_conductor`, kind: 'spire_conductor', group: 'quest', x: s.x, z: s.z, radius: 3.1,
+        prompt: `Ground the ${side} conductor`,
+        enabled: () => this.canGround(),
+        onUse: () => {
+          if (!this.canGround()) return false;
+          G.story.set('glass_grounded_via', index + 1);
+          this.beginConduction(index + 1);
+          return true;
+        },
+      });
+    }
+  }
+
+  private canGround(): boolean {
+    return G.quests?.currentStep('main_06_third_voice')?.id === 'strike' &&
+      !!G.story?.has('glass_key_placed') && !G.story?.has('glass_grounded_via') && !G.story?.has('glass_grounded');
   }
 
   private catchLoad(emitInteract: boolean): boolean {
@@ -221,10 +239,10 @@ export class WorldScript {
     G.events?.emit('story:cue', { id: 'erg_foundation_exposed' });
   }
 
-  private beginConduction(): void {
+  private beginConduction(via: number): void {
     if (this.strikeQueued) return;
     this.strikeQueued = true;
-    const c = QUEST_SITES.find((s) => s.id === 'glass_conductor_3')!;
+    const c = QUEST_SITES.find((s) => s.id === `glass_conductor_${via}`) ?? QUEST_SITES.find((s) => s.id === 'glass_conductor_3')!;
     this.conduction.from.set(c.x, groundY(c.x, c.z) + 1.6, c.z);
     this.conduction.to.set(GLASS_SITE.x, groundY(GLASS_SITE.x, GLASS_SITE.z) + 1, GLASS_SITE.z);
     this.conduction.active = true;
@@ -253,7 +271,8 @@ export class WorldScript {
     }
     this.lesson.foundationExposed = !!G.story?.has('erg_foundation_exposed') || !!G.story?.has('spire_lit:spire_erg');
     const stillWaiting = G.quests?.currentStep('main_06_third_voice')?.id === 'strike' && G.story?.has('glass_key_placed') && !G.story?.has('glass_grounded');
-    if (stillWaiting && !this.strikeQueued) this.beginConduction();
+    const branch = Number(G.story?.get('glass_grounded_via')) || 0;
+    if (stillWaiting && branch && !this.strikeQueued) this.beginConduction(branch);
     if (!this.conduction.active) return;
     this.conduction.age += dt;
     if (this.conduction.age > (this.strikeQueued ? 2.4 : 0.85)) {
@@ -342,6 +361,13 @@ export class WorldScript {
         this.shake(1, 5);
         this.poiFx('the_sleeper', 'sand_burst', 8, 0);
         break;
+      case 'marrow_lee': case 'marrow_notch': case 'marrow_wings': {
+        const [x, z] = (arg ?? '').split(',').map(Number);
+        if (!Number.isFinite(x) || !Number.isFinite(z)) break;
+        const y = groundY(x, z);
+        G.events?.emit('fx:spawn', { kind: id === 'marrow_wings' ? 'signal' : 'sand_puff', x, y: y + (id === 'marrow_wings' ? 7 : 0.5), z, scale: 0.85 });
+        break;
+      }
       case 'mountain_breath':
         if (G.story?.has('sleeper_defeated')) { this.poiFx('listeners', 'sand_puff', 0.8, 0); break; }
         this.shake(0.35, 3);
@@ -412,7 +438,7 @@ export class WorldScript {
 
   update(dt: number): void {
     this.updateLessons(dt);
-    if (this.seeds.length) {
+    if (this.seeds.length && !G.happenings?.frozen) {
       this.seedT += dt;
       for (const s of this.seeds) {
         if (s.live || this.seedT < s.at) continue;

@@ -190,6 +190,11 @@ export class QuestSystem {
     const st = this.states.get(id);
     return !!st && st.status === 'active' && index >= 0 && index < this.objs(st, 's').length && this.objDone(st, 's', index);
   }
+
+  interacted(id: string, objective: string): boolean {
+    const st = this.states.get(id);
+    return !!st && st.status === 'active' && Object.values(st.seen).some((ids) => ids.includes(objective));
+  }
   active(): QuestDef[] {
     const out: QuestDef[] = [];
     for (const st of this.states.values()) if (st.status === 'active') out.push(this.defs.get(st.id)!);
@@ -722,6 +727,7 @@ export class QuestSystem {
     for (const st of [...this.states.values()]) {
       if (st.status !== 'active') continue;
       const d = this.defs.get(st.id)!;
+      if (d.kind === 'happening' && G.happenings?.frozen) continue;
       const step = d.steps[st.step];
       const moving = (G.motor?.speed ?? 0) > 0.9 || (!!G.input && Math.hypot(G.input.move.x, G.input.move.y) > 0.16);
       if (step.timeStartsMoving && st.stepTime === 0 && moving) {
@@ -762,13 +768,15 @@ export class QuestSystem {
           let w = st.waves[i] ?? 0;
           while (w < waves.length && st.prog[i] >= waves[w].at) {
             const wv = waves[w];
-            const tag = `${st.id}:${step.id}`;
+            const tag = wv.tag ?? `${st.id}:${step.id}`;
             st.stepTags.add(tag);
             st.tags.add(tag);
             doSpawn({
-              do: 'spawn', enemy: wv.enemy, count: wv.count, x: o.at.x, z: o.at.z, r: wv.r ?? o.at.r + 8, y: o.y,
+              do: 'spawn', enemy: wv.enemy, count: wv.count, x: wv.origin?.x ?? o.at.x, z: wv.origin?.z ?? o.at.z,
+              r: wv.r ?? o.at.r + 8, y: wv.origin?.y ?? o.y,
               tag, rank: wv.rank, aggro: true, level: d.level,
             });
+            if (wv.cue) emit('story:cue', { id: wv.cue, arg: `${wv.origin?.x ?? o.at.x},${wv.origin?.z ?? o.at.z}` });
             w++;
           }
           st.waves[i] = w;
@@ -921,6 +929,17 @@ export class QuestSystem {
     }
     switch (o.type) {
       case 'talk': return npcHome(o.npc);
+      case 'flag': {
+        if (o.flag === 'glass_grounded' && !G.story?.has('glass_grounded_via')) {
+          const p = playerPos();
+          const choices = ['west', 'east', 'south'].map((side) => G.interact?.get(`ground_${side}_conductor`)).filter(Boolean);
+          if (p && choices.length) {
+            choices.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+            return { x: choices[0].x, y: choices[0].gy, z: choices[0].z };
+          }
+        }
+        return null;
+      }
       case 'interact': {
         const live = G.interact?.get?.(o.id);
         return live ? { x: live.x, y: live.gy, z: live.z } : o.at ? { x: o.at.x, y: o.at.y, z: o.at.z } : null;

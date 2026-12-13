@@ -370,19 +370,19 @@ const ch4: QuestDef = {
     },
     {
       id: 'hold', title: 'Hold the Marrow', setPiece: true,
-      journal: 'The spire is waking slowly, and everything in the Wormgrave can hear it. Hold the ground until it sings.',
+      journal: 'The spire is waking slowly. The western ribs break a charge. The low notch to the east leaves room to watch the sky.',
       onStart: [{ do: 'toast', text: 'The spire is waking. Hold it.', kind: 'warn' }, { do: 'music', state: 'combat' }],
       objectives: [
         {
           type: 'defend', seconds: 75, at: { x: SPIRE.marrow.x, z: SPIRE.marrow.z, r: 24 }, text: 'Hold the Marrow Spire',
           waves: [
-            { at: 0, enemy: 'bonepicker', count: 3 },
-            { at: 14, enemy: 'jackal', count: 3 },
-            { at: 30, enemy: 'kite', count: 2 },
-            { at: 36, enemy: 'strider', count: 1 },
-            { at: 44, enemy: 'bonepicker', count: 2 },
-            { at: 44, enemy: 'bonepicker_elder', count: 1, rank: 'rare' },
-            { at: 60, enemy: 'jackal', count: 3 },
+            { at: 0, enemy: 'bonepicker', count: 3, origin: { x: -152, z: -114 }, r: 5, cue: 'marrow_lee' },
+            { at: 14, enemy: 'jackal', count: 3, origin: { x: -105, z: -105 }, r: 8, cue: 'marrow_notch' },
+            { at: 30, enemy: 'kite', count: 2, origin: { x: -133, z: -142 }, r: 11, cue: 'marrow_wings' },
+            { at: 36, enemy: 'strider', count: 1, origin: { x: -152, z: -102 }, r: 5, cue: 'marrow_lee' },
+            { at: 44, enemy: 'bonepicker', count: 2, origin: { x: -109, z: -131 }, r: 5, cue: 'marrow_notch' },
+            { at: 44, enemy: 'bonepicker_elder', count: 1, origin: { x: -108, z: -132 }, r: 4, rank: 'rare' },
+            { at: 60, enemy: 'jackal', count: 3, origin: { x: -155, z: -113 }, r: 8, cue: 'marrow_lee' },
           ],
         },
       ],
@@ -495,7 +495,7 @@ const ch6: QuestDef = {
         talk('jun', [
           ['Three. Still warm. Don\'t lick them.'],
           ['Something else. We cut this out of the salt two springs back. Onnoway says it is a key.'],
-          ['Spire has three conductors round its foot. A core in each, then the key. Then run.'],
+          ['Spire has three conductors round its foot. Give each a core, set the key, then ground a branch you can get away from.'],
         ]),
       ],
       onComplete: [{ do: 'give', item: 'voice_key_glass', once: true }],
@@ -515,10 +515,10 @@ const ch6: QuestDef = {
     },
     {
       id: 'strike', title: 'The Third Voice', setPiece: true,
-      journal: 'The lightning comes to the Glass Spire like a pilgrim. Give it a reason.',
+      journal: 'The lightning comes to the Glass Spire like a pilgrim. Set the key, then take hold of one conductor’s ground lever. The bright path shows where the charge will travel.',
       objectives: [
         interact('spire_glass', 'Set the Voice-Key in the Glass Spire', SPIRE.glass.x, SPIRE.glass.z),
-        { type: 'flag', flag: 'glass_grounded', text: 'Follow the charge through the grounded branches' },
+        { type: 'flag', flag: 'glass_grounded', text: 'Ground a conductor and watch the charge cross the Flats' },
       ],
       onComplete: [
         { do: 'take', item: 'voice_key_glass' },

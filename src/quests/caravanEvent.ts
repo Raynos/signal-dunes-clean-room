@@ -12,6 +12,16 @@ const TOWN_REPAIR = { x: -11, z: 46 };
 const freezeNames = [{ id: 'drover', name: 'Salek', task: 'holding the lead' }, { id: 'mechanic', name: 'Nadi', task: 'patching the wagon' }];
 const dist = (a: Site, b: Site) => Math.hypot(a.x - b.x, a.z - b.z);
 
+function wagonOffset(site: Site, advance: number, side: number): Site {
+  const d = dist(site, TOWN) || 1;
+  const x = (TOWN.x - site.x) / d, z = (TOWN.z - site.z) / d;
+  return { x: site.x + advance * x - side * z, z: site.z + advance * z + side * x };
+}
+
+export function caravanFlanks(site: Site): Site[] {
+  return [wagonOffset(site, 1, -12), wagonOffset(site, -11, 0), wagonOffset(site, 1, 12), wagonOffset(site, 11, 0)];
+}
+
 /** The 75-second approach and 70-second defense share one wagon and its surviving harness. */
 export class CaravanEvent {
   condition = 100;
@@ -24,31 +34,25 @@ export class CaravanEvent {
   traceSnagged = true;
   repairs = 0;
   readonly participants: CaravanParticipant[] = freezeNames.map((x) => ({ ...x }));
-  private readonly dir: [number, number];
-  private readonly offset: [number, number];
+  private readonly flanks: Site[];
   private elapsed = 0;
   private defense = 0;
   private wave = -1;
   private threatened = -1;
   private repairSafe = 0;
   private registration = false;
+  private witnessCheck = 0;
   private readonly trace: Site;
   private readonly wheel: Site;
 
   constructor(readonly site: Site) {
-    const d = dist(site, TOWN) || 1;
-    this.dir = [(TOWN.x - site.x) / d, (TOWN.z - site.z) / d];
-    this.offset = [-this.dir[1], this.dir[0]];
-    this.trace = this.around(5.5, 1.9);
-    this.wheel = this.around(-0.6, -2.2);
-    this.flankPoint = this.around(0, -10);
+    this.trace = wagonOffset(site, 5.5, 1.9);
+    this.wheel = wagonOffset(site, -0.6, -2.2);
+    this.flanks = caravanFlanks(site);
+    this.flankPoint = this.flanks[0];
     this.setFlank(0);
     this.register();
     this.announce();
-  }
-
-  private around(advance: number, side: number): Site {
-    return { x: this.site.x + advance * this.dir[0] + side * this.offset[0], z: this.site.z + advance * this.dir[1] + side * this.offset[1] };
   }
 
   private register(): void {
@@ -94,7 +98,7 @@ export class CaravanEvent {
 
   private setFlank(i: number): void {
     this.flank = NAMES[i];
-    this.flankPoint = [this.around(1, -12), this.around(-11, 0), this.around(1, 12), this.around(11, 0)][i];
+    this.flankPoint = this.flanks[i];
     this.flankBearing = bearingName(this.flankPoint.x - this.site.x, this.flankPoint.z - this.site.z);
   }
 
@@ -128,14 +132,24 @@ export class CaravanEvent {
     }
     const p = G.motor?.pos;
     const playerFlank = !!p && dist(p, this.flankPoint) < 8;
-    const alive = G.actors?.list.filter((a) => a.alive && a.faction === 'hostile' && typeof (a as any).tag === 'string' && (a as any).tag.startsWith('hap_caravan_attack') && dist(a.pos, this.site) < 24).length ?? 0;
     const caughtPressure = wave >= 0 && this.defense - PRESSURE_START[wave] < 9;
     if (caughtPressure && !playerFlank && this.repairSafe <= 0) {
-      this.condition = Math.max(0, this.condition - (this.traceSnagged ? 1.4 : 0.8) * Math.min(3, alive) * dt);
+      let alive = 0;
+      for (const a of G.actors?.list ?? []) {
+        const tag = (a as typeof a & { tag?: string }).tag;
+        if (a.alive && a.faction === 'hostile' && tag?.startsWith('hap_caravan_attack') && dist(a.pos, this.site) < 24 && ++alive >= 3) break;
+      }
+      const help = G.social?.people?.find((p: { id: string }) => p.id === 'adel');
+      const supported = help && dist(help.pos, this.flankPoint) < 8.5;
+      this.condition = Math.max(0, this.condition - (this.traceSnagged ? 1.4 : 0.8) * Math.max(0, alive - Number(!!supported)) * dt);
     }
-    const registered = new Set(this.participants.map((p) => p.id));
-    for (const ally of G.social?.people ?? []) {
-      if (!registered.has(ally.id) && dist(ally.pos, this.site) < 16) this.participants.push({ id: ally.id, name: ally.name, task: ally.status });
+    this.witnessCheck -= dt;
+    if (this.witnessCheck <= 0) {
+      this.witnessCheck = 0.25;
+      this.participants.splice(3);
+      for (const ally of G.social?.people ?? []) {
+        if (dist(ally.pos, this.site) < 16) this.participants.push({ id: ally.id, name: ally.name, task: ally.status });
+      }
     }
     this.participants[2].task = playerFlank ? `watching ${this.flank}` : 'holding the wagon';
     if (this.condition <= 0) G.story?.set('happening_caravan_lost', true);

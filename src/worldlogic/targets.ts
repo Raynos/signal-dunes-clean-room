@@ -95,7 +95,8 @@ export class Targets {
     this.timer = 0.25;
     const q = G.quests;
     for (const t of this.list) {
-      const up = !!q && q.status(t.def.quest) === 'active' && q.currentStep(t.def.quest)?.id === t.def.step;
+      const up = !!q && q.status(t.def.quest) === 'active' && q.currentStep(t.def.quest)?.id === t.def.step &&
+        !q.interacted(t.def.quest, t.def.emit);
       if (up && !t.up) t.downT = 0;
       t.up = up;
       // Headless (no actor manager): tick them here.

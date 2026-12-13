@@ -11,6 +11,14 @@ import { SIDE_QUESTS } from '../src/quests/content/sideQuests';
 import { Journey } from '../src/quests/journey';
 import { ITEMS } from '../src/rpg/items';
 import { RECIPES } from '../src/rpg/crafting';
+import { MAIN_QUEST } from '../src/quests/content/mainQuest';
+import { Discovery } from '../src/worldlogic/discovery';
+import { Interactables } from '../src/worldlogic/interact';
+import { QuestGate } from '../src/worldlogic/questGate';
+import { TARGETS } from '../src/worldlogic/sites';
+import { Targets } from '../src/worldlogic/targets';
+import { Weather } from '../src/worldlogic/weather';
+import { WorldScript } from '../src/worldlogic/world';
 
 beforeEach(() => {
   G.events = new Events();
@@ -111,4 +119,51 @@ test('the collectible set keeps all counts and the Pulpit records a path to the 
   expect(c.vistaRoutes()[0].name).toBe('The Hidden Pool');
   c.collect('tablet_03');
   expect(c.voices().map((n) => n.learned)).toEqual([true, false, false, false, false]);
+});
+
+test('a saved practice score keeps its post out of play and counts the other two once', () => {
+  const quest = 'main_02_lastwater';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'practice', status: 'active' }] });
+  G.events.emit('world:interact', { id: 'practice_target_1', kind: 'target' });
+  const save = G.quests.serialize();
+  G.quests.deserialize(save);
+  const targets = new Targets(TARGETS);
+  targets.update(0.3);
+  expect(targets.list.filter((t) => t.up && !t.def.fly).map((t) => t.def.id)).toEqual(['post_2', 'post_3']);
+  G.events.emit('world:interact', { id: 'practice_target_1', kind: 'target' });
+  G.events.emit('world:interact', { id: 'practice_target_2', kind: 'target' });
+  expect(G.quests.objectiveDone(quest, 0)).toBe(false);
+  G.events.emit('world:interact', { id: 'practice_target_3', kind: 'target' });
+  expect(G.quests.objectiveDone(quest, 0)).toBe(true);
+});
+
+test('Glass waits at the key, saves the chosen conductor, and strikes that end after a reload', () => {
+  const quest = 'main_06_third_voice';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'strike', status: 'active' }] });
+  G.rpg.addItem('voice_key_glass', 1);
+  const interact = G.interact = new Interactables();
+  const gate = new QuestGate();
+  const weather = new Weather();
+  const strike = vi.spyOn(weather, 'strike').mockImplementation(() => {});
+  const world = new WorldScript(interact, gate, weather, new Discovery());
+  expect(interact.use('ground_east_conductor')).toBe(false);
+  expect(interact.use('spire_glass')).toBe(true);
+  world.update(3);
+  expect(strike).not.toHaveBeenCalled();
+  const handle = interact.get('ground_east_conductor')!;
+  expect(interact.use(handle)).toBe(true);
+  expect(interact.use('ground_west_conductor')).toBe(false);
+  expect(G.story.get('glass_grounded_via')).toBe(2);
+  world.dispose();
+  const restored = new WorldScript(interact, gate, weather, new Discovery());
+  restored.update(1);
+  expect(restored.conduction.from.x).toBe(handle.x);
+  expect(strike).not.toHaveBeenCalled();
+  restored.update(1.5);
+  expect(strike).toHaveBeenCalledExactlyOnceWith(handle.x, handle.z, true);
+  expect(G.quests.status(quest)).toBe('done');
+  restored.dispose();
+  gate.dispose();
 });
