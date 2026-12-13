@@ -10,13 +10,17 @@ import * as THREE from 'three';
 import { boundRig } from '../render/visibility';
 import { atmo } from '../render/atmosphere';
 import { reflection } from './heartStone';
+import { coat } from './travellingCoat';
+import { roadBelt } from './roadBelt';
+import { mantle } from './mantle';
+import { sleeves } from './sleeves';
 import { boots } from './boots';
 import { hideGrain } from './garmentWear';
 import { glove } from './hands';
 import { portrait } from './portrait';
 import { headdress } from './headdress';
 
-import { B, BONE_NAMES, REST, PARENT, type BoneId, type Ring, type Outfit, MeshBuilder, r } from './humanoidKit';
+import { B, BONE_NAMES, REST, PARENT, type BoneId, type Outfit, MeshBuilder, r } from './humanoidKit';
 export { B, BONE_NAMES, type BoneId, type Outfit, type OutfitColors, LEG_LOWER, LEG_UPPER, ARM_LOWER, ARM_UPPER, HIP_HEIGHT } from './humanoidKit';
 
 export const OUTFITS = {
@@ -55,124 +59,13 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
   const m = new MeshBuilder();
   const C = o.colors;
   // the hero is on screen all game, an arm's length from the lens in every scripted shot
-  m.sub = hero ? 3 : 2;
-  m.radialK = hero ? 1.34 : 1;
   m.finish.set(C.skin, 3).set(C.leather, 1).set(C.metal, 2).set(0x10161e, 4);
   const k = o.build;
-  /** Soft cloth folds: a few shallow vertical pleats that shift with height. */
-  const folds = (n: number, amt: number) => (ring: number, a: number) => 1 - amt + amt * Math.abs(Math.sin(a * n + ring * 0.9));
-
-  // ---- torso: pelvis -> waist -> ribs -> shoulders ----
-  m.tube([
-    r([0, 0.86, 0.005], 0.132 * k, 0.1 * k, C.trousers, B.hips),
-    r([0, 0.93, 0.005], 0.156 * k, 0.112 * k, C.tunic, B.hips, B.hips, 0, 2.3),
-    r([0, 1.02, 0.004], 0.144 * k, 0.102 * k, C.tunic, B.hips, B.spine, 0.5, 2.3),
-    r([0, 1.1, 0], 0.136 * k, 0.098 * k, C.tunic, B.spine, B.spine, 0, 2.2),
-    r([0, 1.2, -0.004], 0.154 * k, 0.11 * k, C.tunic, B.spine, B.chest, 0.5, 2.3),
-    r([0, 1.3, -0.012], 0.176 * k, 0.124 * k, C.tunic, B.chest, B.chest, 0, 2.3),
-    r([0, 1.4, -0.008], 0.182 * k, 0.118 * k, C.tunic, B.chest, B.chest, 0, 2.3),
-    r([0, 1.465, 0], 0.146 * k, 0.096 * k, C.tunic, B.chest, B.chest, 0, 2.2),
-    r([0, 1.5, 0.004], 0.07, 0.07, C.scarf, B.chest, B.neck, 0.5),
-  ], { radial: 20, cap0: 0.4, cap1: 0.2, shade: folds(3, 0.1) });
-
-  // ---- body armour over the tunic ----
   const AR = o.armour;
-  if (AR) {
-    const scale = AR.kind === 'scale';
-    if (scale) m.finish.set(AR.col, 2);
-    const g = 1.075;
-    m.tube([
-      r([0, 1.06, 0.002], 0.139 * k * g, 0.1 * k * g, AR.col, B.spine, B.spine, 0, 2.3),
-      r([0, 1.1, 0], 0.136 * k * g, 0.098 * k * g, AR.col, B.spine, B.spine, 0, 2.2),
-      r([0, 1.2, -0.004], 0.154 * k * g, 0.11 * k * g, AR.col, B.spine, B.chest, 0.5, 2.3),
-      r([0, 1.3, -0.012], 0.176 * k * g, 0.124 * k * g, AR.col, B.chest, B.chest, 0, 2.3),
-      r([0, 1.4, -0.008], 0.182 * k * g, 0.118 * k * g, AR.col, B.chest, B.chest, 0, 2.3),
-      r([0, 1.452, -0.002], 0.158 * k * g, 0.104 * k * g, AR.col, B.chest, B.chest, 0, 2.2),
-    ], {
-      radial: 24, cap0: -1, cap1: -1,
-      // scale: rows of rounded plates, each row offset by half a plate; a jack: quilting lines
-      shade: scale
-        ? (ring, a) => 0.62 + 0.38 * Math.pow(Math.abs(Math.sin(a * 9 + ring * 1.5708)), 0.6)
-        : (ring, a) => 0.86 + 0.14 * Math.pow(Math.abs(Math.sin(a * 7)), 0.35),
-    });
-  }
+  m.sub = m.radialK = 1;
+  coat(m,o,hero);
 
-  // ---- belt, buckle, pouches ----
-  m.tube([
-    r([0, 0.992, 0.004], 0.158 * k, 0.114 * k, C.leather, B.hips, B.spine, 0.35, 2.3),
-    r([0, 1.0, 0.004], 0.164 * k, 0.12 * k, C.leather, B.hips, B.spine, 0.4, 2.3),
-    r([0, 1.04, 0.004], 0.162 * k, 0.118 * k, C.leather, B.hips, B.spine, 0.5, 2.3),
-    r([0, 1.048, 0.004], 0.154 * k, 0.11 * k, C.leather, B.hips, B.spine, 0.5, 2.3),
-  ], { radial: 20, cap0: -1, cap1: -1 });
-  m.blob([0, 1.02, -0.122 * k], 0.026, 0.028, 0.012, C.metal, B.hips, 8, 4);
-  // Sash: a band of scarf cloth under the belt with a knot and tails on the left hip
-  m.tube([
-    r([0, 0.955, 0.004], 0.162 * k, 0.118 * k, C.scarf, B.hips, B.hips, 0, 2.3),
-    r([0, 0.992, 0.004], 0.163 * k, 0.119 * k, C.scarf, B.hips, B.spine, 0.3, 2.3),
-  ], { radial: 20, cap0: -1, cap1: -1 });
-  m.tube([
-    r([-0.15 * k, 0.975, -0.06], 0.03, 0.026, C.scarf, B.hips),
-    r([-0.165 * k, 0.88, -0.065], 0.034, 0.016, C.scarf, B.hips, B.thighL, 0.4),
-    r([-0.17 * k, 0.74, -0.06], 0.03, 0.01, C.scarf, B.hips, B.thighL, 0.7),
-    r([-0.172 * k, 0.66, -0.055], 0.018, 0.006, C.trim, B.thighL),
-  ], { radial: 6, cap0: 0.6, cap1: 0.5 });
-  m.blob([0.15 * k, 0.955, -0.05], 0.042, 0.056, 0.038, C.leather, B.hips, 8, 5);
-  m.blob([-0.135 * k, 0.95, 0.07], 0.038, 0.048, 0.034, C.leather, B.hips, 8, 5);
-
-  // ---- tunic skirt: follows the thighs so it opens with the stride ----
-  if (o.skirt > 0) {
-    const low = 0.9 - o.skirt;
-    const n = 6;
-    const rings: Ring[] = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      const y = 0.96 - t * (0.96 - low);
-      const flare = 1 + t * 0.3;
-      rings.push(r([0, y, 0.004], 0.16 * k * flare, 0.116 * k * flare * (1 + t * 0.14), i === n ? C.trim : C.tunic, B.hips, B.hips, 0, 2.2));
-    }
-    m.tube(rings, {
-      radial: 24, cap0: -1, cap1: -1,
-      weight: (_ring, a, ring) => {
-        const t = (0.96 - ring.c[1]) / Math.max(0.01, 0.96 - low);
-        const wt = Math.min(0.8, t * 1.05);
-        const right = Math.max(0, Math.min(1, Math.cos(a) * 1.6 + 0.5));
-        return { b: [B.hips, B.thighR, B.thighL], w: [1 - wt, wt * right, wt * (1 - right)] };
-      },
-      // Hem hangs longer front and back, and ripples.
-      disp: (ring, a) => {
-        const t = ring / n;
-        return [0, -t * t * (0.07 * Math.abs(Math.sin(a)) + 0.012 * Math.sin(a * 7)), 0];
-      },
-      shade: (ring, a) => (0.8 + 0.2 * Math.abs(Math.sin(a * 5 + ring * 0.5))) * (1 - 0.12 * (ring / n)),
-      scale: (ring, a) => 1 + 0.025 * Math.sin(a * 10 + ring) * (ring / n),
-    });
-  }
-
-  // ---- armour below the belt: a fauld over the skirt (quilted, bone slats or scale) ----
-  if (AR) {
-    const len = AR.kind === 'scale' ? 0.25 : 0.21, n = 5, top = 0.972, cut = AR.kind !== 'jack';
-    const face = AR.kind === 'ribs' ? AR.plate ?? AR.col : AR.col;
-    const rings: Ring[] = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, flare = 1.06 + t * 0.2;
-      const col = i === 0 ? AR.col : !cut && i === n ? C.trim : face;
-      rings.push(r([0, top - t * len, 0.004], 0.16 * k * flare, 0.116 * k * flare * (1 + t * 0.1), col, B.hips, B.hips, 0, 2.2));
-    }
-    m.tube(rings, {
-      radial: 56, cap0: -1, cap1: -1,
-      weight: (_ring, a, ring) => {
-        const wt = Math.min(0.7, ((top - ring.c[1]) / len) * 0.9);
-        const right = Math.max(0, Math.min(1, Math.cos(a) * 1.6 + 0.5));
-        return { b: [B.hips, B.thighR, B.thighL], w: [1 - wt, wt * right, wt * (1 - right)] };
-      },
-      // slats and scale end in a row of points; a quilted hem hangs straight
-      disp: (ring, a) => [0, cut && ring === n ? 0.045 * (1 - Math.abs(Math.sin(a * 7))) : 0, 0],
-      // plates: dark seams between the columns, and each row a shade off the last
-      shade: cut
-        ? (ring, a) => (ring === 0 ? 1 : (0.5 + 0.5 * Math.pow(Math.abs(Math.sin(a * 7)), 0.3)) * (ring % 2 ? 1 : 0.82))
-        : (ring, a) => (0.84 + 0.16 * Math.pow(Math.abs(Math.sin(a * 8)), 0.35)) * (ring % 2 ? 1 : 0.92),
-    });
-  }
+  roadBelt(m,o,hero);
 
   // ---- legs ----
   for (const s of [-1, 1]) {
@@ -196,23 +89,8 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
   for (const s of [-1, 1]) {
     const ar = s < 0 ? B.armL : B.armR;
     const fo = s < 0 ? B.foreL : B.foreR;
-    const ha = s < 0 ? B.handL : B.handR;
     const x0 = s * 0.2, x1 = s * 0.215, x2 = s * 0.225;
-    const fore = o.bracers ? C.leather : C.wraps;
-    m.tube([
-      r([x0 * 0.92, 1.475, 0], 0.064 * k, 0.07 * k, C.tunic, B.chest, ar, 0.5),
-      r([x0, 1.41, 0], 0.066 * k, 0.07 * k, C.tunic, ar),
-      r([x1 * 0.98, 1.3, 0], 0.062 * k, 0.066 * k, C.tunic, ar),
-      r([x1, 1.22, 0.004], 0.062 * k, 0.066 * k, C.tunic, ar, fo, 0.15),
-      r([x1, 1.185, 0.004], 0.058 * k, 0.062 * k, C.trim, ar, fo, 0.3),
-      r([x1, 1.18, 0.004], 0.047 * k, 0.05 * k, C.wraps, ar, fo, 0.35),
-      r([x1, 1.155, 0.006], 0.045 * k, 0.048 * k, C.wraps, ar, fo, 0.5),
-      r([x1, 1.12, 0.004], 0.047 * k, 0.05 * k, fore, ar, fo, 0.8),
-      r([x2 * 0.98, 1.05, 0], 0.05 * k, 0.052 * k, fore, fo),
-      r([x2, 0.95, 0], 0.04 * k, 0.042 * k, fore, fo),
-      r([x2, 0.925, 0], 0.036, 0.038, C.metal, fo),
-      r([x2, 0.895, 0], 0.031, 0.034, C.leather, fo, ha, 0.5),
-    ], { radial: 12, cap0: 0.5, cap1: 0.2, shade: (ring, a) => (ring <= 3 ? 0.84 + 0.16 * Math.abs(Math.sin(a * 2.5 + ring * 1.1)) : 1) });
+    sleeves(m,o,s,hero);
     glove(m,o,s,hero);
     if (o.pauldron === 'both' || (o.pauldron === 'left' && s < 0)) {
       // Shoulder guard: three lames stepping down the arm, each a shallow dome with a rolled rim
@@ -243,38 +121,9 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
     }
   }
 
-  const sub = m.sub, radial = m.radialK;
-  m.sub = m.radialK = 1;
   portrait(m, o, hero);
   headdress(m, o, hero);
-  m.sub = sub;
-  m.radialK = radial;
-
-  // ---- shoulder mantle (skinned short cape): drapes from the neck over the shoulders ----
-  if (o.mantle) {
-    const n = 5;
-    const ys = [1.5, 1.475, 1.43, 1.36, 1.28, 1.2];
-    const rx = [0.13, 0.19, 0.238, 0.262, 0.272, 0.28];
-    const rz = [0.11, 0.132, 0.156, 0.172, 0.182, 0.19];
-    const rings: Ring[] = [];
-    for (let i = 0; i <= n; i++) rings.push(r([0, ys[i], 0.006 + i * 0.002], rx[i] * k, rz[i] * k, i === n ? C.trim : C.cloak, B.chest));
-    m.tube(rings, {
-      radial: 24, cap0: -1, cap1: -1,
-      weight: (ring, a) => {
-        const t = ring / n;
-        const side = Math.cos(a);
-        const arm = Math.max(0, Math.abs(side) - 0.4) * 1.3 * t;
-        return { b: [B.chest, side > 0 ? B.armR : B.armL, B.spine], w: [1 - arm - t * 0.2, arm, t * 0.2] };
-      },
-      // pointed front and back, like a poncho
-      disp: (ring, a) => {
-        const t = ring / n;
-        return [0, -t * t * (0.16 * Math.pow(Math.abs(Math.sin(a)), 3) + 0.008 * Math.sin(a * 5)), 0];
-      },
-      shade: (ring, a) => (0.76 + 0.24 * Math.abs(Math.sin(a * 4 + ring * 0.7))) * (1 - 0.1 * (ring / n)),
-      scale: (ring, a) => 1 + 0.03 * Math.sin(a * 8 + ring * 0.7) * (ring / n),
-    });
-  }
+  mantle(m, o, hero);
 
   // ---- pack: bedroll and satchel on the lower back ----
   if (o.pack) {
