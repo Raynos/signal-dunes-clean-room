@@ -581,13 +581,15 @@ MEDIA_SHOTS.push({
   sequence:['hook','climb','camera','top','feet','cheek','gill','song','tail'],
   async setup(M,A){
     const g=A.g,S=g.singer;
+    A.story(this.story);
     A.clear();g.cheat.mounts();A.god(true);
     const x=-190.8, z=30.38;
     A.place(x,z,0);
     await M.frames(2);
     if(!g.rpg.hasItem('singer_hook'))g.rpg.addItem('singer_hook');
     S.rideable=true;
-    if(!S.callTo(x,z))throw Error('rejected Caller');
+    g.events.emit('story:cue',{id:'singer_call',arg:'singers_cradle'});
+    if(S.mode!=='called')throw Error('rejected Caller');
     const attempts={};
     for(let i=0;i<220;i++) {
       await M.frames(15);
@@ -636,4 +638,59 @@ MEDIA_SHOTS.push({
     return {mode:S.mode,on:S.hasPlayer,bank:S.bank,tri:m.geometry.index.count/3,
       pos:rider.toArray(),song:S.song,open:S.mouthOpen,eye:g.camera.position.toArray()};
   }
+});
+
+// Recreate the two exterior cameras that lost the road during live touch
+// play. Use the clock between keys, with the same wind, then run past dusk.
+MEDIA_SHOTS.push({
+  id:'proof/narrows', env:false, story:'main_07_hollow_banner:kesh',
+  sequence:['shelf','road','dusk','midnight','fire','noon'],
+  async setup(M,A) {
+    A.story(this.story);
+    A.clear();
+    A._mood=A._weather=null;
+    A.g.weather.preview=null;
+    A.g.weather.deserialize({hour:19.270586,story:{kind:'wind',intensity:.3}});
+    await M.frames(3);
+  },
+  async take(key,M,A) {
+    const g=A.g, w=g.weather, shelf=key==='shelf';
+    const hour=({shelf:19.270586,road:19.314468,dusk:18.7,midnight:0,fire:22,noon:12})[key];
+    const h=shelf ? [166.0479,-10.6648,79.827] : [171.9918,-14.2872,88.1258];
+    const pos=shelf ? [170.4265,-8.2474,81.1974] : [172.8926,-12.0508,92.6469];
+    const yaw=shelf?1.1473:.07709, pitch=shelf?-.14:-.10;
+    w.deserialize({hour,story:{kind:'wind',intensity:.3}});
+    A.place(h[0],h[2],yaw,h[1]);
+    const at=[pos[0]-Math.sin(yaw),pos[1]+Math.tan(pitch),pos[2]-Math.cos(yaw)];
+    if(key==='fire')M.cam({pos:[167.55,-12.69,89.63],at:[171.6,-13.75,86.7],fov:56});
+    else M.cam({pos,at,fov:M.v==='p'?66:52});
+    await M.step(12);
+    if(g.dungeon.inside||w.preview||w.kind!=='wind')throw Error('lost the clock '+JSON.stringify([key,w.base,w.preview,w.kind,g.dungeon.inside]));
+    return {hour:w.hour,night:w.night,base:w.base,wind:w.intensity,
+      eye:g.camera.position.toArray(),hero:g.motor.pos.toArray(),under:g.U?.uUnderground.value};
+  },
+});
+
+// Same two silhouettes on the red road, held across the evening keys.
+// Use local lights and emitters, keep the sky under control and verify
+// that a blue shoulder does not disappear against shaded red sandstone.
+MEDIA_SHOTS.push({
+  id:'proof/roadlight', story:'main_07_hollow_banner:rusk',hour:'golden',
+  sequence:['dawn','noon','golden','dusk','night','storm'],
+  async setup(M,A) {
+    A.story(this.story);
+    A.clear();A.god(true);
+    A.level(11);
+    A.place(183,-2,-Math.PI/2);
+    A.spawn('captain_rusk',188,-2,{level:11,aggro:false,yaw:Math.PI/2});
+    await M.frames(4);
+  },
+  async take(key,M,A) {
+    await A.hour(key);
+    M.cam({yaw:-Math.PI*.5,pitch:-.07});
+    await M.step(4);
+    const g=A.g;
+    if(g.weather.base!==key)throw Error('wrong key');
+    return {mood:g.weather.base,hero:g.motor.pos.toArray()};
+  },
 });
