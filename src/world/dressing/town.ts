@@ -350,9 +350,11 @@ export function buildTown(parent: THREE.Object3D): Area {
         b.box(s * 1.4, 2.3, 0, 0.06, 0.7, 2.9, { color: PAL.wood, surf: S.WOOD, ground: null });
         b.box(0, 2.3, s * 1.4, 2.9, 0.7, 0.06, { color: PAL.wood, surf: S.WOOD, ground: null });
       }
-      _a.set(-1.6, 4.4, -1.6); _b.set(1.6, 4.4, -1.6); _c.set(1.7, 3.7, 1.7); _d.set(-1.7, 3.7, 1.7);
+      // The platform is 2.33 m above the mesa. The sagging low beam used to
+      // cross a standing courier's hood. Leave headroom at the low corners too.
+      _a.set(-1.6, 5.23, -1.6); _b.set(1.6, 5.23, -1.6); _c.set(1.7, 4.7, 1.7); _d.set(-1.7, 4.7, 1.7);
       b.add(sheetGeo(_a, _b, _c, _d, 5, 5, { sag: 0.2, stripes: [PAL.indigo, PAL.cream, 5] }), null, { surf: S.CLOTH, double: true, ground: null, sway: 0.12 });
-      for (const [sx, sz, hh] of [[-1, -1, 4.4], [1, -1, 4.4], [-1, 1, 3.7], [1, 1, 3.7]]) b.cyl(sx * 1.45, 2.2, sz * 1.45, 0.035, 0.04, hh - 2.2, { color: PAL.woodPale, surf: S.WOOD, seg: 5, ground: null });
+      for (const [sx, sz, hh] of [[-1, -1, 5.23], [1, -1, 5.23], [-1, 1, 4.7], [1, 1, 4.7]]) b.cyl(sx * 1.45, 2.2, sz * 1.45, 0.035, 0.04, hh - 2.2, { color: PAL.woodPale, surf: S.WOOD, seg: 5, ground: null });
       ladder(b, 0, 0, 1.75, 2.3, Math.PI, 0.2);
       // signal brazier
       b.cyl(2.4, 0, -0.6, 0.45, 0.2, 0.7, { color: PAL.iron, surf: S.METAL, seg: 8 });

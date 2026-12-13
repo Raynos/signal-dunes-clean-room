@@ -2,7 +2,7 @@
 // chained with `next`, so every chapter gets its own banner, journal page and reward.
 
 import { NPC } from '../../world/cast';
-import { DUNGEON } from '../../world/zone';
+import { DUNGEON, ERG_KEYWAY } from '../../world/zone';
 import { mainChapterGold, optionalXp } from '../xp';
 import { onTop } from '../runtime';
 import { PULPIT_GATE } from '../../world/climbs';
@@ -268,7 +268,7 @@ const ch3: QuestDef = {
       objectives: [
         { type: 'reach', at: { poi: 'spire_erg', r: 40 }, text: 'Reach the Erg Spire' },
         { type: 'kill', tag: 'ms03_guard', count: 6, area: { x: SPIRE.erg.x, z: SPIRE.erg.z, r: 60 }, text: 'Clear the spire grounds' },
-        interact('erg_foundation', 'Expose the buried keyway', SPIRE.erg.x + 4, SPIRE.erg.z - 3),
+        interact('erg_foundation', 'Expose the buried keyway', ERG_KEYWAY.pry.x, ERG_KEYWAY.pry.z),
       ],
     },
     {

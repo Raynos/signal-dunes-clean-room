@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
-import { POI } from '../zone';
+import { ERG_KEYWAY, POI } from '../zone';
 import type { LastwaterLife } from '../../worldlogic/life';
 import type { WorldScript } from '../../worldlogic/world';
 import { QUEST_SITES } from '../../worldlogic/sites';
@@ -140,7 +140,15 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
 }
 
 function ergFoundation(parent: THREE.Object3D): [THREE.Mesh, THREE.Mesh] {
-  const { x, z } = QUEST_SITES.find((s) => s.id === 'erg_foundation')!;
+  const { x, z } = ERG_KEYWAY.bed;
+  const pry = ERG_KEYWAY.pry;
+  const py = h(pry.x, pry.z);
+  prop(parent, 'buried keyway pry bar', (b) => {
+    b.box(pry.x, py - 0.17, pry.z, 0.68, 0.26, 0.43,
+      { color: PAL.stone, color2: PAL.stoneDark, surf: S.STONE, ground: null, taper: 0.16, ry: 0.45 });
+    b.beam(pry.x + 0.49, py + 0.08, pry.z - 0.34, pry.x - 0.19, py + 0.53, pry.z + 0.11, 0.038, { ...IRON, color: 0x826547 });
+    b.beam(pry.x - 0.15, py + 0.52, pry.z + 0.13, pry.x - 0.35, py + 0.59, pry.z - 0.16, 0.042, { ...WOOD, round: true });
+  });
   const packed = prop(parent, 'sand-crusted Erg keyway', (b) => {
     for (let i = 0; i < 8; i++) {
       const a = i * 2.399, r = 0.16 + i * 0.18;

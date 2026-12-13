@@ -1,0 +1,34 @@
+# Signal Dunes · Sound
+
+V2 carries the D Hijaz road phrase through hollow air, knocked bone, ringing glass and bowed string. The spare title opens with the Erg figure. Restored Voices appear at intervals on the road and answer at their physical spires. The Echoing Stair reverses them. The Choir Loft and Cantor use four sounds over five beats so the last space stays empty. The returned Heart gives that space a low D with a clear octave on a small speaker. The returning score waits eight seconds after the mountain settles.
+
+The listener faces the gameplay lens from the heroine’s head. Across the sand, a threat has an attack sound and a position before contact. Chitin, glass, stone and steel keep their original contact bands, with more room in the score around them. Fading footfalls follow the same loss of support as the moving mountain. In town the hands, carrier and animal gait determine who sounds. The people have breaths and effort alongside the written lines.
+
+### Receipts
+
+Design follows [V2 music, space and restraint](../V2-PLAN.md), the [real route and mix checks](../REMASTER-PLAN.md) and the [R1 coverage and missing roar](../REVIEW-R1.md). The scheduler keeps a 0.6 s lookahead. Web Audio performs the final mono fold after both dry and wet buses. Per-bus gains control their own reverb send. Threat and story cues lower both the score and its echoes. The chamber and wake cut the whole world bus, including cavern returns. [Web Audio specification](https://www.w3.org/TR/webaudio/)
+
+### Gameplay hooks
+
+| Event or live source | Timing and receiver | Check in play |
+|---|---|---|
+| `world:spire`, saved `spire_lit` flags | The four location-bound phrases and the restored road palette | Relative arrival from each spire and the later overlapping answer |
+| `G.dungeon.signals`, `G.collectibles.playVoices` | Named socket or rubbing strike through the same pitched recipes | Hall order, reverse Stair, silent fifth, found tablet fragment |
+| `G.threats.warnings` and `combat:swing/hit` | One tell per windup then separate movement and contact | An offscreen claw, Rusk’s braced feint, Vane’s rifle and a missed maul |
+| `G.wakes.list` | Cutting sound follows the active tip. The settled hiss follows the nearest part of the real strip | Clatter’s rush, shelter in a Singer wake, sound an edge hitting stone |
+| `prism_arc`, `echo_cord`, `rusk_fall` | Vertical deflection, answering post and dismount in world coordinates | Choose the conductor’s far side, turn the Listener, unseat Rusk |
+| `cantor_hymn`, `cantor_erg/marrow/glass/high`, `cantor_shift`, `cantor_silence` | Baton anticipation, hand or pillar response and the exact opening pause | Listen for the reply, then complete the opening with score off and master muted |
+| `G.life.people`, `G.life.delivery`, resident task poses and camel hoof callbacks | Work accents from the hand, carrier or hoof using the simulation’s task and phase | Lastwater well circuit and forge at different times of day |
+| `singer:breach`, `singer:hook`, surge and dive state | Singer restates Erg while water-like motion stays distinct from its shed grit | Caller, latch, shoulder, surge, dive and return to sand |
+| `uzur_wake/slab/spire/step`, `uzur_core/charge/vent/lift/roar/braced`, `boss:beam` | Start in a short hush. Foot changes are per limb, the beam follows ground contact and the core uses the broken position | Fixed wake sightline, front and rear approaches, mounted and ground-range shot |
+| `uzur_heart/fall/settle` and boss scene events | Physical return of the bass note, settled fragments, eight seconds before victory plays | Place from the barricade, hear the fall from both sides, wait for the handback |
+
+### Listening evidence
+
+- [Live title](audio-proof/title.webm) comes from the final browser compressor after a real mouse gesture. The engine had no context beforehand and played in the title state afterward. The full 17.8 s capture measured approximately −23 dB mean and −10 dB peak. The lean title bank held 25.85 MB after the same interval, down from 58.75 MB before narrowing startup warming.
+- [Salt Road wreck](audio-proof/wreck.webm) starts from a fresh title. Native keyboard and mouse input walks to the wreck, locks, strikes, dodges and jumps. Ten measured blade contacts, claw cues, chitin and actual enemy deaths came through the ordinary simulation. The take ends during the encounter.
+- [Lastwater well](audio-proof/lastwater.webm) places the visitor by the real well and lets the active town scene work through its cycle. The capture includes live lamp, rope, forge, carrier and hoof cues. In a separate directional probe the left-right difference was 0.2251 RMS in stereo and zero in mono, with similar audible-channel signal levels. Master mute measured zero RMS. Simulated visibility loss suspended the context and a visibility return resumed it. Both browser runs recorded zero uncaught audio exceptions.
+- In the chamber fixture the actual empty fifth socket cut a ringing high Voice at the final output. RMS fell from 0.224 to 0.000006, and a UI click still registered at 0.0455. The world gain returned to 0.954 on release. The fixture used the real socket implementation, with placement supplied by the memory setup.
+- [Full registration inventory](audio-inventory.md) records every effect variation count, sound source, visit and remaining listening question. Eleven dedicated Vitest cases exercise the shared pitches, hollow fifth, material transients, directional registrations, wake geometry, work beat and mountain cue palette.
+
+Playback traces and renders were captured in Chromium. Typecheck, build, media inventory and the 218-test suite passed. The production build reports the existing large Rapier chunk. Handset speaker, headphones, independently judged mix balance, a long warm-device run and one uninterrupted playthrough of the full finale remain release evidence. The native-device part also needs first touch and interrupt recovery on the target phone.

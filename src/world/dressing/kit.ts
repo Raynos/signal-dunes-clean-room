@@ -110,6 +110,10 @@ export class Batch {
     _c1.setHex(o.color ?? 0xffffff).multiplyScalar(tint);
     if (o.color2 !== undefined) _c2.setHex(o.color2).multiplyScalar(tint);
     const surf = o.surf ?? S.STONE;
+    // Mark just fabric, leaves and narrow supports for camera cutaway.
+    // A broad timber wall, stone and plaster always remain opaque.
+    const pole = surf === S.WOOD && (bb.max.x-bb.min.x)<.21 && (bb.max.z-bb.min.z)<.21;
+    const cover = pole || surf === S.CLOTH || surf === S.LEAF;
     const glow = Math.min(255, Math.round((o.glow ?? 0) * 32));
     const ground = o.ground === undefined ? this.ground : o.ground;
     const ao = o.ao ?? 0;
@@ -132,7 +136,7 @@ export class Batch {
         if (UV) { this.uv[k * 2] = UV.getX(i); this.uv[k * 2 + 1] = UV.getY(i); }
         else { this.uv[k * 2] = lx + lz; this.uv[k * 2 + 1] = ly; }
         const sw = typeof o.sway === 'function' ? o.sway(lx, ly, lz) : (o.sway ?? 0);
-        this.surf[k * 4] = surf; this.surf[k * 4 + 1] = glow; this.surf[k * 4 + 2] = Math.max(0, Math.min(255, Math.round(sw * 255)));
+        this.surf[k * 4] = surf+(cover ? 16 : 0); this.surf[k * 4 + 1] = glow; this.surf[k * 4 + 2] = Math.max(0, Math.min(255, Math.round(sw * 255)));
         this.surf[k * 4 + 3] = ground === null ? 255 : Math.max(0, Math.min(255, Math.round((_v.y - ground) * 64)));
         this.count++;
       }
@@ -395,6 +399,11 @@ export function sheetGeo(
 // Materials
 // ---------------------------------------------------------------------------------------------
 
+const avoid = { value: new THREE.Vector4() };
+export function markSightline(enabled:boolean, at:THREE.Vector3|undefined) {
+  if(!enabled||!at){avoid.value.w=0;return;}
+  avoid.value.set(at.x,at.y+1.22,at.z,1);
+}
 const propMats = new Map<number, THREE.MeshLambertMaterial>();
 
 /** The one material every prop batch uses. `dust` is the colour of the local sand. */
@@ -405,6 +414,7 @@ export function makePropMaterial(dust = 0xcfa06a): THREE.MeshLambertMaterial {
   const uDust = { value: new THREE.Color(dust) };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uDustCol = uDust;
+    shader.uniforms.uSightline = avoid;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', /* glsl */ `#include <common>
 attribute vec4 aSurf;
@@ -432,7 +442,8 @@ vPUv = aUv;
 varying vec4 vSurf;
 varying vec2 vPUv;
 uniform sampler2D uNoiseTex;
-uniform vec3 uDustCol;`)
+uniform vec3 uDustCol;
+uniform vec4 uSightline;`)
       .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
 {
   vec3 wN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
@@ -441,6 +452,21 @@ uniform vec3 uDustCol;`)
   vec4 nA = texture2D(uNoiseTex, wp.zy * 0.11) * bwt.x + texture2D(uNoiseTex, wp.xz * 0.11) * bwt.y + texture2D(uNoiseTex, wp.xy * 0.11) * bwt.z;
   vec4 nB = texture2D(uNoiseTex, wp.zy * 0.71) * bwt.x + texture2D(uNoiseTex, wp.xz * 0.71) * bwt.y + texture2D(uNoiseTex, wp.xy * 0.71) * bwt.z;
   float st = vSurf.x;
+  if(st>15.5){
+    st-=16.;
+    vec3 arm=uSightline.xyz-cameraPosition;
+    float lensSq=dot(arm,arm);
+    vec3 delta=wp-cameraPosition;
+    float u=dot(delta,arm)/max(.01,lensSq);
+    if(uSightline.w>0. && u>0. && u<1.08 && lensSq<400.) {
+      float radius=mix(.48,1.23,u);
+      float offset=length(delta-arm*u);
+      float keep=smoothstep(radius*.61,radius,offset);
+      float fade=(1.-keep)*(1.-smoothstep(.97,1.08,u));
+      float rank=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      if(rank<fade)discard;
+    }
+  }
   vec3 c = diffuseColor.rgb;
   float dustK = 1.0;
   vec3 Vw = normalize(cameraPosition - wp);

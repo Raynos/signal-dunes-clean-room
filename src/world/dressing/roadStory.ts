@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
+import { addStaticBox } from '../../core/physics';
 import { TOWN } from '../zone';
 import type { Happenings } from '../../quests/happenings';
 import { CaravanEvent } from '../../quests/caravanEvent';
 import type { SideScenes } from '../../worldlogic/sideScenes';
+import type { WorldScript } from '../../worldlogic/world';
 import { Area, Batch, DUST, M, S, latheGeo, makePropMaterial, sheetGeo } from './kit';
 import { PAL, awning, cart, crate, lanternBody, pot, sack } from './furniture';
 
@@ -66,11 +68,12 @@ function makeAftermath(kind: string): THREE.Mesh {
         pot(b, -0.42, 0, 0.66, 0, 0.46, 0xb06246, 0.17);
         lanternBody(b, 1.12, 0.25, 0.46, 0.72);
         return;
-      case 'cool_glass':
+      case 'cool_glass': case 'live_glass':
         for (let i = 0; i < 7; i++) {
           const a = i * 2.11, d = i * 0.25;
           b.cyl(Math.sin(a) * d, -0.04, Math.cos(a) * d, 0.015, 0.12, 0.18 + 0.35 * Math.abs(Math.cos(i)), {
-            color: 0x557f83, color2: 0xa4bdad, surf: S.GLASS, ground: null, seg: 5, rx: 0.18, rz: 0.24 * Math.sin(i), glow: 0.12,
+            color: kind === 'live_glass' ? 0x549598 : 0x557f83, color2: 0xa4bdad, surf: S.GLASS, ground: null, seg: 5,
+            rx: 0.18, rz: 0.24 * Math.sin(i), glow: kind === 'live_glass' ? 0.58 : 0.12,
           });
         }
         return;
@@ -159,8 +162,65 @@ function landmark(kind: string): THREE.Mesh {
   });
 }
 
+class TollBarricade {
+  private readonly model = new THREE.Group();
+  private readonly rails: THREE.Mesh[];
+  private key = '';
+  private footings: { x: number; y: number; z: number; yaw: number; box?: ReturnType<typeof addStaticBox> }[] = [];
+
+  constructor(parent: THREE.Object3D) {
+    parent.add(this.model);
+    const arm = geometry('Hollow Banner’s toll rails', (b) => {
+      const x0 = 1.63, x1 = 4.77;
+      for (const x of [x0 + 0.08, x1 - 0.17]) {
+        b.beam(x, -0.33, 0, x + 0.06, 1.28, 0.13, 0.10, wood);
+        b.beam(x, 0.72, 0, x - 0.28, -0.08, 0.76, 0.065, wood);
+      }
+      b.beam(x0, 0.61, 0.09, x1, 0.71, 0.01, 0.092, wood);
+      b.beam(x0 + 0.14, 0.96, 0.02, x1 - 0.02, 0.85, 0.11, 0.077, wood);
+      for (let i = 0; i < 4; i++) b.beam(2.0 + 0.68 * i, 0.38, 0.1, 2.12 + 0.68 * i, 1.0, 0.09, 0.041, wood);
+      rag(b, 3.05, 1.19, 0.19, 0.83, 0.69, 0x9d5545, 0.18);
+      b.box(3.01, 0.68, 0.2, 0.29, 0.17, 0.02, { ...cloth(0x54433b), rz: 0.12 });
+    });
+    this.rails = [arm, arm.clone()];
+    this.rails[1].rotation.y = Math.PI;
+    this.model.add(...this.rails);
+    this.model.visible = false;
+  }
+
+  update(site: { x: number; z: number } | undefined): void {
+    const key = site ? `${site.x},${site.z}` : '';
+    if (key !== this.key) this.place(site, key);
+    const hero = G.motor?.pos;
+    for (const f of this.footings) {
+      if (f.box || !G.physics || hero && Math.hypot(hero.x - f.x, hero.z - f.z) < 2.2) continue;
+      f.box = addStaticBox(f.x, f.y + 0.51, f.z, 1.49, 0.49, 0.16, f.yaw);
+    }
+  }
+
+  private place(site: { x: number; z: number } | undefined, key: string): void {
+    this.key = key;
+    for (const f of this.footings) if (f.box) G.physics.removeCollider(f.box, true);
+    this.footings = [];
+    this.model.visible = !!site;
+    if (!site) return;
+    const { x, z } = site;
+    const yaw = Math.atan2(TOWN.x - x, TOWN.z - z);
+    const dx = Math.cos(yaw), dz = -Math.sin(yaw);
+    const floor = (px: number, pz: number) => G.terrain.heightAt(px, pz);
+    const y = floor(x, z);
+    this.model.position.set(x, y, z);
+    this.model.rotation.y = yaw;
+    for (const [i, s] of [1, -1].entries()) {
+      const px = x + dx * s * 3.17, pz = z + dz * s * 3.17, ground = floor(px, pz);
+      this.rails[i].position.y = ground - y;
+      this.footings.push({ x: px, y: ground, z: pz, yaw });
+    }
+  }
+}
+
 /** Small story objects sit on the same grounds and positions as their affordances. */
-export function buildRoadStory(parent: THREE.Object3D, events: Happenings | null, scenes: SideScenes): (dt: number) => void {
+export function buildRoadStory(parent: THREE.Object3D, events: Happenings | null, scenes: SideScenes, world: WorldScript): (dt: number) => void {
   const stand = CaravanEvent.shadeSpot;
   const A = new Area('returned caravan’s mended shade', 57, DUST.sand);
   const y = A.h(stand.x, stand.z);
@@ -191,12 +251,14 @@ export function buildRoadStory(parent: THREE.Object3D, events: Happenings | null
   parent.add(flag);
   const live = new Map<string, THREE.Object3D>();
   const models = new Map<string, THREE.Mesh>();
+  const toll = new TollBarricade(parent);
   let refresh = 0;
 
   return (dt) => {
     refresh -= dt;
     if (refresh > 0) return;
     refresh = 0.25;
+    toll.update(events?.roadBlocked('east') ? events.active?.site : undefined);
     repairs.visible = !!G.story?.has('caravan_shade_repaired');
     for (const { mark, model } of landmarks) model.visible = mark.active;
     const c = events?.caravan;
@@ -213,6 +275,9 @@ export function buildRoadStory(parent: THREE.Object3D, events: Happenings | null
       flag.rotation.y = escape.heading;
     }
     const marks: Mark[] = events?.aftermath.flatMap((a) => a.markers) ?? [];
+    if (!events?.frozen) for (const s of world.glassSeeds) {
+      if (s.live && G.interact?.has?.(s.id)) marks.push({ x: s.x, z: s.z, kind: 'live_glass' });
+    }
     const active = new Set<string>();
     for (const m of marks) {
       if (m.kind === 'repaired_shade' || m.kind === 'evacuation') continue;

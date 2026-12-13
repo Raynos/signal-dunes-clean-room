@@ -37,6 +37,10 @@ export interface HumanoidDrive {
   land: number;
   /** Ground rise per metre along the facing direction (positive = uphill ahead). */
   slope: number;
+  /** Contact normal in the actor frame and floor offset from its visual root.
+   * Supplied on weight-bearing frames. Leave scripted leaps and mounts alone. */
+  support?: THREE.Vector3;
+  floorOffset?: number;
   /** Upper-body aim pitch, radians (+ up). */
   aimPitch: number;
   /** Action clip name and its time (phase time for attacks: 0..1 windup, 1..2 active, 2..3 recovery). */
@@ -150,6 +154,8 @@ export class HumanoidAnimator {
   private footR = new THREE.Vector3();
   private pitchL = 0;
   private pitchR = 0;
+  private support = new THREE.Vector3();
+  private hipSettle = 0;
   private mx = 0;
   private mf = 1;
   // layering
@@ -264,7 +270,7 @@ export class HumanoidAnimator {
       const fx = s * width + mx * along * mk * (1 - strafeK * 0.35);
       const fz = -mf * along * mk + s * 0.03 * (1 - mk);
       // On a slope the lead foot lands higher (uphill) or lower.
-      const fy = lift * k - d.slope * fz * 0.9;
+      const fy = lift * k - (d.support ? 0 : d.slope * fz * .9);
       tgt.set(fx, fy, fz);
       const pk = pitch * mk * (1 - strafeK * 0.6);
       if (side === 0) this.pitchL = pk;
@@ -563,6 +569,29 @@ export class HumanoidAnimator {
     b.root.rotation.set(rootRx, rootYaw, rootRz);
     b.hips.position.set(hipsX, hipsY, hipsZ);
     b.hips.rotation.set(0, hipsYaw, hipsRoll);
+    let bank = 0;
+    if (onGround && d.support && d.support.y>.48 && Math.abs(rootRx)<.65) {
+      // Bring a single physical plane into the animated root frame. Include
+      // the root's authored yaw and turn, so the planted foot stays in the
+      // same plane throughout a swing. Pivot over heel and toe during stride.
+      const n=this.support.copy(d.support).applyQuaternion(_q.copy(b.root.quaternion).invert());
+      const origin=(d.floorOffset??0)*d.support.y-d.support.dot(b.root.position);
+      if(n.y>.46) {
+        const incline=Math.atan2(n.z,n.y);
+        bank=-Math.asin(clamp(n.x,-1,1));
+        const dl=this.plant(0,this.footL,pitchL,origin);
+        const dr=this.plant(1,this.footR,pitchR,origin);
+        // Keep the lower, loaded foot within reach of the shin. The lifting
+        // knee can shorten its stride rather than lifting the other ankle.
+        const sink=clamp(Math.max(dl,dr),0,.106);
+        this.hipSettle=damp(this.hipSettle,sink,sink>this.hipSettle ? 51 : 19,dt);
+        b.hips.position.y-=this.hipSettle;
+        pitchL+=incline;
+        pitchR+=incline;
+      }
+    } else {
+      this.hipSettle=0;
+    }
     b.spine.rotation.set(spineX, spineY - hipsYaw * 0.5, -hipsRoll * 0.6);
     b.chest.rotation.set(chestX, chestY - hipsYaw * 0.5, -hipsRoll * 0.4);
     b.neck.rotation.set(headX * 0.4, headY * 0.4, 0);
@@ -601,8 +630,23 @@ export class HumanoidAnimator {
       if (ikL > 0.003) this.solveArm(0, ikL, W, C_HL);
     }
 
-    this.solveLeg(0, this.footL, pitchL);
-    this.solveLeg(1, this.footR, pitchR);
+    this.solveLeg(0, this.footL, pitchL, bank);
+    this.solveLeg(1, this.footR, pitchR, bank);
+  }
+
+  private plant(side:0|1, target:THREE.Vector3, pitch:number, origin:number) {
+    const n=this.support;
+    const lever=Math.sin(pitch)*(pitch>0 ? .071 : -.185);
+    const lift=target.y;
+    target.y+=clamp((origin+.075+lever-n.x*target.x-n.z*target.z)/n.y-.075,-.31,.38);
+    if (lift>.075) return 0;
+    const b=this.b;
+    _v.copy(side===0 ? b.thighL.position : b.thighR.position)
+      .applyQuaternion(b.hips.quaternion).add(b.hips.position);
+    const x=target.x-_v.x,z=target.z-_v.z;
+    const reach=LEG_UPPER+LEG_LOWER-.007;
+    const vertical=Math.sqrt(Math.max(.08,reach*reach-x*x-z*z));
+    return (_v.y-target.y-.075-vertical)*(1.-smoothstep(.018,.075,lift));
   }
 
   private restartFade(dur: number) {
@@ -688,7 +732,7 @@ export class HumanoidAnimator {
   }
 
   /** Two-bone IK in the root bone's space. `target` is where the sole should be. */
-  private solveLeg(side: 0 | 1, target: THREE.Vector3, footPitch: number) {
+  private solveLeg(side: 0 | 1, target: THREE.Vector3, footPitch: number, bank: number) {
     const b = this.b;
     const thigh = side === 0 ? b.thighL : b.thighR;
     const shin = side === 0 ? b.shinL : b.shinR;
@@ -713,7 +757,7 @@ export class HumanoidAnimator {
     shin.quaternion.setFromAxisAngle(XAXIS, -knee);
     // Keep the sole at an absolute pitch whatever the leg is doing.
     _q.copy(_qh).multiply(thigh.quaternion).multiply(shin.quaternion).invert();
-    _e.set(footPitch, 0, 0);
+    _e.set(footPitch, 0, bank);
     _q2.setFromEuler(_e);
     foot.quaternion.copy(_q).multiply(_q2);
   }

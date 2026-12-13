@@ -107,7 +107,7 @@ export class Happenings {
   }
 
   roadBlocked(road: string): boolean {
-    return road === 'east' && this.active?.id === 'raider_toll';
+    return road === 'east' && this.active?.id === 'raider_toll' && !this.frozen;
   }
 
   private eligible(p: Site, level: number): { def: HappeningDef; site: Site }[] {

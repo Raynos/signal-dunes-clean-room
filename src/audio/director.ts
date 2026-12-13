@@ -18,6 +18,7 @@ import { ROAD_VOICES, VOICE_SPIRE, spireVoice } from './voices';
 import { FieldAudio } from './fieldAudio';
 import { LIFE_WARM, LifeAudio } from './lifeAudio';
 import type { Camel, HoofListener } from '../mounts/camel';
+import { MOUNTAIN_WARM, mountainCue } from './mountainAudio';
 
 // ---------------------------------------------------------------------------------------------
 // State
@@ -32,6 +33,10 @@ const S = {
   bossPhase: -1,
   bossFinal: false,
   bossWakeUntil: -1,
+  wakeMuteUntil: -1,
+  heartAt: -1,
+  fallAt: -1,
+  victoryFrom: -1,
   victoryUntil: -1,
   cantorQuietUntil: -1,
   riding: 'none' as 'none' | 'camel' | 'singer' | 'boss',
@@ -49,6 +54,7 @@ const S = {
   lastMusic: '' as MusicState | '',
   slide: null as LoopHandle | null,
   rumble: null as LoopHandle | null,
+  beam: null as LoopHandle | null,
   singerSurge: false,
   singerDive: false,
   burrows: new Map<number, LoopHandle>(),
@@ -257,6 +263,57 @@ function spirePosition(id: string): Vec3Like | null {
   return { x: p.x, y: (G.terrain?.heightAt(p.x, p.z) ?? playerPos()?.y ?? 0) + 8, z: p.z };
 }
 
+function mountainside(): Vec3Like | null {
+  return G.uzur?.root ?? null;
+}
+
+function beginWake() {
+  if (S.bossWakeUntil > S.t) return;
+  S.bossWakeUntil = S.t + 42;
+  S.wakeMuteUntil = S.t + .82;
+  S.heartAt = S.fallAt = S.victoryFrom = S.victoryUntil = -1;
+  engine()?.prewarmSounds(MOUNTAIN_WARM);
+  engine()?.setSilence(true);
+  resolveMusic(true);
+}
+
+function mountain(e: Vec3Like & { kind: string; scale?: number }): void {
+  switch (e.kind) {
+    case 'uzur_wake': beginWake(); return;
+    case 'uzur_heart':
+      if (S.heartAt >= 0) return;
+      S.heartAt = S.t;
+      S.victoryFrom = S.t + 19;
+      S.victoryUntil = S.victoryFrom + 60;
+      S.beam = stopLoop(S.beam, .065);
+      S.rumble = stopLoop(S.rumble, .24);
+      engine()?.focusCue(4.1);
+      resolveMusic(true);
+      break;
+    case 'uzur_fall':
+      if (S.fallAt >= 0) return;
+      S.fallAt = S.t;
+      S.victoryFrom = S.t + 15;
+      S.victoryUntil = S.victoryFrom + 60;
+      resolveMusic(true);
+      break;
+    case 'uzur_settle':
+      S.victoryFrom = S.t + 8;
+      S.victoryUntil = S.victoryFrom + 60;
+      resolveMusic(true);
+      break;
+    case 'uzur_vent':
+    case 'uzur_lift':
+      engine()?.focusCue(clamp((e.scale ?? 1) * .68, .72, 3.4));
+      break;
+  }
+  const cue = mountainCue(e.kind, e.scale);
+  if (!cue) return;
+  const [id, text, pitch, vol] = cue;
+  play(id, e, vol, pitch);
+  if (text) caption(text, e);
+}
+
 function stopLoop(h: LoopHandle | null, fade = 0.4): null {
   if (h) h.stop(fade);
   return null;
@@ -333,6 +390,7 @@ export function installAudioDirector(): void {
   on('player:died', () => {
     play('player_death');
     S.slide = stopLoop(S.slide);
+    S.beam = stopLoop(S.beam, .085);
   });
   on('player:respawn', () => play('respawn'));
 
@@ -511,13 +569,12 @@ export function installAudioDirector(): void {
   on('quest:failed', () => play('ui_error', null, 1, 0.8));
   on('story:cue', (e) => {
     if (e.id === 'sleeper_wakes') {
-      play('boss_wake');
-      S.bossWakeUntil = S.t + 45; // swell, then held silence until the fight starts
-      resolveMusic(true);
+      beginWake();
     } else if (e.id.startsWith('spire_ignite')) {
       const id = e.arg ?? e.id.split(':')[1] ?? '';
       spireIgnite(id, spirePosition(id));
     } else if (e.id.startsWith('spire_charge')) play('spire_charge');
+    else if (e.id === 'great_mural' || e.id === 'heart_taken') engine()?.focusCue(3.2);
   });
 
   // --- world -------------------------------------------------------------------------------
@@ -554,7 +611,7 @@ export function installAudioDirector(): void {
   on('world:weather', (e) => {
     S.weather = e.kind;
     S.weatherI = clamp(e.intensity, 0, 1);
-    if (e.kind === 'lightning') {
+    if (e.kind === 'lightning' && !G.titleActive && S.t >= S.victoryFrom && S.t >= S.bossWakeUntil) {
       const near = e.intensity > 0.6;
       const p = around(near ? 60 + Math.random() * 90 : 300 + Math.random() * 400);
       if (near) play('lightning_strike', p);
@@ -584,6 +641,7 @@ export function installAudioDirector(): void {
   on('game:pause', (e) => engine()?.setPaused(e.paused && !G.titleActive));
 
   on('fx:spawn', (e) => {
+    if (e.kind.startsWith('uzur_')) { mountain(e); return; }
     switch (e.kind) {
       case 'prism_arc':
       case 'echo_cord': {
@@ -668,28 +726,60 @@ export function installAudioDirector(): void {
   // --- boss --------------------------------------------------------------------------------
   on('boss:phase', (e) => {
     const name = (e.name || '').toLowerCase();
-    if (e.phase <= 0 || name.includes('wake') || name.includes('dormant')) {
-      play('boss_wake');
-      S.bossWakeUntil = S.t + 45; // swell, then held silence until the fight starts
+    if (name.includes('wake')) beginWake();
+    else if (e.phase <= 0) {
+      S.bossPhase = S.bossWakeUntil = S.wakeMuteUntil = -1;
+      S.bossFinal = false;
+      S.beam = stopLoop(S.beam, .08);
     } else {
       S.bossPhase = e.phase;
       S.bossFinal = name.includes('final') || name.includes('last') || e.phase >= 3;
       S.bossWakeUntil = -1;
-      play('boss_groan', null, 0.9);
+      if (!G.dungeon?.cantor?.engaged) {
+        engine()?.prewarmSounds(MOUNTAIN_WARM);
+        play('boss_groan', mountainside(), .62);
+      }
     }
     resolveMusic(true);
   });
-  on('boss:stomp', (e) => play('boss_step', e, clamp(e.power, 0.3, 1.5)));
+  on('boss:stomp', (e) => {
+    play('uzur_front', e, clamp(e.power, .36, 1.2), .91);
+    caption('A heavy footfall', e);
+  });
   on('boss:core', (e) => {
-    const p = playerPos();
-    play(e.broken ? 'boss_core_break' : 'boss_core_hit', p);
+    const cores: { id: string; pos: Vec3Like }[] = G.boss?.cores ?? [];
+    const ix = cores.findIndex((c) => c.id === e.id);
+    const pos = cores[ix]?.pos ?? playerPos();
+    if (e.broken && pos) mountain({ ...pos, kind: 'uzur_core', scale: ix + 1 });
+    else play('boss_core_hit', pos);
+  });
+  on('boss:beam', (e) => {
+    if (!e.on) { S.beam = stopLoop(S.beam, .085); return; }
+    const ground = { x: e.tx, y: e.ty + .33, z: e.tz };
+    if (!S.beam) {
+      const cantor = G.dungeon?.cantor?.engaged;
+      S.beam = G.audio?.loop(cantor ? 'boss_beam' : 'uzur_sweep', 'director:sweep', { ...ground, vol: cantor ? .49 : .75 }) ?? null;
+      engine()?.focusCue(.94);
+      caption(cantor ? 'The Cantor sweeps its beam' : 'A sweep cuts the ground', ground);
+    } else S.beam.setPos(ground.x, ground.y, ground.z);
+  });
+  on('boss:cine', (e) => {
+    if (e.id === 'heart_driven') {
+      const p = G.uzur?.crown ?? playerPos();
+      if (p) mountain({ ...p, kind: 'uzur_heart' });
+    } else if (e.id === 'sleeper_falls') {
+      const p = mountainside();
+      if (p) mountain({ ...p, kind: 'uzur_fall' });
+    }
   });
   on('boss:defeated', () => {
-    play('boss_death');
-    play('boss_fall', null, 0.9, 1, 1.5);
+    S.beam = stopLoop(S.beam, .086);
     S.bossPhase = -1;
     S.bossFinal = false;
-    S.victoryUntil = S.t + 60;
+    if (S.victoryUntil < S.t) {
+      S.victoryFrom = S.t + 15;
+      S.victoryUntil = S.victoryFrom + 60;
+    }
     resolveMusic(true);
   });
 }
@@ -701,11 +791,7 @@ function enemySwing(a: ActorRef, weapon: string, heavy: boolean) {
   const d = def(a);
   const w = (weapon || '').toLowerCase();
   if (id === 'sleeper' || id === 'cantor') {
-    if (w.includes('beam')) play('boss_beam_charge', p);
-    else {
-      play('swing_maul', p, 1.2, 0.5);
-      if (heavy) play('boss_groan', p, 0.8);
-    }
+    if (id === 'cantor' && !w.includes('hymn')) play(w.includes('beam') ? 'tell_prism' : 'tell_stone', p, .82, heavy ? .9 : 1.05);
     return;
   }
   switch (id || d?.archetype) {
@@ -742,8 +828,9 @@ function enemySwing(a: ActorRef, weapon: string, heavy: boolean) {
 function wantedMusic(): [MusicState, number] {
   const t = S.t;
   if (G.titleActive) return ['title', 1.25];
+  if (t < S.victoryFrom) return ['none', .12];
   if (t < S.victoryUntil) return ['victory', 3];
-  if (t < S.bossWakeUntil) return ['boss_wake', 0.8];
+  if (t < S.bossWakeUntil) return ['boss_wake', .14];
   const cantor = G.dungeon?.cantor;
   if (cantor?.engaged) return [cantor.phase >= 3 ? 'boss_final' : 'boss', .75];
   if (G.boss?.active) return [S.bossFinal ? 'boss_final' : 'boss', 1.2];
@@ -805,6 +892,9 @@ function updateAmbience() {
   if (G.titleActive) {
     amb.wind = .31;
     amb.storm = amb.town = amb.water = amb.night = amb.heat = amb.cave = 0;
+  } else if (S.t < S.victoryFrom) {
+    amb.wind = .12;
+    amb.storm = amb.town = amb.water = amb.night = amb.heat = amb.cave = 0;
   } else if (dun) {
     amb.wind = 0;
     amb.storm = 0;
@@ -844,7 +934,7 @@ export function directorUpdate(dt: number): void {
     if (dt > 0.25) dt = 0.25;
     S.t += dt;
     const cantorPause = G.dungeon?.cantor?.silent ?? S.t < S.cantorQuietUntil;
-    const silent = !G.titleActive && (!!G.dungeon?.silence || cantorPause);
+    const silent = !G.titleActive && (!!G.dungeon?.silence || cantorPause || S.t < S.wakeMuteUntil);
     engine()?.setSilence(silent);
     const m = G.motor;
 
@@ -855,7 +945,7 @@ export function directorUpdate(dt: number): void {
 
     if (m?.pos && !G.titleActive && !G.paused && !silent) {
       field.update(m.pos, G.threats?.warnings ?? [], G.wakes?.list ?? []);
-      if (!inDungeon()) life.update(dt, m.pos, S.inCombat || !!G.boss?.active || !!G.dialog?.isOpen || S.riding === 'singer');
+      if (!inDungeon()) life.update(dt, m.pos, S.inCombat || !!G.boss?.active || S.t < S.victoryFrom || S.t < S.bossWakeUntil || !!G.dialog?.isOpen || S.riding === 'singer');
     }
 
     if (S.slide && m) {
@@ -902,7 +992,7 @@ export function directorUpdate(dt: number): void {
 
     // Storm thunder bed.
     const stormy = S.weather === 'storm' || S.weather === 'lightning' ? S.weatherI : 0;
-    if (stormy > 0.4 && !inDungeon()) {
+    if (stormy > .4 && !G.titleActive && !inDungeon() && S.t >= S.victoryFrom && S.t >= S.bossWakeUntil) {
       S.thunderTimer -= dt;
       if (S.thunderTimer <= 0) {
         S.thunderTimer = 12 + Math.random() * 25 * (1.4 - stormy);
