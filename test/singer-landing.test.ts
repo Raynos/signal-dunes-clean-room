@@ -2,6 +2,8 @@ import { beforeAll, expect, it } from 'vitest';
 import { G } from '../src/core/g';
 import { groundYBelow } from '../src/core/physics';
 import { Singer } from '../src/mounts/singer';
+import { Story } from '../src/quests/story';
+import { Routes } from '../src/worldlogic/routes';
 import { Duel } from './duel';
 import { buildWorld } from './world';
 
@@ -56,5 +58,64 @@ it.each(catches)('boards from (%f,%f) at %i Hz with %f s delay', (x,z,hz,delay) 
     s.dispose();
     G.singer = undefined;
     d.close();
+  }
+}, 30_000);
+
+it.each([30, 60])('the finale Caller leads from the actual Sink exit to a quick, safe broadside at %i Hz', hz => {
+  const exit = { x: 46.65, z: 100.57 };
+  const previous = { story: G.story, dungeon: G.dungeon, singer: G.singer };
+  const d = new Duel(exit.x, exit.z, 15, [], hz);
+  const s = G.singer = new Singer(), story = G.story = new Story();
+  G.dungeon = { inside: false };
+  const p = d.motor.pos;
+  let prompted = false;
+  const phases: string[] = [];
+  G.events.on('ui:prompt', e => { if (e.action === 'alt' && e.text === 'Hook the Singer') prompted = true; });
+  G.events.on('singer:hook', e => phases.push(e.phase));
+  try {
+    story.set('sleeper_awake');
+    if (hz === 60) story.set('intercept_missed');
+    d.rpg.addItem('singer_hook');
+    d.rpg.addItem('singer_caller');
+    expect(G.terrain.isLooseSand(p.x, p.z)).toBe(true);
+    expect(s.callerUsableHere()).toBe(false);
+    expect(s.useCaller()).toBe(false);
+    const routes = new Routes(), patch = routes.callerGround()!;
+    expect(routes.routeTo(patch)?.blocked).toBe(false);
+    expect(s.canCallAt(patch.x, patch.z)).toBe(true);
+    d.aim.set(patch.x, p.y + 1.1, patch.z);
+    d.walk(0, 1);
+    d.until(() => Math.hypot(p.x - patch.x, p.z - patch.z) < 1.1, 8);
+    d.walk(0, 0);
+    d.frame(5);
+    expect(s.callerUsableHere(), JSON.stringify({ feet: p, patch, mode: s.mode, field: s.nav.sandClear(p.x, p.z), canCall: s.canCallAt(p.x, p.z),
+      hasCaller: d.rpg.countItem('singer_caller') })).toBe(true);
+    const start = G.time.now;
+    expect(s.useCaller()).toBe(true);
+    if (hz === 60) {
+      const called = { ...s.callerSpot };
+      s.summonForBoss(-22, -86, p);
+      expect(s.callerSpot).toEqual(called);
+    }
+    d.until(() => prompted, 16);
+    expect(G.time.now - start).toBeLessThan(16);
+    d.tap('alt');
+    d.frame();
+    expect(s.mode).toBe('hooked');
+    d.frame(Math.ceil(hz * 0.45));
+    d.tap('jump');
+    d.until(() => s.riding, 4);
+    expect(phases).toEqual(['call', 'hooked', 'climb', 'riding']);
+    expect(d.rpg.hp).toBe(d.rpg.maxHp);
+    const north = { x: 118, z: -156 };
+    s.summonForBoss(north.x, north.z);
+    const leash = (s as unknown as { leash: { x: number; z: number; r: number } }).leash;
+    for (const point of [s.headPos, north]) expect(Math.hypot(point.x - leash.x, point.z - leash.z)).toBeLessThan(leash.r);
+    G.events.emit('story:cue', { id: 'sleeper_settled' });
+    expect((s as unknown as { leash: unknown }).leash).toBeNull();
+  } finally {
+    s.dispose();
+    d.close();
+    Object.assign(G, previous);
   }
 }, 30_000);

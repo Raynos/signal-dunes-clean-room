@@ -949,7 +949,7 @@ export class QuestSystem {
           if (o.hidden || this.objDone(st, list, i)) continue;
           if (o.type === 'talk' && (list !== 's' || !this.talkOpen(st, i))) continue;
           const w = this.objSpot(st, list, i, o);
-          if (w) out.push({ x: w.x, y: w.y, z: w.z, near: w.near, label: o.text, kind: d.kind, questId: d.id });
+          if (w) out.push({ x: w.x, y: w.y, z: w.z, near: w.near, label: w.name ?? o.text, kind: d.kind, questId: d.id });
         }
       }
     }
@@ -961,7 +961,7 @@ export class QuestSystem {
     return out;
   }
 
-  private objSpot(st: QState, list: List, i: number, o: Objective): { x: number; y?: number; z: number; near?: number } | null {
+  private objSpot(st: QState, list: List, i: number, o: Objective): { x: number; y?: number; z: number; near?: number; name?: string } | null {
     if (o.type === 'interact' && o.id === 'glassfall_seed_*') {
       const p = playerPos();
       const seeds: readonly { id: string; live: boolean; harvested: boolean; x: number; z: number }[] = G.worldState?.glassSeeds ?? [];
