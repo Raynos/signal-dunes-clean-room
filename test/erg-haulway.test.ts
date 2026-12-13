@@ -41,6 +41,9 @@ it.each([30, 60])('catches each haulway ring with ordinary Lash at %i Hz', hz =>
       d.tap('alt');
       d.until(() => d.latches === i + 1, 1);
       d.until(() => motor.state === 'air', 2);
+      // In play the compass reads once during the pop, before the deck opens
+      // up the next ring. The grounded call must discard that temporary turn.
+      if (id === transfer.id) routes.routeTo(goal);
       const first = motor.pos.clone();
       let peak = first.y;
       const releasedAt = G.time.now;

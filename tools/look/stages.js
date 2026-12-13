@@ -2108,13 +2108,15 @@ MEDIA_SHOTS.push({
       wash:[[-199.9,226,1.65],[-193.3,210.5,2.85],59],
       shelf:[[-196.2,209.1,1.68],[-184.3,202.2,4.35],52],
       sling:[[-189.6,203.2,2.34],[-184.3,201.57,4.12],55],
-      tally:[[-167.9,202.75,1.3],[-169.65,200.27,.98],48],
+      tally:[[-167.2,202.85,1.2],[-164.8,201.14,.84],45],
       descent:[[-171.9,201.25,1.68],[-179.9,216.2,1.42],59],
     };
     this.haul.visible=key!=='wash-before';
     const [eye,at,fov]=view[key==='wash-before'?'wash':key];
     const read=([x,z,lift])=>[x,A.g.terrain.heightAt(x,z)+lift,z];
-    A.place(eye[0],eye[1],A.face(eye[0],eye[1],at[0],at[1]));
+    const span=Math.hypot(eye[0]-at[0],eye[1]-at[1]);
+    const hold=key==='descent'?0:4.2/span;
+    A.place(eye[0]+(eye[0]-at[0])*hold,eye[1]+(eye[1]-at[1])*hold,A.face(eye[0],eye[1],at[0],at[1]));
     M.cam({pos:read(eye),at:read(at),fov});
     await M.step(12);
     return {key,eye:read(eye),at:read(at),fov,tris:this.haul.children[0]?.geometry.index.count/3};
