@@ -10,6 +10,7 @@ uniform vec4 uBell, uDais;
 uniform vec3 uPillars[4];
 uniform vec4 uSource;
 uniform vec3 uNote;
+uniform vec4 uChime[13];
 uniform float uQuiet;
 varying vec3 vW, vN, vLight, vRay;
 varying float vMat, vShade;
@@ -189,6 +190,13 @@ void main() {
     extra+=play*uSource.z*uNote*(.39+.57*streak+stria*1.63)*(.4+.6*uSource.w);
     extra*=1.-.73*uQuiet;
     spec=.72; rough=.184; bump*=.19;
+  } else if(m>=16) {
+    vec4 note=uChime[clamp(m-16,0,12)];
+    albedo=mix(vec3(.005,.021,.031),note.rgb,.187);
+    rough=.296;
+    spec=.52;
+    bump*=.215;
+    extra=note.rgb*(.39+note.w*2.14)*(.664+.53*polish);
   } else if(m==8) {
     float strip=texture2D(uNoiseTex,uv*vec2(2.91,.275)).r;
     albedo=mix(vec3(.134,.066,.035),vec3(.315,.16,.088),strip);

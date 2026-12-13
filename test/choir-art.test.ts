@@ -1,4 +1,5 @@
 import {expect,test} from 'vitest';
+import {BELL_TAG,bellRail,PIVOT_Y,singingBell} from '../src/render/chimeRail';
 import {Counterweight} from '../src/dungeon/balance';
 import {roomAt} from '../src/dungeon/layout';
 import {balanceHouses,hangingHand} from '../src/render/balanceHouse';
@@ -114,4 +115,46 @@ test('grilles and hanging casting leave the keeper route open below them',()=>{
   }
   expect(clearance).toBeGreaterThan(2.56);
   expect((g.idx.length+h.idx.length)/3).toBeLessThan(9000);
+});
+
+test('every live chime hangs above its own socket with a matching crest, the thirteenth is silent',()=>{
+  const unique=new Set<number>();
+  for(let chord=1;chord<=3;chord++){
+    const rail=new Builder();
+    bellRail(rail,L,chord);
+    audit(rail);
+    let previous=Infinity;
+    L.chimes.forEach((c,i)=>{
+      if(c.chord!==chord)return;
+      const tag=BELL_TAG+i,g=new Builder();
+      singingBell(g,c,tag);
+      if(c.voice==='fifth'){
+        expect(g.idx.length).toBe(0);
+        expect(rail.mat.includes(tag)).toBe(false);
+        return;
+      }
+      audit(g);
+      expect(g.mat.includes(tag)).toBe(true);
+      unique.add(tag);
+      let count=0,seat=0,peak=0,top=-Infinity,below=0;
+      rail.mat.forEach((mat,j)=>{
+        if(mat!==tag)return;
+        const h=rail.pos[3*j+1]-c.y;
+        if(h<.5)seat++;
+        if(h>3) {count++;peak+=h;}
+      });
+      g.mat.forEach((_,j)=>{
+        top=Math.max(top,g.pos[3*j+1]);
+        if(PIVOT_Y+g.pos[3*j+1]<.257)below++;
+      });
+      expect(seat).toBeGreaterThan(25);
+      expect(count).toBeGreaterThan(10);
+      if(chord===2)expect(peak/count).toBeLessThan(previous);
+      previous=peak/count;
+      expect(top).toBeLessThan(.026);
+      expect(top).toBeGreaterThan(-.001);
+      expect(below).toBe(0);
+    });
+  }
+  expect(unique.size).toBe(12);
 });

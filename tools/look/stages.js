@@ -1112,10 +1112,13 @@ for(const [index,step] of ['chord1','chord2','chord3','heart'].entries())MEDIA_S
     this.stop=d.signals.counterweight.stops[i];
     A.god(true);
     A.clear();
-    A.place(h.x-1.35,h.z+(index===2?3.1:-2.7),Math.PI,h.y+.05);
+    if(index<3)d.state.cleared[h.room]=true;
+    A.place(h.x+1.73,h.z+(index===2?3.22:-2.7),Math.PI,h.y+.05);
     d.signals.counterweight.set(index);
     for(let j=0;j<3;j++)d.state.chords[j]=j<index;
     await M.step(65);
+    A.clear();
+    await M.step(3);
     g.paused=true;
   },
   async take(k,M,A) {
@@ -1126,10 +1129,10 @@ for(const [index,step] of ['chord1','chord2','chord3','heart'].entries())MEDIA_S
     const b=(a,h,dist)=>[x+a,y+h,z-dist];
     const set=(pos,at,fov)=>M.cam({pos,at,fov});
     if(k==='wide'){
-      const back=[8.31,6.52,-8.58,8.42][index];
-      set(b(index===2?6.1:5.4,2.07,back),b(2,3.26,.05),70);
+      const back=[-10.1,-7.1,-9.28,8.42][index];
+      set(b(index===2?3.91:2,2.07,back),b(index===2?4:2,3.26,.05),index===1?76:71);
     }
-    if(k==='line')set(b(-1.66,1.22,3.1),b(.4,1.97,0),59);
+    if(k==='line')set(b(-1.66,1.22,index===2?-3.1:3.1),b(.4,1.97,0),59);
     if(k==='mouth')set(b(.41,1.18,1.25),b(0,1.38,0),55);
     if(k==='case')set(point(1.12,-1.39,6),point(0,.94,.1),53);
     if(k==='casting')set(point(-.4,-.42,2.555),point(0,-.083,0),46);

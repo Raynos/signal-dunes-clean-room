@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { Builder, MAT_ID } from './undercroftStone';
+import { BELL_TAG, bellRail, PIVOT_Y, singingBell, STRIKE_Y } from './chimeRail';
 import { balanceHouses, hangingHand } from './balanceHouse';
 import { greatMural } from './greatMural';
 import { foot, resonator } from './acousticMetal';
@@ -103,6 +104,11 @@ export class DungeonVisual {
   private plateY = 0;
   private lids: { mesh: THREE.Mesh; id: string; k: number }[] = [];
   private chimeBase = 0;
+  private notes:THREE.Vector4[]=[];
+  private bells:(THREE.Mesh|null)[]=[];
+  private frameRooms:THREE.Group[]=[];
+  private tilt=new Float32Array(26);
+  private impulse=new Float32Array(26);
   private balance:THREE.Mesh;
   private heart=new THREE.Mesh(heartCut(),new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false}));
   private choir=new THREE.Group();
@@ -123,6 +129,7 @@ export class DungeonVisual {
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: stoneLight,
       uniforms: {
+        uChime: { value:this.notes },
         uTime: U.uTime, uLPos: { value: this.lpos }, uLCol: { value: this.lcol }, uGlass: { value: 0.4 },
         uLantern: { value: new THREE.Vector3() }, uLanternCol: { value: new THREE.Color(0, 0, 0) },
         uNoiseTex: U.uNoiseTex, uBell: { value: new THREE.Vector4(0,0,0,0) },
@@ -177,6 +184,8 @@ export class DungeonVisual {
       } else if (l.kind === 'signal' || l.kind === 'glow') {
         const fy = this.floorUnder(l.x, l.y, l.z);
         const cut=l.room==='chamber', g=cut?choir:b;
+        // The Glass voice on the balcony occupies this socket itself.
+        if(l.room==='loft')return;
         const height=l.y-fy+.6;
         if(cut)foot(g,l.x,fy,l.z,.85);
         else g.cyl(l.x,fy+.2,l.z,.7,.2,MAT_ID.carved,8,.55);
@@ -238,14 +247,26 @@ export class DungeonVisual {
       this.root.add(base);
       this.lids.push({ mesh: lid, id: c.id, k: 0 });
     }
-    // chimes: bronze tubes on cords
-    const cb = new Builder();
-    for (const c of L.chimes) {
-      cb.cyl(c.x, c.y, c.z, 0.13, 0.7 + (c.order % 3) * 0.12, MAT_ID.bronze, 8);
-      cb.cyl(c.x, c.y + 2.2, c.z, 0.02, 1.5, MAT_ID.wood, 4);
-      cb.cyl(c.x, c.y - 0.95 - (c.order % 3) * 0.12, c.z, 0.2, 0.04, MAT_ID.signal_glass, 8);
+    for(const chord of [1,2,3]){
+      const rack=new Builder(),room=new THREE.Group();
+      bellRail(rack,L,chord);
+      room.name='Sounding board '+chord;
+      room.add(new THREE.Mesh(rack.build(),this.mat));
+      this.frameRooms.push(room);
+      this.root.add(room);
     }
-    this.root.add(new THREE.Mesh(cb.build(), this.mat));
+    L.chimes.forEach((c,i)=>{
+      const lit=new THREE.Color(VOICE_COLOR[c.voice]??0x000000);
+      this.notes.push(new THREE.Vector4(lit.r,lit.g,lit.b,0));
+      if(c.voice==='fifth'){ this.bells.push(null);return; }
+      const cast=new Builder();
+      singingBell(cast,c,BELL_TAG+i);
+      const bell=new THREE.Mesh(cast.build(),this.mat);
+      bell.name=c.id;
+      bell.position.set(c.x,c.y+PIVOT_Y,c.z);
+      this.frameRooms[c.chord-1].add(bell);
+      this.bells.push(bell);
+    });
 
     // glows, flames, the shaft of daylight
     const sp: { c: number[]; info: number[]; col: number[] }[] = [];
@@ -260,7 +281,9 @@ export class DungeonVisual {
       else add(l.x, l.y, l.z, 4.5, 0, i, l.color, 0.55);
     });
     this.chimeBase = MAXL;
-    L.chimes.forEach((c, i) => add(c.x, c.y, c.z, 2.2, 0, this.chimeBase + i, 0x8ff0e0, 0.9));
+    L.chimes.forEach((c,i)=>{
+      if(c.voice!=='fifth')add(c.x,c.y+STRIKE_Y,c.z,2.65,0,this.chimeBase+i,VOICE_COLOR[c.voice],.91);
+    });
     const sg = new THREE.BufferGeometry();
     const P: number[] = [], UV: number[] = [], C: number[] = [], I: number[] = [], K: number[] = [], IX: number[] = [];
     sp.forEach((s, n) => {
@@ -345,11 +368,36 @@ export class DungeonVisual {
         this.heart.material.color.setScalar(.8+.14*Math.sin(t*2.82));
       }
     }
-    for (let i = 0; i < this.L.chimes.length; i++) {
-      const c = this.L.chimes[i], done = st.chords[c.chord - 1] || c.order < D.chordProgress[c.chord - 1];
-      const tgt = done ? 1 : 0.06;
-      const cur = this.lvl[this.chimeBase + i];
-      this.lvl[this.chimeBase + i] = cur + (tgt - cur) * Math.min(1, dt * 6);
+    const note=D.signals.note;
+    const listener=G.camera.position;
+    for(let j=0;j<3;j++){
+      const seat=this.L.chimes[j*4];
+      this.frameRooms[j].visible=Math.min(Math.abs(listener.y-seat.y),Math.abs(p.y-seat.y))<23 &&
+        Math.min(Math.abs(listener.z-seat.z),Math.abs(p.z-seat.z))<28;
+    }
+    for(let i=0;i<this.L.chimes.length;i++){
+      const c=this.L.chimes[i], h=this.bells[i];
+      if(!h||!this.frameRooms[c.chord-1].visible)continue;
+      const done=st.chords[c.chord-1]||c.order<D.chordProgress[c.chord-1];
+      const age=note?.id===c.id?note.age:10;
+      const strike=age<1.5?Math.exp(-age*3.8)*(1-age/1.5):0;
+      const k=this.chimeBase+i,cur=this.lvl[k];
+      const tgt=(done?.72:.035)+strike*2.04*(G.ui?.settings?.flash??1);
+      this.notes[i].w=this.lvl[k]=cur+(tgt-cur)*Math.min(1,dt*(tgt>cur?22:6));
+      // Yield to a passing shoulder. The chimes hang at the exact
+      // interaction coordinates and remain free to swing on their pins.
+      const dx=c.x-p.x,dz=c.z-p.z;
+      const hit=Math.abs(p.y-c.y)<1.85?Math.max(0,.98-Math.hypot(dx,dz)):0;
+      const kx=2*i, kz=kx+1;
+      const n=Math.max(1,Math.ceil(dt*120)), step=dt/n;
+      const sway=hit/Math.max(.015,Math.hypot(dx,dz))*.65;
+      for(let j=0;j<n;j++){
+        this.impulse[kx]+=step*((dx*sway-this.tilt[kx])*190-this.impulse[kx]*7.5);
+        this.impulse[kz]+=step*((dz*sway-this.tilt[kz])*190-this.impulse[kz]*7.5);
+        this.tilt[kx]+=step*this.impulse[kx];
+        this.tilt[kz]+=step*this.impulse[kz];
+      }
+      h.rotation.set(-this.tilt[kz]+strike*.175*Math.sin(age*13),0,this.tilt[kx]);
     }
     const chords = (st.chords[0] ? 1 : 0) + (st.chords[1] ? 1 : 0) + (st.chords[2] ? 1 : 0);
     this.mat.uniforms.uGlass.value = 0.35 + chords * 0.22;
