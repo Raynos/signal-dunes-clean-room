@@ -18,7 +18,9 @@ export interface Aftermath {
   recovery: number;
 }
 
-const LIFETIME: Record<string, number> = { caravan_attack: 520, sandstorm_front: 165, singer_surfaces: 105, kite_migration: 270, glassfall: 220, raider_toll: 180 };
+export const EVACUATION_WRECK = 'caravan_intercept';
+const LIFETIME: Record<string, number> = { caravan_attack: 520, [EVACUATION_WRECK]: 520,
+  sandstorm_front: 165, singer_surfaces: 105, kite_migration: 270, glassfall: 220, raider_toll: 180 };
 const AFTER: Record<string, readonly [success: string, other: string, prop: string, prompt: string, item: string]> = {
   sandstorm_front: ['Rare tracks leave the lee of the wall.', 'The lee of the wall is still sheltered.', 'rare_tracks', 'Read the tracks after the storm', ''],
   singer_surfaces: ['A new crest marks the moving crossing.', 'The breach left a polished shell scale.', 'singer_wake', 'Trace the new Singer bank', ''],
@@ -44,7 +46,7 @@ export class RoadAftermaths {
 
   private rebuild(a: Aftermath): void {
     this.clearPrompts(a.id);
-    if (a.id === 'caravan_attack') { this.caravan(a); return; }
+    if (a.id === 'caravan_attack' || a.id === EVACUATION_WRECK) { this.caravan(a); return; }
     const entry = AFTER[a.id];
     if (!entry) return;
     const [success, other, prop, prompt, item] = entry;
@@ -116,6 +118,7 @@ export class RoadAftermaths {
       G.story?.inc('caravans_saved');
       G.story?.set('caravan_rescued_once');
       G.story?.set('caravan_shade_repaired');
+      if (a.id === EVACUATION_WRECK) G.story?.set('intercept_rescued');
       emit('ui:toast', { text: 'Salek and Nadi can walk. They’ll follow the cart trail back to Lastwater.', kind: 'quest' });
       SIGNAL('caravan_rescued', shelter);
       SIGNAL('caravan_saved', start);
@@ -127,6 +130,7 @@ export class RoadAftermaths {
 
   update(dt: number): void {
     for (const a of this.list) {
+      if (a.id === EVACUATION_WRECK && a.outcome === 'lost') continue;
       a.seconds -= dt;
       if (a.id !== 'caravan_attack') continue;
       if ((a.outcome === 'ignored' && a.seconds < 350) || (a.outcome === 'lost' && a.seconds < 120)) {
@@ -166,12 +170,13 @@ export class RoadAftermaths {
   deserialize(raw: unknown): void {
     this.reset();
     if (!Array.isArray(raw)) return;
-    for (const a of raw.slice(0, 6)) {
-      if (!Object.hasOwn(LIFETIME, a?.id) || typeof a.name !== 'string' || !Number.isFinite(a.site?.x) || !Number.isFinite(a.site?.z)) continue;
+    for (const a of raw.slice(0, Object.keys(LIFETIME).length).reverse()) {
+      const id = a?.id === 'caravan_attack' && a.name === 'Evacuation Wagon' ? EVACUATION_WRECK : a?.id;
+      if (!Object.hasOwn(LIFETIME, id) || typeof a.name !== 'string' || !Number.isFinite(a.site?.x) || !Number.isFinite(a.site?.z)) continue;
       if (!['saved', 'lost', 'ignored', 'resumed', 'rescued', 'evacuation', 'cleared', 'passed'].includes(a.outcome)) continue;
       if (!Number.isFinite(a.seconds) || a.seconds <= 0) continue;
-      const next = this.add(a.id, a.name, { x: clamp(a.site.x), z: clamp(a.site.z) }, a.outcome, false);
-      next.seconds = Math.min(a.seconds, LIFETIME[a.id]);
+      const next = this.add(id, a.name, { x: clamp(a.site.x), z: clamp(a.site.z) }, a.outcome, false);
+      next.seconds = Math.min(a.seconds, LIFETIME[id]);
       next.recovery = Math.floor(bounded(a.recovery, 0, 3));
       this.rebuild(next);
     }

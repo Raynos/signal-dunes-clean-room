@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { Events } from '../src/core/events';
 import { G } from '../src/core/g';
 import { Happenings } from '../src/quests/happenings';
+import { EVACUATION_WRECK } from '../src/quests/aftermath';
 import { QuestSystem } from '../src/quests/questSystem';
 import { Story } from '../src/quests/story';
 import { Interactables } from '../src/worldlogic/interact';
@@ -132,7 +133,10 @@ test('the final wagon needs a Singer trough at the wheel line', () => {
   expect(run.status).toBe('saved');
   expect(run.sheltered).toBe(true);
   expect(G.story.has('intercept_saved')).toBe(true);
+  expect(G.story.has('intercept_sheltered')).toBe(true);
   expect(quests.getWaypoints().some((w) => w.questId === 'hap_caravan_intercept')).toBe(false);
+  events.deserialize(structuredClone(events.serialize()));
+  expect(events.intercept?.sheltered).toBe(true);
   G.wakes = null;
 });
 
@@ -147,4 +151,32 @@ test('grounding Uzur early lets the final wagon cross on its own', () => {
   expect(wagon.status).toBe('saved');
   expect(wagon.sheltered).toBe(false);
   expect(G.story.has('intercept_saved')).toBe(true);
+  events.deserialize(structuredClone(events.serialize()));
+  expect(events.intercept).toMatchObject({ status: 'saved', sheltered: false, returned: false });
+  expect(G.story.has('intercept_sheltered')).toBe(false);
+  G.story.set('sleeper_defeated');
+  expect(events.trigger('caravan_attack', SITE)).toBe(false);
+  events.intercept!.returned = true;
+  expect(events.trigger('caravan_attack', SITE)).toBe(true);
+});
+
+test('an evacuation wreck survives later traffic, an old save and a delayed rescue', () => {
+  G.story.set('sleeper_awake');
+  events.update(63);
+  expect(events.intercept?.status).toBe('missed');
+  expect(events.aftermath[0]).toMatchObject({ id: EVACUATION_WRECK, outcome: 'lost' });
+  G.story.set('sleeper_defeated');
+  events.update(900);
+  expect(events.trigger('caravan_attack', SITE)).toBe(true);
+  quests.update(76);
+  const sample = structuredClone(events.serialize()) as { aftermath: { id: string; name: string }[] };
+  const legacy = sample.aftermath.find((a) => a.id === EVACUATION_WRECK)!;
+  legacy.id = 'caravan_attack';
+  events.deserialize(sample);
+  expect(events.aftermath.map((a) => a.id)).toEqual(['caravan_attack', EVACUATION_WRECK]);
+  expect(events.aftermath.find((a) => a.id === EVACUATION_WRECK)?.markers.some((m) => m.kind === 'wrecked_wagon')).toBe(true);
+  for (let i = 0; i < 3; i++) expect(interact.use(`after_${EVACUATION_WRECK}_${i}`)).toBe(true);
+  expect(G.story.has('intercept_rescued')).toBe(true);
+  expect(G.story.get('caravans_saved')).toBe(1);
+  expect(events.aftermath.find((a) => a.id === EVACUATION_WRECK)?.outcome).toBe('rescued');
 });

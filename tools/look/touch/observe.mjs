@@ -19,7 +19,8 @@ export function observe() {
   const enemy = g.actors.list.filter((a) => a.kind !== 'target' && a.faction === 'hostile' && a.alive && a.targetable !== false
     && Math.abs(a.pos.y - player.y) < 9 && distance(a.pos) <= 90).map((a) => ({
     ...point(a.pos), d: distance(a.pos), id: a.id, hp: a.hp, name: a.name, tag: a.tag, rank: a.rank,
-    phase: a.atkPh, beat: a.atk?.id, draw: screen(a.pos, (a.height || 1) * .59),
+    codes: [a.enemyId, a.eliteId, a.bossId, a.defId, a.baseId, a.kind].filter(Boolean),
+    phase: a.atkPh, beat: a.atk?.id, draw: screen(a.pos, (a.height || 1) * .59), aimPoint: point(a.aimPoint(player.clone())),
   })).sort((a, b) => a.d - b.d);
   const nearby = g.interact?.alternatives?.() ?? [];
   const pads = Object.fromEntries(Array.from(document.querySelectorAll('.sd-ui [data-action]')).flatMap((pad) => {

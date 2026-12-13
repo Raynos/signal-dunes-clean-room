@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { skipCut } from './visibility';
 
-const steps = [.059, .123, .236];
+const steps = [.014, .028, .059, .123, .236];
+const GENERAL=2;
 const lods = new WeakMap<THREE.BufferGeometry, Array<THREE.BufferGeometry|undefined>>();
 interface Pick {source:THREE.BufferGeometry; active:THREE.BufferGeometry; level:number}
 const picks = new WeakMap<THREE.SkinnedMesh,Pick>();
@@ -81,10 +82,15 @@ export function crowdDetail(scene:THREE.Scene,cam:THREE.PerspectiveCamera,height
     }
     mesh.getWorldPosition(world);
     const dist=world.distanceTo(cam.position);
-    const size=dist<25?0:dist*footprint/Math.max(.01,mesh.matrixWorld.getMaxScaleOnAxis());
+    // Extra steps for the detailed people in the market. Keep faces
+    // complete at conversational distance and the player at full quality.
+    const tailored=pick.source.userData.tailored && !skipCut('tailor');
+    const minRange=tailored?(pick.level?8.5:10):25;
+    const size=dist<minRange?0:dist*footprint/Math.max(.01,mesh.matrixWorld.getMaxScaleOnAxis());
     let level=pick.level;
     while(level<steps.length&&size>steps[level]*.91) level++;
     while(level>0&&size<steps[level-1]*.77) level--;
+    if(!tailored && level<=GENERAL)level=0;
     if(level===pick.level)return;
     mesh.geometry=pick.active=levelFor(pick.source,level);
     pick.level=level;

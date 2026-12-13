@@ -1,6 +1,6 @@
 import { G } from '../core/g';
 import { POI } from '../world/zone';
-import type { Aftermath } from '../quests/aftermath';
+import { EVACUATION_WRECK, type Aftermath } from '../quests/aftermath';
 import { CaravanEvent } from '../quests/caravanEvent';
 import type { Interactables } from './interact';
 import type { Routes } from './routes';
@@ -122,7 +122,9 @@ export class SideScenes {
 
   private survivors(): void {
     const aftermath = (G.happenings?.aftermath ?? []) as Aftermath[];
-    const shelter = aftermath.find((a) => a.id === 'caravan_attack' && a.outcome === 'lost')?.markers.find((m) => m.kind === 'survivors');
+    const lost = aftermath.find((a) => a.id === EVACUATION_WRECK && a.outcome === 'lost') ??
+      aftermath.find((a) => a.id === 'caravan_attack' && a.outcome === 'lost');
+    const shelter = lost?.markers.find((m) => m.kind === 'survivors');
     const home = CaravanEvent.shadeSpot;
     const p = G.motor?.pos;
     if (shelter) {

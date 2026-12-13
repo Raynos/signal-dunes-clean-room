@@ -6,6 +6,8 @@ import { angleDelta, damp, clamp } from '../core/math';
 import { buildHumanoid, heroOutfit, humanoidGeometry, OUTFITS, type HumanoidBody } from './humanoidBody';
 import { HumanoidAnimator, makeDrive, driveFromCombat, type HumanoidDrive, type HumanoidMode } from './humanoidAnim';
 import { ClothSheet, type ClothSphere } from './cloth';
+import { GarmentWear } from './garmentWear';
+import { immersion } from '../world/waterLevel';
 import { HeartStone } from './heartStone';
 import { ITEMS } from '../rpg/items';
 
@@ -31,6 +33,7 @@ export class PlayerRig {
   readonly back = new THREE.Group();
   readonly hip = new THREE.Group();
   private heart?:HeartStone;
+  readonly wear=new GarmentWear();
   private spheres: ClothSphere[] = [];
   private lastYaw = 0;
   private visY = 0;
@@ -154,6 +157,10 @@ export class PlayerRig {
     const stance = combat?.stance ?? 'none';
     d.aimPitch = G.cam && (m.strafe || stance === 'ranged') ? G.cam.pitch : 0;
 
+    const depth=immersion(m.pos.x,m.pos.y,m.pos.z,G.terrain);
+    this.wear.cross(dt,sp,m.surface,m.grounded,mode==='slide',depth);
+    this.body.material.userData.journey.copy(this.wear.state);
+    (this.cloak.mesh.material as THREE.Material).userData.journey.copy(this.wear.state);
     this.anim.update(dt, d);
     if (heart) this.anim.offerHeart(heart.stateT, this.group.worldToLocal(_v.copy(heart.ritual.palm)));
 

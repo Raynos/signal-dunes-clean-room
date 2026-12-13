@@ -1,8 +1,9 @@
 // The two caravan encounters transfer an existing company onto the rescue line.
 // Keep the wheel centre as origin. A broken axle is left with the road crew.
 // A saved axle joins the nearest lane facing the direction of travel.
-import { clamp01, smoothstep } from '../core/math';
+import { angleDelta, clamp, clamp01, smoothstep } from '../core/math';
 import type { CaravanIntercept } from '../quests/happenings';
+import { TOWN } from '../world/zone';
 
 export type RoadPoint = { x:number; z:number; tx:number; tz:number };
 export const DRAWBAR=3.45;
@@ -40,6 +41,13 @@ export class Escort {
     if(this.run&&!this.released) {
       s.x=this.run.position.x;
       s.z=this.run.position.z;
+    }
+    if (this.run?.status === 'saved' && Number.isFinite(this.releaseAt) && !this.released) {
+      const current = Math.atan2(s.tx, s.tz);
+      const town = Math.atan2(TOWN.x - s.x, TOWN.z - s.z);
+      const heading = current + clamp(angleDelta(current, town), -dt * 0.66, dt * 0.66);
+      s.tx = Math.sin(heading);
+      s.tz = Math.cos(heading);
     }
     const low=this.run?.sheltered && !this.released;
     this.shelter=clamp01(this.shelter+dt*(low?2.4:-1.18));
