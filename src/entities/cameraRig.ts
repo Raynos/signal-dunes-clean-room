@@ -278,6 +278,18 @@ export class CameraRig implements CameraRigApi {
     // the same shoulder. A deliberate look or a raised bow wins.
     const tow=this.follow?.tow??0;
     const settle=this.sinceLook>lerp(.8,.18,tow)&&!cine.active&&!this.adsOn&&this.mode!=='first'&&fp<.04;
+    const catchPoint=G.singer?.cradleShoulder;
+    if (catchPoint && settle && followLock && surfView && m.grounded && speed<.3 && Math.hypot(input.move.x,input.move.y)<.1) {
+      // Show the arriving hook plate as it rounds the trough. A look,
+      // a step or a raised bow releases the approach immediately.
+      const dx=catchPoint.x-m.pos.x, dz=catchPoint.z-m.pos.z;
+      const range=Math.hypot(dx,dz);
+      if (range>2 && range<37 && dz<10) {
+        const turn=clamp(angleDelta(this.yaw,Math.atan2(-dx,-dz))*2.7,-1.64,1.64);
+        this.yaw+=turn*dt*(reduced ? .58 : 1)*smoothstep(37,27,range);
+        this.pitch=damp(this.pitch,clamp(Math.atan2(catchPoint.y-m.pos.y-3,range+5),-.29,.06),reduced?1.2:2.5,dt);
+      }
+    }
     if (this.follow && settle) this.pitch=damp(this.pitch,lerp(-.46,-.255,tow),lerp(1.8,5,tow),dt);
     // ...and swing in behind where it is heading, on every device: left alone, the boom ends up
     // across the body and the creature fills the screen.

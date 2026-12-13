@@ -313,6 +313,13 @@ export class Singer extends Actor {
     return this.mode === 'riding';
   }
 
+  // The first Caller has a known broadside. The approach can guide
+  // an idle camera to the catch even when the player faces the disc.
+  get cradleShoulder() {
+    if (this.mode !== 'called' || this.cradle !== 'run') return;
+    return this.segments[SINGER_TUNING.hookSegMin].pos;
+  }
+
   get towSegment() { return this.hookSeg; }
   get towSide() { return this.hookSide; }
   get climbProgress() {
@@ -923,7 +930,7 @@ export class Singer extends Actor {
         this.diveT = 0;
         this.riderDucked = false;
         this.riderInvulnerable = false;
-        this.startBreach(T.diveLaunch, true);
+        this.startBreach(this.diveClearance(), true);
       }
     } else if (!this.ballistic) {
       this.depthGoal = 'surface';
@@ -1119,8 +1126,12 @@ export class Singer extends Actor {
         this.vy = Math.max(this.vy, -Math.max(18, this.speed * 1.6));
       }
       y += this.vy * dt;
-      if (this.vy < 0 && y < ty) this.ballistic = false; // the spring catches the dive
-      if (this.apexWatch && this.vy <= 0) {
+      // A commanded dive can still be descending below the depth goal
+      // when the kick begins. Keep driving it up. An incidental leap
+      // on a downhill run can still yield to the surface spring.
+      const pushingOut = this.breachKick > 0 && this.depthGoal === 'dive';
+      if (!pushingOut && this.vy < 0 && y < ty) this.ballistic = this.apexWatch = false;
+      if (this.breachKick === 0 && this.apexWatch && this.vy <= 0) {
         this.apexWatch = false;
         if (this.mode === 'riding' && typeof G.slowMo === 'function') G.slowMo(0.55, 0.45);
       }
@@ -1138,6 +1149,19 @@ export class Singer extends Actor {
     this.headPos.set(nx, y, nz);
     const hl = Math.hypot(this.speed, this.vy) || 1;
     this.headDir.set((fx * this.speed) / hl, this.vy / hl, (fz * this.speed) / hl);
+  }
+
+  // On an uphill dive the dune can rise by more than the entire
+  // leap. Read the slope along the next three seconds of the run.
+  // Bound both grade and absolute gain at the approach to a cliff.
+  private diveClearance() {
+    const T = SINGER_TUNING, ter = G.terrain;
+    if (!ter || G.uzur?.state === 'fight') return T.diveLaunch;
+    const { x, z } = this.headPos;
+    const reach = this.speed * 3;
+    const across = ter.heightAt(x - Math.sin(this.heading) * reach, z - Math.cos(this.heading) * reach);
+    const shoulder = clamp(across - ter.heightAt(x,z), 0, Math.min(19, reach * .72));
+    return T.diveLaunch + shoulder;
   }
 
   private startBreach(apexAboveGround: number, ridden = false) {

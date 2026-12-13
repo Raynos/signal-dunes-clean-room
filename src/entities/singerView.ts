@@ -26,8 +26,9 @@ export class SingerView {
   }
 
   pitch(p:number,yaw:number,feet:Vector3,s:Singer|undefined,reach:number,dt:number,crossing?:Vector3) {
-    if(s?.riding)this.release=.72;
-    else if(crossing)this.release=.72;
+    // The passing flank can already fill the boom while the courier
+    // is on foot, before the first hook. Preserve her steering bearing.
+    if(s?.hasPlayer || s?.mode==='called' || s?.mode==='boss' || crossing)this.release=.72;
     else this.release=Math.max(0,this.release-dt);
     const neck=s?.segments;
     if(!s||!neck?.length||!s.tuning){this.clearance=-1.5;return p;}

@@ -384,3 +384,66 @@ it.each([30,60,120])('lifts a low return cast over the Singer at %i Hz',hz=>{
     rig.mesh.skeleton.dispose();s.dispose();d.close();G.uzur=G.singer=undefined;
   }
 },30000);
+
+// A Cradle pass travels along the back of the courier when she looks
+// west across the ravine. Check the whole prompt, including the pan out.
+it.each([[390/844,60],[844/390,30]])('clears the passing flank before the first Hook, aspect %f at %i Hz',(aspect,hz)=>{
+  const d=new Duel(-190.8,30.38,9,undefined,hz),s=G.singer=new Singer();
+  G.story=new Story();
+  G.dungeon={inside:false};
+  G.camera=new PerspectiveCamera(52,aspect,.12,2000);
+  const rig=G.cam=new CameraRig(),p=d.motor.pos;
+  G.input.consumeLook=()=>({yaw:0,pitch:0});
+  let ready=false;
+  G.events.on('ui:prompt',e=>{if(e.text==='Hook the Singer')ready=true;});
+  try{
+    d.rpg.addItem('singer_hook');
+    const yaw=Math.atan2(5.2,.38);
+    rig.snap(yaw,-.114);
+    d.aim.copy(p).add(new Vector3(-5.2,.95,-.38));
+    d.frame(4);
+    G.events.emit('story:cue',{id:'singer_call',arg:'singers_cradle'});
+    let min=100,nearest=100,frames=0;
+    for(let i=0;i<20*hz;i++){
+      if(ready&&frames++===Math.ceil(hz*.14))d.tap('alt');
+      d.frame();
+      rig.update(d.dt);
+      const gap=Math.min(...s.segments.map(k=>G.camera.position.distanceTo(k.pos)-k.radius));
+      min=Math.min(min,gap);
+      if(ready)nearest=Math.min(nearest,gap);
+      if(frames>hz*.45)break;
+    }
+    expect(s.mode).toBe('hooked');
+    if(process.env.SINGER_TRACE)console.log('Cradle',aspect,min,nearest);
+    expect(nearest).toBeGreaterThan(.12);
+    expect(min).toBeGreaterThan(.12);
+  }finally{s.dispose();d.close();G.singer=G.story=G.dungeon=undefined;}
+});
+
+// Leaving a dive with downward velocity used to fire the apex cue while
+// the head was still under the sand, then return immediately to the spring.
+it.each([30,60,120])('drives through a descending launch before the apex, %i Hz',hz=>{
+  const d=new Duel(208,217,10,undefined,hz),s=G.singer=new Singer();
+  const slow=G.slowMo;
+  try{
+    const g=G.terrain.heightAt(208,217);
+    const t=s.tuning;
+    s.mode='riding';
+    s['placeHead'](208,217,0,false);
+    s['depthGoal']='dive';
+    s.headPos.y=g-t.headRadius*t.diveDepth-.3;
+    s['vy']=-7;
+    s.speed=s['targetSpeed']=0;
+    const apices:number[]=[];
+    G.slowMo=()=>apices.push(s.headPos.y-g);
+    s['startBreach'](t.diveLaunch,true);
+    s['moveHead'](d.dt);
+    expect(s['vy']).toBeLessThan(0);
+    expect(s['ballistic']).toBe(true);
+    expect(apices).toEqual([]);
+    for(let i=0;i<hz*8&&s['ballistic'];i++)s['moveHead'](d.dt);
+    expect(apices).toHaveLength(1);
+    expect(apices[0]).toBeGreaterThan(t.diveLaunch-.5);
+    expect(s['ballistic']).toBe(false);
+  }finally{G.slowMo=slow;s.dispose();d.close();G.singer=undefined;}
+});

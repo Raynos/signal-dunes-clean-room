@@ -51,13 +51,20 @@ const cradle={
         const desired=A.face(g.motor.pos.x,g.motor.pos.z,-137,47)-g.cam.yaw;
         i.virtualMove(-Math.sin(desired),Math.cos(desired));
       }
-      if(s.ballistic)this.apex=Math.max(this.apex??0,s.headPos.y-g.terrain.heightAt(s.headPos.x,s.headPos.z));
+      if(s.ballistic){
+        const h=s.headPos;
+        this.launch??={frame:f,head:h.toArray(),ground:g.terrain.heightAt(h.x,h.z),speed:s.speed,yaw:s.heading,vy:s.vy,kick:s.breachKick};
+        this.apex=Math.max(this.apex??-Infinity,h.y-g.terrain.heightAt(h.x,h.z));
+        const p=g.motor.pos;
+        this.seat=Math.max(this.seat??0,p.y-g.terrain.heightAt(p.x,p.z));
+      }
     });
   },
   async take(frame,M,A){
     const g=A.g,s=g.singer;
     await run(M,g,frame,this.start);
-    return {frame,state:s.mode,air:s.ballistic,dive:s.diveT,apex:this.apex,turn:s.heading,
+    if(frame===600&&(!s.riding||!(this.apex>5)||!(this.seat>9)))throw Error('The dive never cleared the dune');
+    return {frame,state:s.mode,air:s.ballistic,dive:s.diveT,launch:this.launch,apex:this.apex,seat:this.seat,turn:s.heading,
       rider:g.motor.pos.toArray(),head:s.headPos.toArray(),modes:this.modes,step:g.quests.currentStep('main_05_undertow')?.id};
   },
 };
@@ -110,6 +117,12 @@ const glass={
   async take(frame,M,A){
     const g=A.g,e=this.target;
     await run(M,g,frame,this.start);
+    if(frame===600){
+      const fork=this.events.find(x=>x[1]==='fork');
+      if(!fork||fork[0]>240||!this.events.some(x=>x[1]==='tyrant'&&x[3]&&x[0]>fork[0]))
+        throw Error('Missing fork or weak hit on the unlit side');
+      if(this.events.some(x=>x[1]==='courier'&&x[2]>0))throw Error('Caught by a branch');
+    }
     return {frame,events:this.events,mode:e.mode,singer:g.singer.mode,hero:g.motor.pos.toArray(),arm:e.pose.side,enemy:e.pos.toArray(),
       joint:e.bs.joint.toArray(),branch:e.bs.tip.toArray(),cast:e.atkPh,open:e.weakOpen,health:g.player.hp};
   },
@@ -142,6 +155,8 @@ const sink={
     const g=A.g;
     await run(M,g,frame,this.start);
     const root=g.uzur.root,summit=g.motor.pos.clone().set(root.x,root.y+146,root.z).project(g.camera);
+    if(frame===600&&(g.dungeon.inside||g.uzur.state!=='waking'||g.uzur.stateT<8||g.weather.kind!=='storm'))
+      throw Error('The rope never led to the storm');
     return {frame,inside:g.dungeon.inside,sky:g.weather.base,weather:g.weather.kind,hero:g.motor.pos.toArray(),cine:g.cam.cine.active,
       state:g.uzur.state,age:g.uzur.stateT,summit:summit.toArray(),step:g.quests.currentStep('main_09_mountain_walks')?.id};
   },
