@@ -90,3 +90,18 @@ The following run used 9db1505 with the physical recoil change, before the outer
 | 37.61–38.74 | Turn and hold Lash 100 ms on Loose rib. The [transfer](rib-approach.jpg) ends on its moving support at (−95.57, 6.86, −116.58) with all 535 health and three drinks. |
 
 The separate headless check put the test rider back on prior lines at their recorded angles and heights. Of 2,606 sampled mounted instants during the chest phase, 164 used to put the boots in a rock. Replaying those poses with the joint reaction gave zero for both sampled points on the courier. The camera is checked in the live run. Six difficult instants were kept in `test/limb-poses.json` for reproducible 30, 60 and 120 Hz checks.
+
+### Returning along the right arm
+
+On 4147aa6 plus the rolling fist change. The first motion trial finished the wall’s Uzur memory in 135.87 s with no drinks. The eye entered a wrist three times in 703 mounted Stride samples. All three were on a change between supporting weight and lifting. A second trial finished in 154.87 s. It rammed twice on each foreleg without leaving the contact, then breached through the slumped shoulder. The two limbs now flinch on actual impact. A separate offset opens the folded elbow during the slump. These are changes to the moving rock, leaving the Singer’s route and heading alone.
+
+For the third run use the same completed desktop profile and `tools/look/desktop/journey.mjs --memory uzur`. The scripted controls use the live simulation for decisions and the real keyboard and mouse bindings for actions. No command or state edit moves the player. The game's time for this clear was **130.91 s**. Four rams, no drinks, no rescues. All 342 samples in the control trace showed 535 HP and three drinks. The independent camera trace kept 1,978 samples through the sequence, including 904 mounted in Stride and 472 mounted in Heart. None put the boots, a point 1.6 m higher, or the eye inside a moving rock hull. The sweep observer in this run saw no direct dive crossing.
+
+| Clock after Continue | Action |
+| --- | --- |
+| 7.95–13.90 | Enter the memory at the wall and hook the Singer off the incoming line. |
+| 33.94–77.40 | Break left front first. Pass the left heel, take right front at 55.06 and finish both rear supports. One ram in this phase. |
+| 77.40–110.31 | Circle beneath the propped arm. Three more rams. Take the final shot on the right chest. The remaining crystal has 287 HP. |
+| 110.31–112.63 | From (3.52, 6.92, −144.16), turn W and D to S and D. Hold Space for 656 ms, switch to melee with 1, release movement and cast on the airborne approach. Land on [the right rib](right-rib-before.jpg). The empty mount’s dorsal fins intruded through the platform at this instant. The actor checks above do not measure that. |
+| 116.58–126.58 | From Cleft, catch Cheek and Brow. Reach [the shoulder during the roar](right-shoulder.jpg), cross to Saddle and catch the Gap at height 55.11 m. |
+| 131.31–146.36 | Complete the Heart animation, the fall and the return to the wall. |
