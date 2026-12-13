@@ -12,11 +12,15 @@ node tools/look/touch/journey.mjs --orientation landscape --until cradle --secon
 node tools/look/touch/journey.mjs --orientation portrait --until jun --rest rest_saltcutters --seconds 440
 node tools/look/touch/journey.mjs --orientation portrait --until kesh --rest rest_kesh --seconds 440
 node tools/look/touch/journey.mjs --orientation portrait --until gate --seconds 440
+node tools/look/touch/journey.mjs --orientation portrait --until tremor --seconds 480
+node tools/look/touch/journey.mjs --orientation portrait --until rest_pulpit_delivery --seconds 180
 ```
 
 The first pass walks from the title to Lastwater and earns the town checkpoint. The second returns through the real title, chooses Continue and reports the restored position. Add `--rest` with an actual camp or bed ID to walk there and take that checkpoint through its interaction. Keep the same URL, session and output directory for a continuation. The output directory defaults to the ignored `shots/touch-journey/` path. It holds screenshots and a JSONL trace next to an isolated Chromium profile. Keep saves in that profile. A different output directory and session start a distinct run. `--fresh` refuses a browser with a save.
 
 Select portrait or landscape with `--orientation`. `--verifyMenus` checks the actual Chart, rotates the viewport, pinches to zoom, uses the zoom and recenter buttons, toggles Mono and restores it, then checks the Journal, Pack portrait rotation and Road Channel. `--verifyMount` is for the `razor` stop at the pen. It waits for the saddle and taps Dismount in each orientation, recording pad size and overlaps, then mounts again. Repeat `--equip <item_id>` to equip specific items already earned into the Pack. Gameplay is paused at a successful stop, when the pause button is available. `--seconds` is a wall-time limit. A stalled objective is recorded with its last state and a screenshot. Ctrl+C lets the pilot finish its current contact sequence and pause.
+
+`--until rest_pulpit_delivery` follows the real compass to the windlass, presses its offered interaction, and waits for the lower landing checkpoint to appear in the native save. It records boarding only after the player enters the carriage. The safety check can refuse an occupied landing.
 
 The pilot can also be driven by individual touches. Run one command at a time while the automated route is stopped. `state` reads the live trace and `tap close Resume` continues from a pause. `look` takes yaw and pitch radians. `walk` takes horizontal and forward stick axes and a duration in milliseconds. An optional fourth argument is a pad to hold alongside the stick. `press` uses visible screen coordinates and a duration. `shot` saves the complete frame.
 
