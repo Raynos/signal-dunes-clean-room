@@ -73,7 +73,9 @@ body[data-startup="covered"] #ui { visibility: hidden; }
 .arrival-progress { height: 2px; background: #fff1da36; margin: 10px 0 9px; }
 .arrival-progress i { display: block; background: var(--brass); height: 2px; transform: scaleX(var(--progress, .025)); transform-origin: left; transition: transform .22s ease-out; }
 .arrival-drift { display: grid; min-width: 0; gap: 5px; color: var(--brass); }
-.arrival-drift canvas { display: block; width: 100%; height: clamp(58px, 8vw, 76px); border: 1px solid #ddba8850; background: #c2a17932; touch-action: none; cursor: crosshair; }
+.arrival-drift canvas { display: block; width: 100%; height: clamp(58px, 8vw, 76px); border: 1px solid #ddba8850;
+  background: repeating-radial-gradient(ellipse at 65% -20%, #f4d2a32b 0 1px, transparent 2px 8px), linear-gradient(#ac8961, #655249);
+  touch-action: none; cursor: crosshair; }
 .arrival-drift p { font-size: 10px; text-align: right; letter-spacing: .12em; text-transform: uppercase; }
 .arrival-retry { display: inline-flex; align-items: center; gap: 24px; min-height: 48px; margin-top: 14px; padding: 8px 17px; border: 1px solid var(--brass); background: var(--cream); color: #1c2737; cursor: pointer; font: 650 14px system-ui, sans-serif; }
 .arrival-retry:focus-visible, .arrival-drift canvas:focus-visible { outline: 2px solid var(--cream); outline-offset: 4px; }

@@ -15,10 +15,10 @@ export function mountArrival() {
   const retry = arrival.querySelector<HTMLButtonElement>('[data-boot-retry]')!;
   const canvas = arrival.querySelector<HTMLCanvasElement>('#boot-drift')!;
   const moving = matchMedia('(prefers-reduced-motion: reduce)');
-  const ctx = canvas.getContext('2d');
   const trace: Trace[] = [];
-  const texture = document.createElement('canvas');
-  const brush = texture.getContext('2d');
+  let texture: HTMLCanvasElement | null = null;
+  let brush: CanvasRenderingContext2D | null = null;
+  let ctx: CanvasRenderingContext2D | null = null;
   let pointer: number | null = null;
   let x = 0;
   let y = 0;
@@ -30,7 +30,7 @@ export function mountArrival() {
   const signal = listeners.signal;
 
   function size() {
-    if (!ctx || !brush) return;
+    if (!texture || !ctx || !brush) return;
     const scale = Math.min(2, devicePixelRatio || 1);
     const w = canvas.width = texture.width = Math.max(1, Math.round(canvas.clientWidth * scale));
     const h = canvas.height = texture.height = Math.max(1, Math.round(canvas.clientHeight * scale));
@@ -70,7 +70,7 @@ export function mountArrival() {
   function draw(now: number) {
     cancelAnimationFrame(frame);
     frame = 0;
-    if (!ctx || !brush) return;
+    if (!ctx || !texture) return;
     const duration = moving.matches ? 3800 : 4400;
     while (trace.length && now - trace[0].at >= duration) trace.shift();
     const { width: w, height: h } = canvas;
@@ -98,6 +98,13 @@ export function mountArrival() {
   }
 
   function mark(fromX: number, fromY: number, toX: number, toY: number) {
+    if (!texture) {
+      texture = document.createElement('canvas');
+      brush = texture.getContext('2d');
+      ctx = canvas.getContext('2d');
+      size();
+    }
+    if (!ctx || !brush) return;
     trace.push({ x: fromX, y: fromY, toX, toY, at: performance.now() });
     if (trace.length > 420) trace.splice(0, trace.length - 420);
     if (!frame) frame = requestAnimationFrame(draw);
@@ -139,7 +146,6 @@ export function mountArrival() {
   }, { signal });
   retry.addEventListener('click', () => location.reload(), { signal });
   addEventListener('resize', size, { signal });
-  size();
 
   return {
     progress(fraction: number, name: string) {

@@ -16,7 +16,7 @@ import { startSpot, unstuck } from '../entities/unstuck';
 import { biomeNameAt } from '../world/zone';
 import { icon } from './icons';
 import { Chart } from './chart';
-import { HeroPreview } from './heroPreview';
+import type { HeroPreview } from './heroPreview';
 import { controlGuide, formatDuration, journalBody, type JournalTab } from './journal';
 import { creditsBody, deathBody, endingBody, preloadEndingArt, seal } from './presentation';
 import { witnessDrawing } from './witness';
@@ -96,7 +96,9 @@ export class Screens {
   private channel: 'zone' | 'party' | 'log' = 'zone';
 
   private chart: Chart;
-  private preview = new HeroPreview();
+  private preview?: HeroPreview;
+  private previewLoading = false;
+  private previewTurns = 0;
   private optionPage: OptionPage = 'controls';
   private bindingKind: BindingKind = 'keys';
   private bindPending: PendingBind | null = null;
@@ -195,7 +197,7 @@ export class Screens {
       this.shopTab = 'buy';
       this.shopSel = null;
     }
-    if (this.cur === 'inventory' && p !== 'inventory') { G.rpg?.markSeen?.(); this.preview.mount(null); }
+    if (this.cur === 'inventory' && p !== 'inventory') { G.rpg?.markSeen?.(); this.preview?.mount(null); }
     if (p === 'title') this.armNew = false;
     if (p === 'map' && this.cur !== 'map') this.chart.enter();
     if (p !== 'map' && this.cur === 'map') this.chart.unmount();
@@ -234,7 +236,7 @@ export class Screens {
       G.dialog.close(); // emits dialog:close -> hide()
       if (this.cur === null) return;
     }
-    if (p === 'inventory') { G.rpg?.markSeen?.(); this.preview.mount(null); }
+    if (p === 'inventory') { G.rpg?.markSeen?.(); this.preview?.mount(null); }
     this.hide();
   }
 
@@ -460,10 +462,27 @@ export class Screens {
     const tabs = HUB_TABS.map(([id, ic, name, key]) => `<button type="button" class="tab${id === c ? ' on' : ''}" data-act="tab" data-arg="${id}" aria-pressed="${id === c}">${icon(ic)}<span>${name}</span>${key ? `<span class="key" aria-hidden="true">${key}</span>` : ''}</button>`).join('');
     const s = this.show('win', `<div class="dim" data-act="close"></div><div class="win paper${skin}">${this.head(title, sub)}<div class="tabs">${tabs}</div><div class="body">${body}</div></div>`);
     if (c === 'map') this.chart.mount(s);
-    if (c === 'inventory') this.preview.mount(s.querySelector('.pack-preview canvas'));
+    if (c === 'inventory') this.mountPreview(s);
   }
 
   // ---- pack -----------------------------------------------------------------------------------
+
+  private mountPreview(screen: HTMLElement) {
+    if (this.preview) {
+      this.preview.mount(screen.querySelector('.pack-preview canvas'));
+      return;
+    }
+    if (this.previewLoading) return;
+    this.previewLoading = true;
+    void import('./heroPreview').then(({ HeroPreview }) => {
+      this.preview = new HeroPreview();
+      this.preview.turn(this.previewTurns);
+      this.previewTurns = 0;
+      if (this.cur === 'inventory') this.preview.mount(this.scr.win.querySelector('.pack-preview canvas'));
+    }).catch((error) => console.warn('[pack] preview unavailable:', error)).finally(() => {
+      this.previewLoading = false;
+    });
+  }
 
   private slotHtml(id: string, count: number, opts: { isNew?: boolean; up?: boolean; sel?: boolean; act?: string } = {}): string {
     const d = ITEMS[id];
@@ -927,7 +946,11 @@ export class Screens {
       case 'unequip': r.unequip(arg); break;
       case 'use': if (!r.useItem(arg)) this.ui.toast('That would do nothing right now.', 'warn'); break;
       case 'sort': r.sortBag(); break;
-      case 'pack-turn': this.preview.turn(Number(arg)); return;
+      case 'pack-turn': {
+        if (this.preview) this.preview.turn(Number(arg));
+        else this.previewTurns += Number(arg);
+        return;
+      }
       case 'quest': this.selQuest = arg; break;
       case 'journal-view': this.journalTab = arg as JournalTab; this.stopReplay(); break;
       case 'journal-find': this.selectedFind = arg; break;

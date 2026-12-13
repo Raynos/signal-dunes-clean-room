@@ -7,7 +7,7 @@ export const seal = '<span class="signal-seal" aria-hidden="true"><i></i><i></i>
 const frame = '<div class="arrival-frame" aria-hidden="true"></div>';
 const tall = '(max-aspect-ratio: 3/4)';
 const short = '(max-height: 500px) and (min-aspect-ratio: 3/4)';
-const returnArt = (view: 'wide' | 'tall' | 'short') => `/signal/lastwater-return-${view}.webp`;
+const returnArt = (view: 'wide' | 'tall' | 'short') => `${import.meta.env.BASE_URL}signal/lastwater-return-${view}.webp`;
 const endScene = `<picture class="end-scene" aria-hidden="true"><source media="${tall}" srcset="${returnArt('tall')}"><source media="${short}" srcset="${returnArt('short')}"><img alt="" src="${returnArt('wide')}"></picture>`;
 let warmedEnding: HTMLImageElement | undefined;
 
