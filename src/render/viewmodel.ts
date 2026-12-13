@@ -295,7 +295,7 @@ export function viewArm(): THREE.Mesh {
 }
 
 /** An arrow, nock at the origin, head toward -z. */
-export function viewArrow(): THREE.Mesh {
+function arrowKit() {
   const k = new Kit();
   k.sweep(alongZ([[0.004, 0.0034, BONE], [0, 0.0046, BONE], [-0.012, 0.0046, BONE], [-0.012, 0.0041, 0xd9c79c], [-0.715, 0.0041, 0xd9c79c], [-0.715, 0.0052, IRON], [-0.742, 0.0052, IRON]]), 8, GLOSS);
   // a flat broadhead and its socket
@@ -303,9 +303,29 @@ export function viewArrow(): THREE.Mesh {
   k.sweep(alongZ([[-0.74, 0.0052, STEEL], [-0.762, 0.0036, STEEL]]), 8, METAL);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
-    k.box(0.0012, 0.022, 0.085, MATTE, i === 0 ? BONE : RED, Math.cos(a) * 0.0135, Math.sin(a) * 0.0135, -0.062, 0.2, 0, a - Math.PI / 2);
+    const tone=i===0?BONE:RED, stripe=i===0?RED:0xf1bb78;
+    const vane=sweep([
+      [0,.008,-.019,.0004,.004,tone],[0,.013,-.026,.00055,.009,tone],
+      [.0006,.013,-.04,.0007,.009,stripe],[.0007,.013,-.046,.0007,.009,stripe],
+      [.001,.012,-.051,.0007,.008,tone],[.0015,.010,-.071,.00062,.006,tone],
+      [.001,.005,-.104,.0003,.0015,tone],
+    ],6,[0,1,0]);
+    k.put(vane,MATTE,undefined,0,0,0,0,0,a-Math.PI/2);
   }
-  return k.mesh();
+  return k;
+}
+
+export function viewArrow(): THREE.Mesh {
+  return arrowKit().mesh();
+}
+
+/** Keep the paint and silhouette of the held mesh in one world draw.
+ * The moving shot uses its centre while the hand holds the tail. */
+export function flightArrow(){
+  const parts=arrowKit().b.flat();
+  const geometry=mergeGeometries(parts,false)!.translate(0,0,.404);
+  for(const p of parts)p.dispose();
+  return {geometry,material:materials()[GLOSS]};
 }
 
 // ---------------------------------------------------------------------------------------------

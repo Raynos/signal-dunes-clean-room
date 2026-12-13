@@ -1894,15 +1894,11 @@ export class Combat implements CombatApi {
     this.applySpread(_aimD, this.spread * lerp(1, T.bowDrawSteady, c));
     const lift = this.aim.ballisticLift(_aimO, speed, f.gravity);
     if (lift > 0) this.pitchDir(_aimD, lift);
-    this.launch('arrow', _aimO, _aimD, speed, f.gravity, dmg, perfect ? 1 : 0, '', w.procs.some((p) => p.tag === 'ring') && perfect ? 1 : 0);
+    this.launch(perfect ? 'sung_arrow' : 'arrow', _aimO, _aimD, speed, f.gravity, dmg, perfect ? 1 : 0, '', w.procs.some((p) => p.tag === 'ring') && perfect ? 1 : 0);
     this.bloom += T.bowShotBloomDeg * DEG;
     try { G.cam?.kick(ms.recoil, (this.rng() - 0.5) * ms.recoil * T.recoilYawJitter); } catch { /* optional */ }
     emit('combat:shoot', { attacker: G.player as Actor, weapon: w.id, charged: c });
     haptic(perfect ? 'medium' : 'light');
-    if (perfect) {
-      const m = G.motor;
-      fx('signal', m.pos.x, m.pos.y + 1.5, m.pos.z);
-    }
     this.begin('shot', 'bow_release', 'bow_release', 0, 0.001, f.recovery, 0, 'ranged');
     this.act.moveScale = 0.85;
     this.idleFire = 0;

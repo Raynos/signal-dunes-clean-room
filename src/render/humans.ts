@@ -472,6 +472,7 @@ export class PlayerWeapons {
     this.viewHold.rotation.order = 'ZYX';
     // The bow's arrow and the two-part string.
     this.arrow = viewArrow();
+    this.arrow.name = 'Courier • drawn';
     this.arrow.rotation.x = Math.PI / 2;
     const sg = new THREE.BoxGeometry(0.0018, 0.0018, 1);
     const sm = new THREE.MeshBasicMaterial({ color: 0xe8dcc0 });
@@ -582,7 +583,8 @@ export class PlayerWeapons {
     h.updateMatrix();
     if (bow) {
       this.nockT = firing ? 0 : Math.min(1, this.nockT + dt * 2.6);
-      const hasArrow = this.nockT > 0.45 && (c.ammo ?? 1) > 0;
+      // The infinite quiver uses -1. Only zero is empty.
+      const hasArrow = this.nockT > 0.45 && c.ammo !== 0;
       const nockY = BOW_STRING.y - 0.006 - drawn * 0.2 + (firing ? Math.sin(Math.min(1, act!.t * 14) * 9) * 0.012 * (1 - Math.min(1, act!.t * 5)) : 0);
       this.arrow.visible = hasArrow;
       this.arrow.position.set(0.014, nockY + (1 - Math.min(1, (this.nockT - 0.45) * 4)) * -0.25, 0);

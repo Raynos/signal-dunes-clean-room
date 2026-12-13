@@ -416,6 +416,65 @@ MEDIA_SHOTS.push({
   }
 });
 
+// Real draw, full charge and release from the road. The second release
+// uses the accessibility setting with flashes off. Keep the normal eye.
+MEDIA_SHOTS.push({
+  id:'play/singShot',hour:'dusk',keep:true,
+  sequence:['draw','loose',1,2,4,6,10,13,19,'late','partial','muted','follow'],
+  async setup(M,A) {
+    const g=A.g;
+    A.clear();
+    duelKit(A,15);
+    A.place(4,230,0);
+    g.cam.snap(0,.26);
+    g.combat.setStance('ranged',true);
+    g.input.virtualPress('alt',true);
+    this.shot=[];
+    g.events.on('combat:shoot',e=>this.shot.push([g.time.frame,e.charged]));
+    await M.frames(45);
+    this.draw=async (n,start=false)=>{
+      g.input.virtualPress('attack',true);
+      if(start)await M.until(()=>g.combat.charge>=n,140);
+      else for(let i=0;i<90&&g.combat.charge<n;i++)await M.step(1);
+      if(g.combat.charge<n)throw Error('No draw');
+    };
+    await this.draw(1,true);
+  },
+  async take(key,M,A){
+    const g=A.g;
+    if(key==='late'||key==='partial'||key==='muted'){
+      await M.step(33);
+      if(key==='muted')g.ui.settings.flash=0;
+      await this.draw(key==='partial'?.39:1);
+      if(key==='late')await M.step(21);
+    }
+    const latest=()=>g.fx.shots.filter(k=>k.on&&!k.hostile).sort((a,b)=>a.age-b.age)[0];
+    if(key==='follow'){
+      await M.step(5);
+      const s=latest(),at=s.mesh.position;
+      g.paused=true;
+      const eye=at.clone().add(new g.THREE.Vector3(M.v==='p'?2.8:1.25,.45,.65));
+      M.cam({pos:eye.toArray(),at:at.toArray(),fov:49});
+      g.stage.late.push(()=>{g.scene.getObjectByName('courier-eye').visible=false;});
+      await M.step(1);
+    }else if(key!=='draw' && typeof key==='string') {
+      g.input.virtualPress('attack',false);
+      await M.step(1);
+      this.start=g.time.frame;
+    }else if(typeof key==='number'){
+      const n=key-(g.time.frame-this.start);
+      if(n>0)await M.step(n);
+    }
+    const s=latest(),p=s?.mesh.position.clone();
+    const drawn=g.scene.getObjectByName('Courier • drawn')?.visible;
+    if(key==='draw'&&!drawn)throw Error('Empty quiver on full draw');
+    if(key==='loose'&&(!s?.on||drawn))throw Error('No handoff to flight');
+    return {drawn,draw:g.combat.charge,shot:this.shot.map(s=>s.slice()),when:g.time.frame,
+      kind:s?.kind,elapsed:s?.age,origin:g.cam.aimOrigin,eye:g.camera.position,center:p?.clone().project(g.camera),position:p,
+      active:g.fx.rings.filter(r=>r.on).length,screen:g.ui.settings.flash,anim:g.combat.action?.anim};
+  },
+});
+
 // Same right-rib landing and eye from the desktop memory at +112.712 s.
 // Compare the recorded wake to the turn under the moving weight, then look
 // alongside the passing dorsal plates. Only the local pose is reconstructed.
