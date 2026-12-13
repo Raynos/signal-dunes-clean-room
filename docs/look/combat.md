@@ -494,3 +494,7 @@ Sections 5, 8 and 9. The first unlocked skitter hit in 1797183409310-003-wreck.j
 ### Riderless camel
 
 On the second run, 1797184094307-004-rusk.jpg showed the courier's face passing through the camel during the opening. The camel was still an enemy in its motion controller at (175.67, −2.61), stationary more than half a minute after becoming a stray. Releasing the controller before asking it to flee lets the camel bolt and then settle as a mount. The real pull position (180.68, −6.52) reproduced the idle enemy state at all three simulation frequencies. After the fix the camel travels over six metres in the first 1.45 seconds, opens more than five metres to the captain, then becomes mountable. In the staged aerial pull at /tmp/combat-evidence/gate3/play/gate-d-614.jpg the animal is passing to camera left. By frame 677 it clears the frame. This take predates the new tall barding. The 98 hunt, string, saddle, lens and tow tests and typecheck passed.
+
+### Second journey, one loaded build
+
+[Route, missed approaches, controls, timings and six unedited screenshots](combat-proof/journey.md). New through the ending on the source at 555b984, assisted desktop keyboard and mouse. Zero falls, zero automatic movement rescues. The Singer sheltered the wagon and the courier followed the moving left rib into the final climb. The save confirms the crew returned.
