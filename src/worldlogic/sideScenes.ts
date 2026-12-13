@@ -31,16 +31,22 @@ const SCENES: readonly Omit<SideScene, 'active'>[] = [
 ];
 
 const CUTTERS: readonly WalkerDef[] = [
-  { id: 'bram', name: 'Bram', role: 'Saltcutter', kind: 'drover', seed: 1804, color: 0xb8a58a, kit: 'felt cuffs and a wooden lever', start: { x: 132, z: 180 } },
-  { id: 'suni', name: 'Suni', role: 'Saltcutter', kind: 'villager', seed: 2805, color: 0xa7726e, kit: 'red mask and wrapped hands', start: { x: 96, z: 170 } },
+  { id: 'bram', name: 'Bram', role: 'Saltcutter', kind: 'drover', seed: 1804, color: 0xb8a58a, kit: 'felt cuffs and a wooden lever', pace: 1.62,
+    wardrobe: { trim: 0x666671, head: 'wrap', garment: 'jacket', gear: 'lever' }, start: { x: 132, z: 180 } },
+  { id: 'suni', name: 'Suni', role: 'Saltcutter', kind: 'villager', seed: 2805, color: 0xa7726e, kit: 'red mask and wrapped hands', pace: 1.82,
+    wardrobe: { trim: 0x985841, head: 'wrap', garment: 'jacket', gear: 'pouch', veil: true }, start: { x: 96, z: 170 } },
 ];
 const HOUSEHOLD: readonly WalkerDef[] = [
-  { id: 'luma', name: 'Luma', role: 'Hull household', kind: 'villager', seed: 6108, color: 0x9a7b4f, kit: 'ocher headwrap, goatskin cup', start: { x: -81, z: 62 } },
-  { id: 'enn', name: 'Enn', role: 'Hull household', kind: 'drover', seed: 7518, color: 0x858c77, kit: 'reed bundle and wet scarf', start: { x: -86, z: 57 } },
+  { id: 'luma', name: 'Luma', role: 'Hull household', kind: 'villager', seed: 6108, color: 0x9a7b4f, kit: 'ocher headwrap, goatskin cup', pace: 1.69,
+    wardrobe: { trim: 0x85523c, head: 'turban', garment: 'sash', gear: 'cup' }, start: { x: -81, z: 62 } },
+  { id: 'enn', name: 'Enn', role: 'Hull household', kind: 'drover', seed: 7518, color: 0x858c77, kit: 'reed bundle and wet scarf', pace: 1.6,
+    wardrobe: { trim: 0x705d39, head: 'wrap', garment: 'sash', gear: 'reeds' }, start: { x: -86, z: 57 } },
 ];
 const DROVERS = [
-  { id: 'salek', name: 'Salek', role: 'Lead drover', kind: 'drover', seed: 8289, color: 0x97745a, kit: 'sun-faded indigo headcloth and torn lead trace' },
-  { id: 'nadi', name: 'Nadi', role: 'Wagon mechanic', kind: 'villager', seed: 8973, color: 0xae734d, kit: 'ochre sash, copper shears and a rag at the knee' },
+  { id: 'salek', name: 'Salek', role: 'Lead drover', kind: 'drover', seed: 8289, color: 0x5a738e, kit: 'sun-faded indigo headcloth and torn lead trace', pace: 1.71,
+    wardrobe: { trim: 0xa79873, head: 'wrap', garment: 'shawl', gear: 'trace' } },
+  { id: 'nadi', name: 'Nadi', role: 'Wagon mechanic', kind: 'villager', seed: 8973, color: 0xb18a4b, kit: 'ochre sash, copper shears and a rag at the knee', pace: 1.79,
+    wardrobe: { trim: 0x7f553f, head: 'turban', garment: 'apron', gear: 'shears' } },
 ] as const;
 
 export class SideScenes {

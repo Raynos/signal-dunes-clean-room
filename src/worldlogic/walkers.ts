@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
-import type { CreatureAction, CreaturePose, CreatureVisual } from '../core/contracts';
-import { damp, dampAngle } from '../core/math';
+import type { CreatureAction, CreaturePose, CreatureVisual, WalkerAppearance } from '../core/contracts';
+import { angleDelta, clamp, damp, dampAngle } from '../core/math';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import { findOpenGround, onTerrain } from '../core/openGround';
 import { groundY } from './util';
@@ -68,6 +68,8 @@ export interface WalkerDef {
   seed: number;
   color: number;
   kit: string;
+  pace: number;
+  wardrobe: Omit<WalkerAppearance, 'color'>;
   start: Point;
 }
 
@@ -93,7 +95,7 @@ export class Walker extends Actor {
     this.faction = 'friendly';
     this.targetable = false;
     this.radius = 0;
-    this.body = G.visuals?.humanoid(def.kind, def.seed) ?? null;
+    this.body = G.visuals?.humanoid(def.kind, def.seed, { ...def.wardrobe, color: def.color }) ?? null;
     if (this.body) {
       this.height = this.body.height;
       this.root.add(this.body.root);
@@ -107,6 +109,7 @@ export class Walker extends Actor {
     this.path.stop();
     this.root.position.copy(this.pos);
     this.distance = 0;
+    this.speed = this.def.pace;
     this.task = 'walking';
     this.gesture = '';
     this.progress = 0;
@@ -118,15 +121,16 @@ export class Walker extends Actor {
     const pose = this.body?.pose as JobPose | undefined;
     if (this.lastGesture !== this.gesture) { this.t = 0; this.lastGesture = this.gesture; }
     this.t += dt;
-    if (!this.path.moving && this.facing) {
-      const yaw = Math.atan2(this.pos.x - this.facing.x, this.pos.z - this.facing.z);
-      this.yaw = dampAngle(this.yaw, yaw, 9, dt);
-    }
+    const facing = !this.path.moving ? this.facing : null;
+    const look = facing ? Math.atan2(this.pos.x - facing.x, this.pos.z - facing.z) : this.yaw;
+    this.yaw = dampAngle(this.yaw, look, 9, dt);
     if (pose) {
       pose.speed = this.path.pace;
       pose.task = this.task;
       pose.gesture = this.gesture;
       pose.progress = this.progress;
+      pose.taskTime = this.t;
+      pose.aimYaw = clamp(angleDelta(this.yaw, look), -.8, .8);
       pose.action = this.path.moving ? 'idle' : this.stance;
       pose.actionT = this.progress || (this.t % 4) / 4;
     }

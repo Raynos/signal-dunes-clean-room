@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { G } from '../core/g';
-import type { CreatureAction, CreaturePose, CreatureVisual } from '../core/contracts';
+import type { CreatureAction, CreaturePose, CreatureVisual, WalkerAppearance } from '../core/contracts';
 import { buildHumanoid, OUTFITS, type HumanoidBody, type Outfit } from '../entities/humanoidBody';
 import { HumanoidAnimator, makeDrive, type HumanoidMode } from '../entities/humanoidAnim';
 import { NPCS } from '../world/cast';
@@ -12,6 +12,8 @@ import { ITEMS, RARITY_RANK } from '../rpg/items';
 import { atmo } from './atmosphere';
 import { replaceChunk } from './air';
 import { makePose } from './creatures/beastKit';
+import { TravelerGear, travelerOutfit } from './travelers';
+import { poseTraveler } from './travelerGestures';
 import { makeHeldWeapon, makeViewWeapon, viewArm, viewArrow, viewDrawHand, viewForeHand, viewTrigHand, VIEW_ARMS, BOW_STRING } from './viewmodel';
 
 // ---------------------------------------------------------------------------------------------
@@ -163,7 +165,7 @@ const ACT_CLIP: Partial<Record<CreatureAction, [string, 'unit' | 'phase' | 'loop
   talk: ['n_talk', 'loop'],
 };
 
-export interface HumanOpts { weapon?: string | null; scale?: number; idle?: string | null; offhand?: boolean; aura?: number }
+export interface HumanOpts { weapon?: string | null; scale?: number; idle?: string | null; offhand?: boolean; aura?: number; traveler?: WalkerAppearance }
 
 export class HumanVisual implements CreatureVisual {
   readonly root = new THREE.Group();
@@ -184,11 +186,15 @@ export class HumanVisual implements CreatureVisual {
   private flashV = 0;
   private scale: number;
   private readonly pulse = { value: new THREE.Vector2() };
+  private readonly traveler?: TravelerGear;
+  private readonly leftPorter: boolean;
 
   constructor(outfit: Outfit, o: HumanOpts = {}) {
     this.scale = o.scale ?? 1;
     this.body = buildHumanoid(outfit, { unique: true });
     this.anim = new HumanoidAnimator(this.body);
+    this.leftPorter = o.traveler?.carrySide === 'left';
+    if (o.traveler) this.traveler = new TravelerGear(this.body, o.traveler);
     if (o.weapon) {
       const mat = this.body.material, prev = mat.onBeforeCompile, key = mat.customProgramCacheKey();
       mat.onBeforeCompile = (shader, r) => {
@@ -260,7 +266,9 @@ export class HumanVisual implements CreatureVisual {
       d.action = clip[0];
       d.actionT = clip[1] === 'phase' ? 1 + p.actionT * 2 : clip[1] === 'loop' ? this.actTime % 4 : p.actionT;
     } else { d.action = null; d.actionT = 0; }
+    if (this.traveler) poseTraveler(d, p, this.body.outfit.seed, this.leftPorter);
     this.anim.update(dt, d);
+    this.traveler?.update(p, dt);
     // the sand takes the body
     const k = p.dead > 2.3 ? Math.min(1, (p.dead - 2.3) / 1.6) : 0;
     this.inner.position.y = -k * k * 0.7 * this.scale;
@@ -278,6 +286,7 @@ export class HumanVisual implements CreatureVisual {
   }
 
   dispose(): void {
+    this.traveler?.dispose();
     this.body.dispose();
     this.root.removeFromParent();
   }
@@ -370,9 +379,13 @@ export function makeNpc(id: string): CreatureVisual | null {
   return new HumanVisual(look.o(), { weapon: look.w ?? null, idle: look.idle });
 }
 
-export function makeHumanKind(kind: string, seed: number): CreatureVisual | null {
+export function makeHumanKind(kind: string, seed: number, appearance?: WalkerAppearance): CreatureVisual | null {
   const base = O[kind] ?? O.villager;
-  return new HumanVisual(vary(base, seed | 0), { weapon: KIND_WEAPON[kind] ?? null, idle: KIND_IDLE[((seed | 0) % 4 + 4) % 4] });
+  const idle = KIND_IDLE[((seed | 0) % 4 + 4) % 4];
+  if (appearance) {
+    return new HumanVisual(travelerOutfit(base, seed, appearance), { idle, traveler: appearance });
+  }
+  return new HumanVisual(vary(base, seed | 0), { weapon: KIND_WEAPON[kind] ?? null, idle });
 }
 
 // ---------------------------------------------------------------------------------------------

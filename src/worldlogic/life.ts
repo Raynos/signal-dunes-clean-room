@@ -6,12 +6,18 @@ import type { Weather } from './weather';
 import { standNear, Walker, type WalkerDef } from './walkers';
 
 const WORKERS: readonly WalkerDef[] = [
-  { id: 'bayu', name: 'Bayu', role: 'Well porter', kind: 'drover', seed: 3108, color: 0xbd6647, kit: 'wide sash and shoulder pole', start: { x: -11.8, z: 48 } },
-  { id: 'dima', name: 'Dima', role: 'Well porter', kind: 'villager', seed: 7513, color: 0x315766, kit: 'patched indigo mantle', start: { x: -10.2, z: 48 } },
-  { id: 'asha', name: 'Asha', role: 'Jar runner', kind: 'villager', seed: 3458, color: 0xba973b, kit: 'braided jar sling', start: { x: -10, z: 36 } },
-  { id: 'minah', name: 'Minah', role: 'Lamp keeper', kind: 'villager', seed: 5127, color: 0xb98378, kit: 'copper snuffer and apron', start: { x: -6, z: 9 } },
-  { id: 'seref', name: 'Seref', role: 'Gate guard', kind: 'guard', seed: 4856, color: 0x476f63, kit: 'short spear and teal headwrap', start: { x: -3, z: 56 } },
-  { id: 'reel', name: 'Nim', role: 'Line runner', kind: 'villager', seed: 1691, color: 0xd0ab60, kit: 'rolled kite line', start: { x: 19, z: 31 } },
+  { id: 'bayu', name: 'Bayu', role: 'Well porter', kind: 'drover', seed: 3108, color: 0xbd6647, kit: 'wide sash and shoulder pole', pace: 1.95,
+    wardrobe: { trim: 0xc5a166, head: 'wrap', garment: 'sash', gear: 'pole' }, start: { x: -11.8, z: 48 } },
+  { id: 'dima', name: 'Dima', role: 'Well porter', kind: 'villager', seed: 7513, color: 0x315766, kit: 'patched indigo mantle', pace: 1.78,
+    wardrobe: { trim: 0x9b9b96, head: 'hood', garment: 'shawl', gear: 'patch', carrySide: 'left' }, start: { x: -10.2, z: 48 } },
+  { id: 'asha', name: 'Asha', role: 'Jar runner', kind: 'villager', seed: 3458, color: 0xaa793b, kit: 'braided jar sling', pace: 2.28,
+    wardrobe: { trim: 0x864639, head: 'turban', garment: 'sash', gear: 'jug' }, start: { x: -10, z: 36 } },
+  { id: 'minah', name: 'Minah', role: 'Lamp keeper', kind: 'villager', seed: 5127, color: 0x966c65, kit: 'copper snuffer and apron', pace: 1.48,
+    wardrobe: { trim: 0x634646, head: 'turban', garment: 'apron', gear: 'snuffer' }, start: { x: -6, z: 9 } },
+  { id: 'seref', name: 'Seref', role: 'Gate guard', kind: 'guard', seed: 4856, color: 0x476f63, kit: 'short spear and teal headwrap', pace: 1.96,
+    wardrobe: { trim: 0xa5a47c, head: 'wrap', garment: 'jacket', gear: 'spear' }, start: { x: -3, z: 56 } },
+  { id: 'reel', name: 'Nim', role: 'Line runner', kind: 'villager', seed: 1691, color: 0xd0ab60, kit: 'rolled kite line', pace: 2.34,
+    wardrobe: { trim: 0x4d6b6b, head: 'wrap', garment: 'jacket', gear: 'reel' }, start: { x: 19, z: 31 } },
 ];
 
 type Stop = readonly [x: number, z: number, task: string, pause: number, faceX?: number, faceZ?: number];
@@ -59,7 +65,7 @@ export class LastwaterLife {
   /** World position of the skin, after both workers have taken hold. Named hands are exposed to presentation. */
   readonly delivery = { pos: new THREE.Vector3(), left: new THREE.Vector3(), right: new THREE.Vector3(), state: 'receiving', progress: 0, visible: false };
   readonly recoveredKite = { pos: new THREE.Vector3(), yaw: 0, visible: false };
-  readonly nightLamp = { pos: new THREE.Vector3(), yaw: 0, visible: false };
+  readonly nightLamp = { pos: new THREE.Vector3(), yaw: 0, visible: false, lit: false };
   readonly opening = { bayuTarget: new THREE.Vector3(), raheTarget: new THREE.Vector3(), directing: false, counting: false };
   private readonly workers: WorkCycle[];
   private readonly castIndex = new Map<string, number>();
@@ -143,18 +149,14 @@ export class LastwaterLife {
     kit.visible = !this.evacuation && this.elapsed < this.reelUntil;
     if (!kit.visible) return;
     if (runner.path.moving) { runner.task = 'carry_kite'; runner.gesture = 'carry_kite'; }
-    kit.yaw = runner.yaw;
-    if (!runner.body?.point('hand_r', kit.pos)) kit.pos.set(runner.pos.x + 0.3, runner.pos.y + 0.72, runner.pos.z + 0.2);
   }
 
   private carryNightLamp(): void {
     const keeper = this.people[3];
     const lamp = this.nightLamp;
-    lamp.visible = this.workShift === 'night' || this.evacuation && this.weather.night > 0.24;
-    if (!lamp.visible) return;
-    lamp.yaw = keeper.yaw;
-    if (!keeper.body?.point('hand_r', lamp.pos)) lamp.pos.set(keeper.pos.x + 0.3, keeper.pos.y + 1.06, keeper.pos.z + 0.2);
-    if (keeper.path.moving) keeper.gesture = this.evacuation ? 'signal_evacuation' : 'carry_lamp';
+    lamp.lit = this.workShift === 'night' || (this.evacuation && this.weather.night > 0.24);
+    lamp.visible = lamp.lit || keeper.task === 'polish_lamp' || keeper.task === 'trim_lamp';
+    if (lamp.lit && keeper.path.moving) keeper.gesture = this.evacuation ? 'signal_evacuation' : 'carry_lamp';
   }
 
   private target(stop: Stop, shift = 0): THREE.Vector3 {
@@ -230,11 +232,30 @@ export class LastwaterLife {
     d.state = moving ? 'carrying' : stop[2] === 'pour_well' ? 'pouring' : stop[2] === 'stack_empty' ? 'stacking' : 'receiving';
     d.progress = stop[3] > 0 ? Math.min(1, this.pairPause / stop[3]) : 0;
     d.visible = show && a.pos.distanceTo(b.pos) < 3.4;
-    if (!d.visible) return;
-    if (!a.body?.point('hand_r', d.left)) d.left.copy(a.pos).setY(a.pos.y + 0.86);
-    if (!b.body?.point('hand_l', d.right)) d.right.copy(b.pos).setY(b.pos.y + 0.86);
-    d.pos.copy(d.left).lerp(d.right, 0.5);
-    d.pos.y -= 0.3;
+  }
+
+  /** Sample actual current hand transforms after the workers have been posed. */
+  sampleWorkProps(): void {
+    const d = this.delivery;
+    if (d.visible) {
+      const [a, b] = this.people;
+      if (!a.body?.point('hand_r', d.left)) d.left.copy(a.pos).setY(a.pos.y + 0.86);
+      if (!b.body?.point('hand_l', d.right)) d.right.copy(b.pos).setY(b.pos.y + 0.86);
+      d.pos.copy(d.left).lerp(d.right, 0.5);
+      d.pos.y -= 0.3;
+    }
+    const lamp = this.nightLamp;
+    if (lamp.visible) {
+      const keeper = this.people[3];
+      lamp.yaw = keeper.yaw;
+      if (!keeper.body?.point('hand_r', lamp.pos)) lamp.pos.set(keeper.pos.x + 0.3, keeper.pos.y + 1.06, keeper.pos.z + 0.2);
+    }
+    const kit = this.recoveredKite;
+    if (kit.visible) {
+      const runner = this.people[5];
+      kit.yaw = runner.yaw;
+      if (!runner.body?.point('hand_r', kit.pos)) kit.pos.set(runner.pos.x + 0.3, runner.pos.y + 0.72, runner.pos.z + 0.2);
+    }
   }
 
   private solo(w: WorkCycle, dt: number): void {
@@ -272,7 +293,7 @@ export class LastwaterLife {
     this.guide = null;
     this.reelUntil = 0;
     this.recoveredKite.visible = false;
-    this.nightLamp.visible = false;
+    this.nightLamp.visible = this.nightLamp.lit = false;
     this.opening.directing = false;
     this.opening.counting = false;
     this.countUntil = 0;

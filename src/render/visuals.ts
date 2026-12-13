@@ -6,7 +6,7 @@ import { makeCamel } from './creatures/camel';
 import { makeHumanEnemy, makeHumanKind, makeNpc } from './humans';
 import * as THREE from 'three';
 import { G } from '../core/g';
-import type { CreaturePose, CreatureVisual, VisualFactory } from '../core/contracts';
+import type { CreaturePose, CreatureVisual, VisualFactory, WalkerAppearance } from '../core/contracts';
 import { atmo } from './atmosphere';
 
 type EnemyOpts = { rare?: boolean; elite?: boolean; scale?: number };
@@ -16,7 +16,7 @@ type Maker<A extends unknown[]> = (...a: A) => CreatureVisual | null;
 export const makers = {
   enemy: [] as Maker<[string, EnemyOpts]>[],
   npc: [] as Maker<[string]>[],
-  humanoid: [] as Maker<[string, number]>[],
+  humanoid: [] as Maker<[string, number, WalkerAppearance?]>[],
   camel: [] as Maker<[{ seed?: number; saddled?: boolean; packs?: boolean }]>[],
 };
 
@@ -97,7 +97,7 @@ export function installVisuals(): VisualFactory {
     makers.camel.push((opts: any) => makeCamel(opts));
     makers.enemy.push((id: string, opts: any) => makeHumanEnemy(id, opts));
     makers.npc.push((id: string) => makeNpc(id));
-    makers.humanoid.push((kind: string, seed: number) => makeHumanKind(kind, seed));
+    makers.humanoid.push(makeHumanKind);
   }
   const f: VisualFactory = {
     enemy(id, opts = {}) {
@@ -107,8 +107,8 @@ export function installVisuals(): VisualFactory {
     npc(id) {
       return first(makers.npc, id) ?? new StandIn(0x8a7a5c, 0.3, 1.75);
     },
-    humanoid(kind, seed) {
-      return first(makers.humanoid, kind, seed) ?? new StandIn(0x7a6a52, 0.3, 1.75);
+    humanoid(kind, seed, appearance) {
+      return first(makers.humanoid, kind, seed, appearance) ?? new StandIn(0x7a6a52, 0.3, 1.75);
     },
     camel(opts = {}) {
       return first(makers.camel, opts) ?? new StandIn(0xb08a5a, 0.7, 2.1);
