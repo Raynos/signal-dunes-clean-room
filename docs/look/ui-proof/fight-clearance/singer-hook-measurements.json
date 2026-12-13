@@ -1,0 +1,190 @@
+{
+  "readingScale": 1.3,
+  "controlScale": 1.2,
+  "original": [
+    {
+      "fight": "rusk",
+      "hand": "left",
+      "frame": 0,
+      "overlaps": [
+        {
+          "roles": [
+            "prompt",
+            "plate"
+          ],
+          "names": [
+            "Leave the memory",
+            "12 Captain Rusk ELITE"
+          ],
+          "area": 1042.6,
+          "interactive": false
+        }
+      ],
+      "outside": [],
+      "blocked": []
+    },
+    {
+      "fight": "uzur",
+      "hand": "left",
+      "frame": 4,
+      "overlaps": [
+        {
+          "roles": [
+            "pad",
+            "prompt"
+          ],
+          "names": [
+            "Whirling Dervish",
+            "Hook the Singer"
+          ],
+          "area": 1075.4,
+          "interactive": true
+        }
+      ],
+      "outside": [],
+      "blocked": [
+        {
+          "role": "pad",
+          "name": "Whirling Dervish",
+          "x": 222.3,
+          "y": 183.9,
+          "w": 53.5,
+          "h": 53.5,
+          "blocked": 1,
+          "interactive": true
+        }
+      ]
+    }
+  ],
+  "intermediate": [
+    {
+      "fight": "uzur",
+      "hand": "right",
+      "frame": 0,
+      "overlaps": [],
+      "outside": [
+        {
+          "role": "prompt",
+          "name": "Hook the Singer",
+          "x": 31.5,
+          "y": 122,
+          "w": 176,
+          "h": 57.2,
+          "blocked": 0,
+          "interactive": true
+        }
+      ],
+      "blocked": []
+    }
+  ],
+  "generalPressure": {
+    "entries": [
+      {
+        "fight": "rusk",
+        "hand": "left",
+        "size": [
+          640,
+          360
+        ],
+        "safeArea": {
+          "left": 47,
+          "top": 0,
+          "right": 47,
+          "bottom": 21
+        },
+        "frames": 14,
+        "returnChecked": true,
+        "hitFailures": []
+      },
+      {
+        "fight": "uzur",
+        "hand": "left",
+        "size": [
+          640,
+          360
+        ],
+        "safeArea": {
+          "left": 47,
+          "top": 0,
+          "right": 47,
+          "bottom": 21
+        },
+        "frames": 14,
+        "returnChecked": true,
+        "hitFailures": []
+      }
+    ],
+    "conflicts": [],
+    "exceptions": []
+  },
+  "nativeCatch": {
+    "entries": [
+      {
+        "fight": "uzur",
+        "hand": "left",
+        "size": [
+          640,
+          360
+        ],
+        "safeArea": {
+          "left": 47,
+          "top": 0,
+          "right": 47,
+          "bottom": 21
+        },
+        "frames": 9,
+        "returnChecked": true,
+        "hitFailures": [],
+        "hook": {
+          "prompt": {
+            "role": "prompt",
+            "name": "Hook the Singer",
+            "x": 403,
+            "y": 122,
+            "w": 176,
+            "h": 57.2,
+            "blocked": 0,
+            "interactive": true
+          },
+          "event": "hooked",
+          "mode": "hooked",
+          "hp": 535
+        }
+      },
+      {
+        "fight": "uzur",
+        "hand": "right",
+        "size": [
+          640,
+          360
+        ],
+        "safeArea": {
+          "left": 47,
+          "top": 0,
+          "right": 47,
+          "bottom": 21
+        },
+        "frames": 9,
+        "returnChecked": true,
+        "hitFailures": [],
+        "hook": {
+          "prompt": {
+            "role": "prompt",
+            "name": "Hook the Singer",
+            "x": 61,
+            "y": 122,
+            "w": 176,
+            "h": 57.2,
+            "blocked": 0,
+            "interactive": true
+          },
+          "event": "hooked",
+          "mode": "hooked",
+          "hp": 535
+        }
+      }
+    ],
+    "conflicts": [],
+    "exceptions": []
+  }
+}

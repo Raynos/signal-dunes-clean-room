@@ -16,6 +16,7 @@ const { values } = parseArgs({ options: {
   'control-size': { type: 'string', default: 'large' },
   sight: { type: 'boolean' },
   'prove-arm': { type: 'boolean' },
+  'prove-hook': { type: 'boolean' },
   'skill-tray': { type: 'boolean' },
   'exercise-skills': { type: 'boolean' },
   'record-burst': { type: 'boolean' },
@@ -78,6 +79,15 @@ try {
         const entry = { fight, hand, orientation, size, frames: [] };
         results.push(entry);
         if (values['prove-arm'] && fight === 'cantor') entry.arm = await proveCantorArm();
+        if (values['prove-hook'] && fight === 'uzur') {
+          await phone.waitFor(`(() => {
+            const prompt = document.querySelector('.w-prompt.on.actionable[data-action="alt"]');
+            return prompt?.innerText.includes('Hook the Singer') && Number(getComputedStyle(prompt).opacity) >= .2;
+          })()`, 18000);
+          const hud = await phone.page.eval(values.sight ? hudSightScript : hudMeasureScript);
+          entry.frames.push(hud);
+          entry.hook = await proveSingerHook(hud, hand, size);
+        }
         if (values['skill-tray'] && await phone.pad('skill1')) {
           const tray = await phone.page.eval(hudMeasureScript);
           entry.tray = tray;
@@ -137,6 +147,27 @@ if (values.strict) {
   if (failures.length || phone.audioWarnings.length) {
     throw Error(`${failures.length} of ${measured.length} HUD samples failed, with ${phone.audioWarnings.length} runtime warnings. See the audit report.`);
   }
+}
+
+async function proveSingerHook(hud, hand, size) {
+  const prompt = hud.rects.find(r => r.role === 'prompt' && r.name === 'Hook the Singer');
+  if (!prompt) throw Error('The live catch disappeared before its bounds could be measured.');
+  await phone.page.eval(`(() => {
+    window.hudAuditSingerHook = null;
+    const off = G.events.on('singer:hook', ({phase}) => {
+      if (phase !== 'hooked') return;
+      window.hudAuditSingerHook = phase;
+      off();
+    });
+  })()`);
+  const stem = `singer-hook-${hand}-${size.join('x')}`;
+  await phone.screenshot(`${stem}-ready`);
+  if (!await phone.tap('.w-prompt.on[data-action="alt"]', 'Hook the Singer')) {
+    throw Error('The Singer catch left the live prompt before touch.');
+  }
+  await phone.waitFor(`window.hudAuditSingerHook === 'hooked' && G.singer.hasPlayer`, 2500);
+  await phone.screenshot(`${stem}-caught`);
+  return await phone.page.eval(`({ prompt:${JSON.stringify(prompt)}, event:window.hudAuditSingerHook, mode:G.singer.mode, hp:G.rpg.hp })`);
 }
 
 async function applySafeArea(orientation) {

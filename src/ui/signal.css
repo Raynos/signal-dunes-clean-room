@@ -523,6 +523,7 @@
   display: grid; justify-items: center;
 }
 @media (max-width: 760px) and (orientation: landscape) {
+  .sd-ui[data-layout="landscape"][data-memory] { --memory-action-width: min(30vw, 176px); }
   .sd-ui[data-layout="landscape"][data-boss="1"] .memory-name { display: none; }
   .sd-ui[data-layout="landscape"][data-memory] .w-tracker,
   .sd-ui[data-layout="landscape"][data-memory][data-boss="1"] .w-tracker {
@@ -530,6 +531,17 @@
     max-width: min(127px, calc((100vw - var(--landscape-boss-width)) / 2 - 21px - max(var(--sal), var(--sar))));
   }
   .sd-ui[data-layout="landscape"][data-memory] .w-tracker .memory-track { padding-inline: 7px; }
+  .sd-ui[data-layout="landscape"][data-memory] .w-prompt:is([data-action="alt"], [data-action="jump"]) {
+    top: calc(122px + var(--sat)); bottom: auto; left: calc(14px + var(--sal)); right: auto;
+    max-width: var(--memory-action-width); transform: none; transition-property: opacity;
+  }
+  .sd-ui[data-layout="landscape"][data-memory][data-lefty="1"] .w-prompt:is([data-action="alt"], [data-action="jump"]) {
+    left: auto; right: calc(14px + var(--sar));
+  }
+  .sd-ui[data-layout="landscape"][data-memory]:has(.w-prompt.on.actionable:is([data-action="alt"], [data-action="jump"])) .w-combat-cues {
+    --cue-keepout: calc(var(--memory-action-width) + 20px + max(var(--sal), var(--sar)));
+    width: min(168px, max(68px, calc(100vw - 2 * var(--cue-keepout))));
+  }
   .sd-ui[data-layout="landscape"]:not(:has(.w-event:not([hidden]), .w-prompt.on.actionable)) .w-combat-cues {
     top: calc(185px + var(--sat)); bottom: auto; left: calc(14px + var(--sal)); right: auto;
     width: min(30vw, 210px); transform: none; justify-items: start;

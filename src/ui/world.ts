@@ -197,7 +197,7 @@ export class WorldUI {
       this.pickPlates();
       this.trackerBoxes.length = 0;
       if (this.ui.layout !== 'desktop' && this.plates.some(p => p.actor)) {
-        for (const node of this.ui.root.querySelectorAll('.w-tracker .q, .w-boss.on, .btn.on')) {
+        for (const node of this.ui.root.querySelectorAll('.w-tracker .q, .w-boss.on, .btn.on, .w-prompt.on')) {
           const box = node.getBoundingClientRect();
           if (box.width && box.height && getComputedStyle(node).visibility === 'visible') this.trackerBoxes.push(box);
         }
