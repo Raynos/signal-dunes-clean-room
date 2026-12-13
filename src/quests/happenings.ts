@@ -7,6 +7,8 @@ import type { QuestSystem } from './questSystem';
 import type { QuestDef } from './types';
 import { HAPPENINGS, HAPPENING_PACING, type HappeningDef, type Site } from './content/happenings';
 import { emit, evalCond, inDungeon, playerLevel, playerPos, runActions, toast } from './runtime';
+import { CaravanEvent } from './caravanEvent';
+import { RoadAftermaths, type EventOutcome } from './aftermath';
 
 export interface ActiveHappening {
   id: string;
@@ -17,8 +19,14 @@ export interface ActiveHappening {
   elapsed: number;
 }
 
+export interface CaravanIntercept { site: Site; seconds: number; status: 'moving' | 'saved' | 'missed' }
+
 export class Happenings {
   active: ActiveHappening | null = null;
+  caravan: CaravanEvent | null = null;
+  private readonly remains = new RoadAftermaths();
+  get aftermath() { return this.remains.list; }
+  intercept: CaravanIntercept | null = null;
   enabled = true;
   private defs = new Map<string, HappeningDef>();
   private cooldowns: Record<string, number> = {};
@@ -32,10 +40,18 @@ export class Happenings {
     if (ev) {
       this.unsubs.push(ev.on('quest:completed', (p) => this.onEnd(p.id, true)));
       this.unsubs.push(ev.on('quest:failed', (p) => this.onEnd(p.id, false)));
+      this.unsubs.push(ev.on('story:flag', ({ flag, value }) => {
+        if (flag !== 'sleeper_awake' || !value || G.story?.has('sleeper_defeated') || G.trials?.current) return;
+        if (this.active) this.quests.fail(this.active.questId);
+        this.intercept = { site: { x: -22, z: -86 }, seconds: 62, status: 'moving' };
+        emit('story:cue', { id: 'caravan_intercept', arg: '-22,-86' });
+      }));
     }
   }
 
   dispose(): void {
+    this.caravan?.finish();
+    this.remains.reset();
     for (const u of this.unsubs) u();
   }
 
@@ -47,13 +63,23 @@ export class Happenings {
   blockedReason(): string | null {
     if (!this.enabled) return 'disabled';
     if (this.active) return 'busy';
+    if (G.trials?.current) return 'memory';
     if (this.quests.inSetPiece()) return 'set piece';
-    if (G.story?.has('boss_active')) return 'boss';
+    if (this.finale()) return 'boss';
     if (inDungeon()) return 'dungeon';
     if (G.dialog?.isOpen) return 'dialog';
     if (G.motor?.state === 'dead') return 'dead';
     if (this.quests.mountedKind === 'singer') return 'riding';
+    if (this.quests.currentStep('main_02_lastwater')?.id === 'load') return 'training';
     return null;
+  }
+
+  private finale(): boolean {
+    return !!G.story?.has('boss_active') || !!G.story?.has('lastwater_evacuating') || (!!G.story?.has('sleeper_awake') && !G.story?.has('sleeper_defeated'));
+  }
+
+  roadBlocked(road: string): boolean {
+    return road === 'east' && this.active?.id === 'raider_toll';
   }
 
   private eligible(p: Site, level: number): { def: HappeningDef; site: Site }[] {
@@ -89,41 +115,66 @@ export class Happenings {
     };
     this.quests.register(q);
     this.active = { id: def.id, questId: q.id, name: def.name, site, level, elapsed: 0 };
+    if (def.id === 'caravan_attack') this.caravan = new CaravanEvent(site);
     emit('world:happening', { id: def.id, phase: 'start', name: def.name });
-    emit('ui:banner', { title: def.announce.title, sub: def.announce.sub, kind: 'quest' });
+    toast(def.announce.sub, 'info');
     emit('story:cue', { id: `happening:${def.id}`, arg: `${site.x},${site.z}` });
-    if (!this.quests.start(q.id, { force: true, silent: true })) this.active = null;
+    if (!this.quests.start(q.id, { force: true, silent: true })) {
+      this.caravan?.finish();
+      this.caravan = null;
+      this.active = null;
+    }
   }
 
   private onEnd(questId: string, success: boolean): void {
     const a = this.active;
     if (!a || a.questId !== questId) return;
     const def = this.defs.get(a.id)!;
+    const finale = this.finale();
+    const caravan = this.caravan;
+    let outcome: EventOutcome = success ? 'cleared' : 'passed';
+    if (a.id === 'caravan_attack') {
+      outcome = success ? 'saved' : finale ? 'evacuation' : caravan?.arrived ? 'lost' : 'ignored';
+      if (success) {
+        G.story?.inc('caravans_saved');
+        G.story?.set('caravan_shade_repaired');
+        emit('story:cue', { id: 'caravan_saved', arg: `${a.site.x},${a.site.z}` });
+      } else if (outcome === 'evacuation') emit('story:cue', { id: 'caravan_evacuation', arg: `${a.site.x},${a.site.z}` });
+      caravan?.finish();
+      this.caravan = null;
+    }
     this.active = null;
     this.cooldowns[def.id] = def.cooldown;
     this.quiet = HAPPENING_PACING.gap;
     runActions(def.cleanup, { source: `happening:${def.id}` });
+    this.remains.add(a.id, a.name, a.site, outcome);
     emit('world:happening', { id: def.id, phase: success ? 'end' : 'fail', name: def.name });
     emit('story:cue', { id: `happening_end:${def.id}`, arg: success ? 'success' : 'fail' });
-    toast(success ? def.success : def.fail, success ? 'quest' : 'warn');
+    if (!finale) toast(outcome === 'ignored' ? 'The smoke dies. The road crew is bringing the survivors home.' : success ? def.success : def.fail, success ? 'quest' : 'warn');
     if (success) G.story?.inc(`happening_wins:${def.id}`, 1);
   }
 
   update(dt: number): void {
+    if (G.trials?.current) return;
+    this.remains.update(dt);
+    this.updateIntercept(dt);
     for (const k of Object.keys(this.cooldowns)) this.cooldowns[k] = Math.max(0, this.cooldowns[k] - dt);
     const a = this.active;
     if (a) {
       // Its quest vanished under us (a save was loaded mid-event): forget it quietly.
       if (this.quests.status(a.questId) !== 'active') {
         this.active = null;
+        this.caravan?.finish();
+        this.caravan = null;
         this.cooldowns[a.id] = this.defs.get(a.id)?.cooldown ?? 0;
         return;
       }
       a.elapsed += dt;
+      if (this.caravan) this.caravan.update(dt, this.quests.currentStep(a.questId)?.id ?? '');
       const p = playerPos();
       // Walked away, or a story moment took over: end quietly.
       const gone = p && Math.hypot(p.x - a.site.x, p.z - a.site.z) > HAPPENING_PACING.leash;
-      if (gone || this.quests.inSetPiece() || G.story?.has('boss_active')) this.quests.fail(a.questId);
+      if (gone || this.quests.inSetPiece() || this.finale() || inDungeon() || (this.quests.mountedKind === 'singer' && a.id !== 'singer_surfaces')) this.quests.fail(a.questId);
       return;
     }
     this.quiet = Math.max(0, this.quiet - dt);
@@ -149,21 +200,53 @@ export class Happenings {
     }
   }
 
+  private updateIntercept(dt: number): void {
+    const run = this.intercept;
+    if (!run || run.status !== 'moving') return;
+    const p = playerPos();
+    if (p && this.quests.mountedKind === 'singer' && Math.hypot(p.x - run.site.x, p.z - run.site.z) < 56) {
+      run.status = 'saved';
+      G.story?.set('intercept_saved');
+      emit('story:cue', { id: 'caravan_intercept_saved', arg: `${run.site.x},${run.site.z}` });
+      return;
+    }
+    run.seconds -= dt;
+    if (run.seconds > 0 && !G.story?.has('sleeper_defeated')) return;
+    run.status = 'missed';
+    G.story?.set('intercept_missed');
+    this.remains.add('caravan_attack', 'Evacuation Wagon', run.site, 'lost');
+    emit('story:cue', { id: 'caravan_intercept_missed', arg: `${run.site.x},${run.site.z}` });
+  }
+
   serialize(): unknown {
-    return { v: 1, cooldowns: { ...this.cooldowns }, quiet: this.quiet };
+    return { v: 2, cooldowns: { ...this.cooldowns }, quiet: this.quiet, aftermath: this.remains.serialize(),
+      unfinished: this.active?.id === 'caravan_attack' ? { site: this.active.site, arrived: !!this.caravan?.arrived } : null,
+      intercept: this.intercept,
+    };
   }
 
   deserialize(data: unknown): void {
-    const d = data as { cooldowns?: Record<string, number>; quiet?: number } | null;
+    const d = data as { cooldowns?: Record<string, number>; quiet?: number; aftermath?: unknown; unfinished?: { site: Site; arrived: boolean }; intercept?: CaravanIntercept } | null;
     this.cooldowns = {};
     for (const [k, v] of Object.entries(d?.cooldowns ?? {})) if (this.defs.has(k)) this.cooldowns[k] = Number(v) || 0;
     this.quiet = Math.max(60, Number(d?.quiet) || 0);
     this.active = null;
+    this.caravan?.finish();
+    this.caravan = null;
+    this.remains.deserialize(d?.aftermath);
+    this.intercept = d?.intercept && Number.isFinite(d.intercept.seconds) && Number.isFinite(d.intercept.site?.x) && Number.isFinite(d.intercept.site?.z) ? d.intercept : null;
+    const a = d?.unfinished;
+    if (a && Number.isFinite(a.site?.x) && Number.isFinite(a.site?.z)) this.remains.add('caravan_attack', 'Caravan Under Attack', a.site, this.finale() ? 'evacuation' : a.arrived ? 'lost' : 'ignored', false);
+    G.weather?.setEvent?.('clear', 0);
   }
 
   reset(): void {
     this.cooldowns = {};
     this.quiet = HAPPENING_PACING.firstDelay;
     this.active = null;
+    this.caravan?.finish();
+    this.caravan = null;
+    this.remains.reset();
+    this.intercept = null;
   }
 }
