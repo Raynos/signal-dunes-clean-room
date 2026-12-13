@@ -2,6 +2,18 @@
 export const RAZOR_TRAIL = [[-156, 78], [-154, 76], [-152, 78], [-152, 96], [-154, 98], [-154, 124], [-160, 130]] as const;
 export const RAZOR_TRAIL_HALF_WIDTH = 2.4;
 
+/** Lower turning line from Lastwater, past Bone Road Camp to the level step-off. */
+export const RAZOR_RIDE_STOP = { x: -157.08, z: 75.1 };
+export const RAZOR_WAYMARKS = [
+  { x: -47, z: 12, out: 'Leave town along the Bone Road', back: 'Enter Lastwater by the Bone Road' },
+  { x: -58.5, z: 13, out: 'Stay on the packed Bone Road', back: 'Stay on the packed Bone Road' },
+  { x: -108, z: 20, out: 'Turn at the Bone Road pennant', back: 'Return past Bone Road Camp' },
+  { x: -145, z: 40, out: 'Follow the pennants across the low sand', back: 'Follow the pennants back to camp' },
+  { x: -164, z: 49, out: 'Curve around the dune’s nose', back: 'Follow the low side of the dune' },
+  { x: -163, z: 64, out: 'Follow the pale stakes', back: 'Leave the Razor by the pale stakes' },
+  { ...RAZOR_RIDE_STOP, out: 'Ride to the windward shoulder', back: 'Leave by the windward shoulder' },
+] as const;
+
 /** The low contour from the Threadneedle runout to the bank above the Erg Spire. */
 export const ERG_RUNOUT = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149, 162], [-164, 179]] as const;
 
