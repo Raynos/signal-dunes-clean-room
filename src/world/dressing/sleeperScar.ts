@@ -32,7 +32,7 @@ export function buildSleeperScar(terrain: TerrainMesh): (dt: number) => void {
     if (!body || body.state !== 'dead' || marks.length || G.trials?.current) return;
     const feet = (body.contacts as readonly THREE.Vector3[]).flatMap(({ x, y, z }, i) => {
       const dx = x - body.root.x, dz = z - body.root.z;
-      if (Math.hypot(dx, dz) < 8 || Math.abs(y - G.terrain.heightAt(x, z)) > 4.7) return [];
+      if (Math.hypot(dx, dz) < 8 || y - G.terrain.heightAt(x, z) > 4.7) return [];
       return [{ x, z, angle: Math.atan2(dx, dz), rear: i >= 2 }];
     });
     const usable = deserialize(feet);
