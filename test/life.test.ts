@@ -40,8 +40,12 @@ test('Bayu meets Rahe and guides toward Nettle, and a continued conversation rec
   const previous = { quests: G.quests, actors: G.actors, motor: G.motor };
   G.actors = new ActorManager();
   G.motor = { pos: new THREE.Vector3(-6, -13, 8) } as typeof G.motor;
-  let step = 'warden';
-  G.quests = { currentStep: () => ({ id: step }) };
+  let visit: string | undefined;
+  let arrival: string | undefined = 'first_sight';
+  G.quests = { currentStep: (id: string) => {
+    const step = id === 'main_02_lastwater' ? visit : id === 'main_01_dead_air' ? arrival : undefined;
+    return step ? { id: step } : undefined;
+  } };
   const weather = new Weather(), npcs = new Npcs(new Interactables());
   const life = new LastwaterLife(new Routes(), npcs, weather);
   const [bayu] = life.people;
@@ -53,12 +57,16 @@ test('Bayu meets Rahe and guides toward Nettle, and a continued conversation rec
     }
   };
   try {
-    tick(30);
+    tick(17);
     expect(bayu.task).toBe('meet_warden');
-    expect(bayu.pos.distanceTo(npcs.get('rahe')!.pos)).toBeLessThan(8);
+    expect(bayu.pos.distanceTo(npcs.get('rahe')!.pos)).toBeLessThan(5.6);
     expect(bayu.distance).toBeGreaterThan(25);
+    arrival = undefined;
+    visit = 'warden';
+    tick(.5);
+    expect(bayu.path.moving).toBe(false);
     G.events.emit('story:cue', { id: 'rahe_counts' });
-    step = 'nettle';
+    visit = 'nettle';
     tick(2);
     expect(life.opening.counting).toBe(true);
     expect(life.opening.raheTarget.y - npcs.get('rahe')!.pos.y).toBeCloseTo(1.14);
@@ -69,11 +77,17 @@ test('Bayu meets Rahe and guides toward Nettle, and a continued conversation rec
     expect(life.opening.bayuTarget).toMatchObject({ x: nettle.pos.x, z: nettle.pos.z });
 
     life.reset();
-    tick(34);
+    expect(bayu.task).toBe('meet_warden');
+    expect(bayu.pos.distanceTo(npcs.get('rahe')!.pos)).toBeLessThan(5.6);
+    expect(bayu.distance).toBe(0);
+    tick(5);
+    visit = 'load';
+    expect(bayu.path.moving).toBe(true);
+    tick(4);
     expect(life.opening.directing).toBe(true);
     expect(bayu.task).toBe('show_workshop');
-    step = 'load';
-    tick(1);
+    expect(bayu.distance).toBeGreaterThan(18);
+    tick(3);
     expect(life.opening.directing).toBe(false);
   } finally {
     weather.dispose();
