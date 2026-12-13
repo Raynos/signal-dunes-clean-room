@@ -6,6 +6,7 @@
 // later add of the same id updates position/prompt/handlers in place.
 
 import { G } from '../core/g';
+import { raycastWorld } from '../core/physics';
 
 export interface InteractDef {
   id: string;
@@ -107,6 +108,12 @@ export class Interactables {
     const required = e.requiredTalk?.() === true;
     if (d > (required ? 1.95 : 1.1) && cos < -0.15) return -1;
     if (e.enabled && !safeBool(e.enabled)) return -1;
+    if (e.kind === 'npc' && G.physics && d > 0.25) {
+      // A conversation can cross a counter, but the eye line must reach the speaker.
+      const dy = e.gy - py;
+      const sight = Math.hypot(d, dy);
+      if (raycastWorld(px, py + 1.52, pz, dx / sight, dy / sight, dz / sight, sight - 0.17).hit) return -1;
+    }
     if (required) return d / r * 0.1;
     return 0.2 + Math.max(0, d / r + (1 - cos) * 0.45 - (e.kind === 'npc' ? 0.18 : 0));
   }
