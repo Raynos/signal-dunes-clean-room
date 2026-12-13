@@ -345,6 +345,14 @@
 }
 .sd-ui[data-layout="portrait"][data-lefty="1"] .w-prompt[data-action="alt"],
 .sd-ui[data-layout="portrait"][data-lefty="1"][data-ride="singer"] .w-prompt[data-action="jump"] { left: 35%; }
+.sd-ui[data-layout="portrait"][data-ride="singer"] .w-prompt.riding-leap[data-action="jump"] {
+  left: auto; right: calc(14px + var(--sar)); max-width: min(39vw, 150px); transform: none;
+}
+.sd-ui[data-layout="portrait"][data-lefty="1"][data-ride="singer"] .w-prompt.riding-leap[data-action="jump"] {
+  left: calc(14px + var(--sal)); right: auto;
+}
+.sd-ui[data-layout="portrait"] .w-prompt.riding-leap .pic { display: none; }
+.sd-ui[data-layout="portrait"] .w-prompt.riding-leap .pt { text-wrap: balance; }
 .sd-ui[data-layout="landscape"] {
   --arc-keepout: calc(20rem * var(--control-scale, 1) + max(24px, 2.65rem * var(--control-scale, 1)) + 8px + max(var(--sal), var(--sar)));
   --landscape-skill-width: min(220px, max(128px, calc(100vw - 2 * var(--arc-keepout))));
