@@ -1414,7 +1414,7 @@ MEDIA_SHOTS.push({
 // action. Compare the pelvis to the top of the moving cushion all the way.
 MEDIA_SHOTS.push({
   id:'proof/seat',hour:'noon',story:'main_04_bones',
-  sequence:['side','back','belt','bridle','eye','lift','step','trot','lope','reach','far','sun','stop'],
+  sequence:['side','back','belt','flank','roll','bridle','eye','lift','step','trot','lope','reach','far','sun','stop'],
   async setup(M,A){
     const g=A.g,a=A.face(-60,14,-120,20);
     this.c=await MS.camel(M,A,-60,14,a);
@@ -1446,6 +1446,8 @@ MEDIA_SHOTS.push({
     if(key==='bridle')lens(1.08,2.276,-2.14,2.23,-1.32,38);
     if(key==='eye')lens(-.718,2.501,-1.535,2.36,-1.32,36);
     if(key==='belt')lens(-2.5,2,.21,2,.08,37);
+    if(key==='flank')lens(2.14,1.51,.223,1.427,.022,31);
+    if(key==='roll')lens(1.209,2.13,1.65,1.968,.53,33);
     if(key==='lift'){this.drive=true;this.h=[];}
     if(this.drive)M.cam({yaw:a,pitch:-.15});
     await M.step(this.drive?key==='stop'?62:24:6);
