@@ -101,7 +101,7 @@ export class WorldScript {
         : undefined);
     this.interact.add({
       id, kind: s.kind, x, z, y: s.y, radius: s.r ?? 2.4, prompt: s.prompt, group: gated ? 'quest' : 'world',
-      enabled,
+      enabled, emit: extra.emit,
       onUse: extra.onUse ?? (() => this.onUseSite(s, x, z)),
     });
   }
@@ -115,6 +115,8 @@ export class WorldScript {
           enabled: () => this.gate.wants(s.id) && !!G.quests?.objectiveDone('main_03_first_voice', 1),
           onUse: () => { this.exposeFoundation(); return true; },
         });
+      } else if (s.id === 'uc_mural') {
+        this.site(s, { emit: false, enabled: () => this.gate.wants(s.id) || !!G.story?.has('truth_known'), onUse: () => this.readMural() });
       } else this.site(s);
     }
     for (const s of FOUND_SITES) this.site(s);
@@ -152,6 +154,19 @@ export class WorldScript {
     if (!G.camels) {
       for (const l of LOST_CAMELS) this.site({ id: l.id, kind: 'camel', prompt: `Calm ${l.name}`, x: l.x, z: l.z, r: 3 });
     }
+  }
+
+  private readMural(): boolean {
+    const finish = () => {
+      if (this.gate.wants('uc_mural')) G.events?.emit('world:interact', { id: 'uc_mural', kind: 'read' });
+    };
+    if (G.dialog?.startLocal) {
+      return G.dialog.startLocal('uc_mural', 'The Great Mural', 'Under the Choir',
+        'The four figures on the heights turn toward a mountain with closed eyes. Below them, a fifth figure holds a Heart in a cradle. The Singers gather along its shore. In the last panel, the cradle is empty and the mountain opens its eyes.',
+        [{ text: 'The spires sang to the mountain.', tag: 'quest', run: finish }]);
+    }
+    finish();
+    return true;
   }
 
   private onUseSite(s: SiteDef, x: number, z: number): boolean {
@@ -202,7 +217,7 @@ export class WorldScript {
     }
     for (const [index, side] of ['west', 'east', 'south'].entries()) {
       const s = QUEST_SITES.find((s) => s.id === `glass_conductor_${index + 1}`)!;
-      this.interact.add({ id: `ground_${side}_conductor`, kind: 'spire_conductor', group: 'quest', x: s.x, z: s.z, radius: 3.1,
+      this.interact.add({ id: `ground_${side}_conductor`, kind: 'ground_conductor', group: 'quest', x: s.x, z: s.z, radius: 3.1,
         prompt: `Ground the ${side} conductor`,
         enabled: () => this.canGround(),
         onUse: () => {
