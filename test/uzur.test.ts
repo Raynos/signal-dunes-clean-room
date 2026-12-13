@@ -3,6 +3,8 @@
 import { Vector3 } from 'three';
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { G } from '../src/core/g';
+import { angleDelta } from '../src/core/math';
+import { raycastWorld } from '../src/core/physics';
 import { isOpenGround } from "../src/core/openGround";
 import { seedBoss } from '../src/boss/util';
 import { UzurTor, UZUR_CORES } from '../src/boss/uzurTor';
@@ -390,6 +392,17 @@ describe('Scouts at the edge',()=>{
       d.frame(2);
       const p=u.approachSpot()!;
       const at=G.time.now;
+      const line=singer.previewPass(p.x,p.z)!;
+      // Both the approaching head and the mountain fit the narrow view
+      // while the first segment presents its flank.
+      const across=Math.atan2(p.x-line.x-8*line.dx,p.z-line.z-8*line.dz);
+      expect(Math.abs(angleDelta(p.viewYaw,across))).toBeLessThan(.22);
+      expect(Math.abs(angleDelta(p.viewYaw,p.yaw))).toBeLessThan(.22);
+      expect(p.pitch).toBeGreaterThan(.12);
+      const ray=u.root.clone().sub(new Vector3(p.x,p.y+1.58,p.z));
+      ray.y+=23;
+      ray.normalize();
+      expect(raycastWorld(p.x,p.y+1.58,p.z,ray.x,ray.y,ray.z,38).hit).toBe(false);
       d.motor.teleport(p.x,p.y,p.z,p.yaw);
       d.until(()=>prompt>0,25);
       trace('caught',p,prompt-at,d.received,u.log.attacks.rockfall);
