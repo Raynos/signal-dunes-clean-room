@@ -88,3 +88,15 @@ The native campaign used both phone orientations in one Chromium profile from th
 In portrait the run planted the Caller, used the actual Hook and Climb prompts, steered through all four Singer waypoints, held Surge, used Dive and rode the breach back up. Holding Jump left the Singer at the Glass shore. It saved at the actual Saltcutter Camp fire, then title Continue restored that camp in landscape with the same Chapter VI objective. [Glass shore](ui-proof/touch-singer-shore.jpg), [Saltcutter checkpoint](ui-proof/touch-saltcutter-rest.jpg)
 
 At Saltcutter Camp the landscape run reproduced a missing required Talk affordance with a Strider still engaged. The touch arc now reserves space for the current quest object or required speaker. A second native Continue opened Jun’s conversation with combat active, and the same run defeated three Golems from bow range and set the three charged cores. A native jump reached the Glass socket from the south side of the dais. Walking down to the south conductor and using the lever lit the third Voice and opened Chapter VII.
+
+At the narrows the original fire registered inside the mesa’s collision. The relocated site saved from the existing open approach in landscape at full health. The next portrait Continue restored the same Chapter VII objective beside Kesh’s fire, at level 11 and full water. [Kesh checkpoint](ui-proof/touch-kesh-rest.jpg)
+
+### Red Gate on touch
+
+The same portrait profile recovered from a death at the Red Gate, used Lash during Rusk’s exposed mounted pass and fought him on foot. A first chase left the yard and reset the fight. In the successful retry, the pilot stayed inside the gate yard and struck only Rusk while the duel was active. Nearby ambient actors remained ineligible. The victory awarded the Pulpit Key and level 12. The native save retains the earned gate objective and the last visited Kesh fire.
+
+The native run exposed a missing optional objective credit after the Lash dismount. The combat fix now saves that credit through the story flag and verifies it on a real whip hit. The fight frame also exposed a duplicate name and health bar over the captain. World plates now yield to the pinned HUD for the same enemy, leaving the lock indicator on the target, and the portrait road-event card sits clear of the health bar.
+
+### The Pulpit on touch
+
+Portrait Continue restored Kesh with the earned key and gate objective. The run reached the gate during an attack and opened it with the visible interact pad. Two actual Lash connections pulled the player from the foothill to the second timber deck and then over the rim. The compass preserves the staged climb as a route. Above the lantern stairs the same run seated Kesh’s Voice-Key through the prompt while a marksman still contested the summit. The fourth Voice opened Chapter VIII at level 13. [High Spire](ui-proof/touch-pulpit-high.jpg)

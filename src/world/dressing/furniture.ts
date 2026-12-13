@@ -459,23 +459,30 @@ function rugInside(b: Batch, x: number, y: number, z: number, w: number, l: numb
   b.box(x + w * 0.2, y + 0.02, z - l * 0.2, 0.5, 0.14, 0.34, { color: PAL.saffron, surf: S.CLOTH, ground: null, ry: 0.4 });
 }
 
-/** A ring of stones, charred logs and glowing embers. `lit` adds flame cones. */
+/** The timber pile is static. Its fire is animated in render/firebed. */
 export function campfire(A: Area, x: number, z: number, lit = true) {
   const b = A.props, r = A.rng, y = A.h(x, z);
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * 6.28 + r() * 0.2;
-    b.add(new THREE.DodecahedronGeometry(0.16 + r() * 0.07, 0), M(x + Math.cos(a) * 0.62, y + 0.04, z + Math.sin(a) * 0.62, r() * 6, r(), 0, [1, 0.7, 1]), { color: PAL.stoneDark, surf: S.STONE, ground: y, tint: 0.2 });
+    const px=x+Math.cos(a)*.62, pz=z+Math.sin(a)*.62;
+    const bed=A.h(px,pz);
+    b.add(new THREE.DodecahedronGeometry(.16+r()*.07, 0), M(px,bed+.035,pz,r()*6,r(),0,[1.14,.77,1]), { color: 0x695345, color2: 0x8e7664, surf: S.STONE, ground: null, tint: .2 });
   }
   b.cyl(x, y, z, 0.5, 0.55, 0.05, { color: 0x1c1816, surf: S.STONE, seg: 9, ground: null });
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI + 0.3;
     b.beam(x - Math.cos(a) * 0.42, y + 0.06, z - Math.sin(a) * 0.42, x + Math.cos(a) * 0.42, y + 0.2, z + Math.sin(a) * 0.42, 0.06, { color: 0x2a1e18, surf: S.WOOD, round: true, ground: null });
   }
-  b.cyl(x, y + 0.04, z, 0.22, 0.34, 0.07, { color: PAL.ember, surf: S.STONE, seg: 7, glow: lit ? 5 : 1.2, ground: null });
-  if (lit) {
-    for (let i = 0; i < 4; i++) {
-      const a = r() * 6.28, d = r() * 0.14;
-      b.cyl(x + Math.cos(a) * d, y + 0.08, z + Math.sin(a) * d, 0.0, 0.11 + r() * 0.06, 0.45 + r() * 0.35, { color: i % 2 ? PAL.fire : 0xffc04a, surf: S.GLASS, seg: 5, glow: 7, ground: null, sway: 0.25 });
+  b.cyl(x, y + .04, z, .22, .34, .07, { color: 0xb53912, surf: S.STONE, seg: 7, glow: lit ? 2.7 : .23, ground: null });
+  if(lit) {
+    A.hearths.push(new THREE.Vector3(x,y,z));
+    // Same sixteen draws from the camp stream as the old four cones.
+    // Otherwise the rest of the camp slides around after an art change.
+    for(let i=0;i<8;i++){
+      const a=r()*Math.PI*2, d=.15+r()*.29;
+      b.add(new THREE.IcosahedronGeometry(.054,0),
+        M(x+Math.cos(a)*d,y+.098,z+Math.sin(a)*d,a,a*.37,.09,[1.8,.6,1]),
+        { color:i%2?0xe3400e:0xe47031,surf:S.STONE,glow:i%3?1.24:2.41,ground:null });
     }
   }
 }

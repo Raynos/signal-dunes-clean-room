@@ -695,6 +695,7 @@ export const DUST = { sand: 0xcfa06a, ash: 0x5a4d4e, salt: 0xe6ddd0, red: 0xb979
 export class Area {
   readonly props: Batch;
   readonly rocks = new RockBatch();
+  readonly hearths: THREE.Vector3[] = [];
   readonly interactables: Interactable[] = [];
   readonly rng: Rng;
   constructor(readonly name: string, seed: number, readonly dust: number = DUST.sand, readonly rockPalette: keyof typeof ROCK_PALETTES = 'tan') {
@@ -719,6 +720,7 @@ export class Area {
   finish(parent: THREE.Object3D): THREE.Group {
     const g = new THREE.Group();
     g.name = this.name;
+    if(this.hearths.length) g.userData.hearths=this.hearths;
     if (this.props.count) g.add(this.props.build(makePropMaterial(this.dust), this.name + ':props'));
     if (!this.rocks.empty) g.add(this.rocks.build(rockMaterial(this.rockPalette), this.name + ':rocks'));
     for (const mesh of g.children) mesh.userData.sunCaster = true;

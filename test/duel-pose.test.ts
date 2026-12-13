@@ -6,6 +6,7 @@ import { Cantor } from '../src/boss/cantor';
 import { seedBoss } from '../src/boss/util';
 import { CantorPose, gesture, RuskPose } from '../src/combat/duelPose';
 import type { CreaturePose } from '../src/core/contracts';
+import { Story } from '../src/quests/story';
 import { Camels } from '../src/mounts/camels';
 import { TerrainData } from '../src/world/height';
 import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
@@ -136,6 +137,65 @@ describe('Gate and choir support targets',()=>{
     expect(d.latches).toBe(1);
     expect(d.received).toBe(0);
   },30000);
+
+  it('holds the yard when a knockdown pushes the dismounted captain beyond his old leash',()=>{
+    const r=gate(183,-5);
+    d.until(()=>r.saddleOpen);
+    expect(r.onWhipPull(d.player)).toBe(true);
+    d.until(()=>!r.reactA);
+    r.takeDamage({attacker:d.player,kind:'slash',amount:180});
+    const hp=r.hp;
+    // Start a retreating duel 1.2 m beyond his old automatic reset.
+    r.pos.set(213.2,0,-2);
+    r.vel.set(0,0,0);
+    d.motor.teleport(212,.01,-5);
+    d.frame(26);
+    expect(r.pos.x).toBeLessThan(212);
+    expect(r.mode).toBe('combat');
+    expect(r.hp).toBe(hp);
+    expect(r.mounted).toBe(false);
+  });
+
+  it.each([30,60,120])('warns, forgives re-entry, and resets only after departure at %d Hz',hz=>{
+    const r=gate(181,-2,hz);
+    const calls:string[]=[];
+    G.events.on('ui:toast',p=>{if(p.kind==='warn')calls.push(p.text);});
+    d.until(()=>r.atkPh===2);
+    d.motor.teleport(212.5,.02,-2);
+    d.frame(3);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain('west');
+    d.motor.teleport(220,.02,-2);
+    d.frame(Math.floor(3.72*hz));
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain('west');
+    expect(r.mode).toBe('combat');
+    d.motor.teleport(200,.02,3.14);
+    d.frame(hz);
+    expect(r.mode).toBe('combat');
+    expect(r.bs.outsideT).toBe(0);
+    d.motor.teleport(160,.02,-2);
+    d.frame(hz*4);
+    expect(r.mode).toBe('combat');
+    expect(calls).toHaveLength(3);
+    expect(calls[2]).toContain('east');
+    d.until(()=>r.mode==='return',6);
+  },30000);
+
+  it('records Rusk’s lost saddle in the Story save on an actual whip pull',()=>{
+    const previous=G.story;
+    const story=G.story=new Story();
+    try {
+      const r=gate(183,-5);
+      d.until(()=>r.saddleOpen);
+      expect(story.has('rusk_unseated')).toBe(false);
+      expect(r.onWhipPull(d.player)).toBe(true);
+      expect(r.mounted).toBe(false);
+      const restored=new Story();
+      restored.deserialize(story.serialize());
+      expect(restored.has('rusk_unseated')).toBe(true);
+    } finally { G.story=previous; }
+  });
 
   it('hits the planted baton point as the ring reaches the floor',()=>{
     const boss=choir(1);

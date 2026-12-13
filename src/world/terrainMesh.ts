@@ -537,6 +537,19 @@ void main() {
     col = mix(col, skyR, fr * gloss * 0.85);
   }
 
+  // Close to the ring, soot follows the salt and quartz relief. The
+  // ground and the courier share the same warm light and visibility.
+  if(uHearthCount>0) {
+    float pit=1.;
+    for(int i=0;i<2;i++){
+      if(i>=uHearthCount)break;
+      vec3 d=wp-uHearth[i].xyz+vec3(0.,.54,0.);
+      float soot=smoothstep(.35,1.22,length(d)+(n3.b-.5)*.5);
+      pit*=mix(.076,1.,soot);
+    }
+    col*=pit;
+    col+=firelight(wp,Nd)*alb*pit*(.87+.11*ao);
+  }
   col *= footsteps(wp);
   col = atmoFog(col, wp);
   gl_FragColor = vec4(col, 1.0);

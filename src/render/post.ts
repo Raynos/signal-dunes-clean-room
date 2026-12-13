@@ -30,14 +30,15 @@ varying vec2 vUv;
 uniform sampler2D tSrc;
 uniform vec2 uTexel;
 uniform float uFirst;
-float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 vec3 pre(vec3 c) {
   // Soft-knee threshold on the first pass only; clamp fireflies.
   if (uFirst < 0.5) return c;
-  c = min(c, vec3(24.0));
-  float l = luma(c);
-  float k = smoothstep(2.2, 5.0, l);
-  return c * k;
+  c = min(c, vec3(10.));
+  float hot = max(max(c.r,c.g),c.b);
+  float over = hot - 1.15;
+  float shoulder = clamp(over+.48,0.,.96);
+  float k = max(over, shoulder*shoulder/1.92);
+  return c * (k/max(.0001,hot));
 }
 void main() {
   // 13-tap downsample (Jimenez): wide, alias-free.
@@ -82,6 +83,7 @@ precision highp float;
 varying vec2 vUv;
 uniform sampler2D tSrc;
 uniform vec2 uSunUv;
+uniform sampler2D tDepth;
 uniform float uStrength;
 uniform float uAspect;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -94,8 +96,13 @@ void main() {
   const int N = 20;
   for (int i = 0; i < N; i++) {
     float t = (float(i) + jitter) / float(N);
-    vec3 s = texture2D(tSrc, vUv + d * t * 0.92).rgb;
-    acc += s * w;
+    vec2 tap = vUv + d*t*.925;
+    // Only unobstructed sky can scatter. In particular a glowing core
+    // or a campfire must not cast a shaft toward the sun.
+    float sky = step(.999999,texture2D(tDepth,tap).x);
+    float valid = step(max(abs(tap.x-.5),abs(tap.y-.5)),.5);
+    vec3 s = min(vec3(3.6),texture2D(tSrc,tap).rgb);
+    acc += s * (sky * valid * w);
     tot += w;
     w *= 0.94;
   }
@@ -120,6 +127,7 @@ uniform float uContrast;
 uniform vec3 uTint;
 uniform float uTime;
 uniform float uSharpen;
+uniform float uNight;
 uniform float uVignette;
 uniform vec4 uFlash;      // rgb colour, a amount (hit / heal / signal flashes)
 uniform float uDesat;     // 0..1 extra desaturation (low health, death)
@@ -127,6 +135,31 @@ uniform float uAberration;
 uniform float uAspect;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+const vec3 LUMA = vec3(.2126, .7152, .0722);
+float peak(vec3 v) { return max(v.r, max(v.g,v.b)); }
+
+// Compress the four neighbours before estimating contrast. A lantern
+// can be very bright without putting a negative ring on the awning.
+vec3 compress(vec3 hdr) {
+  vec3 c = max(vec3(0.), hdr*uExposure);
+  return sqrt(c/(1.+peak(c)));
+}
+vec3 detail(vec3 c, vec2 uv) {
+  vec2 d = uSceneTexel;
+  vec3 a = compress(c);
+  vec3 n = compress(texture2D(tScene, uv+vec2(0.,d.y)).rgb);
+  vec3 s = compress(texture2D(tScene, uv-vec2(0.,d.y)).rgb);
+  vec3 e = compress(texture2D(tScene, uv+vec2(d.x,0.)).rgb);
+  vec3 w = compress(texture2D(tScene, uv-vec2(d.x,0.)).rgb);
+  vec3 lo = min(a,min(min(n,s),min(e,w)));
+  vec3 hi = max(a,max(max(n,s),max(e,w)));
+  vec3 k = sqrt(clamp(min(lo,1.-hi)/max(hi,vec3(.0001)),0.,1.));
+  k *= uSharpen*.163;
+  vec3 sharp = clamp((a-k*(n+s+e+w))/(1.-4.*k),lo,hi);
+  vec3 col = sharp*sharp;
+  return col / max(.0001,(1.-peak(col))*uExposure);
+}
 
 float acesC(float x) {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
@@ -157,17 +190,7 @@ void main() {
     col = texture2D(tScene, uv).rgb;
   }
 
-  // Contrast-adaptive-ish sharpen (we render below native resolution on phones).
-  if (uSharpen > 0.0) {
-    vec3 n = texture2D(tScene, uv + vec2(0.0, uSceneTexel.y)).rgb;
-    vec3 s = texture2D(tScene, uv - vec2(0.0, uSceneTexel.y)).rgb;
-    vec3 e = texture2D(tScene, uv + vec2(uSceneTexel.x, 0.0)).rgb;
-    vec3 w = texture2D(tScene, uv - vec2(uSceneTexel.x, 0.0)).rgb;
-    vec3 blur = (n + s + e + w) * 0.25;
-    vec3 diff = col - blur;
-    float lim = 0.35 * max(max(col.r, col.g), col.b) + 0.02;
-    col += clamp(diff, -lim, lim) * uSharpen;
-  }
+  if (uSharpen > 0.) col = detail(col,uv);
 
   vec3 bloom = texture2D(tBloom, uv).rgb;
   vec3 rays = texture2D(tRays, uv).rgb;
@@ -177,14 +200,22 @@ void main() {
   col *= uExposure;
   col = tonemap(col);
 
-  // Grade (display-referred): tint, contrast about mid grey, saturation, split tone.
-  col *= uTint;
-  col = (col - 0.5) * uContrast + 0.5;
-  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  // Cool the deep shadows a little, warm the highlights: complementary desert grade.
-  col += vec3(-0.012, 0.0, 0.02) * (1.0 - smoothstep(0.0, 0.35, l));
-  col += vec3(0.02, 0.008, -0.016) * smoothstep(0.55, 1.0, l);
-  col = mix(vec3(l), col, uSaturation * (1.0 - uDesat));
+  // Day and night share one toe. Preserve hue at low luminance. The
+  // former per-channel offset clipped both sand and red rock at dusk.
+  float l = clamp(dot(col,LUMA),.00001,.99999);
+  float mid = smoothstep(.008,.17,l);
+  // Keep a firmer shoulder in bright shade. The exponent stays
+  // monotonic even at the dusk key with a dark, saturated surface.
+  float pivot = 2.55;
+  float power = uContrast+.064-.039*uNight;
+  float odds = pow(l*pivot/(1.-l), power);
+  col *= (odds/(pivot+odds))/l;
+  col *= mix(mix(vec3(.88,.99,1.09),vec3(.80,.98,1.14),uNight),
+             uTint*vec3(1.015,1.008,.996),smoothstep(.02,.59,l));
+  l = dot(col,LUMA);
+  float range = (peak(col)-min(col.r,min(col.g,col.b)))/max(.0001,peak(col));
+  float sat = mix(.89,uSaturation*1.03,mid)+.12*mid*(1.-range);
+  col = mix(vec3(l),col,sat*(1.-uDesat));
 
   // Vignette
   vec2 vq = cc;
@@ -197,9 +228,11 @@ void main() {
   col = clamp(col, 0.0, 1.0);
   // Linear -> sRGB
   col = mix(col * 12.92, 1.055 * pow(col, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, col));
-  // Grain + dither (kills banding in the sky gradient)
-  float g = hash(uv * vec2(1920.0, 1080.0) + fract(uTime) * 61.0) - 0.5;
-  col += g * (1.2 / 255.0) + g * 0.012 * (1.0 - l);
+  float dark = 1.-clamp(dot(col,LUMA),0.,1.);
+  col += mix(vec3(.022,.026,.034),vec3(.025,.043,.084),uNight)*pow(dark,4.);
+  // Dither in output code values. No large shimmering grains in shade.
+  float g = hash(gl_FragCoord.xy + fract(uTime)*61.)-.5;
+  col += g*(1.12+.38*(1.-dark))/255.;
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -238,13 +271,13 @@ export class Post {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
     this.downMat = fsMaterial(DOWN_FRAG, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
     this.upMat = fsMaterial(UP_FRAG, { tSrc: { value: null }, tBase: { value: null }, uTexel: { value: new THREE.Vector2() }, uMix: { value: 0.6 } });
-    this.raysMat = fsMaterial(RAYS_FRAG, { tSrc: { value: null }, uSunUv: { value: new THREE.Vector2() }, uStrength: { value: 0 }, uAspect: { value: 1 } });
+    this.raysMat = fsMaterial(RAYS_FRAG, { tDepth: { value: null }, tSrc: { value: null }, uSunUv: { value: new THREE.Vector2() }, uStrength: { value: 0 }, uAspect: { value: 1 } });
     this.compMat = fsMaterial(COMP_FRAG, {
       tScene: { value: null }, tBloom: { value: null }, tRays: { value: null },
       uSceneTexel: { value: new THREE.Vector2() },
       uBloom: { value: 0.1 }, uExposure: { value: 1 }, uSaturation: { value: 1 }, uContrast: { value: 1 },
       uTint: { value: new THREE.Vector3(1, 1, 1) }, uTime: { value: 0 }, uSharpen: { value: 0.35 },
-      uVignette: { value: 0.55 }, uFlash: { value: new THREE.Vector4() }, uDesat: { value: 0 }, uAberration: { value: 0 },
+      uNight: { value: 0 }, uVignette: { value: 0.38 }, uFlash: { value: new THREE.Vector4() }, uDesat: { value: 0 }, uAberration: { value: 0 },
       uAspect: { value: 1 },
     });
     this.quad = new THREE.Mesh(geo, this.compMat);
@@ -333,7 +366,7 @@ export class Post {
         this.upMat.uniforms.tSrc.value = small;
         this.upMat.uniforms.tBase.value = this.mips[i].texture;
         this.upMat.uniforms.uTexel.value.set(1 / smw, 1 / smh);
-        this.upMat.uniforms.uMix.value = 0.62;
+        this.upMat.uniforms.uMix.value = .53;
         this.pass(this.upMat, this.ups[i]);
         small = this.ups[i].texture;
         smw = this.ups[i].width;
@@ -344,19 +377,22 @@ export class Post {
 
     // --- sun shafts ---
     let raysOn = 0;
-    if (this.raysEnabled && this.bloomEnabled) {
-      const sv = this._sunView.copy(U.uSunDir.value).transformDirection(camera.matrixWorldInverse);
-      if (sv.z < -0.05) {
+    if (this.raysEnabled && this.bloomEnabled && mood.stars < .93 && U.uUnderground.value < .98) {
+      // Store the scalar before reusing the vector for NDC.
+      const alignment = -this._sunView.copy(U.uSunDir.value).transformDirection(camera.matrixWorldInverse).z;
+      if (alignment > .05) {
         const p = this._sunView.copy(U.uSunDir.value).multiplyScalar(1000).add(camera.position).project(camera);
         const ux = p.x * 0.5 + 0.5;
         const uy = p.y * 0.5 + 0.5;
         // Fade as the sun leaves the frame.
         const edge = Math.max(Math.abs(p.x), Math.abs(p.y));
-        const vis = Math.max(0, 1 - Math.max(0, edge - 1) / 0.9) * Math.min(1, (-sv.z - 0.05) * 4);
+        const vis = Math.max(0, 1 - Math.max(0, edge - 1) / 0.9) * Math.min(1, (alignment - .05) * 4);
         if (vis > 0.01) {
+          this.raysMat.uniforms.tDepth.value = this.rtScene.depthTexture;
           this.raysMat.uniforms.tSrc.value = this.mips[1].texture;
           this.raysMat.uniforms.uSunUv.value.set(ux, uy);
-          this.raysMat.uniforms.uStrength.value = 0.85 * vis * (1 - mood.storm * 0.7);
+          this.raysMat.uniforms.uStrength.value = .14 * vis * (1-mood.storm*.7) * (1-U.uUnderground.value)
+            * Math.min(1,(.93-mood.stars)*4);
           this.raysMat.uniforms.uAspect.value = this.w / this.h;
           this.pass(this.raysMat, this.rtRays);
           raysOn = 1;
@@ -377,7 +413,7 @@ export class Post {
     cu.tBloom.value = bloomTex;
     cu.tRays.value = this.rtRays.texture;
     cu.uSceneTexel.value.set(1 / this.w, 1 / this.h);
-    cu.uBloom.value = this.bloomEnabled ? 0.085 * mood.bloom : 0;
+    cu.uBloom.value = this.bloomEnabled ? .17 * mood.bloom : 0;
     cu.uExposure.value = U.uExposure.value;
     cu.uSaturation.value = mood.saturation;
     cu.uContrast.value = mood.contrast;
@@ -386,7 +422,8 @@ export class Post {
     cu.uDesat.value = this.desat;
     cu.uAberration.value = this.aberration;
     cu.uAspect.value = this.w / this.h;
-    cu.uSharpen.value = this.renderScale < 0.99 ? 0.5 : 0.25;
+    cu.uNight.value = Math.max(mood.stars, U.uUnderground.value*.6);
+    cu.uSharpen.value = this.renderScale < .99 ? .93 : .55;
     this.pass(this.compMat, null);
   }
 }

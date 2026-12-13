@@ -508,6 +508,7 @@ export class Hud {
   }
 
   get logEntries(): readonly { kind: string; text: string; time: number }[] { return this.history; }
+  get targetActorId(): number { return this.tgtId; }
 
   get contextAvailable(): boolean {
     return this.promptAction === 'interact' && !!this.promptText && !/caller|crown|heart|hook/i.test(this.promptText) && (G.interact?.alternatives?.().length ?? 0) > 1;

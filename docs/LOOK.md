@@ -4,7 +4,7 @@ A wind-carved desert kept alive by hand. Low dawn for First Sight, clear midday 
 
 ## Read receipts
 
-The remaster note, ten laws, §§1–9 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
+The remaster note, ten laws, §§1–11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
 
 | Section | Interface | Initial values and traps |
 |---|---|---|
@@ -49,6 +49,11 @@ The remaster note, ten laws, §§1–9 and 11 and reference notes on renderer pa
 | §9.4 | Blocker fade | Mask posts and foliage in a 0.45–0.8 m cone. Keep walls solid and leave shadows. |
 | §9.5–9.5b | First shot and camera arm | 0.22 m lens, smooth return, swing increments of 0.15 rad, actual projected feet and chest in three layouts. |
 | §9.5c–9.7 | Aim, effects, composition | Hold hand lighting to sky and canopy visibility. Follow threat projection, respect manual input, avoid white flashes. |
+| §10.1–10.3 | Multisampling, tone and contrast | WebGL with a single output transform. Start a luminance curve at 0.18, with a toe after sRGB. Check the near-black exterior at Kesh, skin at noon, the coin and the horizon. |
+| §10.4–10.5 | Exposure and bloom | Keep authored daylight and night keys. Start emitter threshold at 1.15 with soft knee, check glass pane detail and the storm arc. |
+| §10.6–10.7 | Dither and sharpening | Limit dither to ±0.75 code values. Confine sharpen to the neighbourhood in a reversible display space. |
+| §10.8–10.11 | Loader and look trials | Use fixed clock comparisons. Refresh real title frames at both aspects. No frame metering during conversation. |
+| §10.12–10.14 | Legibility and state | Preserve open silhouettes, keep the middle 40% clear at rest, check actual camera prompts. See max-ladders §§15–16 and 19, threejs-ecosystem §§2.1, 2.7 and 2.9. |
 | §11.2, §11.5, §11.9 | Evidence and targets | All original lenses. Additional unassisted input and anonymous review separate from staged or generated work. Five gaps max per reference. |
 
 ## Baseline and directions
@@ -270,3 +275,13 @@ For the plate scale, pale raised lips and dark fissures see [Lasser et al., figu
 Both meshes carry the same 28 bones and four jaw hinges. The old glow strips and detached mouth disc are gone. A pulse inside the flanks and a luminous throat live on the surfaces of the same draw. A separate small line joins the hand or hip to the active plate. Check the open membranes and coil in motion. Revisit the angle where a pulling courier can disappear behind the Cradle rim. Watch for light leaks between the closed jaws. In the desktop chase lens 127 draws / 576,584 triangles. In the portrait browser 115 / 559,800. These are staged captures. The completed touch ride predates the new art.
 
 The mounted view blends from an outboard tow at 12.8 m through a 15.7 m lift to 21 m on the crest. First person keeps the eye at rider height and no longer aligns to the long boom. The movement and the foot plane share the rolled tangent, including the rise into a breach. A curved-spine fixture checks the **actual skinned vertices** in the support patch on both detail levels and every vertex against the culling volume. Recheck both versions after changes to jaw, crest, stride or trail sampling.
+
+## The broadside, the fall and the first night on the pan
+
+**The call.** The headless world used to leave out the settled props. It now builds the real quest sites, tents, Caller stones, conductors and stage anchors. At the centre of the Cradle the old swimming planner could miss all three strokes of the whip. A successful hook at the lip could also tow the player 0.70 m through the ground. Open the east side of the standing stones and bring the Singer in southbound 12.5 m east of the Caller after the last old plate sinks. Pull across the flank. Give late catches another 107 ms per rearward segment for the reel. The feet sample solid ground and moving sand. The new tests take the offered hook, including a second pass, late catches and early jumps at 30, 60 and 120 Hz. All nine passed. The [previous gallery](media/v2/undertow/README.md) shows the earlier heading. The capture stage now selects Chapter V explicitly.
+
+**The fall.** [The broken summit](look/critic/r8/rupture.jpg) at two times from three angles. These are staged images from the game with the rock shells moving relative to the sleeping frame. See [the measurement and release conditions](look/combat.md).
+
+**The blocked light.** At the Narrows the touch run found solid black rock and a second issue with the rest site. Move the fire outside the mesa. Use the actual clock and exterior wind strength 0.3 in `proof/narrows` with the two recorded camera positions. The old composite subtracted a constant per channel. At 19.27 game hours 88.48% of the shelf frame was below 12/255 luma. At midnight on the road it was 73.58%. The [first light study](look/critic/r8/light-study.jpg) recovered terrain but left the daylight image flat. Preserve the additional shadow contrast with a pivot at 1/3.55, grade on luminance, compress before sharpening, dither in output codes and gate the shafts on open sky. The view vector had also been overwritten before measuring its alignment. In the [current camp comparison](look/critic/r8/flats.jpg) the old version is at left. The measured shelf and road fractions are now 0.52% and 0.70%. See `node tools/look/tones.mjs shots/proof/narrows-l-*.jpg`. These are display values from matched landscape JPEGs.
+
+**Firelight.** Each pile has 16 rising flame surfaces and 13 windblown sparks. Query the first solid world hit over 80 × 23 directions for each nearby fire, once. Shade cloth, rock, skin and terrain out to 6.8 m from the same source. Two visible light slots, one red-channel texture. The closest staged fire frame cost 110 draws and 415,703 triangles on the landscape phone tier. The sequence begins at the game spawn before the lens moves, where the chapter jump reached 685,013 triangles, above the 671,000 target. Review that pose along with the tent bases, rug seams, the depth of the salt cracks and the shape of the firewood. A real phone remains unmeasured.

@@ -21,6 +21,7 @@ if (!['portrait', 'landscape'].includes(options.orientation)) throw Error('Choos
 const directory = resolve(options.out);
 const phone = await Phone.attach({ session: options.session, directory, profile: resolve(directory, 'profile') });
 const read = () => phone.page.eval(observeScript, 5000);
+const saveStop = `JSON.parse(localStorage.getItem('signal-dunes.save.v2'))?.sections?.rest?.stop`;
 const vehicle = (s) => s.rider || s.mode === 'external';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const direction = (a, b) => Math.atan2(a.x - b.x, a.z - b.z);
@@ -30,6 +31,7 @@ const SHOULDER_AROUND = [{ x: -149, z: 70 }, { x: -158, z: 75 }];
 const ERG_CAIRNS = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149, 162], [-164, 179]]
   .map(([x, z]) => ({ x, z }));
 const CANTOR_AISLE_SPACING = 10.8;
+const RED_GATE_YARD = { x: 188, z: -4 };
 let lastRecovery = 0;
 let lastStrike = 0;
 let lastDodge = 0;
@@ -51,6 +53,9 @@ let singerSurged = false;
 let lastDive = 0;
 let lastSurge = 0;
 let marrowSide = 1;
+let lastRuskLash = 0;
+let ruskUnseated = false;
+let windlassBlocked = false;
 let routeAdvances = 0;
 let warned = false;
 let interrupted = false;
@@ -71,10 +76,13 @@ try {
   while (!interrupted && Date.now() - begin < Number(options.seconds) * 1000) {
     const s = await read();
     if (!s) throw new Error('The live page stopped providing state.');
-    if (s.panel === 'ending' || s.step === options.until || s.quest === options.until) {
-      phone.log('goal', { quest: s.quest, step: s.step, panel: s.panel, x: s.x, y: s.y, z: s.z });
-      await phone.screenshot(`reached-${s.step ?? s.panel}`);
-      console.log('Reached', s.quest ?? 'final record', s.step ?? s.panel);
+    const reachedStop = options.until.startsWith('rest_') && s.mode !== 'external' &&
+      await phone.page.eval(`${saveStop} === ${JSON.stringify(options.until)}`);
+    if (s.panel === 'ending' || s.step === options.until || s.quest === options.until || reachedStop) {
+      const milestone = reachedStop ? options.until : s.step ?? s.panel;
+      phone.log('goal', { quest: s.quest, step: s.step, panel: s.panel, checkpoint: reachedStop ? options.until : undefined, x: s.x, y: s.y, z: s.z });
+      await phone.screenshot(`reached-${milestone}`);
+      console.log('Reached', s.quest ?? 'final record', milestone);
       if (options.verifyMount) await mountedControls();
       if (options.rest) await restAt(options.rest);
       if (s.panel === 'ending') await endCredits();
@@ -323,7 +331,15 @@ async function step(s) {
   }
   if (s.step === 'hold') { await holdMarrow(s); return; }
   if (s.step === 'tremor' && await useNearby(s, 'pulpit_windlass')) {
-    phone.log('windlass-boarded', { layout: s.layout, position: [s.x, s.y, s.z] });
+    const after = await read();
+    if (after.mode === 'external') {
+      phone.log('windlass-boarded', { layout: s.layout, position: [after.x, after.y, after.z] });
+      await phone.screenshot('windlass-boarded');
+    } else if (!windlassBlocked) {
+      windlassBlocked = true;
+      const message = await phone.page.eval('document.querySelector(".w-banner .bh")?.textContent ?? ""');
+      phone.log('windlass-wait', { message, layout: s.layout, position: [after.x, after.y, after.z] });
+    }
     return;
   }
   if (s.pin?.label.startsWith('Find Rahe’s scout')) {
@@ -359,9 +375,19 @@ async function step(s) {
     if (golems.length) { await fightGolem(s, golems[0]); return; }
   }
   if (s.step === 'rusk' && target?.d <= 22) {
-    const outrider = threats.find((enemy) => enemy.id !== target.id && !enemy.codes.includes('camel'));
+    const outrider = s.duel === target.id ? null : threats.find((enemy) => enemy.id !== target.id && enemy.mode === 'combat');
     if (outrider) await fight(s, outrider);
     else await ridePass(s, target);
+    return;
+  }
+  if (s.step === 'rusk' && s.pin) { await drive(s, s.route?.next ?? s.pin, 715, 'dash'); return; }
+  if (s.step === 'gate' && s.pin) {
+    if (!await useNearby(s, 'pulpit_gate')) await drive(s, s.route?.next ?? s.pin, 690, 'dash');
+    return;
+  }
+  if (s.step === 'light' && s.pin) {
+    const goal = dist(s, s.pin) < 9 ? s.pin : s.route?.next ?? s.pin;
+    if (!await useNearby(s, 'spire_redwall')) await drive(s, goal, 555, 'dash');
     return;
   }
   if (s.step === 'cantor' && s.cantor && target) { await fightCantor(s, target); return; }
@@ -534,6 +560,11 @@ async function holdMarrow(s) {
 }
 
 async function ridePass(s, captain) {
+  if (dist(s, RED_GATE_YARD) > 16 || captain.mode !== 'combat' && dist(s, RED_GATE_YARD) > 4) {
+    await drive(s, RED_GATE_YARD, 385);
+    return;
+  }
+  if (s.lock && s.lock !== captain.id && await phone.pad('lock')) { await delay(110); return; }
   const warning = s.warnings.find((w) => w.source === captain.id && w.remaining < .47);
   const angle = wrapped(direction(s, captain) - s.cam);
   if (warning && (captain.mounted || captain.d < 5) && Date.now() - lastDodge > 1050) {
@@ -543,12 +574,21 @@ async function ridePass(s, captain) {
     return;
   }
   if (!captain.mounted) {
+    if (!ruskUnseated && Date.now() - lastRuskLash < 2700) {
+      ruskUnseated = true;
+      const credited = await phone.page.eval('G.story.has("rusk_unseated")');
+      phone.log('rusk-unseated', { layout: s.layout, position: [s.x, s.y, s.z], credited });
+      await phone.screenshot('rusk-unseated');
+    }
     if (captain.open || captain.d > 4.4) await fight(s, captain);
     else if (await aim(s, captain.aimPoint ?? captain, .28)) await delay(140);
     return;
   }
   if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(300); return; }
-  if (s.lashHint === 'Unseat' && s.grip?.actor === captain.id) { await castLash(s); return; }
+  if (s.lashHint === 'Unseat' && s.grip?.actor === captain.id) {
+    if (await castLash(s)) lastRuskLash = Date.now();
+    return;
+  }
   if (captain.d > 12) { await drive(s, captain, 405); return; }
   if (await aim(s, captain.aimPoint ?? captain, .16)) await delay(100);
 }
@@ -836,6 +876,7 @@ async function castLash(s) {
   lastUse = Date.now();
   phone.log('lash', { step: s.step, grip: s.grip, label: s.lashHint, position: [s.x, s.y, s.z] });
   await delay(390);
+  return true;
 }
 
 async function catchLoad(s) {
