@@ -2456,3 +2456,49 @@ MEDIA_SHOTS.push({
     return {pos,at,fov,eyeHeight:pos[1]-g.terrain.heightAt(p[0],p[2]),now:g.time.now};
   },
 });
+
+// A whole serving cycle from the customer's eye. Observe the live worker,
+// attachment and cup. The stage owns the camera, never the job or the hand.
+MEDIA_SHOTS.push({
+  id:'proof/pour', hour:'golden', story:'main_02_lastwater',
+  sequence:['reach','lift','turn','tip','pour','stop','lower','cup','reverse','lamp'],
+  async setup(M,A) {
+    await MS.lens(M,A,[-11.01,-11.27,28.21],[-11.93,-11.82,29.75],{fov:42,abs:true,hero:[-9,27]});
+    this.y=A.g.terrain.heightAt(-12,29.9);
+  },
+  async take(key,M,A) {
+    const g=A.g, a=g.npcs.get('fenn');
+    const held=a.body.traveler.prop;
+    const v=a.pos.clone(), axis=a.pos.clone(), w=a.pos.clone();
+    const rail=g.scene.getObjectByName('lastwater:fenn-serve');
+    const small=t=>Math.round(t*10000)/10000;
+    const phase=()=>((a.body.pose.taskTime??0)/2.8+.291)%1;
+    const survey=()=>{
+      const engaged=a.body.point('tool_tip',v);
+      held.localToWorld(axis.set(0,0,0));
+      const dx=v.x+11.95,dz=v.z-29.714;
+      let clearance=10;
+      const p=held.geometry.attributes.position;
+      for(let i=0;i<p.count;i++) {
+        held.localToWorld(w.fromBufferAttribute(p,i));
+        if((w.x+11.95)**2+(w.z-29.714)**2<.171**2)clearance=Math.min(clearance,w.y-this.y-1.066);
+      }
+      const t=a.body.body.bones.handR.getWorldPosition(w).toArray();
+      return [phase(),Number(engaged),v.x,v.y,v.z,axis.x,axis.y,axis.z,v.y-axis.y,Math.hypot(dx,dz),
+        clearance,Number(rail.visible),...t].map(small);
+    };
+    if(key==='lamp')await A.hour('night');
+    const turn=key==='reverse', close=key==='cup';
+    if(turn) M.cam({pos:[-13.35,-11.53,29.1],at:[-11.98,-11.76,29.77],fov:47});
+    if(close) M.cam({pos:[-11.46,-11.86,29.11],at:[-11.95,-11.91,29.74],fov:38});
+    if(key==='lamp')M.cam({pos:[-9.31,-11.19,27.8],at:[-12,-11.59,29.72],fov:50});
+    const target=[.012,.194,.341,.404,.545,.688,.817,.526,.51,.49][this.sequence.indexOf(key)];
+    const trace=[];
+    for(let i=0;i<170;i++){
+      await M.step(1);
+      trace.push(survey());
+      if(((phase()+1-target)%1)<.0061)break;
+    }
+    return {task:a.body.pose.task,base:this.y,stance:a.pos.toArray(),yaw:a.yaw,trace};
+  },
+});

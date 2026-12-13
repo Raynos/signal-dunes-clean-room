@@ -14,6 +14,7 @@ import { atmo } from './atmosphere';
 import { replaceChunk } from './air';
 import { makePose } from './creatures/beastKit';
 import { TravelerGear, travelerOutfit } from './travelers';
+import { pourWater } from './fennPose';
 import { poseTraveler } from './travelerGestures';
 import { BannerPose } from './bannerPose';
 import { poseResident, residentLook } from './residents';
@@ -205,7 +206,7 @@ export class HumanVisual implements CreatureVisual {
     this.resident = o.resident;
     if (this.resident) this.fieldProp = FieldHandProp.make(this.resident, this.body.bones.handR);
     this.leftPorter = o.traveler?.carrySide === 'left';
-    if (o.traveler) this.traveler = new TravelerGear(this.body, o.traveler, o.resident ? 25 : Infinity);
+    if (o.traveler) this.traveler = new TravelerGear(this.body, o.traveler, o.resident ? 25 : Infinity, o.resident === 'fenn');
     if (o.weapon) {
       const mat = this.body.material, prev = mat.onBeforeCompile, key = mat.customProgramCacheKey();
       mat.onBeforeCompile = (shader, r) => {
@@ -289,6 +290,7 @@ export class HumanVisual implements CreatureVisual {
     this.anim.update(dt, d);
     if(this.banner)this.banner.update(p,this.body,this.anim,this.weapon!,this.root,this.scale);
     else if(p.mounted&&p.dead<0)this.anim.sitOnCamel(1,this.scale);
+    if (this.resident === 'fenn' && a === 'work' && p.gesture === 'pour_cups') pourWater(this.anim, d.actionT);
     this.traveler?.update(p, dt);
     this.fieldProp?.update(p);
     // the sand takes the body
@@ -301,7 +303,7 @@ export class HumanVisual implements CreatureVisual {
     const b = this.body.bones;
     if (name === 'head' || name === 'weak') { b.head.getWorldPosition(out); out.y += 0.08 * this.scale; return true; }
     if (name === 'muzzle' && this.weapon) { out.set(0, 0.03, RANGED.has(this.cls!) ? -1.1 : -0.7); this.weapon.localToWorld(out); return true; }
-    if (name === 'tool_tip' && this.traveler?.workTip(out)) return true;
+    if (name === 'tool_tip' || name === 'tool_base') return !!this.traveler?.workTip(out, name === 'tool_base');
     if (name === 'hand_r' || name === 'handR') { b.handR.getWorldPosition(out); return true; }
     if (name === 'hand_l' || name === 'handL') { b.handL.getWorldPosition(out); return true; }
     b.chest.getWorldPosition(out);

@@ -1,0 +1,144 @@
+{
+  "source": "Native touch on two untouched copies of the earned Warden checkpoint.",
+  "revision": "a2aabaa",
+  "runs": [
+    {
+      "layout": "landscape",
+      "opened": {
+        "at": "2026-12-13T20:55:32.035Z",
+        "kind": "continued",
+        "x": -8,
+        "z": 14,
+        "step": "warden",
+        "audio": true,
+        "layout": "landscape"
+      },
+      "writing": {
+        "at": "2026-12-13T20:55:39.309Z",
+        "kind": "warden-counting",
+        "time": 5.449366000000004,
+        "flag": true,
+        "counting": true,
+        "pose": "scratch_name",
+        "position": [
+          -4,
+          -12.893924798156739,
+          4
+        ],
+        "stylus": true,
+        "mark": false,
+        "bayu": {
+          "position": [
+            -9.77785875905953,
+            -12.990868097165484,
+            33.581077451879075
+          ],
+          "task": "show_workshop"
+        }
+      },
+      "recorded": {
+        "at": "2026-12-13T20:55:41.234Z",
+        "kind": "warden-recorded",
+        "time": 7.38266600000001,
+        "flag": true,
+        "counting": false,
+        "pose": "scratch_name",
+        "position": [
+          -4,
+          -12.893924798156739,
+          4
+        ],
+        "stylus": true,
+        "mark": true,
+        "bayu": {
+          "position": [
+            -9.76676644189661,
+            -12.988145145694347,
+            27.974518424686003
+          ],
+          "task": "show_workshop"
+        }
+      },
+      "reached": {
+        "step": "load",
+        "quest": "main_02_lastwater",
+        "time": 15.180966000000039,
+        "x": -24.839629391432652,
+        "y": -12.94861876596468,
+        "z": 2.7801034974588674,
+        "hp": 145,
+        "water": 3
+      },
+      "exceptions": []
+    },
+    {
+      "layout": "portrait",
+      "opened": {
+        "at": "2026-12-13T20:55:56.725Z",
+        "kind": "continued",
+        "x": -8,
+        "z": 14,
+        "step": "warden",
+        "audio": true,
+        "layout": "portrait"
+      },
+      "writing": {
+        "at": "2026-12-13T20:56:02.419Z",
+        "kind": "warden-counting",
+        "time": 5.315866000000002,
+        "flag": true,
+        "counting": true,
+        "pose": "scratch_name",
+        "position": [
+          -4,
+          -12.893924798156739,
+          4
+        ],
+        "stylus": true,
+        "mark": false,
+        "bayu": {
+          "position": [
+            -9.778302136841745,
+            -12.992546810471307,
+            34.01395001339524
+          ],
+          "task": "show_workshop"
+        }
+      },
+      "recorded": {
+        "at": "2026-12-13T20:56:04.393Z",
+        "kind": "warden-recorded",
+        "time": 7.299066000000012,
+        "flag": true,
+        "counting": false,
+        "pose": "scratch_name",
+        "position": [
+          -4,
+          -12.893924798156739,
+          4
+        ],
+        "stylus": true,
+        "mark": true,
+        "bayu": {
+          "position": [
+            -9.767087188192047,
+            -12.987613956548138,
+            28.262680947934403
+          ],
+          "task": "show_workshop"
+        }
+      },
+      "reached": {
+        "step": "load",
+        "quest": "main_02_lastwater",
+        "time": 15.048066000000052,
+        "x": -24.899935889704842,
+        "y": -12.951767053099216,
+        "z": 2.649984297658534,
+        "hp": 145,
+        "water": 3
+      },
+      "exceptions": []
+    }
+  ]
+}
