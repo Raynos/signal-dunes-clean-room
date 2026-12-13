@@ -2,20 +2,23 @@ import { Scene } from 'three';
 import { afterEach,beforeAll,expect,it } from 'vitest';
 import { G } from '../src/core/g';
 import { addStaticBox,initPhysics } from '../src/core/physics';
-import { TerrainData } from '../src/world/height';
+import { SPAWN_POINTS } from '../src/enemies/spawnTable';
+import { validSpawn } from '../src/enemies/util';
+import { surveyHeightAt, TerrainData } from '../src/world/height';
 import { Duel } from './duel';
 
 // Isolate the service boundary from cover, pack wander and navigation.
 // The actual terrain, dressing and streamed packs are in erg-route.
-let d:Duel;
+let d:Duel | undefined;
 beforeAll(async()=>{
   G.scene=new Scene();
   G.terrain=new TerrainData();
   await initPhysics();
   addStaticBox(100,-1,132,44,1,44);
+  addStaticBox(-64,-1,-184,60,1,54);
   G.physics.step();
 },30000);
-afterEach(()=>{d?.close();G.interact=undefined;});
+afterEach(()=>{d?.close();d=undefined;G.interact=G.happenings=undefined;});
 
 it.each([[98.75,132.84],[104,129]])('a grazing Strider leaves the fire at %s, %s alone',(x,z)=>{
   d=new Duel(x,z,8);
@@ -58,4 +61,52 @@ it('a committed charge loses its attack lease when the courier enters the fire c
   expect(G.threats.eligible(e)).toBe(true);
   G.events.emit('world:interact',{id:'rest_saltcutters',kind:'campfire'});
   expect(G.threats.eligible(e)).toBe(false);
+},30000);
+
+it('backs the marksman and grazers away from the keepers on suitable terrain',()=>{
+  // These three sites are outside the later grade edits. Sample only the
+  // survey vertices that contribute to slopeAt there.
+  const t=G.terrain;
+  try{
+    G.terrain=Object.create(t);
+    G.terrain.heightAt=surveyHeightAt;
+    for(const id of ['mk_narrows','str_glass_2','str_e1']) {
+      const p=SPAWN_POINTS.find(({id:slot})=>slot===id)!;
+      if(process.env.DUEL_TRACE)console.log(id,p.x,p.z,surveyHeightAt(p.x,p.z),G.terrain.slopeAt(p.x,p.z));
+      expect(validSpawn(p.x,p.z),id).toBe(true);
+      for(const [x,z] of [[164,74],[168,76],[100,132],[104,129]]){
+        expect(Math.hypot(p.x-x,p.z-z)-p.r).toBeGreaterThan(34);
+      }
+    }
+  }finally{G.terrain=t;}
+});
+
+it('empties only the idle roost, leaving the event flock and a live attack intact',()=>{
+  d=new Duel(-64,-149,9);
+  const roost=d.spawner.points.find(o=>o.def.id==='kite_roost')!;
+  // Keep the ambient point under study independent of distant encounters.
+  for(const p of d.spawner.points)if(p!==roost)p.blockUntil=900;
+  d.spawner.suppressed=false;
+  d.frame(3);
+  expect(roost.members.length).toBe(2);
+  const e=roost.members[0];
+  e.aggro(false);
+  expect(e.mode).toBe('combat');
+  G.happenings={active:{id:'kite_migration'}};
+  const tag='hap_kite_migration';
+  const [flock]=d.spawner.spawnGroup('kite',1,-110,-182,0,{tag});
+  d.frame(9);
+  expect(e.alive).toBe(true);
+  for(const o of roost.members)o.startReturn();
+  d.until(()=>roost.members.length===0,1);
+  expect(roost.live).toBe(false);
+  d.frame(14);
+  expect(roost.members).toEqual([]);
+  expect(flock.alive).toBe(true);
+  expect(roost.remaining).toBe(2);
+  expect(d.spawner.stats.killed).toBe(0);
+  G.happenings.active=null;
+  d.frame(10);
+  expect(roost.members.length).toBe(2);
+  expect(flock.alive).toBe(true);
 },30000);

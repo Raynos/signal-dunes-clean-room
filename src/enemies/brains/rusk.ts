@@ -1,5 +1,7 @@
 // The gate's long axis is east/west. The first pass holds the road, the return
 // bows towards one shoulder. After the catch, two hoofbeats become heel taps.
+import { Vector3 } from 'three';
+import { gesture, RuskPose, toWorld } from '../../combat/duelPose';
 import { G } from '../../core/g';
 import { clamp } from '../../core/math';
 import type { Brain, Enemy } from '../enemy';
@@ -34,7 +36,10 @@ const FEINT = attack({
 
 interface Captain {
   camel: CamelLike | null;
-  saddle: import('three').Vector3;
+  saddle: Vector3;
+  body: RuskPose;
+  tip: Vector3;
+  outside: number;
   stray: CamelLike | null;
   side: number;
   pass: number;
@@ -59,6 +64,9 @@ function mount(e: Enemy) {
   e.rootOverride = null;
   riderBrain.init(e);
   const s = state(e);
+  s.body = new RuskPose();
+  s.tip = new Vector3();
+  s.outside = 1;
   s.stray = null;
   s.side = 1;
   s.steps = s.fall = s.rise = s.pass = s.heel = s.openGrace = s.dust = 0;
@@ -201,6 +209,7 @@ export const ruskBrain: Brain = {
       s.committed = false;
       if (e.mounted) {
         if (a === WIDE) s.side = ctx.pz >= e.home.z ? 1 : -1;
+        s.outside = s.side * (Math.sign(e.fwdX) || 1);
         s.pass++;
       } else { s.side *= -1; s.steps++; }
     }
@@ -264,9 +273,17 @@ export const ruskBrain: Brain = {
     e.saddleOpen = e.mounted && (past || e.atkPh === 3);
     s.openGrace = e.saddleOpen ? 0.31 : Math.max(0, s.openGrace - dt);
     e.pose.beat = e.atk?.id ?? (e.mounted ? undefined : 'rusk_return');
-    e.pose.side = s.side;
+    e.pose.side = e.mounted ? s.outside : s.side;
+    const a=e.atk;
+    const duration=!a?1:e.atkPh===1?e.windupDur(a):e.atkPh===2?a.active:a.recover;
+    gesture(e.pose,e.atkPh,e.atkPh===2 && e.mounted ? (e.atkT>0?e.actT:0) : e.atkT/duration);
     e.pose.opening = e.mounted ? +e.saddleOpen : +(e.atkPh === 3 || !!e.reactA);
     e.weakOpen = !!e.pose.opening;
+  },
+  posed(e) {
+    const s=state(e), pose=s.body.solve(e.pose);
+    toWorld(s.tip,pose.tip,e.root.position,e.yaw);
+    if(e.weak?.active)toWorld(e.weak.center,pose.weak,e.root.position,e.yaw);
   },
   onWhip(e, p) {
     if (!e.mounted || state(e).openGrace <= 0) return false;

@@ -155,12 +155,16 @@ export class Spawner {
     if (!ctx.has) return;
     const T = SPAWNER_TUNING;
     const px = ctx.px, pz = ctx.pz;
+    // The high nest empties while the migration crosses Wormgrave. The
+    // event owns its distant flock. Don't pull a kite out of a live fight.
+    const migration = G.happenings?.active?.id === 'kite_migration';
     // Stream out / refill.
     for (const p of this.points) {
       const dx = p.def.x - px, dz = p.def.z - pz;
       const d = Math.sqrt(dx * dx + dz * dz);
       if (p.live) {
-        if (this.suppressed || sleepingHunt(p.def.enemy) || (d > T.spawnOut && !p.members.some((e) => e.mode === 'combat'))) this.streamOut(p);
+        const leaving = d > T.spawnOut || (migration && p.def.id === 'kite_roost');
+        if (this.suppressed || sleepingHunt(p.def.enemy) || (leaving && !p.members.some((e) => e.mode === 'combat'))) this.streamOut(p);
         continue;
       }
       if (p.refillAt && this.time >= p.refillAt && d > T.respawnMinDist) {
@@ -176,6 +180,7 @@ export class Spawner {
     const budget = T.cap;
     const cands: { p: PointState; d: number }[] = [];
     for (const p of this.points) {
+      if (migration && p.def.id === 'kite_roost') continue;
       if (p.live || sleepingHunt(p.def.enemy) || p.remaining <= 0 || p.blockUntil > this.time) continue;
       const dx = p.def.x - px, dz = p.def.z - pz;
       const d = Math.sqrt(dx * dx + dz * dz);

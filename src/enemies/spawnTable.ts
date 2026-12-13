@@ -125,7 +125,7 @@ export const SPAWN_POINTS: SpawnPointDef[] = [
   // (one sentry, not a pack: Captain Rusk at the gate is the fight here, and the story reaches him
   //  at level 8-9, so what stands within earshot of the gate is the low end of Redwall)
   P('rai_narrows', 'raider', 1, 176, 4, 4, 10, 10),
-  P('mk_narrows', 'marksman', 1, 170, 80, 3, 12, 12),
+  P('mk_narrows', 'marksman', 1, 122, 36, 3, 12, 12),
   P('rdr_rw_2', 'rider', 2, 232, 4, 6, 12, 13),
   P('rai_pool', 'raider', 2, 220, -30, 6, 11, 12),
   P('mk_rw_3', 'marksman', 1, 176, -98, 3, 12, 13, true),
@@ -150,7 +150,7 @@ export const SPAWN_POINTS: SpawnPointDef[] = [
   P('str_glass', 'strider', 1, 222, 140, 6, 10, 11),
   P('gl_corner', 'glassling', 3, 232, 232, 6, 10, 10, true),
   P('golem_3', 'golem', 1, 234, 197, 4, 11, 11),
-  P('str_glass_2', 'strider', 1, 168, 96, 6, 9, 10),
+  P('str_glass_2', 'strider', 1, 168, 184, 6, 9, 10),
   P('gl_4', 'glassling', 3, 110, 160, 6, 8, 9),
   P('ray_glass_2', 'duneray', 2, 187, 234, 6, 8, 8),
 
