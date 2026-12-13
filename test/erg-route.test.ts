@@ -1,7 +1,10 @@
 import { beforeAll, expect, it } from 'vitest';
 import { G } from '../src/core/g';
 import { SPAWN_POINTS } from '../src/enemies/spawnTable';
-import { POOL, POI } from '../src/world/zone';
+import { ARCHES, POOL, POI } from '../src/world/zone';
+import { Mesh, Raycaster, Vector3 } from 'three';
+import type { GrapplePoints } from '../src/combat/grapplePoints';
+import { raycastWorld, stampOfWorld } from '../src/core/physics';
 import { inWater, validSpawn } from '../src/enemies/util';
 import { MAIN_QUEST } from '../src/quests/content/mainQuest';
 import { ERG_REST } from '../src/worldlogic/sites';
@@ -15,6 +18,41 @@ import { buildWorld } from './world';
 
 const points=[[-128,116],[-126,125],[-128,133],[-130.7,141.9],[-138,150],[-149,162],[-164,179],[-174,194]];
 beforeAll(async()=>{await buildWorld()},90_000);
+
+it('keeps every corner of the worn Threadneedle throat facing its neighbours',()=>{
+  const geo=(G.scene.getObjectByName('threadneedle') as Mesh).geometry;
+  const p=geo.attributes.position,n=geo.attributes.normal,index=geo.index!;
+  let least=1;
+  const x=new Vector3(),a=new Vector3(),b=new Vector3(),normal=new Vector3();
+  for(let i=0;i<index.count;i+=3){
+    x.fromBufferAttribute(p,index.getX(i));
+    a.fromBufferAttribute(p,index.getX(i+1)).sub(x);
+    b.fromBufferAttribute(p,index.getX(i+2)).sub(x);
+    a.cross(b).normalize();
+    for(let j=0;j<3;j++){
+      least=Math.min(least,a.dot(normal.fromBufferAttribute(n,index.getX(i+j))));
+    }
+  }
+  expect(least).toBeGreaterThan(0);
+});
+
+for(const {id} of ARCHES) it(`shows the same ${id} landing the whip hits`,()=>{
+  const mesh=G.scene.getObjectByName(id) as Mesh;
+  const grip=(G.grapplePoints as GrapplePoints).list.find(a=>a.src===id)!.pos;
+  // Rendering drops back faces. Physics also sees a crown wound inside out.
+  const eye=grip.clone();
+  eye.y+=5;
+  const visible=new Raycaster(eye,new Vector3(0,-1,0)).intersectObject(mesh,false)[0];
+  const hit=raycastWorld(eye.x,eye.y,eye.z,0,-1,0,8);
+  if(process.env.DUEL_TRACE)console.log(id,stampOfWorld(),hit.t-5,hit.ny,visible?.distance);
+  expect(hit.hit).toBe(true);
+  expect(hit.surface).toBe('rock');
+  expect(visible.distance).toBeCloseTo(hit.t,4);
+  expect(visible.face!.normal.y).toBeGreaterThan(.7);
+  expect(hit.ny).toBeGreaterThan(.7);
+  expect(hit.t-5).toBeGreaterThan(.05);
+  expect(hit.t-5).toBeLessThan(1.5);
+});
 
 it('Continue and Jun remain quiet when ordinary packs stream into Saltcutter Camp',()=>{
   const d=new Duel(98.75,132.84,8,[],30,513);

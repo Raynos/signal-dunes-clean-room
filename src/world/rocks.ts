@@ -508,7 +508,8 @@ export function buildArchGeometry(a: ArchDef, terrain: TerrainData): THREE.Buffe
   const ya = terrain.heightAt(a.ax, a.az) - 3;
   const yb = terrain.heightAt(a.bx, a.bz) - 3;
   const top = Math.max(ya, yb) + 3 + a.rise;
-  const along = 46;
+  const eye = a.id === 'threadneedle';
+  const along = eye ? 120 : 46;
   const around = 18;
   const pos = new Float32Array((along + 1) * around * 3);
   const dx = a.bx - a.ax;
@@ -534,10 +535,17 @@ export function buildArchGeometry(a: ArchDef, terrain: TerrainData): THREE.Buffe
   const side = new THREE.Vector3(sx, 0, sz);
   const up = new THREE.Vector3();
   for (let i = 0; i <= along; i++) {
-    const t = i / along;
+    // The inner face of the two original foot rings is also the
+    // recovery path after a missed slide. Keep those triangles exact.
+    const near = Math.min(i, along - i);
+    const t = !eye ? i / along
+      : i < 2 ? i / 46
+      : i > along - 2 ? (46 + i - along) / 46
+      : (2 + 42 * (i - 2) / (along - 4)) / 46;
     centre(t, p);
-    centre(Math.min(1, t + 0.01), p2);
-    tan.copy(p2).sub(centre(Math.max(0, t - 0.01), up)).normalize();
+    const h = eye && near > 2 ? .002 : .01;
+    centre(Math.min(1, t + h), p2);
+    tan.copy(p2).sub(centre(Math.max(0, t - h), up)).normalize();
     up.crossVectors(side, tan).normalize();
     // Thicker at the feet, thinner over the crown; deeper than it is wide.
     const s = Math.abs(t * 2 - 1);
@@ -549,8 +557,37 @@ export function buildArchGeometry(a: ArchDef, terrain: TerrainData): THREE.Buffe
       const bump = 1 + 0.26 * noise2(t * 9 + ca * 1.7, sa * 1.7 + seed, 55) + 0.1 * noise2(t * 31 + ca * 4, sa * 4, 57);
       // Blocky cross-section (super-ellipse) so it reads as bedded stone, not a pipe.
       const se = Math.pow(Math.pow(Math.abs(ca), 3.2) + Math.pow(Math.abs(sa), 3.2), -1 / 3.2);
-      const rw = thick * 0.5 * 1.25 * se * bump;
-      const rh = thick * 0.5 * se * bump;
+      let rw = thick * 0.5 * 1.25 * se * bump;
+      let rh = thick * 0.5 * se * bump;
+      if (eye) {
+        // Wind has worked through a tilted fin. The western shoulder
+        // retains the broken cap. Its broad foot and the thinner eastern
+        // spur taper into the sand. Preserve the lash point at midspan.
+        const y = p.y + up.y * sa * rh;
+        const base = lerp(ya, yb, t);
+        const above = y - base - 3;
+        const u = t + .013 * ca + .013 * noise2(t * 16, ca * 1.8, 92);
+        const foot = smoothstep(12, 1.5, above);
+        const shoulder = smoothstep(-.1, .13, u) * smoothstep(.36, .20, u);
+        const out = smoothstep(-.31, .84, sa);
+        const stack = shoulder * (2.61 + 1.56 * smoothstep(.233, .19, u)
+          - 1.63 * smoothstep(.028, .004, Math.abs(u - .106)));
+        const horn = smoothstep(.64, .77, u) * smoothstep(.86, .787, u);
+        const rib = foot * (u < .5 ? 3.11 : 1.75) + stack + 1.32 * horn;
+        const course = (y + .037 * p.x + .21 * ca + .13 * noise2(t * 8, sa * 1.8, 119)) * .69;
+        const f = course - Math.floor(course);
+        const bed = noise2(Math.floor(course), 1.83, 71);
+        const edge = (.1 + .32 * Math.max(0, bed)) * smoothstep(.03, .33, f) * smoothstep(.99, .81, f);
+        const grain = noise2(t * 28 + ca, sa * 3, 97);
+        const cut = .22 * (1 - smoothstep(0, .15, Math.abs(f - .04)));
+        const seam = 1 - smoothstep(.012, .075, Math.abs(noise2(t * 9 + ca, sa * 1.21 + .03 * course, 18)));
+        const wear = .14 * grain + .095 * noise2(t * 68 + ca * 3, sa * 7, 19) + edge - cut - .2 * seam;
+        const taper = smoothstep(.03, .13, Math.abs(t - .5)) * (near <= 2 ? smoothstep(.18, .86, sa) : 1);
+        // The rounded throat takes fewer deep cuts than the exposed
+        // laminae. Keep the short, concave faces from folding back.
+        rw += taper * (rib * (.22 + .47 * out) + wear * (.68 + .75 * out));
+        rh += taper * (rib * out + wear * (.33 + .85 * out));
+      }
       const k = (i * around + j) * 3;
       pos[k] = p.x + side.x * ca * rw + up.x * sa * rh;
       pos[k + 1] = p.y + side.y * ca * rw + up.y * sa * rh;
@@ -565,13 +602,16 @@ export function buildArchGeometry(a: ArchDef, terrain: TerrainData): THREE.Buffe
       const B = i * around + j2;
       const C = (i + 1) * around + j;
       const D = (i + 1) * around + j2;
-      idx.push(A, B, C, B, D, C);
+      // The frame is (side, side × tangent). Advance along the span
+      // before going around it so the visible face is the outside.
+      idx.push(A, C, B, B, C, D);
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
+  bakeLedgeLight(geo, around, true);
   geo.computeBoundingSphere();
   return geo;
 }
