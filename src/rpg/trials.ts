@@ -1,5 +1,7 @@
 import { G } from '../core/g';
 import { findOpenGround, onTerrain, type Spot } from '../core/openGround';
+import { clamp } from '../core/math';
+import { raycastWorld } from '../core/physics';
 import { ELITES } from '../world/cast';
 import { SLEEPER } from '../world/zone';
 import { actorIs } from '../quests/runtime';
@@ -151,6 +153,7 @@ export class Memories {
     G.rpg?.setHp?.(Math.max(1, G.rpg.hp));
     if (G.player) G.player.invulnTime = Math.max(G.player.invulnTime || 0, 2.4);
     let spot: Place | null = null;
+    let pitch = -0.04;
     if (fight === 'rusk') {
       const x = RUSK.x - 15, z = RUSK.z - 1.7;
       spot = this.place(x, G.terrain.heightAt(x, z), z, -Math.PI / 2, 8);
@@ -177,11 +180,40 @@ export class Memories {
       if (!G.rpg?.countItem?.('signal_heart')) G.rpg?.addItem?.('signal_heart', 1);
       G.uzur.restore({ state: 'awake', broken: [], x: SLEEPER.x, z: SLEEPER.z, yaw: 0.2 }, true);
       G.uzur.startFight();
+      const view = this.mountainEntryView(spot);
+      spot.yaw = m.yaw = view.yaw;
+      pitch = view.pitch;
     }
-    (G.cam as typeof G.cam & { snap?: (yaw: number, pitch: number) => void })?.snap?.(m.yaw, -0.04);
+    (G.cam as typeof G.cam & { snap?: (yaw: number, pitch: number) => void })?.snap?.(m.yaw, pitch);
     const entry = spot;
     G.interact?.add?.({ id: 'leave_memory', kind: 'memory', group: 'memory', x: entry.x, y: entry.y, z: entry.z, radius: 2.8, prompt: 'Leave the memory', onUse: () => this.exit() });
     return true;
+  }
+
+  private mountainEntryView(spot: Place): { yaw: number; pitch: number } {
+    const line = G.singer?.previewPass?.(spot.x, spot.z);
+    const eye = spot.y + 1.6;
+    const toward = (x: number, y: number, z: number) => ({
+      yaw: Math.atan2(spot.x - x, spot.z - z),
+      pitch: clamp(Math.atan2(y - eye, Math.hypot(x - spot.x, z - spot.z)), -.14, .23),
+    });
+    if (line) {
+      // Frame the arriving broadside before it reaches the courier. The
+      // nearer aim points remain available beside the steep shoulder.
+      for (const lead of [31, 24, 16]) {
+        const x = line.x - lead * line.dx, z = line.z - lead * line.dz;
+        const y = G.terrain.heightAt(x, z) + 3.7;
+        const dx = x - spot.x, dy = y - eye, dz = z - spot.z;
+        const distance = Math.hypot(dx, dy, dz);
+        if (distance < .1) continue;
+        if (!raycastWorld(spot.x, eye, spot.z, dx / distance, dy / distance, dz / distance, distance - .1).hit) {
+          return toward(x, y, z);
+        }
+      }
+      return toward(line.x, G.terrain.heightAt(line.x, line.z) + 3.7, line.z);
+    }
+    const body = G.uzur?.root;
+    return body ? toward(body.x, body.y + 30, body.z) : { yaw: spot.yaw, pitch: -.04 };
   }
 
   /** Keep the current budget and carry the same health into the next handoff. */
