@@ -1,8 +1,10 @@
 // Dressed stone of the Undercroft. A room's strongest light and its
 // diffuse field are evaluated on the tessellated masonry. Hammer marks,
 // cut edges, moving reflections and the lantern resolve per pixel.
+import { ports } from './galleryLight';
 export const stoneLight = /* glsl */ `
 precision highp float;
+${ports}
 uniform sampler2D uNoiseTex;
 uniform float uTime, uGlass;
 uniform vec3 uLantern, uLanternCol;
@@ -190,6 +192,17 @@ void main() {
     extra+=play*uSource.z*uNote*(.39+.57*streak+stria*1.63)*(.4+.6*uSource.w);
     extra*=1.-.73*uQuiet;
     spec=.72; rough=.184; bump*=.19;
+  } else if(m>=32){
+    int place=clamp(m-32,0,PORTS-1);
+    vec3 a=vW-uFoot[place].xyz;
+    vec4 slope=uSlant[place];
+    vec2 f=(a.xz-a.y*slope.xy)/slope.zw;
+    float u=abs(fract((f.x*.76+f.y*.44)*3.57)-.5);
+    float aperture=smoothstep(.056,.126,u)*(1.-smoothstep(.688,.786,length(f)));
+    albedo=mix(vec3(.034,.026,.018),gilt,.195);
+    spec=.52;
+    bump*=.25;
+    extra=uLeak[place]*aperture*(.94+.35*grain)*(1.-.61*uQuiet);
   } else if(m>=16) {
     vec4 note=uChime[clamp(m-16,0,12)];
     albedo=mix(vec3(.005,.021,.031),note.rgb,.187);
@@ -225,6 +238,18 @@ void main() {
   vec3 fill=bounce+gain*(.66+.55*max(0.,dot(n,dominant)))+torch*(.19+.81*max(0.,dot(n,lamp)));
   float power=mix(223.,32.,rough);
   vec3 glints=torch*gleam(n,eye,lamp,power)+gain*gleam(n,eye,dominant,power)*.84;
+  for(int j=0;j<PORTS;j++){
+    vec4 base=uFoot[j],slope=uSlant[j];
+    vec3 a=vW-base.xyz;
+    if(a.y<-.25||a.y>base.w)continue;
+    vec2 f=(a.xz-slope.xy*a.y)/slope.zw;
+    if(dot(f,f)>=1.)continue;
+    vec3 dir=normalize(vec3(slope.x,1.,slope.y));
+    vec3 key=grille(f,a.y/base.w)*uLeak[j]*(1.-.63*uQuiet);
+    float e=max(0.,dot(n,dir));
+    fill+=key*(.163+.756*e);
+    glints+=key*gleam(n,eye,dir,power*.73)*.74;
+  }
   vec2 dp=vW.xz-uDais.xz;
   if(vault>.001){
     // Light leaks through a slit in the gallery. A broader shaft grazes

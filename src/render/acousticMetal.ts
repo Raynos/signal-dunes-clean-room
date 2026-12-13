@@ -41,7 +41,7 @@ export function resonator(g:Builder,p:CylShape) {
   // a uniform bright cylinder into distinct dull and brilliant faces.
   const a=1.13*r;
   g.lathe(x,y,z,[
-    [.76,.68*r,S],[1.27,.912*r,S,1,.051],[h*.51,.824*r,S,1,.049],
+    [.932*a,.719*r,S],[1.125*a,.912*r,S,1,.041],[h*.51,.824*r,S,1,.049],
     [h-.85,.681*r,S,1,.037],[h-.32,.659*r,B],[h,.001*r,B],
   ],32,8);
   foot(g,x,y,z,a);

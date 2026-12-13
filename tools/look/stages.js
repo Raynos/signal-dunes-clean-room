@@ -1103,7 +1103,7 @@ MEDIA_SHOTS.push({
 // progression are supplied. The balance moves on the game clock.
 for(const [index,step] of ['chord1','chord2','chord3','heart'].entries())MEDIA_SHOTS.push({
   id:'proof/bell'+(index+1),hour:'night',story:'main_08_undercroft:'+step,
-  sequence:['wide','line','mouth','case','casting','release','lower'],
+  sequence:['wide','line','mouth','case','casting','crown','release','lower'],
   async setup(M,A) {
     const g=A.g,d=g.dungeon;
     const l=d.layout;
@@ -1134,6 +1134,11 @@ for(const [index,step] of ['chord1','chord2','chord3','heart'].entries())MEDIA_S
     }
     if(k==='line')set(b(-1.66,1.22,index===2?-3.1:3.1),b(.4,1.97,0),59);
     if(k==='mouth')set(b(.41,1.18,1.25),b(0,1.38,0),55);
+    if(k==='crown'){
+      const eye=[[69,-34,106],[62,-48,138],[74,-64,160],[68,-75,169]][index];
+      const at=[[59.86,-27,110.32],[50.94,-33,131.95],[64.14,-52,157.37],[56.37,-52,166.52]][index];
+      set(eye,at,68);
+    }
     if(k==='case')set(point(1.12,-1.39,6),point(0,.94,.1),53);
     if(k==='casting')set(point(-.4,-.42,2.555),point(0,-.083,0),46);
     if(k==='release'||k==='lower'){

@@ -1,5 +1,7 @@
 import {expect,test} from 'vitest';
 import {BELL_TAG,bellRail,PIVOT_Y,singingBell} from '../src/render/chimeRail';
+import {apertures} from '../src/render/galleryLight';
+import {oculus,OCULUS} from '../src/render/oculus';
 import {Counterweight} from '../src/dungeon/balance';
 import {roomAt} from '../src/dungeon/layout';
 import {balanceHouses,hangingHand} from '../src/render/balanceHouse';
@@ -157,4 +159,34 @@ test('every live chime hangs above its own socket with a matching crest, the thi
     });
   }
   expect(unique.size).toBe(12);
+});
+
+test('each shaft projects back onto a real ceiling, with its luminous face looking down',()=>{
+  const g=new Builder();
+  const v=new Vector3();
+  apertures.forEach(({base,slope},i)=>{
+    const [x,y,z,h]=base, [u,w,rx,rz]=slope;
+    const xx=x+h*u, zz=z+h*w;
+    const ceiling=L.shapes.some(s=>s.kind==='box' &&
+      (s.role==='ceiling'||s.id==='loft_floor') && Math.abs(s.cy-s.hy-y-h)<.001 &&
+      Math.abs(xx-s.cx)<s.hx && Math.abs(zz-s.cz)<s.hz);
+    expect(ceiling,'ceiling for aperture '+i).toBe(true);
+    const first=g.mat.length;
+    oculus(g,i);
+    let face=0, worst=0, down=0;
+    for(let j=first;j<g.mat.length;j++){
+      if(g.mat[j]!==OCULUS+i)continue;
+      v.fromArray(g.pos,3*j);
+      const rise=v.y-y;
+      const f=Math.hypot((v.x-x-rise*u)/rx,(v.z-z-rise*w)/rz);
+      worst=Math.max(worst,f);
+      down=Math.min(down,g.nor[3*j+1]);
+      face++;
+    }
+    expect(face).toBeGreaterThan(30);
+    expect(worst).toBeCloseTo(.787);
+    expect(down).toBeLessThan(-.99);
+  });
+  audit(g);
+  expect(g.idx.length/3).toBeLessThan(15500);
 });

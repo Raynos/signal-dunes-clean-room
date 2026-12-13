@@ -9,6 +9,8 @@ import { balanceHouses, hangingHand } from './balanceHouse';
 import { greatMural } from './greatMural';
 import { foot, resonator } from './acousticMetal';
 import { heartCut } from '../entities/heartStone';
+import { apertureLight, apertures } from './galleryLight';
+import { oculus } from './oculus';
 import { stoneLight } from './stoneLight';
 import { VOICE_COLOR } from '../dungeon/signals';
 import { U } from './atmosphere';
@@ -129,6 +131,7 @@ export class DungeonVisual {
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: stoneLight,
       uniforms: {
+        ...apertureLight,
         uChime: { value:this.notes },
         uTime: U.uTime, uLPos: { value: this.lpos }, uLCol: { value: this.lcol }, uGlass: { value: 0.4 },
         uLantern: { value: new THREE.Vector3() }, uLanternCol: { value: new THREE.Color(0, 0, 0) },
@@ -158,6 +161,7 @@ export class DungeonVisual {
       if (s.kind === 'box') { const x = s as BoxShape; b.box(x.cx, x.cy, x.cz, x.hx, x.hy, x.hz, x.yaw, x.pitch, m); }
       else { const c = s as CylShape; b.cyl(c.cx, c.cy, c.cz, c.r, c.hh, m, c.mat === 'signal_glass' ? 8 : 14, c.mat === 'signal_glass' ? c.r * 0.72 : c.r); }
     }
+    apertures.forEach(({base},i)=>oculus(base[1]===L.arena.y?choir:b,i));
     const hand=new Builder();
     hangingHand(hand);
     balanceHouses(b,L);

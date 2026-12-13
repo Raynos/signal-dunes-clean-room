@@ -2,6 +2,7 @@
 // (sharpen, tonemap, grade, vignette, grain, dither) straight to the canvas.
 
 import * as THREE from 'three';
+import { apertureLight, underRays } from './galleryLight';
 import { U, mood } from './atmosphere';
 import { G } from '../core/g';
 
@@ -248,6 +249,7 @@ export class Post {
   private downMat: THREE.ShaderMaterial;
   private upMat: THREE.ShaderMaterial;
   private raysMat: THREE.ShaderMaterial;
+  private vaultMat: THREE.ShaderMaterial;
   private compMat: THREE.ShaderMaterial;
   private w = 1;
   private h = 1;
@@ -272,6 +274,10 @@ export class Post {
     this.downMat = fsMaterial(DOWN_FRAG, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
     this.upMat = fsMaterial(UP_FRAG, { tSrc: { value: null }, tBase: { value: null }, uTexel: { value: new THREE.Vector2() }, uMix: { value: 0.6 } });
     this.raysMat = fsMaterial(RAYS_FRAG, { tDepth: { value: null }, tSrc: { value: null }, uSunUv: { value: new THREE.Vector2() }, uStrength: { value: 0 }, uAspect: { value: 1 } });
+    this.vaultMat=fsMaterial(underRays,{
+      ...apertureLight, uOrigin:{value:new THREE.Vector3()}, tDepth:{value:null},
+      uViewToWorld:{value:new THREE.Matrix4()}, uTime:U.uTime, uNoiseTex:U.uNoiseTex, uStrength:{value:1},
+    });
     this.compMat = fsMaterial(COMP_FRAG, {
       tScene: { value: null }, tBloom: { value: null }, tRays: { value: null },
       uSceneTexel: { value: new THREE.Vector2() },
@@ -377,7 +383,8 @@ export class Post {
 
     // --- sun shafts ---
     let raysOn = 0;
-    if (this.raysEnabled && this.bloomEnabled && mood.stars < .93 && U.uUnderground.value < .98) {
+    const vault=U.uUnderground.value>.17 && camera.position.y< -25;
+    if (this.raysEnabled && this.bloomEnabled && !vault && mood.stars < .93 && U.uUnderground.value < .98) {
       // Store the scalar before reusing the vector for NDC.
       const alignment = -this._sunView.copy(U.uSunDir.value).transformDirection(camera.matrixWorldInverse).z;
       if (alignment > .05) {
@@ -398,6 +405,15 @@ export class Post {
           raysOn = 1;
         }
       }
+    }
+    if (this.raysEnabled && this.bloomEnabled && vault) {
+      const v=this.vaultMat.uniforms;
+      v.uOrigin.value.copy(camera.position);
+      v.tDepth.value=this.rtScene.depthTexture;
+      v.uViewToWorld.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
+      v.uStrength.value=(G.dungeon?.cantor?.silent ? .41 : 1)*Math.min(1,(U.uUnderground.value-.17)*2.02);
+      this.pass(this.vaultMat,this.rtRays);
+      raysOn=1;
     }
     if (!raysOn) {
       r.setRenderTarget(this.rtRays);
