@@ -13,7 +13,7 @@ import { WRECK_WATER_CART } from '../wreckOpening';
 import { Area, M, S, DUST, cylGeo, sheetGeo } from './kit';
 import { PAL, banner, cairn, campfire, carcass, crate, goods, lanternBody, rug, sack, signpost, tent } from './furniture';
 import { wreckFirstCairn, wreckPennant, wreckShelter } from './wreckShelters';
-import { drawWreckCampGoods, drawWreckWagons } from './wreckWagons';
+import { drawWreckCampGoods, drawWreckWagons, settledWreckFrame, WRECK_WAGON_LAYOUT } from './wreckWagons';
 
 const STONE = 0x9a8468, STONE_D = 0x6c5c4a, BRONZE = 0x8a6a3a;
 
@@ -285,6 +285,9 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
   // the broken caravan at the start of the Salt Road
   const wc = site('wreck_watercart') ?? WRECK_WATER_CART;
   drawWreckWagons(A, wc.x, wc.z);
+  const first = WRECK_WAGON_LAYOUT[0];
+  const spokes = new THREE.Vector3(-first.lost * .931, .67, .112)
+    .applyMatrix4(settledWreckFrame(A,{ ...first, x:wc.x + first.dx, z:wc.z + first.dz }));
   preserveSiteRolls(A, 116, 51);
 
   // rest camps
@@ -333,6 +336,7 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
 
   return {
     update(dt: number) {
+      G.fx?.wheelDrift(spokes.x, spokes.z, dt);
       for (const s of lit) s.update(!!G.story?.spireLit?.(s.id),dt,G.time.now,G.camera?.position,!!G.ui?.settings?.reduceMotion,
         G.ui?.settings?.flash,G.worldState?.lesson?.foundationExposed);
     },

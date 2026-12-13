@@ -90,7 +90,7 @@ const ch1: QuestDef = {
     {
       id: 'first_sight', title: 'First Sight', setPiece: true,
       journal: 'The Salt Road climbs to a saddle. Imra says the whole of the Signal Dunes shows from the top.',
-      objectives: [{ type: 'discover', poi: 'first_sight', text: 'Climb the saddle to First Sight' }],
+      objectives: [{ type: 'discover', poi: 'first_sight', text: 'Follow the saddle road to First Sight' }],
       onComplete: [
         { do: 'cue', id: 'first_sight' },
       ],
