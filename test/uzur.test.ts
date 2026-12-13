@@ -344,6 +344,24 @@ describe('Scouts at the edge',()=>{
     }
     expect(seen).toEqual(['1/1/1','2/1/2','3/1/3','4/2/4','5/2/5','6/3/6']);
   });
+  it('can leave the town scout when a dormant fist rests above the road after Continue',()=>{
+    const site={x:5.308921270062311,z:-129.59428494251287,yaw:-3.0397422367257296};
+    start(ids,site);
+    G.quests={currentStep:()=>({id:'crown'})};
+    try {
+      d.motor.teleport(-5.7751,G.terrain.heightAt(-5.7751,49.8175)+.12,49.8175);
+      u.restore({state:'awake',broken:ids,...site});
+      d.frame(20);
+      trace('scout crown',u.state,u.root,u.yaw,u.contacts);
+      expect(u.state).toBe('roam');
+      expect(Math.hypot(d.motor.pos.x-u.contacts[1].x,d.motor.pos.z-u.contacts[1].z)).toBeLessThan(31);
+      expect(u.canResumeAtEdge).toBe(true);
+      const edge=u.approachSpot()!;
+      expect(edge).not.toBeNull();
+      for(const f of u.contacts)expect(Math.hypot(edge.x-f.x,edge.z-f.z)).toBeGreaterThanOrEqual(31);
+    }finally{G.quests=undefined;}
+  });
+
   it('stays clear of Lastwater while its patrol comes within the usual range',()=>{
     start(['leg_fl'],{x:-12,z:-117,yaw:Math.PI/2});
     G.quests={currentStep:()=>({id:'legs'})};

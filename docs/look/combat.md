@@ -324,3 +324,7 @@ A real keyboard return from the earned save landed at x−115.4 z−154.3. The f
 The eastern elbow rose by about 20 m after takeoff. A fixed 2.2 s cut-off dropped the rider three metres short despite a clear pull. A moving shoulder now earns only the time needed to cover its actual additional rise at the usual pull speed, capped at 0.85 s. Intervention for a genuine obstruction is unchanged. The early throw failed at 30 and 60 Hz before this change, then landed at 30, 60 and 120 Hz. Eight focused cases and typecheck passed.
 
 Replayed the same earned keyboard checkpoint. First catch landed on the right elbow during the roar at 22.83 s, then band at 24.90, shoulder at 27.68, saddle at 29.15, gap at 30.46. KeyF set the Heart at 31.73, victory at 42.96. HP stayed at 535 through that climb. Inspected the saved quiet beat after the body settled. The pilot used exact projected positions and real inputs. These are separate campaign checkpoint replays with a controller that knows the route.
+
+### Scout departure under a resting fist
+
+Replayed the touch save after its first kneeling turn and Kettle rest at yaw −3.039742. Its right hand really does reach the road, at (−18.93, 7.10, 30.43), 23.43 m horizontally from the scout. That prevented departure even after the mountain had stopped. The fist now blocks arrivals as before, and all checks still run for live attacks. A fully downed body waiting for re-entry cannot bar the outgoing scout. The exact six-break approach failed before the change. Both it and the walking Lastwater case passed afterward.
