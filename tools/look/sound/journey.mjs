@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { closeSession } from '../../media/cdp.mjs';
-import { Phone, delay } from '../touch/phone.mjs';
+import { Phone, delay, wrapped } from '../touch/phone.mjs';
 import { installOutputTap, startMix, stopMix } from './record.mjs';
 
 const { values } = parseArgs({ options: {
@@ -16,12 +16,14 @@ const { values } = parseArgs({ options: {
   session: { type: 'string', default: 'dunes-sound-journey' },
   orientation: { type: 'string', default: 'portrait' },
   title: { type: 'boolean', default: false },
+  'turn-tail': { type: 'boolean', default: false },
 } });
 if (!values.title && !values.save) throw Error('Supply an earned checkpoint with --save or record --title.');
 const directory = resolve(values.out);
 const url = new URL(values.url);
 const phone = await Phone.attach({ session: values.session, directory, profile: resolve(directory, 'profile') });
 let pilot, recording = false, result = null;
+let failure;
 let source;
 try {
   await phone.rotate(values.orientation);
@@ -52,20 +54,46 @@ try {
       pilot.once('error', fail);
       pilot.once('exit', code => done(code));
     });
+    if (result === 0 && values['turn-tail']) await turnDuringSpire();
     await delay(Number(values.tail) * 1000);
   }
   if (source && source !== readFileSync(values.save, 'utf8')) throw Error('The input checkpoint changed.');
   if (result !== null && result !== 0) throw Error('The native route stopped before its goal.');
+} catch (error) {
+  failure = String(error);
+  throw error;
 } finally {
   try {
     if (recording) {
       const { file, trace } = await stopMix(phone.page);
       writeFileSync(resolve(directory, 'mix.webm'), file);
-      writeFileSync(resolve(directory, 'mix.json'), JSON.stringify({ ...trace, result, exceptions: phone.audioWarnings }, null, 2));
+      writeFileSync(resolve(directory, 'mix.json'), JSON.stringify({ ...trace, result, failure, exceptions: phone.audioWarnings }, null, 2));
     }
   } finally {
     await phone.release().catch(() => {});
     phone.page.close();
     await closeSession(values.session);
+  }
+}
+
+async function turnDuringSpire() {
+  // A second DevTools client drove the route. Restore the original client's native touch surface.
+  await phone.rotate(values.orientation);
+  await phone.page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  const voice = 'G.audio.voices.find(v=>v.id.startsWith("voice_call_") && v.position && !v.done)';
+  await phone.waitFor(`!!${voice}`, 5500);
+  const reading = `(() => {
+    const note=${voice};
+    return note && {id:note.id,gain:note.gain,pan:note.position.lastPan,cutoff:note.position.lastCutoff,
+      yaw:G.cam.yaw,sens:G.input.settings.touchSensitivity*G.input.lookScale};
+  })()`;
+  const initial = await phone.page.eval(reading);
+  const contacts = [];
+  for (let i = 0; i < 2; i++) contacts.push(await phone.look(-.84, 0, initial.sens));
+  await delay(145);
+  const turned = await phone.page.eval(reading);
+  phone.log('ringing-turn', { initial, turned, contacts });
+  if (!turned || turned.id !== initial.id || Math.abs(wrapped(turned.yaw - initial.yaw)) < .4 || Math.abs(turned.pan - initial.pan) < .16) {
+    throw Error('The live Voice tail did not follow the touch camera turn.');
   }
 }

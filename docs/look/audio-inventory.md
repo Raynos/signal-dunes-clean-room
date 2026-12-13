@@ -1,6 +1,6 @@
 # Sound registration inventory
 
-Catalogue from the running browser. **237 effects, 518 deterministic effect variations, 22 instrument renderers and 13 score states.** The catalogue records maximum available variants. Only selected buffers are rendered at startup. Loop lengths are listed in seconds.
+Catalogue from the running browser. **252 effects, 534 deterministic effect variations, 22 instrument renderers and 13 score states.** The catalogue records maximum available variants. Only selected buffers are rendered at startup. Loop lengths are listed in seconds.
 
 [Listening evidence and gameplay hooks](audio.md).
 
@@ -21,6 +21,9 @@ Restored spires, Undercroft sockets and Journal rubbings The fifth socket has no
 | `voice_call_marrow` | 1 | 5.2 |  |
 | `voice_call_glass` | 1 | 5.2 |  |
 | `voice_call_high` | 1 | 5.2 |  |
+| `spire_key_turn` | 1 | 0.78 |  |
+| `spire_bearing_low`, `spire_bearing_mid`, `spire_bearing_high` | 1 each | 0.69 |  |
+| `bell_strike_erg`, `bell_strike_marrow`, `bell_strike_glass`, `bell_strike_high` | 1 each | 0.74 |  |
 | `signal_gather_1`–`signal_gather_4` | 1 per Voice tier | 0.55 |  |
 | `signal_burst_1`–`signal_burst_4` | 1 per Voice tier | 1.06–1.60 |  |
 
@@ -54,6 +57,10 @@ Wreck at starting level, Old Clatter, Greyfin, Rusk, Tyrant, Vane and the Listen
 | `listener_answer` | 2 | 0.69 |  |
 | `rusk_fall` | 2 | 0.76 |  |
 | `armor_sheds` | 2 | 0.79 |  |
+| `clatter_shell_break` | 2 | 1.28 |  |
+| `cantor_baton` | 1 | 0.89 |  |
+| `cantor_sweep`, `cantor_blades`, `cantor_step`, `cantor_charge` | 1 each | 0.55–0.79 |  |
+| `cantor_fall` | 1 | 2.2 |  |
 
 ### Actor work and local terrain
 

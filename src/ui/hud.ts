@@ -13,7 +13,7 @@ import { ICONS, icon, iconKey } from './icons';
 import { POI_COLOR, drawIcon } from './zoneMap';
 import { Cell, Flags, clamp01, el, esc, replay } from './dom';
 import type { UI } from './index';
-import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, threatBand, touchPads, type Notice, type TouchPad } from './hudPolicy';
+import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, soundBearing, threatBand, touchPads, type Notice, type SoundBearing, type TouchPad } from './hudPolicy';
 import { distinctPins, floorName, primaryPin, routeTo, type Pin, type RouteView } from './guidance';
 
 interface Btn {
@@ -96,6 +96,7 @@ export class Hud {
   private captionT = 0;
   private captionText = '';
   private captionCue: CaptionCue = 'ordinary';
+  private captionSide: SoundBearing | undefined;
   private captionPoint?: { x: number; z: number; source?: number; kind?: string };
   private warning!: HTMLElement;
   private warningKey = '';
@@ -1135,6 +1136,7 @@ export class Hud {
     if (point && G.motor && Math.hypot(point.x - G.motor.pos.x, point.z - G.motor.pos.z) > range) return;
     if (this.captionT > 1.15 && CAPTION_PRIORITY[this.captionCue] > CAPTION_PRIORITY[cue]) return;
     this.captionCue = cue;
+    this.captionSide = undefined;
     this.captions.toggleAttribute('data-grapple', cue === 'grapple');
     this.captions.toggleAttribute('data-scene', cue === 'scene');
     this.captionText = text;
@@ -1150,8 +1152,8 @@ export class Hud {
     if (visible) {
       let text = this.captionText;
       if (point && !this.cine) {
-        const angle = this.direction(point);
-        text += Math.abs(angle) > 2.1 ? ' · behind' : angle < -0.38 ? ' · left' : angle > 0.38 ? ' · right' : ' · ahead';
+        this.captionSide = soundBearing(this.direction(point), this.captionSide);
+        text += ' · ' + this.captionSide;
       }
       if (this.captions.textContent !== text) this.captions.textContent = text;
     }

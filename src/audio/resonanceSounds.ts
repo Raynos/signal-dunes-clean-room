@@ -43,6 +43,10 @@ function bell(voice: RoadVoice): Recipe {
   };
 }
 
+function handCue(dur: number, r: Recipe['r']): Recipe {
+  return { dur, r, vol: .72, ref: 16, far: 106, focus: .88, gap: .2, send: .13, pri: 1, vars: 1, pv: 0, sr: 32000 };
+}
+
 export const RESONANCE_SOUNDS: Record<string, Recipe> = {
   ...Object.fromEntries(ROAD_VOICES.map(voice => [`bell_strike_${voice}`, bell(voice)])),
   spire_key_turn: {
@@ -86,6 +90,33 @@ export const RESONANCE_SOUNDS: Record<string, Recipe> = {
       s.layer({ at: .045, dur: .73, src: 'pink', bp: E.exp(263, 1610, .53), bq: 2.4, a: t => lifting(t) * .42 });
     },
   },
+  cantor_sweep: handCue(.56, s => {
+    grit(s, 0, 1880, .74, .12);
+    const arc = E.ahr(.04, .14, .31);
+    s.layer({ at: .035, dur: .49, src: 'pink', bp: E.exp(2220, 795, .42), bq: 1.44, a: t => arc(t) * .91 });
+    s.modes({ at: .018, f: 324, ratios: [1, 2.28, 4.71], decays: [.16, .083, .042], amps: [.52, .38, .3], attack: .012 });
+  }),
+  cantor_blades: handCue(.55, s => {
+    for (const [index, at] of [0, .096, .173, .258].entries()) {
+      grit(s, at, 1350 + index * 390, .49 + index * .08, .061);
+      s.modes({ at, f: 284 + index * 27, ratios: [1, 2.92, 4.453], decays: [.095, .065, .037],
+        amps: [.28, .49, .36], attack: .002 });
+    }
+  }),
+  cantor_step: handCue(.57, s => {
+    for (const [at, hz] of [[.012, 161], [.20, 128]]) {
+      const weight = E.perc(.006, .079);
+      s.layer({ at, dur: .27, src: 'tri', f: E.exp(hz, hz * .6, .14), a: t => weight(t) * .75 });
+      grit(s, at + .008, hz * 8.6, .58, .10);
+    }
+    s.debris({ at: .20, dur: .34, n: 10, f: [410, 2230], decay: [.015, .038], a: .36, fall: .82 });
+  }),
+  cantor_charge: handCue(.79, s => {
+    const hum = E.ahr(.045, .27, .455);
+    s.layer({ dur: .77, src: 'tri', f: E.exp(211, 378, .54), a: t => hum(t) * .69, fm: [1.49, .135] });
+    s.layer({ at: .05, dur: .7, src: 'pink', bp: E.exp(430, 2600, .51), bq: 2.74, a: t => hum(t) * .69 });
+    grit(s, .31, 2180, .39, .10);
+  }),
   cantor_fall: {
     dur: 2.2, vol: .75, ref: 14, far: 96, focus: 2.2, send: .31, pri: 1, vars: 1, pv: 0,
     r: s => {
