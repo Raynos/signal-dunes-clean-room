@@ -108,7 +108,7 @@ function roadGate(A: Area, x: number, z: number, yaw: number, color: number) {
   for (const s of [-1, 1]) A.solid(x + Math.cos(yaw) * s * 6.2, y + 4, z - Math.sin(yaw) * s * 6.2, 1.8, 6, 1.8, yaw);
 }
 
-function camp(A: Area, x: number, z: number, seed: number, cols: [number, number], angle?: number) {
+function camp(A: Area, x: number, z: number, seed: number, cols: [number, number], angle?: number, mast?: number) {
   const r = (n: number) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
   const a0 = angle ?? r(1) * 6.28;
   campfire(A, x, z, true);
@@ -116,7 +116,8 @@ function camp(A: Area, x: number, z: number, seed: number, cols: [number, number
   if (r(2) > 0.4) tent(A, x + Math.sin(a0 + 1.9) * 5.2, z + Math.cos(a0 + 1.9) * 5.2, a0 + 1.9 + Math.PI, 2.6, 3.0, 1.8, [cols[1], cols[0]]);
   rug(A, x + Math.sin(a0 - 1.2) * 2.3, z + Math.cos(a0 - 1.2) * 2.3, 1.5, 2.2, a0 - 1.2, cols);
   goods(A, x + Math.sin(a0 - 2.4) * 4.2, z + Math.cos(a0 - 2.4) * 4.2, 4);
-  banner(A, x + Math.sin(a0 + 3.4) * 5, z + Math.cos(a0 + 3.4) * 5, 5.5, cols[1], { accent: cols[0], yaw: a0, len: 2.4 });
+  const flag = mast ?? a0 + 3.4;
+  banner(A, x + Math.sin(flag) * 5, z + Math.cos(flag) * 5, 5.5, cols[1], { accent: cols[0], yaw: a0, len: 2.4 });
 }
 
 function keshCamp(A: Area, x: number, z: number): void {
@@ -270,7 +271,9 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
       if (it.id === ERG_REST.id) continue;
       ci++;
       if (it.id === KESH_REST.id) keshCamp(A, it.x, it.z);
-      else camp(A, it.x, it.z, ci, palettes[ci % 4], it.id === 'rest_broken_caravan' ? -1.9 : undefined);
+      // Keep the approach to the first skitter fight clear, with the banner beside the tents.
+      else if (it.id === 'rest_broken_caravan') camp(A, it.x, it.z, ci, palettes[ci % 4], -1.9, -.7);
+      else camp(A, it.x, it.z, ci, palettes[ci % 4]);
       continue;
     }
     if (it.kind === 'caller') {

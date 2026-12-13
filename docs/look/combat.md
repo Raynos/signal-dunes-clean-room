@@ -73,7 +73,7 @@ Static dressing builds at enemy boot through `buildHuntSites`. One group per are
 | Skull eye | −182, −166.5 with shelf 5.6 m above the sand |
 | Salt pillars | 118, 91 and 127, 79 and 109, 80 |
 | Kestrel shade roofs | 208, 68 and 222, 65 |
-| Red Gate shelters | 181, −6.75 and 200, 3.14 |
+| Red Gate shelters | 181, −7.35 and 200, 3.14 |
 
 ## Red Gate drill
 
@@ -484,3 +484,9 @@ On level sand, at 1.29 m range and −.14 radians initial pitch, the ray to the 
 The second desktop campaign used R at +599.66 with three attackers inside the ring. The burst spent its cooldown and gave invulnerability. None of those three took damage. At +600.42 the first two were 2.34 and 2.35 m above the courier's feet, slightly over the 2.2 m ordinary melee ceiling. A straight ray clipped the convex rise before reaching the third. Replaying those standing positions with the same input over the real terrain reproduced the miss.
 
 Signal Burst can now follow a short rise of up to 3 m between enemies on the same open ground as the courier. The normal direct line and height checks still apply to other floors, airborne enemies, boss cores and every other attack. If the direct line fails, the wave checks solid cover along each metre of the rise. At the recorded positions in test/hunts.test.ts a one-Voice burst hits all three bodies. With a wall in place it hits none, and a fourth raised target stays out of reach both times. The 48 hunts and burst tests plus typecheck passed. This fix comes after the locked desktop build.
+
+### Foreground poles at the first fight and Red Gate, composition brief
+
+Sections 5, 8 and 9. The first unlocked skitter hit in 1797183409310-003-wreck.jpg puts the camp banner between the player and the illuminated shell. The first-person Unseat in 1797179736133-003-unseated.jpg passes a wooden roof support over Rusk's shoulder and torso. Clear the standing and aiming lanes by laying the poles out around the camps. Keep the flag visible from the approach, a real post under the cloth, a usable grip on the shelf, and a fair aerial interception of the captain on his return pass.
+
+**Receipt.** The caravan flag now stands on the far side of the fire beside the tent. The first skitter and the sword hand are both clear in the new keyboard take at /tmp/combat-evidence/sight3/1797184015587-003-wreck.jpg. In Red Gate the old support blocked the first sampled ray across the fallen captain at (179.45, −5.99). Moving the roof to z −9.25 exposed the road but buried the climb in the arch. At −7.72 and −7.52 the overhead clearance still failed. At −7.35 all 19 rays are clear, the shelf has standing room, and the 30/60/120 Hz climbs and aerial interceptions still work. Both Red Gate grips have the pass source. In /tmp/combat-evidence/gate2/play/gate-d.json the desktop staged climb latched on frame 19, stood on frame 56 and cast Unseat at 540. Frame 614 shows Rusk on the ground ahead and both posts off to the right. The heads-up display in this staged scene still carries the first quest. Typecheck and 67 hunt and low camera tests passed.
