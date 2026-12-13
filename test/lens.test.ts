@@ -119,3 +119,58 @@ test.each([.46,1.6,2.16])('a rising look to the loose rib survives ground compre
     expect(G.physics.intersectionWithShape(G.camera.position,G.camera.quaternion,lens,undefined,QUERY_WORLD)).toBeNull();
   }
 });
+
+test.each([[.46,30],[1.6,60],[2.16,120]])('an uphill pull opens onto its landing at aspect %f and %i Hz', (aspect,hz)=>{
+  const {rig,combat}=stage(aspect);
+  combat.lockTarget=null;
+  const motor=G.motor;
+  const goal=new THREE.Vector3(0,27,-14), dt=1/hz;
+  const angle=Math.atan2(goal.y-1.42,-goal.z);
+  rig.snap(0,angle);
+  rig.update(dt);
+  const projected=new THREE.Vector3(0,1.65,0).project(G.camera);
+  expect(projected.x).toBeLessThan(-.42);
+  expect(projected.x).toBeGreaterThan(-1.21);
+  expect(motor.startGrapple(goal)).toBe(true);
+  const lens=new G.RAPIER.Ball(.19);
+  let worst=0, contacts=0;
+  for(let i=1;i<=2*hz;i++){
+    const u=Math.min(1,i/hz);
+    motor.pos.copy(goal).multiplyScalar(u);
+    if(i===hz)motor.cancelGrapple();
+    const before=rig.pitch;
+    rig.update(dt);
+    worst=Math.max(worst,Math.abs(before-rig.pitch)*hz);
+    if(u<.55)expect(rig.pitch).toBeCloseTo(angle);
+    if(G.physics.intersectionWithShape(G.camera.position,G.camera.quaternion,lens,undefined,QUERY_WORLD))contacts++;
+  }
+  expect(contacts).toBe(0);
+  expect(worst).toBeLessThan(2.51);
+  expect(rig.yaw).toBe(0);
+  expect(rig.pitch).toBeCloseTo(-.27,2);
+  const foot=motor.pos.clone().project(G.camera);
+  expect(Math.abs(foot.y)).toBeLessThan(.94);
+});
+
+test.each(['look','jump','second lash','first person'] as const)('cede a steep pull to %s',kind=>{
+  const {rig,combat,look}=stage(.46);
+  combat.lockTarget=null;
+  const m=G.motor;
+  rig.snap(0,1);
+  const dt=1/60;
+  rig.update(dt);
+  const start=1;
+  m.startGrapple(new THREE.Vector3(0,24,-15));
+  m.pos.set(0,19,-12);
+  if(kind==='look')look.pitch=.08;
+  if(kind==='jump')m.cancelGrapple();
+  if(kind==='second lash')combat.aimingLash=true;
+  if(kind==='first person')rig.setMode('first');
+  rig.update(dt);
+  combat.aimingLash=false;
+  look.pitch=0;
+  m.pos.y=24;
+  m.cancelGrapple();
+  for(let i=0;i<60;i++)rig.update(dt);
+  expect(rig.pitch).toBeCloseTo(start+(kind==='look'?.08:0),4);
+});
