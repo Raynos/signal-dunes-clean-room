@@ -58,7 +58,7 @@ export class Chorus {
   constructor(readonly owner: Cantor) {
     const combat = G.combat as Combat | undefined;
     const grip = combat?.addAnchor?.({
-      id:'cantor_hand_' + owner.id, label:'Free arm', pos:this.arm, landing:this.landing, radius:0.76,
+      id:'cantor_hand_' + owner.id, label:'Free arm', jointOf:owner, pos:this.arm, landing:this.landing, radius:0.76,
       available:() => owner.alive && this.conducting && !this.carried && owner.state==='fight',
       catch:() => {
         const x=P.x-owner.pos.x,z=P.z-owner.pos.z;
