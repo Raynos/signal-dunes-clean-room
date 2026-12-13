@@ -7,6 +7,7 @@ import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
 import { CLIMBS, climbFoot, PULPIT_GATE } from '../world/climbs';
 import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
 import type { Waypoint } from '../quests/questSystem';
+import { DUNGEON_SITES } from './sites';
 import { watchChuteSpine } from '../world/dressing/watchChute';
 import { ERG_RUNOUT, RAZOR_TRAIL, razorTrailDistance } from '../world/razorTrail';
 import { PULPIT_HOIST } from '../world/pulpitHoist';
@@ -163,8 +164,10 @@ export class Routes {
     const mounted = !!G.camels?.riding;
     const from = locate({ x: m.x, y: mounted ? surfaceY(m.x, m.z) : m.y, z: m.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
     const final = locate(pin);
+    const returnFloor = from.floor === 'surface' && final.floor !== 'surface' ? G.dungeon?.resumePoint?.()?.y : undefined;
     const revision = ['door1', 'door2', 'door3', 'secret'].map((door) => Number(doorOpen(door))).join('') +
       Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('spire_lit:spire_redwall')) + Number(!!G.story?.has?.('sink_open')) + Number(mounted) +
+      (returnFloor === undefined ? '' : `/${returnFloor}`) +
       (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
     if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && final.near === c.final.near && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < (from.floor === 'surface' ? 4 : 1.75) && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
@@ -216,7 +219,9 @@ export class Routes {
     let path: RoutePoint[];
     let blocked = false;
     let action: RoutePoint | undefined;
-    if (from.floor !== 'surface' || final.floor !== 'surface') {
+    if (from.floor === 'surface' && final.floor !== 'surface') {
+      ({ path, blocked, action } = this.dungeonApproach(from, final, mounted));
+    } else if (from.floor !== 'surface' || final.floor !== 'surface') {
       ({ path, blocked } = this.dungeonPath(from, final));
     } else if (dist2(final, POI.razor_crest) < 2) {
       ({ path, blocked, action } = this.razorRoute(from, mounted));
@@ -469,15 +474,28 @@ export class Routes {
     return { walkTo: stages.length && (atFoot || current >= 0) ? undefined : walkTo, path: [...remaining, final] };
   }
 
+  private dungeonApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; blocked: boolean; action?: RoutePoint } {
+    const reached = G.dungeon?.resumePoint?.();
+    const resume = reached && final.y < reached.y + 2 ? G.interact?.get?.('sink_resume') : null;
+    const site = DUNGEON_SITES[0];
+    const handle = resume ?? G.interact?.get?.(site.id);
+    const entry = { ...point(handle?.x ?? site.x, handle?.z ?? site.z, handle?.prompt ?? site.prompt, handle?.gy, 'surface'),
+      near: handle?.radius ?? site.r ?? 7 };
+    const open = !!G.story?.has?.('sink_open');
+    const atEntry = dist2(from, entry) <= entry.near && Math.abs(from.y - entry.y) <= Math.max(2.6, entry.near * 0.75);
+    const action = open && atEntry ? { ...entry, name: mounted ? 'Dismount to enter the Sink' : entry.name } : undefined;
+    const approach = action ? [action] : this.destinationPath(from, entry, mounted);
+    if (!approach) return { path: this.partialSurface(from, entry), blocked: true };
+    if (!open) return { path: approach, blocked: true };
+    const landing = resume ? locate({ ...reached, name: 'Reached Undercroft landing' }) : STAIRS[0];
+    const under = this.dungeonPath(landing, final);
+    return { path: [...approach, ...under.path], blocked: under.blocked, action };
+  }
+
   private dungeonPath(from: RoutePoint, final: RoutePoint): { path: RoutePoint[]; blocked: boolean } {
-    const entrance = point(SINK.x, SINK.z, 'Enter the Sink');
+    const rise = G.dungeon?.surface?.() ?? SINK;
+    const surfaceExit = point(rise.x, rise.z, 'Leave the Sink', rise.y, 'surface');
     const path: RoutePoint[] = [];
-    if (from.floor === 'surface') {
-      const reaches = this.surfacePath(from, entrance);
-      if (!reaches) return { path: this.partialSurface(from, entrance), blocked: true };
-      path.push(...reaches);
-      if (!G.story?.has?.('sink_open')) return { path, blocked: true };
-    }
     if (from.floor === 'cantor' && final.floor === 'surface' && (G.story?.has?.('truth_known') || G.dungeon?.state?.cantorDead)) {
       const rope = NODES.points.exit_shortcut;
       const arch = NODES.points.supply_door;
@@ -491,7 +509,7 @@ export class Routes {
       const cellar = this.walkInside(path.at(-1) ?? from, landing);
       if (!cellar) return { path, blocked: true };
       path.push(...cellar);
-      path.push(...(this.surfacePath(entrance, final) ?? [entrance]));
+      path.push(...(this.destinationPath(surfaceExit, final, false) ?? [surfaceExit]));
       return { path, blocked: false };
     }
     if (from.floor === 'hall' && from.x < 45.5 && final.x >= 45.5) path.push(...[...VAULT_ROUTE].reverse());
@@ -519,8 +537,8 @@ export class Routes {
     if (final.floor === 'surface') {
       const rope = NODES.points.exit_rope;
       path.push(point(rope.x, rope.z, 'Use the Sink stair exit rope', rope.y, 'hall'));
-      const reaches = this.surfacePath(entrance, final);
-      path.push(...(reaches ?? [entrance]));
+      const reaches = this.destinationPath(surfaceExit, final, false);
+      path.push(...(reaches ?? [surfaceExit]));
       return { path, blocked: !reaches };
     }
     const origin = path.at(-1) ?? from;
