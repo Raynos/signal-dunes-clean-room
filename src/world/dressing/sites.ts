@@ -10,8 +10,9 @@ import { ERG_ACCESS, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPI
 import { POI, ROADS } from '../zone';
 import { CRADLE_CAIRNS } from '../cradleDraw';
 import { Area, M, S, DUST, cylGeo, sheetGeo } from './kit';
-import { PAL, banner, cairn, campfire, carcass, cart, crate, goods, lanternBody, rug, sack, signpost, tent } from './furniture';
+import { PAL, banner, cairn, campfire, carcass, crate, goods, lanternBody, rug, sack, signpost, tent } from './furniture';
 import { wreckFirstCairn, wreckPennant, wreckShelter } from './wreckShelters';
+import { drawWreckCampGoods, drawWreckWagons } from './wreckWagons';
 
 const STONE = 0x9a8468, STONE_D = 0x6c5c4a, BRONZE = 0x8a6a3a;
 
@@ -121,7 +122,11 @@ function camp(A: Area, x: number, z: number, seed: number, cols: [number, number
   shelter(a0, 4.6, 3.2, 3.6, 2.1, cols);
   if (r(2) > 0.4) shelter(a0 + 1.9, 5.2, 2.6, 3, 1.8, [cols[1], cols[0]]);
   rug(A, x + Math.sin(a0 - 1.2) * 2.3, z + Math.cos(a0 - 1.2) * 2.3, 1.5, 2.2, a0 - 1.2, cols);
-  goods(A, x + Math.sin(a0 - 2.4) * 4.2, z + Math.cos(a0 - 2.4) * 4.2, 4);
+  const gx = x + Math.sin(a0 - 2.4) * 4.2, gz = z + Math.cos(a0 - 2.4) * 4.2;
+  if (wreck) {
+    drawWreckCampGoods(A,gx,gz);
+    preserveSiteRolls(A, 23, 5);
+  } else goods(A,gx,gz,4);
   const flag = wreck ? -.7 : a0 + 3.4;
   const mx = x + Math.sin(flag) * 5, mz = z + Math.cos(flag) * 5;
   if (wreck) {
@@ -278,12 +283,8 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
 
   // the broken caravan at the start of the Salt Road
   const wc = site('wreck_watercart') ?? { x: 13, z: 208, y: 0 };
-  cart(A, wc.x + 1.6, wc.z, 0.5, { wreck: true, load: 'water' });
-  cart(A, wc.x - 7, wc.z + 9, 2.2, { wreck: true, load: 'goods' });
-  cart(A, wc.x + 6, wc.z + 14, -0.6, { wreck: true, load: 'none' });
-  carcass(A, wc.x - 3, wc.z + 4, 1.1, 1.3);
-  goods(A, wc.x + 4, wc.z + 5, 5, 1.8);
-  goods(A, wc.x - 4, wc.z - 3, 3, 1.4);
+  drawWreckWagons(A, wc.x, wc.z);
+  preserveSiteRolls(A, 116, 51);
 
   // rest camps
   const palettes: [number, number][] = [[PAL.cream, PAL.madder], [PAL.cream, PAL.indigo], [PAL.saffron, PAL.teal], [PAL.cream, PAL.sage]];
