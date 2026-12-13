@@ -1,0 +1,186 @@
+{
+  "hud": [],
+  "dialogue": [],
+  "failures": [],
+  "teaching": [
+    {
+      "size": [
+        360,
+        740
+      ],
+      "labels": [
+        {
+          "text": "\"Dodge\"",
+          "font": 11.7,
+          "ink": {
+            "x": 207.21095,
+            "y": 682.6406,
+            "right": 245.78905,
+            "bottom": 695.5
+          },
+          "clip": false,
+          "overlaps": [],
+          "glyphOverlap": false
+        },
+        {
+          "text": "\"Jump\"",
+          "font": 11.7,
+          "ink": {
+            "x": 304.1094,
+            "y": 601.874975,
+            "right": 340.6406,
+            "bottom": 614.734375
+          },
+          "clip": false,
+          "overlaps": [],
+          "glyphOverlap": false
+        }
+      ]
+    },
+    {
+      "size": [
+        640,
+        360
+      ],
+      "labels": [
+        {
+          "text": "\"Dodge\"",
+          "font": 11.7,
+          "ink": {
+            "x": 479.914075,
+            "y": 329.2656,
+            "right": 525.617175,
+            "bottom": 342.125
+          },
+          "clip": false,
+          "overlaps": [],
+          "glyphOverlap": false
+        },
+        {
+          "text": "\"Jump\"",
+          "font": 11.7,
+          "ink": {
+            "x": 579.9922,
+            "y": 234.10935,
+            "right": 615.8203,
+            "bottom": 246.96875
+          },
+          "clip": false,
+          "overlaps": [],
+          "glyphOverlap": false
+        }
+      ]
+    },
+    {
+      "size": [
+        402,
+        874
+      ],
+      "labels": [
+        {
+          "text": "\"Dodge\"",
+          "font": 11.7,
+          "ink": {
+            "x": 233.71095,
+            "y": 811.6406,
+            "right": 272.28905,
+            "bottom": 824.5
+          },
+          "clip": false,
+          "overlaps": [],
+          "glyphOverlap": false
+        },
+        {
+          "text": "\"Jump\"",
+          "font": 11.7,
+          "ink": {
+            "x": 341.7344,
+            "y": 719.6406,
+            "right": 378.2656,
+            "bottom": 732.5
+          },
+          "clip": false,
+          "overlaps": [],
+          "glyphOverlap": false
+        }
+      ]
+    },
+    {
+      "size": [
+        874,
+        402
+      ],
+      "labels": [
+        {
+          "text": "\"Dodge\"",
+          "font": 11.7,
+          "ink": {
+            "x": 688.14845,
+            "y": 363.6406,
+            "right": 733.85155,
+            "bottom": 376.5
+          },
+          "clip": false,
+          "overlaps": [],
+          "glyphOverlap": false
+        },
+        {
+          "text": "\"Jump\"",
+          "font": 11.7,
+          "ink": {
+            "x": 806.08595,
+            "y": 253.6406,
+            "right": 841.91405,
+            "bottom": 266.5
+          },
+          "clip": false,
+          "overlaps": [],
+          "glyphOverlap": false
+        }
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "rows": 11,
+      "size": [
+        360,
+        740
+      ],
+      "scale": 1.3,
+      "glyphs": 16,
+      "overlap": []
+    },
+    {
+      "rows": 11,
+      "size": [
+        640,
+        360
+      ],
+      "scale": 1.3,
+      "glyphs": 16,
+      "overlap": []
+    },
+    {
+      "rows": 11,
+      "size": [
+        874,
+        402
+      ],
+      "scale": 1.3,
+      "glyphs": 16,
+      "overlap": []
+    },
+    {
+      "rows": 11,
+      "size": [
+        402,
+        874
+      ],
+      "scale": 1.3,
+      "glyphs": 16,
+      "overlap": []
+    }
+  ],
+  "exceptions": []
+}

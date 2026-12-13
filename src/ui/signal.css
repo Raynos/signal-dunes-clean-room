@@ -281,9 +281,14 @@
   color: #fff0d9; font: 650 9px/1.1 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; text-shadow: var(--shadow-t); white-space: nowrap;
 }
 .sd-ui.learning-pads .b-dodge::after { content: 'Dodge'; }
+.sd-ui.learning-pads :where(.b-jump, .b-dodge, .b-skill1:not([data-selection]))::after {
+  font-size: clamp(9px, calc(9px * var(--text-scale, 1)), 12px);
+}
 /* The health bar sits directly below the lower pad at portrait widths. */
-.sd-ui.learning-pads[data-layout="portrait"] .b-dodge::after { bottom: 6px; letter-spacing: .01em; text-transform: none; }
+.sd-ui.learning-pads[data-layout="portrait"] .b-dodge::after { bottom: 4px; letter-spacing: .01em; text-transform: none; }
 .sd-ui.learning-pads[data-layout="portrait"] .b-dodge .ic { top: -4px; }
+.sd-ui.learning-pads[data-layout="landscape"] .b-jump::after { bottom: 4px; letter-spacing: .035em; }
+.sd-ui.learning-pads[data-layout="landscape"] .b-jump .ic { top: -6px; }
 .sd-ui.learning-pads .b-skill1:not([data-selection])::after { content: 'Skill'; }
 .sd-ui.learning-pads .b-skill1[aria-label="Whirling Dervish"]:not([data-selection])::after { content: 'Whirl'; }
 .sd-ui[data-layout="portrait"] :is(.b-attack, .b-dismount) { --x: 6.5rem; --y: 10rem; }

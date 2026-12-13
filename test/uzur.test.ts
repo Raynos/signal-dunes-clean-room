@@ -1131,6 +1131,38 @@ it('prefers a loose rib to a second Singer hook at the same input edge',async()=
   }finally{singer.dispose();G.singer=undefined;}
 },30000);
 
+// After the fifth ram on the desktop memory the right-hand anchor
+// was at Y .93 and the sand at the end of its pull was at Y 2.97.
+// Let the previous walking pitch carry into that same slump. Recreate
+// the airborne cast at the approach velocity, then ride the rising bed.
+it.each([30,60,120])('bears on the rib before the folding shoulder buries a cast at %i Hz',hz=>{
+  const site={x:61.8593919182058,z:-155.40209916582896,yaw:1.7729985265654844};
+  start(ids.filter((_,i)=>i!==4),site,hz,['garb_bannerbreaker','whip_thundercrack']);
+  u.pitch=-.17914369812694167;u.roll=.08330128774419057;
+  u['startMove']('slump');
+  const b=u.shoulder.find('rib_r');
+  d.frame(Math.round(6.4*hz));
+  const clearance=(p:Vector3)=>p.y-G.terrain.heightAt(p.x,p.z);
+  const margin=Math.min(clearance(b.footfall),clearance(b.grip));
+  d.motor.teleport(-1.08,12.19,-171.64);
+  d.motor.vel.set(-3.78,-19.81,6.95);
+  d.aim.copy(b.grip);
+  d.frame(Math.max(1,Math.round(hz/30)));
+  d.tap('alt');
+  let caught=false,low=Infinity;
+  for(let i=0;i<2.2*hz;i++){
+    d.aim.copy(b.grip);d.frame();
+    caught ||= d.motor.state==='grapple';
+    low=Math.min(low,clearance(d.motor.pos));
+  }
+  trace('slump',hz,'grip',margin,'boots',low,u.supportId,d.motor.lastRescue);
+  expect(caught).toBe(true);
+  expect(d.motor.rescues).toBe(0);
+  expect(margin).toBeGreaterThan(.25);
+  expect(low).toBeGreaterThan(0);
+  expect(u.supportId).toBe('rib_r');
+},30000);
+
 // An earned rematch turned the left Brow through the 44 m pinnacle at
 // (56, -66). Sample both routes during the whole turn, including the
 // ascent from the last broken rib while the weight comes off the hands.
