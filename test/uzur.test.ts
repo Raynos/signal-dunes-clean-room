@@ -312,6 +312,10 @@ describe('Ending',()=>{
     const log:{event:string;at:number}[]=[];
     const note=(event:string)=>log.push({event,at:+G.time.now.toFixed(2)});
     const events=()=>log.map(x=>x.event);
+    const palm:{t:number;dist:number;offset:number}[]=[];
+    G.events.on('fx:spawn',e=>{
+      if(e.kind==='uzur_heart')palm.push({t:u.stateT,dist:u.ritual.palm.distanceTo(new Vector3(e.x,e.y,e.z)),offset:u.ritual.palm.clone().sub(u.ritual.feet).dot(u.shoulder.normal)});
+    });
     G.events.on('boss:defeated',()=>note('defeat'));
     G.events.on('story:cue',c=>{if(c.id.startsWith('sleeper_'))note(c.id);});
     G.events.on('actor:died',c=>{if(c.actor===u.body)note('paid');});
@@ -339,6 +343,17 @@ describe('Ending',()=>{
           d.frame(6);
           expect(u.supportId).toBe('gap');
         }
+        d.hold('jump',true);
+        d.walk(0,1);
+        d.until(()=>u.stateT>2.8,5);
+        expect(u.supportId).toBe('gap');
+        expect(d.motor.pos.distanceTo(u.ritual.feet)).toBeLessThan(.001);
+        expect(d.motor.yaw).toBeCloseTo(u.ritual.yaw);
+        expect(palm).toHaveLength(1);
+        expect(palm[0].t).toBeCloseTo(1.26,1);
+        expect(palm[0].dist).toBeLessThan(.001);
+        expect(palm[0].offset).toBeCloseTo(.32,2);
+        d.walk(0,0);d.hold('jump',false);
         d.until(()=>u.state==='collapse',6);
         expect(events()).toEqual(from==='memory'?[]:['sleeper_falls']);
         if(from==='collapse'){

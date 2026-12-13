@@ -51,7 +51,10 @@ export const NPC_SCRIPTS: NpcScript[] = [
       },
       {
         id: 'evacuation_count', text: 'Who is still on the road?', when: WALKS,
-        pages: [['Seref has the gate. Bayu and Dima are loading the water.', 'Asha is walking the children south. Minah took a lamp so they can follow her if the sky goes dark.']],
+        pages: [
+          ['Seref has the gate. Bayu and Dima are loading the water.', 'Asha is walking the children south. Minah took a lamp so they can follow her if the sky goes dark.'],
+          ['When the crossing clears, the scouts will hang their blue cord on this side of the gate.', 'Pull it and someone will guide you back to the mountain.'],
+        ],
       },
       {
         id: 'intercept_count', text: 'Did the last wagon make it?', when: { flag: 'intercept_saved' },

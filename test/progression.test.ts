@@ -16,7 +16,7 @@ import { Discovery } from '../src/worldlogic/discovery';
 import { Dialogue } from '../src/quests/dialogue';
 import { Interactables } from '../src/worldlogic/interact';
 import { QuestGate } from '../src/worldlogic/questGate';
-import { TARGETS } from '../src/worldlogic/sites';
+import { TARGETS, UZUR_SCOUT } from '../src/worldlogic/sites';
 import { Targets } from '../src/worldlogic/targets';
 import { Weather } from '../src/worldlogic/weather';
 import { WorldScript } from '../src/worldlogic/world';
@@ -29,6 +29,7 @@ beforeEach(() => {
   G.motor = { pos: new THREE.Vector3(20, 0, 4), speed: 0 } as typeof G.motor;
   G.camels = null;
   G.spawner = null;
+  G.uzur = null;
 });
 
 test('workshop recipes resolve to registered materials and charge only on a committed craft', () => {
@@ -257,6 +258,56 @@ test('a Caller planted during the rise keeps credit and an early rider advances 
   G.quests.update(0.4);
   expect(G.quests.status(quest)).toBe('done');
   expect(G.quests.currentStep('main_10_long_signal')?.id).toBe('legs');
+});
+
+test('the scout returns to the live boss edge only when the way is clear after passage', () => {
+  const quest = 'main_10_long_signal';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [
+    { id: 'main_01_dead_air', stepId: 'last_well', status: 'done' },
+    { id: quest, stepId: 'chest', status: 'active', prog: [1] },
+  ] });
+  const i = new Interactables();
+  G.interact = i;
+  const script = new WorldScript(i, new QuestGate(), new Weather(), new Discovery());
+  const teleport = vi.fn();
+  Object.assign(G.motor, { grounded: true, teleport });
+  G.motor.pos.set(UZUR_SCOUT.x, 0, UZUR_SCOUT.z);
+  G.uzur = { canResumeAtEdge: false, approachSpot: vi.fn(() => null) };
+  expect(i.use('uzur_scout_line')).toBe(false);
+  expect(G.quests.getWaypoints()).toEqual([]);
+  G.uzur.canResumeAtEdge = true;
+  expect(G.quests.getWaypoints()[0]).toMatchObject({ x: UZUR_SCOUT.x, z: UZUR_SCOUT.z, label: 'Find Rahe’s scout at the south gate' });
+  expect(i.use('uzur_scout_line')).toBe(true);
+  script.update(0.5);
+  expect(teleport).not.toHaveBeenCalled();
+  G.uzur.approachSpot.mockReturnValue({ x: -25, y: -8, z: -89, yaw: 0.4 });
+  expect(i.use('uzur_scout_line')).toBe(true);
+  script.update(0.5);
+  expect(teleport).toHaveBeenCalledWith(-25, -8, -89, 0.4);
+  expect(G.quests.currentStep(quest)?.id).toBe('chest');
+  expect(G.quests.objectiveDone(quest, 0)).toBe(false);
+  script.dispose();
+});
+
+test('the victory journal stays on the fall until the mountain settles, then holds the silence', () => {
+  const quest = 'main_10_long_signal';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'fall', status: 'active' }] });
+  const fall = vi.fn();
+  G.events.on('story:cue', ({ id }) => { if (id === 'sleeper_falls') fall(); });
+  G.events.emit('story:cue', { id: 'sleeper_falls' });
+  G.quests.update(7);
+  expect(G.quests.currentStep(quest)?.id).toBe('fall');
+  expect(G.story.has('sleeper_defeated')).toBe(false);
+  G.events.emit('boss:defeated', {});
+  expect(G.quests.currentStep(quest)?.id).toBe('victory');
+  expect(G.story.has('sleeper_defeated')).toBe(true);
+  expect(fall).toHaveBeenCalledOnce();
+  G.quests.update(7.95);
+  expect(G.quests.currentStep(quest)?.id).toBe('victory');
+  G.quests.update(0.1);
+  expect(G.quests.currentStep(quest)?.id).toBe('epilogue');
 });
 
 test('the compass can follow a tagged Erg guard pulled out of the spire grounds', () => {

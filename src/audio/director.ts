@@ -764,10 +764,7 @@ export function installAudioDirector(): void {
     } else S.beam.setPos(ground.x, ground.y, ground.z);
   });
   on('boss:cine', (e) => {
-    if (e.id === 'heart_driven') {
-      const p = G.uzur?.crown ?? playerPos();
-      if (p) mountain({ ...p, kind: 'uzur_heart' });
-    } else if (e.id === 'sleeper_falls') {
+    if (e.id === 'sleeper_falls') {
       const p = mountainside();
       if (p) mountain({ ...p, kind: 'uzur_fall' });
     }

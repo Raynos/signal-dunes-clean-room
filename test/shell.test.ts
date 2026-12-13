@@ -75,3 +75,39 @@ test('the lash grip is held at the correct paw and six toes find sand at every c
     expect(slip).toBeLessThan(.055);
   } finally { e.dispose(); }
 });
+
+test.each([30,60,120])('at %i ticks the passing carapace clears the jumping player',hz=>{
+  const d=new Duel(-222,136,5,undefined,hz);
+  const old=G.visuals;
+  const visual=new Clatter();
+  G.visuals={enemy:()=>visual} as any;
+  try {
+    const e=d.spawn({id:'old_clatter',x:-222,z:128,yaw:Math.PI});
+    e.aimPoint(d.aim);
+    d.combat.lockOn(e);
+    d.until(()=>e.atkPh===2);
+    d.hold('jump',true);
+    const mark = new Vector3(), v=visual.mesh, count=v.geometry.attributes.position.count;
+    let lowest=10, samples=0, under=0;
+    for(let k=0;k<hz*2&&e.atkPh===2;k++) {
+      d.frame();
+      const p=d.motor.pos;
+      if (Math.hypot(e.pos.x-p.x,e.pos.z-p.z)>2.9)continue;
+      e.root.updateMatrixWorld(true);
+      if(!e.targetable && e.trackable)under++;
+      for(let i=0;i<count;i++) {
+        v.getVertexPosition(i,mark).applyMatrix4(v.matrixWorld);
+        if((mark.x-p.x)**2+(mark.z-p.z)**2>.44**2)continue;
+        samples++;
+        lowest=Math.min(lowest,p.y-mark.y);
+      }
+    }
+    if(process.env.SHELL_TRACE) console.log({hz,lowest,samples,under});
+    expect(samples).toBeGreaterThan(0);
+    expect(lowest).toBeGreaterThan(.02);
+    expect(under).toBeGreaterThan(0);
+    expect(e.targetable).toBe(true);
+    expect(e.weak?.active).toBe(true);
+    expect(d.received).toBe(0);
+  } finally { G.visuals=old;d.close(); }
+});
