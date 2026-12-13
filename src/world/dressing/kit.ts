@@ -85,6 +85,8 @@ export class Batch {
   ground: number | null = null;
   /** Current local frame: everything added is placed inside it. */
   xf: THREE.Matrix4 | null = null;
+  /** Registered in the same frame as each caged lamp (xyz and power). */
+  oilWicks?: THREE.Vector4[];
   rng: Rng;
 
   constructor(seed = 1) {
@@ -230,6 +232,7 @@ export class Batch {
     g.computeBoundingSphere();
     g.computeBoundingBox();
     const mesh = new THREE.Mesh(g, material);
+    if (this.oilWicks) mesh.userData.oilWicks = this.oilWicks;
     mesh.name = name;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -452,6 +455,7 @@ export function makePropMaterial(dust = 0xcfa06a, market?: MarketShade): THREE.M
     if (market) {
       shader.uniforms.uMarket = { value: market.texture };
       shader.uniforms.uMarketBase = { value: market.y };
+      shader.uniforms.uRipple = market.ripple;
     }
     shader.uniforms.uDustCol = uDust;
     shader.uniforms.uWeaving = { value: weaving() };
@@ -486,7 +490,16 @@ uniform sampler2D uNoiseTex;
 uniform vec3 uDustCol;
 uniform sampler2D uWeaving;
 uniform vec4 uSightline;
-${market ? 'uniform sampler2D uMarket; uniform float uMarketBase;' : ''}`)
+// Turn a physical relief (metres) into a normal without per-vertex tangents.
+// Limit the slope at the silhouette and near discontinuities.
+vec3 wornNormal(vec3 n, vec3 p, float h, float scale, float maxSlope) {
+  vec3 u=dFdx(p), v=dFdy(p);
+  vec3 s=cross(v,n), t=cross(n,u);
+  float j=dot(u,s);
+  vec3 change=sign(j)*(dFdx(h)*s+dFdy(h)*t)/max(abs(j),.0000001);
+  return normalize(n-change*min(scale,maxSlope/max(.0001,length(change))));
+}
+${market ? 'uniform sampler2D uMarket; uniform float uMarketBase; uniform vec3 uRipple;' : ''}`)
       .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
 {
   vec3 wN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
@@ -554,6 +567,30 @@ ${market ? 'uniform sampler2D uMarket; uniform float uMarketBase;' : ''}`)
     float sp = pow(max(dot(reflect(-Vw, wN), uSunDir), 0.0), 22.0);
     totalEmissiveRadiance += (0.4 + c * 2.0) * uSunColor * sp * 0.45;
     dustK = 0.5;
+  } else if (st < 6.5 && vPUv.x >= 1023.) {
+    // The small cut through a wheel-thrown bowl. The inner wall reflects
+    // across the far edge. Reach the open sky only above that glancing angle.
+    vec2 xy = vPUv-vec2(1024.,0.);
+    float r = length(xy);
+    float wall = smoothstep(.79,1.,r);
+    float angle = clamp(Vw.y,0.,1.);
+    float hit = ${market ? 'uRipple.z * (1.-smoothstep(.117,.18,distance(wp.xz,uRipple.xy)))' : '0.'};
+    float phase = r*22.-uTime*18.;
+    float wave = hit*cos(phase+1.5*sin(wp.z*32.))*(1.-.77*r);
+    wave += .16*sin(17.*wp.z+36.*wp.x-.79*uTime)*(1.-wall);
+    vec2 slant = normalize(xy+vec2(.0001,0.))*(.28*wave-.37*wall);
+    vec3 rd = reflect(-Vw,normalize(vec3(slant.x,1.,slant.y)));
+    float skyK = smoothstep(.12,.61,rd.y + .113*(nB.r-.56));
+    float fr = pow(1.-angle,3.);
+    vec3 sky = mix(uSkyHorizon,uSkyZenith,clamp(rd.y,0.,1.));
+    float ring = 1.-smoothstep(.013,.065,abs(r-.924));
+    float glint = pow(max(0.,dot(rd,uSunDir)),86.)*objectShadow(wp,wN);
+    float fleck = hit*(1.-smoothstep(.09,.35,r))*(.7+.3*sin(phase));
+    c = mix(c*vec3(.76,.83,.74),vec3(.198,.074,.036),1.-skyK);
+    c *= (.71 + .32*wave - .51*wall);
+    totalEmissiveRadiance += sky*(.082+.23*fr+.19*skyK+.113*wave+.103*ring+.44*fleck)
+      + uSunColor*(glint*.71+.033*ring+.14*fleck);
+    dustK = 0.;
   } else if (st < 6.5) {
     // glass / crystal: sky in the facets, sun through the body
     float fr = pow(1.0 - abs(dot(wN, Vw)), 2.5);

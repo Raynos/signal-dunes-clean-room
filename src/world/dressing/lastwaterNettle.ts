@@ -249,7 +249,17 @@ export function nettleWorkshop(A: Area, detail: Batch, houseGround: number): voi
   });
   A.solid(x, y + .9, z, 1.0, .9, .15, yaw);
   x = -23.6; z = 4.9; y = A.h(x, z);
-  A.props.frame(x, y, z, yaw + .25, () => frame(A.props, 1.79, .882, .522));
+  A.props.frame(x, y, z, yaw + .25, () => {
+    const b=A.props;
+    frame(b, 1.79, .882, .522);
+    // Hang the task light on the working side of the rack. The house
+    // lantern reaches the bench, but not the knot brought here at dusk.
+    b.beam(-.882,1.694,.009,-.882,2.044,.035,.041,{...cedar,round:true});
+    b.beam(-.882,1.992,.007,-.861,2.041,.439,.031,{...copper,round:true});
+    b.beam(-.882,1.83,.029,-.869,2.018,.249,.025,copper);
+    for (let i=0;i<3;i++) b.cyl(-.882,1.753+i*.026,.015,.046,.045,.016,{...binding,seg:7});
+    oilLantern(b,-.863,1.761,.385,.79,true);
+  });
   const stretch = (x: number, z: number, angle: number, ty: number, h: number, w: number, c: number, seed: number) => {
     const y = A.h(x, z);
     A.props.frame(x, y, z, angle, () => {

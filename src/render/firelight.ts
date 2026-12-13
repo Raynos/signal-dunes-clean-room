@@ -7,7 +7,8 @@ import { smoothstep } from '../core/math';
 
 const arc = 80, rows = 23;
 const range = 6.8;
-const slots = 2;
+const campSlots = 2, oilSlots = 4;
+const slots = campSlots + oilSlots;
 const points = Array.from({length:slots},()=>new THREE.Vector4(0,-1000,0,0));
 const shadowBytes = new Uint8Array(arc*rows*slots);
 const masks = new THREE.DataTexture(shadowBytes,arc,rows*slots,THREE.RedFormat);
@@ -19,32 +20,45 @@ export const FIRE_LIGHT = {
   uHearth: {value:points},
   uFireRange: {value:masks},
   uHearthCount: {value:0},
+  uOilCount: {value:0},
 };
 
 export const HEARTH_PARS = /* glsl */ `
 uniform vec4 uHearth[${slots}];
 uniform sampler2D uFireRange;
 uniform int uHearthCount;
+uniform int uOilCount;
 vec3 firelight(vec3 p, vec3 n){
   vec3 light = vec3(0.);
-  for(int i=0;i<${slots};i++){
-    if(i>=uHearthCount) break;
+  for(int k=0;k<${slots};k++){
+    if(k>=uHearthCount+uOilCount) break;
+    bool lamp=k>=uHearthCount;
+    int i=lamp ? k-uHearthCount+${campSlots} : k;
     vec3 d=p-uHearth[i].xyz;
     float r2=dot(d,d);
-    if(r2 >= ${range*range})continue;
+    if(r2 >= (lamp ? 23.04 : ${range*range}))continue;
     float r=sqrt(max(.0001,r2));
     vec3 ray=d/r;
     float row=clamp(asin(clamp(ray.y,-1.,1.))/3.14159265+.5,.5/${rows}.,1.-.5/${rows}.);
-    vec2 uv=vec2(atan(ray.z,ray.x+1.e-6)/6.2831853+.5, (float(i)+row)/${slots}.);
+    float az=atan(ray.z,ray.x+1.e-6);
+    vec2 uv=vec2(az/6.2831853+.5, (float(i)+row)/${slots}.);
     float depth=texture2D(uFireRange,uv).r*${range};
     float bias=.074+.019*r2;
     float vis=1.-smoothstep(depth+bias,depth+bias+.14+.038*r,r);
-    float envelope=1.-smoothstep(2.1,${range},r);
+    float envelope=1.-smoothstep(lamp ? 1.25 : 2.1,lamp ? 4.8 : ${range},r);
     float wrap=clamp((dot(n,-ray)+.27)*.86,0.,1.);
     // A small bounce survives under an arm. Starve the blue channel
     // close to the bed, keep the core itself pale.
     float energy=vis*envelope*(.08+.92*wrap)*uHearth[i].w/(r2+.46);
-    light += mix(vec3(1.,.39,.105),vec3(1.,.25,.057),smoothstep(.4,3.6,r))*energy;
+    if(lamp){
+      // Light through the amber panes. The brass foot leaves a softer,
+      // dimmer spot straight below, with six broad lobes around it.
+      float cage=1.-.71*smoothstep(.86,.99,abs(ray.y));
+      cage*=1.-.16*(1.-ray.y*ray.y)*pow(.5+.5*cos(az*6.),5.);
+      light+=vec3(1.,.454,.155)*energy*cage;
+    } else {
+      light += mix(vec3(1.,.39,.105),vec3(1.,.25,.057),smoothstep(.4,3.6,r))*energy;
+    }
   }
   return light;
 }
@@ -52,6 +66,7 @@ vec3 firelight(vec3 p, vec3 n){
 
 type Centre = {x:number;y:number;z:number};
 interface Source { pos: THREE.Vector3; seed:number; depth?:Uint8Array; }
+interface Wick extends Source { power:number; distance:number; }
 
 export function bakeEmber(pos:Centre, cast:typeof raycastWorld) {
   const data = new Uint8Array(rows*arc);
@@ -69,6 +84,55 @@ export function bakeEmber(pos:Centre, cast:typeof raycastWorld) {
 export function burnStrength(t:number,seed:number) {
   return .92+.053*Math.sin(t*7.1+seed)+.043*Math.cos(t*12.7-seed*.53)
     +.036*Math.sin(18.1*t+seed*1.9)*Math.cos(t*3.6);
+}
+
+/** The burning oil shares the occlusion atlas but never displaces a
+ * campfire. Cache each wick's radial visibility once, amortised over
+ * the approach. Fade out before the fifth closest wick takes its place. */
+export class OilSpill {
+  private readonly sources:Wick[]=[];
+  private readonly active:(Wick|undefined)[]=[];
+  constructor(wicks:readonly THREE.Vector4[],private cast:typeof raycastWorld) {
+    for(const {x,y,z,w} of wicks){
+      const pos=new THREE.Vector3(x,y,z);
+      if(this.sources.some(q=>q.pos.distanceToSquared(pos)<.01))continue;
+      this.sources.push({pos,seed:2.1*x-1.3*z,power:w,distance:Infinity});
+    }
+    FIRE_LIGHT.uOilCount.value=0;
+  }
+  update(eye:THREE.Vector3,t:number,darkness:number){
+    FIRE_LIGHT.uOilCount.value=0;
+    if(darkness<=0)return;
+    let nearest=Infinity;
+    for(const s of this.sources) {
+      s.distance=s.pos.distanceToSquared(eye);
+      nearest=Math.min(s.distance,nearest);
+    }
+    if(nearest>=32*32)return;
+    this.sources.sort((a,b)=>a.distance-b.distance);
+    const limit=Math.min(32,Math.sqrt(this.sources[oilSlots]?.distance??Infinity));
+    let baked=false;
+    for(let k=0;k<oilSlots;k++){
+      const wick=this.sources[k];
+      if(!wick || wick.distance>=limit*limit)break;
+      if(!wick.depth) {
+        if(baked)continue;
+        wick.depth=bakeEmber(wick.pos,this.cast);
+        baked=true;
+      }
+      const i=campSlots+FIRE_LIGHT.uOilCount.value++;
+      if(this.active[i]!==wick) {
+        shadowBytes.set(wick.depth,i*arc*rows);
+        this.active[i]=wick;
+        masks.needsUpdate=true;
+      }
+      const p=wick.pos;
+      const dist=Math.sqrt(wick.distance);
+      const fade=(1-smoothstep(15,32,dist))*(1-smoothstep(limit-5,limit,dist));
+      const flicker=.74+.27*burnStrength(t,wick.seed);
+      points[i].set(p.x,p.y,p.z,1.72*wick.power*darkness*fade*flicker);
+    }
+  }
 }
 
 /** Up to two nearby camps. Retain their bakes as the camera moves.

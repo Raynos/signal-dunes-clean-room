@@ -15,7 +15,10 @@ export function makeEwer(batch: Batch) {
     [.113,-.029],[.11,.039],[.093,.089],[.066,.122],[.043,.138],[.034,.155],
     [.034,.173],[.042,.178],[.043,EWER.lip],[.032,EWER.lip],[.026,.173],[.023,.15],[0,.12]], 18);
   const p = body.getAttribute('position'), uv = body.getAttribute('uv');
-  for (let i = 0; i < p.count; i++) uv.setXY(i, 4 + uv.getX(i), (p.getY(i) + .151) / .341);
+  for (let i = 0; i < p.count; i++) {
+    const h = (p.getY(i) + .151) / (EWER.lip + .151);
+    uv.setXY(i, 4 + uv.getX(i), uv.getY(i) > .83 ? 2 - h : h);
+  }
   batch.add(body, null, clay);
   body.dispose();
   const path = [[-.043,.13],[-.092,.142],[-.136,.135],[-.165,.101],

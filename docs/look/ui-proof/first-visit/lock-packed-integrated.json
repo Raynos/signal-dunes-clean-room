@@ -1,0 +1,119 @@
+{
+  "steps": [
+    {
+      "name": "desktop-before-chart",
+      "device": "kbm",
+      "locked": true,
+      "actualLock": true,
+      "displacement": 0.30815710279011904,
+      "dx": 0,
+      "dy": 0,
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "name": "desktop-chart",
+      "device": "kbm",
+      "locked": false,
+      "actualLock": false,
+      "displacement": null,
+      "dx": 0,
+      "dy": 0,
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "name": "desktop-after-m",
+      "device": "kbm",
+      "locked": false,
+      "actualLock": false,
+      "displacement": 0.30815710279011893,
+      "dx": 0,
+      "dy": 0,
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "name": "desktop-after-canvas-click",
+      "device": "kbm",
+      "locked": false,
+      "actualLock": false,
+      "displacement": 0.308157102790119,
+      "dx": 0,
+      "dy": 0,
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "name": "desktop-after-escape",
+      "device": "kbm",
+      "locked": false,
+      "actualLock": false,
+      "displacement": 0.30815710279011893,
+      "dx": 0,
+      "dy": 0,
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "name": "phone-same-tab",
+      "device": "touch",
+      "locked": false,
+      "actualLock": false,
+      "displacement": 0.4440791083544166,
+      "dx": 0,
+      "dy": 0,
+      "width": 874,
+      "height": 402
+    },
+    {
+      "name": "portrait-after-chart",
+      "device": "touch",
+      "locked": false,
+      "actualLock": false,
+      "displacement": 0.4440721987955172,
+      "dx": 0,
+      "dy": 0,
+      "width": 402,
+      "height": 874
+    },
+    {
+      "name": "before-live-rotation",
+      "device": "touch",
+      "locked": false,
+      "actualLock": false,
+      "displacement": null,
+      "dx": 0.826243701533176,
+      "dy": 0.3270547985235488,
+      "width": 402,
+      "height": 874
+    },
+    {
+      "name": "during-live-rotation",
+      "device": "touch",
+      "locked": false,
+      "actualLock": false,
+      "displacement": null,
+      "dx": 0,
+      "dy": 0,
+      "width": 874,
+      "height": 402
+    },
+    {
+      "name": "landscape-after-rotation",
+      "device": "touch",
+      "locked": false,
+      "actualLock": false,
+      "displacement": 0.44407243292851434,
+      "dx": 0,
+      "dy": 0,
+      "width": 874,
+      "height": 402
+    }
+  ],
+  "captureRejections": [
+    "WrongDocumentError: The root document of this element is not valid for pointer lock."
+  ],
+  "errors": [],
+  "exceptions": []
+}

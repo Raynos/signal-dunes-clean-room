@@ -169,6 +169,53 @@ function duelKit(A,level) {
   }
   r.heal(r.maxHp);
 }
+// The low, standing answer at the west gate in the night rematch.
+// Run to the foot of the post, keep the captain locked and wait for
+// his exposed saddle. All movement after staging uses the input API.
+MEDIA_SHOTS.push({
+  id:'play/redGate',hour:'night',story:'main_07_hollow_banner:rusk',shake:true,keep:true,
+  sequence:[15,60,102,162,184,202,214,218,227,238,242,249,255,263,268,278,294,318,357,401,443,512],
+  async setup(M,A){
+    const g=A.g,c=g.combat,m=g.motor,i=g.input;
+    A.level(15,false);
+    for(const id of ['scimitar_longsignal','bow_banner','whip_thundercrack','garb_bannerbreaker']){
+      g.rpg.addItem(id);g.rpg.equip(id);
+    }
+    g.rpg.heal(g.rpg.maxHp);
+    const x=175,z=-3.7,yaw=-Math.PI/2;
+    A.place(x,z,yaw,g.terrain.heightAt(x,z)+.08);
+    g.cam.snap(yaw,-.04);
+    const r=this.rider=A.spawn('captain_rusk',190,-2,{level:12,yaw:Math.PI/2,aggro:true,rank:'elite',leash:34,tag:'memory_rusk'});
+    this.start=g.time.frame;
+    const calls=this.calls=[];
+    let lock=false,braced=false,pulled=false;
+    g.events.on('fx:spawn',ev=>{
+      if(/^rusk|sand_burst|slide_stop/.test(ev.kind))calls.push([g.time.frame-this.start,ev.kind,ev.y]);
+    });
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const frame=g.time.frame-this.start;
+      if(!lock)lock=c.lockOn(r);
+      const dx=181.04-m.pos.x,dz=-6.43-m.pos.z;
+      const len=Math.hypot(dx,dz),yaw=g.cam.yaw;
+      if(len<.17&&!braced){braced=true;calls.push([frame,'brace']);}
+      const scale=braced||frame<24?0:Math.min(1,len/.64)/Math.max(.01,len);
+      i.virtualMove(scale*(dx*Math.cos(yaw)-dz*Math.sin(yaw)),scale*(-dx*Math.sin(yaw)-dz*Math.cos(yaw)));
+      const cast=!pulled&&r.mounted&&c.lashHint==='Unseat';
+      if(cast){calls.push([frame,'Unseat']);pulled=true;}
+      i.virtualPress('alt',cast);
+    });
+    await M.frames(4);
+  },
+  async take(frame,M,A){
+    const g=A.g,e=this.rider,n=frame-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    return {clock:g.time.now,action:e.atk?.id,beat:e.pose.beat,stage:e.atkPh,rider:e.pos,
+      camel:e.mounted,foot:e.groundY,fall:e.bs.fall,cuirass:e.lashSocket,player:g.motor.pos,
+      view:[g.cam.yaw,g.cam.pitch],arm:g.cam.arm.reach,eye:g.camera.position,calls:this.calls};
+  },
+});
+
 MEDIA_SHOTS.push({
   id:'play/gate',hour:'golden',shake:true,keep:true,
   sequence:[18,36,52,94,145,194,242,315,372,412,444,464,477,488,501,516,530,573,614,677,721],
@@ -1751,7 +1798,7 @@ MEDIA_SHOTS.push({
 // play/gate keeps the chase camera and the actual time between these poses.
 MEDIA_SHOTS.push({
   id:'proof/rusk',hour:'noon',
-  sequence:['wait','profile','crown','tack','bridle','chest','fly','before','turn','straight','catch','stand','stare','guard','feint','heel','return','open','hit'],
+  sequence:['wait','profile','crown','tack','bridle','chest','fly','before','turn','straight','catch','stand','stare','guard','feint','heel','return','open','hit','back','eyes','shoulder','visor','belt','seat-key','down','taken'],
   async setup(M,A){
     A.clear(); A.god(true);
     const g=A.g;
@@ -1777,7 +1824,7 @@ MEDIA_SHOTS.push({
   },
   async take(key,M,A){
     const e=this.e,c=this.c,vis=e.visual;
-    const foot=['stand','stare','guard','feint','heel','return','open','hit'].includes(key);
+    const foot=['stand','stare','guard','feint','heel','return','open','hit','back','eyes','shoulder','visor','belt','down','taken'].includes(key);
     c.root.visible=!foot;
     e.root.position.copy(foot?this.base:this.seat);
     const [beat,gesture,t,open=0]=({
@@ -1785,9 +1832,9 @@ MEDIA_SHOTS.push({
       stand:['return',null,0],stare:['return',null,0],guard:['return','windup',.86],feint:['feint','windup',.41],
       heel:['heel','active',.32],return:['return','active',.58],open:['return','recover',.54,1],hit:['return','recover',.48,1]
     })[key]??[null,null,0];
-    const action=!foot?'ride':gesture==='windup'?'windup':gesture==='active'?'attack2':'idle';
+    const action=key==='down'?'down':!foot?'ride':gesture==='windup'?'windup':gesture==='active'?'attack2':'idle';
     Object.assign(vis.pose,{action,actionT:t,gesture,progress:t,beat:beat?'rusk_'+beat:undefined,side:1,opening:open,
-      aimPitch:-.1,aimYaw:0,flash:0,dead:-1,mounted:!foot,speed:0,telegraph:gesture==='windup'?t:0,power:1});
+      aimPitch:-.1,aimYaw:0,flash:0,dead:key==='taken'?.84:-1,mounted:!foot,speed:0,telegraph:gesture==='windup'?t:0,power:1});
     for(let n=0;n<36;n++)vis.update(1/60);
     if(key==='hit'){vis.pose.flash=1;vis.update(1/60);}
     e.root.updateMatrixWorld(true);
@@ -1801,14 +1848,25 @@ MEDIA_SHOTS.push({
     if(['before','turn','straight','catch'].includes(key))this.look(4.63,1.55,-4.1,1.974,-.89,[47,79]);
     if(foot)this.look(3.837,1.24,-4.83,1.26,-.834,[39,67]);
     if(key==='stare')this.look(.53,1.994,-1.26,1.942,-.13,[36,73]);
+    if(key==='back')this.look(-1.47,1.98,2.51,1.61,.038,[41,76]);
+    if(key==='eyes')this.look(.19,2.02,-.716,2.02,-.115,[35,61]);
+    if(key==='shoulder')this.look(-1.21,1.91,-1.24,1.74,-.08,[39,71]);
+    if(key==='visor')this.look(.119,1.87,-2.37,1.81,-.17,[38,66]);
     if(key==='stand'||key==='guard'||key==='hit')this.look(.951,1.31,-3.52,1.27,.02,[43,77]);
     if(key==='return')this.look(5.78,1.563,-1.79,1.151,-1.47,[38,81]);
     await M.step(3);
+    const casting=vis.root.getObjectByName('Pulpit Key');
+    if(!casting||casting.visible===(key==='taken'))throw Error('Missing or duplicate key at '+key);
+    if(['belt','seat-key','down','taken'].includes(key)){
+      const pt=(x,y,z)=>casting.localToWorld(e.pos.clone().set(x,y,z)).toArray();
+      M.cam({pos:pt(-.119,-.021,-.68),at:pt(0,-.051,0),fov:A.g.camera.aspect<.8?68:32});
+      await M.step(2);
+    }
     const rig=this.rig.solve(vis.pose);
     const joint=k=>e.root.worldToLocal(vis.body.bones[k].getWorldPosition(e.pos.clone()));
     const grip=e.root.worldToLocal(vis.weapon.getWorldPosition(e.pos.clone()));
     const tip=e.root.worldToLocal(vis.weapon.localToWorld(e.pos.clone().set(0,0,-(vis.weapon.userData.reach??2.24))));
-    return {mounted:!foot,phase:gesture,t:t,height:joint('hips').y,shoulder:joint('armR').distanceTo(rig.shoulderR),
+    return {mounted:!foot,keyOnBelt:casting.visible,phase:gesture,t:t,height:joint('hips').y,shoulder:joint('armR').distanceTo(rig.shoulderR),
       face:joint('head').distanceTo(rig.weak),grip:grip.distanceTo(rig.grip),tip:tip.distanceTo(rig.tip),
       shown:tip.toArray(),sim:rig.tip.toArray(),eye:A.g.camera.position.toArray()};
   }
@@ -2579,7 +2637,7 @@ MEDIA_SHOTS.push({
 // attachment and cup. The stage owns the camera, never the job or the hand.
 MEDIA_SHOTS.push({
   id:'proof/pour', hour:'golden', story:'main_02_lastwater',
-  sequence:['reach','lift','turn','tip','pour','stop','lower','cup','reverse','lamp'],
+  sequence:['reach','lift','turn','tip','pour','stop','lower','cup','reverse','lamp','night-pour','waterline','rest'],
   async setup(M,A) {
     await MS.lens(M,A,[-11.01,-11.27,28.21],[-11.93,-11.82,29.75],{fov:42,abs:true,hero:[-9,27]});
     this.y=A.g.terrain.heightAt(-12,29.9);
@@ -2610,13 +2668,17 @@ MEDIA_SHOTS.push({
     if(turn) M.cam({pos:[-13.35,-11.53,29.1],at:[-11.98,-11.76,29.77],fov:47});
     if(close) M.cam({pos:[-11.46,-11.86,29.11],at:[-11.95,-11.91,29.74],fov:38});
     if(key==='lamp')M.cam({pos:[-9.31,-11.19,27.8],at:[-12,-11.59,29.72],fov:50});
-    const target=[.012,.194,.341,.404,.545,.688,.817,.526,.51,.49][this.sequence.indexOf(key)];
+    if(key==='night-pour')M.cam({pos:[-11.43,-11.48,28.01],at:[-12,-11.73,29.74],fov:42});
+    if(key==='waterline'||key==='rest')M.cam({pos:[-11.66,-11.47,29.39],at:[-11.95,-11.97,29.714],fov:39});
+    const target=[.012,.194,.341,.404,.545,.688,.817,.526,.51,.49,.57,.596,.534][this.sequence.indexOf(key)];
     const trace=[];
     for(let i=0;i<170;i++){
       await M.step(1);
       trace.push(survey());
       if(((phase()+1-target)%1)<.0061)break;
     }
-    return {task:a.body.pose.task,base:this.y,stance:a.pos.toArray(),yaw:a.yaw,trace};
+    const {U}=await import('/src/render/atmosphere.ts');
+    return {task:a.body.pose.task,base:this.y,stance:a.pos.toArray(),yaw:a.yaw,trace,
+      lamps:U.uHearth.value.slice(2,2+U.uOilCount.value).map(p=>p.toArray())};
   },
 });

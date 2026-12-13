@@ -190,13 +190,26 @@
 .sd-ui[data-memory] .w-map .zone { visibility: hidden; }
 .sd-ui[data-layout="portrait"][data-memory]:not([data-boss="1"]) .w-target { top: calc(174px + var(--sat)); }
 
+/* Keep room between action centers when the controls use their minimum hit size. */
+.sd-ui:is([data-layout="portrait"], [data-layout="landscape"]) {
+  --pad-spacing: max(8.4px, calc(1rem * var(--control-scale, 1)));
+}
 .sd-ui .w-vitals, .sd-ui .w-orb, .sd-ui .w-xp { opacity: 0; transition: opacity .28s ease; }
 .sd-ui.show-health .w-vitals, .sd-ui.show-health .w-orb, .sd-ui.show-health .w-xp { opacity: 1; }
 .sd-ui[data-layout="portrait"] .w-vitals, .sd-ui[data-layout="landscape"] .w-vitals {
   top: auto; z-index: 1; bottom: calc(17px + var(--sab)); left: 50%; right: auto; transform: translateX(-50%); width: 170px;
 }
+.sd-ui[data-layout="portrait"] {
+  --dodge-center: 7.2;
+  --dodge-size: 5.3rem;
+  --under-dodge: calc(var(--dodge-center) * var(--pad-spacing) - max(24px, var(--dodge-size) * var(--control-scale, 1) / 2));
+}
+.sd-ui[data-layout="portrait"] .w-vitals {
+  /* The badge is 30px tall. Leave at least 3px below Dodge. */
+  bottom: calc(var(--sab) + min(17px, calc(var(--under-dodge) - 33px)));
+}
 .sd-ui[data-layout="landscape"] .w-vitals {
-  --vitals-clearance: calc(16.3rem * var(--control-scale, 1) + max(24px, 2.65rem * var(--control-scale, 1)) + 7px + max(var(--sal), var(--sar)));
+  --vitals-clearance: calc(16.3 * var(--pad-spacing) + max(24px, 2.65rem * var(--control-scale, 1)) + 7px + max(var(--sal), var(--sar)));
   width: min(170px, max(110px, calc(100vw - 2 * var(--vitals-clearance))));
 }
 .sd-ui .w-vitals .bars { width: 100%; }
@@ -245,7 +258,7 @@
 .sd-ui .w-target:disabled { pointer-events: none; cursor: default; }
 .sd-ui .w-target :is(.bar, .cast) { display: block; }
 .sd-ui[data-layout="landscape"] .w-boss {
-  --boss-keepout: calc(11.8rem * var(--control-scale, 1) + max(24px, 2.65rem * var(--control-scale, 1)) + 6px + max(var(--sal), var(--sar)));
+  --boss-keepout: calc(11.8 * var(--pad-spacing) + max(24px, 2.65rem * var(--control-scale, 1)) + 6px + max(var(--sal), var(--sar)));
   width: min(76vw, 380px, max(205px, calc(100vw - 2 * var(--boss-keepout))));
 }
 .sd-ui:not([data-layout="desktop"])[data-boss="1"] .w-target { top: calc(110px + var(--sat)); left: calc(13px + var(--sal)); width: min(42vw, 175px); transform: none; }
@@ -291,22 +304,22 @@
 .sd-ui.learning-pads[data-layout="landscape"] .b-jump .ic { top: -6px; }
 .sd-ui.learning-pads .b-skill1:not([data-selection])::after { content: 'Skill'; }
 .sd-ui.learning-pads .b-skill1[aria-label="Whirling Dervish"]:not([data-selection])::after { content: 'Whirl'; }
-.sd-ui[data-layout="portrait"] :is(.b-attack, .b-dismount) { --x: 6.5rem; --y: 10rem; }
-.sd-ui[data-layout="portrait"] .b-dodge { --x: 14.9rem; --y: 7.2rem; }
-.sd-ui[data-layout="portrait"] .b-jump  { --x: 4.2rem; --y: 18rem; }
-.sd-ui[data-layout="portrait"] .b-alt   { --x: 12.4rem; --y: 17rem; }
-.sd-ui[data-layout="portrait"] .b-swap  { --x: 4.2rem; --y: 24rem; }
-.sd-ui[data-layout="portrait"] .b-heal  { --x: 10.5rem; --y: 23.1rem; }
-.sd-ui[data-layout="portrait"] .b-skill1, .sd-ui[data-layout="portrait"] .b-slide { --x: 19rem; --y: 13.3rem; }
-.sd-ui[data-layout="portrait"] .b-mount { --x: 17.1rem; --y: 23.1rem; }
-.sd-ui[data-layout="landscape"] :is(.b-attack, .b-dismount) { --x: 7.5rem; --y: 8.6rem; }
-.sd-ui[data-layout="landscape"] .b-dodge { --x: 16.3rem; --y: 6.4rem; }
-.sd-ui[data-layout="landscape"] .b-jump  { --x: 5rem; --y: 15.8rem; }
-.sd-ui[data-layout="landscape"] .b-alt   { --x: 12rem; --y: 15.5rem; }
-.sd-ui[data-layout="landscape"] .b-swap  { --x: 5rem; --y: 22rem; }
-.sd-ui[data-layout="landscape"] .b-heal  { --x: 11.8rem; --y: 22rem; }
-.sd-ui[data-layout="landscape"] .b-skill1, .sd-ui[data-layout="landscape"] .b-slide { --x: 20rem; --y: 12.7rem; }
-.sd-ui[data-layout="landscape"] .b-mount { --x: 18.7rem; --y: 20.1rem; }
+.sd-ui[data-layout="portrait"] :is(.b-attack, .b-dismount) { --pad-x: 6.5; --pad-y: 10; }
+.sd-ui[data-layout="portrait"] .b-dodge { --pad-x: 14.9; --pad-y: var(--dodge-center); --s: var(--dodge-size); }
+.sd-ui[data-layout="portrait"] .b-jump  { --pad-x: 4.2; --pad-y: 18; }
+.sd-ui[data-layout="portrait"] .b-alt   { --pad-x: 12.4; --pad-y: 17; }
+.sd-ui[data-layout="portrait"] .b-swap  { --pad-x: 4.2; --pad-y: 24; }
+.sd-ui[data-layout="portrait"] .b-heal  { --pad-x: 10.5; --pad-y: 23.1; }
+.sd-ui[data-layout="portrait"] .b-skill1, .sd-ui[data-layout="portrait"] .b-slide { --pad-x: 19; --pad-y: 13.3; }
+.sd-ui[data-layout="portrait"] .b-mount { --pad-x: 17.1; --pad-y: 23.1; }
+.sd-ui[data-layout="landscape"] :is(.b-attack, .b-dismount) { --pad-x: 7.5; --pad-y: 8.6; }
+.sd-ui[data-layout="landscape"] .b-dodge { --pad-x: 16.3; --pad-y: 6.4; }
+.sd-ui[data-layout="landscape"] .b-jump  { --pad-x: 5; --pad-y: 15.8; }
+.sd-ui[data-layout="landscape"] .b-alt   { --pad-x: 12; --pad-y: 15.5; }
+.sd-ui[data-layout="landscape"] .b-swap  { --pad-x: 5; --pad-y: 22; }
+.sd-ui[data-layout="landscape"] .b-heal  { --pad-x: 11.8; --pad-y: 22; }
+.sd-ui[data-layout="landscape"] .b-skill1, .sd-ui[data-layout="landscape"] .b-slide { --pad-x: 20; --pad-y: 12.7; }
+.sd-ui[data-layout="landscape"] .b-mount { --pad-x: 18.7; --pad-y: 20.1; }
 .sd-ui[data-layout="desktop"] .btn .face { background: #182635db; }
 .sd-ui[data-layout="desktop"] .btn::before { background: #a98b5c; }
 .sd-ui[data-layout="desktop"] .btn .key { background: #e7d2ac; box-shadow: none; }
@@ -349,7 +362,7 @@
 .sd-ui:not([data-layout="desktop"]) .w-prompt .pic { flex: none; }
 .sd-ui:not([data-layout="desktop"]) .w-prompt.down { transform: translate(-50%, 0); }
 .sd-ui[data-layout="portrait"] {
-  --portrait-action-clearance: calc(max(28.5rem, 24rem * var(--control-scale, 1) + max(24px, 2.65rem * var(--control-scale, 1)) + 7px) + var(--sab));
+  --portrait-action-clearance: calc(max(28.5rem, 24 * var(--pad-spacing) + max(24px, 2.65rem * var(--control-scale, 1)) + 7px) + var(--sab));
   --portrait-skill-width: min(54vw, 225px, calc((100vw - var(--sal) - var(--sar)) * .54));
 }
 .sd-ui[data-layout="portrait"] .w-prompt, .sd-ui[data-layout="portrait"][data-stance="ranged"] .w-prompt { bottom: var(--portrait-action-clearance); }
@@ -368,7 +381,7 @@
 .sd-ui[data-layout="portrait"] .w-prompt.riding-leap .pic { display: none; }
 .sd-ui[data-layout="portrait"] .w-prompt.riding-leap .pt { text-wrap: balance; }
 .sd-ui[data-layout="landscape"] {
-  --arc-keepout: calc(20rem * var(--control-scale, 1) + max(24px, 2.65rem * var(--control-scale, 1)) + 8px + max(var(--sal), var(--sar)));
+  --arc-keepout: calc(20 * var(--pad-spacing) + max(24px, 2.65rem * var(--control-scale, 1)) + 8px + max(var(--sal), var(--sar)));
   --landscape-skill-width: min(220px, max(128px, calc(100vw - 2 * var(--arc-keepout))));
   --tray-near-edge: min(calc(50vw - .5 * var(--landscape-skill-width)), calc(100vw - var(--arc-keepout) - var(--landscape-skill-width)));
 }
@@ -513,7 +526,7 @@
 }
 .sd-ui[data-layout="landscape"] .w-combat-cues .w-caption { line-height: 1.2; }
 .sd-ui[data-layout="landscape"]:has(.w-prompt.on.actionable) .w-combat-cues {
-  --cue-keepout: calc(11.8rem * var(--control-scale, 1) + max(24px, 2.65rem * var(--control-scale, 1)) + 9px + max(var(--sal), var(--sar)));
+  --cue-keepout: calc(11.8 * var(--pad-spacing) + max(24px, 2.65rem * var(--control-scale, 1)) + 9px + max(var(--sal), var(--sar)));
   top: calc(114px + var(--sat)); bottom: auto;
   width: min(520px, max(128px, calc(100vw - 2 * var(--cue-keepout))));
   display: flex; align-items: start; justify-content: center;
@@ -586,11 +599,11 @@
 .sd-ui[data-layout] .w-tracker { width: max-content; }
 .sd-ui:not([data-layout="desktop"]) .w-xp { display: none; }
 .sd-ui:not([data-layout="desktop"]) .btn {
-  right: calc(var(--x, 0px) * var(--control-scale, 1) + var(--sar));
-  bottom: calc(var(--y, 0px) * var(--control-scale, 1) + var(--sab));
+  right: calc(var(--pad-x, 0) * var(--pad-spacing) + var(--sar));
+  bottom: calc(var(--pad-y, 0) * var(--pad-spacing) + var(--sab));
 }
 .sd-ui[data-lefty="1"]:not([data-layout="desktop"]) .btn {
-  right: auto; left: calc(var(--x, 0px) * var(--control-scale, 1) + var(--sal));
+  right: auto; left: calc(var(--pad-x, 0) * var(--pad-spacing) + var(--sal));
 }
 
 /* The Surveyor's Chart uses the playable terrain and measurements, folded into a reading desk. */
