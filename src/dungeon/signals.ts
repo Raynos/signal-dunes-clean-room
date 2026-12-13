@@ -1,3 +1,4 @@
+import { Counterweight } from './balance';
 import { G } from '../core/g';
 import type { UndercroftLayout } from './layout';
 
@@ -11,7 +12,7 @@ const READING = [
 
 /** A chime strikes from an actual socket; the silent fifth has only dust and a pause. */
 export class UndercroftSignals {
-  readonly counterweight: { x: number; y: number; z: number; level: number };
+  readonly counterweight: Counterweight;
   note: { id: string; x: number; y: number; z: number; age: number; muted: boolean } | null = null;
   private t = 0;
   private sequence: { chord: number; next: number } | null = null;
@@ -20,7 +21,7 @@ export class UndercroftSignals {
   private readonly misses = [0, 0, 0];
 
   constructor(private readonly layout: UndercroftLayout) {
-    this.counterweight = { ...layout.points.counterweight, level: 0 };
+    this.counterweight = new Counterweight(layout);
     this.orders = [1, 2, 3].map((n) => layout.chimes.filter((slot) => slot.chord === n).sort((a, b) => a.order - b.order).map((slot) => slot.voice));
   }
 
@@ -70,10 +71,7 @@ export class UndercroftSignals {
   update(dt: number, solved: readonly boolean[]): void {
     this.silenceT = Math.max(0, this.silenceT - dt);
     if (this.note) { this.note.age += dt; if (this.note.age > 1.5) this.note = null; }
-    const n = solved.filter(Boolean).length;
-    this.counterweight.level = n;
-    const stops = [this.layout.points.counterweight.y, -49.5, -64.3, -79.2];
-    this.counterweight.y += (stops[n] - this.counterweight.y) * (1 - Math.exp(-1.4 * dt));
+    this.counterweight.update(Number(solved[0])+Number(solved[1])+Number(solved[2]),dt);
     if (!this.sequence) return;
     this.t -= dt;
     if (this.t > 0) return;

@@ -429,7 +429,7 @@ const POINTS: Record<string, PointDef> = {
   clue_hall: { id: 'clue_hall', x: 64, y: H.y, z: 122, yaw: Math.PI, room: 'hall' },
   clue_stair: { id: 'clue_stair', x: 61, y: ST.y, z: 139.4, yaw: Math.PI, room: 'stair' },
   clue_loft: { id: 'clue_loft', x: 72, y: LO.y, z: 158.5, yaw: Math.PI, room: 'loft' },
-  counterweight: { id: 'counterweight', x: 81, y: -34.3, z: 122.7, yaw: 0, room: 'hall' },
+  counterweight: { id: 'counterweight', x: 81, y: -34.3, z: 117.8, yaw: Math.PI / 2, room: 'hall' },
   mural: { id: 'mural', x: CA.x, y: CA.y, z: CA.z + 8, yaw: Math.PI, room: 'chamber' },
   heart: { id: 'heart', x: CA.x, y: CA.y, z: CA.z + 4, yaw: Math.PI, room: 'chamber' },
   cantor: { id: 'cantor', x: CA.x, y: CA.y, z: CA.z, yaw: Math.atan2(-1, 0), room: 'chamber' },

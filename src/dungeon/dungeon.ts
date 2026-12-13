@@ -83,6 +83,7 @@ export class Undercroft {
   readonly signals = new UndercroftSignals(this.layout);
   get silence(): boolean { return this.signals.silence; }
   private cantorMemory = false;
+  private readonly memoryChords = [true, true, true];
   inside = false;
   room: Room | null = null;
   /** Chord strikes so far (local mode) per chord. */
@@ -173,6 +174,7 @@ export class Undercroft {
     this.checkpoint = { ...this.layout.points.entry };
     this.state = s;
     this.signals.load(d?.reading);
+    this.signals.counterweight.set(s.chords.filter(Boolean).length);
     this.syncDoors();
   }
 
@@ -547,7 +549,7 @@ export class Undercroft {
     const U = G.U;
     if (U?.uUnderground) U.uUnderground.value = this.under;
     if (!this.cantorMemory && this.questDone() && !this.state.cantorDead) this.applyQuestDone();
-    this.signals.update(dt, this.state.chords);
+    this.signals.update(dt, this.cantorMemory ? this.memoryChords : this.state.chords);
     this.syncChimeProgress();
     this.localInteract();
     this.regCheckT -= dt;
@@ -591,6 +593,7 @@ export class Undercroft {
     this.cantorMemory = true;
     if (this.cantor) { this.cantor.remove = true; this.cantor = null; }
     this.state.cantorDead = false;
+    this.signals.counterweight.set(3);
     this.state.doors.door3 = true;
     this.hazards.clear();
     this.trans = null;
@@ -620,6 +623,7 @@ export class Undercroft {
     const s = this.state;
     s.doors.door1 = s.doors.door2 = s.doors.door3 = true;
     s.chords = [true, true, true];
+    this.signals.counterweight.set(3);
     s.cleared.hall = s.cleared.stair = s.cleared.loft = true;
     s.cantorDead = true;
     this.syncDoors();

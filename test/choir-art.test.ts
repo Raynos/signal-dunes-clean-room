@@ -1,4 +1,7 @@
 import {expect,test} from 'vitest';
+import {Counterweight} from '../src/dungeon/balance';
+import {roomAt} from '../src/dungeon/layout';
+import {balanceHouses,hangingHand} from '../src/render/balanceHouse';
 import {Vector3} from 'three';
 import {UNDERCROFT_LAYOUT as L} from '../src/dungeon/layout';
 import {Builder,MAT_ID as M} from '../src/render/undercroftStone';
@@ -69,4 +72,46 @@ test('the arcades belong to the actual metronomes and the cradle has an open mou
   });
   expect([...here].sort()).toEqual([0,1,2,3]);
   expect(mouth).toBe(0);
+});
+
+test.each([30,60,120])('the weight reaches the next visible gallery in one descent at %i Hz',hz=>{
+  const arm=new Counterweight(L);
+  for(let i=0;i<4;i++){
+    let dark=0,high=arm.y;
+    for(let j=0;j<hz*4;j++){
+      arm.update(i,1/hz);
+      if(arm.y>high+.00001)throw Error('weight jumped back uphill');
+      high=arm.y;
+      if(!arm.visible)dark++;
+    }
+    const gate=arm.stops[i];
+    expect([arm.x,arm.y,arm.z,arm.yaw]).toEqual([gate.x,gate.y,gate.z,gate.yaw]);
+    expect(arm.visible).toBe(true);
+    expect(roomAt(arm.x,arm.y,arm.z)?.id).toBe(gate.room);
+    expect(arm.station).toBe(i);
+    expect(dark/hz).toBeCloseTo(i===0?0:1.46,1);
+    arm.set(0);
+    arm.set(i);
+    expect(arm.travel).toBe(i);
+    expect(arm.y).toBe(gate.y);
+  }
+});
+
+test('grilles and hanging casting leave the keeper route open below them',()=>{
+  const g=new Builder(), h=new Builder(),arm=new Counterweight(L);
+  hangingHand(h);
+  audit(h);
+  balanceHouses(g,L);
+  audit(g);
+  const shape=new Vector3();
+  let clearance=10;
+  for(const stop of arm.stops){
+    const room=L.rooms.find(r=>r.id===stop.room)!;
+    for(let i=0;i<h.mat.length;i++){
+      shape.fromArray(h.pos,3*i);
+      clearance=Math.min(clearance,stop.y-room.floorY+shape.y);
+    }
+  }
+  expect(clearance).toBeGreaterThan(2.56);
+  expect((g.idx.length+h.idx.length)/3).toBeLessThan(9000);
 });

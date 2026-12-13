@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { Builder, MAT_ID } from './undercroftStone';
+import { balanceHouses, hangingHand } from './balanceHouse';
 import { greatMural } from './greatMural';
 import { foot, resonator } from './acousticMetal';
 import { heartCut } from '../entities/heartStone';
@@ -102,6 +103,7 @@ export class DungeonVisual {
   private plateY = 0;
   private lids: { mesh: THREE.Mesh; id: string; k: number }[] = [];
   private chimeBase = 0;
+  private balance:THREE.Mesh;
   private heart=new THREE.Mesh(heartCut(),new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,fog:false}));
   private choir=new THREE.Group();
   private lantern = new THREE.PointLight(0xffc98a, 0, 16, 1.6);
@@ -149,6 +151,12 @@ export class DungeonVisual {
       if (s.kind === 'box') { const x = s as BoxShape; b.box(x.cx, x.cy, x.cz, x.hx, x.hy, x.hz, x.yaw, x.pitch, m); }
       else { const c = s as CylShape; b.cyl(c.cx, c.cy, c.cz, c.r, c.hh, m, c.mat === 'signal_glass' ? 8 : 14, c.mat === 'signal_glass' ? c.r * 0.72 : c.r); }
     }
+    const hand=new Builder();
+    hangingHand(hand);
+    balanceHouses(b,L);
+    this.balance=new THREE.Mesh(hand.build(),this.mat);
+    this.balance.name='The fourth casting';
+    this.root.add(this.balance);
     const wall=L.shapes.find(s=>s.mat==='mural');
     if(wall?.kind==='box')greatMural(choir,wall);
     // stairs
@@ -324,6 +332,10 @@ export class DungeonVisual {
       this.near.intensity = 26 * l.intensity * this.lvl[nearI] * this.under;
     }
     const st = D.state;
+    const weight=D.signals.counterweight;
+    this.balance.visible=weight.visible;
+    this.balance.position.set(weight.x,weight.y,weight.z);
+    this.balance.rotation.y=weight.yaw;
     this.choir.visible=Math.min(p.y,G.camera.position.y)< -49;
     if(this.choir.visible) {
       const job=G.quests?.currentStep?.('main_08_undercroft')?.id;
