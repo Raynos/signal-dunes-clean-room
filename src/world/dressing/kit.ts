@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { finishGrove } from './dateGrove';
 import { ceramicSurface } from './ceramicSurface';
+import { rammedEarthSurface } from './rammedEarthSurface';
 import { G } from '../../core/g';
 import { Solid, registerBuildings } from '../../render/occlusion';
 import { tileMesh, type Panels } from '../../render/visibility';
@@ -15,7 +16,7 @@ import { mulberry32, type Rng } from '../../core/math';
 import { addStaticBox, addStaticCylinder, addStaticTrimesh } from '../../core/physics';
 import { makeRockMaterial, buildBoulderGeometry, ROCK_PALETTES, type RockPalette } from '../rocks';
 
-export const S = { PLASTER: 0, WOOD: 1, STONE: 2, BONE: 3, CLOTH: 4, METAL: 5, GLASS: 6, LEAF: 7, VOID: 8, FULGURITE: 9, RUG: 10, FLY: 11, CHERT: 12, CARBON: 13, CERAMIC: 14 } as const;
+export const S = { PLASTER: 0, WOOD: 1, STONE: 2, BONE: 3, CLOTH: 4, METAL: 5, GLASS: 6, LEAF: 7, VOID: 8, FULGURITE: 9, RUG: 10, FLY: 11, CHERT: 12, CARBON: 13, CERAMIC: 14, RAMMED: 15 } as const;
 
 export interface AddOpts {
   color?: number;
@@ -575,6 +576,8 @@ uniform vec4 uSightline;`)
     float thru = max(dot(-wN, uSunDir), 0.0);
     totalEmissiveRadiance += c * uSunColor * thru * 0.4 * vec3(1.0, 1.05, 0.6);
     dustK = 0.0;
+  } else if (st>14.5) {
+    ${rammedEarthSurface}
   } else if (st>13.5) {
     ${ceramicSurface}
   } else if (st>12.5) {
