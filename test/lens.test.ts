@@ -1,6 +1,7 @@
 import { beforeAll, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { G } from '../src/core/g';
+import { gripBloom } from '../src/render/shoulderStone';
 import { CameraRig } from '../src/entities/cameraRig';
 import { Undercroft } from '../src/dungeon/dungeon';
 import { SLEEPER } from '../src/world/zone';
@@ -243,4 +244,12 @@ test.each([.46,1.6,2.16])('the supply rope faces the wake once during the fade a
     expect(rig.yaw-yaw).toBeCloseTo(.52);
     expect(G.motor.yaw).toBeCloseTo(rim.yaw);
   } finally { G.quests=prior; G.terrain=terrain; }
+});
+
+test('keeps distant quartz legible but lets the next grip show past the old one',()=>{
+  expect(gripBloom(30,38)).toBe(1);
+  expect(gripBloom(2.75,7.5)).toBe(0);
+  expect(gripBloom(6.2,1.4)).toBe(0);
+  expect(gripBloom(7,8)).toBeGreaterThan(.12);
+  expect(gripBloom(7,8)).toBeLessThan(.48);
 });

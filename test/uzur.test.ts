@@ -1,6 +1,7 @@
 // One full solid world and one bone-for-bone rig. Tests share neither the
 // combat controller nor player input. Every lift/strike uses the public tick.
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { CameraRig } from '../src/entities/cameraRig';
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { G } from '../src/core/g';
 import { angleDelta } from '../src/core/math';
@@ -959,11 +960,40 @@ it.each([30,60,120])('lands as the eastern elbow rises for the first roar at %i 
   trace('early cast',hz,point(d.motor.pos),point(b.grip),u.move,u.moveT,b.visible(),d.combat.lashHint);
   expect(d.combat.lashHint).toBe('Elbow');
   const startHeight=b.landing.y;
-  d.tap('alt');
-  for(let i=0;i<4*hz && !u.onBoard;i++){
-    d.aim.copy(b.grip);
-    d.frame();
-  }
+  // Duel supplies an aim ray for gameplay. Follow the very same motor,
+  // events, collision world and lifting bed with a separate player camera.
+  const prior=G.camera;
+  G.camera=new PerspectiveCamera(55,hz===30?.46:hz===60?1.6:2.16,.12,6000);
+  const look={yaw:0,pitch:0};
+  G.input.consumeLook=()=>look;
+  const rig=new CameraRig();
+  rig.snap(G.cam.yaw,G.cam.pitch);
+  rig.update(d.dt);
+  let shortest=Infinity,near=Infinity,samples=0;
+  try {
+    d.tap('alt');
+    for(let i=0;i<4*hz && !u.onBoard;i++){
+      d.aim.copy(b.grip);
+      d.frame();
+      const m=d.motor;
+      look.pitch=m.state==='grapple' && samples===0 ? .026 : 0;
+      rig.update(d.dt);
+      if(m.state==='grapple'){
+        samples++;
+        const camera=G.camera.position;
+        const edge=camera.clone().sub(m.pos);
+        edge.y-=Math.min(1.72,Math.max(edge.y,.22));
+        near=Math.min(near,edge.length());
+        shortest=Math.min(shortest,rig.boom);
+        if(rig.boom<1 || i%Math.floor(hz/12)===0)
+          trace('moving arm',hz,i,point(m.pos),point(camera),+(b.landing.y-m.pos.y).toFixed(2),+rig.pitch.toFixed(2),+rig.boom.toFixed(2),+edge.length().toFixed(2));
+      }
+    }
+    expect(samples).toBeGreaterThan(hz);
+    trace('clearance',hz,shortest,near,rig.pitch);
+    expect(near).toBeGreaterThan(.47);
+    expect(rig.pitch).toBeLessThan(.56);
+  } finally { G.camera=prior; }
   expect(b.landing.y-startHeight).toBeGreaterThan(18);
   expect(u.supportId).toBe('elbow_r');
   expect(d.motor.rescues).toBe(0);

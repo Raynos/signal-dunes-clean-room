@@ -200,11 +200,19 @@ export class CameraRig implements CameraRigApi {
       // immediately to a new look, lock, cast or first-person aim.
       const pulling = m.state === 'grapple';
       if (!pulling) this.crestTime += dt;
-      if (!followLock || this.sinceLook === 0 || this.crestTime > .86 ||
+      const moving=pulling ? G.uzur?.shoulder?.transfer?.landing : undefined;
+      // A final adjustment to the throw can arrive on the latch tick.
+      // It is still applied above. Cancel on deliberate steering, but
+      // don't abandon the landing for a small correction at takeoff.
+      const takeoff=moving && m.stateTime<.12 && Math.hypot(look.pitch,look.yaw)<.045;
+      if (!followLock || (this.sinceLook === 0 && !takeoff) || this.crestTime > .86 ||
           (G.combat as {aimingLash?:boolean})?.aimingLash || (!pulling && G.combat?.lockTarget)) {
         this.landingY = -Infinity;
       } else {
-        const approach = 1-smoothstep(0,10,this.landingY-m.pos.y);
+        // During the roar the arm rises another twenty metres. Turn over
+        // its actual moving edge, not a point left behind in mid-air.
+        const height = (moving?.y ?? this.landingY)-m.pos.y;
+        const approach = 1-smoothstep(0,moving ? 15 : 10,height);
         const rate = Math.min(reduced ? 1.55 : 2.45, (this.pitch+.27)*7);
         this.crestSpeed = damp(this.crestSpeed,rate*approach,16,dt);
         this.pitch = Math.max(-.27,this.pitch-this.crestSpeed*dt);
