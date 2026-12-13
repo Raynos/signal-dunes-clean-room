@@ -7,6 +7,7 @@ import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
 import { CLIMBS, climbFoot, PULPIT_GATE } from '../world/climbs';
 import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
 import type { Waypoint } from '../quests/questSystem';
+import type { CaravanIntercept } from '../quests/happenings';
 import { DUNGEON_SITES } from './sites';
 import { watchChuteSpine } from '../world/dressing/watchChute';
 import { ERG_RUNOUT, RAZOR_TRAIL, razorTrailDistance } from '../world/razorTrail';
@@ -42,6 +43,15 @@ const DIRECTIONS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], 
 const NODES = UNDERCROFT_LAYOUT;
 const SINK = NODES.surface;
 const SINK_CALL_SAND = { x: 30.3, z: 110.3 };
+const SINGER_WAGON_TURNS = [
+  { x: -25, z: 92, name: 'Ride west of Lastwater' },
+  { x: -104, z: 94, name: 'Keep Threadneedle on your left' },
+  { x: -119, z: 52, name: 'Turn north past the Dry Sister' },
+  { x: -102, z: 4, name: 'Cross the Bone Road' },
+  { x: -82, z: -30, name: 'Curve toward the evacuation road' },
+  { x: -55, z: -64, name: 'Aim across the wagon’s trough' },
+] as const;
+const SINGER_TURN_REACH = 18;
 const FINE = 1;
 const toll = (): Place | null => {
   const h = G.happenings;
@@ -149,6 +159,7 @@ export class Routes {
   private readonly edgeCosts = new Map<number, number>();
   private cache: { origin: RoutePoint; final: RoutePoint; route: RouteView; revision: string } | null = null;
   private callerCache: { origin: Place; spot: RoutePin | null } | null = null;
+  private wagonRoute: { wagon: CaravanIntercept; actor: number; turn: number } | null = null;
 
   readonly floors = ROUTE_FLOORS;
   readonly roads = ROAD_POINTS;
@@ -178,6 +189,10 @@ export class Routes {
   routeTo(pin: RoutePin): RouteView | null {
     const m = G.motor?.pos;
     if (!m || !Number.isFinite(pin.x) || !Number.isFinite(pin.z) || (pin.y !== undefined && !Number.isFinite(pin.y))) return null;
+    if (pin.id === 'hap_caravan_intercept') {
+      const riding = this.singerEvacuation(pin);
+      if (riding) return riding;
+    }
     const mounted = !!G.camels?.riding;
     const from = locate({ x: m.x, y: mounted ? surfaceY(m.x, m.z) : m.y, z: m.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
     const final = locate(pin);
@@ -199,13 +214,49 @@ export class Routes {
     if (pin) return this.routeTo(pin);
     const list: Waypoint[] = G.quests?.getWaypoints?.() ?? [];
     const target = list.find((w) => w.kind === 'main') ?? list.find((w) => w.kind !== 'happening') ?? list[0];
-    return target ? this.routeTo({ ...target, name: target.label }) : null;
+    return target ? this.routeTo({ ...target, name: target.label, id: target.questId }) : null;
   }
 
   /** Array of reachable turn points available to walking actors. Empty if no continuous route exists. */
   walk(from: Place, to: Pick<Place, 'x' | 'z'>, wide = false): RoutePoint[] {
     const goal = point(to.x, to.z, 'Destination');
     return this.surfacePath(from, goal, wide) ?? [];
+  }
+
+  private singerEvacuation(pin: RoutePin): RouteView | null {
+    const singer = G.singer, wagon = G.happenings?.intercept;
+    if (!singer?.riding || !singer.nav?.built || wagon?.status !== 'moving') {
+      this.wagonRoute = null;
+      return null;
+    }
+    const from = locate({ ...singer.headPos, name: 'Singer', floor: 'surface' });
+    const final = locate(pin);
+    let route = this.wagonRoute;
+    if (!route || route.wagon !== wagon || route.actor !== singer.id) {
+      // A courier joining the route already north of town should keep going to the wagon.
+      let turn = 0;
+      if (from.z < -49 && dist2(from, final) < 78) turn = SINGER_WAGON_TURNS.length;
+      else {
+        let gap = dist2(from, SINGER_WAGON_TURNS[0]);
+        for (let i = 1; i < SINGER_WAGON_TURNS.length; i++) {
+          const a = SINGER_WAGON_TURNS[i - 1], b = SINGER_WAGON_TURNS[i];
+          const dx = b.x - a.x, dz = b.z - a.z;
+          const t = Math.max(0, Math.min(1, ((from.x - a.x) * dx + (from.z - a.z) * dz) / (dx * dx + dz * dz)));
+          const d = Math.hypot(from.x - a.x - dx * t, from.z - a.z - dz * t);
+          if (d >= gap) continue;
+          gap = d;
+          turn = i;
+        }
+      }
+      route = this.wagonRoute = { wagon, actor: singer.id, turn };
+    }
+    const path = [
+      ...SINGER_WAGON_TURNS.map(p => point(p.x, p.z, p.name)),
+      final,
+      point(final.x + 24, final.z - 14, 'Ride through to lay a wake beside the wagon'),
+    ];
+    while (route.turn < path.length - 1 && dist2(from, path[route.turn]) < SINGER_TURN_REACH) route.turn++;
+    return this.finishRoute(from, final, path.slice(route.turn), false, path[route.turn]);
   }
 
   /** Find sand broad enough for the Singer's pass and reachable from the Sink rim. */
