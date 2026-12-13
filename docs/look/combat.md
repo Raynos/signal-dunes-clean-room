@@ -336,3 +336,11 @@ Apply §§8 and 9. Keep the live pulse on the same floor as the Echo in the stai
 ### Rope on the rising elbow
 
 Apply §§8 and 9 to contact. Keep the drawn tip on the active grip after the boss moves, until that rope actually lets go. The motion and the player landing point are independent of this change. A 60 Hz replay of the eastern roar measured 0.416 m of one-frame lag at peak lift. After linking the tip to the grip for the duration of the latch, each recorded sample including landing measured 0.000 m to three decimals. The grip stays on the outside edge at (−53.02, 47.17, −61.76) with the player's feet at (−51.05, 46.80, −61.42). Release then retracts into the hand over .20 s. The six lash tests include a lift whose prompt retires before release.
+
+### Discord and Stormwing, proof
+
+The Echo used the desert above the room to test a jump. It now captures the floor at commitment. The warning lights the whole reachable edge at 8.2 m and a broken circle at the 2.25 m turnaround for Discord. The live note uses the contact radius, with the crest at its leading edge. The delayed charge behind a kite grows only to the travelled distance. An interrupt truncates it. Both use a .6 m hop threshold measured against the room floor or the actual slope.
+
+- In play/discord the stair trial begins at (63.8, −54, 136.9). At frames 94, 128, 140, 152, 164, 188 the tell closes, the player jumps away and the lip moves from outside to inside and back. Inspected desktop and portrait in /tmp/combat-evidence/discord4/play. All samples stayed at 415 HP. The caption change belongs to the separate audio pass.
+- In play/static the first crossing left the ground .44 s into the run and took 46 damage. At .286 s it crossed the live strip intact. A second visual pass replaced the broad white fill with two narrower rising sparks along the slope.
+- Low graphics still enables bloom by default. Repeated on this V2 worktree with explicit q=0 and plainSignal=1 in the staged page to turn flash and bloom off. Inspected the actual flags, single composite pass and frames 94/140/152 in /tmp/combat-evidence/plain/play and 164 in /tmp/combat-evidence/plainStatic/play. Both ended at 415. These are scripted input exercises on staged starts. There is one shared draw for active fronts, 2,688 triangles each, no new light, no texture. No idle draw.

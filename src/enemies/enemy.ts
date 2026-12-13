@@ -1215,7 +1215,7 @@ export class Enemy extends Actor {
    * rim: the heightfield falls away under the cap mesh from d = 0.72, and an enemy following it
    * sinks out of sight inside the cliff.
    */
-  private surf(x: number, z: number): number {
+  surf(x: number, z: number): number {
     const t = G.terrain ? G.terrain.heightAt(x, z) : 0;
     if (this.mesa < 0) return t + (G.wakes?.heightAt(x, z) ?? 0);
     const m = MASSIFS[this.mesa];

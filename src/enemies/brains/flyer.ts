@@ -7,7 +7,7 @@ import { G } from '../../core/g';
 import { clamp01 } from '../../core/math';
 import { EYE } from '../huntSites';
 import type { AttackDef, Brain, Enemy } from '../enemy';
-import { addHazard } from '../hazards';
+import { addHazard, type Hazard } from '../hazards';
 import { tryToken } from '../tokens';
 import { ctx, fx, rnd, telegraph, yawTo } from '../util';
 import { attack } from './common';
@@ -30,6 +30,7 @@ export interface DiveCast { x: number; z: number; yaw: number; span: number; spr
 
 interface S {
   cast: DiveCast;
+  scar?: Hazard;
   perched: boolean;
   passes: number;
   endAlt: number;
@@ -193,10 +194,11 @@ export const flyerBrain: Brain = {
       // Stormwing: the dive leaves a line of static behind it.
       if (e.rare && isKite(e)) {
         telegraph('line', s.sx, s.sz, s.len, 0.6, e.atkYaw, { w: 1.6 });
-        addHazard({ shape: 'line', x: s.sx, z: s.sz, r: s.len, w: 1.6, yaw: e.atkYaw, delay: 0.6, life: 2, src: e, mult: 0.5, kind: 'shock', knockback: 1, stagger: 0.4, fxKind: 'shock' });
+        s.scar = addHazard({ shape: 'line', x: s.sx, z: s.sz, r: 0, jumpable: true, w: 1.6, yaw: e.atkYaw, delay: 0.6, life: 2, src: e, mult: 0.5, kind: 'shock', knockback: 1, stagger: 0.4, fxKind: 'spark' });
       }
     }
     if (ev === 'recover' || ev === 'interrupt') {
+      s.scar = undefined;
       e.ghost = false;
       if (e.isElite) {
         e.vel.multiplyScalar(0.1);
@@ -221,6 +223,8 @@ export const flyerBrain: Brain = {
       e.vel.x = e.wantX;
       e.vel.z = e.wantZ;
       s.trav += speed * dt;
+      // Static is left by the talons. A stagger stops laying new charge.
+      if (s.scar) s.scar.r = Math.min(s.len,s.trav);
       // Altitude: down to chest height at the locked point, then climb out.
       const k = s.trav / Math.max(1, s.hitDist);
       const low = 0.7;
