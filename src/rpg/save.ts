@@ -5,7 +5,7 @@
 // `world` is the fingerprint of the solid world the save was written in (core/worldStamp.ts),
 // set once at boot by setWorldStamp() before loadGame(). A section that stores a place in the
 // world (the owned camel, the Sleeper's stride) only trusts it when the stamp matches; any other
-// stamp and it starts from its designed home. A file with another `v` is dropped, never half-loaded.
+// stamp and it starts from its designed home. Migrate older supported versions. Leave newer versions untouched.
 // Keys this room wrote before the envelope are removed on first storage access (LEGACY_KEYS).
 
 import { G } from '../core/g';
@@ -25,7 +25,7 @@ export interface SaveHandler {
 
 export const SAVE_KEY = 'signal-dunes.save.v2';
 /** Bump when the shape of `sections` changes; add a step to migrate() or older files are dropped. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 /** Keys older builds wrote that hold progress or places, removed once before anything reads a save.
  *  (`signal-dunes.settings` is pure preferences and stays.) */
 export const LEGACY_KEYS = ['signal-dunes.save'];
@@ -186,10 +186,16 @@ function readFile(): SaveFile | null {
   return f;
 }
 
-/** Bring an envelope up to SAVE_VERSION, or null (dropped). v2 is the first envelope; future
- *  steps go here: if (f.v === 2) { ...; f.v = 3; } */
+/** Keep each prior envelope readable. Migrate in memory and write on the next ordinary save. */
 function migrate(f: any): SaveFile | null {
   if (!f || typeof f !== 'object' || Array.isArray(f)) return null;
+  if (f.v === 2 && f.sections && typeof f.sections === 'object' && !Array.isArray(f.sections)) {
+    // An old envelope can prove town discovery, never a particular bed or campfire.
+    const found = f.sections.worldlogic?.discovery?.found;
+    const town = Array.isArray(found) && found.includes('lastwater');
+    f.sections.rest = { stop: town ? 'lastwater' : null, town };
+    f.v = 3;
+  }
   if (f.v !== SAVE_VERSION) return null;
   if (typeof f.world !== 'string') return null;
   if (!f.sections || typeof f.sections !== 'object' || Array.isArray(f.sections)) return null;
@@ -211,7 +217,7 @@ export function loadGame(): boolean {
       const data = pending[key];
       delete pending[key];
       safeLoad(key, h, data, ctx);
-    } else if (key === 'journey') safeLoad(key, h, null, ctx);
+    } else if (key === 'journey' || key === 'rest') safeLoad(key, h, null, ctx);
   }
   return true;
 }

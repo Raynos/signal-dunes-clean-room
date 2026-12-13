@@ -18,6 +18,7 @@ import { bootCombat } from './combat';
 import { installAudioDirector, directorUpdate } from './audio/director';
 import { Fx } from './render/fx';
 import { installVisuals } from './render/visuals';
+import { escortVisual } from './render/escortVisual';
 import { Tracks } from './render/tracks';
 import { PlayerWeapons } from './render/humans';
 import { SingerVisual } from './render/singerVisual';
@@ -53,10 +54,12 @@ export async function startGame(stage: Stage) {
   G.tracks = tracks;
   const weapons = new PlayerWeapons(playerRig);
   const singerVis = new SingerVisual();
+  const wagon = escortVisual();
 
   const quests = initQuests();
   quests.registerSaves(registerSave);
-  const { combat, projectiles, pickups } = bootCombat();
+  const { combat, player, projectiles, pickups } = bootCombat();
+  registerSave('rest', player.restSave());
   installVisuals();
   initMounts();
   await loading(0.60, 'Pitching the market awnings');
@@ -86,7 +89,10 @@ export async function startGame(stage: Stage) {
 
   // A save from an earlier session continues where it left off (the title screen offers New Game).
   const q = new URLSearchParams(location.search);
-  if (!q.has('fresh')) loadGame();
+  if (!q.has('fresh') && loadGame()) {
+    stage.focus.copy(motor.pos);
+    cam.snap(motor.yaw, -0.06);
+  }
   const ui = initUI({ title: !q.has('fresh') && !q.has('notitle') });
 
   stage.update.push((dt, rawDt) => {
@@ -151,6 +157,7 @@ export async function startGame(stage: Stage) {
     G.terrainMesh.contact(playerRig);
     weapons.update(rawDt);
     singerVis.update(dt);
+    wagon(dt);
     sites.update(dt);
     dungeonVis.update(dt);
     ui.update(rawDt);

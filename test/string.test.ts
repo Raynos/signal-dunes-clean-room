@@ -5,6 +5,8 @@ import { G } from '../src/core/g';
 import { hashString } from '../src/core/math';
 import { Events } from '../src/core/events';
 import { Story } from '../src/quests/story';
+import { ActorManager } from '../src/entities/actor';
+import { Caravans } from '../src/mounts/caravans';
 import { Camels } from '../src/mounts/camels';
 import { isOpenGround } from '../src/core/openGround';
 
@@ -12,6 +14,9 @@ beforeAll(buildWorld,120000);
 beforeEach(()=>{
   G.events=new Events();
   G.story=new Story();
+  G.motor=null as any;
+  G.actors=new ActorManager();
+  G.happenings=null;
 });
 
 test('the last rope follows a loan, its return and the rescued camel on reload',()=>{
@@ -50,4 +55,54 @@ test('the last rope follows a loan, its return and the rescued camel on reload',
   fresh.resetState();
   expect(fresh.getLeadHalter(p)).toBe(false);
   fresh.dispose();
+});
+
+test('the actual string carries the wagon, shelters and waits for a clear road',()=>{
+  const strings=new Caravans();
+  G.motor={pos:new Vector3(-13,0,-69)} as any;
+  G.events.emit('story:cue',{id:'caravan_attacked',arg:'19,133'});
+  const c=strings.list.find(q=>q.underAttack)!;
+  expect(c.escort?.wheel.x).toBeCloseTo(19);
+  const run={position:{x:-13,z:-69},site:{x:-22,z:-86},heading:Math.atan2(9,17),seconds:62,
+    status:'moving',sheltered:false};
+  G.happenings={intercept:run,aftermath:[]};
+  G.story.set('sleeper_awake');
+  G.events.emit('story:cue',{id:'caravan_intercept'});
+  for(let i=0;i<=170;i++){
+    run.position.x=-13-9*i/170;run.position.z=-69-17*i/170;
+    strings.update(.1);
+    expect(c.escort?.wheel.x).toBeCloseTo(run.position.x,4);
+    expect(c.escort?.wheel.z).toBeCloseTo(run.position.z,4);
+    expect(Math.hypot(c.x-run.position.x,c.z-run.position.z)).toBeCloseTo(3.45,3);
+  }
+  expect(c.escort!.distance).toBeCloseTo(Math.hypot(9,17),3);
+  expect(strings.list.filter(q=>q.instantiated)).toEqual([c]);
+  run.sheltered=true;
+  run.status='saved';
+  G.events.emit('story:cue',{id:'caravan_intercept_saved'});
+  for(let i=0;i<90;i++)strings.update(.1);
+  expect(c.members.filter(m=>(m.actor as any)?.sitting)).toHaveLength(2);
+  expect(c.escort?.released).toBe(false);
+  G.story.set('sleeper_defeated');
+  for(let i=0;i<100;i++)strings.update(.1);
+  expect(c.escort?.released).toBe(true);
+  expect(c.members.filter(m=>(m.actor as any)?.sitting)).toHaveLength(0);
+  expect(c.escort!.distance).toBeGreaterThan(20);
+  strings.dispose();
+});
+
+test('a broken axle cannot walk away on the next caravan tick',()=>{
+  const strings=new Caravans();
+  G.motor={pos:new Vector3(19,0,133)} as any;
+  G.events.emit('story:cue',{id:'caravan_attacked',arg:'19,133'});
+  const c=strings.list.find(q=>q.underAttack)!;
+  strings.update(.2);
+  expect(c.instantiated).toBe(true);
+  G.events.emit('story:cue',{id:'caravan_grounded',arg:'19,133'});
+  G.happenings={aftermath:[{id:'caravan_attack',outcome:'lost'}]};
+  for(let i=0;i<80;i++)strings.update(.1);
+  expect(c.instantiated).toBe(false);
+  expect(strings.wagon).toBeNull();
+  expect(c.members.every(m=>m.actor===null)).toBe(true);
+  strings.dispose();
 });
