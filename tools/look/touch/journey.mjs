@@ -14,6 +14,7 @@ const { values: options } = parseArgs({ options: {
   fresh: { type: 'boolean', default: false },
   reload: { type: 'boolean', default: false },
   verifyMenus: { type: 'boolean', default: false },
+  verifyMount: { type: 'boolean', default: false },
 } });
 if (!['portrait', 'landscape'].includes(options.orientation)) throw Error('Choose portrait or landscape.');
 const directory = resolve(options.out);
@@ -24,9 +25,13 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const direction = (a, b) => Math.atan2(a.x - b.x, a.z - b.z);
 const RAZOR_STOPS = [[-156, 78], [-154, 76], [-152, 78], [-152, 83], [-152, 90], [-152, 96], [-154, 98], [-154, 106], [-154, 115], [-154, 124], [-160, 130]]
   .map(([x, z]) => ({ x, z }));
+const ERG_RUNOUT = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149, 162], [-164, 179]]
+  .map(([x, z]) => ({ x, z }));
 let lastRecovery = 0;
 let lastStrike = 0;
 let lastDodge = 0;
+let lastSkill = 0;
+let lastCall = 0;
 let lastHeal = 0;
 let lastUse = 0;
 let prevMotion = null;
@@ -34,6 +39,9 @@ let stopped = 0;
 let lastRecord = 0;
 let lastProgress = '';
 let razorStation = 0;
+let ergLeg = null;
+let ergLegDistance = Infinity;
+let routeAdvances = 0;
 let warned = false;
 let interrupted = false;
 process.on('SIGINT', () => { interrupted = true; });
@@ -56,12 +64,13 @@ try {
       phone.log('goal', { quest: s.quest, step: s.step, panel: s.panel, x: s.x, y: s.y, z: s.z });
       await phone.screenshot(`reached-${s.step ?? s.panel}`);
       console.log('Reached', s.quest ?? 'final record', s.step ?? s.panel);
+      if (options.verifyMount) await mountedControls();
       if (options.rest) await restAt(options.rest);
       reached = true;
       break;
     }
     const stage = [s.quest, s.step, s.objective, s.panel, s.level, s.area, s.boss?.phase].join('/');
-    const progress = [s.quest, s.step, s.objective, s.boss?.phase].join('/');
+    const progress = [s.quest, s.step, s.objective, s.objectiveProgress, s.boss?.phase, routeAdvances].join('/');
     if (progress !== pending) {
       pending = progress;
       progressAt = Date.now();
@@ -160,6 +169,27 @@ async function menus() {
   await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled');
 }
 
+async function mountedControls() {
+  const start = await read();
+  if (!start.rider && /^Ride/.test(start.pads.interact ?? '')) await phone.pad('interact', 120);
+  await phone.waitFor('G.camels.riding');
+  for (const orientation of ['landscape', 'portrait']) {
+    await phone.rotate(orientation);
+    await delay(350);
+    const result = await phone.page.eval('G.ui.hud.check()');
+    phone.log('mounted-controls', { orientation, result });
+    if (result.pads !== 3 || result.minSize < 48 || result.overlaps.length) throw new Error(`The mounted ${orientation} controls do not fit.`);
+    await phone.screenshot(`mounted-${orientation}`);
+    if (!await phone.tap('.sd-ui .b-dismount', undefined, 120)) throw new Error(`Dismount cannot be pressed in ${orientation}.`);
+    await phone.waitFor('!G.camels.mounted && G.motor.grounded');
+    const state = await read();
+    phone.log('native-dismount', { orientation, position: [state.x, state.y, state.z] });
+    if (!/^Ride/.test(state.pads.interact ?? '') || !await phone.pad('interact')) throw new Error(`Patience cannot be remounted after ${orientation} dismount.`);
+    await phone.waitFor('G.camels.riding');
+  }
+  await phone.rotate(options.orientation);
+}
+
 async function modal(s) {
   if (s.panel === 'dialog') {
     if (s.choices.length) {
@@ -201,6 +231,24 @@ async function step(s) {
     return;
   }
   if (s.step === 'surf') { await surf(s); return; }
+  if (s.step === 'roost' && s.pin) { await climbStages(s, 'roost', 'kite_roost'); return; }
+  if (s.step === 'hook') { await hookSinger(s); return; }
+  if (s.step === 'ride' && s.singer === 'riding') { await rideSinger(s); return; }
+  if (s.step === 'saltcutters' && s.singer === 'riding') { await phone.pad('jump', 880); await delay(780); return; }
+  const wave = s.warnings.find((w) => /^fin_/.test(w.kind) && w.remaining < .42 && w.d < 16);
+  if (wave && !s.rider && s.grounded && Date.now() - lastDodge > 975) {
+    lastDodge = Date.now();
+    const bearing = wrapped(direction(s, wave) - s.cam);
+    await phone.walk(-Math.cos(bearing), -Math.sin(bearing), 385, 'jump');
+    return;
+  }
+  if (s.step === 'spire_fight' && s.requirement?.kind === 'reach') { await approachErg(s); return; }
+  if (s.step === 'spire_fight' && s.rider) {
+    if (!await phone.pad('interact')) throw new Error('The mounted layout does not expose Dismount.');
+    await delay(670);
+    return;
+  }
+  if (s.step === 'hold' && s.pin && dist(s.pin, s) > 18) { await drive(s, s.route?.next ?? s.pin); return; }
   const tagged = s.requirement?.kind === 'kill' && s.requirement.tag;
   const fighting = s.enemy.find((e) => tagged ? e.tag === tagged : e.d < 8 && s.inCombat && s.step !== 'razor');
   if (fighting) { await fight(s, fighting); return; }
@@ -208,6 +256,7 @@ async function step(s) {
   if (s.step === 'load' && s.load) { await catchLoad(s); return; }
   if (s.step === 'rock') { await climbWatch(s); return; }
   if (s.step === 'practice' && s.targets.length && /^(hit|shoot)/i.test(s.objective)) { await practice(s); return; }
+  if (s.step === 'barbs' && s.requirement?.kind === 'collect' && s.nests.length) { await harvestBarb(s); return; }
   const required = s.requirement?.kind === 'talk' ? `npc_${s.requirement.npc}` : s.requirement?.kind === 'interact' ? s.requirement.id : null;
   if (required && !required.endsWith('*') && await useNearby(s, required)) return;
   if (!required && s.prompt && s.pin && s.requirement?.kind === 'flag' && dist(s.pin, s) < 2.1 && await useNearby(s, s.prompt.id)) {
@@ -234,14 +283,86 @@ async function useNearby(s, id) {
 
 async function mount(s) {
   if (s.rider) { await delay(360); return; }
-  if (s.prompt?.id === 'npc_hask' && s.camel && dist(s, s.camel) < 5) {
-    await drive(s, { x: s.camel.x + 1.6, z: s.camel.z }, 410);
-    return;
-  }
-  if (/^Ride/.test(s.camelPrompt ?? '') && await phone.pad('interact')) { await delay(750); return; }
+  if (/^Ride/.test(s.pads.interact ?? '') && await phone.pad('interact')) { await delay(750); return; }
   const next = s.route?.next;
   const penGate = { x: 19.4, z: 4 };
   await drive(s, next && dist(s, next) > 2 ? next : s.camel ?? penGate, 300);
+}
+
+async function approachErg(s) {
+  if (ergLeg === null) {
+    const next = ERG_RUNOUT.findIndex((point) => point.z >= s.z - 1.5);
+    ergLeg = next < 0 ? ERG_RUNOUT.length : next;
+  }
+  while (ergLeg < ERG_RUNOUT.length && dist(s, ERG_RUNOUT[ergLeg]) < 3.1) {
+    phone.log('erg-runout', { leg: ergLeg, position: [s.x, s.y, s.z] });
+    ergLeg++;
+    ergLegDistance = Infinity;
+  }
+  const routePoint = ERG_RUNOUT[ergLeg] ?? s.pin;
+  if (!routePoint) { await delay(190); return; }
+  const remaining = dist(s, routePoint);
+  if (remaining < ergLegDistance - 5) {
+    ergLegDistance = remaining;
+    routeAdvances++;
+  }
+  if (!s.rider && s.y < 4 && s.hp >= s.maxHp * .6 && !s.inCombat && dist(s, routePoint) > 23) {
+    if (/^Ride/.test(s.pads.interact ?? '') && await phone.pad('interact')) { await delay(700); return; }
+    if (!s.camelCalled && Date.now() - lastCall > 14000 && await phone.tap('.sd-ui .b-mount')) {
+      lastCall = Date.now();
+      await delay(660);
+      return;
+    }
+  }
+  const request = JSON.stringify({ x: routePoint.x, z: routePoint.z, name: 'Erg runout' });
+  const next = await phone.page.eval(`G.routes?.routeTo(${request})?.next`);
+  const movingFast = remaining > 28 || s.rider;
+  await drive(s, next ?? routePoint, s.rider ? 770 : 620, movingFast ? 'dash' : '');
+}
+
+async function climbStages(s, stage, massif) {
+  const valid = (src) => src === massif || src?.startsWith(`${stage}_`);
+  if (s.mode === 'grapple' || /grapple/.test(s.action ?? '')) { await delay(255); return; }
+  if (s.y >= s.pin.y - 1.1 && s.grounded) { await drive(s, s.pin, 275); return; }
+  if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(325); return; }
+  if (s.grip && valid(s.grip.src) && s.grip.y > s.y + 1.1) { await castLash(s); return; }
+  const point = s.grips.filter((p) => valid(p.src) && p.y > s.y + 2).sort((a, b) => a.y - b.y || a.d - b.d)[0];
+  if (point && point.d < 13.7) {
+    if (await aim(s, point, .13)) await drive(s, point, 185);
+    return;
+  }
+  await drive(s, s.route?.next ?? s.pin, 485);
+}
+
+async function harvestBarb(s) {
+  const nest = [...s.nests].sort((a, b) => dist(s, a) - dist(s, b))[0];
+  if (await useNearby(s, nest.id)) return;
+  const pin = JSON.stringify({ x: nest.x, z: nest.z, name: 'Barb nest' });
+  const next = await phone.page.eval(`G.routes?.routeTo(${pin})?.next`);
+  await drive(s, next ?? nest, 430);
+}
+
+async function hookSinger(s) {
+  if (s.singer === 'climb') { await delay(210); return; }
+  if (s.singer === 'hooked') {
+    if (!await phone.tap('.sd-ui .w-prompt[data-action="jump"]') && !await phone.pad('jump')) throw new Error('Climb onto the Singer is unavailable.');
+    await delay(400);
+    return;
+  }
+  if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(310); return; }
+  if (await phone.tap('.sd-ui .w-prompt[data-action="alt"]', 'Hook', 100)) {
+    phone.log('hook-singer', { position: [s.x, s.y, s.z] });
+    await delay(320);
+    return;
+  }
+  await delay(160);
+}
+
+async function rideSinger(s) {
+  if (!s.pin) { await delay(250); return; }
+  const bearing = wrapped(direction(s, s.pin) - s.cam);
+  const distance = dist(s, s.pin);
+  await phone.walk(-Math.sin(bearing), Math.cos(bearing), Math.min(720, Math.max(165, distance * 23)), distance > 40 ? 'dash' : '');
 }
 
 async function surf(s) {
@@ -256,6 +377,7 @@ async function climbRazor(s) {
   while (razorStation < RAZOR_STOPS.length - 1 && dist(s, RAZOR_STOPS[razorStation]) < 1.15) {
     phone.log('razor-station', { station: razorStation, position: [s.x, s.y, s.z] });
     razorStation++;
+    routeAdvances++;
   }
   const next = RAZOR_STOPS[razorStation];
   const delta = wrapped(direction(s, next) - s.cam);
@@ -359,6 +481,11 @@ async function fight(s, enemy) {
     return;
   }
   if (enemy.d > 2.15) { await drive(s, enemy, 220); return; }
+  if (s.skillReady && Date.now() - lastSkill > 1800 && await phone.pad('skill1')) {
+    lastSkill = Date.now();
+    await delay(255);
+    return;
+  }
   if (Date.now() - lastStrike > 350 && await phone.pad('attack', 93)) {
     lastStrike = Date.now();
     await delay(135);
