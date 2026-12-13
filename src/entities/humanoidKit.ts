@@ -136,6 +136,18 @@ export class MeshBuilder {
   sw: number[] = [];
   fin: number[] = [];
   idx: number[] = [];
+  // The tailor supplies rows on the same skin for the distant street.
+  // Preserve every intervening part, including the hands and the shoe lasts.
+  street?: number[];
+  private copied = 0;
+
+  /** Copy up to a fitted panel, then resume after its full-resolution faces. */
+  copyUncut(end: number) {
+    if (!this.street) return;
+    while (this.copied < end) this.street.push(this.idx[this.copied++]);
+    this.copied = this.idx.length;
+  }
+
   /** Rings added between each pair the caller gives (smooth silhouettes), and a radial multiplier. */
   sub = 2;
   radialK = 1;
@@ -309,6 +321,10 @@ export class MeshBuilder {
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
     g.setAttribute('aFin', new THREE.Float32BufferAttribute(this.fin, 1));
     g.setIndex(this.idx);
+    if (this.street) {
+      this.copyUncut(this.idx.length);
+      g.userData.street = this.fin.length < 65536 ? new Uint16Array(this.street) : new Uint32Array(this.street);
+    }
     g.computeVertexNormals();
     return g;
   }
