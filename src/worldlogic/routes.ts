@@ -187,13 +187,16 @@ export class Routes {
     if (from.floor !== 'surface' || final.floor !== 'surface') {
       ({ path, blocked } = this.dungeonPath(from, final));
     } else if (dist2(final, POI.razor_crest) < 2) {
-      ({ path, blocked, action } = this.razorRoute(from, final, mounted));
+      ({ path, blocked, action } = this.razorRoute(from, mounted));
     } else {
       const climb = this.climbApproach(from, final);
       const surfaceTarget = climb?.[0] ?? final;
       const descent = this.watchDescent(from, surfaceTarget);
       const entry = descent.at(-1) ?? from;
-      const turns = this.destinationPath(entry, surfaceTarget, mounted && !descent.length);
+      const ride = mounted && !descent.length;
+      const erg = this.ergApproach(entry, surfaceTarget, ride);
+      const turns = erg?.path ?? this.destinationPath(entry, surfaceTarget, ride);
+      action = erg?.action;
       path = [...descent, ...(turns ?? this.partialSurface(entry, surfaceTarget))];
       blocked = !turns;
       if (turns && climb) path.push(...climb.slice(1));
@@ -210,7 +213,29 @@ export class Routes {
     return { next, final, path, distance, blocked };
   }
 
-  private razorRoute(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; blocked: boolean; action?: RoutePoint } {
+  private ergApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; action?: RoutePoint } | null {
+    if (dist2(final, POI.spire_erg) > 32 || from.x < -175 || (from.x < -116 && from.z >= 127)) return null;
+    // The high sands directly past Threadneedle already have a local route into the camp.
+    if (razorTrailDistance(from.x, from.z) > 6 && from.x < -98 && from.z > 103 && from.y > 13) return null;
+    const path: RoutePoint[] = [];
+    if (from.x > -84 && from.z > 134) {
+      const fork = point(12, 108, 'Return north along the Salt Road');
+      const road = this.surfacePath(from, fork, mounted);
+      if (!road) return null;
+      path.push(...road);
+    }
+    const ridge = this.razorRoute(path.at(-1) ?? from, mounted);
+    if (ridge.blocked) return null;
+    path.push(...ridge.path);
+    const shelter = point(-164, 179, 'Follow the bank above the Erg Spire');
+    const last = this.destinationPath(path.at(-1)!, final, false);
+    if (last) return { path: [...path, ...last], action: ridge.action };
+    const bank = this.surfacePath(path.at(-1)!, shelter);
+    const arrival = bank && this.destinationPath(shelter, final, false);
+    return bank && arrival ? { path: [...path, ...bank, ...arrival], action: ridge.action } : null;
+  }
+
+  private razorRoute(from: RoutePoint, mounted: boolean): { path: RoutePoint[]; blocked: boolean; action?: RoutePoint } {
     const stages = RAZOR_APPROACH.map(({ x, z }, i) =>
       point(x, z, i === 0 ? 'Ride to the windward shoulder' : 'Climb the windward shoulder', surfaceY(x, z), 'surface'));
     const foot = stages[0];

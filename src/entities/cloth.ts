@@ -79,6 +79,13 @@ export class ClothSheet {
   private posAttr: THREE.BufferAttribute;
   private norAttr: THREE.BufferAttribute;
   private started = false;
+  private cut: 'skirt' | 'left' | 'right';
+  private guide: Float32Array;
+  private oldGuide: Float32Array;
+  private step = 1/60;
+  private back = new THREE.Vector3();
+  private wind = new THREE.Vector3();
+  private inverse = new THREE.Matrix4();
   /** Extra outward push from the wearer's speed etc. */
   /** Air drag, 1/s: how hard the cloth is held back by the air it moves through. */
   drag = 1.0;
@@ -96,11 +103,15 @@ export class ClothSheet {
     color: number; trim?: number; restOrigin?: [number, number, number];
     /** Needlework (hem band, star, lining, worn hem): the cloak has it, scarf tails do not. */
     worked?: boolean; smooth?: number;
+    cut: 'skirt' | 'left' | 'right';
   }) {
     const { cols, rows } = opts;
     this.cols = cols;
     this.rows = rows;
     const n = cols * rows;
+    this.cut = opts.cut;
+    this.guide = new Float32Array(n*3);
+    this.oldGuide = new Float32Array(n*3);
     this.p = new Float32Array(n * 3);
     this.prev = new Float32Array(n * 3);
     this.restH = new Float32Array(rows);
@@ -146,6 +157,7 @@ export class ClothSheet {
     geo.setAttribute('normal', this.norAttr);
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setAttribute('aRest', new THREE.BufferAttribute(rest, 3));
+    geo.setAttribute('aFin', new THREE.BufferAttribute(new Float32Array(rn),1));
     geo.setAttribute('aSheet', new THREE.BufferAttribute(sheet, 2));
     geo.setIndex(idx);
     sharedMat ??= clothMaterial();
@@ -156,40 +168,91 @@ export class ClothSheet {
     this.mesh.matrixAutoUpdate = false;
   }
 
-  /** Drop the sheet straight down from its pins (after a teleport or on spawn). */
-  reset() {
-    const { cols, rows, p, prev } = this;
-    for (let j = 0; j < rows; j++) {
-      for (let i = 0; i < cols; i++) {
-        const k = (j * cols + i) * 3;
-        const pin = this.pins[i];
-        p[k] = prev[k] = pin.x;
-        p[k + 1] = prev[k + 1] = pin.y - j * this.restV;
-        p[k + 2] = prev[k + 2] = pin.z;
+  /** Bias-cut rest shape. A skirt wraps around the pelvis, while the two scarf
+   *  ends leave a single knot on opposite diagonals. These guides move with
+   *  their respective bones and bound the cloth's travel under a rapid turn. */
+  private fit(frame: THREE.Matrix4, time: number, speed: number) {
+    const {cols,rows,guide,cut} = this;
+    const w = U.uWind.value;
+    this.inverse.copy(frame).invert();
+    this.wind.set(w.x,0,w.z).transformDirection(this.inverse);
+    this.back.set(0,0,1).transformDirection(frame);
+    const gust=Math.sin(time*2.36)+.55*Math.sin(time*4.6);
+    const run = Math.min(1,speed/7);
+    for(let j=0;j<rows;j++) {
+      const v=j/(rows-1), t=j*this.restV;
+      for(let i=0;i<cols;i++) {
+        const u=i/(cols-1)*2-1, k=(j*cols+i)*3;
+        if(cut==='skirt') {
+          const a=u*(1.53-.14*v)+.038*Math.sin(8*v+u*4);
+          const fold=(.01+.018*v)*Math.sin(12.9*a+v*2+v*gust*.22);
+          const hem=(-.05*u+.018*Math.sin(7*a))*v*v;
+          const flare=.093*v+.025*Math.sin(v*3.4);
+          _a.set(Math.sin(a)*(.164+flare+fold),
+            .045-t+hem+t*run*.14*v,
+            .008+Math.cos(a)*(.122+flare*.72+fold)+(.044+.25*run)*v*v);
+        } else {
+          const left = cut==='left';
+          const windX = this.wind.x*(.35+.31*Math.min(1,w.y+.4)+.07*gust);
+          const bias=left?.32:-.47;
+          const sweep=windX*v + bias*(1.04-v) + (.18+.06*gust)*(left?1:.8);
+          const lift = .15+.46*run+.19*v;
+          const roll = (left?1.08:.23)+.86*Math.sin(v*4.75-time*2.2+(left?0:2.4))*v;
+          const chord = u*(cols-1)*this.restH[j]*.5;
+          const fly = t*(1-.16*v);
+          _a.set((left?-.067:.013)+sweep*fly+chord*Math.cos(roll),
+            .008 - t*(.78-.22*v*run) + .16*t*gust*v + chord*Math.sin(roll)*.72,
+            (left?.139:.147) + .048*Math.sin(Math.PI*v) + lift*fly +
+              .023*Math.sin(v*7.1-time*4)*v + chord*Math.sin(roll)*.49 + .006*(1-u*u));
+        }
+        _a.applyMatrix4(frame).toArray(guide,k);
+        if(!j) this.pins[i].copy(_a);
       }
     }
+  }
+
+  reset() {
+    this.p.set(this.guide);
+    this.prev.set(this.guide);
+    this.oldGuide.set(this.guide);
     this.started = true;
   }
 
-  update(dt: number, spheres: ClothSphere[], time: number) {
-    const { cols, rows, p, prev } = this;
-    if (!this.started) this.reset();
-    // Teleport guard
-    const k0 = 0;
-    _a.set(p[k0], p[k0 + 1], p[k0 + 2]);
-    if (_a.distanceToSquared(this.pins[0]) > 16) this.reset();
+  update(dt: number, spheres: ClothSphere[], time: number, frame: THREE.Matrix4, speed: number) {
+    this.fit(frame,time,speed);
+    _a.fromArray(this.oldGuide);
+    if (!this.started || _a.distanceToSquared(this.pins[0])>.95) this.reset();
+    const span = Math.min(Math.max(dt,0),.067);
+    if(span>1e-6) {
+      const n = Math.ceil(span*60), h = span/n;
+      for(let i=1;i<=n;i++)this.solve(h,spheres,time-(n-i)*h,i/n,1/n);
+    }
+    this.oldGuide.set(this.guide);
+    this.write();
+  }
 
-    const h = Math.min(dt, 1 / 30);
+  private solve(h: number, spheres: ClothSphere[], time: number, fraction: number, stepFraction:number) {
+    const { cols, rows, p, prev, guide, oldGuide } = this;
+    const skirt = this.cut === 'skirt';
     const w = U.uWind.value;
     const windAmt = (0.25 + w.y * 2.4 + w.w * 7) * this.windScale;
     const wx = w.x * windAmt, wz = w.z * windAmt;
     const g = this.gravity;
     const hh = h * h;
-    const keep = Math.exp(-this.drag * h);
+    const keep = Math.exp(-this.drag * h)*Math.min(2,h/this.step);
+    this.step=h;
     for (let j = 1; j < rows; j++) {
       const flex = j / (rows - 1);
       for (let i = 0; i < cols; i++) {
         const k = (j * cols + i) * 3;
+        // Transport the part held by the seam. Move both Verlet samples or
+        // translating a posed model would impart an artificial impulse.
+        const tied = stepFraction * (1 - flex*(skirt ? .64 : .88));
+        for(let a=k;a<k+3;a++) {
+          const move = (guide[a]-oldGuide[a])*tied;
+          p[a]+=move;
+          prev[a]+=move;
+        }
         const x = p[k], y = p[k + 1], z = p[k + 2];
         // gusts: travelling ripples across the sheet
         const gust = Math.sin(time * 3.1 + i * 0.5 + j * 0.6) * 0.6 + Math.sin(time * 5.3 + i * 0.3 - j * 0.9) * 0.4;
@@ -202,10 +265,7 @@ export class ClothSheet {
         prev[k] = x; prev[k + 1] = y; prev[k + 2] = z;
       }
     }
-    for (let i = 0; i < cols; i++) {
-      const k = i * 3, pin = this.pins[i];
-      p[k] = pin.x; p[k + 1] = pin.y; p[k + 2] = pin.z;
-    }
+    for(let i=0;i<cols*3;i++)p[i]=lerp1(oldGuide[i],guide[i],fraction);
     const terrain = G.terrain;
     for (let it = 0; it < 3; it++) {
       // vertical (warp) threads: never stretch, so walk down from the pins
@@ -271,6 +331,24 @@ export class ClothSheet {
           }
         }
       }
+      // A bias-cut panel has a preferred curvature. Taper the tether so the
+      // hem can fly, while a loose end cannot cross the hood or turn inside out.
+      for (let j=1; j<rows; j++) {
+        const v=j/(rows-1);
+        const reach = skirt ? .019*v+.17*v*v : .048*v+.32*v*v;
+        const spring=Math.exp(-h*((skirt?21:13)*(1-v)+2.2));
+        for(let i=0;i<cols;i++){
+          const k=(j*cols+i)*3;
+          _a.fromArray(oldGuide,k).lerp(_b.fromArray(guide,k),fraction);
+          _b.fromArray(p,k).sub(_a);
+          const d=_b.length();
+          if(d>1e-6)_b.multiplyScalar(Math.min(spring,reach/d));
+          const along=_b.dot(this.back);
+          const min = skirt ? -.006-.013*v : -.005-.10*v*v;
+          if(along<min) _b.addScaledVector(this.back,min-along);
+          _a.add(_b).toArray(p,k);
+        }
+      }
     }
     // ground
     if (terrain) {
@@ -283,7 +361,6 @@ export class ClothSheet {
         }
       }
     }
-    this.write();
   }
 
   private write() {

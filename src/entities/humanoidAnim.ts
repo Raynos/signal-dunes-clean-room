@@ -176,6 +176,11 @@ export class HumanoidAnimator {
   private flV = 0;
   private lookY = 0;
   private lookP = 0;
+  private attention = 0;
+  private eyeX = 0;
+  private eyeY = 0;
+  private swing = 0;
+  private swingV = 0;
 
   constructor(readonly body: HumanoidBody) {
     this.b = body.bones;
@@ -596,6 +601,7 @@ export class HumanoidAnimator {
     b.chest.rotation.set(chestX, chestY - hipsYaw * 0.5, -hipsRoll * 0.4);
     b.neck.rotation.set(headX * 0.4, headY * 0.4, 0);
     b.head.rotation.set(headX * 0.6, headY * 0.6, 0);
+    this.expression(dt, d, runK, flc, aimK);
     b.armL.rotation.set(O[C_AL], O[C_AL + 1], O[C_AL + 2]);
     b.armR.rotation.set(O[C_AR], O[C_AR + 1], O[C_AR + 2]);
     b.foreL.rotation.set(O[C_FL], 0, 0);
@@ -632,6 +638,54 @@ export class HumanoidAnimator {
 
     this.solveLeg(0, this.footL, pitchL, bank);
     this.solveLeg(1, this.footR, pitchR, bank);
+  }
+
+  private expression(dt: number, d: HumanoidDrive, run: number, flinch: number, aim: number) {
+    const t = this.time, b = this.b, seed = this.idleSeed;
+    const talking = d.action === 'n_talk';
+    this.attention = damp(this.attention, talking ? 1 : 0, 6, dt);
+    const focus = this.attention;
+    const beat = (t + seed) % 9.8;
+    // Closing is faster than opening. The second beat is a double blink.
+    const blinkAt = (start: number) => smoothstep(0,.064,beat-start)*(1-smoothstep(.076,.194,beat-start));
+    const blink = Math.max(blinkAt(2.3),blinkAt(6.84),blinkAt(7.13)*.78,this.deadK,clamp01(flinch*1.6));
+    const aperture = 1 - .988*blink;
+    const sun = clamp01(.065 + run*.085 + aim*.17 + .06*Math.sin(t*1.7+seed));
+    b.lidL.scale.y = aperture*(1 - sun*.71);
+    b.lidR.scale.y = aperture*(1 - sun);
+    // Eye dart leads the head. The two corneas sit on opposite slopes,
+    // so a horizontal shift must also change their depth oppositely.
+    const shift = Math.tanh(4*Math.sin(t*1.28+seed))*(.42+.59*Math.sin(t*2.15-seed));
+    const sx = -((d.lookYaw??0) - .78*this.lookY)*4 + shift*(1-focus)*(1-aim);
+    const sy = ((d.lookPitch??0) - .71*this.lookP)*3 + d.aimPitch*.69 + .2*Math.cos(t*.7);
+    this.eyeX = damp(this.eyeX,clamp(sx,-2.4,2.4)*.001,42,dt);
+    this.eyeY = damp(this.eyeY,clamp(sy,-.68,.92)*.001,39,dt);
+    b.irisL.position.set(this.eyeX,this.eyeY,-this.eyeX*.32);
+    b.irisR.position.set(this.eyeX,this.eyeY,this.eyeX*.32);
+    const accent = .5+.5*Math.sin(t*5.2+seed);
+    const lift = focus*accent - flinch - run*.18 - aim*.34;
+    b.browL.position.y = .107 + lift*.0024;
+    b.browR.position.y = .107 + lift*.0038;
+    b.browL.rotation.z = .08*lift;
+    b.browR.rotation.z = -.06*lift;
+    const phrase = smoothstep(-.51,.04,Math.sin(t*3.17+seed));
+    const breath = (.5+.5*Math.sin(4.8*t+seed))*run;
+    const syllable = .5+.32*Math.sin(t*24)+.18*Math.sin(t*16+seed);
+    b.jaw.rotation.x = -(.023*breath + .10*focus*phrase*syllable + .035*Math.abs(flinch));
+    // Lag behind a turn, then settle under gravity. Integrate with bounded
+    // steps so a long frame cannot throw the earring through the neck.
+    const want = clamp(d.turn*(-.07) + d.moveX*run*.12,-.32,.32);
+    for(let left=Math.min(dt,.1); left>0;) {
+      const step = Math.min(1/90,left);
+      this.swingV += ((want-this.swing)*176-this.swingV*11)*step;
+      this.swing += this.swingV*step;
+      left-=step;
+    }
+    const tilt = -.8*(b.neck.rotation.x+b.head.rotation.x)+run*.32*Math.sin(t*12.6);
+    b.dropL.rotation.set(tilt-.09,this.swing*1.2,this.swing-.105);
+    b.dropR.rotation.set(tilt+.1,this.swing*.9,this.swing+.11);
+    b.lockL.rotation.set(tilt*.32,.7*this.swing,.36*this.swing-.034*Math.sin(t*2.8+seed));
+    b.lockR.rotation.set(tilt*.29,.56*this.swing,.34*this.swing+.03*Math.sin(t*2.6+seed));
   }
 
   private plant(side:0|1, target:THREE.Vector3, pitch:number, origin:number) {

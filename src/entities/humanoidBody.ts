@@ -9,69 +9,17 @@
 import * as THREE from 'three';
 import { boundRig } from '../render/visibility';
 import { atmo } from '../render/atmosphere';
+import { portrait } from './portrait';
+import { headdress } from './headdress';
 
-export const B = {
-  root: 0, hips: 1, spine: 2, chest: 3, neck: 4, head: 5,
-  armL: 6, foreL: 7, handL: 8, armR: 9, foreR: 10, handR: 11,
-  thighL: 12, shinL: 13, footL: 14, thighR: 15, shinR: 16, footR: 17,
-} as const;
-export type BoneId = keyof typeof B;
-export const BONE_NAMES = Object.keys(B) as BoneId[];
-
-/** Rest joint positions in model space (metres) for a 1.8 m figure. */
-const REST: Record<BoneId, [number, number, number]> = {
-  root: [0, 0, 0],
-  hips: [0, 0.96, 0],
-  spine: [0, 1.07, 0],
-  chest: [0, 1.25, 0],
-  neck: [0, 1.5, 0],
-  head: [0, 1.58, 0],
-  armL: [-0.195, 1.435, 0], foreL: [-0.215, 1.155, 0], handL: [-0.225, 0.895, 0],
-  armR: [0.195, 1.435, 0], foreR: [0.215, 1.155, 0], handR: [0.225, 0.895, 0],
-  thighL: [-0.095, 0.9, 0], shinL: [-0.1, 0.47, 0], footL: [-0.1, 0.075, 0],
-  thighR: [0.095, 0.9, 0], shinR: [0.1, 0.47, 0], footR: [0.1, 0.075, 0],
-};
-const PARENT: Record<BoneId, BoneId | null> = {
-  root: null, hips: 'root', spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck',
-  armL: 'chest', foreL: 'armL', handL: 'foreL', armR: 'chest', foreR: 'armR', handR: 'foreR',
-  thighL: 'hips', shinL: 'thighL', footL: 'shinL', thighR: 'hips', shinR: 'thighR', footR: 'shinR',
-};
-export const LEG_UPPER = 0.43;
-export const LEG_LOWER = 0.395;
-export const ARM_UPPER = 0.28;
-export const ARM_LOWER = 0.26;
-export const HIP_HEIGHT = 0.96;
-
-export interface OutfitColors {
-  tunic: number; trim: number; trousers: number; wraps: number; leather: number;
-  scarf: number; head: number; skin: number; metal: number; cloak: number;
-}
-
-export interface Outfit {
-  seed: number;
-  /** Overall bulk: 1 = lean adult. */
-  build: number;
-  colors: OutfitColors;
-  head: 'wrap' | 'hood' | 'turban' | 'helm';
-  goggles: boolean;
-  /** Face covered by the scarf (true) or bare. */
-  veil: boolean;
-  pauldron: 'none' | 'left' | 'both';
-  /** Tunic skirt length below the belt, metres (0 = none). */
-  skirt: number;
-  pack: boolean;
-  /** A short skinned shoulder cape (the player's long cloak is simulated cloth, built elsewhere). */
-  mantle: boolean;
-  bracers: boolean;
-  /** Body armour worn over the tunic: a quilted jack, rib plates on a jack, or scale. */
-  armour?: { kind: 'jack' | 'ribs' | 'scale'; col: number; plate?: number };
-}
+import { B, BONE_NAMES, REST, PARENT, type BoneId, type Ring, type Outfit, MeshBuilder, r } from './humanoidKit';
+export { B, BONE_NAMES, type BoneId, type Outfit, type OutfitColors, LEG_LOWER, LEG_UPPER, ARM_LOWER, ARM_UPPER, HIP_HEIGHT } from './humanoidKit';
 
 export const OUTFITS = {
   /** The player: sun-bleached tunic, indigo mantle, saffron scarf. Cool against the warm sand. */
   wanderer: {
-    seed: 1, build: 1, head: 'hood', goggles: true, veil: true, pauldron: 'none', skirt: 0.36, pack: false, mantle: true, bracers: true,
-    colors: { tunic: 0xb9ab90, trim: 0xd9952a, trousers: 0x3f3832, wraps: 0x9a8562, leather: 0x3f2a1e, scarf: 0xd9952a, head: 0x24406a, skin: 0xa8734c, metal: 0xc9a25a, cloak: 0x24406a },
+    seed: 1, build: 1, head: 'hood', goggles: true, veil: false, pauldron: 'none', skirt: 0.36, pack: false, mantle: true, bracers: true,
+    colors: { tunic: 0xb9ab90, trim: 0xd9952a, trousers: 0x3f3832, wraps: 0x9a8562, leather: 0x3f2a1e, scarf: 0xd9952a, head: 0x24406a, skin: 0xbe7954, metal: 0xc9a25a, cloak: 0x24406a },
   },
   raider: {
     seed: 2, build: 1.08, head: 'helm', goggles: false, veil: true, pauldron: 'both', skirt: 0.22, pack: false, mantle: true, bracers: true,
@@ -99,221 +47,6 @@ export const OUTFITS = {
 // Geometry builder
 // ---------------------------------------------------------------------------------------------
 
-interface Ring {
-  c: [number, number, number];
-  rx: number;
-  rz: number;
-  col: number;
-  /** Up to three bone influences. */
-  b: [number, number, number?];
-  w: [number, number, number?];
-  /** Super-ellipse exponent: 2 = ellipse, higher = boxier. */
-  e?: number;
-}
-
-interface TubeOpts {
-  axis?: 'x' | 'y' | 'z';
-  radial?: number;
-  /** Dome height of the end caps as a fraction of the ring radius; -1 = open. */
-  cap0?: number;
-  cap1?: number;
-  weight?: (ring: number, ang: number, r: Ring) => { b: Ring['b']; w: Ring['w'] } | null;
-  shade?: (ring: number, ang: number) => number;
-  /** Radial scale per vertex. */
-  scale?: (ring: number, ang: number) => number;
-  disp?: (ring: number, ang: number) => [number, number, number] | null;
-  color?: (ring: number, ang: number) => number | null;
-}
-
-class MeshBuilder {
-  pos: number[] = [];
-  col: number[] = [];
-  si: number[] = [];
-  sw: number[] = [];
-  fin: number[] = [];
-  idx: number[] = [];
-  /** Rings added between each pair the caller gives (smooth silhouettes), and a radial multiplier. */
-  sub = 2;
-  radialK = 1;
-  /** Colour -> finish (0 cloth, 1 leather, 2 metal, 3 skin, 4 glass). */
-  finish = new Map<number, number>();
-  private tmp = new THREE.Color();
-
-  /** `b` / `w`: up to four bone influences. `rgb` already shaded. */
-  private push(x: number, y: number, z: number, r: number, g: number, bl: number, fin: number, b: number[], w: number[]): number {
-    const id = this.pos.length / 3;
-    this.pos.push(x, y, z);
-    this.col.push(r, g, bl);
-    this.fin.push(fin);
-    let sum = 0;
-    for (let i = 0; i < 4; i++) sum += w[i] ?? 0;
-    sum = sum || 1;
-    this.si.push(b[0] ?? 0, b[1] ?? 0, b[2] ?? 0, b[3] ?? 0);
-    this.sw.push((w[0] ?? 0) / sum, (w[1] ?? 0) / sum, (w[2] ?? 0) / sum, (w[3] ?? 0) / sum);
-    return id;
-  }
-
-  vert(x: number, y: number, z: number, col: number, b: Ring['b'], w: Ring['w'], shade = 1): number {
-    this.tmp.set(col);
-    return this.push(x, y, z, this.tmp.r * shade, this.tmp.g * shade, this.tmp.b * shade, this.finish.get(col) ?? 0, b as number[], w as number[]);
-  }
-
-  /**
-   * A closed tube through `rings`. `axis` is the direction the rings are stacked along; ring
-   * radii rx / rz lie along the other two axes ('y': x,z   'z': x,y   'x': z,y).
-   * Hooks get (ring index, angle): angle 0 = +u axis; for axis 'y' the FRONT (-z) is sin(a) = -1.
-   * The rings given are control rings: the surface is a spline through them, so a limb is a
-   * curve and not a stack of cones. Colour changes between rings stay crisp edges.
-   */
-  tube(rings: Ring[], o: TubeOpts = {}) {
-    const axis = o.axis ?? 'y';
-    const n = rings.length;
-    const radial = Math.max(6, Math.round((o.radial ?? 12) * this.radialK));
-    const sub = n > 1 ? Math.max(1, this.sub) : 1;
-    const cap0 = o.cap0 ?? 0.5;
-    const cap1 = o.cap1 ?? 0.5;
-    const U: [number, number, number] = axis === 'x' ? [0, 0, 1] : [1, 0, 0];
-    const V: [number, number, number] = axis === 'y' ? [0, 0, 1] : [0, 1, 0];
-    const A: [number, number, number] = axis === 'x' ? [1, 0, 0] : axis === 'y' ? [0, 1, 0] : [0, 0, 1];
-    // control data per (ring, angle)
-    interface CV { p: number[]; c0: number[]; c1: number[]; f0: number; f1: number; b: number[]; w: number[] }
-    const cv: CV[][] = [];
-    const rgb = (hex: number, sh: number) => { this.tmp.set(hex); return [this.tmp.r * sh, this.tmp.g * sh, this.tmp.b * sh]; };
-    for (let i = 0; i < n; i++) {
-      const r = rings[i];
-      const e = r.e ?? 2;
-      const row: CV[] = [];
-      for (let j = 0; j < radial; j++) {
-        const a = (j / radial) * Math.PI * 2;
-        const ca = Math.cos(a), sa = Math.sin(a);
-        const k = e === 2 ? 1 : Math.pow(Math.pow(Math.abs(ca), e) + Math.pow(Math.abs(sa), e), -1 / e);
-        const sc = o.scale ? o.scale(i, a) : 1;
-        const u = ca * k * r.rx * sc, v = sa * k * r.rz * sc;
-        const sk = o.weight?.(i, a, r);
-        const d = o.disp?.(i, a);
-        const sh = o.shade ? o.shade(i, a) : 1;
-        const hook = o.color?.(i, a) ?? null;
-        // the stretch below this ring keeps the colour of the ring above it, up to a crisp edge here
-        const above = i > 0 ? rings[i - 1].col : r.col;
-        const hexIn = hook ?? above, hexOut = hook ?? r.col;
-        row.push({
-          p: [r.c[0] + U[0] * u + V[0] * v + (d ? d[0] : 0), r.c[1] + U[1] * u + V[1] * v + (d ? d[1] : 0), r.c[2] + U[2] * u + V[2] * v + (d ? d[2] : 0)],
-          c0: rgb(hexIn, sh), c1: rgb(hexOut, sh), f0: this.finish.get(hexIn) ?? 0, f1: this.finish.get(hexOut) ?? 0,
-          b: (sk ? sk.b : r.b) as number[], w: (sk ? sk.w : r.w) as number[],
-        });
-      }
-      cv.push(row);
-    }
-    const mixW = (a: CV, b: CV, t: number): { b: number[]; w: number[] } => {
-      if (t <= 0) return a;
-      const m = new Map<number, number>();
-      const add = (c: CV, k: number) => { let s = 0; for (const x of c.w) s += x ?? 0; s = s || 1; c.b.forEach((bn, q) => { const x = c.w[q] ?? 0; if (bn !== undefined && x > 0) m.set(bn, (m.get(bn) ?? 0) + (x / s) * k); }); };
-      add(a, 1 - t); add(b, t);
-      const top = [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4);
-      return { b: top.map((x) => x[0]), w: top.map((x) => x[1]) };
-    };
-    const base = this.pos.length / 3;
-    const rowStart: number[] = []; // first vertex of each emitted ring
-    const tris: number[] = [];
-    const emit = (i: number, t: number, edge: 0 | 1) => {
-      // ring at control i + t (0 <= t < 1), or exactly at control i with the incoming (0) / outgoing (1) colour
-      rowStart.push(this.pos.length / 3);
-      const i1 = Math.min(n - 1, i + 1);
-      for (let j = 0; j < radial; j++) {
-        const a = cv[i][j], b = cv[i1][j];
-        let x = a.p[0], y = a.p[1], z = a.p[2];
-        if (t > 0) {
-          // chord-length Catmull-Rom between a and b
-          const pa = cv[Math.max(0, i - 1)][j].p, pb = cv[Math.min(n - 1, i1 + 1)][j].p;
-          const d0 = Math.hypot(a.p[0] - pa[0], a.p[1] - pa[1], a.p[2] - pa[2]);
-          const d1 = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]);
-          const d2 = Math.hypot(pb[0] - b.p[0], pb[1] - b.p[1], pb[2] - b.p[2]);
-          const ka = d1 / Math.max(1e-6, d0 + d1), kb = d1 / Math.max(1e-6, d1 + d2);
-          const t2 = t * t, t3 = t2 * t;
-          const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
-          const q = [0, 0, 0];
-          for (let c = 0; c < 3; c++) q[c] = h00 * a.p[c] + h10 * (b.p[c] - pa[c]) * ka + h01 * b.p[c] + h11 * (pb[c] - a.p[c]) * kb;
-          x = q[0]; y = q[1]; z = q[2];
-        }
-        // colour along a stretch: from this ring's outgoing colour to the next ring's incoming one
-        const ca = edge === 0 && t === 0 ? a.c0 : a.c1, cb = b.c0;
-        const sk = mixW(a, b, t);
-        this.push(x, y, z, ca[0] + (cb[0] - ca[0]) * t, ca[1] + (cb[1] - ca[1]) * t, ca[2] + (cb[2] - ca[2]) * t,
-          t < 0.5 ? (edge === 0 && t === 0 ? a.f0 : a.f1) : b.f0, sk.b, sk.w);
-      }
-    };
-    const join = () => {
-      const r1 = rowStart[rowStart.length - 1], r0 = rowStart[rowStart.length - 2];
-      for (let j = 0; j < radial; j++) {
-        const j2 = (j + 1) % radial;
-        tris.push(r0 + j, r1 + j, r0 + j2, r0 + j2, r1 + j, r1 + j2);
-      }
-    };
-    emit(0, 0, 1);
-    for (let i = 0; i < n - 1; i++) {
-      for (let s = 1; s < sub; s++) { emit(i, s / sub, 1); join(); }
-      emit(i + 1, 0, 0); join();
-      // a colour change: the next stretch starts on its own ring, so the edge is not a blend
-      if (i + 1 < n - 1 && rings[i + 1].col !== rings[i].col) emit(i + 1, 0, 1);
-    }
-    const capAt = (start: number, ri: number, dome: number, dir: number) => {
-      const r = rings[ri];
-      const d = Math.min(r.rx, r.rz) * dome * dir;
-      const cvx = this.vert(r.c[0] + A[0] * d, r.c[1] + A[1] * d, r.c[2] + A[2] * d, dir < 0 ? r.col : (ri > 0 ? rings[ri - 1].col : r.col), r.b, r.w);
-      for (let j = 0; j < radial; j++) {
-        const j2 = (j + 1) % radial;
-        if (dir < 0) tris.push(cvx, start + j, start + j2);
-        else tris.push(cvx, start + j2, start + j);
-      }
-    };
-    if (cap0 >= 0) capAt(rowStart[0], 0, cap0, -1);
-    if (cap1 >= 0) capAt(rowStart[rowStart.length - 1], n - 1, cap1, 1);
-    // Make sure the tube faces outward whatever the axis handedness and stacking direction.
-    const p = this.pos;
-    const ia = tris[0], ib = tris[1], ic = tris[2];
-    const ax = p[ib * 3] - p[ia * 3], ay = p[ib * 3 + 1] - p[ia * 3 + 1], az = p[ib * 3 + 2] - p[ia * 3 + 2];
-    const bx = p[ic * 3] - p[ia * 3], by = p[ic * 3 + 1] - p[ia * 3 + 1], bz = p[ic * 3 + 2] - p[ia * 3 + 2];
-    const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
-    const r0 = rings[0];
-    const ox = p[ia * 3] - r0.c[0], oy = p[ia * 3 + 1] - r0.c[1], oz = p[ia * 3 + 2] - r0.c[2];
-    const flip = nx * ox + ny * oy + nz * oz < 0;
-    for (let i = 0; i < tris.length; i += 3) {
-      if (flip) this.idx.push(tris[i], tris[i + 2], tris[i + 1]);
-      else this.idx.push(tris[i], tris[i + 1], tris[i + 2]);
-    }
-    void base;
-  }
-
-  /** An ellipsoid blob (pads, pouches, knuckles) bound to one bone. */
-  blob(c: [number, number, number], rx: number, ry: number, rz: number, col: number, bone: number, radial = 8, stacks = 5) {
-    const rings: Ring[] = [];
-    for (let i = 1; i < stacks; i++) {
-      const t = i / stacks;
-      const a = (t - 0.5) * Math.PI;
-      rings.push({ c: [c[0], c[1] + Math.sin(a) * ry, c[2]], rx: Math.cos(a) * rx, rz: Math.cos(a) * rz, col, b: [bone, bone], w: [1, 0] });
-    }
-    this.tube(rings, { radial, cap0: 1, cap1: 1 });
-  }
-
-  build(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
-    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
-    g.setAttribute('aFin', new THREE.Float32BufferAttribute(this.fin, 1));
-    g.setIndex(this.idx);
-    g.computeVertexNormals();
-    return g;
-  }
-}
-
-function r(
-  c: [number, number, number], rx: number, rz: number, col: number, b0: number, b1 = b0, w1 = 0, e?: number,
-): Ring {
-  return { c, rx, rz, col, b: [b0, b1], w: [1 - w1, w1], e };
-}
-
 export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeometry {
   const m = new MeshBuilder();
   const C = o.colors;
@@ -322,10 +55,8 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
   m.radialK = hero ? 1.34 : 1;
   m.finish.set(C.skin, 3).set(C.leather, 1).set(C.metal, 2).set(0x10161e, 4);
   const k = o.build;
-  const DARK = 0x0d0b0c;
   /** Soft cloth folds: a few shallow vertical pleats that shift with height. */
   const folds = (n: number, amt: number) => (ring: number, a: number) => 1 - amt + amt * Math.abs(Math.sin(a * n + ring * 0.9));
-  const FRONT = (a: number) => -Math.sin(a); // 1 at the front, -1 at the back
 
   // ---- torso: pelvis -> waist -> ribs -> shoulders ----
   m.tube([
@@ -543,117 +274,12 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
     }
   }
 
-  // ---- neck scarf: a thick, twisted wrap that hides the neck joint ----
-  m.tube([
-    r([0, 1.44, 0.012], 0.112, 0.1, C.scarf, B.chest),
-    r([0, 1.475, 0.01], 0.132, 0.118, C.scarf, B.chest),
-    r([0, 1.515, 0.006], 0.13, 0.118, C.scarf, B.chest, B.neck, 0.5),
-    r([0, 1.555, 0.004], 0.116, 0.108, C.scarf, B.neck, B.head, 0.3),
-    r([0, 1.59, 0], 0.094, 0.094, C.scarf, B.neck, B.head, 0.6),
-  ], {
-    radial: 18, cap0: 0.2, cap1: 0.1,
-    shade: (ring, a) => 0.78 + 0.22 * Math.abs(Math.sin(a * 2 + ring * 1.4)),
-    scale: (ring, a) => 1 + 0.05 * Math.sin(a * 2 + ring * 1.4),
-  });
-
-  // ---- head: veiled, with only a band across the eyes showing ----
-  const hy = 1.585;
-  // Under a hood the veil is a darker cloth, so the face reads as shadow with the eyes catching light.
-  const dim = (c: number, f: number) => (((c >> 16) * f) << 16) | ((((c >> 8) & 255) * f) << 8) | ((c & 255) * f);
-  const veil = o.veil ? (o.head === 'hood' ? dim(C.head, 0.42) : C.head) : C.skin;
-  const eyeBand = (ring: number, a: number): number | null => {
-    // rings 3..4 are the eye band; only the front arc is open
-    if ((ring === 3 || ring === 4) && FRONT(a) > 0.35) return o.goggles ? DARK : C.skin;
-    return null;
-  };
-  m.tube([
-    r([0, hy, -0.004], 0.062, 0.068, veil, B.head),
-    r([0, hy + 0.04, -0.014], 0.082, 0.096, veil, B.head),
-    r([0, hy + 0.09, -0.016], 0.09, 0.106, veil, B.head),
-    r([0, hy + 0.122, -0.014], 0.092, 0.108, veil, B.head),
-    r([0, hy + 0.158, -0.01], 0.093, 0.108, veil, B.head),
-    r([0, hy + 0.19, -0.004], 0.092, 0.106, C.head, B.head),
-    r([0, hy + 0.235, 0.002], 0.078, 0.09, C.head, B.head),
-    r([0, hy + 0.262, 0.004], 0.05, 0.058, C.head, B.head),
-  ], {
-    radial: 20, cap0: 0.3, cap1: 0.7, color: eyeBand,
-    // the eye band sits a little recessed; the veil bulges over nose and chin
-    scale: (ring, a) => ((ring === 3 || ring === 4) && FRONT(a) > 0.35 ? 0.955 : ring === 2 && FRONT(a) > 0.6 ? 1.03 : 1),
-    shade: (ring, a) => (ring <= 2 ? 0.85 + 0.15 * Math.abs(Math.sin(a * 1.5 + ring * 2.0)) : 1),
-  });
-  if (o.goggles) {
-    // Two brass-rimmed lenses, close-set, flush in the eye band
-    for (const s of [-1, 1]) {
-      m.tube([
-        r([s * 0.04, hy + 0.14, -0.086], 0.037, 0.022, C.leather, B.head),
-        r([s * 0.04, hy + 0.14, -0.106], 0.037, 0.022, C.leather, B.head),
-        r([s * 0.04, hy + 0.14, -0.109], 0.034, 0.019, C.metal, B.head),
-        r([s * 0.04, hy + 0.14, -0.109], 0.031, 0.016, 0x10161e, B.head),
-      ], { axis: 'z', radial: 12, cap0: -1, cap1: 0.35 });
-    }
-  } else {
-    for (const s of [-1, 1]) m.blob([s * 0.034, hy + 0.142, -0.097], 0.014, 0.007, 0.008, DARK, B.head, 6, 3);
-    m.blob([0, hy + 0.118, -0.112], 0.012, 0.022, 0.012, veil, B.head, 6, 4);
-  }
-
-  if (o.head === 'wrap' || o.head === 'turban') {
-    const big = o.head === 'turban' ? 1.2 : 1.05;
-    m.tube([
-      r([0, hy + 0.168, 0.002], 0.1 * big, 0.114 * big, C.head, B.head),
-      r([0, hy + 0.2, 0.006], 0.11 * big, 0.124 * big, C.head, B.head),
-      r([0, hy + 0.245, 0.01], 0.1 * big, 0.112 * big, C.head, B.head),
-      r([0, hy + 0.285, 0.012], 0.07 * big, 0.08 * big, C.head, B.head),
-      r([0, hy + 0.305, 0.014], 0.03 * big, 0.036 * big, C.head, B.head),
-    ], {
-      radial: 20, cap0: 0.2, cap1: 0.8,
-      shade: (ring, a) => 0.78 + 0.22 * Math.abs(Math.sin(a * 1.5 + ring * 1.9)),
-      scale: (ring, a) => 1 + 0.04 * Math.sin(a * 1.5 + ring * 1.9),
-    });
-    // Cloth falling down the back of the neck
-    m.tube([
-      r([0, hy + 0.18, 0.08], 0.09, 0.05, C.head, B.head),
-      r([0, hy + 0.07, 0.098], 0.104, 0.044, C.head, B.head, B.neck, 0.3),
-      r([0, hy - 0.04, 0.108], 0.112, 0.034, C.head, B.neck, B.chest, 0.5),
-      r([0, hy - 0.14, 0.126], 0.1, 0.022, C.head, B.chest),
-    ], { radial: 12, cap0: 0.5, cap1: 0.8, shade: folds(3, 0.16) });
-  } else if (o.head === 'hood') {
-    // A deep cowl: the front arc is pushed back and dark, so the face sits in shadow.
-    const open = (a: number) => Math.max(0, (FRONT(a) - 0.25) / 0.75);
-    m.tube([
-      r([0, hy - 0.1, 0.03], 0.15, 0.13, C.head, B.chest, B.neck, 0.5),
-      r([0, hy - 0.02, 0.03], 0.128, 0.13, C.head, B.neck, B.head, 0.6),
-      r([0, hy + 0.07, 0.026], 0.126, 0.142, C.head, B.head),
-      r([0, hy + 0.16, 0.024], 0.128, 0.15, C.head, B.head),
-      r([0, hy + 0.222, 0.03], 0.118, 0.142, C.head, B.head),
-      r([0, hy + 0.262, 0.044], 0.088, 0.112, C.head, B.head),
-      r([0, hy + 0.284, 0.07], 0.04, 0.058, C.head, B.head),
-    ], {
-      radial: 22, cap0: -1, cap1: 0.8,
-      disp: (ring, a) => (ring >= 1 && ring <= 4 ? [0, 0, open(a) * open(a) * 0.075] : null),
-      color: (ring, a) => (ring >= 1 && ring <= 4 && open(a) > 0.5 ? DARK : null),
-      shade: (ring, a) => (0.8 + 0.2 * Math.abs(Math.sin(a * 2 + ring * 0.8))) * (1 - 0.5 * open(a)),
-    });
-  } else {
-    // Helm: a low domed cap with a brow rim, crest spike and leather neck guard
-    m.tube([
-      r([0, hy + 0.15, 0.002], 0.108, 0.122, C.metal, B.head),
-      r([0, hy + 0.165, 0.002], 0.104, 0.118, C.metal, B.head),
-      r([0, hy + 0.21, 0.004], 0.104, 0.116, C.metal, B.head),
-      r([0, hy + 0.262, 0.006], 0.082, 0.094, C.metal, B.head),
-      r([0, hy + 0.296, 0.008], 0.036, 0.042, C.metal, B.head),
-      r([0, hy + 0.36, 0.01], 0.008, 0.008, C.metal, B.head),
-    ], { radial: 20, cap0: 0.1, cap1: 1 });
-    // Face plate: a narrow nasal bar
-    m.tube([
-      r([0, hy + 0.17, -0.115], 0.016, 0.008, C.metal, B.head),
-      r([0, hy + 0.06, -0.118], 0.012, 0.008, C.metal, B.head),
-    ], { radial: 6, cap0: 0.5, cap1: 0.5 });
-    m.tube([
-      r([0, hy + 0.14, 0.064], 0.106, 0.07, C.leather, B.head),
-      r([0, hy + 0.02, 0.084], 0.118, 0.05, C.leather, B.head, B.neck, 0.4),
-      r([0, hy - 0.06, 0.1], 0.124, 0.034, C.leather, B.neck, B.chest, 0.5),
-    ], { radial: 12, cap0: 0.5, cap1: 0.5, shade: folds(4, 0.2) });
-  }
+  const sub = m.sub, radial = m.radialK;
+  m.sub = m.radialK = 1;
+  portrait(m, o, hero);
+  headdress(m, o, hero);
+  m.sub = sub;
+  m.radialK = radial;
 
   // ---- shoulder mantle (skinned short cape): drapes from the neck over the shoulders ----
   if (o.mantle) {
@@ -748,7 +374,8 @@ export function fabric<T extends THREE.Material>(mat: T): T {
         float fLeather = smoothstep(0.3, 0.7, vFin) * (1.0 - smoothstep(1.3, 1.7, vFin));
         float fMetal = smoothstep(1.3, 1.7, vFin) * (1.0 - smoothstep(2.3, 2.7, vFin));
         float fSkin = smoothstep(2.3, 2.7, vFin) * (1.0 - smoothstep(3.3, 3.7, vFin));
-        float fGlass = smoothstep(3.3, 3.7, vFin);
+        float fEye = smoothstep(4.3, 4.7, vFin);
+        float fGlass = smoothstep(3.3, 3.7, vFin) - fEye;
         vec2 fUv = vec2(vRest.x + vRest.z * 0.6, vRest.y);
         vec4 fbA = texture2D(uNoiseTex, vRest.xy * 2.3 + vRest.z * 1.7);
         vec4 fbS = texture2D(uNoiseTex, fUv * vec2(13.0, 1.1));  // slubs: long along the warp
@@ -779,13 +406,23 @@ export function fabric<T extends THREE.Material>(mat: T): T {
         roughnessFactor = mix(roughnessFactor, 0.62, fSkin);
         roughnessFactor = mix(roughnessFactor, 0.3, fMetal);
         roughnessFactor = mix(roughnessFactor, 0.12, fGlass);
+        roughnessFactor = mix(roughnessFactor, 0.24, fEye);
+        // Diffuse wrap under the veil. Pigment and occlusion lie on the
+        // actual landmarks so their bands follow the skinned lids and lips.
+        vec3 fFill = (uAmbSky + uAmbGround) * .5;
+        float fGrey = dot(fFill, vec3(.26,.63,.11));
+        totalEmissiveRadiance += (fSkin*.39+fEye*.27) * diffuseColor.rgb *
+          mix(vec3(fGrey), fFill, .28) * (1. - .87*uUnderground);
         metalnessFactor = mix(metalnessFactor, 0.9, fMetal);
         {
           // metal and glass show the sky: a horizon band, blue above, sand below
           vec3 fRv = reflect(-normalize(vViewPosition), normal);
           vec3 fRw = normalize((vec4(fRv, 0.0) * viewMatrix).xyz);
           vec3 fEnv = fRw.y > 0.0 ? mix(uSkyHorizon * 1.25, uSkyZenith, pow(fRw.y, 0.45)) : mix(uSkyHorizon * 1.25, uAmbGround * 1.6, min(1.0, -fRw.y * 3.0));
-          totalEmissiveRadiance += (diffuseColor.rgb * fMetal * 0.8 + vec3(0.25) * fGlass) * fEnv * (1.0 - 0.85 * uUnderground);
+          float sunEye = pow(max(dot(fRw,uSunDir),0.),142.);
+          totalEmissiveRadiance += fEye*(sunEye*uSunColor*.27 +
+            fEnv*(.012+.12*pow(max(0.,fRw.y),4.))) * (1.-.96*uUnderground);
+          totalEmissiveRadiance += (diffuseColor.rgb * fMetal * 0.8 + vec3(.045,.084,.092) * fGlass) * fEnv * (1.0 - 0.85 * uUnderground);
         }`,
       );
   };

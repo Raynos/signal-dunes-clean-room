@@ -297,3 +297,35 @@ MEDIA_SHOTS.push({
       taken:c?.members.filter(m=>m.actor?.sitting).length,marks:h.aftermath.map(m=>m.outcome)};
   }
 });
+
+// Expression strip on a stopped actor. Run the actual animator with the
+// conversation drive, including a blink between words.
+MEDIA_SHOTS.push({
+  id:'proof/attention',hour:'dawn',story:'main_01_dead_air:imra',
+  sequence:['meet','dart','turn','blink','open','answer','rest'],
+  async setup(M,A) {
+    const g=A.g;
+    A.place(4,230,0);
+    A.clear();
+    await M.step(16);
+    g.paused=true;
+    const rig=g.playerRig, p=rig.group.position;
+    rig.anim.time=0;
+    rig.anim.idleSeed=0;
+    this.f=0;
+    M.cam({pos:[p.x+.031,p.y+1.65,p.z-.87],at:[p.x,p.y+1.667,p.z],fov:M.v==='p'?36:21});
+    await M.step(2);
+  },
+  async take(key,M,A) {
+    const rig=A.g.playerRig;
+    const end=({meet:63,dart:65,turn:124,blink:142,open:148,answer:167,rest:216})[key];
+    for(;this.f<end;this.f++) {
+      const talking=this.f>71&&this.f<179;
+      rig.anim.update(1/60,{...rig.drive,action:talking?'n_talk':null,actionT:this.f/60,
+        lookYaw:this.f<63||this.f>179?0:.56,lookPitch:talking?-.1:0});
+    }
+    await M.step(1);
+    const b=rig.body.bones;
+    return {lid:b.lidL.scale.y,iris:b.irisL.position.x,jaw:b.jaw.rotation.x,yaw:b.head.rotation.y};
+  }
+});
