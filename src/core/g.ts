@@ -40,6 +40,8 @@ export interface Updatable {
 }
 
 export interface GameContext {
+  bootProgress?: (fraction: number, task: string) => void;
+  titleActive?: boolean;
   canvas: HTMLCanvasElement;
   uiRoot: HTMLElement;
   renderer: THREE.WebGLRenderer;

@@ -10,6 +10,7 @@ import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import { NPC_MOVES } from '../quests/runtime';
 import { angleDelta, clamp, dampAngle } from '../core/math';
 import type { Interactables } from './interact';
+import { Footpath, type JobPose } from './walkers';
 
 export type NpcMarker = 'quest' | 'turnin' | 'shop' | 'talk' | null;
 
@@ -39,6 +40,10 @@ export class Npc extends Actor {
   readonly body: CreatureVisual | null;
   readonly home = new THREE.Vector3();
   restYaw: number;
+  readonly path = new Footpath();
+  task = '';
+  reaction = '';
+  private reactT = 0;
   private actT = 0;
   private barkCd = 8 + Math.random() * 10;
   private wasNear = false;
@@ -69,6 +74,7 @@ export class Npc extends Actor {
   }
 
   placeAt(x: number, z: number, yaw: number): void {
+    this.path.stop();
     const y = G.terrain?.heightAt?.(x, z) ?? 0;
     this.home.set(x, y, z);
     this.pos.copy(this.home);
@@ -81,6 +87,9 @@ export class Npc extends Actor {
   update(dt: number): void {
     const m = G.motor;
     const talking = G.dialog?.npcId === this.def.id;
+    if (!talking) this.path.walk(this, dt, 1.45);
+    if (this.reactT > 0) this.reactT = Math.max(0, this.reactT - dt);
+    else this.reaction = '';
     let want = this.restYaw;
     let near = false;
     if (m && m.pos) {
@@ -97,14 +106,17 @@ export class Npc extends Actor {
     // Turn the body only so far; the head (aimYaw) does the rest.
     const d = angleDelta(this.yaw, want);
     const bodyTurn = Math.abs(d) > 0.9 || talking ? want : this.yaw;
-    this.yaw = dampAngle(this.yaw, bodyTurn, talking ? 6 : 3, dt);
-    const p = this.body?.pose;
+    if (!this.path.moving || talking) this.yaw = dampAngle(this.yaw, bodyTurn, talking ? 7.2 : 3, dt);
+    const p = this.body?.pose as JobPose | undefined;
     if (p) {
-      p.speed = 0;
+      p.speed = talking ? 0 : this.path.pace;
       p.strafe = 0;
-      p.aimYaw = clamp(angleDelta(this.yaw, want), -1.1, 1.1);
+      p.aimYaw = near || talking ? clamp(angleDelta(this.yaw, want) * 0.86, -0.8, 0.8) : 0;
       p.aimPitch = 0;
-      const act: CreatureAction = talking ? 'talk' : near && IDLE[this.def.id] === 'work' ? 'idle' : (IDLE[this.def.id] ?? 'idle');
+      p.task = this.path.moving ? 'moving' : this.task;
+      p.gesture = this.reaction || (talking || this.path.moving ? '' : this.task);
+      p.progress = this.reaction ? 1 - this.reactT / 2 : 0;
+      const act: CreatureAction = talking ? 'talk' : this.path.moving ? 'idle' : this.task ? 'work' : (IDLE[this.def.id] ?? 'idle');
       if (p.action !== act) {
         p.action = act;
         this.actT = 0;
@@ -116,6 +128,15 @@ export class Npc extends Actor {
     this.root.rotation.y = this.yaw;
     this.body?.update(dt);
   }
+
+  faceHero(): void {
+    const m = G.motor;
+    if (!m) return;
+    this.yaw = Math.atan2(this.pos.x - m.pos.x, this.pos.z - m.pos.z);
+    this.update(0);
+  }
+
+  react(gesture: string): void { this.reaction = gesture; this.reactT = 2; }
 
   private bark(): void {
     const line = G.dialog?.bark?.(this.def.id);
@@ -156,6 +177,13 @@ export class Npcs {
     }
     this.applyMoves(true);
     this.refreshMarkers();
+    G.events?.on('dialog:open', ({ npc }) => this.actors.get(npc)?.faceHero());
+    G.events?.on('story:cue', ({ id, arg }) => {
+      if (id === 'npc_handin' && arg) {
+        const [npc, quest] = arg.split(':');
+        this.actors.get(npc)?.react(`receive_${quest}`);
+      }
+    });
   }
 
   get(id: string): Npc | undefined {
@@ -204,8 +232,8 @@ export class Npcs {
     const m = q && typeof q.npcMarker === 'function' ? q.npcMarker(id) : null;
     if (m === 'turnin') return 'turnin';
     if (m === 'available') return 'quest';
-    if (VENDOR_SHOP[id]) return 'shop';
     if (m === 'progress') return 'talk';
+    if (VENDOR_SHOP[id]) return 'shop';
     return null;
   }
 
@@ -222,6 +250,13 @@ export class Npcs {
   }
 
   update(dt: number): void {
+    for (const [id, a] of this.actors) {
+      const use = this.interact.get(`npc_${id}`);
+      if (!use) continue;
+      use.x = a.pos.x;
+      use.y = use.gy = a.pos.y;
+      use.z = a.pos.z;
+    }
     this.timer -= dt;
     if (this.timer <= 0) {
       this.timer = 0.25;

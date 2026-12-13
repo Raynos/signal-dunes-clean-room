@@ -1,151 +1,162 @@
-// Weather and time of day. Quests announce `world:weather` and `world:timeOfDay`; this turns them
-// (plus the main-quest chapter) into one blended atmosphere mood: a private entry in MOODS that is
-// rewritten when anything changes and handed to setMood, so the sky eases between states. Also
-// throws lightning strikes (fx + thunder) while the weather is 'lightning'.
-//
-//   chapter base: I dawn -> II-III noon -> IV-VI golden -> VII dusk -> VIII golden -> IX-X boss
-//   overrides:    quest mood 'night' (the Vigil), 'dread' (the Sleeper wakes), 'dawn' (victory)
-//   weather:      storm blends toward MOODS.storm by intensity; lightning partly; wind lifts wind
-
+// A local desert day continues underneath authored light and weather.
 import { G } from '../core/g';
 import { MOODS, setMood, type Mood } from '../render/atmosphere';
 
 export type WeatherKind = 'clear' | 'wind' | 'storm' | 'lightning';
-
+type SkyKey = 'dawn' | 'noon' | 'golden' | 'dusk' | 'night' | 'boss' | 'storm';
+type Conditions = { kind: WeatherKind; intensity: number };
 const MOOD_KEY = 'worldlogic';
+export const DAY_SECONDS = 36 * 60;
+const CLEAR = { kind: 'clear', intensity: 0 } as const;
+const SKY: readonly [hour: number, key: SkyKey][] = [
+  [0, 'night'], [4.6, 'night'], [6, 'dawn'], [9.2, 'noon'], [14.2, 'noon'], [17.1, 'golden'], [18.7, 'dusk'], [20.4, 'night'], [24, 'night'],
+];
+const MOOD_NAMES: Record<string, SkyKey | null> = { day: null, dread: 'boss', dawn: 'dawn', night: 'night', dusk: 'dusk', noon: 'noon', golden: 'golden', storm: 'storm', boss: 'boss' };
 
-const CHAPTER_MOOD: Record<number, string> = {
-  1: 'dawn', 2: 'noon', 3: 'noon', 4: 'golden', 5: 'golden', 6: 'golden', 7: 'dusk', 8: 'golden', 9: 'boss', 10: 'boss',
-};
-
-/** Quest mood names -> atmosphere moods. 'day' clears the override. */
-const ALIAS: Record<string, string | null> = { day: null, dread: 'boss', dawn: 'dawn', night: 'night', dusk: 'dusk', noon: 'noon', golden: 'golden', storm: 'storm', boss: 'boss' };
+export function clockMood(hour: number): { from: SkyKey; to: SkyKey; fraction: number } {
+  const h = ((hour % 24) + 24) % 24;
+  for (let i = 1; i < SKY.length; i++) {
+    const next = SKY[i], last = SKY[i - 1];
+    if (h > next[0]) continue;
+    const a = (h - last[0]) / (next[0] - last[0]);
+    return { from: last[1], to: next[1], fraction: a * a * (3 - 2 * a) };
+  }
+  return { from: 'night', to: 'night', fraction: 0 };
+}
 
 export class Weather {
   kind: WeatherKind = 'clear';
   intensity = 0;
-  /** Quest mood override (atmosphere mood name) or null. */
-  override: string | null = null;
-  /** Resolved base mood name (before weather). */
-  base = 'dawn';
+  override: SkyKey | null = null;
+  /** Pinned scene lighting for the media kit. Never part of the save. */
+  preview: { mood: SkyKey; kind: WeatherKind; intensity: number } | null = null;
+  base: SkyKey = 'dawn';
+  hour = 6;
+  /** Normalized lamp demand. Residents take shelter or switch work by `shift`. */
+  night = 0;
+  get shift(): 'morning' | 'heat' | 'evening' | 'night' {
+    if (this.night > 0.55) return 'night';
+    if (this.hour >= 10.5 && this.hour < 15) return 'heat';
+    if (this.hour >= 15) return 'evening';
+    return 'morning';
+  }
   private readonly mix: Mood;
+  private readonly clock: Mood;
+  private story: Conditions = CLEAR;
+  private event: Conditions = CLEAR;
+  private scene: { key: SkyKey; seconds: number } | null = null;
   private emitting = false;
   private strikeT = 3;
-  private sig = '';
+  private stepT = 0;
+  private announced = '';
   private offs: (() => void)[] = [];
-  /** Extra lightning target (the Glassfall site) or null. */
   strikeSite: { x: number; z: number } | null = null;
 
   constructor() {
     this.mix = structuredClone(MOODS.golden);
+    this.clock = structuredClone(MOODS.golden);
     MOODS[MOOD_KEY] = this.mix;
     const ev = G.events;
     if (ev) {
-      this.offs.push(ev.on('world:weather', (p) => {
-        if (this.emitting) return;
-        this.set(p.kind, p.intensity);
-      }));
+      this.offs.push(ev.on('world:weather', (p) => { if (!this.emitting) this.set(p.kind, p.intensity); }));
       this.offs.push(ev.on('world:timeOfDay', (p) => {
         if (this.emitting) return;
-        const a = ALIAS[p.mood];
-        this.override = a === undefined ? (MOODS[p.mood] ? p.mood : null) : a;
-        this.apply(12);
+        this.override = MOOD_NAMES[p.mood] ?? null;
+        this.apply(10);
       }));
-      const re = () => this.apply(10);
-      this.offs.push(ev.on('quest:started', re));
-      this.offs.push(ev.on('quest:completed', re));
-      this.offs.push(ev.on('story:flag', (p) => {
-        if (p.flag === 'sleeper_awake' || p.flag === 'sleeper_defeated' || p.flag === 'game_complete') re();
+      this.offs.push(ev.on('quest:step', () => this.apply(8)));
+      this.offs.push(ev.on('quest:completed', () => this.apply(8)));
+      this.offs.push(ev.on('story:flag', ({ flag }) => {
+        if (flag === 'sleeper_awake' || flag === 'sleeper_defeated' || flag === 'game_complete') this.apply(8);
       }));
     }
     this.apply(0);
   }
 
   dispose(): void {
-    for (const f of this.offs) f();
+    for (const off of this.offs) off();
     this.offs.length = 0;
   }
 
+  lock(key: SkyKey, seconds: number): void {
+    this.scene = { key, seconds };
+    this.apply(3);
+  }
+
   set(kind: WeatherKind, intensity: number, blend = 8): void {
-    this.kind = kind;
-    this.intensity = Math.max(0, Math.min(1, intensity));
-    if (kind === 'lightning') this.strikeT = 1.5;
+    this.story = conditions({ kind, intensity });
     this.apply(blend);
   }
 
-  /** Main chapter currently active (or the last finished one). */
-  private chapter(): number {
-    const q = G.quests;
-    if (!q || typeof q.allDefs !== 'function') return 1;
-    let best = 0;
-    let done = 0;
-    for (const d of q.allDefs()) {
-      if (d.kind !== 'main' || !d.chapter) continue;
-      const s = q.status(d.id);
-      if (s === 'active') best = Math.max(best, d.chapter);
-      else if (s === 'done') done = Math.max(done, d.chapter);
-    }
-    return best || Math.min(10, done + 1) || 1;
+  setEvent(kind: WeatherKind, intensity: number): void {
+    this.event = conditions({ kind, intensity });
+    this.apply(8);
   }
 
-  /** Recompute the blended target mood and ease toward it over `seconds`. */
   apply(seconds = 8): void {
-    const s = G.story;
-    const complete = !!s?.has?.('game_complete');
-    let base = complete ? 'golden' : (CHAPTER_MOOD[this.chapter()] ?? 'golden');
-    if (s?.has?.('sleeper_awake') && !s?.has?.('sleeper_defeated')) base = 'boss';
-    let ov = this.override;
-    if (ov === 'dawn' && complete) ov = null;
-    if (ov && MOODS[ov]) base = ov;
-    this.base = base;
-    const sig = `${base}|${this.kind}|${this.intensity.toFixed(2)}`;
-    if (sig === this.sig && seconds > 0) return;
-    const first = this.sig === '';
-    this.sig = sig;
-    const b = MOODS[base] ?? MOODS.golden;
-    const st = MOODS.storm;
-    const i = this.intensity;
-    const k = this.kind === 'storm' ? i : this.kind === 'lightning' ? 0.55 * i : this.kind === 'wind' ? 0.12 * i : 0;
-    blendMood(this.mix, b, st, k);
-    if (this.kind === 'wind') this.mix.wind = Math.max(b.wind, 0.4 + 0.6 * i);
-    if (this.kind === 'lightning') {
-      this.mix.wind = Math.max(this.mix.wind, 0.6);
-      this.mix.storm = Math.max(this.mix.storm, 0.35 * i);
-    }
-    setMood(MOOD_KEY, first ? 0 : seconds);
-    if (!first) {
+    const story = G.story;
+    const early = G.quests?.currentStep('main_01_dead_air')?.id;
+    const vigil = G.quests?.currentStep('side_vigil')?.id;
+    const armed = !!story?.has?.('sleeper_awake') && !story?.has?.('sleeper_defeated');
+    const dawn = !!story?.has?.('sleeper_defeated') && !story?.has?.('game_complete');
+    const storyNight = vigil === 'hold' || vigil === 'breath' || vigil === 'dawn';
+    const firstRoad = early === 'wreck' || early === 'imra' || early === 'first_sight';
+    const lock = this.preview?.mood ?? (armed ? 'boss' : dawn ? 'dawn' : storyNight ? 'night' : firstRoad ? 'dawn' : this.scene?.key);
+    const override = this.override === 'boss' || this.override === 'dawn' || this.override === 'night' ? null : this.override;
+    const cycle = clockMood(this.hour);
+    this.base = lock ?? override ?? (cycle.fraction < 0.5 ? cycle.from : cycle.to);
+    const k = lock || override ? MOODS[this.base] : this.clock;
+    if (!lock && !override) blendMood(this.clock, MOODS[cycle.from], MOODS[cycle.to], cycle.fraction);
+    const inGlassScene = ['cores', 'rig', 'conductors', 'strike'].includes(G.quests?.currentStep('main_06_third_voice')?.id ?? '');
+    const condition = this.preview ? conditions(this.preview) : armed ? { kind: 'storm', intensity: 0.5 } as const
+      : dawn || storyNight || firstRoad ? CLEAR
+      : inGlassScene ? { kind: 'lightning', intensity: 0.8 } as const
+      : this.event.kind !== 'clear' ? this.event
+      : this.story.kind === 'lightning' || this.story.kind === 'storm' ? CLEAR : this.story;
+    const i = condition.intensity;
+    const mix = condition.kind === 'storm' ? i : condition.kind === 'lightning' ? 0.55 * i : condition.kind === 'wind' ? 0.12 * i : 0;
+    blendMood(this.mix, k, MOODS.storm, mix);
+    if (condition.kind === 'wind') this.mix.wind = Math.max(k.wind, 0.4 + 0.6 * i);
+    if (condition.kind === 'lightning') this.mix.wind = Math.max(this.mix.wind, 0.6);
+    this.night = k.stars;
+    const changed = condition.kind !== this.kind || Math.abs(i - this.intensity) > 0.01;
+    const label = this.base !== this.announced;
+    if (condition.kind === 'lightning' && this.kind !== 'lightning') this.strikeT = 1.5;
+    this.kind = condition.kind;
+    this.intensity = i;
+    const first = this.announced === '';
+    this.announced = this.base;
+    if (label || changed || seconds === 0) setMood(MOOD_KEY, first ? 0 : seconds);
+    if ((changed || label) && !first) {
       this.emitting = true;
       try {
-        G.events?.emit('world:timeOfDay', { mood: base });
-      } finally {
-        this.emitting = false;
-      }
+        if (changed) G.events?.emit('world:weather', { kind: this.kind, intensity: this.intensity });
+        if (label) G.events?.emit('world:timeOfDay', { mood: this.base });
+      } finally { this.emitting = false; }
     }
   }
 
   update(dt: number): void {
+    this.hour = (this.hour + dt * (24 / DAY_SECONDS)) % 24;
+    if (this.scene) {
+      this.scene.seconds -= dt;
+      if (this.scene.seconds <= 0) { this.scene = null; this.apply(8); }
+    }
+    this.stepT -= dt;
+    if (this.stepT <= 0) { this.stepT = 0.5; this.apply(6); }
     if (this.kind !== 'lightning' || this.intensity <= 0) return;
     this.strikeT -= dt;
     if (this.strikeT > 0) return;
     this.strikeT = (3 + Math.random() * 6) / (0.5 + this.intensity);
-    const m = G.motor;
-    if (!m || !m.pos) return;
+    const p = G.motor?.pos;
+    if (!p) return;
     const site = this.strikeSite;
-    let x: number, z: number;
     const near = Math.random() < 0.35 * this.intensity;
-    if (site && Math.random() < 0.6) {
-      const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 26;
-      x = site.x + Math.sin(a) * r;
-      z = site.z + Math.cos(a) * r;
-    } else {
-      const a = Math.random() * Math.PI * 2, r = near ? 25 + Math.random() * 35 : 80 + Math.random() * 160;
-      x = m.pos.x + Math.sin(a) * r;
-      z = m.pos.z + Math.cos(a) * r;
-    }
-    this.strike(x, z, near);
+    const a = Math.random() * Math.PI * 2;
+    const r = site ? 8 + Math.random() * 23 : near ? 28 + Math.random() * 28 : 80 + Math.random() * 140;
+    this.strike((site?.x ?? p.x) + Math.sin(a) * r, (site?.z ?? p.z) + Math.cos(a) * r, near);
   }
 
-  /** One lightning strike at (x, z): flash, shockwave, thunder (audio listens to world:weather). */
   strike(x: number, z: number, near: boolean): void {
     const y = G.terrain?.heightAt?.(x, z) ?? 0;
     const ev = G.events;
@@ -154,30 +165,31 @@ export class Weather {
     ev.emit('fx:spawn', { kind: 'shock', x, y, z, scale: near ? 1.6 : 1 });
     if (near) ev.emit('camera:shake', { amount: 0.25, duration: 0.4, x, y, z });
     this.emitting = true;
-    try {
-      ev.emit('world:weather', { kind: 'lightning', intensity: near ? 0.9 : 0.35 });
-    } finally {
-      this.emitting = false;
-    }
+    try { ev.emit('world:weather', { kind: 'lightning', intensity: near ? 0.9 : 0.35 }); }
+    finally { this.emitting = false; }
   }
 
   serialize(): unknown {
-    return { kind: this.kind, intensity: this.intensity, override: this.override };
+    return { hour: this.hour, story: this.story };
   }
 
-  deserialize(d: any): void {
-    const k = d?.kind;
-    this.kind = k === 'wind' || k === 'storm' || k === 'lightning' ? k : 'clear';
-    this.intensity = Math.max(0, Math.min(1, Number(d?.intensity) || 0));
-    const ov = typeof d?.override === 'string' ? d.override : null;
-    this.override = ov && MOODS[ov] ? ov : null;
-    this.sig = '';
+  deserialize(data: unknown): void {
+    const d = data as { hour?: number; story?: Conditions; kind?: WeatherKind; intensity?: number } | null;
+    this.story = conditions(d?.story ?? d);
+    this.event = CLEAR;
+    this.scene = null;
+    this.override = null;
+    this.hour = Number.isFinite(d?.hour) ? ((d!.hour! % 24) + 24) % 24 : 6;
+    this.announced = '';
     this.apply(0);
   }
 
-  reset(): void {
-    this.deserialize(null);
-  }
+  reset(): void { this.deserialize(null); }
+}
+
+function conditions(data: { kind?: WeatherKind; intensity?: number } | null): Conditions {
+  const k = data?.kind;
+  return { kind: k === 'wind' || k === 'storm' || k === 'lightning' ? k : 'clear', intensity: Math.max(0, Math.min(1, Number(data?.intensity) || 0)) };
 }
 
 const L = (a: number, b: number, t: number) => a + (b - a) * t;

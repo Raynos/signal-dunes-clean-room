@@ -103,7 +103,7 @@ export class Interactables {
     // Behind you only counts when you are standing on it.
     if (d > 1.1 && cos < -0.15) return -1;
     if (e.enabled && !safeBool(e.enabled)) return -1;
-    return d / r + (1 - cos) * 0.45;
+    return Math.max(0, d / r + (1 - cos) * 0.45 - (e.kind === 'npc' ? 0.18 : 0));
   }
 
   /** Pick the best interactable around the player. No allocations. */
@@ -132,6 +132,22 @@ export class Interactables {
     }
     this.nearest = best;
     return best;
+  }
+
+  /** Emit `ui:prompt` when the shown prompt changes. `extra` = a fallback prompt (hold actions). */
+  alternatives(): { id: string; prompt: string }[] {
+    const m = G.motor;
+    if (!this.active || !m?.pos) return [];
+    const fx = -Math.sin(m.yaw ?? 0), fz = -Math.cos(m.yaw ?? 0);
+    return this.list.flatMap((e) => {
+      const score = this.score(e, m.pos.x, m.pos.y, m.pos.z, fx, fz);
+      return score < 0 ? [] : [{ id: e.id, prompt: e.prompt, score }];
+    }).sort((a, b) => a.score - b.score).map(({ id, prompt }) => ({ id, prompt }));
+  }
+
+  /** A menu may have been open while its NPC walked away. Recheck before a chosen use. */
+  useNearby(id: string): boolean {
+    return this.alternatives().some((item) => item.id === id) && this.use(id);
   }
 
   /** Emit `ui:prompt` when the shown prompt changes. `extra` = a fallback prompt (hold actions). */

@@ -1,0 +1,65 @@
+import * as THREE from 'three';
+import { beforeAll, expect, test } from 'vitest';
+import { buildWorld } from './world';
+import { G } from '../src/core/g';
+import { ActorManager } from '../src/entities/actor';
+import { LastwaterLife } from '../src/worldlogic/life';
+import { DesertSocial } from '../src/worldlogic/social';
+import { Npcs } from '../src/worldlogic/npcs';
+import { Weather, DAY_SECONDS } from '../src/worldlogic/weather';
+import { Interactables } from '../src/worldlogic/interact';
+import { Routes } from '../src/worldlogic/routes';
+
+beforeAll(async () => { await buildWorld(); }, 120_000);
+
+test('Lastwater receives a water delivery while four workers each travel over five metres', () => {
+  G.actors = new ActorManager();
+  G.motor = { pos: new THREE.Vector3(-5, -13, 28) } as typeof G.motor;
+  const interact = new Interactables();
+  const weather = new Weather();
+  const npcs = new Npcs(interact);
+  const w = new LastwaterLife(new Routes(), npcs, weather);
+  const seen = new Set<string>();
+  for (let i = 0; i < 1200; i++) {
+    w.update(0.05);
+    npcs.update(0.05);
+    G.actors.update(0.05);
+    if (w.delivery.visible) seen.add(w.delivery.state);
+  }
+  expect(w.people.filter((p) => p.distance >= 5).length).toBeGreaterThanOrEqual(4);
+  expect([...seen]).toEqual(expect.arrayContaining(['receiving', 'carrying', 'pouring']));
+});
+
+test('clock advances behind an authored hold and fades back to the correct daylight state', () => {
+  const weather = new Weather();
+  weather.lock('night', 12);
+  expect(weather.base).toBe('night');
+  weather.update(13);
+  expect(weather.hour).toBeGreaterThan(6);
+  expect(weather.base).toBe('dawn');
+  weather.update(DAY_SECONDS / 4);
+  expect(weather.base).toBe('noon');
+  weather.preview = { mood: 'night', kind: 'storm', intensity: 0.6 };
+  weather.apply(0);
+  expect([weather.base, weather.kind, weather.intensity]).toEqual(['night', 'storm', 0.6]);
+});
+
+test('local adventurers travel, report real positions and give six named contextual answers', () => {
+  G.actors = new ActorManager();
+  G.motor = { pos: new THREE.Vector3(-3, -13, 57) } as typeof G.motor;
+  const social = new DesertSocial(new Interactables(), new Routes());
+  const history = new Set<number>();
+  for (let i = 0; i < 1800; i++) {
+    social.update(0.5);
+    G.actors.update(0.5);
+    for (const r of social.messages) if (r.site && r.kind === 'report') history.add(r.id);
+  }
+  expect(history.size).toBeGreaterThanOrEqual(4);
+  expect(social.people.filter((p) => p.known).length).toBeGreaterThanOrEqual(3);
+  for (const reply of social.replies) {
+    social.update(1.5);
+    expect(social.reply(reply.id)).toBe(true);
+    expect(social.messages.at(-1)?.speaker).toBeTruthy();
+    expect(social.messages.at(-1)?.site).toBeTruthy();
+  }
+});

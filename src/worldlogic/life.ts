@@ -1,0 +1,205 @@
+import * as THREE from 'three';
+import { G } from '../core/g';
+import type { Npcs } from './npcs';
+import type { Routes } from './routes';
+import type { Weather } from './weather';
+import { standNear, Walker, type WalkerDef } from './walkers';
+
+const WORKERS: readonly WalkerDef[] = [
+  { id: 'bayu', name: 'Bayu', role: 'Well porter', kind: 'drover', seed: 3108, color: 0xbd6647, kit: 'wide sash and shoulder pole', start: { x: -11.8, z: 48 } },
+  { id: 'dima', name: 'Dima', role: 'Well porter', kind: 'villager', seed: 7513, color: 0x315766, kit: 'patched indigo mantle', start: { x: -10.2, z: 48 } },
+  { id: 'asha', name: 'Asha', role: 'Jar runner', kind: 'villager', seed: 3458, color: 0xba973b, kit: 'braided jar sling', start: { x: -10, z: 36 } },
+  { id: 'minah', name: 'Minah', role: 'Lamp keeper', kind: 'villager', seed: 5127, color: 0xb98378, kit: 'copper snuffer and apron', start: { x: -6, z: 9 } },
+  { id: 'seref', name: 'Seref', role: 'Gate guard', kind: 'guard', seed: 4856, color: 0x476f63, kit: 'short spear and teal headwrap', start: { x: -3, z: 56 } },
+  { id: 'reel', name: 'Nim', role: 'Line runner', kind: 'villager', seed: 1691, color: 0xd0ab60, kit: 'rolled kite line', start: { x: 19, z: 31 } },
+];
+
+type Stop = readonly [x: number, z: number, task: string, pause: number, faceX?: number, faceZ?: number];
+const PAIR: readonly Stop[] = [
+  [-11, 48, 'unload_skin', 4, -14, 50], [-9, 38, 'carry_skin', 1], [-11, 33, 'carry_skin', 0.4],
+  [-14, 28, 'pour_well', 5, -22, 20], [-12, 33, 'stack_empty', 2, -13, 30],
+];
+const UPPER_PAIR: readonly Stop[] = [[-8, 36, 'sort_buckets', 4], [-10, 29, 'fetch_rags', 4], [-13, 29, 'mend_skin', 5], [-12, 38, 'shade_break', 5]];
+const RUNS: Record<string, readonly Stop[]> = {
+  asha: [[-14, 30, 'fill_jug', 3, -22, 20], [-5, 33, 'carry_jug', 2], [-4, 20, 'set_jug', 3], [-9, 10, 'offer_water', 5]],
+  minah: [[-7.2, 13, 'polish_lamp', 3, -6.2, 0.6], [-9, 22, 'trim_lamp', 4, -8.6, 26.4], [-4, 42, 'trim_lamp', 5, -0.4, 47.2]],
+  seref: [[-2, 55, 'wave_string', 3, 2, 72], [-5, 47, 'check_trace', 4, -14, 50], [-3, 37, 'take_count', 4], [-1, 51, 'guard_gate', 4, 3, 65]],
+  reel: [[18, 35, 'reel_kite', 4, 27, 39], [15, 28, 'carry_kite', 2], [11.2, 23, 'show_glyph', 4, 8, 22], [18, 27, 'splice_kite', 3]],
+};
+const EVACUATE: Record<string, Stop> = {
+  bayu: [-10, 50, 'load_evacuation', 3], dima: [-12, 49, 'tie_evacuation', 3], asha: [-9, 48, 'carry_water_evacuation', 3],
+  minah: [-4, 49, 'signal_evacuation', 3], seref: [-2, 55, 'wave_string', 3], reel: [-7, 47, 'carry_message', 3],
+};
+const CAST: Record<string, { task: string; stop?: Stop; night?: Stop; evacuation?: Stop }> = {
+  nettle: { task: 'braid_lash', night: [-24.8, 3.5, 'test_knot', 5], evacuation: [-15, 48, 'tie_evacuation', 5] },
+  fenn: { task: 'pour_cups', stop: [-13, 25, 'fill_jug', 6, -22, 20], evacuation: [-11, 48, 'pour_evacuation', 4] },
+  hask: { task: 'brush_camel', stop: [19.9, 5.4, 'brush_camel', 8, 22, 5], evacuation: [-14, 51, 'calm_camel', 6] },
+  rahe: { task: 'check_names', evacuation: [-3, 49, 'count_evacuation', 5] },
+  brask: { task: 'tend_forge', evacuation: [-5, 45, 'hold_flank', 5] },
+  onnoway: { task: 'copy_wall', evacuation: [-7, 46, 'carry_ledger', 5] },
+  jun: { task: 'sort_salt' }, imra: { task: 'mend_trace', evacuation: [-16, 51, 'lead_evacuation', 5] },
+};
+
+interface WorkCycle { actor: Walker; index: number; assigned: boolean; retry: number; taskAgo: number; stop: Stop | null }
+
+export class LastwaterLife {
+  readonly people: readonly Walker[];
+  /** World position of the skin, after both workers have taken hold. Named hands are exposed to presentation. */
+  readonly delivery = { pos: new THREE.Vector3(), left: new THREE.Vector3(), right: new THREE.Vector3(), state: 'receiving', progress: 0, visible: false };
+  private readonly workers: WorkCycle[];
+  private readonly castIndex = new Map<string, number>();
+  private readonly stops = new Map<string, THREE.Vector3>();
+  private tick = 0;
+  private elapsed = 0;
+  private workShift = '';
+  private pairIndex = 0;
+  private pairPause = 0;
+  private pairSetup = false;
+  private countUntil = 0;
+  private guide = false;
+  private evacuation = false;
+  private castCursor = 0;
+
+  constructor(private readonly routes: Routes, private readonly npcs: Npcs, private readonly weather: Weather) {
+    this.people = WORKERS.map((d) => new Walker(d));
+    this.workers = this.people.map((actor) => ({ actor, index: 0, assigned: false, retry: 0, taskAgo: 0, stop: null }));
+    G.events?.on('story:cue', ({ id }) => {
+      if (id === 'rahe_counts') { this.countUntil = this.elapsed + 4; this.guide = true; this.pairSetup = false; }
+      if (id === 'brask_kite_glyph') { this.workers[5].index = 1; this.workers[5].assigned = false; }
+    });
+  }
+
+  update(dt: number): void {
+    this.elapsed += dt;
+    this.tick += dt;
+    if (this.tick < 0.25) return;
+    const step = this.tick;
+    this.tick = 0;
+    const evac = !!G.story?.has('lastwater_evacuating');
+    if (evac !== this.evacuation) {
+      this.evacuation = evac;
+      for (const w of this.workers) { w.assigned = false; }
+      this.castIndex.clear();
+      this.pairSetup = false;
+    }
+    if (this.weather.shift !== this.workShift) {
+      this.workShift = this.weather.shift;
+      this.pairSetup = false;
+    }
+    this.pair(step);
+    for (let i = 2; i < this.workers.length; i++) this.solo(this.workers[i], step);
+    this.directResident();
+    if (!G.actors) for (const w of this.people) w.update(step);
+  }
+
+  private target(stop: Stop, shift = 0): THREE.Vector3 {
+    const x = stop[0] + shift, z = stop[1];
+    const key = `${x},${z}`;
+    let p = this.stops.get(key);
+    if (!p) { p = standNear(x, z, 3.7); this.stops.set(key, p); }
+    return p;
+  }
+
+  private send(w: WorkCycle, stop: Stop, offset = 0): void {
+    const next = this.target(stop, offset);
+    w.stop = stop;
+    w.taskAgo = 0;
+    w.actor.task = 'moving';
+    w.actor.gesture = '';
+    w.actor.facing = null;
+    w.actor.stance = 'idle';
+    w.assigned = w.actor.path.start(w.actor, next, this.routes);
+    if (!w.assigned && w.actor.pos.distanceTo(next) <= 3) w.assigned = true;
+    if (!w.assigned) w.retry = 2;
+  }
+
+  private perform(w: WorkCycle, stop: Stop, dt: number): void {
+    w.taskAgo += dt;
+    w.actor.task = stop[2];
+    w.actor.gesture = stop[2];
+    w.actor.facing = stop[4] === undefined ? null : { x: stop[4], z: stop[5]! };
+    w.actor.stance = 'work';
+    w.actor.progress = Math.min(1, w.taskAgo / Math.max(0.5, stop[3]));
+  }
+
+  private pair(dt: number): void {
+    const pair = this.workers.slice(0, 2);
+    const show = !this.evacuation && this.workShift === 'morning' && !this.guide;
+    const loop = show ? PAIR : UPPER_PAIR;
+    const stop = loop[this.pairIndex % loop.length];
+    if (!this.pairSetup) {
+      this.pairPause = 0;
+      this.pairSetup = true;
+      pair.forEach((w, i) => {
+        const guide: Stop = i === 0 ? [-26, 5, 'show_workshop', 5, -24, 2] : [-13, 30, 'deliver_water', 3, -22, 20];
+        this.send(w, this.evacuation ? EVACUATE[w.actor.def.id] : this.guide ? guide : stop, show ? (i * 2 - 1) * 0.78 : 0);
+        w.actor.speed = show ? 1.55 : 1.95;
+      });
+    }
+    const moving = pair.some((w) => w.actor.path.moving);
+    if (!moving) {
+      this.pairPause += dt;
+      for (const w of pair) if (w.stop) this.perform(w, w.stop, dt);
+      if (this.pairPause >= (this.guide ? 7 : stop[3]) && !this.evacuation) {
+        this.pairSetup = false;
+        this.pairIndex++;
+        this.guide = false;
+      }
+    } else if (show) {
+      for (const w of pair) {
+        w.actor.task = 'carry_skin';
+        w.actor.gesture = 'carry_skin';
+      }
+    }
+    const [a, b] = this.people;
+    const d = this.delivery;
+    d.state = moving ? 'carrying' : stop[2] === 'pour_well' ? 'pouring' : stop[2] === 'stack_empty' ? 'stacking' : 'receiving';
+    d.progress = stop[3] > 0 ? Math.min(1, this.pairPause / stop[3]) : 0;
+    d.visible = show && a.pos.distanceTo(b.pos) < 3.4;
+    if (!d.visible) return;
+    if (!a.body?.point('hand_r', d.left)) d.left.copy(a.pos).setY(a.pos.y + 0.86);
+    if (!b.body?.point('hand_l', d.right)) d.right.copy(b.pos).setY(b.pos.y + 0.86);
+    d.pos.copy(d.left).lerp(d.right, 0.5);
+    d.pos.y -= 0.3;
+  }
+
+  private solo(w: WorkCycle, dt: number): void {
+    if (w.actor.path.moving) return;
+    if (w.retry > 0) { w.retry -= dt; return; }
+    const loop = RUNS[w.actor.def.id];
+    const stop = this.evacuation ? EVACUATE[w.actor.def.id] : loop[w.index % loop.length];
+    if (!w.assigned) { this.send(w, stop); return; }
+    this.perform(w, stop, dt);
+    if (!this.evacuation && w.taskAgo >= stop[3]) { w.assigned = false; w.index++; }
+  }
+
+  private directResident(): void {
+    const work = Object.entries(CAST);
+    const [id, job] = work[this.castCursor++ % work.length];
+    const npc = this.npcs.get(id);
+    if (!npc || G.dialog?.npcId === id || (id === 'imra' && !G.story?.has('imra_at_lastwater'))) return;
+    const previous = this.castIndex.get(id) ?? -1;
+    const index = this.evacuation ? 3 : this.weather.shift === 'night' && job.night ? 2 : job.stop && Math.floor((this.elapsed + (id === 'fenn' ? 6 : 21)) / 19) % 2 ? 1 : 0;
+    const dest = index === 3 ? job.evacuation : index === 2 ? job.night : index === 1 ? job.stop : undefined;
+    npc.task = id === 'rahe' && this.elapsed < this.countUntil ? 'scratch_name' : dest?.[2] ?? job.task;
+    if (previous === index || npc.path.moving) return;
+    const destination = dest ? this.target(dest) : npc.home;
+    if (npc.pos.distanceTo(destination) > 1 && !npc.path.start(npc, destination, this.routes)) return;
+    this.castIndex.set(id, index);
+  }
+
+  reset(): void {
+    this.elapsed = 0;
+    this.tick = 0;
+    this.pairIndex = 0;
+    this.pairSetup = false;
+    this.pairPause = 0;
+    this.guide = false;
+    this.countUntil = 0;
+    this.evacuation = false;
+    this.castIndex.clear();
+    for (const w of this.workers) {
+      w.actor.reset(); w.index = 0; w.assigned = false; w.retry = 0;
+    }
+  }
+}

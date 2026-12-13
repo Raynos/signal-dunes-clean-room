@@ -45,7 +45,10 @@ const chimes = (room: 1 | 2 | 3, order: string[], at: { x: number; y: number; z:
 export const QUEST_SITES: SiteDef[] = [
   // I. Dead Air
   { id: 'wreck_watercart', kind: 'take', prompt: 'Take a waterskin from the water-cart', x: 13, z: 208, r: 2.6 },
+  // II. Lastwater
+  { id: 'nettle_load', kind: 'lash_load', prompt: 'Examine Nettle’s practice load', x: -27, z: -1, r: 2.5 },
   // III. The First Voice
+  { id: 'erg_foundation', kind: 'foundation', prompt: 'Clear the packed sand by hand', x: SPIRE.erg.x + 4, z: SPIRE.erg.z - 3, r: 3 },
   { id: 'spire_erg', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.erg.x, z: SPIRE.erg.z, r: 4, item: 'voice_key_erg' },
   // IV. What the Bones Know
   { id: 'spire_wormgrave', kind: 'spire', prompt: 'Set the Voice-Key', x: SPIRE.marrow.x, z: SPIRE.marrow.z, r: 4, item: 'voice_key_marrow' },
@@ -119,11 +122,11 @@ export interface TargetDef {
 
 export const TARGETS: TargetDef[] = [
   // II. Short, Stiff, Honest: practice posts and paper kites on Brask's east wall.
-  { id: 'post_1', emit: 'practice_target', x: 21, z: 33, quest: 'main_02_lastwater', step: 'practice', name: 'Practice Post' },
-  { id: 'post_2', emit: 'practice_target', x: 24, z: 35, quest: 'main_02_lastwater', step: 'practice', name: 'Practice Post' },
-  { id: 'post_3', emit: 'practice_target', x: 27, z: 33, quest: 'main_02_lastwater', step: 'practice', name: 'Practice Post' },
-  { id: 'kite_1', emit: 'practice_kite', x: 26, z: 41, fly: 9, quest: 'main_02_lastwater', step: 'practice', name: 'Paper Kite' },
-  { id: 'kite_2', emit: 'practice_kite', x: 31, z: 39, fly: 12, quest: 'main_02_lastwater', step: 'practice', name: 'Paper Kite' },
+  { id: 'post_1', emit: 'practice_target_1', x: 21, z: 33, quest: 'main_02_lastwater', step: 'practice', name: 'Practice Post' },
+  { id: 'post_2', emit: 'practice_target_2', x: 24, z: 35, quest: 'main_02_lastwater', step: 'practice', name: 'Practice Post' },
+  { id: 'post_3', emit: 'practice_target_3', x: 27, z: 33, quest: 'main_02_lastwater', step: 'practice', name: 'Practice Post' },
+  { id: 'kite_1', emit: 'practice_kite_1', x: 26, z: 41, fly: 9, quest: 'main_02_lastwater', step: 'practice', name: 'Paper Kite' },
+  { id: 'kite_2', emit: 'practice_kite_2', x: 31, z: 39, fly: 12, quest: 'main_02_lastwater', step: 'practice', name: 'Paper Kite' },
   // The Proving Contract: Brask's painted marks, shot from the top of Farseer Rock.
   { id: 'mark_1', emit: 'proving_mark_1', x: 92, z: -96, quest: 'side_proving', step: 'marks', name: 'Near Mark' },
   { id: 'mark_2', emit: 'proving_mark_2', x: 16, z: -116, quest: 'side_proving', step: 'marks', name: 'Far Mark' },
@@ -157,6 +160,6 @@ export const DUNGEON_SITES: SiteDef[] = [
 ];
 
 export const BOARD_SITE: SiteDef = {
-  id: 'board', kind: 'board', prompt: 'Read the bounty board', x: NPC.board.x, z: NPC.board.z, r: 2.6, gate: 'none',
+  id: 'board', kind: 'board', prompt: 'Read the bounty board', x: NPC.board.x, z: NPC.board.z + 0.55, r: 3.6, gate: 'none',
 };
 

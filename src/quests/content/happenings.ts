@@ -114,10 +114,10 @@ export const HAPPENINGS: HappeningDef[] = [
     id: 'caravan_attack', name: 'Caravan Under Attack',
     announce: { title: 'Caravan Under Attack', sub: 'Smoke on the road. Somebody is shouting for help.' },
     success: 'The caravan rolls on. The drovers will remember your face.',
-    fail: 'The caravan is lost. The sand will have the rest by morning.',
+    fail: 'The wagon can’t move. Look for the survivors beyond the broken jars.',
     levels: [2, 15], cooldown: 600, weight: 3,
-    requires: { done: 'main_01_dead_air' },
-    site: (p, _l, rng) => pickRoadPoint(p, rng, 45, 140),
+    requires: { done: 'main_02_lastwater' },
+    site: (p, _l, rng) => pickRoadPoint(p, rng, 45, 118),
     build: (s, lvl) => {
       const [a, b] = attackers(lvl);
       return {
@@ -130,7 +130,7 @@ export const HAPPENINGS: HappeningDef[] = [
             onStart: [
               { do: 'flag', flag: 'happening_caravan_lost', value: false },
               { do: 'cue', id: 'caravan_attacked', arg: arg(s) },
-              { do: 'spawn', enemy: a, count: 2, x: s.x, z: s.z, r: 10, level: lvl, tag: 'hap_caravan_attack', aggro: true },
+              { do: 'spawn', enemy: a, count: 2, x: s.x, z: s.z, r: 10, level: lvl, tag: 'hap_caravan_attack', aggro: false },
             ],
             objectives: [{ type: 'reach', at: { x: s.x, z: s.z, r: 25 }, text: 'Reach the caravan' }],
           },
@@ -139,12 +139,11 @@ export const HAPPENINGS: HappeningDef[] = [
             journal: 'Keep them off the wagons until the drovers can get moving.',
             failOn: [{ event: 'story:flag', match: { flag: 'happening_caravan_lost', value: true } }],
             objectives: [{
-              type: 'defend', seconds: 70, at: { x: s.x, z: s.z, r: 24 }, text: 'Defend the caravan',
+              type: 'defend', seconds: 70, at: { x: s.x, z: s.z, r: 28 }, grace: 14, text: 'Keep the wagon standing',
               waves: [
                 { at: 0, enemy: b, count: 1 }, { at: 18, enemy: a, count: 2 }, { at: 36, enemy: b, count: 2 }, { at: 54, enemy: a, count: 2 },
               ],
             }],
-            onComplete: [{ do: 'cue', id: 'caravan_saved', arg: arg(s) }],
           },
         ],
       };
@@ -199,7 +198,7 @@ export const HAPPENINGS: HappeningDef[] = [
     success: 'It goes under again. The dune it left behind is new.',
     fail: 'The sand closes over the place you were standing.',
     levels: [4, 15], cooldown: 720, weight: 2,
-    requires: { done: 'main_03_first_voice', noFlag: 'sleeper_awake' },
+    requires: { done: 'main_03_first_voice', any: [{ noFlag: 'sleeper_awake' }, { flag: 'sleeper_defeated' }] },
     site: (p, _l, rng) => {
       if (inTown(p, 30)) return null;
       const s = offset(p, rng, 26);
@@ -311,9 +310,9 @@ export const HAPPENINGS: HappeningDef[] = [
 /** Global pacing. */
 export const HAPPENING_PACING = {
   /** Seconds of play before the first happening may start. */
-  firstDelay: 240,
+  firstDelay: 195,
   /** Quiet time after any happening ends. */
-  gap: 180,
+  gap: 150,
   /** How often the scheduler rolls. */
   checkEvery: 15,
   /** Chance a roll actually starts something when one is eligible. */

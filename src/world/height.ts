@@ -429,6 +429,19 @@ export function rawHeight(x: number, z: number, bwOut?: BiomeWeights): number {
     const crown = 0.12 * (1 - smoothstep(0, ROAD_HALF_WIDTH, ri.d));
     h = lerp(h, ri.h + crown, ri.w);
   }
+  // The Razor crosses a short transverse dune just below Old Clatter. Soften that
+  // saddle on both the rendered grid and Rapier's grid. Keep the fall line for a
+  // voluntary slide, and two opposing low shoulders for a traverse back uphill.
+  if (x < -185 && Math.abs(z - 128) < 37) {
+    const dx = x + 222, dz = z - 128;
+    const d = Math.hypot(dx,dz);
+    if (d < 37) {
+      const along = dx*.76 + dz*.65, across = dz*.76 - dx*.65;
+      const trough = 37.1 + .433*along + .0046*across*across + .12*Math.sin(.16*across);
+      const k = .92 * (1 - smoothstep(18.8, 26 + 11*smoothstep(0,15,along), d));
+      h = lerp(h, trough, k);
+    }
+  }
   return h;
 }
 

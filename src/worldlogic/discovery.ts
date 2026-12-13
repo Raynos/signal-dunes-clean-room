@@ -92,7 +92,7 @@ export class Discovery {
     if (xp > 0) G.rpg?.grantXp?.(xp, `discover:${p.id}`);
     if (p.kind === 'vista' || p.kind === 'spire' || p.kind === 'boss') this.reveal(p.x, p.z, VISTA_REVEAL_R);
     G.events?.emit('world:discover', { poi: p.id, name: p.name, kind: p.kind, xp });
-    if (!silent && p.kind !== 'gate') {
+    if (!silent && p.kind !== 'gate' && p.id !== 'first_sight') {
       G.events?.emit('ui:banner', { title: p.name, sub: AREA_SUBTITLES[p.id] ?? p.blurb ?? 'Discovered', kind: 'discover' });
     }
     return true;

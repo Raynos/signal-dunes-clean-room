@@ -34,6 +34,7 @@ export class Dialogue {
   private scripts = new Map<string, NpcScript>();
   private npc: string | null = null;
   private frame: Frame | null = null;
+  private local: { name: string; title: string } | null = null;
   private lastBark = new Map<string, string>();
   /** Topics already heard this session per npc (lets the UI dim them). */
   private heard = new Set<string>();
@@ -71,6 +72,16 @@ export class Dialogue {
     return true;
   }
 
+  startLocal(npcId: string, name: string, title: string, text: string, choices: BoardChoice[]): boolean {
+    if (this.current) this.close();
+    this.npc = npcId;
+    this.local = { name, title };
+    this.setFrame([{ speaker: name, text }], choices.map((c) => ({ text: c.text, tag: c.tag, run: () => { this.close(); c.run?.(); } })), `${npcId}:local`);
+    emit('npc:talk', { npc: npcId });
+    emit('dialog:open', { npc: npcId, node: `${npcId}:local` });
+    return true;
+  }
+
   choose(index: number): void {
     const f = this.frame;
     if (!f) return;
@@ -97,6 +108,7 @@ export class Dialogue {
     this.frame = null;
     this.current = null;
     this.npc = null;
+    this.local = null;
     if (wasOpen && npc) emit('dialog:close', { npc });
   }
 
@@ -126,8 +138,18 @@ export class Dialogue {
   // -------------------------------------------------------------------------------------------
 
   private choicesOf(f: Frame): RChoice[] {
-    if (f.i < f.pages.length - 1) return [{ text: 'Continue', run: () => this.advance() }];
+    if (f.i < f.pages.length - 1) {
+      const next: RChoice[] = [{ text: 'Continue', run: () => this.advance() }];
+      if (f.pages.length >= 3 && f.end.length > 1) next.push({ text: 'Skip to choices', run: () => this.showChoices(f) });
+      return next;
+    }
     return f.end;
+  }
+
+  private showChoices(f: Frame): void {
+    this.frame = f;
+    f.i = f.pages.length - 1;
+    this.render();
   }
 
   private setFrame(pages: RPage[], end: RChoice[], node: string): void {
@@ -145,7 +167,7 @@ export class Dialogue {
     }
     const p = f.pages[f.i];
     this.current = {
-      npc, speaker: p.speaker, title: NPC[npc]?.title ?? '', text: p.text,
+      npc, speaker: p.speaker, title: this.local?.title ?? NPC[npc]?.title ?? '', text: p.text,
       choices: this.choicesOf(f).map((c) => (c.tag ? { text: c.text, tag: c.tag } : { text: c.text })),
     };
   }
@@ -180,8 +202,10 @@ export class Dialogue {
             abort();
             return;
           }
-          if (c.pages?.length) this.setFrame(this.pages(c.pages), [{ text: 'Continue', run: finish }], `${node}:reply`);
-          else finish();
+          const parent = this.frame;
+          const after = c.returnToChoices && parent ? () => this.showChoices(parent) : finish;
+          if (c.pages?.length) this.setFrame(this.pages(c.pages), [{ text: 'Continue', run: after }], `${node}:reply`);
+          else after();
         },
       });
     }
@@ -195,6 +219,7 @@ export class Dialogue {
 
   private playTalk(t: TalkRef, fromHub: boolean): void {
     this.playScript(t.obj.say, `${t.questId}:${t.index}`, () => {
+      if (t.kind === 'side' && this.npc) emit('story:cue', { id: 'npc_handin', arg: `${this.npc}:${t.questId}` });
       G.quests?.completeTalk(t.questId, t.index);
       this.afterQuestBeat(fromHub);
     }, () => (fromHub ? this.showHub(false) : this.close()));

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G } from './core/g';
 import { Events } from './core/events';
+import { loading } from './core/load';
 import { initPhysics, buildTerrainCollider } from './core/physics';
 import { TerrainData } from './world/height';
 import { initRenderer } from './render/renderer';
@@ -54,13 +55,17 @@ export async function bootStage(): Promise<Stage> {
   };
 
   const t0 = performance.now();
+  // Download / instantiate the physics module while constructing the heightfield.
+  const physics = initPhysics();
   const terrain = new TerrainData();
   terrain.build();
   G.terrain = terrain;
 
-  await initPhysics();
+  await loading(0.24, 'Finding firm ground');
+  await physics;
   buildTerrainCollider(terrain);
 
+  await loading(0.30, 'Catching the light');
   const rs = initRenderer(canvas);
   G.render = rs;
   const noise = makeNoiseTexture(256);
@@ -69,7 +74,9 @@ export async function bootStage(): Promise<Stage> {
   G.scene.add(tmesh.group);
   const shadowBaker = new TerrainShadowBaker(tmesh.textures.height);
   G.terrainMesh = tmesh;
+  await loading(0.38, 'Cutting the canyon');
   G.landforms = buildLandforms();
+  await loading(0.44, 'Raising the Sleeper');
   const sleeper = new SleeperRig();
   sleeper.root.position.set(SLEEPER.x, terrain.heightAt(SLEEPER.x, SLEEPER.z), SLEEPER.z);
   sleeper.root.rotation.y = Math.atan2(-(PLAYER_START.x - SLEEPER.x), -(PLAYER_START.z - SLEEPER.z)) + 0.5;

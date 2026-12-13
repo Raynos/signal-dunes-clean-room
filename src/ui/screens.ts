@@ -17,14 +17,16 @@ import { POI_COLOR, drawIcon } from './zoneMap';
 import { clamp01, el, esc } from './dom';
 import type { UI, UISettings } from './index';
 
+const seal = '<span class="signal-seal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+
 export type Panel =
-  | 'inventory' | 'quests' | 'map' | 'settings' | 'pause' | 'shop' | 'bounties' | 'dialog' | 'title' | 'death' | 'character' | null;
+  | 'inventory' | 'quests' | 'map' | 'settings' | 'pause' | 'shop' | 'bounties' | 'dialog' | 'title' | 'death' | 'character' | 'context' | 'chat' | null;
 
 const HUB = ['inventory', 'quests', 'map', 'settings'] as const;
 const HUB_TABS: [string, string, string, string][] = [
   ['inventory', 'bag', 'Pack', 'I'], ['quests', 'journal', 'Journal', 'J'], ['map', 'map', 'Map', 'M'], ['settings', 'settings', 'Settings', ''],
 ];
-const PAUSES = new Set<Panel>(['inventory', 'quests', 'map', 'settings', 'pause', 'shop', 'bounties', 'title']);
+const PAUSES = new Set<Panel>(['inventory', 'quests', 'map', 'settings', 'pause', 'shop', 'bounties', 'title', 'context', 'chat']);
 const SLOT_ICON: Record<EquipSlot, string> = { melee: 'w_scimitar', whip: 'w_whip', ranged: 'w_bow', garb: 'garb', charm: 'charm' };
 const SLOT_NAME: Record<EquipSlot, string> = { melee: 'Blade', whip: 'Whip', ranged: 'Ranged', garb: 'Garb', charm: 'Charm' };
 /** Rarity inks that read on parchment (RARITY_COLOR is for dark panels). */
@@ -78,6 +80,7 @@ export class Screens {
 
   private deathT = 0;
   private armNew = false;
+  private channel: 'zone' | 'party' | 'log' = 'zone';
 
   private map = {
     x: 0, z: 0, k: 1, kMin: 1, w: 0, h: 0, dpr: 1, dirty: false, ctx: null as CanvasRenderingContext2D | null,
@@ -88,7 +91,7 @@ export class Screens {
 
   constructor(private ui: UI) {
     this.layer = ui.screenLayer;
-    for (const k of ['win', 'small', 'shop', 'board', 'dlg', 'title', 'death']) {
+    for (const k of ['win', 'small', 'shop', 'board', 'dlg', 'title', 'death', 'chat', 'context']) {
       const e = el('scr' + (k === 'dlg' ? ' dlg' : k === 'title' ? ' title' : k === 'death' ? ' death' : ''));
       this.scr[k] = e;
       this.layer.appendChild(e);
@@ -150,6 +153,7 @@ export class Screens {
     }
     if (this.cur === 'inventory' && p !== 'inventory') G.rpg?.markSeen?.();
     if (p === 'title') this.armNew = false;
+    if (p === 'chat') G.social?.markRead?.();
     this.cur = p;
     this.render();
     this.sync();
@@ -158,6 +162,11 @@ export class Screens {
   /** Close what is open (Esc, the X, the backdrop). The title needs a choice, so it stays. */
   close() {
     const p = this.cur;
+    if (p === 'title' && this.armNew) {
+      this.armNew = false;
+      this.renderTitle();
+      return;
+    }
     if (p === null || p === 'title' || p === 'death') return;
     if (this.fromTitle) {
       // Settings opened from the title go back to it.
@@ -197,6 +206,7 @@ export class Screens {
 
   private sync() {
     const c = this.cur;
+    G.titleActive = c === 'title' || this.fromTitle;
     this.ui.root.dataset.hud = c === null ? 'on' : 'off';
     G.input?.setGameplayEnabled(c === null);
     const paused = PAUSES.has(c);
@@ -271,7 +281,10 @@ export class Screens {
         if (n >= 0 && this.dlgDone) this.dlgChoose(n);
       }
     } else if (c === 'title') {
-      if (code === 'Enter' || code === 'Space') this.act(hasSave() ? 'continue' : 'new', '', this.scr.title);
+      if ((code === 'Enter' || code === 'Space') && !this.armNew && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        this.act(hasSave() ? 'continue' : 'new', '', this.scr.title);
+      }
     } else if (c === 'death') {
       if (code === 'Enter' || code === 'Space') this.act('rise', '', this.scr.death);
     } else if ((HUB as readonly string[]).includes(c as string)) {
@@ -294,11 +307,38 @@ export class Screens {
       case 'dialog': this.renderDialog(); break;
       case 'title': this.renderTitle(); break;
       case 'death': this.renderDeath(); break;
+      case 'context': this.renderContext(); break;
+      case 'chat': this.renderChat(); break;
     }
   }
 
   private head(title: string, sub: string, gold = true): string {
-    return `<div class="hd-row"><div class="ttl">${title}${sub ? `<small>${sub}</small>` : ''}</div>${gold ? `<div class="gold">${icon('coin')}<span>${G.rpg?.gold ?? 0}</span></div>` : '<div class="sp"></div>'}<div class="xbtn" data-act="close">${icon('close')}</div></div>`;
+    return `<div class="hd-row"><h2 class="ttl">${title}${sub ? `<small>${sub}</small>` : ''}</h2>${gold ? `<div class="gold">${icon('coin')}<span>${G.rpg?.gold ?? 0}</span></div>` : '<div class="sp"></div>'}<button type="button" class="xbtn" data-act="close" aria-label="Close">${icon('close')}</button></div>`;
+  }
+
+  private renderContext() {
+    const options: { id: string; prompt: string }[] = G.interact?.alternatives?.() ?? [];
+    const rows = options.map((choice) => `<button type="button" class="bt context-choice" data-act="context-use" data-arg="${esc(choice.id)}">${esc(choice.prompt)}${icon('next')}</button>`).join('');
+    this.show('context', `<div class="dim" data-act="close"></div><div class="win small paper">${this.head('Nearby', '', false)}<div class="body"><div class="col main">${rows}</div></div></div>`);
+  }
+
+  private renderChat() {
+    const social = G.social;
+    const tab = ([['zone', 'Road reports'], ['party', 'Companions'], ['log', 'Combat log']] as const).map(([id, name]) =>
+      `<button type="button" class="tab${this.channel === id ? ' on' : ''}" data-act="channel" data-arg="${id}" aria-pressed="${this.channel === id}">${name}</button>`).join('');
+    let feed = '', side = '';
+    if (this.channel === 'zone') {
+      const messages: { id: number; speaker: string; text: string; kind: string; site?: { name: string } }[] = social?.messages ?? [];
+      feed = messages.slice().reverse().map((m) => `<article class="signal-report ${esc(m.kind)}"><strong>${esc(m.speaker)}</strong><p>${esc(m.text)}</p>${m.site ? `<button type="button" class="report-place" data-act="report-site" data-arg="${m.id}">${icon('p_quest')}${esc(m.site.name)}</button>` : ''}</article>`).join('') || '<p class="empty">The roads are quiet.</p>';
+      const replies: { id: string; label: string }[] = social?.replies ?? [];
+      side = replies.length ? '<h3 class="h2">Send a reply</h3>' + replies.map((r) => `<button type="button" class="bt ghost report-reply" data-act="reply" data-arg="${esc(r.id)}">${esc(r.label)}</button>`).join('') : '';
+    } else if (this.channel === 'party') {
+      const party: { id: string; name: string; role: string; status: string }[] = social?.party ?? [];
+      feed = party.map((partner) => `<article class="signal-report"><strong>${esc(partner.name)}</strong><p>${esc(partner.role)} · ${esc(partner.status)}</p></article>`).join('') || '<p class="empty">You’re travelling alone.</p>';
+    } else {
+      feed = this.ui.hud.logEntries.slice().reverse().map((entry) => `<article class="signal-report ${esc(entry.kind)}"><time>${Math.floor(entry.time / 60)}:${String(Math.floor(entry.time % 60)).padStart(2, '0')}</time><p>${esc(entry.text)}</p></article>`).join('') || '<p class="empty">No events recorded yet.</p>';
+    }
+    this.show('chat', `<div class="dim" data-act="close"></div><div class="win paper chat-window">${this.head('Road Channel', 'Lastwater', false)}<div class="tabs">${tab}</div><div class="body"><div class="col main reports">${feed}</div><div class="col side report-actions">${side}</div></div></div>`);
   }
 
   private renderHub(c: 'inventory' | 'quests' | 'map' | 'settings') {
@@ -477,7 +517,7 @@ export class Screens {
     const info = saveInfo();
     const ago = info ? Math.max(0, Math.round((Date.now() - info.savedAt) / 60000)) : -1;
     const hub = (act: string, arg: string, ic: string, name: string) => `<div class="hubb" data-act="${act}" data-arg="${arg}">${icon(ic)}${name}</div>`;
-    this.show('small', `<div class="dim" data-act="close"></div><div class="win small paper">${this.head('Paused', '', false)}<div class="body"><div class="col main"><div class="h1">${esc(G.discovery?.areaName || (m ? biomeNameAt(m.pos.x, m.pos.z) : 'Signal Dunes'))}</div><div class="muted">Level ${r?.level ?? 1}${ago >= 0 ? ` &middot; saved ${ago < 1 ? 'just now' : ago + ' min ago'}` : ''}</div><div class="hub">${hub('close', '', 'next', 'Resume')}${hub('tab', 'inventory', 'bag', 'Pack')}${hub('tab', 'quests', 'journal', 'Journal')}${hub('tab', 'map', 'map', 'Chart')}${hub('tab', 'settings', 'settings', 'Settings')}${hub('title', '', 'back', 'Title')}</div><div class="unstuck"><div class="bt sm ghost" data-act="unstuck">Unstuck</div><small>Caught in the rocks? Press again to go back to your last rest.</small></div></div></div></div>`);
+    this.show('small', `<div class="dim" data-act="close"></div><div class="win small paper">${this.head('Paused', '', false)}<div class="body"><div class="col main"><div class="h1">${esc(G.discovery?.areaName || (m ? biomeNameAt(m.pos.x, m.pos.z) : 'Signal Dunes'))}</div><div class="muted">Level ${r?.level ?? 1}${ago >= 0 ? ` &middot; saved ${ago < 1 ? 'just now' : ago + ' min ago'}` : ''}</div><div class="hub">${hub('close', '', 'next', 'Resume')}${hub('tab', 'inventory', 'bag', 'Pack')}${hub('tab', 'quests', 'journal', 'Journal')}${hub('tab', 'map', 'map', 'Chart')}${hub('tab', 'chat', 'journal', 'Road Channel' + (this.ui.chatUnread ? ` · ${this.ui.chatUnread}` : ''))}${hub('tab', 'settings', 'settings', 'Settings')}${hub('title', '', 'back', 'Title')}</div><div class="unstuck"><div class="bt sm ghost" data-act="unstuck">Unstuck</div><small>Caught in the rocks? Press again to go back to your last rest.</small></div></div></div></div>`);
   }
 
   // ---- shop -----------------------------------------------------------------------------------
@@ -618,9 +658,16 @@ export class Screens {
 
   private renderTitle() {
     const info = saveInfo();
-    const when = info ? new Date(info.savedAt) : null;
-    const sv = when ? `Last rest: ${when.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}, ${when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : '';
-    this.show('title', `<div class="dim"></div><div class="logo"><div class="sig">The Long Signal</div><h1>Signal Dunes</h1><div class="rule"></div><p>Something under the sand is singing.</p></div><div class="tmenu">${info ? `<div class="bt gold" data-act="continue">Continue</div><div class="sv">${sv}</div>` : ''}<div class="bt${info ? '' : ' gold'}" data-act="new">${this.armNew ? 'Erase the old journey?' : 'New Game'}</div><div class="bt ghost" data-act="title-settings" style="color:#f6e7c4">Settings</div></div><div class="tfoot">A desert, a whip, a very large secret</div>`);
+    const when = info && info.savedAt > 0 ? new Date(info.savedAt) : null;
+    const saveDate = when ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(when) : '';
+    const dated = when ? `<small><time datetime="${when.toISOString()}">${esc(saveDate)}</time></small>` : '';
+    const ready = (action: string, label: string, primary = false, detail = '') =>
+      `<button type="button" class="title-action${primary ? ' primary' : ''}" data-act="${action}"><span>${label}${detail}</span>${icon('next')}</button>`;
+    const actions = this.armNew
+      ? `<div class="title-confirm"><h2>Begin again?</h2><p>Your last journey${saveDate ? ` from ${esc(saveDate)}` : ''} will be replaced.</p></div>${ready('new-confirm', 'Replace saved journey', true)}${ready('new-cancel', 'Keep my journey')}`
+      : `${info ? ready('continue', 'Continue', true, dated) : ''}${ready('new', 'New Game', !info)}${ready('title-settings', 'Settings')}`;
+    this.show('title', `<div class="dim"></div><div class="arrival-frame" aria-hidden="true"></div><div class="title-inner"><div class="logo title-logo">${seal}<p class="title-kicker">The Long Signal</p><h1 aria-label="Signal Dunes">Signal<br />Dunes</h1><p class="title-hook">Something under the sand is singing.</p></div><nav class="tmenu title-menu" aria-label="Main menu">${actions}</nav></div>`);
+    if (this.armNew) this.scr.title.querySelector<HTMLButtonElement>('[data-act="new-cancel"]')?.focus({ preventScroll: true });
   }
 
   private renderDeath() {
@@ -635,6 +682,22 @@ export class Screens {
     haptic('light');
     switch (name) {
       case 'close': this.close(); return;
+      case 'context-use': {
+        this.hide();
+        if (!G.interact?.useNearby?.(arg)) this.ui.toast('Move closer to interact.', 'warn');
+        return;
+      }
+      case 'channel': this.channel = arg as typeof this.channel; break;
+      case 'reply':
+        if (G.social?.reply?.(arg)) G.social.markRead?.();
+        break;
+      case 'report-site': {
+        const site = G.social?.messages?.find((message: { id: number }) => message.id === Number(arg))?.site;
+        if (!site) return;
+        this.ui.chartPin = { x: site.x, z: site.z, label: site.name, questId: 'report', kind: 'side' };
+        this.open('map');
+        return;
+      }
       case 'tab': G.audio?.play?.('ui_tab'); this.open(arg as Panel); return;
       case 'item': this.sel = this.sel === arg && this.ui.layout === 'portrait' ? null : arg; break;
       case 'equip': if (r.equip(arg)) this.sel = arg; break;
@@ -664,8 +727,10 @@ export class Screens {
       case 'title': this.open('title'); return;
       case 'title-settings': this.cur = 'settings'; this.fromTitle = true; break;
       case 'continue': this.hide(); G.audio?.unlock?.(); return;
+      case 'new-cancel': this.armNew = false; break;
+      case 'new-confirm': if (this.armNew) this.startNew(); return;
       case 'new':
-        if (hasSave() && !this.armNew) {
+        if (hasSave()) {
           this.armNew = true;
           break;
         }
@@ -716,6 +781,8 @@ export class Screens {
       (G.cam as any)?.snap?.(s.yaw, -0.06);
     }
     this.ui.zoneMap.reset();
+    this.ui.chartPin = null;
+    this.ui.hud.resetTips();
     this.sel = this.selQuest = null;
     this.hide();
     G.audio?.unlock?.();

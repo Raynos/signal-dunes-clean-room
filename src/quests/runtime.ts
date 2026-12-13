@@ -88,7 +88,9 @@ export const NPC_MOVES: Record<string, { flag: string; x: number; z: number; yaw
   imra: { flag: 'imra_at_lastwater', x: -2, z: 26, yaw: 2.2 },
 };
 
-export function npcHome(id: string): { x: number; z: number } | null {
+export function npcHome(id: string): { x: number; z: number; y?: number } | null {
+  const actor = G.npcs?.get?.(id);
+  if (actor) return { x: actor.pos.x, y: actor.pos.y, z: actor.pos.z };
   const mv = NPC_MOVES[id];
   if (mv && G.story?.has(mv.flag)) return { x: mv.x, z: mv.z };
   const n = NPC[id];

@@ -8,6 +8,8 @@ import type { Actor } from '../entities/actor';
 import { icon } from './icons';
 import { Cell, Flags, clamp01, el } from './dom';
 import type { UI } from './index';
+import { raycastWorld } from '../core/physics';
+import { threatBand } from './hudPolicy';
 
 interface Plate {
   el: HTMLElement;
@@ -43,10 +45,15 @@ export class WorldUI {
   private grap: HTMLElement;
   private grapF: Flags;
   private grapTf = '';
+  private grappleLabel: Cell;
+  private lockBracket: HTMLElement;
+  private lockTf = '';
   private pickT = 0;
   private frame = 0;
   private sx = 0; private sy = 0; private depth = 0;
   private cands: { a: Actor; d: number }[] = [];
+  private usedPlateX = new Float32Array(NP_MAX);
+  private usedPlateY = new Float32Array(NP_MAX);
 
   constructor(private ui: UI) {
     const w = ui.worldLayer;
@@ -70,9 +77,12 @@ export class WorldUI {
       this.wps.push({ el: e, f: new Flags(e), pin: e.querySelector('.pin')!, dist: new Cell(e.querySelector('.dist')!), a: new Cell(e, '--a'), kind: '', tf: '' });
       w.appendChild(e);
     }
-    this.grap = el('w-grap', icon('grapple'));
+    this.grap = el('w-grap', `${icon('grapple')}<span></span>`);
     this.grapF = new Flags(this.grap);
-    w.appendChild(this.grap);
+    this.grappleLabel = new Cell(this.grap.querySelector('span')!);
+    this.lockBracket = el('w-lock-bracket', '<i></i><i></i>');
+    this.lockBracket.hidden = true;
+    w.append(this.grap, this.lockBracket);
 
     const ev = G.events;
     ev.on('combat:hit', (p) => {
@@ -86,14 +96,54 @@ export class WorldUI {
       const n = Math.round(p.amount);
       this.number(p.x, p.y + (p.kind === 'taken' ? 1.5 : 1.9), p.z, p.kind === 'taken' ? `-${n}` : p.kind === 'xp' ? `+${n} XP` : `+${n}`, p.kind);
     });
-    ev.on('actor:died', (p) => {
-      if (p.xp > 0 && p.killer?.kind === 'player') this.number(p.actor.pos.x, p.actor.pos.y + 1.4, p.actor.pos.z, `+${p.xp} XP`, 'xp');
-    });
   }
 
   onLayout() {
     for (const p of this.plates) p.tf = '';
     for (const w of this.wps) w.tf = '';
+  }
+
+  private targetAt(x: number, y: number, lockedOnly: boolean): Actor | null {
+    const cam = G.camera, motor = G.motor;
+    if (!cam || !motor) return null;
+    _inv.copy(cam.matrixWorld).invert();
+    let best: Actor | null = null;
+    let score = 1;
+    for (const a of G.actors.list) {
+      if (!a.alive || !a.targetable || a.faction !== 'hostile' || a.kind === 'player') continue;
+      const locked = a === G.combat?.lockTarget;
+      if ((lockedOnly && !locked) || Math.hypot(a.pos.x - motor.pos.x, a.pos.z - motor.pos.z) > 55) continue;
+      a.headPoint(_v);
+      const worldX = _v.x, worldY = (_v.y + a.pos.y) * 0.5, worldZ = _v.z;
+      if (!this.project(worldX, worldY, worldZ) || this.sx < 0 || this.sx > this.ui.w || this.sy < 0 || this.sy > this.ui.h) continue;
+      const centerX = this.sx, centerY = this.sy;
+      this.project(worldX, a.pos.y, worldZ);
+      const radius = Math.min(64, Math.max(26, Math.abs(this.sy - centerY) * 0.72));
+      const height = Math.max(radius, Math.abs(this.sy - centerY) + 12);
+      const relative = Math.hypot((x - centerX) / radius, (y - centerY) / height);
+      if (relative >= score) continue;
+      const dx = worldX - cam.position.x, dy = worldY - cam.position.y, dz = worldZ - cam.position.z;
+      const d = Math.hypot(dx, dy, dz);
+      if (d > 0.5 && raycastWorld(cam.position.x, cam.position.y, cam.position.z, dx / d, dy / d, dz / d, d - 0.25).hit) continue;
+      score = relative;
+      best = a;
+    }
+    return best;
+  }
+
+  lockedAt(x: number, y: number): boolean {
+    return !!G.combat?.lockTarget && !!this.targetAt(x, y, true);
+  }
+
+  tapTarget(x: number, y: number) {
+    const selected = this.targetAt(x, y, false);
+    if (!selected) return;
+    const combat = G.combat as any;
+    if (combat?.lockOn) combat.lockOn(selected === combat.lockTarget ? null : selected);
+    else {
+      G.input.virtualPress('lock', true);
+      G.input.virtualPress('lock', false);
+    }
   }
 
   /** Float a number at a world point. */
@@ -142,6 +192,7 @@ export class WorldUI {
     this.movePlates();
     this.updateWaypoints();
     this.updateGrapple();
+    this.updateLock();
   }
 
   // ---- nameplates -----------------------------------------------------------------------------
@@ -179,6 +230,7 @@ export class WorldUI {
     const stamp = this.frame;
     const lvl = G.rpg?.level ?? 1;
     const bossOn = !!G.boss?.active;
+    const touch = this.ui.layout !== 'desktop';
     const cands = this.cands;
     cands.length = 0;
     if (actors) {
@@ -188,12 +240,13 @@ export class WorldUI {
         if (a.rank === 'boss' && bossOn) continue;
         const d = Math.hypot(a.pos.x - m.pos.x, a.pos.z - m.pos.z);
         const hot = a.sinceHit < 8 || a === c?.lockTarget || a === c?.softTarget;
-        if (d > (hot ? 60 : a.rank === 'normal' ? 26 : 40)) continue;
-        cands.push({ a, d: hot ? d * 0.5 : d });
+        if (d > (hot ? 55 : a.rank === 'normal' ? 13 : 26)) continue;
+        if (touch && a.rank === 'normal' && !hot) continue;
+        cands.push({ a, d: a === c?.lockTarget ? -100 : hot ? d * 0.45 : d });
       }
       cands.sort((x, y) => x.d - y.d);
     }
-    const n = Math.min(cands.length, NP_MAX - 3);
+    const n = Math.min(cands.length, touch ? 1 : 4);
     for (let i = 0; i < n; i++) {
       const a = cands[i].a;
       const p = this.claim(a.id);
@@ -204,8 +257,7 @@ export class WorldUI {
         p.name.set(a.name);
         p.lv.set(a.level);
         const d = a.level - lvl;
-        p.lvF.set('hard', d >= 3);
-        p.lvF.set('easy', d <= -3);
+        p.lvF.el.dataset.band = threatBand(d);
         p.rank.set(a.rank === 'boss' ? 'elite' : a.rank);
         p.fac.set('foe');
         p.qm.el.removeAttribute('data-qm');
@@ -214,11 +266,12 @@ export class WorldUI {
       }
     }
     const npcs: any[] | undefined = G.npcs?.list;
-    if (npcs) {
+    if (npcs && !(touch && (G.combat?.inCombat || G.boss?.active))) {
+      let shown = 0;
       for (let i = 0; i < npcs.length; i++) {
         const v = npcs[i];
         const d = Math.hypot(v.pos.x - m.pos.x, v.pos.z - m.pos.z);
-        if (d > (v.marker && v.marker !== 'talk' ? 34 : 14)) continue;
+        if (d > (v.marker && v.marker !== 'talk' ? 18 : 8)) continue;
         const p = this.claim(-(i + 1));
         if (!p) break;
         p.seen = stamp;
@@ -239,6 +292,7 @@ export class WorldUI {
           p.qm.el.removeAttribute('data-qm');
           p.qm.reset();
         }
+        if (++shown >= (touch ? 2 : 4)) break;
       }
     }
     for (const p of this.plates) if (p.key !== 0 && p.seen !== stamp) this.free(p);
@@ -246,6 +300,7 @@ export class WorldUI {
 
   private movePlates() {
     const W = this.ui.w, H = this.ui.h;
+    let used = 0;
     for (const p of this.plates) {
       if (p.key === 0) continue;
       let ok: boolean;
@@ -267,9 +322,14 @@ export class WorldUI {
         const v = p.npc;
         ok = this.project(v.pos.x, v.pos.y + 2.25, v.pos.z);
       }
-      const vis = ok && this.sx > -80 && this.sx < W + 80 && this.sy > -40 && this.sy < H + 60;
+      let vis = ok && this.sx > 28 && this.sx < W - 28 && this.sy > 45 && this.sy < H - 50;
+      if (vis) {
+        for (let i = 0; i < used; i++) if (Math.abs(this.sx - this.usedPlateX[i]) < 93 && Math.abs(this.sy - this.usedPlateY[i]) < 33) { vis = false; break; }
+      }
       p.f.set('on', vis);
       if (!vis) continue;
+      this.usedPlateX[used] = this.sx;
+      this.usedPlateY[used++] = this.sy;
       const s = Math.max(0.62, Math.min(1, 9 / Math.max(1, this.depth)));
       const tf = `translate3d(${this.sx.toFixed(1)}px,${this.sy.toFixed(1)}px,0) translateY(-100%) scale(${s.toFixed(2)})`;
       if (tf !== p.tf) {
@@ -312,7 +372,7 @@ export class WorldUI {
   // ---- quest waypoints ------------------------------------------------------------------------
 
   private updateWaypoints() {
-    const ways = this.ui.hud.waypoints;
+    const ways = this.ui.root.dataset.combat === '1' ? [] : this.ui.hud.waypoints;
     const m = G.motor;
     const W = this.ui.w, H = this.ui.h, rem = 10 * this.ui.scale;
     const portrait = this.ui.layout === 'portrait';
@@ -359,7 +419,8 @@ export class WorldUI {
         w.f.set('bounty', q.kind === 'bounty');
         w.f.set('happening', q.kind === 'happening');
       }
-      w.dist.set(dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m');
+      const routeDistance = this.ui.hud.route?.distance ?? dist;
+      w.dist.set(routeDistance >= 1000 ? (routeDistance / 1000).toFixed(1) + ' km' : Math.round(routeDistance) + ' m');
       const tf = `translate3d(${x.toFixed(1)}px,${sy.toFixed(1)}px,0)`;
       if (tf !== w.tf) {
         w.tf = tf;
@@ -369,14 +430,30 @@ export class WorldUI {
   }
 
   private updateGrapple() {
-    const g: THREE.Vector3 | null = (G.combat as any)?.grappleCandidate ?? null;
-    const ok = !!g && this.project(g.x, g.y, g.z);
+    const c = G.combat as any;
+    const g: THREE.Vector3 | null = c?.grappleCandidate ?? null;
+    const ok = !!g && this.project(g.x, g.y, g.z) && this.sx > 25 && this.sy > 50 && this.sx < this.ui.w - 25 && this.sy < this.ui.h - 65;
     this.grapF.set('on', ok);
     if (!ok) return;
+    this.grappleLabel.set(c.lashHint ?? '');
     const tf = `translate3d(${this.sx.toFixed(1)}px,${this.sy.toFixed(1)}px,0)`;
     if (tf !== this.grapTf) {
       this.grapTf = tf;
       this.grap.style.transform = tf;
+    }
+  }
+
+  private updateLock() {
+    const actor = G.combat?.lockTarget as Actor | null;
+    if (!actor?.alive) { this.lockBracket.hidden = true; return; }
+    actor.headPoint(_v);
+    const visible = this.project(_v.x, (_v.y + actor.pos.y) * 0.5, _v.z) && this.sx > 24 && this.sy > 48 && this.sx < this.ui.w - 24 && this.sy < this.ui.h - 48;
+    this.lockBracket.hidden = !visible;
+    if (!visible) return;
+    const transform = `translate3d(${this.sx.toFixed(1)}px,${this.sy.toFixed(1)}px,0)`;
+    if (transform !== this.lockTf) {
+      this.lockTf = transform;
+      this.lockBracket.style.transform = transform;
     }
   }
 }

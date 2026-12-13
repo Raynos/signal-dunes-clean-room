@@ -1,0 +1,151 @@
+import { G } from '../core/g';
+import { bearingName, POI, TOWN } from '../world/zone';
+import type { Site } from './content/happenings';
+import { emit } from './runtime';
+
+export type RoadOutcome = 'saved' | 'lost' | 'ignored' | 'resumed' | 'rescued' | 'evacuation';
+export interface CaravanParticipant { id: string; name: string; task: string }
+
+const NAMES = ['left flank', 'rear wheel', 'right flank', 'lead traces'] as const;
+const PRESSURE_START = [1.2, 19, 37, 55];
+const TOWN_REPAIR = { x: -11, z: 46 };
+const freezeNames = [{ id: 'drover', name: 'Salek', task: 'holding the lead' }, { id: 'mechanic', name: 'Nadi', task: 'patching the wagon' }];
+const dist = (a: Site, b: Site) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** The 75-second approach and 70-second defense share one wagon and its surviving harness. */
+export class CaravanEvent {
+  condition = 100;
+  stage: 'approach' | 'defend' = 'approach';
+  flank: typeof NAMES[number] = NAMES[0];
+  flankBearing = '';
+  flankPoint: Site;
+  timeToWave = 0;
+  arrived = false;
+  traceSnagged = true;
+  repairs = 0;
+  readonly participants: CaravanParticipant[] = freezeNames.map((x) => ({ ...x }));
+  private readonly dir: [number, number];
+  private readonly offset: [number, number];
+  private elapsed = 0;
+  private defense = 0;
+  private wave = -1;
+  private threatened = -1;
+  private repairSafe = 0;
+  private registration = false;
+  private readonly trace: Site;
+  private readonly wheel: Site;
+
+  constructor(readonly site: Site) {
+    const d = dist(site, TOWN) || 1;
+    this.dir = [(TOWN.x - site.x) / d, (TOWN.z - site.z) / d];
+    this.offset = [-this.dir[1], this.dir[0]];
+    this.trace = this.around(5.5, 1.9);
+    this.wheel = this.around(-0.6, -2.2);
+    this.flankPoint = this.around(0, -10);
+    this.setFlank(0);
+    this.register();
+    this.announce();
+  }
+
+  private around(advance: number, side: number): Site {
+    return { x: this.site.x + advance * this.dir[0] + side * this.offset[0], z: this.site.z + advance * this.dir[1] + side * this.offset[1] };
+  }
+
+  private register(): void {
+    if (this.registration || !G.interact) return;
+    this.registration = true;
+    G.interact.add({
+      id: 'caravan_snag', kind: 'cut', group: 'happening', ...this.trace, radius: 2.9, prompt: 'Cut the snagged lead trace',
+      enabled: () => this.stage === 'defend' && this.traceSnagged,
+      onUse: () => this.cutTrace(),
+    });
+    G.interact.add({
+      id: 'caravan_wheel', kind: 'repair', group: 'happening', ...this.wheel, radius: 2.5, prompt: 'Brace the wheel while Nadi sets the pin',
+      enabled: () => this.stage === 'defend' && this.condition < 94 && this.repairs < 3 && this.repairSafe <= 0,
+      onUse: () => this.repair(),
+    });
+  }
+
+  private announce(): void {
+    const { x, z } = this.site;
+    const y = G.terrain?.heightAt?.(x, z) ?? 0;
+    G.audio?.play('happening_horn', { x, y: y + 3, z, vol: 0.9 });
+    emit('story:cue', { id: 'caravan_signal', arg: `${x},${z}` });
+  }
+
+  cutTrace(): boolean {
+    if (!this.traceSnagged || this.stage !== 'defend') return false;
+    this.traceSnagged = false;
+    this.condition = Math.min(100, this.condition + 8);
+    this.participants[0].task = 'leading the camels clear';
+    emit('story:cue', { id: 'caravan_cut_trace', arg: `${this.trace.x},${this.trace.z}` });
+    return true;
+  }
+
+  repair(): boolean {
+    if (this.stage !== 'defend' || this.condition >= 94 || this.repairs >= 3 || this.repairSafe > 0) return false;
+    this.repairs++;
+    this.condition = Math.min(100, this.condition + 17);
+    this.repairSafe = 10;
+    this.participants[1].task = 'seating a new wheel pin';
+    emit('story:cue', { id: 'caravan_wheel_braced', arg: `${this.wheel.x},${this.wheel.z}` });
+    return true;
+  }
+
+  private setFlank(i: number): void {
+    this.flank = NAMES[i];
+    this.flankPoint = [this.around(1, -12), this.around(-11, 0), this.around(1, 12), this.around(11, 0)][i];
+    this.flankBearing = bearingName(this.flankPoint.x - this.site.x, this.flankPoint.z - this.site.z);
+  }
+
+  update(dt: number, step: string): void {
+    this.register();
+    this.elapsed += dt;
+    if (step !== 'defend') {
+      this.condition = Math.max(60, 100 - this.elapsed * 0.48);
+      this.timeToWave = Math.max(0, 75 - this.elapsed);
+      return;
+    }
+    if (this.stage !== 'defend') {
+      this.stage = 'defend';
+      this.arrived = true;
+      this.participants.push({ id: 'player', name: 'You', task: 'holding the wagon' });
+    }
+    this.defense += dt;
+    this.repairSafe -= dt;
+    const next = PRESSURE_START.findIndex((t) => t > this.defense);
+    const wave = next === -1 ? PRESSURE_START.length - 1 : next - 1;
+    this.timeToWave = next < 0 ? 0 : PRESSURE_START[next] - this.defense;
+    if (next >= 0 && this.timeToWave <= 3 && this.threatened !== next) {
+      this.threatened = next;
+      this.setFlank(next);
+      emit('story:cue', { id: 'caravan_flank', arg: `${this.flankPoint.x},${this.flankPoint.z}` });
+    }
+    if (wave !== this.wave) {
+      this.wave = wave;
+      this.participants[1].task = 'patching the wagon';
+      if (wave >= 0) this.setFlank(wave);
+    }
+    const p = G.motor?.pos;
+    const playerFlank = !!p && dist(p, this.flankPoint) < 8;
+    const alive = G.actors?.list.filter((a) => a.alive && a.faction === 'hostile' && typeof (a as any).tag === 'string' && (a as any).tag.startsWith('hap_caravan_attack') && dist(a.pos, this.site) < 24).length ?? 0;
+    const caughtPressure = wave >= 0 && this.defense - PRESSURE_START[wave] < 9;
+    if (caughtPressure && !playerFlank && this.repairSafe <= 0) {
+      this.condition = Math.max(0, this.condition - (this.traceSnagged ? 1.4 : 0.8) * Math.min(3, alive) * dt);
+    }
+    const registered = new Set(this.participants.map((p) => p.id));
+    for (const ally of G.social?.people ?? []) {
+      if (!registered.has(ally.id) && dist(ally.pos, this.site) < 16) this.participants.push({ id: ally.id, name: ally.name, task: ally.status });
+    }
+    this.participants[2].task = playerFlank ? `watching ${this.flank}` : 'holding the wagon';
+    if (this.condition <= 0) G.story?.set('happening_caravan_lost', true);
+  }
+
+  finish(): void {
+    G.interact?.remove?.('caravan_snag');
+    G.interact?.remove?.('caravan_wheel');
+  }
+
+  static shadeSpot = TOWN_REPAIR;
+  static rescueSpot = { x: POI.lastwater.x - 2, z: 48 };
+}

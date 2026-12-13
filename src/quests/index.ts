@@ -9,6 +9,7 @@ import { Dialogue } from './dialogue';
 import { Bounties } from './bounties';
 import { Happenings } from './happenings';
 import { Collectibles } from './collectibles';
+import { Journey } from './journey';
 import { MAIN_QUEST } from './content/mainQuest';
 import { SIDE_QUESTS } from './content/sideQuests';
 import { NPC_SCRIPTS } from './content/npcDialogue';
@@ -26,6 +27,7 @@ export interface QuestRuntime {
   bounties: Bounties;
   happenings: Happenings;
   collectibles: Collectibles;
+  journey: Journey;
   update(dt: number): void;
   /** Hand in rpg/save.ts `registerSave`. Story loads first so quests see the right flags. */
   registerSaves(registerSave: (key: string, h: SaveHandlerLike) => void): void;
@@ -44,22 +46,26 @@ export function initQuests(): QuestRuntime {
   G.happenings = happenings;
   const collectibles = new Collectibles();
   G.collectibles = collectibles;
+  const journey = new Journey();
+  G.journey = journey;
   // Register content last: chapter 1 auto-starts as soon as it is registered.
   quests.register([...MAIN_QUEST, ...SIDE_QUESTS]);
 
   return {
-    story, quests, dialog, bounties, happenings, collectibles,
+    story, quests, dialog, bounties, happenings, collectibles, journey,
     update(dt: number) {
       quests.update(dt);
       bounties.update(dt);
       happenings.update(dt);
       collectibles.update(dt);
+      journey.update(dt);
     },
     registerSaves(registerSave) {
       registerSave('story', { save: () => story.serialize(), load: (d) => story.deserialize(d), reset: () => story.reset() });
       registerSave('collectibles', { save: () => collectibles.serialize(), load: (d) => collectibles.deserialize(d), reset: () => collectibles.reset() });
       registerSave('quests', { save: () => quests.serialize(), load: (d) => quests.deserialize(d), reset: () => quests.reset() });
       registerSave('bounties', { save: () => bounties.serialize(), load: (d) => bounties.deserialize(d), reset: () => bounties.reset() });
+      registerSave('journey', { save: () => journey.serialize(), load: (d) => journey.deserialize(d), reset: () => journey.reset() });
       registerSave('happenings', { save: () => happenings.serialize(), load: (d) => happenings.deserialize(d), reset: () => happenings.reset() });
     },
   };

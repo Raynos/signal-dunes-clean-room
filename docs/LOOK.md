@@ -1,0 +1,84 @@
+# Signal Dunes | The long shadow
+
+A wind-carved desert kept alive by hand. Low dawn for First Sight, clear midday for the Erg test, warm market stone, blue-green water and deep indigo shade at the well, cool open sky above storms. The sun, a struck rim, a wet glint or an actual lamp owns the brightest point. Keep the heroine's cobalt and gold, the living dune ripples, layered cliffs, mountain scale and road lines. Keep timing, collision and sightlines honest. [Build status and stop rule](REMASTER-PLAN.md) · [game](V2-PLAN.md) · [technical source](HOW-TO-GRAPHICS-BIBLE.md).
+
+## Read receipts
+
+The remaster note, ten laws, §§1–3, 5, 7 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
+
+| Section | Interface | Initial values and traps |
+|---|---|---|
+| §1.1, §1.6–1.8 | WebGLRenderer vs WebGPURenderer, GLSL port audit | 10 hand shader constructors, 8 compile hook assignments, four shared fog chunks. One tone map. Unsupported built-in hooks would silently disappear. Test the worst view. |
+| §1.2 | Quality before world creation | Explicit phone 2, desktop 3. 2× DPR cap. 184 draws / 671k guard on phone tier, 600 / 2.65M on desktop. Desktop measurements only. |
+| §1.3, §1.8b | Named shader patches | Use shared GLSL, visible fallback and fail on lost chunk. No renderer swap for a single effect. |
+| §1.4–1.4c | Static and rig culling | Start 24 m cells, 75/150 m far thresholds, 0.15/0.30 m error, conservative animation bounds and caster sweep. Count triangles too. |
+| §1.5 | Warm the actual offscreen render target | Draw first frame under loading art. Budget HUD and construction separately. Record stalls above 50 ms. |
+| §1.8c–1.9 | Pinned scale and renderer accounting | Pinned res=1 for comparisons. Count renderBufferDirect by target and shadow map. Fixed clock only measures work. |
+| §2.1–2.3 | Static far map plus light-space snapped near sun | Near 68 m/2048, zone 2048–4096 cached. Combine visibility with minimum. Avoid multiplying overlapping shadows. |
+| §2.4 | Contact occlusion | Disc 0.42–1.8 m by footprint and distance from floor, use depth for creases on desktop. No soot in haze. |
+| §2.5–2.6c | Sky and ground irradiance | Start 10 visibility rays, 15 m. Ease the interior switch. Tint reflected sand and lift skin in shade. |
+| §2.7–2.8 | Baked lantern spill | 0xffb866 vs moon blue, decay 1.6, radius below twice the height. Room mask to prevent leaks. |
+| §2.9–2.10 | Sun, sky, wrap | Neutralise direct daylight 35%, put colour in ground bounce and sky. Grey the wrapped fill halfway. |
+| §3.1–3.2 | Shared sky radiance and extinction | Clear first 12 m. Azimuth-driven horizon, height scale 46 m, 0.86 cap before distant merge. |
+| §3.3–3.4 | Wind-combed deck and billow formations | 512² noise, drift 0.0022, two extinction steps, torn edges. No radial streaks or unlit cells. |
+| §3.5–3.7 | Shaft strength, storm and night | Use open sky, near-dark and far-light dust, cold gap at height. Dim additive particles instead of colouring. |
+| §5.1, §5.3, §5.10 | Far silhouette | 3 m normals, bend ridges, 4 m rows at the edge. Filter out frequencies under two cells. |
+| §5.2 | Height data and collision | Probe each slope at 500/1024 m. Keep voluntary slides and reject forced slides in the hunt. |
+| §5.4–5.6 | Tilted shelves and spurs | Share CPU and shader dip, 7.5–11 m beds, 10–20 m outcrops, keep routes and climbing anchors clear. |
+| §5.7–5.8 | Blended normals and curvature | 40% face on sides, 10% top. Reject over 2.4 m second differences at 3/6/9 m. |
+| §5.9, §5.11–5.13 | Buildings, cave and detail | 0.21 m courses, independent hashes, 0.02–0.11 m veins. No new draws for courses. |
+| §7.1–7.4 | Parameterised weighted head and hands | Shared skeleton, 14+ sides on curved sleeves, 4 influences, dark irises. Inspect deformation and back. |
+| §7.5–7.9 | Skin, lid and expression material | Separate eye regions, 0.3 s attention, weighted corners. Inspect in side light and dialogue. |
+| §7.10 | Bounded skinned mesh | Bind sphere ×1.5 + 1.5 m in object space. Check every gait and projected shadow. |
+| §7.11–7.12 | Code bodies and garment construction | Model silhouettes first. Layered cloth, thick lids. Test against actual rig. |
+| §11.2, §11.5, §11.9 | Evidence and targets | All original lenses. Additional unassisted input and anonymous review separate from staged or generated work. Five gaps max per reference. |
+
+## Baseline and directions
+
+V1 source `080ac79`, plan `e209813`, preserved production output. Plain desktop New Game lost health at 3.38 simulation seconds with four hostiles within 11 m and died by 18.31, 93.29 and 116.28 s without input. First Sight under V1's q=2 at 1440×900 submitted 148 draws and 1,249,498 triangles including 38/375,369 shadow and 12/12 post. The tall viewport submitted 141/1,158,978. The primary problem is wasted geometry and uniform shading. See [the original 25 lenses](media/golden/README.md).
+
+Hold **First Sight**, **Well-Pool** and the **wreck** as principal proof views. Keep the Pulpit, Erg from Above, day and night markets, undercroft, three boss approaches and bench views in the regression set. Use `node tools/look/lenses.mjs --out shots/now golden/` on port 5462. Add `--v1` for a preserved build on 5471. For plain play, `node tools/look/road.mjs http://127.0.0.1:5462/ shots/road 900`. The driver sends browser inputs and reads state. It has route knowledge. A human test is still owed.
+
+### Photographic references before lighting
+
+These rough measurements are projected in the photograph, not surveyed world dimensions. Measure shadow / caster height in image space. Horizon y and sky area are percentages of the frame from the top and of the whole frame respectively. For the value steps sample a 100×100 area reduction, weight sRGB by 0.213/0.715/0.072 and round on 0–255. S is HSV saturation of the distant land sample. Use these to check depth separation and scale. Real shadows are longer than some of these foreshortened projections.
+
+| Photograph | Shadow / height | Horizon y | Near to far Y′ | S | Sky |
+|---|---:|---:|---|---:|---:|
+| [Moroccan Explorations, guide and camel](https://www.tripadvisor.es/Attraction_Review-g293734-d27933780-Reviews-Moroccan_Explorations-Marrakech_Marrakech_Safi.html) | ~1.4, guide | ~8% | 93 → 152 → 171 | 21% | ~7% |
+| [Adam Weist, Martian Daybreak](https://www.adamweist.com/shop/martian-daybreak) | ~2.1, sloping foreground rock, tip partly outside frame | ~16% | 40 → 104 → 130 | 21% | ~13% |
+| [Jordan, evening rock shelf](https://turistipercaso.it/diari-di-viaggio/giordania-un-paese-da-scoprire.html) | ~1.6, projection from central outcrop | ~53% | 61 → 75 → 86 → 106 | 80% | ~40% |
+
+Inspect [Fint's pool](https://www.trailsofmorocco.com/private-day-trip-to-fint-oasis-from-ouarzazate.html) for reflection breakup and wet rock, [Zagora](https://viaggiarenelmondo.com/blog/zagora-marocco) for cloth turn, lead and muzzle, [dromedaries](https://www.bookmundi.com/ng/morocco-in-april-spring-in-africas-north) for moving silhouettes, [Wadi Rum](https://www.stjernegaard-rejser.dk/blog/de-stoerste-naturoplevelser/) for talus and [Erg Chebbi](https://jonistravelling.com/backpacking-morocco-costs-tips-guide/) for crest scale. Reference photos stay out of the game.
+
+### Registered art targets
+
+[First Sight](look/targets/first-sight.jpg) · [prompt](look/targets/README.md) · [V1 control](media/golden/first-sight-d.jpg). Concept only, never a game frame or source of light values. The apex, antenna, pillar, roofs and moon held to within roughly 1% of the frame. Exclude the new far-left rock shoulder from the brief. At 1440 width, fix 10–35 px buttress cuts, 3–9 px chipped ledges, 30–80 px broken talus silhouettes, 2–8 px crest wisps and a ~135 px featureless moon. Recheck from directly below the same ledge and around the bend.
+
+[Well-Pool](look/targets/well-pool.jpg) · [V1 control](media/golden/well-pool-d.jpg). The gate, counter, Fenn's head and jug lip stay registered. The bridge from here to there calls for 1–4 px split leaflets in 100–230 px crowns, 10–30 px counter joinery and rope lashings, 2–10 px fired rim/glaze breaks, 3–12 px paver seams catching water and a broken bank with reflected walls and fronds over the 850 px expanse of water.
+
+### Renderer probe
+
+[Full V1 counts](look/baseline/counts-v1.json) · [first tier controls](look/baseline/counts-tier.json). All 75 V1 controls captured, 0 capture failures. Boss Dusk reached 268 draws in landscape. The Pulpit reached 1,369,887 triangles including shadows. V1's default one-draw batches put the entire desert dressing into both the near shadow and the camera. The Well-Pool consequently paid for 91,788 wild rock triangles twice and 81,990 wild prop triangles twice. Most of that is outside of the lens. Human meshes also explicitly skip frustum tests.
+
+Run `node tools/look/lenses.mjs --probe-webgpu --views d,p golden/boss-dusk` from the Vite look server. Both the WebGL backend and WebGPU backend initialize. On desktop the bridge counted 69 visible material instances that use ShaderMaterial or compile hooks in the world and composite. NodeBuilder reported ShaderMaterial incompatible. This loses the displaced ground, sky, water and post. Separate constructor identities across the dev build also caused light warnings, which are not counted as blockers. The incomplete image recorded 211 land draws plus two on the second pass, without the original shadows. No equivalent performance comparison is possible. Retain WebGLRenderer and the shared patch path. The old release stays available at 080ac79.
+
+### Static visibility and wreck
+
+[Same ten views after tile selection](look/baseline/counts-tiles.json). World geometry is split into 10–14 m index regions with independent visibility for the shadow and eye. The Well-Pool fell from 1,177,706 to 703,126 desktop triangles and 1,162,932 to 657,419 portrait with identical JPEGs for both. First Sight fell by 406,566 desktop and 468,602 portrait triangles. Compare with `node tools/look/diff.mjs shots/before shots/after`. The Pulpit also comes under the provisional triangle budget, Boss Dusk remains over on phone. [At 120.89 s](look/baseline/idle-safe.jpg) health was still 120/120 on plain desktop, no attack reservation or deaths, checked every second. The [earlier death](look/baseline/idle-death.jpg) occurred without input.
+
+Bounded rigs saved 41–84 draws and 197,204–361,584 triangles across ten desktop/portrait views against the same revision with `--q nocull=rigs`. Each pair returned a normalized RMSE of zero. These fixed views do not certify moving limbs. Earlier shots compared across the story merge changed weather presets at the opening. Repeat with preview pins after the clock change.
+
+### The wreck from the standard gameplay lens
+
+[V1](look/baseline/wreck.jpg) · [art target](look/targets/wreck.jpg). Keep the same camera, hood position and sightline. The generated boots extend ~40 px past the body at 1440 width. Inspect the actual floor and gait for contact. Keep the real open space on the left of the mountain. Aim for 3–10 px folding edges on the hood and capelet, tapering scarf strips of different lengths, grounded boots and fastenings with shadows, 1–3 px tent ropes and patch seams, crescents of swept rubble and impressions along the track.
+
+### Plain V1 road and lighting comparison
+
+[15-minute V1 route](look/baseline/road-v1.jpg). 900.037 s wall clock, 898.08 s simulation. First kill prompt cleared at 4.95 s, water at 11.43, saddle at 12.58, town at 38.19, Nettle prompt at 86.31, then follow the same circuit 24 times. Input driver with route knowledge. Shots at 0.1, 7.2, 20.3, 29.3, 43.8, 60.1, 75, 101.4, 118.9, 180, 281.6, 421.3, 502.9, 634.4, 779.6, 819.7, 856 and 897 simulation seconds.
+
+[Lighting trial](look/baseline/daylight-trials.jpg). Read each row left to right as V1, ochre, opal and silver. The same three geometries at First Sight, Erg from Above and the Pulpit. All three trials run the same V2 code before changing cloud shape. Compared using `--q look=ochre` etc. Opal separates the mountain and foreground without the near-black upper rock of silver or the dusty fill of ochre. Erg still needs a deeper horizon, slope variation and toe shadows. All ten desktop light controls rendered without shader errors. Next replace the radial clouds.
+
+### Clatter's saddle
+
+The combined slopes of the large Razor and transverse dunes reached 40.51° on a one-cell sample within 18 m. Automatic sliding starts at 35°. The new fall line keeps the banked shoulders, tops out at 25.86° on that sample and fades out over 26 m downhill, 37 m uphill. An initial 26 m circular fade created a 54.89° rising rim and was rejected. The test covers every cell inside and two bands of exit bearings along the raised ridge. Other faces beyond it remain slide routes.

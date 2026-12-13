@@ -140,6 +140,8 @@ export interface ScriptChoice {
   effects?: Action[];
   /** Choosing this closes the script WITHOUT completing it (talk objective stays open). */
   abort?: boolean;
+  /** A question can reveal more and return to the decision. */
+  returnToChoices?: boolean;
 }
 
 export interface Script {
