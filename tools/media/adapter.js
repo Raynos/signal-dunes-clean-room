@@ -139,6 +139,7 @@ window.MEDIA_ADAPTER = {
   async hour(mood) {
     const W = this.g.weather;
     this._mood = mood;
+    if ('preview' in W) W.preview = { mood, kind: 'clear', intensity: 0 };
     W.override = mood;
     W.apply(0);
   },
@@ -147,6 +148,7 @@ window.MEDIA_ADAPTER = {
     const W = this.g.weather;
     const o = typeof kind === 'object' ? kind : { kind, intensity: kind === 'clear' ? 0 : 1 };
     this._weather = o;
+    if (W.preview) Object.assign(W.preview, { kind: o.kind, intensity: o.intensity ?? 1 });
     W.set(o.kind, o.intensity ?? 1, 0);
   },
   /** run the sky, fog and wind until they settle on the held mood and weather */
