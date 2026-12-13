@@ -235,6 +235,22 @@ export class Routes {
   /** Cheap first choice before a called camel searches for bends around buildings. */
   rideLine(from: Place, to: Place): boolean { return this.clear(from, to, true); }
 
+  /** Try small reverse searches first and leave the full searches to separate frames. */
+  *recallPath(from: Place, to: Place): Generator<void, RoutePoint[] | null> {
+    const start = point(from.x,from.z,'Call approach',from.y);
+    const goal = point(to.x,to.z,'Meet the caller',to.y);
+    const reverse = this.search(to,start,GRID,true,240);
+    if (reverse) {
+      const approach = [...reverse.slice(0,-1).reverse(),goal];
+      if (approach.every((turn,i)=>this.clear(i ? approach[i-1] : from,turn,true))) return approach;
+    }
+    yield;
+    const broad = this.search(from,goal,GRID,true,1900);
+    if (broad || dist2(from,to) >= 80) return broad;
+    yield;
+    return this.search(from,goal,FINE,true,1800);
+  }
+
   private singerEvacuation(pin: RoutePin): RouteView | null {
     const singer = G.singer, wagon = G.happenings?.intercept;
     if (!singer?.riding || !singer.nav?.built || wagon?.status !== 'moving') {

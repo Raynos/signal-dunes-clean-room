@@ -41,6 +41,7 @@ test('Patience answers a far-away whistle from the well and waits on dry, reacha
   patience.placeAt(-148.94,73.31,0);
   try {
     expect(camels.callMount()).toBe(true);
+    for (let i=0; i<20 && !camels.called; i++) camels.update(1/60);
     expect(camels.called).toBe(patience);
     expect(Math.hypot(patience.pos.x - 16.43,patience.pos.z + 5.14)).toBeGreaterThan(2);
     for (let i=0;i<60*34 && camels.called;i++) {
