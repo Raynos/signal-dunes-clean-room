@@ -686,7 +686,9 @@ export function makeHeldWeapon(cls: string, rarity = 0): THREE.Mesh | null {
       default: ok = false;
     }
     const proto = ok ? k.mesh() : null;
-    proto?.traverse((m) => { m.castShadow = true; m.frustumCulled = false; });
+    // Third-person fittings can use their exact mesh bounds. Keep the
+    // independent eye-space arms out of world-space culling.
+    proto?.traverse((m) => { m.castShadow = true; m.frustumCulled = true; });
     heldCache.set(key, proto);
   }
   const proto = heldCache.get(key);

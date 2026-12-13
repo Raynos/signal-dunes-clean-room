@@ -269,6 +269,12 @@ export class Combat implements CombatApi {
     return this._stance;
   }
 
+  get aimedAtGrip() {
+    const choice=this.lash.choice;
+    return choice?.kind==='custom' || choice?.kind==='lip' ||
+      (this.acting && this.act.type==='grapple');
+  }
+
   get action(): { id: string; anim: string; t: number; dur: number; phase: Phase } | null {
     if (!this.acting) return null;
     const a = this.act;

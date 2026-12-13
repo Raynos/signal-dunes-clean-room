@@ -101,7 +101,7 @@ export class MountainSurvey {
     if(here)return;
     const grip=layer.grip;
     const inRange=Math.hypot(grip.x-origin.x,grip.z-origin.z)<=LIP_RANGE &&
-        grip.y-origin.y<=T.grappleMaxRise;
+        grip.y-origin.y<=(layer.maxRise??T.grappleMaxRise);
     const clear=inRange && layer.visible();
     this.sphere(grip,.58,clear?MINT:inRange?RED:BLUE);
     if(!clear)return;

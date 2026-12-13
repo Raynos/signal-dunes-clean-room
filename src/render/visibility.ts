@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { cliffIndices, cuts, propCuts, propIndices } from './geology';
 
 type Indices = Uint16Array | Uint32Array;
-type Tile = { bounds: THREE.Box3; start: number; end: number; cuts?: Indices[] };
-interface Table { source: Indices; tiles: Tile[] }
+type Tile = { bounds: THREE.Box3; start: number; end: number; cuts?: Indices[]; hidden?: boolean };
+export interface Table { source: Indices; tiles: Tile[]; errors?: readonly number[] }
 
 /** An open sheet needs its own distant silhouette. Local topology uses
  * vertices from the near panel, with matching normals, colour and wind. */
@@ -162,6 +162,43 @@ export function propTable(g: THREE.BufferGeometry, width: number, sway: number, 
   return {source, tiles};
 }
 
+// A caster need not be in the shot. Sweep its box down the incoming
+// light ray. For each camera plane, retain every distance at which
+// *some* point in the moving box might enter. Empty intersection means
+// this box cannot shade visible geometry at any distance along that ray.
+export class SunReach {
+  private readonly camera = new THREE.Frustum();
+  private readonly transform = new THREE.Matrix4();
+  private readonly direction = new THREE.Vector3();
+  private readonly positive = new THREE.Vector3();
+  private margin = .4;
+
+  set(view:THREE.Camera, sun:THREE.Camera, world:THREE.Matrix4) {
+    this.transform.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse).multiply(world);
+    this.camera.setFromProjectionMatrix(this.transform);
+    this.transform.copy(world).invert();
+    this.direction.set(0,0,-1).transformDirection(sun.matrixWorld).transformDirection(this.transform);
+    // PCF tap radius, receiver bias and a little space at silhouette edges.
+    this.margin = .4*this.transform.getMaxScaleOnAxis();
+    return this;
+  }
+
+  reaches({min,max}:THREE.Box3) {
+    let enter=0, exit=Infinity;
+    for (const plane of this.camera.planes) {
+      const n=plane.normal;
+      this.positive.set(n.x>=0?max.x:min.x,n.y>=0?max.y:min.y,n.z>=0?max.z:min.z);
+      const d=plane.distanceToPoint(this.positive)+this.margin;
+      const rate=n.dot(this.direction);
+      if (rate>0) enter=Math.max(enter,-d/rate);
+      else if (rate<0) exit=Math.min(exit,-d/rate);
+      else if (d<0) return false;
+      if (enter>exit) return false;
+    }
+    return true;
+  }
+}
+
 export class VisibleTiles {
   readonly attribute: THREE.BufferAttribute;
   readonly mask: Uint8Array;
@@ -174,20 +211,20 @@ export class VisibleTiles {
   }
 
   /** Cache surviving tiles, not the camera position. Small rotations usually cost no upload. */
-  select(camera: THREE.Camera, world: THREE.Matrix4, eye?: THREE.Vector3, footprint = 0) {
+  select(camera: THREE.Camera, world: THREE.Matrix4, eye?: THREE.Vector3, footprint = 0, reach?:SunReach) {
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(world);
     const f = this.frustum.setFromProjectionMatrix(this.matrix);
-    const { source, tiles } = this.table;
+    const { source, tiles, errors=propCuts } = this.table;
     let changed = false;
     for (let i = 0; i < tiles.length; i++) {
       const tile = tiles[i];
-      let v = f.intersectsBox(tile.bounds) ? 1 : 0;
+      let v = !tile.hidden && f.intersectsBox(tile.bounds) && (!reach || reach.reaches(tile.bounds)) ? 1 : 0;
       if (v && eye && tile.cuts) {
         const d = tile.bounds.distanceToPoint(eye);
         const m = d * footprint;
         v = Math.max(1,this.mask[i]);
-        while (v <= tile.cuts.length && d > 28 && m > propCuts[v-1]*1.1) v++;
-        while (v > 1 && (d < 24 || m < propCuts[v-2]*.91)) v--;
+        while (v <= tile.cuts.length && d > 28 && m > errors[v-1]*1.1) v++;
+        while (v > 1 && (d < 24 || m < errors[v-2]*.91)) v--;
       }
       if (v !== this.mask[i]) { this.mask[i] = v; changed = true; }
     }
@@ -225,7 +262,8 @@ export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff'
   const views = new WeakMap<THREE.Camera, {level: number; select: VisibleTiles[]}>();
   const eye = new THREE.Vector3(), inverse = new THREE.Matrix4();
   const size = new THREE.Vector2();
-  function select(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
+  const sun = new SunReach();
+  function select(renderer: THREE.WebGLRenderer, camera: THREE.Camera, receiver?:THREE.Camera) {
     let view = views.get(camera);
     if (!view) {
       view = {level:0, select:[]};
@@ -247,7 +285,9 @@ export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff'
       while (view.level > 0 && (distance < 52 || metres < cuts[view.level-1]*.77)) view.level--;
     }
     const v = view.select[view.level] ??= new VisibleTiles(levels[view.level]);
-    v.select(camera, mesh.matrixWorld, props && perspective ? eye : undefined, footprint);
+    const reach = receiver && !skipCut('reach') && (camera as THREE.OrthographicCamera).isOrthographicCamera
+      ? sun.set(receiver,camera,mesh.matrixWorld) : undefined;
+    v.select(camera, mesh.matrixWorld, props && perspective ? eye : undefined, footprint, reach);
     geo.setIndex(v.attribute);
     geo.setDrawRange(0,v.count);
   }
@@ -256,7 +296,7 @@ export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff'
     geo.setDrawRange(0,Infinity);
   }
   mesh.onBeforeRender = (_renderer, _scene, camera) => select(_renderer, camera);
-  mesh.onBeforeShadow = (_renderer, _scene, _camera, shadow) => select(_renderer, shadow);
+  mesh.onBeforeShadow = (_renderer, _scene, camera, shadow) => select(_renderer, shadow, camera);
   mesh.onAfterShadow = mesh.onAfterRender = restore;
 }
 

@@ -147,6 +147,9 @@ export const UZUR_ROUTE: readonly [number, number][] = [
 const KEEP_OUTS: { x: number; z: number; r: number }[] = [{ x: TOWN.x, z: TOWN.z, r: UZUR.townKeep }];
 /** Its own plateau: steep rims make a bad stage. Walk targets only (it starts up there). */
 const PLATEAU = { x: 148, z: -178, r: 82 };
+// Already down in a save from an older terrain revision. This bearing
+// keeps both approaches and the full shoulder traverse on the low sand.
+const LOW_BASIN = { x:-25, z:-137, yaw:Math.PI/2 };
 for (const m of MASSIFS) {
   const near = Math.hypot(m.x - SLEEPER.x, m.z - SLEEPER.z) < 260;
   if (near) KEEP_OUTS.push({ x: m.x, z: m.z, r: Math.max(m.rx, m.rz) + (m.kind === 'pinnacle' ? 42 : 45) });
@@ -433,6 +436,7 @@ export class UzurTor {
 
   private gait = 0;
   private headingClock=0;
+  private clearing:number|null=null;
   private heading=0;
   /** Seconds the hands have been blocked from walking on (phase 1 plants instead). */
   blockedT = 0;
@@ -607,8 +611,8 @@ export class UzurTor {
     this.plantR.fill(0);
   }
 
-  /** `sameWorld` false (the world changed since the save): where it stood is dropped and it wakes
-   *  on its own ledge; what is broken and whether it is up or down still load. */
+  /** A world change drops the old transform. A walking body starts at
+   * its ledge, a fallen one in a surveyed basin with both elbows clear. */
   restore(d: { finish?:Finish; passage?:number; broken?: string[]; state?: string; x?: number; z?: number; yaw?: number } | null, sameWorld = true): void {
     if (!d || typeof d !== 'object') return;
     this.clearFooting?.();
@@ -629,11 +633,17 @@ export class UzurTor {
     for (let i = 0; i < 4; i++) this.limbWeak[i] = this.cores[i].broken;
     if (d.state !== 'awake' && d.state !== 'dead') return; // 'dormant', missing or unknown
     const lim = PLAY_HALF - 6;
-    if (sameWorld && Number.isFinite(d.x) && Number.isFinite(d.z)) {
+    const placed=sameWorld && Number.isFinite(d.x) && Number.isFinite(d.z);
+    if (placed) {
       this.root.x = Math.max(-lim, Math.min(lim, d.x!));
       this.root.z = Math.max(-lim, Math.min(lim, d.z!));
     }
     if (sameWorld && Number.isFinite(d.yaw)) this.yaw = d.yaw!;
+    if(!placed && d.state==='awake' && this.brokenLegs===4) {
+      this.root.x=LOW_BASIN.x;
+      this.root.z=LOW_BASIN.z;
+      this.yaw=LOW_BASIN.yaw;
+    }
     const rig = G.sleeperRig;
     try {
       rig?.setShellIntact?.(false);
@@ -672,9 +682,8 @@ export class UzurTor {
         if(this.resume==='quiet')this.rewardIn=8-clamp(t,0,7.999);
       }
     } else {
-      this.mixer.snap(POSE_KNUCKLE, 'knuckle');
       this.enterState('roam');
-      this.startMove('walk');
+      this.waitForReturn(true);
     }
     if (rig) rig.awake = this.state === 'dead' ? 0 : 1;
   }
@@ -724,6 +733,11 @@ export class UzurTor {
     // than 100 m away. Leave the lead pass at the reached sand instead.
     const landing=p && !singer?.hasPlayer && singer?.canCallAt?.(p.x,p.z) ? p : undefined;
     singer?.summonForBoss?.(this.root.x,this.root.z,landing);
+    // The first broadside takes several seconds to surface and bring an
+    // exposed segment within lash range. Do not punish waiting at the
+    // Caller as camping. This only defers the first overhead stones.
+    const pass=singer?.callerSpot;
+    if(pass && p && Math.hypot(p.x-pass.x,p.z-pass.z)<17)this.rainCd=Math.max(this.rainCd,10.5);
   }
 
   private shelteredInTown() {
@@ -735,6 +749,7 @@ export class UzurTor {
     if (ph === this.phase) return;
     this.phase = ph;
     this.headingClock=0;
+    this.clearing=null;
     this.anchorX=NaN;
     this.stillT=0;
     this.rainCd=3.7;
@@ -848,6 +863,7 @@ export class UzurTor {
   }
 
   private startMove(m: Move): void {
+    this.clearing=null;
     this.move = m;
     this.moveT = 0;
     this.moveStep = 0;
@@ -1019,6 +1035,10 @@ export class UzurTor {
 
   private updateRoam(dt: number): void {
     if(this.pilgrim(dt))return;
+    if(this.brokenLegs===4){
+      if(!G.quests && P.has && Math.hypot(P.x-this.root.x,P.z-this.root.z)<UZUR.reengage)this.startFight();
+      return;
+    }
     const wp = UZUR_ROUTE[this.routeIdx];
     if (Math.hypot(wp[0] - this.root.x, wp[1] - this.root.z) < 25) this.routeIdx = (this.routeIdx + 1) % UZUR_ROUTE.length;
     if (this.move !== 'walk') this.startMove('walk');
@@ -1075,6 +1095,22 @@ export class UzurTor {
         // down before it plants: knelt up there, its bowed head hangs 60 m in the air and the crown cannot be climbed to.
         const ledge = Math.hypot(this.root.x - PLATEAU.x, this.root.z - PLATEAU.z) < PLATEAU.r && this.walkT < 120;
         const t = ledge ? this.safeTarget(UZUR_ROUTE[0][0], UZUR_ROUTE[0][1]) : this.safeTarget(P.x, P.z);
+        if(!ledge && this.brokenLegs===3 && this.blockedT>=2.5 && this.clearing===null && this.strandedWrist())
+          this.clearing=this.turnFromWall(t.x,t.z);
+        if(this.clearing!==null) {
+          const a=this.clearing;
+          // Finish the turn even if the player is still standing inside
+          // the same blocked approach. Resume pursuit after the plant.
+          this.steer(this.root.x-Math.sin(a)*120,this.root.z-Math.cos(a)*120,.157,dt);
+          this.walkCycle(dt,.69);
+          if(Math.abs(angleDelta(this.yaw,a))<.029) {
+            this.clearing=null;
+            this.heading=this.yaw;
+            this.headingClock=5.5;
+            this.startMove('plant');
+          }
+          return;
+        }
         if(ledge && this.blockedT===0)this.steer(t.x,t.z,UZUR.turnWalk,dt);
         else if(!ledge)this.fightHeading(t.x,t.z,UZUR.turnWalk,dt);
         this.walkCycle(dt, 1 - 0.12 * this.brokenLegs);
@@ -1678,7 +1714,10 @@ export class UzurTor {
     this.addsT=Math.max(this.addsT,7);
     this.callRide();
     const p=G.motor?.pos;
-    if(p)G.cam?.snap?.(yawTo(this.root.x-p.x,this.root.z-p.z),-.07);
+    if(p){
+      const {viewYaw,pitch}=this.edgeView(p);
+      G.cam?.snap?.(viewYaw,pitch);
+    }
   }
 
   private restoreRespawn(): void {
@@ -1710,9 +1749,26 @@ export class UzurTor {
     this.restoreRespawn();
     this.phase = 0;
     this.enterState('roam');
-    this.mixer.play(POSE_KNUCKLE, 2, 'knuckle');
-    this.startMove('walk');
+    this.waitForReturn(false);
     G.events?.emit('boss:phase', { phase: 0, name: 'Reset' });
+  }
+
+  /** Waiting for an approach is not a new stride. Leave the mountain
+   * where the player brought it down, including its bearing. */
+  private waitForReturn(loaded:boolean) {
+    if(this.brokenLegs!==4 || this.onApproach) {
+      if(loaded)this.mixer.snap(POSE_KNUCKLE,'knuckle');
+      this.startMove('walk');
+      return;
+    }
+    this.move='none';
+    this.moveT=0;
+    this.liftW.fill(0);
+    const down=this.brokenChest===2;
+    const pose=down?POSE_KNEEL:POSE_HEART_SLUMP;
+    const name=down?'kneel':'heart_slump';
+    if(loaded)this.mixer.snap(pose,name);
+    else this.mixer.play(pose,2,name);
   }
 
   /** Drop transient fight state before the caller restores its original world snapshot.
@@ -1837,6 +1893,47 @@ export class UzurTor {
     this.steer(this.root.x-Math.sin(this.heading)*120,this.root.z-Math.cos(this.heading)*120,rate,dt);
   }
 
+  private strandedWrist() {
+    // A blocked stride alone is a useful opening. Only take it away
+    // when the remaining forearm would plant on top of a steep rim.
+    const t=G.terrain;
+    const floor=t.heightAt(this.root.x,this.root.z);
+    for(let i=0;i<2;i++){
+      if(this.cores[i].broken)continue;
+      const {x,z}=this.contacts[i];
+      if(t.heightAt(x,z)>floor+14 || t.slopeAt(x,z)>.72)return true;
+    }
+    return false;
+  }
+
+  /** A pillar can trap the near wrist while every heading in the forward
+   * arc still puts a hand on the plateau. At a sustained block, look all
+   * the way round for a plant where the elbow and both contacts fit. */
+  private turnFromWall(tx:number,tz:number) {
+    const {x,z}=this.root,t=G.terrain;
+    const target=yawTo(tx-x,tz-z),h=t.heightAt(x,z);
+    let best=Infinity,heading:number|null=null;
+    for(let j=-32;j<32;j++){
+      const turn=j*Math.PI/32;
+      if(Math.abs(turn)<.38)continue;
+      const a=this.yaw+turn,dx=-Math.sin(a),dz=-Math.cos(a);
+      let cost=Math.abs(turn)*.58+Math.abs(angleDelta(a,target))*.33;
+      if(cost>=best)continue;
+      for(const side of [-1,1]){
+        const hx=x+dx*92-dz*side*40,hz=z+dz*92+dx*side*40;
+        if(this.frontBlocked(hx,hz))cost+=18;
+        if(this.frontBlocked(hx+dx*32,hz+dz*32))cost+=5;
+        if(this.frontBlocked(hx+dz*side*20,hz-dx*side*20))cost+=8;
+        const dy=Math.abs(t.heightAt(hx,hz)-h);
+        cost+=Math.max(0,dy-6)*.47+t.slopeAt(hx,hz)*2;
+        if(!t.isLooseSand(hx,hz))cost+=2.5;
+      }
+      if(this.frontBlocked(x+dx*92,z+dz*92))cost+=8;
+      if(cost<best){best=cost;heading=a;}
+    }
+    return heading;
+  }
+
   private steer(tx: number, tz: number, rate: number, dt: number): void {
     const want = yawTo(tx - this.root.x, tz - this.root.z);
     this.wantYaw = want;
@@ -1889,10 +1986,22 @@ export class UzurTor {
     return false;
   }
 
-  /** Re-evaluate at the moment of departure. Return the yaw to the body,
-   * not the heading of the road that brought us here. */
+  /** Re-evaluate at the moment of departure. Face the body and compose
+   * the camera separately so the passing Singer enters the same view. */
   approachSpot() {
-    return this.canResumeAtEdge ? this.perimeter(TOWN.x,TOWN.z,134,true) : null;
+    const p=this.canResumeAtEdge ? this.perimeter(TOWN.x,TOWN.z,134,true) : null;
+    return p ? {...p,...this.edgeView(p)} : null;
+  }
+
+  private edgeView(p:Spot) {
+    const dx=this.root.x-p.x,dz=this.root.z-p.z;
+    const yaw=yawTo(dx,dz);
+    const pitch=clamp(Math.atan2(this.root.y+30-p.y,Math.hypot(dx,dz)),0,.35);
+    const line=this.brokenChest===2?null:G.singer?.previewPass?.(p.x,p.z);
+    if(!line)return {viewYaw:yaw,pitch};
+    const along=yawTo(line.x+8*line.dx-p.x,line.z+8*line.dz-p.z);
+    const turn=G.camera?.aspect<.92 ? .16 : .36;
+    return {viewYaw:yaw+clamp(angleDelta(yaw,along)*.5,-turn,turn),pitch};
   }
 
   // A single valid footprint at a cliff edge can still cost half a life
@@ -1915,9 +2024,30 @@ export class UzurTor {
     return true;
   }
 
+  /** Check enough of the first frame to see both sides of the body.
+   * A narrow crack in a pillar can let a single ray through. */
+  private viewFrom(p:Spot) {
+    if(!G.physics)return true;
+    const x=this.root.x-p.x,z=this.root.z-p.z;
+    _raySee.origin.x=p.x;
+    _raySee.origin.y=p.y+1.58;
+    _raySee.origin.z=p.z;
+    for(const side of [0,-.105,.105]){
+      const dx=x+z*side,dz=z-x*side,dy=this.root.y+23-_raySee.origin.y;
+      const len=Math.hypot(dx,dy,dz);
+      _raySee.dir.x=dx/len;
+      _raySee.dir.y=dy/len;
+      _raySee.dir.z=dz/len;
+      if(G.physics.castRay(_raySee as any,len*.96,true,undefined,QUERY_WORLD,undefined,undefined,this.notRock))return false;
+    }
+    return true;
+  }
+
   private perimeter(x:number,z:number,dist:number,retry=false) {
     const base=Math.atan2(x-this.root.x,z-this.root.z);
     const sample=wakeSample();
+    let approach:(Spot & {yaw:number})|null=null;
+    let best=Infinity;
     let open:(Spot & {yaw:number})|null=null;
     let reserve:(Spot & {yaw:number})|null=null;
     const accept=(p:Spot)=>onTerrain(p) && !this.nearThreat(p) &&
@@ -1933,11 +2063,27 @@ export class UzurTor {
       if(!retry)return place;
       reserve??=place;
       if(!this.clearExit(place,place.yaw))continue;
-      if(this.brokenChest===2)return place;
       open??=place;
-      if(G.singer?.canCallAt?.(place.x,place.z) ?? G.terrain.isLooseSand(place.x,place.z))return place;
+      const needRide=this.brokenChest<2;
+      if(needRide && !(G.singer?.canCallAt?.(place.x,place.z) ?? G.terrain.isLooseSand(place.x,place.z)))continue;
+      // On the first approach, choose a flank where the first lash cue
+      // and the Sleeper share a frame. Once it has fallen, avoid sending
+      // a player toward the back of a body 100 m deep.
+      let score=0;
+      if(this.brokenLegs===4)score=Math.abs(angleDelta(this.yaw+Math.PI,place.yaw))*2;
+      const line=needRide && G.singer?.previewPass?.(place.x,place.z);
+      if(line){
+        const pass=yawTo(line.x+6*line.dx-place.x,line.z+6*line.dz-place.z);
+        score+=Math.abs(angleDelta(place.yaw,pass));
+      }
+      if(score>=best)continue;
+      if(!this.viewFrom(place))score+=3.5;
+      if(score>=best)continue;
+      if(score<.32)return place;
+      approach=place;
+      best=score;
     }
-    return open??reserve;
+    return approach??open??reserve;
   }
 
   /** A safe spot on open ground `dist` m from the boss, toward (x, z) if possible. */
@@ -2000,7 +2146,7 @@ export class UzurTor {
       this.prevLocalC[i].copy(this.localC[i]);
       sk.contact(LIMBS[i], this.localC[i]);
     }
-    if (!this.mixer.walk || this.mixer.fading && this.mixer.fadeT < this.mixer.fadeDur * 0.5) return;
+    if (this.clearing!==null || !this.mixer.walk || this.mixer.fading && this.mixer.fadeT < this.mixer.fadeDur * 0.5) return;
     let sw = 0, dz = 0;
     for (let i = 0; i < 4; i++) {
       const w = 1 - this.liftW[i];

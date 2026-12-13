@@ -2,6 +2,8 @@ import { beforeAll, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { G } from '../src/core/g';
 import { CameraRig } from '../src/entities/cameraRig';
+import { Undercroft } from '../src/dungeon/dungeon';
+import { SLEEPER } from '../src/world/zone';
 import { Events } from '../src/core/events';
 import { PlayerMotor } from '../src/entities/playerMotor';
 import { addStaticBox, initPhysics, QUERY_WORLD } from '../src/core/physics';
@@ -199,4 +201,46 @@ test.each(['look','jump','second lash','first person'] as const)('cede a steep p
   m.cancelGrapple();
   for(let i=0;i<60;i++)rig.update(dt);
   expect(rig.pitch).toBeCloseTo(start+(kind==='look'?.08:0),4);
+});
+
+test.each([.46,1.6,2.16])('the supply rope faces the wake once during the fade at aspect %f',aspect=>{
+  const {rig,combat,look}=stage(aspect);
+  combat.lockTarget=null;
+  const prior=G.quests, terrain=G.terrain;
+  G.terrain={heightAt:()=>-44} as typeof G.terrain;
+  const dungeon=new Undercroft();
+  // A level platform at the xz of the played exit. The proof/supply reel
+  // separately checks the live grade, fade, HUD and ten-second wait.
+  const rim={x:46.62,y:.02,z:100.66,yaw:-1.31};
+  dungeon.surface=()=>rim;
+  let step='climb_out';
+  G.quests={currentStep:(id:string)=>id==='main_09_mountain_walks'?{id:step}:undefined} as any;
+  try {
+    const update=(dt:number)=>(dungeon as any).updateTransition(dt);
+    rig.snap(Math.PI/2,-.11);
+    dungeon.inside=true;
+    expect(dungeon.exit()).toBe(true);
+    update(.45);
+    expect(rig.yaw).toBeCloseTo(Math.PI/2);
+    update(.06);
+    rig.update(1/60);
+    const summit=new THREE.Vector3(SLEEPER.x,SLEEPER.peakY,SLEEPER.z).project(G.camera);
+    expect(Math.abs(summit.x)).toBeLessThan(.36);
+    expect(Math.abs(summit.y)).toBeLessThan(.78);
+    expect(summit.z).toBeLessThan(1);
+    expect(rig.cine.active).toBe(false);
+    const yaw=rig.yaw,pitch=rig.pitch;
+    look.yaw=.52;look.pitch=-.26;
+    rig.update(1/60);
+    look.yaw=look.pitch=0;
+    for(let i=0;i<90;i++){update(1/60);rig.update(1/60);}
+    expect(rig.yaw-yaw).toBeCloseTo(.52);
+    expect(rig.pitch-pitch).toBeCloseTo(-.26);
+    step='call';
+    dungeon.inside=true;
+    expect(dungeon.exit()).toBe(true);
+    update(.51);
+    expect(rig.yaw-yaw).toBeCloseTo(.52);
+    expect(G.motor.yaw).toBeCloseTo(rim.yaw);
+  } finally { G.quests=prior; G.terrain=terrain; }
 });

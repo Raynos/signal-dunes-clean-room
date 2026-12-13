@@ -282,3 +282,39 @@ See /tmp/combat-evidence/{cross2,crossP,crossL}/play/gate-*-464.jpg at q3 deskto
 The earned Chapter X keyboard run restored the broken front leg and the scout crossed to a real ledge at (53.2, −67.4). The footing passed open-ground checks. A dodge off the same ledge cost 270 HP. The portrait pilot died at (−203.339045, −68.814011) with the mountain at (−127.084895, −89.680307) and Rose at a blocked edge at (−229.857477, −160.833382).
 
 Check the terrain and escape path up to 13 m around a placement, reserve 28 m from the boundary, prefer a tested Singer broadside and leave time to catch the pass after a death. A courier returning to Lastwater on foot can disengage. Re-entry keeps broken cores. In the physical west-edge case, Rise now lands on sand at (−158.80, 31.23), with the pass centered on the courier. A real dash clears to (−150.48, 33.15) after one second with full HP. Four scout starts and their corresponding Rise checks retained a callable pass. Thirteen focused headless tests passed, including the stationary archer still dying in the field. This result uses the real navigation field, Rapier and motor. Riding and hitting a moving leg after the retry remain separate keyboard checks.
+
+### Catch before the first falling stone
+
+A real scout retry at (74.6, −18.1) still gave the first catch too late. From the Lastwater bed the walk to the scout gives the wild Singer about 7.6 seconds to leave its regular track. The headless replay first gave the prompt 21.63 s after the summon, by which time the courier had taken 172 damage. The Singer can now start its surveyed pass while far out of view. The fight holds the first targeted rockfall until +10.5 s if a pass was called next to the courier. Ground hits, adds and the sweep keep their own timing.
+
+With this change and the Singer changes the headless prompt appeared at +4.47 s with zero damage. After waiting a third of a second, Lash caught and Jump climbed. Fourteen focused world tests and typecheck passed. On a desktop replay from an earned one-leg save at 1280×800 the scout delivered at game time 7.80, Mouse2 had caught by 12.45, Space started the climb at 12.81 and the courier rode by 14.00. HP stayed 535 through the first turn. This used live keyboard and mouse inputs and a pilot informed by body positions. The view immediately after following the scout faced a sandstone tower.
+
+### Compose the scout arrival
+
+The first tested camera pointed straight into the near tower. A retry now prefers three clear world rays toward the living body over a narrow sliver through stone. The motor faces Uzur. The camera looks high enough to see its joints, with a small lateral turn toward the Singer’s projected pass. Rank the valid launch sites by how closely the first hookable segments and the distant body share the frame. Once all four legs are gone prefer an approach from the face. The same open sand, drop, rim and threat checks have priority. One snap on landing leaves the controls live.
+
+The original return at (74.59, −18.08) gave way to (−83.4, −149.2) at 1280×800 and (−82.5, −150.0) at 402×874. Both used actual keyboard and mouse from the one-leg checkpoint through Continue and Rahe's line. Neither replay moved the look control after arrival until the first lash. The head entered from the right and crossed the centre. Both reached the saddle at 535 HP and damaged the front-right joint within three seconds of mounting. Fourteen physical tests and typecheck passed. The portrait-size run exercised narrow framing, not touch input. Other placements can still require a camera turn where no one patch provides both lines of sight. The safe launch wins there.
+
+### Keep the body where it fell
+
+At game time 58.08 the earned one-leg retry had broken all four. Three ridden impacts and the equipped Banner Longbow took the remaining legs. Continue persisted all four at (16.321177, −131.692923), bearing 2.042112. A body in this state resumed its ordinary knuckle walk before the scout returned, moving its own checkpoint. Leave it on the forearms after the fourth leg and on its knees after the second chest. Let it return to the waiting posture if the courier leaves on foot. For old saves with no valid terrain transform use the surveyed low basin at (−25, −137) for a fallen body, retaining the awakening ledge for intact legs.
+
+Eighteen selected cases on the integrated world passed. These include holding the saved site while the courier waits in Lastwater, re-approach and disengage with 4–6 cores broken, the backward-compatible fallback, a rib and a lower climb. Typecheck passed.
+
+### Last wrist above the east plateau
+
+One portrait run left the front left crystal against a shelf for over a minute. Recreated the reported hips at (16.730762, −128.599266), observed the forward turn and sampled ten firing origins. Eight positions near the arm lost sight when it planted. A bow from (111, −77) could hit eleven times in 26 seconds. Still a poor melee or riding opportunity.
+
+Keep an ordinary blocked stride as an opening. With only the wrist left, a blocked approach and steep or raised footing together prompt a broader turn into open sand. Search the full circle, checking elbow space and both contacts, then complete the turn without tracking the same obstruction. The measured maximum turn rate was .157 rad/s. The wrist reached a sustained low contact at 23.90 seconds. Six focused cases and two whole-fight simulations passed. The latter ended at 341.07 s with 4 HP (Choirstring) and 253.17 s with 400 HP (Tor-Killer), both with no rescues. The bow result was close and worth watching after terrain changes.
+
+### Aimed grip during a broadside
+
+On the real keyboard return to the chest, a third ram broke the left core. After the rider jumped off, a precisely aimed Loose rib press caught a moving Singer behind instead. A second approach eventually reached the rib and the diagonal finished the last crystal. The saved six-core state was verified.
+
+A selected grip owns its press through release and flight. Look away to reacquire the passing Singer. The regression uses a live local broadside at (−45.30, −77.69), first observing a Hook the Singer prompt, turning to the moving lip, holding Lash for three ticks, then releasing. The uncorrected replay mounted the Singer. The new replay landed on rib_l. Fourteen focused cases, the entire 18-case Singer landing file and typecheck passed.
+
+### From the eastern elbow to the Heart
+
+The first six-core Continue reached the outer lip while the mountain knelt at (16.759464, −131.916284), bearing 3.0137. Its elbow stood about 36 m above the sand. Both clear projected grips failed the ordinary 34 m check. Only the two ground launches (rib and elbow) now use the full visible 47 m cord length, still subject to a 27 m horizontal limit and real occlusion. Survey uses the same allowance.
+
+A real keyboard return from the earned save landed at x−115.4 z−154.3. The first throw near the opening roar fell and cost 113 HP. On the second attempt the player rose from the sand to the right elbow, landed on the dark band at 32.26, the shoulder at 34.91, the saddle at 36.26 and the gap at 37.98 through the shrug. The interact reached Heart at 41.08 and victory began at 52.34. Saved state retained all six cores and 0.90 seconds into the quiet. No debug state edits, route-informed controller with exact target data. Both isolated elbow checks passed in the physical world, as did the coincident Singer case and typecheck.

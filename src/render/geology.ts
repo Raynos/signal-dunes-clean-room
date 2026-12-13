@@ -38,6 +38,26 @@ export function cliffIndices(g: BufferGeometry) {
 
 export const propCuts = [.055, .16, .35];
 
+// Moving pieces have their own texture and motion. Keep every exposed seam,
+// including the lip shared by a mountainside and its newly broken underside.
+// Start each level from the survey. Repeated simplification pushed high
+// curvature slabs almost entirely into the smallest error allowance.
+export const stoneCuts = [.088,.16,.26];
+export function pieceIndices(g: BufferGeometry) {
+  const src = g.index?.array, xyz = g.getAttribute('position');
+  const cuts: Index[] = [];
+  if (!enabled || !g.index || g.index.count<420 ||
+      !(src instanceof Uint16Array || src instanceof Uint32Array) ||
+      !(xyz.array instanceof Float32Array) || xyz.itemSize!==3) return cuts;
+  for (const budget of stoneCuts) {
+    const [next]:[Index,number] = opt.simplify(
+      src, xyz.array, 3, 48, budget, ['ErrorAbsolute','LockBorder']
+    );
+    cuts.push(next);
+  }
+  return cuts;
+}
+
 /** The copied positions are local to one cell. Crossing a seam is safe within a
  * single level, but welding a tiny point between cells could join two levels. */
 export function propIndices(src: Uint32Array, xyz: Float32Array) {

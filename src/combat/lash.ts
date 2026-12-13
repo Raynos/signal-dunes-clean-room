@@ -22,6 +22,7 @@ export interface LashAnchor {
   popUp?: number;
   radius?: number;
   range?: number;
+  maxRise?: number;
   /** The owning moving surface supplies its own visibility test. */
   visible?(): boolean;
 }
@@ -126,7 +127,7 @@ export class LashAim {
     if (grappleRange > 0) for (const a of this.anchors.values()) {
       const p = a.pos;
       if (a.available && !a.available()) continue;
-      if (Math.hypot(p.x - hand.x, p.z - hand.z) > (a.range ?? grappleRange) || p.y - hand.y > T.grappleMaxRise) continue;
+      if (Math.hypot(p.x - hand.x, p.z - hand.z) > (a.range ?? grappleRange) || p.y - hand.y > (a.maxRise ?? T.grappleMaxRise)) continue;
       const ang = angle(origin, aim, p);
       const edge = Math.atan2(a.radius ?? 0.8, origin.distanceTo(p));
       const joint = a.jointOf && lock === a.jointOf && selected?.actor === lock;

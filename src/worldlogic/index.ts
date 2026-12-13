@@ -176,7 +176,7 @@ export function updateWorldLogic(dt: number): void {
 
   // The Singer Caller: hold interact on loose sand when nothing else is in reach.
   let extra: string | null = null;
-  if (act && !best && !camel && G.singer?.callerUsableHere?.()) {
+  if (act && !best && !camel && !G.combat?.aimedAtGrip && G.singer?.callerUsableHere?.()) {
     // Planted on release: while the key is held callerUsableHere() stays true, so the camels'
     // hold-to-whistle leaves it alone (planting mid-hold would whistle Patience a frame later).
     extra = callerHeld >= CALLER_HOLD ? CALLER_RELEASE_PROMPT : CALLER_PROMPT;

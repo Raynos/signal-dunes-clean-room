@@ -916,7 +916,7 @@ export class QuestSystem {
   }
 
   getTracker(): TrackerEntry[] {
-    return this.trackerOrder().map((st) => {
+    const tracked = this.trackerOrder().map((st) => {
       const d = this.defs.get(st.id)!;
       const step = d.steps[st.step];
       const e: TrackerEntry = {
@@ -925,6 +925,13 @@ export class QuestSystem {
       if (step.timeLimit) e.timeLeft = Math.max(0, step.timeLimit - st.stepTime);
       return e;
     });
+    const wagon = G.happenings?.intercept;
+    if (this.mountedKind === 'singer' && wagon?.status === 'moving') tracked.push({
+      questId: 'hap_caravan_intercept', kind: 'happening', title: 'Evacuation Wagon', stepTitle: 'Shelter the wagon',
+      objectives: [{ text: 'Ride past the wagon to lay a sheltering wake', have: 0, need: 1, done: false, optional: true }],
+      timeLeft: wagon.seconds,
+    });
+    return tracked;
   }
 
   getWaypoints(): Waypoint[] {

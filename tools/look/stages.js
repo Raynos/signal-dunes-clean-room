@@ -900,3 +900,31 @@ MEDIA_SHOTS.push({
     return {mood:g.weather.base,hero:g.motor.pos.toArray()};
   },
 });
+
+// Replay the physical rope transition. Start looking west at the rope
+// and leave the camera to the game all the way through the emerging shot.
+MEDIA_SHOTS.push({
+  id:'proof/supply',hour:'golden',shake:true,keep:true,story:'main_09_mountain_walks:climb_out',
+  sequence:[24,46,68,113,191,247,319,449,559,648],
+  async setup(M,A) {
+    const g=A.g;
+    A.level(15);
+    A.story(this.story);
+    const rope=g.dungeon.layout.points.exit_shortcut;
+    A.place(rope.x+1.7,rope.z,Math.PI/2,rope.y+.06);
+    g.cam.snap(Math.PI/2,-.11);
+    await M.frames(24);
+    if(!g.dungeon.inside)throw Error('Not in the supply passage');
+    if(!g.dungeon.exit())throw Error('Rope not available');
+    this.start=g.time.frame;
+  },
+  async take(key,M,A) {
+    const g=A.g;
+    await M.step(Math.max(0,key-g.time.frame+this.start));
+    const pos=g.motor.pos,root=g.uzur.root;
+    const summit=pos.clone().set(root.x,root.y+146,root.z).project(g.camera);
+    return {angle:[g.cam.yaw,g.cam.pitch],inside:g.dungeon.inside,pos:pos.toArray(),state:g.uzur.state,
+      age:g.uzur.stateT,stage:g.quests.stepIndex('main_09_mountain_walks'),summit:summit.toArray(),
+      root:[root.x,root.y,root.z],eye:g.camera.position.toArray(),cine:g.cam.cine.active};
+  }
+});

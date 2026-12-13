@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import { mulberry32 } from '../core/math';
 import { POI, WIND_DIR } from '../world/zone';
+import { raycastWorld } from '../core/physics';
 import { requestSave } from '../rpg/save';
-import type { Interactables } from './interact';
+import type { Interactable, Interactables } from './interact';
 import type { Routes } from './routes';
 import { standNear, Walker, type WalkerDef } from './walkers';
 
@@ -36,15 +37,16 @@ export const SOCIAL_REPLIES = [
   { id: 'weather', label: 'How does the sky look?' }, { id: 'company', label: 'Who’s out walking?' },
 ] as const;
 export type ReplyId = typeof SOCIAL_REPLIES[number]['id'];
-export interface SocialMessage { id: number; speaker: string; text: string; when: number; site?: { x: number; z: number; name: string }; kind: 'report' | 'reply' }
+export interface SocialMessage { id: number; speaker: string; text: string; when: number; site?: { x: number; z: number; name: string }; kind: 'report' | 'reply'; mark?: string }
 export interface SocialPerson {
   id: string; name: string; role: string; status: string; kit: string; color: number;
   pos: THREE.Vector3; companion: boolean; known: boolean; actor: Walker;
 }
-interface Traveller { view: SocialPerson; def: Adventurer; stop: number; assigned: boolean; hold: number; check: number; tired: number; drinkT: number; emergency: string }
+interface Traveller { view: SocialPerson; def: Adventurer; stop: number; assigned: boolean; hold: number; check: number; tired: number; drinkT: number; emergency: string; pointed?: string; pointUntil: number }
 
 const sqDist = (a: { x: number; z: number }, b: { x: number; z: number }) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 const point = (p: { x: number; z: number; name: string }) => ({ x: p.x, z: p.z, name: p.name });
+const markKey = (p: Interactable) => `${p.id}@${p.x},${p.z}`;
 
 /** The zone channel is a diary of physical neighbors and events in this local simulation. */
 export class DesertSocial {
@@ -73,7 +75,7 @@ export class DesertSocial {
       this.interact.add({ id: `traveler_${def.id}`, kind: 'npc', group: 'social', x: actor.pos.x, z: actor.pos.z, y: actor.pos.y,
         radius: 2.65, prompt: `Talk to ${def.name}`, enabled: () => !this.quiet(), onUse: () => this.meet(def.id),
       });
-      return { view, def, stop: 0, assigned: false, hold: 0, check: i * 0.18, tired: 0, drinkT: 0, emergency: '' };
+      return { view, def, stop: 0, assigned: false, hold: 0, check: i * 0.18, tired: 0, drinkT: 0, emergency: '', pointUntil: 0 };
     });
     this.people = this.travelers.map((w) => w.view);
     G.events?.on('world:happening', ({ id, phase, name }) => {
@@ -132,10 +134,10 @@ export class DesertSocial {
       (!!G.story?.has('sleeper_awake') && !G.story?.has('sleeper_defeated')) || !!G.dungeon?.silence;
   }
 
-  private post(speaker: string, text: string, kind: SocialMessage['kind'], site?: SocialMessage['site']): boolean {
+  private post(speaker: string, text: string, kind: SocialMessage['kind'], site?: SocialMessage['site'], mark?: string): boolean {
     const newest = this.messages.at(-1);
-    if (newest?.text === text && newest.speaker === speaker) return false;
-    this.messages.push({ id: this.nextMessage++, speaker, text, kind, site, when: this.now });
+    if (newest?.text === text && newest.speaker === speaker && newest.kind === kind && newest.mark === mark) return false;
+    this.messages.push({ id: this.nextMessage++, speaker, text, kind, site, mark, when: this.now });
     if (this.messages.length > 12) this.messages.shift();
     this.unread = Math.min(12, this.unread + 1);
     this.version++;
@@ -157,7 +159,14 @@ export class DesertSocial {
       }
       case 'event': return this.post('Nara Reed', event ? `${event.name}. I’ve marked where the call came from.` : 'No call in the air. Hask can always use another set of hands by the pen.', 'reply', event ? { ...event.site, name: event.name } : { x: 16, z: 6, name: 'Hask’s pen' });
       case 'well': return this.post('Mira of the Cups', 'Dalia Fenn has water at the Well-Pool. The caravanserai will fill your skin while you rest.', 'reply', point(POOL));
-      case 'marks': return this.post('Jem Silt', G.story?.has('spire_lit:spire_erg') ? 'The buried keyway is showing at the Erg Spire. A Singer came up beside it.' : 'The tracks west of the Salt Road go toward Dry Sister. Look for the line of damp sand.', 'reply', point(G.story?.has('spire_lit:spire_erg') ? POI.spire_erg : POI.dry_sister));
+      case 'marks': {
+        for (const t of this.travelers) {
+          if (t.def.help !== 'trail' || t.tired > 0 || sqDist(t.view.pos, p) > 30 ** 2) continue;
+          const mark = this.trailMark(t, p);
+          if (mark) return this.postMark(t, mark, 'reply');
+        }
+        return this.post('Jem Silt', G.story?.has('spire_lit:spire_erg') ? 'The buried keyway is showing at the Erg Spire. A Singer came up beside it.' : 'The tracks west of the Salt Road go toward Dry Sister. Look for the line of damp sand.', 'reply', point(G.story?.has('spire_lit:spire_erg') ? POI.spire_erg : POI.dry_sister));
+      }
       case 'weather': return this.post('Safi Copper', G.weather?.kind === 'lightning' ? 'The lightning is running the Flats. Watch the forks before crossing.' : G.weather?.kind === 'storm' ? 'Shelter behind a wall with your back to the grit. I can still see the east sky.' : G.weather?.night > 0.55 ? 'The well lamps are lit. Give the animals a little room by the gate.' : 'Dry air, wind to the east. Fill up before you leave the walls.', 'reply', G.weather?.kind === 'lightning' ? point(POI.mirror_heart) : point(POOL));
       case 'company': return this.post(here.view.name, `I’m ${here.view.status.toLowerCase()}. I’m the closest one to you now.`, 'reply', { ...here.view.pos, name: here.view.name });
       default: return false;
@@ -195,9 +204,11 @@ export class DesertSocial {
     if (this.tick < 0.33) return;
     const step = this.tick;
     this.tick = 0;
-    if (this.messages[0] && this.now - this.messages[0].when > 290) {
-      this.messages.shift();
-      this.unread = Math.min(this.unread, this.messages.length);
+    for (let i = this.messages.length - 1; i >= 0; i--) {
+      const entry = this.messages[i];
+      if (this.now - entry.when <= 290 && (!entry.mark || this.hasTrailMark(entry.mark))) continue;
+      if (i >= this.messages.length - this.unread) this.unread--;
+      this.messages.splice(i, 1);
       this.version++;
     }
     const quiet = this.quiet();
@@ -285,6 +296,10 @@ export class DesertSocial {
     t.tired = Math.max(0, t.tired - dt);
     if (t.tired > 0) { t.view.status = 'Taking cover'; return; }
     const combat = !!G.combat?.inCombat;
+    if (t.def.help === 'trail') {
+      if (!combat && !G.dialog?.isOpen && d < 12 ** 2 && Math.abs(a.pos.y - p.y) < 5 && this.guide(t, p)) return;
+      if (a.gesture === 'point_trail') { a.gesture = ''; a.stance = 'idle'; a.facing = null; }
+    }
     if (d < 11 ** 2 && combat && t.def.help === 'flank') {
       a.task = 'holds the flank';
       a.gesture = 'hold_flank';
@@ -323,6 +338,51 @@ export class DesertSocial {
     t.view.status = a.path.moving ? 'Walking with you' : 'Keeping watch nearby';
   }
 
+  private hasTrailMark(key: string): boolean {
+    return this.interact.list.some(p => p.kind === 'after_event' && markKey(p) === key && (p.enabled?.() ?? true));
+  }
+
+  private trailMark(t: Traveller, player: { x: number; y: number; z: number }): Interactable | null {
+    let nearest: Interactable | null = null;
+    let best = 48 ** 2;
+    for (const mark of this.interact.list) {
+      if (mark.kind !== 'after_event' || mark.enabled?.() === false || Math.abs(mark.gy - player.y) > 9) continue;
+      const distance = sqDist(player, mark);
+      if (distance >= best || sqDist(t.view.pos, mark) > 30 ** 2) continue;
+      const from = t.view.pos;
+      const dy = mark.gy + .8 - (from.y + 1.6);
+      const dx = mark.x - from.x, dz = mark.z - from.z;
+      const length = Math.hypot(dx, dy, dz);
+      if (length > 2 && G.physics && raycastWorld(from.x, from.y + 1.6, from.z, dx / length, dy / length, dz / length, length - 0.6).hit) continue;
+      nearest = mark;
+      best = distance;
+    }
+    return nearest;
+  }
+
+  private postMark(t: Traveller, mark: Interactable, kind: SocialMessage['kind']): boolean {
+    return this.post(t.view.name, `Look there. ${mark.prompt}.`, kind,
+      { x: mark.x, z: mark.z, name: mark.prompt }, markKey(mark));
+  }
+
+  private guide(t: Traveller, player: { x: number; y: number; z: number }): boolean {
+    const a = t.view.actor;
+    const mark = this.trailMark(t, player);
+    const key = mark ? markKey(mark) : undefined;
+    if (mark && key !== t.pointed) {
+      t.pointed = key;
+      t.pointUntil = this.now + 3.2;
+      a.path.stop();
+      a.gesture = 'point_trail';
+      a.task = 'points out the trail';
+      a.stance = 'talk';
+      a.facing = mark;
+      t.view.status = 'Pointing out the trail';
+      this.postMark(t, mark, 'report');
+    }
+    return !!mark && key === t.pointed && this.now < t.pointUntil;
+  }
+
   private target(s: Stop): THREE.Vector3 {
     let p = this.places.get(s);
     if (!p) { p = standNear(s.x, s.z, 5); this.places.set(s, p); }
@@ -352,7 +412,8 @@ export class DesertSocial {
       t.view.actor.reset();
       t.view.status = 'On the road';
       t.view.known = t.view.actor.companion = t.view.companion = t.assigned = false;
-      t.stop = t.hold = t.check = t.tired = t.drinkT = 0;
+      t.stop = t.hold = t.check = t.tired = t.drinkT = t.pointUntil = 0;
+      t.pointed = undefined;
       t.emergency = '';
     }
     this.version++;

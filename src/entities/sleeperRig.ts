@@ -7,6 +7,7 @@
 // Local space: faces -z, y up, x to its right. All sizes in metres.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CELL, X0, Z0, TOE, ridgeHeight, ridgeSurvey } from './ridge';
 import { ridgeBreak } from '../render/ridgeBreak';
 import { shedSlab } from '../boss/shellFall';
@@ -728,24 +729,27 @@ export class SleeperRig {
         );
       };
       mat.customProgramCacheKey = () => `sleeper-core:${def.radius}`;
-      let first: THREE.Mesh | null = null;
+      // A core moves and dims as one. Bake its seven facet orientations once.
+      const facets: THREE.BufferGeometry[] = [];
+      const m = new THREE.Object3D();
       for (let i = 0; i < 7; i++) {
-        const m = new THREE.Mesh(shard, mat);
         const a = (i / 7) * Math.PI * 2;
         const tilt = i === 0 ? 0 : 0.5 + rng() * 0.5;
         m.rotation.set(Math.cos(a) * tilt, rng() * 3, Math.sin(a) * tilt);
         const sc = i === 0 ? 1 : 0.45 + rng() * 0.35;
         m.scale.setScalar(sc);
-        m.frustumCulled = false;
-        g.add(m);
-        first = first ?? m;
+        m.updateMatrix();
+        facets.push(shard.clone().applyMatrix4(m.matrix));
       }
+      const crown = new THREE.Mesh(mergeGeometries(facets, false), mat);
+      crown.name = 'Sleeper • ' + def.id;
+      g.add(crown);
       // The light it throws: a soft halo, not a ball.
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({
         map: coreHalo(), color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, transparent: true,
       }));
       glow.scale.setScalar(def.radius * 4.2);
-      glow.frustumCulled = false;
+      glow.name = 'Sleeper • halo';
       g.add(glow);
       g.visible = false;
       this.cores.push({ def, mesh: g as unknown as THREE.Mesh, light: glow as unknown as THREE.Mesh, alive: true, open: false, mat, lit: 0 });

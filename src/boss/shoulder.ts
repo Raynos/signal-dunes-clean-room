@@ -14,6 +14,7 @@ import type { UzurTor } from './uzurTor';
 // Anchored in a neighbouring mass, never a floating platform. Steps around the
 // front of the neck stay out of the air corridor from the previous grip.
 export const LIP_RANGE=27;
+const OUTER_REACH=47;
 const ROOTS:Record<string,number[]>={
   rib:[24,18,-13],cleft:[34,33,-9],cheek:[10,44,-2],
   brow:[21,29,11],elbow:[39,29,-8],band:[37,24,2],
@@ -57,6 +58,11 @@ export class Stratum {
   col:Collider|null=null;
   active=false;
   remove?:()=>void;
+  /** Grip-to-ground height varies by a full dune as the mountain turns.
+   * Give the two ground launches the whole already visible length. */
+  get maxRise() {
+    return this.def[0]==='elbow' || this.def[0]==='rib' ? OUTER_REACH : undefined;
+  }
   constructor(readonly index:number,readonly side:number,readonly def:BedDef) {
     const [key,,cx,cy,z,w,h,edge,fore]=def;
     this.id=key+(side<0?'_l':side>0?'_r':'');
@@ -113,7 +119,7 @@ export class Stratum {
     at.copy(m.pos);
     at.y+=1.45;
     const d=delta.subVectors(this.grip,at).length();
-    if(d<3 || d>47)return false;
+    if(d<3 || d>OUTER_REACH)return false;
     if(!G.physics)return true;
     delta.multiplyScalar(1/d);
     return !raycastWorld(at.x,at.y,at.z,delta.x,delta.y,delta.z,d-(this.side?3.4:5.75)).hit;
@@ -172,7 +178,7 @@ export class Shoulder {
       }
       bed.remove=combat?.addAnchor?.({
         id:'uzur_'+bed.id,label:bed.def[1],pos:bed.grip,landing:bed.landing,
-        radius:1.27,range:LIP_RANGE,popUp:0.61,
+        radius:1.27,range:LIP_RANGE,maxRise:bed.maxRise,popUp:0.61,
         available:()=>bed.active && this.support!==bed && this.owner.state==='fight',
         visible:()=>bed.visible(),
         catch:()=>{

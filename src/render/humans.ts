@@ -145,7 +145,7 @@ export function makeWeapon(cls: string, rarity = 0): THREE.Mesh {
   if (!weaponMat) weaponMat = atmo(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 }), { rim: 0.25 });
   const m = new THREE.Mesh(g, weaponMat);
   m.castShadow = true;
-  m.frustumCulled = false;
+  m.frustumCulled = !cls.endsWith('fp');
   const hands = cls.endsWith('fp') ? viewForeHand(cls.slice(0, -2)) : null;
   if (hands) { m.castShadow = false; m.add(hands); }
   return m;

@@ -3,6 +3,8 @@
 import { Vector3 } from 'three';
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { G } from '../src/core/g';
+import { angleDelta } from '../src/core/math';
+import { raycastWorld } from '../src/core/physics';
 import { isOpenGround } from "../src/core/openGround";
 import { seedBoss } from '../src/boss/util';
 import { UzurTor, UZUR_CORES } from '../src/boss/uzurTor';
@@ -226,6 +228,32 @@ describe('stride',()=>{
   },30000);
 });
 describe('stride reactions',()=>{
+  it('turns a stranded final wrist off the plateau onto reachable sand',()=>{
+    // Interrupted westward pursuit, turned back along the side of the
+    // plateau. The old stance kept the only surviving arm on its rim.
+    start(ids.slice(1,4),{x:16.730762,z:-128.599266,yaw:-1.957});
+    d.motor.teleport(39.79,G.terrain.heightAt(39.79,-117.59)+.1,-117.59);
+    const wrist=u.contacts[0];
+    let seconds=0,low=0,high=0,change=0;
+    for(let i=0;i<30*29 && d.player.alive;i++){
+      const yaw=u.yaw;
+      d.frame();
+      change=Math.max(change,Math.abs(angleDelta(yaw,u.yaw))/d.dt);
+      if(wrist.y>9)high++;
+      if(u.move==='walk' || wrist.y>G.terrain.heightAt(wrist.x,wrist.z)+5.2 ||
+         !G.terrain.isLooseSand(wrist.x,wrist.z))continue;
+      if(!seconds)seconds=G.time.now;
+      if(++low>=45)break;
+    }
+    trace('replant',seconds,change,point(wrist),low);
+    expect(high).toBeGreaterThan(40);
+    expect(change).toBeLessThan(.16);
+    expect(low).toBeGreaterThanOrEqual(45);
+    expect(seconds).toBeLessThan(25);
+    expect(G.terrain.slopeAt(wrist.x,wrist.z)).toBeLessThan(.55);
+    expect(d.motor.rescues).toBe(0);
+  },30000);
+
   it.each([true,false])('the fall waits at the old footprint, archer moved %s',moving=>{
     start([]);
     d.motor.teleport(-4,G.terrain.heightAt(-4,-64)+.15,-64);
@@ -373,6 +401,50 @@ describe('Scouts at the edge',()=>{
     }finally{singer.dispose();G.quests=G.singer=undefined;}
   },30000);
 
+  it('can lash a returning Singer before the first rockfall',async()=>{
+    start(['leg_fl'],{x:50.7,z:-150,yaw:Math.PI/2});
+    const {Singer}=await import('../src/mounts/singer');
+    const singer=G.singer=new Singer();
+    G.quests={currentStep:()=>({id:'legs'})};
+    let prompt=0;
+    G.events.on('ui:prompt',e=>{if(e.text==='Hook the Singer' && e.action==='alt')prompt=G.time.now;});
+    try{
+      d.rpg.addItem('singer_hook');
+      d.motor.teleport(-6.05,G.terrain.heightAt(-6.05,50.3)+.12,50.3);
+      const saved=u.serialize();
+      u.restore(saved);
+      d.frame(228); // Time in the wild during the walk from Lastwater
+      u.restore(saved);
+      d.frame(2);
+      const p=u.approachSpot()!;
+      const at=G.time.now;
+      const line=singer.previewPass(p.x,p.z)!;
+      // Both the approaching head and the mountain fit the narrow view
+      // while the first segment presents its flank.
+      const across=Math.atan2(p.x-line.x-8*line.dx,p.z-line.z-8*line.dz);
+      expect(Math.abs(angleDelta(p.viewYaw,across))).toBeLessThan(.22);
+      expect(Math.abs(angleDelta(p.viewYaw,p.yaw))).toBeLessThan(.22);
+      expect(p.pitch).toBeGreaterThan(.12);
+      const ray=u.root.clone().sub(new Vector3(p.x,p.y+1.58,p.z));
+      ray.y+=23;
+      ray.normalize();
+      expect(raycastWorld(p.x,p.y+1.58,p.z,ray.x,ray.y,ray.z,38).hit).toBe(false);
+      d.motor.teleport(p.x,p.y,p.z,p.yaw);
+      d.until(()=>prompt>0,25);
+      trace('caught',p,prompt-at,d.received,u.log.attacks.rockfall);
+      expect(prompt-at).toBeLessThan(10);
+      d.frame(10); // A third of a second to read the prompt
+      d.tap('alt');
+      d.frame();
+      expect(singer.mode).toBe('hooked');
+      d.frame(14);
+      d.tap('jump');
+      d.until(()=>singer.riding,4);
+      expect(u.log.attacks.rockfall??0).toBe(0);
+      expect(d.received).toBe(0);
+    }finally{singer.dispose();G.quests=G.singer=undefined;}
+  },30000);
+
   it('can Rise clear of the west edge after the long pursuit',async()=>{
     start(ids.slice(2,4),{x:-127.084895,z:-89.680307,yaw:Math.PI/2});
     const {Singer}=await import('../src/mounts/singer');
@@ -433,7 +505,39 @@ describe('Scouts at the edge',()=>{
       expect(d.motor.rescues).toBe(0);
     }finally{G.quests=undefined;}
   },30000);
+
+  it.each([4,5,6])('keeps %i broken joints down at a reached checkpoint',n=>{
+    const site={x:16.321177,z:-131.692923,yaw:2.042112};
+    start(ids.slice(0,n),site);
+    const saved=u.serialize();
+    try {
+      G.quests={currentStep:()=>({id:n===6?'crown':'chest'})};
+      d.motor.teleport(8.5,G.terrain.heightAt(8.5,-5.6)+.1,-5.6);
+      u.restore(saved);
+      d.frame(122);
+      expect(u.state).toBe('roam');
+      expect(u.move).toBe('none');
+      expect(u.serialize()).toMatchObject(site);
+      const p=u.approachSpot()!;
+      trace('low',n,p);
+      expect(Math.abs(angleDelta(p.yaw,site.yaw+Math.PI))).toBeLessThan(1);
+      d.motor.teleport(p.x,p.y,p.z,p.yaw);
+      d.frame(6);
+      expect(u.state).toBe('fight');
+      expect(u.phase).toBe(n===6?3:2);
+      d.motor.teleport(8.5,G.terrain.heightAt(8.5,-5.6)+.1,-5.6);
+      d.frame(8);
+      expect(u.move).toBe('none');
+      const unengaged=u.serialize();
+      d.frame(74);
+      expect(u.serialize()).toMatchObject(unengaged);
+      u.restore(saved,false);
+      d.frame(4);
+      expect(u.serialize()).toMatchObject({...west,broken:ids.slice(0,n)});
+    }finally{G.quests=undefined;}
+  },30000);
 });
+
 describe('Ending',()=>{
   it.each(['continuous','heart','collapse','quiet','memory','legacy'])('pays after silence with %s',from=>{
     start(ids);
@@ -786,3 +890,61 @@ describe('Envelope',()=>{
     }finally{G.trials=undefined;}
   },180_000);
 });
+
+it('prefers a loose rib to a second Singer hook at the same input edge',async()=>{
+  const site={x:16.321177,z:-131.692923,yaw:2.042112};
+  start(ids.slice(0,5),site);
+  const {Singer}=await import('../src/mounts/singer');
+  d.rpg.addItem('singer_hook');
+  const singer=G.singer=new Singer();
+  let prompt:string|null=null;
+  G.events.on('ui:prompt',e=>{prompt=e.text;});
+  try{
+    d.until(()=>u.move==='vent' && u.moveT>.4);
+    const rib=u.shoulder.find('rib_l');
+    const p=u.skel.point('chest',-19,42,-29.5,new Vector3());
+    const foot=G.terrain.heightAt(p.x,p.z);
+    d.motor.teleport(p.x,foot+.07,p.z);
+    d.aim.copy(rib.grip);
+    d.frame(3);
+    trace('start grip',point(d.motor.pos),point(rib.grip),singer.canCallAt(p.x,p.z),d.combat.lashHint);
+    expect(d.combat.lashHint).toBe('Loose rib');
+    singer.summonForBoss(u.root.x,u.root.z,d.motor.pos);
+    trace('pass',singer.callerSpot,singer.previewPass(p.x,p.z));
+    d.aim.copy(d.motor.pos);
+    d.aim.z-=15;
+    d.until(()=>prompt==='Hook the Singer',9);
+    trace('found',point(d.motor.pos),point(rib.grip),u.move);
+    d.aim.copy(rib.grip);
+    d.frame(3);
+    expect(d.combat.lashHint).toBe('Loose rib');
+    expect(prompt).not.toBe('Hook the Singer');
+    d.hold('alt',true);
+    d.frame(3);
+    d.hold('alt',false);
+    d.frame();
+    expect(singer.hasPlayer).toBe(false);
+    d.until(()=>u.onBoard,4);
+    expect(u.supportId).toBe('rib_l');
+  }finally{singer.dispose();G.singer=undefined;}
+},30000);
+
+it.each([-1,1])('reaches the outer elbow after a crowned eastern retry at side %i',sign=>{
+  start(ids,{x:16.759464,z:-131.916284,yaw:2.042179});
+  d.until(()=>u.move==='kneel' && u.moveT>1.75,24);
+  const stand=u.skel.point('chest',sign*77,44,-15,new Vector3());
+  const b=u.shoulder.find(sign<0?'elbow_l':'elbow_r');
+  d.motor.teleport(stand.x,G.terrain.heightAt(stand.x,stand.z)+.08,stand.z);
+  d.aim.copy(b.grip);
+  d.frame(5);
+  trace('east elbow',sign,point(d.motor.pos),point(b.grip),u.yaw,b.visible(),d.combat.lashHint);
+  expect(d.combat.lashHint).toBe('Elbow');
+  d.tap('alt');
+  for(let i=0;i<100 && !u.onBoard;i++) {
+    d.aim.copy(b.grip);
+    d.frame();
+  }
+  trace('east stand',u.supportId,point(d.motor.pos),u.move);
+  expect(u.supportId).toBe(b.id);
+  expect(d.motor.rescues).toBe(0);
+},30000);

@@ -2,6 +2,8 @@
 // palette. Original meshes remain on the skeleton for queries and moving collision bodies.
 import * as THREE from 'three';
 import { replaceChunk } from './air';
+import { pieceIndices, stoneCuts } from './geology';
+import { skipCut, VisibleTiles, type Table } from './visibility';
 
 export const PIECE_PARS = /* glsl */ `
 attribute float aPiece;
@@ -48,10 +50,32 @@ function combine(pieces: THREE.Mesh[]) {
   return combined;
 }
 
+// Indices address the original buffer, so colours, fissures and normals still
+// move with the same stone. Tile bounds are refreshed by the pose palette.
+function survey(pieces: THREE.Mesh[], combined: THREE.BufferGeometry): Table {
+  let start = 0, base = 0;
+  const source = combined.index!.array as Uint16Array | Uint32Array;
+  const tiles = pieces.map(({geometry:g})=>{
+    if (!g.boundingBox) g.computeBoundingBox();
+    const cuts = pieceIndices(g).map(local=>{
+      const data = source instanceof Uint16Array ? new Uint16Array(local.length) : new Uint32Array(local.length);
+      for (let i=0;i<local.length;i++) data[i]=base+local[i];
+      return data;
+    });
+    const bounds = g.boundingBox!.clone();
+    const end = start + (g.index?.count ?? g.attributes.position.count);
+    const tile = {bounds,start,end,cuts};
+    base += g.attributes.position.count;
+    start = end;
+    return tile;
+  });
+  return {source,tiles,errors:stoneCuts};
+}
+
 // Each deformed cube still has the six regular grids of the original BoxGeometry.
 // Draw a coarser grid through the very same displaced points. Keep slab cracks, spire,
 // and the pose indices unchanged. No additional vertex data or CPU skinning.
-function shadowGrid(pieces: THREE.Mesh[], combined: THREE.BufferGeometry, limits: number[]) {
+function shadowGrid(pieces: THREE.Mesh[], combined: THREE.BufferGeometry, limits: number[], table?:Table) {
   const mesh = new THREE.BufferGeometry();
   mesh.setAttribute('position',combined.attributes.position);
   mesh.setAttribute('aPiece',combined.attributes.aPiece);
@@ -62,7 +86,12 @@ function shadowGrid(pieces: THREE.Mesh[], combined: THREE.BufferGeometry, limits
     const geo = piece.geometry;
     const count = geo.index?.count ?? geo.attributes.position.count;
     const n = geo.userData.gridFaces;
-    if (n && n%2===0 && count===36*n*n) {
+    // A texel covers 26 cm in the small sun map. Simplify the
+    // fractured slabs independently while preserving all their seams.
+    const cut = !n && table?.tiles[limits.length-1].cuts?.[2];
+    if (cut) {
+      for (let i=0;i<cut.length;i++) reduced.push(cut[i]);
+    } else if (n && n%2===0 && count===36*n*n) {
       for(let f=0;f<6;f++) for(let j=0;j<n;j+=2) for(let i=0;i<n;i+=2) {
         const k = offset+6*(n*n*f+j*n+i);
         const a = data.getX(k), b = data.getX(k+n*6+1);
@@ -84,6 +113,7 @@ export class StoneBatch {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>;
   readonly texture: THREE.DataTexture;
   readonly shadow: THREE.BufferGeometry;
+  private table?:Table;
   private limits = [0];
   private pieces: THREE.Mesh[] = [];
   private matrices: Float32Array;
@@ -119,7 +149,28 @@ export class StoneBatch {
     const mesh = this.mesh = new THREE.Mesh(combine(this.pieces),material);
     mesh.name = name;
     mesh.geometry.boundingSphere = new THREE.Sphere();
-    this.shadow = shadowGrid(this.pieces,mesh.geometry,this.limits);
+    if (!skipCut('pieces')) {
+      this.table = survey(this.pieces,mesh.geometry);
+      const visible = new VisibleTiles(this.table);
+      const original = mesh.geometry.index!;
+      const eye = new THREE.Vector3(), size = new THREE.Vector2();
+      let start = 0, count = 0;
+      mesh.onBeforeRender=(r,_s,camera,g)=>{
+        if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
+        start = g.drawRange.start; count = g.drawRange.count;
+        const h=r.getRenderTarget()?.height ?? r.getDrawingBufferSize(size).y;
+        eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(this.inverse);
+        visible.select(camera,mesh.matrixWorld,eye,2/(h*camera.projectionMatrix.elements[5]));
+        g.setIndex(visible.attribute);
+        g.setDrawRange(0,visible.count);
+      };
+      mesh.onAfterRender=(_r,_s,_c,g)=>{
+        if (g.index !== visible.attribute) return;
+        g.setIndex(original);
+        g.setDrawRange(start,count);
+      };
+    }
+    this.shadow = shadowGrid(this.pieces,mesh.geometry,this.limits,this.table);
     root.add(mesh);
     this.update();
   }
@@ -132,6 +183,8 @@ export class StoneBatch {
       const piece = this.pieces[i];
       let show = true;
       for (let p: THREE.Object3D | null=piece;p;p=p.parent) if (!p.visible) { show = false; break; }
+      const tile = this.table?.tiles[i];
+      if (tile) tile.hidden = !show;
       if (!show) {
         if (this.shown[i]) {
           this.matrices[i*16+15] = 0;
@@ -143,6 +196,7 @@ export class StoneBatch {
       visible = true;
       this.local.multiplyMatrices(this.inverse,piece.matrixWorld);
       if (this.shown[i] && this.previous[i].equals(this.local)) continue;
+      if (tile) tile.bounds.copy(piece.geometry.boundingBox!).applyMatrix4(this.local);
       this.previous[i].copy(this.local);
       this.local.toArray(this.matrices,i*16);
       this.shown[i] = true;

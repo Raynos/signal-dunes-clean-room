@@ -347,6 +347,8 @@ export interface CombatApi {
   readonly inCombat: boolean;
   /** Immune during a weapon skill's protected frames. */
   readonly iframes?: boolean;
+  /** A selected traversal grip owns Lash through the cast. */
+  readonly aimedAtGrip?: boolean;
   /** Shots left before a reload (repeaters / rifles), or -1 when the weapon has no magazine. */
   readonly ammo: number;
   readonly reloading: number;
