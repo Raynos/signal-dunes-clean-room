@@ -49,6 +49,7 @@ export function bountyQuestId(id: string): string {
 }
 
 function toQuest(b: BountyDef): QuestDef {
+  const hasStoryProof = b.id === 'captain_rusk';
   return {
     id: bountyQuestId(b.id), kind: 'bounty', title: b.title, level: b.level, region: 'zone',
     summary: b.poster[0].join(' '),
@@ -58,7 +59,8 @@ function toQuest(b: BountyDef): QuestDef {
     steps: [
       {
         id: 'hunt', title: b.title, journal: b.poster.map((p) => p.join(' ')).join(' '),
-        objectives: [b.objective], drops: b.drops,
+        mode: hasStoryProof ? 'any' : undefined,
+        objectives: [b.objective, ...(hasStoryProof ? [{ type: 'flag' as const, flag: 'rusk_defeated', text: 'Bring word of Rusk’s defeat at the Red Gate' }] : [])], drops: b.drops,
       },
       {
         id: 'claim', title: 'Claim the Bounty', journal: 'The bounty board in Lastwater pays on proof.',

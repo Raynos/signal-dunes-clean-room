@@ -166,6 +166,9 @@ export class Journey {
     if (G.quests?.status('main_03_first_voice') === 'done' || G.quests?.stepIndex('main_03_first_voice') >= 2) {
       G.story?.set('camel_first_ride');
     }
+    // Earlier campaigns stored the earned Pulpit gate step before Rusk had a persistent outcome.
+    const banner = 'main_07_hollow_banner';
+    if (G.quests?.status(banner) === 'done' || G.quests?.stepIndex(banner) >= 2) G.story?.set('rusk_defeated');
     if (G.story?.has('sleeper_awake') && G.singer?.riding) G.story?.set('singer_finale_called');
   }
 

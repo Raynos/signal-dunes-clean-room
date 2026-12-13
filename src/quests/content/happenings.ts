@@ -292,7 +292,7 @@ export const HAPPENINGS: HappeningDef[] = [
     levels: [9, 15], cooldown: 900, weight: 2,
     requires: { done: 'main_05_undertow' },
     // The open stretch of the Red Road between the well and the Red Gate.
-    site: (p, _l, rng) => pickRoadPoint(p, rng, 30, 170, ['east'], (q) => q.x > 40 && q.x < 180),
+    site: (p, _l, rng) => pickRoadPoint(p, rng, 30, 170, ['east'], (q) => q.x > 40 && q.x < 111),
     build: (s, lvl) => ({
       summary: 'Banner raiders are charging a toll on the Red Road. Nobody pays it twice.',
       rewards: { xp: happenXp(lvl), gold: happenGold(lvl) * 2, items: [['banner_token', 3]] },
