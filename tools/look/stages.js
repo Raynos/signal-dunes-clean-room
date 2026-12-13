@@ -1933,6 +1933,35 @@ MEDIA_SHOTS.push({
   }
 });
 
+// The first street turn, then working height at the two racks and the practice eye.
+MEDIA_SHOTS.push({
+  id:'proof/nettle-shop', hour:'golden', story:'main_02_lastwater:load',
+  sequence:['approach','alley','counter','range','working','night'],
+  async setup(M,A) {
+    A.clear();
+    A.place(-23.21045,3.14912,.757139,-12.95273);
+    M.cam({yaw:.757139,pitch:-.06});
+    await M.step(28);
+  },
+  async take(key,M,A) {
+    const marks={
+      alley:[[-19.41,-11.1,6.37],[-23.65,-11.56,2.9],55],
+      counter:[[-25.15,-11.12,3.85],[-22.12,-11.95,.31],56],
+      range:[[-28.98,-11.09,3.39],[-26.81,-10.87,-.98],54],
+      working:[[-26.39,-11.32,2.35],[-23.92,-11.75,2.05],48],
+      night:[[-25.15,-11.12,3.85],[-22.12,-11.90,.31],56],
+    };
+    if(key==='night')await A.hour('night');
+    if(key!=='approach'){
+      const [pos,at,fov]=marks[key];
+      M.cam({pos,at,fov});
+    }
+    await M.step(key==='night'?108:24);
+    const a=A.g.npcs.get('nettle');
+    return { pos:A.g.motor.pos.toArray(),camera:A.g.camera.position.toArray(),nettle:a?.pos.toArray(),task:a?.task };
+  },
+});
+
 // Perimeter assembly, including the closing sightline of the real slide.
 MEDIA_SHOTS.push({
   id:'proof/perimeter',hour:'noon',story:'main_02_lastwater:brask',
