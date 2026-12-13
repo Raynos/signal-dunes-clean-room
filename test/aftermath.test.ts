@@ -3,11 +3,16 @@ import { Events } from '../src/core/events';
 import { G } from '../src/core/g';
 import { Happenings } from '../src/quests/happenings';
 import { EVACUATION_WRECK } from '../src/quests/aftermath';
+import { GLASSFALL_LINE, GLASSFALL_PAN } from '../src/quests/content/happenings';
 import { QuestSystem } from '../src/quests/questSystem';
 import { Story } from '../src/quests/story';
 import { Interactables } from '../src/worldlogic/interact';
 import { Routes } from '../src/worldlogic/routes';
 import { SideScenes } from '../src/worldlogic/sideScenes';
+import { Discovery } from '../src/worldlogic/discovery';
+import { QuestGate } from '../src/worldlogic/questGate';
+import { Weather } from '../src/worldlogic/weather';
+import { WorldScript } from '../src/worldlogic/world';
 
 const SITE = { x: 19, z: 133 };
 let events: Happenings;
@@ -179,4 +184,64 @@ test('an evacuation wreck survives later traffic, an old save and a delayed resc
   expect(G.story.has('intercept_rescued')).toBe(true);
   expect(G.story.get('caravans_saved')).toBe(1);
   expect(events.aftermath.find((a) => a.id === EVACUATION_WRECK)?.outcome).toBe('rescued');
+});
+
+test('Glassfall warns before a real strike and preserves only cooled, struck glass across Continue', () => {
+  const previous = { worldState: G.worldState, player: G.player, physics: G.physics };
+  G.physics = null;
+  const gate = new QuestGate(), weather = new Weather();
+  const world = G.worldState = new WorldScript(interact, gate, weather, new Discovery());
+  const warn = vi.fn(), damage = vi.fn();
+  G.events.on('fx:telegraph', warn);
+  G.player = { alive: true, maxHp: 200, takeDamage: damage } as unknown as typeof G.player;
+  try {
+    expect(events.trigger('glassfall', GLASSFALL_PAN)).toBe(true);
+    expect(world.glassSeeds.map(({ x, z }) => ({ x, z }))).toEqual(GLASSFALL_LINE);
+    const [first, second, third] = world.glassSeeds;
+    Object.assign(G.motor.pos, GLASSFALL_PAN);
+    world.update(1.4);
+    expect(first.warned).toBe(true);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(interact.has(first.id)).toBe(false);
+    world.update(1.35);
+    expect(damage).not.toHaveBeenCalled();
+    G.dialog = { isOpen: true };
+    world.update(2);
+    expect(first.warned).toBe(false);
+    G.dialog = null;
+    Object.assign(G.motor.pos, { x: first.x, y: 0, z: first.z });
+    world.update(0.2);
+    expect(first.warned).toBe(true);
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(damage).not.toHaveBeenCalled();
+    world.update(1.5);
+    expect(damage).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'shock', amount: 36 }));
+    expect(quests.getWaypoints().find(w => w.questId === 'hap_glassfall')).toMatchObject({ x: first.x, z: first.z, near: 2.4 });
+    expect(interact.use(first.id)).toBe(true);
+    expect(interact.use(first.id)).toBe(false);
+    world.update(3);
+    expect(second.warned).toBe(true);
+    world.update(1.5);
+    expect(second.live).toBe(true);
+    expect(damage).toHaveBeenCalledOnce();
+    expect(third.live).toBe(false);
+
+    events.deserialize(structuredClone(events.serialize()));
+    world.update(0.1);
+    expect(world.glassSeeds).toHaveLength(0);
+    const trace = events.aftermath.find(a => a.id === 'glassfall')!;
+    expect(trace.markers.map(({ x, z, kind }) => ({ x, z, kind }))).toEqual([
+      { x: first.x, z: first.z, kind: 'glass_scar' }, { x: second.x, z: second.z, kind: 'cool_glass' },
+    ]);
+    expect(interact.get('after_glassfall')).toMatchObject({ x: second.x, z: second.z });
+    expect(interact.use('after_glassfall')).toBe(true);
+    events.deserialize(structuredClone(events.serialize()));
+    expect(interact.use('after_glassfall')).toBe(false);
+    expect(events.aftermath[0].markers.every(m => m.kind === 'glass_scar')).toBe(true);
+  } finally {
+    world.dispose();
+    gate.dispose();
+    weather.dispose();
+    Object.assign(G, previous);
+  }
 });

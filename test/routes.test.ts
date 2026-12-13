@@ -6,6 +6,9 @@ import { Interactables } from '../src/worldlogic/interact';
 import { QuestGate } from '../src/worldlogic/questGate';
 import { Weather } from '../src/worldlogic/weather';
 import { WorldScript } from '../src/worldlogic/world';
+import { GLASSFALL_LINE, GLASSFALL_PAN } from '../src/quests/content/happenings';
+import { Happenings } from '../src/quests/happenings';
+import { QuestSystem } from '../src/quests/questSystem';
 import { NPC } from '../src/world/cast';
 import { climbFoot, PULPIT_GATE } from '../src/world/climbs';
 import { ERG_KEYWAY, LASTWATER_REST, POI } from '../src/world/zone';
@@ -193,6 +196,33 @@ describe('route service', () => {
       world.dispose();
       gate.dispose();
       weather.dispose();
+      Object.assign(G, previous);
+    }
+  });
+
+  test('the seven Glassfall strikes connect on real salt and leave a walkable way between the circles', () => {
+    const previous = { happenings: G.happenings, quests: G.quests, interact: G.interact, dialog: G.dialog, dungeon: G.dungeon };
+    const quests = G.quests = new QuestSystem(), happenings = G.happenings = new Happenings(quests);
+    const interact = G.interact = new Interactables(), gate = new QuestGate(), weather = new Weather();
+    const world = new WorldScript(interact, gate, weather, new Discovery());
+    G.dialog = G.dungeon = null;
+    try {
+      place(GLASSFALL_PAN.x, GLASSFALL_PAN.z);
+      expect(happenings.trigger('glassfall', GLASSFALL_PAN)).toBe(true);
+      expect(world.glassSeeds).toHaveLength(GLASSFALL_LINE.length);
+      const routes = new Routes();
+      for (let i = 0; i < world.glassSeeds.length; i++) {
+        const s = world.glassSeeds[i], last = world.glassSeeds[i - 1] ?? GLASSFALL_PAN;
+        expect(G.terrain.surfaceAt(s.x, s.z)).toBe('salt');
+        expect(routes.walk({ ...last, y: G.terrain.heightAt(last.x, last.z) }, s).length).toBeGreaterThan(0);
+        if (i > 0) expect(Math.hypot(last.x - s.x, last.z - s.z)).toBeGreaterThan(5.5);
+      }
+    } finally {
+      world.dispose();
+      gate.dispose();
+      weather.dispose();
+      happenings.dispose();
+      quests.dispose();
       Object.assign(G, previous);
     }
   });

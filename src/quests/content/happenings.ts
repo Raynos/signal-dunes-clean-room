@@ -42,6 +42,11 @@ for (const r of ROADS) for (const [x, z] of catmullRom2(r.pts, 8)) ROAD_PTS.push
 const dist = (a: Site, b: Site) => Math.hypot(a.x - b.x, a.z - b.z);
 const inTown = (s: Site, pad = 20) => dist(s, TOWN) < TOWN.r + pad;
 const KITE_ROOST_CLEARING = { x: -198, z: -197 };
+export const GLASSFALL_PAN = { x: 140, z: 157 };
+export const GLASSFALL_LINE = [
+  { x: 117, z: 151 }, { x: 124, z: 155 }, { x: 132, z: 153 }, { x: 140, z: 159 },
+  { x: 147, z: 156 }, { x: 155, z: 162 }, { x: 162, z: 159 },
+] as const;
 
 function biomeAt(s: Site): BiomeId | 'open' {
   const t = G.terrain;
@@ -233,7 +238,7 @@ export const HAPPENINGS: HappeningDef[] = [
     announce: { title: 'Kite Migration', sub: 'The sky over the Wormgrave is black with wings.' },
     success: 'The swarm breaks and scatters north. The bones are quiet again.',
     fail: 'The swarm moves on, fat and loud.',
-    levels: [5, 12], cooldown: 900, weight: 2,
+    levels: [5, 15], cooldown: 900, weight: 2,
     requires: { done: 'main_03_first_voice' },
     site: (p) => inBiome(p, 'wormgrave') && dist(p, KITE_ROOST_CLEARING) < 105 ? KITE_ROOST_CLEARING : null,
     build: (s, lvl) => ({
@@ -265,14 +270,14 @@ export const HAPPENINGS: HappeningDef[] = [
     fail: 'The strikes stop. The new glass goes cold and cloudy.',
     levels: [8, 15], cooldown: 900, weight: 2,
     requires: { done: 'main_05_undertow' },
-    site: (p) => (inBiome(p, 'glass') ? { x: Math.round(p.x), z: Math.round(p.z) } : null),
+    site: (p) => inBiome(p, 'glass') ? GLASSFALL_PAN : null,
     cleanup: [{ do: 'weather', kind: 'clear', intensity: 0 }],
     build: (s, lvl) => ({
       summary: 'Lightning seeds glass on the salt. Harvest it while it is still warm, and count the gaps.',
       rewards: { xp: happenXp(lvl), gold: happenGold(lvl), items: [['glass_shard', 5]] },
       steps: [{
         id: 'harvest', title: 'Count the Gaps', timeLimit: 150, failOnDeath: true,
-        journal: 'Flash, then crack. Under three, lie flat. Over three, run for the glass.',
+        journal: 'The strikes cross the lower salt pan from west to east. The salt gleams before a bolt lands. Wait outside the mark, then take the glass during the quiet.',
         onStart: [{ do: 'weather', kind: 'lightning', intensity: 1 }, { do: 'cue', id: 'glassfall', arg: arg(s) }],
         objectives: [{ type: 'interact', id: 'glassfall_seed_*', count: 5, text: 'Harvest fresh lightning-glass', marker: { x: s.x, z: s.z } }],
         onComplete: [{ do: 'weather', kind: 'wind', intensity: 0.2 }],
