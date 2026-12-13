@@ -1,5 +1,8 @@
 import { expect,it } from 'vitest';
-import { FootWaves } from '../src/world/dressing/footWaves';
+import { Object3D,Vector3 } from 'three';
+import { G } from '../src/core/g';
+import { Events } from '../src/core/events';
+import { FootWaves,coupleWaves } from '../src/world/dressing/footWaves';
 import { MIRROR_RADIUS,WELL_RADIUS } from '../src/world/waterLevel';
 import { renderRecipe } from '../src/audio/sfx';
 
@@ -68,4 +71,48 @@ it('gives the wet landing a separate falling tail',()=>{
   expect(land.data.every(Number.isFinite)).toBe(true);
   expect(land.data.some(a=>Math.abs(a)>.85)).toBe(true);
   expect(land.data.subarray(Math.round(.35*land.sr)).some(a=>Math.abs(a)>.015)).toBe(true);
+});
+
+it('kicks the surface before the foot reaches the bed, then admits a hand and a wet hoof',()=>{
+  const old={stage:G.stage,motor:G.motor,time:G.time,playerRig:G.playerRig,events:G.events};
+  const w=new FootWaves(0,0,WELL_RADIUS,0,floor),wet={value:0};
+  const events=new Events(),pos=new Vector3(-4,.15,2),vel=new Vector3(0,-5,0);
+  const handL=new Object3D(),handR=new Object3D(),time={now:0};
+  handL.position.set(-4,.28,2);
+  handR.position.set(-4,.19,2.32);
+  const late:((dt:number)=>void)[]=[];
+  const land=()=>events.emit('player:land',{surface:'water',impact:8});
+  const frame=()=>{time.now+=1/60;for(const tick of late)tick(1/60);};
+  const signals:string[]=[];
+  events.on('fx:spawn',({kind,y})=>signals.push(kind+' at '+y));
+  try{
+    Object.assign(G,{events,stage:{late},motor:{pos,vel,yaw:0},time,playerRig:{handL,handR}});
+    coupleWaves(w,wet);
+    frame();
+    expect(w.hits).toBe(0);
+    pos.y=-.047;
+    frame();
+    expect(signals).toEqual(['pool_entry at 0']);
+    expect(w.hits).toBe(2);
+    for(let i=0;i<5;i++)frame();
+    pos.y=-1;
+    land();
+    expect(w.hits).toBe(2);
+    handR.position.y=-.04;
+    frame();
+    expect(w.brushes).toEqual(1);
+    events.emit('camel:step',{x:-4,y:-1,z:3,surface:'water',foot:0,yaw:1,strength:.7,skid:false});
+    expect(w.hits).toEqual(4);
+    for(let i=0;i<181;i++)frame();
+    expect(wet.value).toBe(0);
+    expect(w.hits).toEqual(4);
+    expect(signals).toHaveLength(1);
+    land();
+    expect(signals).toHaveLength(2);
+    expect(w.ready).toBe(false);
+    frame();
+    expect(w.ready).toBe(true);
+  }finally{
+    Object.assign(G,old);
+  }
 });

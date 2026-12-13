@@ -22,6 +22,8 @@ export class FootWaves {
   readonly map=new THREE.DataTexture(this.pixels,N,N,THREE.RGBAFormat);
   readonly rect:THREE.Vector3;
   hits=0;
+  brushes=0;
+  private sampled=false;
 
   constructor(readonly x:number,readonly z:number,readonly radius:number,readonly level:number,
     private floor:Ground) {
@@ -86,11 +88,12 @@ export class FootWaves {
       this.last.fill(0);
       this.foam.fill(0);
       this.carry=0;
+      this.sampled=false;
     }
   }
 
   get active(){return this.remain>0;}
-  get ready(){return this.active&&this.map.version>0;}
+  get ready(){return this.active&&this.sampled;}
   update(dt:number) {
     if(!this.remain || dt<=0)return;
     this.carry+=Math.min(.1,dt);
@@ -114,6 +117,7 @@ export class FootWaves {
       p[offset+2]=Math.min(255,this.foam[i]*255);
       p[offset+3]=Math.min(255,Math.abs(a[i])*2900);
     }
+    this.sampled=true;
     this.map.needsUpdate=true;
   }
 }
@@ -125,16 +129,61 @@ export function coupleWaves(w:FootWaves,weight:{value:number}){
     const yaw=G.motor.yaw,width=e.foot?.108:-.108;
     w.tap(e.x+Math.cos(yaw)*width,e.y,e.z-Math.sin(yaw)*width,.164,.062+Math.min(.06,e.speed*.0075));
   });
+  let lastKick=-Infinity;
+  const enter=(x:number,z:number,impact:number)=>{
+    if(G.time.now-lastKick<.26)return;
+    const m=G.motor,scale=Math.min(1,impact/12);
+    let wet=false;
+    for(const side of [-.148,.148]){
+      const hit=w.tap(x+side*Math.cos(m.yaw),w.level,z-side*Math.sin(m.yaw),
+        .15+.102*scale,.085+.128*scale);
+      if(hit)wet=true;
+    }
+    if(!wet)return;
+    G.events.emit('fx:spawn',{kind:'pool_entry',x,y:w.level,z,scale});
+    lastKick=G.time.now;
+  };
   G.events.on('player:land',e=>{
     if(e.surface!=='water'||e.impact<.6)return;
-    const m=G.motor,scale=Math.min(1,e.impact/12);
-    for(const side of [-.148,.148])w.tap(m.pos.x+side*Math.cos(m.yaw),m.pos.y,m.pos.z-side*Math.sin(m.yaw),
-      .15+.102*scale,.085+.128*scale);
+    const p=G.motor.pos;
+    if(Math.abs(p.y-w.level)<2)enter(p.x,p.z,e.impact);
   });
   G.events.on('camel:step',e=>{
     if(e.surface==='water')w.tap(e.x,e.y,e.z,.193,.084+.063*Math.min(1,e.strength));
   });
+  // The bottom may be several animation frames below the surface.
+  // A fast fall should throw water before the boots land on the bed.
+  const previous=new THREE.Vector3(),hand=new THREE.Vector3();
+  const last=[new THREE.Vector3(),new THREE.Vector3()];
+  const distance=[0,0];
+  let present=false;
+  const brush=(socket:THREE.Object3D,id:number,dt:number)=>{
+    socket.getWorldPosition(hand);
+    const old=last[id],length=old.distanceTo(hand);
+    if(present&&length<.46&&length>.27*dt&&Math.abs(hand.y-w.level)<.21) {
+      distance[id]+=length;
+      const entry=old.y>w.level&&hand.y<=w.level;
+      if(entry||distance[id]>.185&&hand.y<w.level){
+        if(w.tap(hand.x,hand.y,hand.z,.115,entry?.042:.024))w.brushes++;
+        distance[id]=0;
+      }
+    } else distance[id]=0;
+    old.copy(hand);
+  };
   G.stage.late.push((dt:number)=>{
+    const m=G.motor,p=m?.pos,rig=G.playerRig;
+    if(dt>0 && p && (p.x-w.x)**2+(p.z-w.z)**2<(w.radius+1)**2 && Math.abs(p.y-w.level)<4 && m.state!=='external'){
+      if(present&&previous.y>w.level&&p.y<=w.level&&m.vel.y< -1.5&&p.distanceToSquared(previous)<2.25){
+        const k=(previous.y-w.level)/(previous.y-p.y);
+        enter(previous.x+k*(p.x-previous.x),previous.z+k*(p.z-previous.z),-m.vel.y);
+      }
+      if(rig?.handL&&rig?.handR){
+        brush(rig.handL,0,dt);
+        brush(rig.handR,1,dt);
+      }
+      previous.copy(p);
+      present=true;
+    }else if(dt>0)present=false;
     w.update(dt);
     weight.value=w.ready?1:0;
   });

@@ -2009,6 +2009,9 @@ MEDIA_SHOTS.push({
     this.waves=pools.find(m=>m.waves.x===-22).waves;
     this.evt=[];
     this.mark=g.time.frame;
+    g.events.on('fx:spawn',e=>{
+      if(e.kind==='pool_entry')this.evt.push([g.time.frame-this.mark,e.kind,e.y,e.scale,...g.motor.pos.toArray()]);
+    });
     for(const id of ['player:footstep','player:land'])g.events.on(id,e=>{
       this.evt.push([g.time.frame-this.mark,id,e.surface,e.speed??e.impact,...g.motor.pos.toArray()]);
     });
@@ -2028,7 +2031,7 @@ MEDIA_SHOTS.push({
     }
     if(key==='crest')await M.step(7);
     if(key==='spread')await M.step(20);
-    if(key==='still')await M.step(158);
+    if(key==='still')await M.step(225);
     if(key==='walk'){
       A.stick({x:0,y:1});
       await M.step(28);
@@ -2041,6 +2044,6 @@ MEDIA_SHOTS.push({
     }
     if(key==='leave')await M.step(81);
     return {steps:this.evt.splice(0),player:p.toArray(),ground:g.terrain.heightAt(p.x,p.z),
-      active:w.active,hits:w.hits,version:w.map.version,level:y,state:m.state,surface:m.surface};
+      active:w.active,hits:w.hits,brushes:w.brushes,version:w.map.version,level:y,state:m.state,surface:m.surface};
   }
 });

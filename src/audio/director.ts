@@ -395,8 +395,13 @@ export function installAudioDirector(): void {
   });
   on('player:land', (e) => {
     const p = playerPos();
-    if (e.surface==='water' && e.impact>.6) play('land_water',p,clamp(e.impact/10,.3,1.13));
-    else if (S.t - S.grappleRelease < 1.5) play('grapple_land', p);
+    // Surface entry sounds first. The boot on the bed has a quiet,
+    // lower contact without a second splash or the dry grit.
+    if (e.surface==='water'){
+      if(e.impact>1.2)play('step_water',p,.29,.73);
+      return;
+    }
+    if (S.t - S.grappleRelease < 1.5) play('grapple_land', p);
     else if (e.impact > 9) play('land_hard', p, clamp(e.impact / 16, 0.6, 1.2));
     else if (e.impact > 2) play('land_soft', p, clamp(e.impact / 8, 0.4, 1));
     if (e.impact > 8) play('hero_effort', p, .81, .92, .06);
@@ -689,6 +694,9 @@ export function installAudioDirector(): void {
   on('fx:spawn', (e) => {
     if (e.kind.startsWith('uzur_')) { mountain(e); return; }
     switch (e.kind) {
+      case 'pool_entry':
+        play('land_water',e,clamp((e.scale??.7)*1.17,.3,1.13));
+        break;
       case 'prism_arc':
       case 'echo_cord': {
         const isPrism = e.kind === 'prism_arc';
