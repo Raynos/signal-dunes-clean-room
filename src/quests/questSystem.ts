@@ -4,7 +4,7 @@
 import { G } from '../core/g';
 import type { GameEvents } from '../core/events';
 import { ELITES } from '../world/cast';
-import { POI, BIOMES } from '../world/zone';
+import { POI, BIOMES, TOWN } from '../world/zone';
 import type {
   EventMatch, MountKind, Objective, QuestDef, QuestKind, QuestStatus, SpawnAction, Step, TalkObj,
 } from './types';
@@ -931,6 +931,17 @@ export class QuestSystem {
     const out: Waypoint[] = [];
     for (const st of this.trackerOrder()) {
       const d = this.defs.get(st.id)!;
+      if (st.id === 'main_10_long_signal' && G.uzur?.canResumeAtEdge) {
+        const p = playerPos();
+        const u = G.uzur;
+        const scout = G.interact?.get?.('uzur_scout_line');
+        if (p && scout && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < TOWN.r + 3) {
+          out.push({ x: scout.x, z: scout.z, near: scout.radius, label: 'Find Rahe’s scout at the south gate', kind: d.kind, questId: d.id });
+        } else if (p && u.root && Math.hypot(p.x - u.root.x, p.z - u.root.z) > 150) {
+          const edge = u.safeEdge(p.x, p.z, 130);
+          out.push({ x: edge.x, z: edge.z, near: 8, label: 'Reach Uzur-Tor’s outer slopes', kind: d.kind, questId: d.id });
+        }
+      }
       for (const list of ['s', 'x'] as List[]) {
         const objs = this.objs(st, list);
         for (let i = 0; i < objs.length; i++) {

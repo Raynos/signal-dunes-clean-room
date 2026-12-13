@@ -201,7 +201,9 @@ export class Routes {
       blocked = !turns;
       if (turns && climb) path.push(...climb.slice(1));
     }
-    const close = (p: RoutePoint) => within(from, p, p.floor === 'surface' ? (p.name.includes('chute') ? 3 : 1.5) : 1.7);
+    const close = (p: RoutePoint) => p.name === 'Climb the windward shoulder' && p.z < 86
+      ? dist2(from, p) < 1.15 && Math.abs(from.y - p.y) < 1.5
+      : within(from, p, p.floor === 'surface' ? (p.name.includes('chute') ? 3 : 1.5) : 1.7);
     let next = action ?? path.find((p) => !close(p)) ?? path.at(-1) ?? final;
     if (blocked && path.length === 0) next = { ...from, name: 'Find another approach' };
     let distance = 0;

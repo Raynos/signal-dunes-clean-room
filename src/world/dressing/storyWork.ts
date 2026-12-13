@@ -3,7 +3,7 @@ import { G } from '../../core/g';
 import { ERG_KEYWAY, POI } from '../zone';
 import type { LastwaterLife } from '../../worldlogic/life';
 import type { WorldScript } from '../../worldlogic/world';
-import { QUEST_SITES } from '../../worldlogic/sites';
+import { QUEST_SITES, UZUR_SCOUT } from '../../worldlogic/sites';
 import { Batch, DUST, M, S, latheGeo, makePropMaterial } from './kit';
 import { PAL, lanternBody, pot } from './furniture';
 
@@ -63,6 +63,21 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   parent.add(mesh);
   const skin = prop(mesh, 'seamed morning delivery skin', (b) => skinPack(b, 0.89));
   const lead = new LeadTrace(mesh);
+  const scoutCord = prop(mesh, 'blue cord at the evacuation gate', (b) => {
+    b.beam(0, -0.12, 0, -0.04, 2.31, 0, 0.056, { ...WOOD, round: true });
+    b.beam(-0.04, 2.21, 0, 0.42, 2.26, 0.09, 0.034, { ...WOOD, round: true });
+    b.box(0.21, 2.06, 0.02, 0.41, 0.22, 0.022, { color: 0x315f86, color2: 0x8eb7c4, surf: S.CLOTH, rz: 0.098 });
+    const brass = new THREE.TorusGeometry(0.093, 0.019, 6, 15);
+    b.add(brass, M(0.31, 1.92, 0.09), { ...IRON, color: PAL.brass });
+    brass.dispose();
+    for (let i = 0; i < 10; i++) {
+      const x = 0.31 - i * 0.012, y = 1.85 - i * 0.107;
+      b.beam(x, y, 0.09, x - 0.012, y - 0.12, 0.09, 0.025,
+        { color: i % 2 ? 0x294c73 : 0x507899, surf: S.CLOTH, round: true });
+    }
+  });
+  scoutCord.position.set(UZUR_SCOUT.x, h(UZUR_SCOUT.x, UZUR_SCOUT.z), UZUR_SCOUT.z);
+  scoutCord.visible = false;
   const lamp = prop(mesh, 'lamp keeper’s hand lantern', (b) => {
     lanternBody(b, 0, -0.43, 0, 0.78);
     const handle = new THREE.TorusGeometry(0.112, 0.018, 7, 15, Math.PI);
@@ -111,6 +126,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   return (dt) => {
     age += dt;
     lead.update(dt);
+    scoutCord.visible = world.canReturnToUzur;
     const d = life.delivery;
     lamp.visible = life.nightLamp.visible;
     if (lamp.visible) {

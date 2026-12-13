@@ -40,6 +40,17 @@ describe('route service', () => {
     expect(findOpenGround(bed.x, G.terrain.heightAt(bed.x, bed.z) + 0.25, bed.z, 0.4)).not.toBeNull();
   });
 
+  test('the scout’s cord is on open ground off the evacuation lane', async () => {
+    const { UZUR_SCOUT } = await import('../src/worldlogic/sites');
+    const { findOpenGround } = await import('../src/core/openGround');
+    const { x, z, radius } = UZUR_SCOUT;
+    place(-8, 14);
+    expect(new Routes().routeTo({ x, z, near: radius, name: 'Scout’s cord' })?.blocked).toBe(false);
+    for (const [a, b] of [[x, z], [x + 0.9, z], [x - 0.8, z + 1], [x, z - 1]]) {
+      expect(findOpenGround(a, G.terrain.heightAt(a, b) + 0.2, b, 0.3)).toMatchObject({ x: a, z: b });
+    }
+  });
+
   test('windward rider route avoids the wall and deep pool', () => {
     const routes = new Routes();
     place(-4, 68);
@@ -90,6 +101,11 @@ describe('route service', () => {
       }
     }
     expect(G.terrain.isLooseSand(-168, 134)).toBe(true);
+    place(-152.9, 76.5);
+    expect(routes.routeTo(crest)?.next).toMatchObject({ x: -152, z: 78 });
+    for (const [x, z] of [[-152.9, 76.5], [-151.3, 77], [-150.4, 80]]) {
+      expect(G.terrain.isLooseSand(x, z)).toBe(false);
+    }
     G.camels = null;
   });
 

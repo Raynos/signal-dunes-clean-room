@@ -833,7 +833,6 @@ const ch10: QuestDef = {
         { do: 'take', item: 'signal_heart' },
         { do: 'flag', flag: 'boss_active', value: false },
         { do: 'flag', flag: 'sleeper_defeated' },
-        { do: 'cue', id: 'sleeper_falls' },
         { do: 'music', state: 'victory' },
         { do: 'weather', kind: 'clear', intensity: 0 },
         { do: 'mood', mood: 'dawn' },
