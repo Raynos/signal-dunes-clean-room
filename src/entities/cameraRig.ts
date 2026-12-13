@@ -22,7 +22,7 @@ export const CAM_TUNING = {
   shoulderLandscape: 0.55,
   pivotHeight: 1.42,
   pitchMin: -1.15,
-  pitchMax: 1.05,
+  pitchMax: 1.38,
   // first person
   eyeHeight: 1.63,
   fovFpPortrait: 84,
@@ -255,7 +255,9 @@ export class CameraRig implements CameraRigApi {
     _anchor.copy(this.pivot);
     _anchor.y += lift;
     const rise = this.arm.solve(_piv,_anchor,_f,_r,shoulder,this.dist,dt,_p);
-    if (rise > .001) _f.applyAxisAngle(_r,-rise*(1-e));
+    // When the ground forces the orbit shorter, keep looking up at the
+    // selected handhold. The sightline, aim ray and pick cone stay together.
+    if (rise > .001) _f.applyAxisAngle(_r,-rise*(1-e)*(1-smoothstep(-.13,.07,pitch)));
 
     // ---- first person eye ----
     _eye.set(m.pos.x + _f.x * 0.1, this.pivot.y - T.pivotHeight + T.eyeHeight, m.pos.z + _f.z * 0.1);
