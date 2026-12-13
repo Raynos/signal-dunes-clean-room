@@ -12,7 +12,7 @@ import { catmullRom2, noise2 } from '../../core/math';
 import { WELL_RADIUS } from '../waterLevel';
 import { LASTWATER_REST, MASSIFS, POOL, ROADS, TOWN } from '../zone';
 import { massifD } from '../height';
-import { Area, Batch, M, S, DUST, boxGeo, curve, cylGeo, latheGeo, sheetGeo, tubeGeo } from './kit';
+import { Area, Batch, M, S, DUST, boxGeo, curve, latheGeo, sheetGeo, tubeGeo } from './kit';
 import {
   PAL, awning, banner, barrel, bunting, campfire, cart, crate, fence, goods, house, ladder, lampPost, lanternBody,
   palm, pot, potCluster, rack, reeds, rug, sack, signpost, stall, trough,
@@ -20,10 +20,11 @@ import {
 import { makeWater } from './water';
 import { fennMarket } from './lastwaterMarket';
 import { dressChute } from './watchChute';
-import { approachBands, finishTownDetail, gatePier, gateTextile, tradeCanopy, type HouseStyle } from './lastwaterArchitecture';
+import { approachBands, finishTownDetail, gateTextile, tradeCanopy, type HouseStyle } from './lastwaterArchitecture';
 import { braskForge, nettleBench, wellHead } from './lastwaterTrades';
 import { loomPanel } from './shelter';
 import { oilLantern, streetLamp } from './lastwaterFixtures';
+import { perimeterButtress, perimeterGateTower, perimeterWall } from './lastwaterPerimeter';
 
 const WALL_R = 46.5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -259,38 +260,65 @@ export function buildTown(parent: THREE.Object3D): Area {
     }
   }
   const rock = MASSIFS.find((m) => m.id === 'lastwater_rock')!;
+  const gateTrim = gates.map((_,i) => new Batch(0x6a7e + i));
   const segN = 64;
-  for (let i = 0; i < segN; i++) {
+  const wallRadius = (angle: number) => WALL_R + noise2(Math.cos(angle)*2.2,Math.sin(angle)*2.2,5)*1.6;
+  const segments = Array.from({length:segN}, (_,i) => {
     const a0 = (i / segN) * Math.PI * 2, a1 = ((i + 1) / segN) * Math.PI * 2, am = (a0 + a1) / 2;
-    const rr = WALL_R + noise2(Math.cos(am) * 2.2, Math.sin(am) * 2.2, 5) * 1.6;
+    const rr = wallRadius(am);
     const mx = TOWN.x + Math.cos(am) * rr, mz = TOWN.z + Math.sin(am) * rr;
-    if (gates.some((g) => Math.hypot(g.x - mx, g.z - mz) < 6.2)) continue;
-    if (massifD(rock, mx, mz) < 1.35) continue;
+    if (gates.some((g) => Math.hypot(g.x - mx, g.z - mz) < 6.2) || massifD(rock, mx, mz) < 1.35) return null;
     const y0 = A.h(mx, mz);
     const len = (Math.PI * 2 * rr) / segN + 0.5;
-    const worn = noise2(am * 3.1, 1.7, 9);
-    // the windward (west-south-west) stretch is half buried and broken
+    const weather = noise2(am * 3.1, 1.7, 9);
     const windward = Math.max(0, Math.cos(am - 2.75));
-    let wh = 3.5 + worn * 0.7 - windward * windward * 2.2;
-    if (worn < -0.42 && windward > 0.3) wh = 0.9;
+    const wh = weather < -0.42 && windward > 0.3 ? .9 : 3.5 + weather*.7 - windward*windward*2.2;
+    return { am, mx, mz, y0, len, wh, worn:windward>.38 };
+  });
+  for (let i = 0; i < segN; i++) {
+    const s = segments[i];
+    if (!s) continue;
+    const { am, mx, mz, y0, len, wh } = s;
+    const cap = y0 + wh;
+    const ends = [0,1].map(j => {
+      const angle = (i + j) / segN * Math.PI * 2;
+      const nx = Math.cos(angle), nz = Math.sin(angle), r = wallRadius(angle);
+      const x = TOWN.x + nx*r, z = TOWN.z + nz*r;
+      const neighbor = segments[(i + (j ? 1 : -1) + segN) % segN];
+      const otherCap = neighbor ? neighbor.y0 + neighbor.wh : null;
+      const joined = otherCap !== null && Math.abs(otherCap-cap) < .71;
+      return { x,z,nx,nz, feet:A.h(x,z), crest:joined ? (otherCap+cap)/2 : cap,
+        exposed: otherCap===null || (!joined && cap>otherCap), shoulder: !joined ? otherCap ?? undefined : undefined };
+    });
+    const [start,end] = ends;
+    let localTrim = b;
+    let closestGate = Infinity;
+    for (let j=0; j<gates.length; j++) {
+      const d = Math.hypot(gates[j].x-mx,gates[j].z-mz);
+      if (d >= closestGate) continue;
+      closestGate = d;
+      localTrim = gateTrim[j];
+    }
+    perimeterWall(b,localTrim,{index:i,start,end,merlon:wh>2.6 && i%2===0,worn:s.worn});
     const yaw = -am;
-    b.box(mx, y0 - 0.8, mz, 1.15, wh + 0.8, len, { color: PAL.plaster[1 + (i % 3)], surf: S.PLASTER, ry: yaw, taper: 0.14, ao: 0.25, tint: 0.07, ground: y0 });
-    if (wh > 2.6 && i % 2 === 0) b.box(mx, y0 + wh, mz, 0.8, 0.45, len * 0.45, { color: PAL.plaster[1], surf: S.PLASTER, ry: yaw, taper: 0.2, tint: 0.07, ground: null });
     A.solid(mx, y0 + wh / 2, mz, 0.55, wh / 2 + 0.3, len / 2, yaw);
     if (i % 8 === 3 && wh > 2.6) {
-      // buttress tower
-      b.box(mx + Math.cos(am) * 0.5, y0 - 0.8, mz + Math.sin(am) * 0.5, 2.6, wh + 2.2, 2.6, { color: PAL.plaster[3], surf: S.PLASTER, ry: yaw, taper: 0.16, ao: 0.25, ground: y0 });
-      b.box(mx + Math.cos(am) * 0.5, y0 + wh + 1.4, mz + Math.sin(am) * 0.5, 2.5, 0.4, 2.5, { color: PAL.plaster[1], surf: S.PLASTER, ry: yaw, ground: null });
-      for (let k = 0; k < 3; k++) b.add(cylGeo(0.07, 0.07, 3.3, 5), M(mx + Math.cos(am) * 0.5, y0 + wh + 0.5, mz + Math.sin(am) * 0.5, yaw + Math.PI / 2, Math.PI / 2).multiply(M(-0.8 + k * 0.8, -1.65, 0)), { color: PAL.woodDark, surf: S.WOOD, ground: null });
-      A.solid(mx + Math.cos(am) * 0.5, y0 + wh / 2 + 0.7, mz + Math.sin(am) * 0.5, 1.3, wh / 2 + 1.1, 1.3, yaw);
+      const tx = mx + Math.cos(am) * 0.5, tz = mz + Math.sin(am) * 0.5;
+      b.frame(tx,y0,tz,yaw+Math.PI/2,()=>{
+        perimeterButtress(b,wh,i);
+        for (let k = 0; k < 3; k++) b.box(-.8 + k*.8,wh + .421,0,.132,.161,3.3,{
+          color:0x674c35,color2:0x94704d,surf:S.WOOD,ground:null,taper:.04,ry:.011*(k-1),
+        });
+      });
+      A.solid(tx, y0 + wh / 2 + 0.7, tz, 1.3, wh / 2 + 1.1, 1.3, yaw);
     }
   }
   gates.forEach((g, gi) => {
     const dye = [PAL.indigo, PAL.madder, PAL.saffron, PAL.teal][gi % 4];
-    const pierDressing = new Batch(0x6a7e + gi);
-    townGate(A, pierDressing, g.x, g.z, g.yaw, dye);
-    if (gi === 0) approachBands(A, pierDressing, g.x, g.z, g.yaw);
-    finishTownDetail(A, pierDressing, parent, `gate ${gi + 1}`, { x: g.x, y: A.h(g.x, g.z), z: g.z }, 36);
+    const trim = gateTrim[gi];
+    townGate(A, trim, g.x, g.z, g.yaw, dye);
+    if (gi === 0) approachBands(A, trim, g.x, g.z, g.yaw);
+    finishTownDetail(A, trim, parent, `gate ${gi + 1}`, { x: g.x, y: A.h(g.x, g.z), z: g.z }, 36);
   });
 
   // ---- ring-road dressing: lamps, hitching rails and troughs where the caravans rest ---------------------
@@ -389,7 +417,7 @@ function sail(b: Batch, a: THREE.Vector3, c: THREE.Vector3, tip: THREE.Vector3, 
 }
 
 /** A gate in the town wall: two battered towers, a timber lintel hung with banners and lanterns. */
-function townGate(A: Area, detail: Batch, x: number, z: number, yaw: number, color: number) {
+function townGate(A: Area, trim: Batch, x: number, z: number, yaw: number, color: number) {
   const b = A.props;
   const y = A.h(x, z);
   const cs = Math.cos(yaw), sn = Math.sin(yaw);
@@ -400,19 +428,15 @@ function townGate(A: Area, detail: Batch, x: number, z: number, yaw: number, col
     const tx = x + s * half * cs, tz = z - s * half * sn;
     const ty = A.h(tx, tz);
     b.ground = ty;
+    const seed = (Math.round(tx * 100) | 0) ^ Math.imul(Math.round(tz * 100), 619);
     b.frame(tx, ty, tz, yaw, () => {
-      b.box(0, -0.8, 0, 3.4, 6.6, 3.6, { color: 0xcfaa7e, surf: S.PLASTER, taper: 0.18, ao: 0.25, tint: 0.05 });
-      b.box(0, 5.8, 0, 3.1, 0.5, 3.3, { color: 0xc49c70, surf: S.PLASTER, ground: null });
-      for (const [cx2, cz2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(cx2 * 1.25, 6.3, cz2 * 1.35, 0.6, 0.55, 0.6, { color: 0xcfaa7e, surf: S.PLASTER, taper: 0.25, ground: null });
-      for (const face of [-1, 1]) b.box(0, 3.4, face * 1.564, 0.427, 0.877, 0.13, {
-        color: 0x1a1410, surf: S.VOID, ry: face < 0 ? Math.PI : 0,
+      trim.frame(tx, ty, tz, yaw, () => perimeterGateTower(b,trim,color,seed));
+      for (let k = 0; k < 3; k++) b.box(-.90 + k*.90,5.22,0,.148,.153,4.4,{
+        color:0x715336,color2:0x90704f,surf:S.WOOD,ground:null,taper:.043,ry:.009*(k-1),
       });
-      for (let k = 0; k < 3; k++) b.add(cylGeo(0.08, 0.08, 4.4, 6), M(-0.9 + k * 0.9, 5.3, -2.2, 0, Math.PI / 2), { color: PAL.woodDark, surf: S.WOOD, ground: null });
       oilLantern(b, -s * 1.75, 3.0, 1.2, 1.3, false);
       b.box(-s * 1.6, 3.38, 1.2, 0.4, 0.05, 0.05, { color: PAL.iron, surf: S.METAL, ground: null });
     });
-    const seed = (Math.round(tx * 100) | 0) ^ Math.imul(Math.round(tz * 100), 619);
-    detail.frame(tx, ty, tz, yaw, () => gatePier(detail, s, color, seed));
     A.solid(tx, ty + 3, tz, 1.6, 3.4, 1.7, yaw);
   }
   b.ground = null;
