@@ -911,7 +911,7 @@ export class Hud {
     const cart = G.happenings?.caravan;
     const eventTitle = event?.title ?? (cart ? 'Caravan Under Attack' : '');
     const participants = Array.isArray(cart?.participants) ? cart.participants.length : Number(cart?.participants ?? 0);
-    const detail = cart?.flank ? String(cart.flank) + ' flank' : event?.objectives?.find((o: any) => !o.done)?.text ?? '';
+    const detail = cart?.flank ?? event?.objectives?.find((o: any) => !o.done)?.text ?? '';
     const condition = Number(cart?.condition);
     const wagon = Number.isFinite(condition) ? `<small>Wagon ${Math.round(condition)}%</small><meter aria-label="Wagon condition" min="0" max="100" value="${Math.max(0, Math.min(100, condition))}"></meter>` : '';
     const defending = participants > 0 ? `<small>${participants} defending${this.ui.layout === 'desktop' && Array.isArray(cart?.participants) ? ` · ${cart.participants.slice(0, 2).map((p: { name: string }) => esc(p.name)).join(', ')}` : ''}</small>` : '';
