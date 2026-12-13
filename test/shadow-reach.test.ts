@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest';
 import * as THREE from 'three';
-import { SunReach } from '../src/render/visibility';
+import { movingSunReach,SunReach } from '../src/render/visibility';
 import { mulberry32 } from '../src/core/math';
 
 test('retains an offscreen caster which shadows the lens but rejects one pointing away',()=>{
@@ -12,6 +12,23 @@ test('retains an offscreen caster which shadows the lens but rejects one pointin
   expect(reach.reaches(box)).toBe(true);
   expect(reach.reaches(box.translate(new THREE.Vector3(-18,0,0)))).toBe(false);
   expect(reach.reaches(box.translate(new THREE.Vector3(18,5,0)))).toBe(false);
+});
+
+test('a moving caster uses the live world transform and only the local sun',()=>{
+  const eye=new THREE.PerspectiveCamera(48,1,.12,230),light=new THREE.OrthographicCamera(-34,34,34,-34,1,260);
+  light.position.set(10,0,0);light.lookAt(0,0,0);light.updateMatrixWorld();
+  const lit=movingSunReach(light,eye);
+  const g=new THREE.BoxGeometry();
+  g.computeBoundingSphere();
+  const moving=new THREE.Mesh(g);
+  moving.position.set(10,0,-5);moving.updateMatrixWorld();
+  expect(lit(light,moving,g)).toBe(true);
+  moving.position.x=-10;moving.updateMatrixWorld();
+  expect(lit(light,moving,g)).toBe(false);
+  expect(lit(eye,moving,g)).toBe(true);
+  moving.frustumCulled=false;
+  expect(lit(light,moving,g)).toBe(true);
+  moving.material.dispose();g.dispose();
 });
 
 test('arbitrary eye, sunset and local parent still include every sampled caster between a visible point and the sun',()=>{

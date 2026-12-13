@@ -1806,3 +1806,34 @@ for(const hour of ['dawn','golden','dusk']) MEDIA_SHOTS.push({
     return {key,eye,at,fov,hero:p.toArray()};
   }
 });
+
+// One walk around the market palm and the light under it. Include a
+// reverse view of the stall and a wide orbit away from the target view.
+MEDIA_SHOTS.push({
+  id:'proof/grove',hour:'golden',story:'main_02_lastwater',
+  sequence:['step','bank','trunk','spray','bend','higher','down','reverse','across','bird'],
+  async setup(M,A) {
+    await MS.lens(M,A,[-4,3,34],[-28,1,16],{fov:50});
+    this.height=A.g.terrain.heightAt(-12.8,24.6);
+  },
+  async take(key,M,A) {
+    const shots={
+      step:[[-9.16,1.68,22.1],[-22,1.26,20],55],
+      bank:[[-10.035,1.65,25.53],[-13.4,2.8,24.6],61],
+      trunk:[[-11.8,1.68,24.97],[-12.82,1.53,24.59],42],
+      spray:[[-10.9,2.61,26.5],[-13.5,7.57,24.91],54],
+      bend:[[-10.9,2.61,26.5],[-13.5,7.57,24.91],54],
+      higher:[[-11.21,7.38,25.1],[-13.57,7.48,24.94],53],
+      down:[[-18,9.93,22.3],[-13,4.9,24.6],65],
+      reverse:[[-17,1.14,15.68],[-7,1.66,27.2],57],
+      across:[[-28,1.12,20],[-9.6,1.65,26.2],51],
+      bird:[[-4,18.16,10],[-21,2,20],59],
+    };
+    const [p,t,f]=shots[key];
+    const eye=([x,y,z])=>[x,this.height+y,z];
+    const pos=eye(p),at=eye(t),fov=f*(M.v==='p'?1.35:1);
+    M.cam({pos,at,fov});await M.step(key==='bend'?42:4);
+    const a=A.g;
+    return {pos,at,fov,ground:a.terrain.heightAt(p[0],p[2]),time:a.time.frame};
+  },
+});
