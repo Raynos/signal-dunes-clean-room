@@ -24,6 +24,14 @@ Two fresh emulated portrait runs followed the actual dialogue action. The first 
 
 All three wheel and axle contacts passed the terrain check. A fresh desktop run cleared the wreck, opened the water-cart interaction, found First Sight and reached Warden through the actual gate at level 2 with 145 health and three drinks, in 41.3 seconds of simulation. The world collision stamp still matched `579aa6ff06b7b463` in the headless world. The wider pre-trim geometry stayed within 156 draws and 659,740 triangles across the fixed landscape phone lens, including shadow and post-processing. First Sight retained 112 draws and 351,870 in the same checks.
 
+## The Bone Road to the Razor
+
+The uncoached rider crossed the loose end of the Razor in a dust front, then returned on foot in darkness. Calibrating the Chart from both z=0 gate icons and its 100 m scale places the first stall near (−169,83). There the actual surface is 66° loose sand and the old compass could say “Follow the path” at a generic grid node. In a separate genuine landscape touch run, a straight line off the road also caught Patience at (−52.6,17.4) against the west gate rock. The opening at z≈12.6 took the same mount cleanly through.
+
+The Chart and compass now follow the named road, camp turn and low nose of the dune. The surveyed packed lane crosses the gate before turning south. The field route stays below 27° across its 2.3 m width beyond the gate. If a rider strays against the steep face, the first marked turn leads down onto the lower sand and the route then resumes toward the objective or Bone Road Camp. The original dune heights, switchback, slip face and campsite remain in place.
+
+[Native touch dismount](story-proof/razor/dismount-input.jpg) · [Native progress beyond the switchback](story-proof/razor/runout-input.jpg). A genuine level 3 save continued at Lastwater. Touch input mounted Patience, followed each live compass turn and stepped down at (−156.90,71.70). The same compass led the courier on foot through the switchback and Razor surf to the Erg runout in 85.75 simulation seconds. Health stayed at 170 with no browser errors. The 30 and 60 Hz player and camel motors both cleared the pen, took the road, dismounted and handed control back. The same motor recovered from five reproduced toe and slip-face positions, including the exact point where the first test camel lost traction.
+
 ## Lastwater workers and road crews
 
 Sun-faded indigo, madder, fern, flax and ochre mark occupations from the opposite side of the well. Use existing golden daylight for the fixed comparisons. A small copper edge may catch the strongest highlight on a worker, and the worn cloth stays matte. At hand height the slate, sling, snuffer and traces have seams and actual attachment points. The palette, posture and tools tell the same story in sun and under the market awning.
