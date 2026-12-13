@@ -597,7 +597,8 @@ export class QuestSystem {
         if (!ts.some((t) => t === 'any' || actorIs(actor, t))) return;
       }
       if (o.archetype && actorArchetype(actor) !== o.archetype) return;
-      if (!inArea(o.area, pos.x, pos.y, pos.z)) return;
+      // A tagged guard belongs to this encounter even if it was drawn out of the circle.
+      if (!o.tag && !inArea(o.area, pos.x, pos.y, pos.z)) return;
       this.bump(st, list, i, 1);
     });
     // Quest drops from the current steps.
@@ -989,6 +990,19 @@ export class QuestSystem {
         return wp ? { x: wp.x, z: wp.z } : null;
       }
       case 'kill': {
+        const p = playerPos();
+        if (o.tag && p) {
+          let nearest: { x: number; y: number; z: number } | null = null;
+          let best = Infinity;
+          for (const a of G.actors?.list ?? []) {
+            if (!a.alive || (a as typeof a & { tag?: string }).tag !== o.tag) continue;
+            const d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z, (a.pos.y - p.y) * 0.45);
+            if (d >= best) continue;
+            best = d;
+            nearest = a.pos;
+          }
+          if (nearest) return { x: nearest.x, y: nearest.y, z: nearest.z, near: 9 };
+        }
         if (o.area) {
           if ('x' in o.area) return { x: o.area.x, z: o.area.z, near: Math.min(o.area.r, 18) };
           if ('poi' in o.area) { const p = POI[o.area.poi]; return p ? { x: p.x, z: p.z, near: Math.min(o.area.r ?? p.r, 18) } : null; }

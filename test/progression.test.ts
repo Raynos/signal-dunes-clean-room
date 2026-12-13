@@ -242,3 +242,33 @@ test('reloading an unfinished Erg fight restores only the guards still alive', (
   expect(types()).toEqual([]);
   expect(G.quests.currentStep(quest)?.id).toBe('spire_fight');
 });
+
+test('a Caller planted during the rise keeps credit and an early rider advances after the watch', () => {
+  const quest = 'main_09_mountain_walks';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'it_walks', status: 'active' }] });
+  G.story.set('sleeper_awake');
+  new Journey();
+  G.events.emit('singer:hook', { phase: 'call' });
+  G.events.emit('mount:on', { kind: 'singer', id: 42 });
+  expect(G.story.has('singer_finale_called')).toBe(true);
+  expect(G.quests.currentStep(quest)?.id).toBe('it_walks');
+  G.quests.update(10.2);
+  G.quests.update(0.4);
+  expect(G.quests.status(quest)).toBe('done');
+  expect(G.quests.currentStep('main_10_long_signal')?.id).toBe('legs');
+});
+
+test('the compass can follow a tagged Erg guard pulled out of the spire grounds', () => {
+  const quest = 'main_03_first_voice';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'spire_fight', status: 'active', prog: [1, 5, 0] }] });
+  const actor = { id: 49, kind: 'enemy', name: 'Sand Skitterer', pos: new THREE.Vector3(-100, 30, 195),
+    level: 4, tag: 'ms03_guard', alive: true };
+  G.actors = { list: [actor] } as unknown as typeof G.actors;
+  const spot = G.quests.getWaypoints().find((w: { label: string }) => w.label === 'Clear the spire grounds');
+  expect(spot).toMatchObject({ x: -100, z: 195, near: 9 });
+  G.events.emit('actor:died', { actor, killer: null, xp: 0 });
+  expect(G.quests.objectiveDone(quest, 1)).toBe(true);
+  G.actors = null as unknown as typeof G.actors;
+});
