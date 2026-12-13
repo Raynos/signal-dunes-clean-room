@@ -1,5 +1,5 @@
 import { G } from '../core/g';
-import { findOpenGround, onTerrain } from '../core/openGround';
+import { findOpenGround, onTerrain, type Spot } from '../core/openGround';
 import { ELITES } from '../world/cast';
 import { SLEEPER } from '../world/zone';
 import { actorIs } from '../quests/runtime';
@@ -164,8 +164,12 @@ export class Memories {
       spot = { x: m.pos.x, y: m.pos.y, z: m.pos.z, yaw: m.yaw };
     } else {
       if (!G.uzur?.restore || !G.uzur?.startFight) return false;
-      const x = SLEEPER.x - 66, z = SLEEPER.z + 48;
-      spot = this.place(x, G.terrain.heightAt(x, z), z, -0.8, 9);
+      // Arrive on sand which can receive the first broadside, clear of the rock shoulder.
+      const x = SLEEPER.x - 77, z = SLEEPER.z + 56;
+      const broadside = (p: Spot) => onTerrain(p) && !!G.singer?.canCallAt?.(p.x, p.z);
+      const fallback = { x:SLEEPER.x - 66, z:SLEEPER.z + 48 };
+      spot = this.place(x, G.terrain.heightAt(x, z), z, -0.9, 10, broadside)
+        ?? this.place(fallback.x, G.terrain.heightAt(fallback.x, fallback.z), fallback.z, -0.8, 9);
       if (!spot) return false;
       m.teleport(spot.x, spot.y, spot.z, spot.yaw);
       G.story?.set('boss_active', true);
@@ -268,9 +272,9 @@ export class Memories {
     requestSave();
   }
 
-  private place(x: number, y: number, z: number, yaw: number, r: number): Place | null {
+  private place(x: number, y: number, z: number, yaw: number, r: number, accept = onTerrain): Place | null {
     if (!G.physics) return { x, y, z, yaw };
-    const s = findOpenGround(x, y, z, r, 0, onTerrain);
+    const s = findOpenGround(x, y, z, r, 0, accept);
     return s ? { ...s, yaw } : null;
   }
 
