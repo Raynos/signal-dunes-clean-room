@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { clamp, angleDelta, damp, smoothstep } from '../core/math';
+import type { Enemy } from '../enemies/enemy';
 
 const delta = new THREE.Vector3();
 const centre = new THREE.Vector3();
@@ -11,12 +12,16 @@ export class DuelFrame {
   extra = 0;
   private yawVel = 0;
   private manual = 0;
+  private choosing = false;
+  private saddleLift = 0;
   private id = -1;
   private aim = new THREE.Vector3();
   private side = 1;
 
   reset() {
     this.weight = this.manual = this.yawVel = this.extra = 0;
+    this.choosing=false;
+    this.saddleLift=0;
     this.id = -1;
   }
 
@@ -33,23 +38,39 @@ export class DuelFrame {
       return;
     }
     const hold = (c as {aimingLash?:boolean}).aimingLash || m.state === 'grapple';
+    const rider=enemy as Partial<Enemy>;
+    const shoulder=rider.lashSocket;
+    this.choosing=!!hold;
     if (this.id !== enemy.id) {
       this.id = enemy.id;
-      this.manual = this.yawVel = 0;
+      this.manual = this.yawVel = this.saddleLift = 0;
       this.side = 1;
     }
-    if (input>.0006 || hold) this.manual = .32;
+    // While the button is down, leave the shoulder under the reticle.
+    // On release follow the falling rider immediately. A real manual
+    // correction or grapple still takes priority over the hard lock.
+    if (input>.0006 || (hold && (!shoulder || m.state==='grapple'))) this.manual = .32;
     else this.manual = Math.max(0,this.manual-dt);
     const follow = hold ? 0 : 1-smoothstep(0,.24,this.manual);
     this.weight = damp(this.weight,1,10,dt);
     enemy.aimPoint(this.aim);
+    // Frame a mounted catch high. As he drops, start looking toward
+    // his landing before the courier's shoulder can hide it.
+    const pose=rider.pose;
+    const spread=pose?.unseat ? pose.action==='getup' ? 1-smoothstep(.06,.9,pose.actionT) :
+      smoothstep(.01,.18,pose.actionT) : 0;
+    const low=pose?.action==='down' ? spread*smoothstep(.17,.35,pose.actionT) : spread;
+    const lift=low>0 ? -.87*low : shoulder ? clamp(shoulder.y-this.aim.y,0,1.8)*.68 : 0;
+    this.saddleLift=damp(this.saddleLift,lift,10,dt);
+    this.aim.y-=low*(rider.altitude??0);
+    this.aim.y+=this.saddleLift;
     delta.subVectors(this.aim,m.pos);
     const range = Math.hypot(delta.x,delta.z);
     const near = 1-smoothstep(2,8,range);
     this.extra = damp(this.extra,1.12+Math.min(1.8,enemy.radius*.46)+near*.72,6,dt);
     if (follow<.001) { this.yawVel = 0; return; }
     const land = smoothstep(.72,1.35,G.camera.aspect);
-    const flank = Math.min(.42,Math.atan2(.76+land*.72,range*.77+.75));
+    const flank = Math.min(.42+.24*spread,Math.atan2(.76+land*.72+(1.56-.72*land)*spread,range*.77+.75));
     const bearing = Math.atan2(-delta.x,-delta.z);
     let gap = angleDelta(camera.yaw,bearing+flank);
     if (Math.abs(gap)>2.85) gap = Math.abs(gap)*this.side;
@@ -67,7 +88,7 @@ export class DuelFrame {
   // Limit the finishing correction by the projected size of the frame. Let the player
   // inspect a hook or pick a different target without the lock stealing the reticle.
   compose(origin: THREE.Vector3, heading: THREE.Vector3, fov: number, dt: number) {
-    if (this.id<0 || this.manual>0 || dt<=0) return;
+    if (this.id<0 || this.choosing || this.manual>0 || dt<=0) return;
     const m = G.motor;
     const wide = Math.tan(fov*Math.PI/360)*G.camera.aspect;
     const y = Math.atan2(-heading.x,-heading.z);

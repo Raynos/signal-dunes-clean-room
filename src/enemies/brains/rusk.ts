@@ -6,7 +6,7 @@ import { G } from '../../core/g';
 import { GATE_HALF_WIDTH, gateZ, insideGate } from '../../combat/gatePass';
 import { clamp } from '../../core/math';
 import type { Brain, Enemy } from '../enemy';
-import { ctx, fx, telegraph, yawTo } from '../util';
+import { ctx, fx, fxDir, telegraph, yawTo } from '../util';
 import { attack } from './common';
 import { dismount, drive, riderBrain, type CamelLike } from './rider';
 
@@ -46,6 +46,9 @@ interface Captain {
   pass: number;
   steps: number;
   fall: number;
+  releaseX: number;
+  releaseZ: number;
+  flight: number;
   rise: number;
   heel: number;
   sx: number; sz: number;
@@ -71,6 +74,7 @@ function mount(e: Enemy) {
   e.yaw = Math.PI / 2;
   e.altitude = 0;
   e.rootOverride = null;
+  e.pose.unseat = undefined;
   riderBrain.init(e);
   const s = state(e);
   s.body = new RuskPose();
@@ -106,11 +110,15 @@ function unhorse(e: Enemy, dx: number, dz: number, lash: boolean) {
     e.groundY=G.terrain.heightAt(e.pos.x,e.pos.z);
   }
   s.rise = s.camel ? Math.max(.32, s.saddle.y - e.groundY - 1.04) : .96;
+  s.flight = (1.8+Math.sqrt(1.8**2+52*s.rise))/26;
+  e.pose.unseat={lean:s.body.lean,pressure:-s.body.bow/.44};
   const vx=e.vel.x,vz=e.vel.z;
   const high = lash && s.window>0;
   if(high)s.crossing='gate';
   s.fall = 0.001;
-  dismount(e, dx, dz);
+  s.releaseX=e.pos.x;
+  s.releaseZ=e.pos.z;
+  dismount(e, dx, dz, false);
   if (memory(e) && s.stray) s.stray.remove = true;
   e.saddleOpen = false;
   e.altitude = s.rise;
@@ -363,15 +371,27 @@ export const ruskBrain: Brain = {
     if (s.fall > 0) {
       s.fall += dt;
       e.altitude = Math.max(0, s.rise + 1.8 * s.fall - 13 * s.fall * s.fall);
-      if (e.altitude > 0) {
-        e.act = 'stagger';
-        e.actT = Math.min(1, s.fall / 0.46);
-      } else {
+      if (e.altitude === 0) {
         e.rootOverride = null;
+        // The last pull and the pass both carried him. Scatter
+        // from the actual landing along that combined displacement.
+        const dx=e.pos.x-s.releaseX,dz=e.pos.z-s.releaseZ;
+        const run=Math.hypot(dx,dz);
+        const speed=Math.min(1.18,Math.max(.68,(26*s.fall-1.8)/8));
         s.fall = 0;
-        fx('sand_burst', e.pos.x, e.groundY, e.pos.z, 0.97);
+        fxDir('rusk_land', e.pos.x, e.groundY, e.pos.z,
+          run>.01?dx/run:e.fwdX,0,run>.01?dz/run:e.fwdZ,speed);
         G.audio?.play('hit_armor', { x: e.pos.x, y: e.pos.y, z: e.pos.z, pitch: 0.72, vol: 0.83 });
       }
+    }
+    if(e.pose.unseat){
+      // Both pulls hit the sand at actionT=.35. The better angle adds
+      // time on the ground. It must not slow the fall or the recovery.
+      if(e.reactA==='down') {
+        e.act='down';
+        e.actT=e.reactT<s.flight ? .35*e.reactT/s.flight :
+          .35+.65*clamp((e.reactT-s.flight)/(e.reactDur-s.flight),0,1);
+      } else if(e.act!=='getup' && e.act!=='down') e.pose.unseat=undefined;
     }
     const passing = e.mounted && e.atkPh === 2;
     const level = Math.abs(e.tdy) < 2.4;

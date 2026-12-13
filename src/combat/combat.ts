@@ -1342,7 +1342,9 @@ export class Combat implements CombatApi {
     emit('combat:swing', { attacker: pl, weapon: this.weapon('whip')?.id ?? 'whip', combo: 0 });
     if (yank) {
       try { (t as any).onWhipPull?.(pl); } catch (e) { console.error('[combat] onWhipPull threw', e); }
-      fx(rider ? 'sand_burst' : 'sand_puff', t.pos.x, t.pos.y, t.pos.z);
+      // Riders throw sand at dismount. An extra burst here was in
+      // mid-air, directly between the camera and the falling actor.
+      if (!rider) fx('sand_puff', t.pos.x, t.pos.y, t.pos.z);
     }
     this.strike(t, o);
     if (!yank && T.whipPullHeavyZip && t.alive) {

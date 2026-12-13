@@ -178,6 +178,49 @@ describe('Captain Rusk, his camel and the Red Gate', () => {
     expect(G.camels!.canRide(camel)).toBe(true);
   });
 
+  it.each([30,60,120])('sheds sand only once at the landed unseat at %i Hz',hz=>{
+    const {r,until,tick}=gate(181.04,-6.43,'memory_rusk',hz);
+    const order:string[]=[];
+    let release=0,land=0,y=0,ground=0;
+    G.events.on('fx:spawn',ev=>{
+      if(ev.kind==='rusk_fall') release=G.time.now;
+      if(ev.kind==='rusk_land') {
+        land=G.time.now;y=ev.y;ground=r.groundY;
+        expect(Math.hypot(ev.dx!,ev.dz!)).toBeCloseTo(1,5);
+      }
+      if(release&&['rusk_fall','sand_burst','rusk_land'].includes(ev.kind))order.push(ev.kind);
+    });
+    until(()=>d.combat.lashHint==='Unseat',6*hz);
+    d.tap('alt');
+    until(()=>!r.mounted,hz);
+    expect(r.altitude).toBeGreaterThan(.25);
+    for(let j=0;j<hz;j++)tick();
+    expect(order).toEqual(['rusk_fall','rusk_land']);
+    expect(land-release).toBeGreaterThan(.18);
+    expect(land-release).toBeLessThan(.69);
+    expect(y).toBeCloseTo(ground,5);
+  });
+
+  it.each([30,60,120])('hands off an early mount loss without granting a pull at %i Hz',hz=>{
+    const {r,flags,until}=gate(181,-6.2,undefined,hz);
+    until(()=>r.atk?.id==='rusk_pass' && r.atkPh===1 && r.atkT>.24);
+    const camel=r.bs.camel,arm=r.lashSocket!.clone();
+    const calls:string[]=[];
+    G.events.on('fx:spawn',p=>{if(p.kind==='rusk_land'||p.kind==='rusk_fall')calls.push(p.kind);});
+    camel.takeDamage({attacker:d.player,amount:camel.maxHp+1,kind:'arrow'});
+    expect(r.mounted).toBe(false);
+    d.frame();
+    expect(r.pose.action).toBe('down');
+    expect(r.pose.unseat?.pressure).toBeLessThan(.56);
+    expect(arm.distanceTo(r.lashSocket!)).toBeLessThan(.45);
+    until(()=>r.altitude===0,hz);
+    expect(r.pose.actionT).toBeCloseTo(.35,1);
+    expect(calls).toEqual(['rusk_fall','rusk_land']);
+    expect(flags).toEqual([]);
+    until(()=>!r.pose.unseat && !r.reactA,3*hz);
+    expect(r.lashSocket).toBeUndefined();
+  });
+
   it('sees the falling captain and his trailing arm from the west unseat',()=>{
     // Actual first-person eye after tabbing out of a whip pull. Sample
     // a fan across the unseated rider and the shelf side of his saddle.
@@ -241,6 +284,9 @@ describe('Captain Rusk, his camel and the Red Gate', () => {
     expect(r.mounted).toBe(false);
     expect(r.reactDur).toBeGreaterThan(2.4);
     expect(flags).toEqual([true]);
+    expect(r.pose.unseat).toBeDefined();
+    d.until(()=>r.altitude===0,1);
+    expect(r.pose.actionT).toBeCloseTo(.35,1);
     expect(d.received).toBe(0);
   },30000);
 

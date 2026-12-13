@@ -14,6 +14,7 @@ import { SignalChord } from './signalChord';
 import { GroundShock } from './groundShock';
 import { StrikeLines } from './strikeLines';
 import { DiveShadows } from './diveShadow';
+import { BannerContact } from './bannerContact';
 import { WakeMesh } from './wakeMesh';
 import { LashLine } from './lashLine';
 import { flightArrow } from './viewmodel';
@@ -534,6 +535,7 @@ export class Fx {
   readonly groundShock = new GroundShock(G.scene);
   readonly strikeLines = new StrikeLines(G.scene);
   readonly diveShadows = new DiveShadows(G.scene);
+  readonly bannerContact = new BannerContact(G.scene);
   readonly wakeMesh = new WakeMesh(G.scene);
   readonly bladeTrail = new BladeTrail(G.scene);
   private shots: Shot[] = [];
@@ -862,6 +864,27 @@ export class Fx {
         this.ring(x,y,z,1.8,0.6,_c.r*1.4,_c.g*1.4,_c.b*1.4);
         this.sparks(x,y,z,8,_c.r*2,_c.g*2,_c.b*2,3,0,1,0);
         break;
+      case 'rusk_land': {
+        // Two thin fans at the trailing edge. Keep the grit and
+        // rolling dust below the shoulder, even in a cross-light.
+        const sand=this.sand;
+        for(let side=-1;side<=1;side+=2){
+          const tx=-dz*side,tz=dx*side;
+          const ox=x+tx*.39-dx*.18,oz=z+tz*.39-dz*.18;
+          for(let j=0;j<16;j++){
+            const forward=rnd(-1.2,4.4)*s,out=rnd(1.6,5.6)*s,light=rnd(.95,2.3);
+            this.dust.add(ox+rnd(-.08,.08),y+.06,oz+rnd(-.08,.08),
+              dx*forward+tx*out,rnd(1.3,2.6)*s,dz*forward+tz*out,
+              rnd(.31,.64),rnd(.022,.045),.012,sand.r*light,sand.g*light,sand.b*light,.96,CHIP,12,.38);
+          }
+          for(let j=-1;j<=1;j++){
+            this.dust.add(ox+dx*.33*j,y+.14,oz+dz*.33*j,
+              dx*.83+tx*2.08,.34,dz*.83+tz*2.08,rnd(.44,.66),.30,.83*s,
+              sand.r,sand.g*.86,sand.b*.68,.44,PUFF,.35,.59);
+          }
+        }
+        break;
+      }
       case 'rusk_skid': {
         const yaw=e.yaw??0;
         const vx=-Math.sin(yaw)*s, vz=-Math.cos(yaw)*s;
@@ -1220,6 +1243,7 @@ export class Fx {
     if (dt > 0) {
       this.wakeMesh.update(G.wakes);
       this.diveShadows.update();
+      this.bannerContact.update();
       this.strikeLines.update(dt);
       this.groundShock.update();
       this.cantorFloor.update(G.dungeon?.cantor);
