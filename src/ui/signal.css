@@ -285,6 +285,12 @@
 .sd-ui .w-prompt .pic, .sd-ui .w-prompt .pkey { animation: none; border-radius: 1px; box-shadow: none; color: #192637; background: #e9c896; }
 .sd-ui .w-prompt .pt { font: 620 clamp(13px, 1.4rem, 16px)/1.2 system-ui, sans-serif; }
 .sd-ui[data-layout="portrait"] .w-prompt, .sd-ui[data-layout="portrait"][data-stance="ranged"] .w-prompt { bottom: calc(28.5rem + var(--sab)); }
+.sd-ui[data-layout="portrait"] .w-prompt[data-action="alt"],
+.sd-ui[data-layout="portrait"][data-ride="singer"] .w-prompt[data-action="jump"] {
+  top: 50%; bottom: auto; left: 65%; max-width: min(61vw, 255px);
+}
+.sd-ui[data-layout="portrait"][data-lefty="1"] .w-prompt[data-action="alt"],
+.sd-ui[data-layout="portrait"][data-lefty="1"][data-ride="singer"] .w-prompt[data-action="jump"] { left: 35%; }
 .sd-ui[data-layout="landscape"] .w-prompt, .sd-ui[data-lefty="1"][data-layout="landscape"] .w-prompt { top: auto; bottom: calc(11rem + var(--sab)); left: 50%; }
 .sd-ui[data-layout="desktop"][data-ride="singer"] .w-prompt[data-action="jump"] {
   top: auto; bottom: calc(13rem + var(--sab)); left: calc(50% + min(22vw, 19rem));
