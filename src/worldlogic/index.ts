@@ -27,6 +27,7 @@ import { SideScenes } from './sideScenes';
 import { buildPracticeDressing } from '../world/dressing/practice';
 import { buildStoryWork } from '../world/dressing/storyWork';
 import { buildRoadStory } from '../world/dressing/roadStory';
+import { buildSleeperScar } from '../world/dressing/sleeperScar';
 import { buildWatchChute } from '../world/dressing/watchChute';
 
 export { debugJump } from './cheat';
@@ -61,6 +62,7 @@ let callerHeld = 0;
 let dressPractice: ((dt: number) => void) | null = null;
 let dressStoryWork: ((dt: number) => void) | null = null;
 let dressRoadStory: ((dt: number) => void) | null = null;
+let dressSleeperScar: ((dt: number) => void) | null = null;
 
 export function initWorldLogic(): WorldLogic {
   if (wl) return wl;
@@ -79,6 +81,7 @@ export function initWorldLogic(): WorldLogic {
     dressPractice = buildPracticeDressing(G.scene, targets, life);
     dressStoryWork = buildStoryWork(G.scene, life, world);
   }
+  if (G.terrainMesh) dressSleeperScar = buildSleeperScar(G.terrainMesh);
   const social = new DesertSocial(interact, routes);
   const trials = new Memories();
   const sideScenes = new SideScenes(interact, routes);
@@ -185,6 +188,7 @@ export function updateWorldLogic(dt: number): void {
     w.interact.use(best);
   }
 
+  dressSleeperScar?.(dt);
   if (w.trials.current) { w.trials.update(dt); w.weather.update(dt); return; }
   w.npcs.update(dt);
   w.life.update(dt);
