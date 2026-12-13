@@ -1896,3 +1896,34 @@ MEDIA_SHOTS.push({
       range:this.lamp.distanceTo(g.camera.position),uv:this.lamp.clone().project(g.camera).toArray(),pitch:this.pitch};
   },
 });
+
+// Look along the steps, turn into the stall lights and look away. The
+// reflection draw, surface, sun and culling all run in the ordinary game.
+MEDIA_SHOTS.push({
+  id:'proof/water',hour:'golden',story:'main_02_lastwater',
+  sequence:['step','breeze','low','rim','glass','lamps','noon','dry'],
+  async setup(M,A){
+    await MS.lens(M,A,[-4,3,34],[-28,1,16],{fov:50});
+    const pools=[];
+    A.g.scene.traverse(m=>{if(m.name==='water')pools.push(m);});
+    this.pool=pools.find(p=>p.geometry.getAttribute('position').getX(0)===-22);
+  },
+  async take(key,M,A){
+    const g=A.g;
+    if(key==='lamps')await A.hour('night');
+    if(key==='noon')await A.hour('noon');
+    const terrace=[[-10.76,2.48,21.31],[-24,.22,20],46];
+    const jug=[[-26,1.08,13.27],[-11.5,1.64,27.81],45];
+    const shots={step:terrace,breeze:terrace,low:[[-14,.33,21],[-32,.8,17],48],
+      rim:[[-16.54,1,20.74],[-13.5,.06,21],48],glass:jug,lamps:jug,noon:terrace,
+      dry:[[-11.32,2.94,23.5],[8,7,31],50]};
+    const [p,a,f]=shots[key];
+    const level=this.pool.geometry.getAttribute('position').getY(0);
+    const h=([x,y,z])=>[x,y+level,z];
+    M.cam({pos:h(p),at:h(a),fov:f*(M.v==='p'?1.27:1)});
+    await M.step(key==='breeze'?23:5);
+    const u=this.pool.material.uniforms;
+    const rt=u.uReflection.value;
+    return {level,pos:h(p),at:h(a),reach:u.uReach.value,now:g.time.now,tex:rt?[rt.image.width,rt.image.height]:null};
+  }
+});

@@ -112,7 +112,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   house(A, -8, -24, 4.5, 4, 3.0, E + 0.2, { windows: 1 });
 
   // ---- the market street (south) -----------------------------------------------------------------
-  fennMarket(A, parent);
+  const market = fennMarket(A, parent);
   stall(A, -11.2, 35.6, E, [PAL.madder, PAL.saffron], 'cloth');
   stall(A, -11.2, 40.4, E, [PAL.saffron, PAL.cream], 'fruit');
   stall(A, 1.6, 36, W, [PAL.indigo, PAL.cream], 'tools');
@@ -358,7 +358,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   for (let i = 0; i < 3; i++) sack(b, 13.2 + Math.cos(i * 2.1) * 1.4, A.h(13.2, 10.6), 10.6 + Math.sin(i * 2.1) * 1.4, 1, i);
   crate(b, -7.2, A.h(-7.2, 23.4), 23.4, 0.6, 0.3);
 
-  A.finish(parent);
+  water.reflect(A.finish(parent), market);
   finishTownDetail(A, masonry, parent);
   finishTownDetail(A, leatherwork, parent, 'braiding bench', { x: -22.6, y: A.h(-22.6, .2), z: .2 }, 25);
   finishTownDetail(A, smithy, parent, 'smithy', { x: 4.4, y: A.h(4.4, 27.6), z: 27.6 }, 30);

@@ -120,7 +120,7 @@ class Grove {
       geometry.setDrawRange(0,Infinity);
     };
     const near=new CloseFronds(mesh,this.sprays,G.quality?.isMobile?24:42);
-    return Object.assign(mesh,{closeFronds:near});
+    return Object.assign(mesh,{closeFronds:near, palmTiles:this.visible});
   }
 }
 
