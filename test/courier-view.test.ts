@@ -1,7 +1,8 @@
-import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { Bone, Euler, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
 import { B, buildHumanoid, heroOutfit, humanoidGeometry } from '../src/entities/humanoidBody';
 import { CourierEye, courierSleeves } from '../src/render/courierView';
+import { CourierCuff } from '../src/render/courierCuff';
 import { BOW_POSE, BOW_STRING } from '../src/render/viewmodel';
 
 describe('the courier at the eye', () => {
@@ -71,5 +72,39 @@ describe('the courier at the eye', () => {
     hero.dispose();
     eye.body.dispose();
     eye.body.material.dispose();
+  });
+
+  test.each([30, 60, 120])('the cuff has a short secondary swing and settles at %i Hz', hz => {
+    const wrist = new Bone();
+    const material = new MeshStandardMaterial();
+    const tally = new CourierCuff(wrist, material);
+    const travel = new Vector3();
+    const facingOut = new Vector3(-0.87, 0, -0.49).normalize();
+    const resting = new Quaternion();
+    const stopped = new Quaternion();
+    const settled = new Quaternion();
+    tally.update(1 / hz);
+    resting.copy(tally.mesh.quaternion);
+    let leastClearance = 1;
+    for (let i = 1; i <= hz * 2; i++) {
+      const t = i / hz;
+      wrist.position.x = 2.4 * Math.min(0.5, t);
+      tally.update(1 / hz);
+      if (i === 0.5 * hz) stopped.copy(tally.mesh.quaternion);
+      if (i === Math.ceil(0.63 * hz)) settled.copy(tally.mesh.quaternion);
+      travel.set(0, -1, 0).applyQuaternion(tally.mesh.quaternion);
+      leastClearance = Math.min(leastClearance, travel.dot(facingOut));
+    }
+    expect(stopped.angleTo(settled)).toBeGreaterThan(0.14);
+    expect(stopped.angleTo(settled)).toBeLessThan(0.26);
+    expect(resting.angleTo(tally.mesh.quaternion)).toBeLessThan(0.01);
+    expect(leastClearance).toBeGreaterThan(0.12);
+    wrist.position.z += 100;
+    tally.update(1 / hz);
+    expect(resting.angleTo(tally.mesh.quaternion)).toBeLessThan(1e-6);
+    const eye = new CourierCuff(new Bone(), material);
+    expect(eye.mesh.geometry).toBe(tally.mesh.geometry);
+    expect(tally.mesh.geometry.getIndex()!.count / 3).toBeLessThan(750);
+    material.dispose();
   });
 });

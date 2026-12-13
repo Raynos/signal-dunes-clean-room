@@ -166,10 +166,11 @@ async function shot(name) {
       bone.getWorldPosition(pos).project(cam);
       return [pos.x,pos.y];
     }) : [];
+    const tally = (visible ? hands : G.playerRig.body.mesh).getObjectByName('courier-cuff-tally');
     return { position:m.toArray(), lens:cam.position.toArray(), fov:cam.fov, pitch:G.cam.pitch,yaw:G.cam.yaw,
       eye:G.cam.fpBlend,ads:G.combat.ads,charge:G.combat.charge,stance:G.combat.stance,
       animation:G.combat.action?.anim,time:G.time.now, tier:G.quality.tier,
-      heldView:counts,courierArms:visible,wrists };
+      heldView:counts,courierArms:visible,wrists,tally:tally?.quaternion.toArray() };
   })()`);
   report.frames.push({ name, ...state });
   await phone.screenshot(name);
