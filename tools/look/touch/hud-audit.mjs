@@ -1,0 +1,168 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { closeSession } from '../../media/cdp.mjs';
+import { hudMeasureScript } from './hud-measure.mjs';
+import { Phone, delay, wrapped } from './phone.mjs';
+
+const { values } = parseArgs({ options: {
+  save: { type: 'string' },
+  url: { type: 'string', default: 'http://127.0.0.1:5474/' },
+  out: { type: 'string', default: 'shots/touch-hud-audit' },
+  session: { type: 'string', default: 'dunes-touch-hud-audit' },
+  fights: { type: 'string', default: 'rusk,cantor,uzur' },
+  hands: { type: 'string', default: 'right,left' },
+  samples: { type: 'string', default: '12' },
+} });
+if (!values.save) throw Error('Supply a copy of the completed journey save for the isolated review profile.');
+const saved = readFileSync(values.save, 'utf8');
+const archive = JSON.parse(saved).sections;
+if (!archive?.journey?.completed || !archive.story?.flags?.game_complete) throw Error('The journey must already be completed.');
+const directory = resolve(values.out);
+const phone = await Phone.attach({ session: values.session, directory, profile: resolve(directory, 'profile') });
+const views = [
+  ['portrait', [402, 874]], ['landscape', [874, 402]],
+  ['portrait', [360, 740]], ['landscape', [640, 360]],
+];
+const names = { rusk: 'Captain Rusk', cantor: 'The Cantor', uzur: 'Uzur-Tor' };
+const results = [];
+const samples = Number(values.samples);
+if (!Number.isInteger(samples) || samples < 1) throw Error('Samples must be a positive integer.');
+
+try {
+  await phone.rotate('portrait');
+  await phone.page.open(new URL('signal/OFL.txt', values.url).href);
+  await phone.page.eval(`localStorage.setItem('signal-dunes.save.v2', ${JSON.stringify(saved)})`);
+  await continueJourney();
+  for (const hand of values.hands.split(',')) {
+    if (!['right', 'left'].includes(hand)) throw Error(`Unknown handedness ${hand}.`);
+    await phone.rotate('portrait');
+    await useLargeControls(hand === 'left');
+    for (const fight of values.fights.split(',')) {
+      if (!names[fight]) throw Error(`Unknown memory ${fight}.`);
+      for (const [orientation, size] of views) {
+        await phone.rotate(orientation, size);
+        await enterMemory(fight);
+        await phone.waitFor('G.ui.root.dataset.cine !== "1" && G.input.gameplayEnabled', 16000);
+        const entry = { fight, hand, orientation, size, frames: [] };
+        results.push(entry);
+        let best = -1;
+        for (let sample = 0; sample < samples; sample++) {
+          const hud = await phone.page.eval(hudMeasureScript);
+          if (!hud.memory || await phone.page.eval('G.ui.panel !== null')) break;
+          entry.frames.push(hud);
+          const important = hud.overlaps.filter(overlap => overlap.interactive).length + hud.outside.length + hud.undersize.length;
+          const density = hud.rects.filter(r => ['boss','target','prompt','caption','warning','event'].includes(r.role)).length;
+          const conflicts = hud.overlaps.length + hud.rects.filter(r => r.blocked > 0).length;
+          const score = important * 6 + conflicts * 2 + density;
+          if (score > best) {
+            best = score;
+            await phone.screenshot(`${fight}-${hand}-${size.join('x')}`);
+          }
+          if (hud.hp < 240 && await phone.pad('heal')) { await delay(350); continue; }
+          if (sample % 8 === 1 && await phone.pad('swap')) { await delay(310); continue; }
+          if (sample % 8 === 2 && await phone.pad('lock')) { await delay(220); continue; }
+          if (sample % 8 === 4 && hud.stance === 'ranged' && await phone.pad('alt')) { await delay(240); continue; }
+          if (fight === 'uzur' && sample % 8 === 0 && sample < 16) await frameMountain();
+          const side = (sample % 2 ? 1 : -1) * .77;
+          const move = sample % 8;
+          const pad = move === 3 ? 'dash' : move === 5 || move === 7 ? 'attack' : move === 6 ? 'jump' : '';
+          const duration = pad === 'attack' && hud.stance === 'ranged' ? 1000 : 395;
+          await phone.walk(sample < 3 ? 0 : side, sample < 3 ? 1 : .28, duration, pad);
+        }
+        console.log(fight, hand, size.join('x'), entry.frames.length, 'frames', 'peak', best);
+        await leaveMemory();
+        entry.returnHud = await phone.page.eval(hudMeasureScript);
+        if (entry.returnHud.rects.some(r => r.role === 'event')) await phone.screenshot(`road-${fight}-${hand}-${size.join('x')}`);
+      }
+    }
+  }
+} finally {
+  writeFileSync(resolve(directory, 'hud-audit.json'), JSON.stringify({ results, exceptions: phone.audioWarnings }, null, 2));
+  await phone.release();
+  phone.page.close();
+  await closeSession(values.session);
+}
+
+async function useLargeControls(left) {
+  if (!await phone.pad('pause') || !await phone.act('tab', 'Settings') || !await phone.act('option-page', 'Accessibility')) throw Error('Accessibility settings unavailable.');
+  await moveSlider('textScale');
+  if (await phone.page.eval('G.ui.settings.lefty') !== left) {
+    if (!await phone.tap('.scr.on #opt-lefty')) throw Error('Handedness is unavailable.');
+    await phone.waitFor(`G.ui.settings.lefty === ${left}`);
+  }
+  if (!await phone.act('option-page', 'Controls')) throw Error('Control settings unavailable.');
+  await moveSlider('controlScale');
+  if (!await phone.act('close')) throw Error('Could not return from Settings.');
+}
+
+async function moveSlider(id) {
+  if (await phone.page.eval(`G.ui.settings.${id} >= ${id === 'textScale' ? 1.3 : 1.2}`)) return;
+  const control = `.scr.on #opt-${id}`;
+  for (let pass = 0; pass < 3 && !await phone.point(control); pass++) {
+    const body = await phone.point('.scr.on .option-body');
+    if (!body) throw Error('Settings scroll unavailable.');
+    await phone.drag(body, 0, -170, 260);
+  }
+  const point = await phone.page.eval(`(() => {const b=document.querySelector(${JSON.stringify(control)}).getBoundingClientRect();return {x:b.right-2,y:b.y+b.height/2};})()`);
+  await phone.press(point);
+  await phone.waitFor(`G.ui.settings.${id} === ${id === 'textScale' ? 1.3 : 1.2}`);
+}
+
+async function enterMemory(fight) {
+  let end = Date.now() + 25_000;
+  let resumed = false;
+  while (Date.now() < end) {
+    const s = await phone.page.eval(`(() => {const p=G.motor.pos, site=G.interact.get('onnoway_rubbing');
+      const pin={ x:site.x,y:site.gy,z:site.z,near:site.radius,name:site.prompt };
+      return { x:p.x,z:p.z,cam:G.cam.yaw, panel:G.ui.panel, memory:G.trials.current?.id, road:G.happenings.active?.id,
+        next:G.routes.routeTo(pin)?.next??pin, prompt:G.interact.nearest?.id,
+        alternatives:G.interact.alternatives().map(p=>p.id) }; })()`);
+    if (s.memory === fight) return;
+    if (s.road && !resumed) {
+      const hud = await phone.page.eval(hudMeasureScript);
+      if (hud.rects.some(r => r.role === 'event')) await phone.screenshot(`road-${s.road}-${hud.viewport.join('x')}`);
+      phone.log('road-blocks-memory', { fight, road: s.road, hud });
+      // Memories exclude active road events. A normal page reload returns to the last safe save.
+      await continueJourney();
+      resumed = true;
+      end = Date.now() + 25_000;
+    } else if (s.panel === 'dialog') {
+      await phone.act('dlg-choice', names[fight]) || await phone.act('dlg-choice', 'Later.') || await phone.act('dlg-choice', 'Farewell.') || await phone.act('dlg-skip') || await phone.act('dlg-next');
+      await delay(190);
+    } else if (s.panel === 'context') {
+      await phone.tap('.scr.on [data-act="context-use"][data-arg="onnoway_rubbing"]') || await phone.act('close');
+      await delay(180);
+    } else if (s.prompt === 'onnoway_rubbing' && await phone.tap('.sd-ui .w-prompt.on', 'Read Onnoway')) await delay(200);
+    else if (s.alternatives.includes('onnoway_rubbing') && await phone.tap('.sd-ui .w-prompt.on[data-gesture="context"]', undefined, 540)) await delay(200);
+    else {
+      const turn = wrapped(Math.atan2(s.x - s.next.x, s.z - s.next.z) - s.cam);
+      const distance = Math.hypot(s.x - s.next.x, s.z - s.next.z);
+      await phone.walk(-Math.sin(turn), Math.cos(turn), Math.max(135, Math.min(430, distance * 160)));
+    }
+  }
+  await phone.screenshot('memory-entry-blocker');
+  throw Error(`Normal dialogue could not open ${fight}.`);
+}
+
+async function continueJourney() {
+  await phone.page.open(values.url);
+  await phone.waitFor('window.__ready && !document.querySelector("#arrival")', 50_000);
+  if (!await phone.act('continue')) throw Error('The copied journey has no Continue.');
+  await phone.waitFor('G.input.gameplayEnabled && G.story.has("game_complete")');
+}
+
+async function leaveMemory() {
+  if (!await phone.page.eval('!!G.trials.current')) return;
+  if (await phone.page.eval('G.ui.panel === "death"')) await phone.act('rise');
+  else if (!await phone.pad('pause') || !await phone.act('leave-memory')) throw Error('Could not leave the active memory.');
+  await phone.waitFor('!G.trials.current && G.input.gameplayEnabled');
+}
+
+async function frameMountain() {
+  const wanted = await phone.page.eval(`(()=>{ const p=G.motor.pos,b=G.uzur.root,c=G.cam;
+    return { yaw:Math.atan2(p.x-b.x,p.z-b.z)-c.yaw,
+      pitch:Math.atan2(b.y+29-p.y,Math.hypot(b.x-p.x,b.z-p.z))-c.pitch,
+      sensitivity:G.input.settings.touchSensitivity*G.input.lookScale }; })()`);
+  await phone.look(wrapped(wanted.yaw), wanted.pitch, wanted.sensitivity);
+}

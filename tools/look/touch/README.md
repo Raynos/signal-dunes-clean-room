@@ -41,3 +41,13 @@ node tools/look/touch/gesture.mjs shot practice-kites
 ```
 
 The route has crossed the Wreck, Lastwater, the Razor and Threadneedle, Erg, the Roost, the Marrow hold, the Singer voyage, the Glass circuits and the Red Gate duel. Finish the chapter-IV defense before using the portrait Singer command from `cradle`. `--rest` accepts live sites such as `rest_lastwater`, `rest_camp_bone`, `rest_roost`, `rest_saltcutters` and `rest_kesh`. Follow it with `--reload` to verify that Continue returns to the expected place. Keep the same profile through the later chapters. Record actual gameplay failures separately from pilot navigation failures.
+
+## HUD pressure check
+
+```sh
+node tools/look/touch/hud-audit.mjs --url http://127.0.0.1:5474/ --save /path/to/completed-journey.json
+```
+
+Use a copy of a completed save. The tool loads it into a separate profile, chooses Continue on the title, sets reading and pad scale through Settings, then enters each memory through Onnoway’s actual choices. It samples the painted HUD at 402 × 874, 874 × 402, 360 × 740 and 640 × 360 in both handedness settings. `--fights rusk,cantor,uzur` and `--hands right,left` select a subset.
+
+Each sample records HUD rectangles, intersections, painted controls below 48 CSS pixels and five real hit-test points per action. The browser also holds actions with the movement stick, uses the target lock and leaves through the pause menu. The report and screenshots live under the ignored `shots/touch-hud-audit/` directory by default. Ship room for the target handset’s safe insets and check physical reach and response on that device.

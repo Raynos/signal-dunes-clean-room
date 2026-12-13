@@ -37,12 +37,12 @@ export class Phone {
     return new Phone(await connect(endpoint.split('\n').pop().trim()), directory);
   }
 
-  async rotate(orientation) {
+  async rotate(orientation, size) {
     await this.release();
     this.orientation = orientation;
     const portrait = orientation === 'portrait';
-    this.w = portrait ? 402 : 874;
-    this.h = portrait ? 874 : 402;
+    this.w = size?.[0] ?? (portrait ? 402 : 874);
+    this.h = size?.[1] ?? (portrait ? 874 : 402);
     await this.page.send('Emulation.setDeviceMetricsOverride', {
       width: this.w, height: this.h, deviceScaleFactor: 1, mobile: true,
       screenWidth: this.w, screenHeight: this.h,
