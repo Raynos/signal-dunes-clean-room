@@ -10,6 +10,7 @@ import { gateWidth, gateZ } from '../combat/gatePass';
 import { U, ATMO_PARS } from './atmosphere';
 import { MountainSignal } from './mountainSignal';
 import { CantorFloor } from './cantorFloor';
+import { GroundShock } from './groundShock';
 import { StrikeLines } from './strikeLines';
 import { DiveShadows } from './diveShadow';
 import { WakeMesh } from './wakeMesh';
@@ -366,7 +367,30 @@ const TG_FRAG = /* glsl */ `
     c = mix(c,vec3(1.69,.84,.29),crest*(.48+.37*brighten)+thread*.29);
     return vec4(c, min(.98,alpha)*smoothstep(0.0,.05,uT+.025));
   }
+  // The floor hums inwards before the first outward note. A Discord
+  // adds the answering arc where the last expansion begins.
+  vec4 gatherSound() {
+    vec2 xy=2.0*vUv-1.0;
+    float d=length(xy);
+    if(d>1.0)discard;
+    float a=atan(xy.y,xy.x+.0001);
+    float pixel=min(.023,max(.002,fwidth(d)));
+    float edge=1.0-smoothstep(.003,.016+pixel,abs(d-.985));
+    float teeth=smoothstep(.52,.76,cos(24.0*a));
+    float steps=teeth*(1.0-smoothstep(.019,.029,abs(d-.929)));
+    float lip=abs(d-(1.0-uT));
+    float chord=1.0-smoothstep(.008,.016+pixel,lip);
+    float air=1.0-smoothstep(.01,.158,lip);
+    float turn=uShape.y*(1.0-smoothstep(.003,.009+pixel,abs(d-.274)));
+    float answer=turn*smoothstep(-.35,.7,cos(12.0*a+3.14159));
+    float ink=max(edge,steps);
+    float motif=max(max(chord,answer),ink);
+    vec3 light=mix(vec3(.92,.095,.026),vec3(1.65,.30,.08),motif);
+    light=mix(light,vec3(1.8,.88,.44),max(answer,chord*(.46+.23*uFlash)));
+    return vec4(light,(.047+.054*(1.0-d)+.19*air+.73*motif)*smoothstep(0.0,.08,uT+.035));
+  }
   void main() {
+    if (uShape.x > 3.5) { gl_FragColor=gatherSound(); return; }
     if (uShape.x > 2.5) { gl_FragColor=gatePass(); return; }
     // First row of PlaneGeometry has V=1 at local -Z. Keep the cone and
     // the fill aligned with the physical sweep, whose local forward is -Z.
@@ -487,6 +511,7 @@ export class Fx {
   private tgs: Timed[] = [];
   readonly mountainSignal = new MountainSignal(G.scene);
   readonly cantorFloor = new CantorFloor(G.scene);
+  readonly groundShock = new GroundShock(G.scene);
   readonly strikeLines = new StrikeLines(G.scene);
   readonly diveShadows = new DiveShadows(G.scene);
   readonly wakeMesh = new WakeMesh(G.scene);
@@ -983,16 +1008,17 @@ export class Fx {
       else u.uShape.value.set(2, 0, 1, 0);
     } else if (e.shape === 'cone') {
       u.uShape.value.set(1, (e.arc ?? 1.2) * 0.5, 0, 0);
-    } else u.uShape.value.set(0, 0, 0, 0);
+    } else if (e.sound) u.uShape.value.set(4, e.sound.reverse?1:0, 0, 0);
+    else u.uShape.value.set(0, 0, 0, 0);
     u.uShape.value.w = Math.min(1, Math.max(0.12, 14 / Math.max(sx, sz)));
     // (the drape follows the ground between grid points only so well: lift it by what a cell can miss)
     const lift = 0.07 + (Math.max(sx, sz) * 2 / TG_N) * 0.04;
     // Drape over the ground. Outdoors that is the terrain; indoors one ray finds the floor.
     const pos = mesh.geometry.attributes.position as THREE.BufferAttribute;
-    const under = U.uUnderground.value > 0.5;
+    const under = e.sound?.floor !== undefined || U.uUnderground.value > 0.5;
     const cx = e.x + ox, cz = e.z + oz;
     const sy = Math.sin(yaw), cy = Math.cos(yaw);
-    const floor = under ? groundYBelow(cx, cz, (G.motor?.pos.y ?? 0) + 2.5) : 0;
+    const floor = e.sound?.floor ?? (under ? groundYBelow(cx, cz, (G.motor?.pos.y ?? 0) + 2.5) : 0);
     const terrain = G.terrain;
     let i = 0;
     for (let r = 0; r <= TG_N; r++) {
@@ -1156,6 +1182,7 @@ export class Fx {
       this.wakeMesh.update(G.wakes);
       this.diveShadows.update();
       this.strikeLines.update(dt);
+      this.groundShock.update();
       this.cantorFloor.update(G.dungeon?.cantor);
       this.mountainSignal.update(G.uzur,dt);
     }

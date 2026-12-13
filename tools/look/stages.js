@@ -292,6 +292,61 @@ MEDIA_SHOTS.push({
   }
 });
 
+// Keep a whole reversing ring in frame by hopping away from the source at
+// release. The dive fixture steps out of the pass before crossing the burn.
+for(const indoors of [true,false]) MEDIA_SHOTS.push({
+  id:indoors?'play/discord':'play/static',hour:indoors?'night':'golden',shake:true,keep:true,
+  sequence:[25,58,78,94,105,116,128,140,152,164,176,188,200,212,233,260,298],
+  async setup(M,A){
+    const g=A.g,i=g.input;
+    // Optional stress view for contact shapes with flash and bloom off.
+    if(new URLSearchParams(location.search).has('plainSignal')){
+      g.render.post.bloomEnabled=false;
+      g.ui.settings.flash=0;
+    }
+    duelKit(A,12);
+    if(indoors){
+      const d=g.dungeon;
+      if(!d.beginCantorMemory())throw Error('Chamber unavailable');
+      d.state.spawned.stair=true;
+    }
+    const x=indoors?63.8:-222,z=indoors?136.9:139;
+    const sx=indoors?59:-222,sz=indoors?136.9:126,y=indoors?-54:undefined;
+    const yaw=A.face(x,z,sx,sz);
+    A.place(x,z,yaw,indoors?y+.06:null);
+    g.cam.snap(yaw,-.26);
+    const e=this.source=A.spawn(indoors?'echo_discord':'kite_storm',sx,sz,{
+      yaw:yaw+Math.PI,level:12,y,tag:indoors?'uc_stair':'media',rank:'rare',
+    });
+    this.start=g.time.frame;
+    g.combat.lockOn(e);
+    let launch=null;
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const t=e.atkPh===2?e.atkT:-1;
+      if(indoors){
+        i.virtualMove(0,t>=0 && t<.94?-1:0);
+        i.virtualPress('jump',t>.25 && t<.65);
+      }else{
+        const step=e.atkPh===1 && e.atkLocked || t>=0 && t<.26;
+        if(t>.93 && launch===null)launch=g.time.now;
+        const elapsed=launch===null?-1:g.time.now-launch,cross=elapsed>=0 && elapsed<1.32;
+        i.virtualMove(step?1:cross?-Math.cos(g.cam.yaw):0,cross?Math.sin(g.cam.yaw):0);
+        i.virtualPress('jump',cross && elapsed>.286 && elapsed<.84);
+      }
+    });
+    await M.frames(4);
+  },
+  async take(f,M,A){
+    const g=A.g,e=this.source,n=f-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    const mesh=g.fx.groundShock.mesh;
+    return {action:e.atk?.id,phase:e.atkPh,t:e.atkT,source:e.pos,player:g.motor.pos,
+      hp:g.rpg.hp,state:g.motor.state,visible:mesh.visible,tris:mesh.geometry.drawRange.count/3,
+      bloom:g.render.post.bloomEnabled,flash:g.ui.settings.flash};
+  }
+});
+
 // Free look from the road. At 60 Hz the exposed upper fault comes into
 // profile just left of the summit on frame 200, before the first piece sinks.
 for(const [id,x,z,pitch] of [

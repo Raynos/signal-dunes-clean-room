@@ -8,7 +8,7 @@ import type { Brain, Enemy } from '../enemy';
 import { addHazard } from '../hazards';
 import { fireAt } from '../shots';
 import { tryToken } from '../tokens';
-import { ctx, fx, rnd, rndRange } from '../util';
+import { ctx, fx, rnd, rndRange, telegraph } from '../util';
 import { attack } from './common';
 
 const PULSES = attack({
@@ -16,21 +16,23 @@ const PULSES = attack({
   token: 'ranged', range: 0, arc: 0, mult: 0.5, kind: 'shock', knockback: 2, pStagger: 0.3, noHit: true, track: 3,
   lockAt: 0.9, weapon: 'echo_pulse',
 });
+const REACH = 7.5, BAND = .7;
 const RING = attack({
   id: 'ring', windup: 0.85, active: 1.0, recover: 0.8, windupAction: 'cast', action: 'cast', recoverAction: 'hover',
   token: 'ranged', range: 0, arc: 0, mult: 1.0, kind: 'shock', knockback: 6, pStagger: 0.8, noHit: true,
-  tele: { shape: 'circle', r: 7.5 }, lockAt: 0.05, heavy: true, weapon: 'echo_ring',
+  lockAt: 0.05, heavy: true, weapon: 'echo_ring',
 });
 
 interface S {
   fired: number;
   bob: number;
   side: number;
+  cx: number; cz: number; floor?: number;
 }
 
 export const casterBrain: Brain = {
   init(e) {
-    e.bs = { fired: 0, bob: rnd() * 6, side: rnd() < 0.5 ? 1 : -1 } as S;
+    e.bs = { cx:0, cz:0, fired: 0, bob: rnd() * 6, side: rnd() < 0.5 ? 1 : -1 } as S;
     e.altitude = 1.3;
     e.accel = 6;
     e.turnRate = 3;
@@ -61,8 +63,16 @@ export const casterBrain: Brain = {
   attackEvent(e, a, ev) {
     const s = e.bs as S;
     if (a === PULSES && ev === 'active') s.fired = 0;
+    if (a === RING && ev === 'commit') {
+      // The note sticks to this floor, even if a whip moves the caster.
+      s.cx=e.pos.x;
+      s.cz=e.pos.z;
+      s.floor=e.groundMode==='ray'?e.groundY:undefined;
+      telegraph('circle',s.cx,s.cz,REACH+BAND,e.windupDur(a)-e.atkT,undefined,
+        {sound:{reverse:e.rare,floor:s.floor}});
+    }
     if (a === RING && ev === 'active') {
-      addHazard({ shape: 'ring', x: e.pos.x, z: e.pos.z, r: 7.5, w: 0.7, delay: 0, life: e.rare ? 1.6 : 0.9, src: e, mult: a.mult, kind: 'shock', knockback: 6, stagger: 0.8, fxKind: 'shock', reverse: e.rare, jumpable: true });
+      addHazard({ shape: 'ring', x: s.cx, z: s.cz, floor:s.floor, r: REACH, w: BAND, delay: 0, life: e.rare ? 1.6 : 0.9, src: e, mult: a.mult, kind: 'shock', knockback: 6, stagger: 0.8, fxKind: 'spark', reverse: e.rare, jumpable: true });
       G.events?.emit('combat:shoot', { attacker: e, weapon: 'echo_ring' });
     }
   },
