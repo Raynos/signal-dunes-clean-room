@@ -170,6 +170,8 @@ export class PlayerMotor implements PlayerMotorApi {
 
   // grapple
   private readonly gTarget = new THREE.Vector3();
+  private lowering=0;
+  private spring=false;
   private movingGrip: THREE.Vector3 | null = null;
   private gTangent = 0;
   private gSpeed = 30;
@@ -932,6 +934,8 @@ export class PlayerMotor implements PlayerMotorApi {
     if (!Number.isFinite(target.x + target.y + target.z)) return false;
     this.gTarget.copy(target);
     this.movingGrip = opts?.follow ? target : null;
+    this.lowering=0;
+    this.spring=G.uzur?.shoulder?.transfer?.landing===target && this.grounded && target.y<this.pos.y+.5;
     this.gSpeed = opts?.speed ?? this.tuning.grappleSpeed;
     this.gPopUp = opts?.popUp ?? this.tuning.grapplePopUp;
     this.gBest = Infinity;
@@ -973,6 +977,21 @@ export class PlayerMotor implements PlayerMotorApi {
     const fx = this.center.x, fy = this.center.y - FEET, fz = this.center.z;
     const dx = t.x - fx, dy = t.y - fy, dz = t.z - fz;
     const dist = Math.hypot(dx, dy, dz);
+    if (this.lowering > 0) {
+      const stand=G.uzur?.shoulder?.lowering?.(this.movingGrip,true);
+      if(!stand){this.endGrapple();return;}
+      this.lowering=Math.min(1,this.lowering+h/.21);
+      const t=this.lowering;
+      this.center.copy(this.gFrom).applyMatrix4(G.uzur.shoulder.matrix).lerp(stand,t);
+      this.center.y+=FEET*t+Math.sin(t*Math.PI)*.22;
+      this.vel.set(0,0,0);
+      this.syncBody();
+      if(t>=1) {
+        this.endGrapple();
+        this.plantFeet(stand,G.uzur.shoulder.normal,this.yaw);
+      }
+      return;
+    }
     if (this.gMantle > 0) {
       // Caught under the lip: haul straight over it (no collision), up first and then in.
       this.gMantle = Math.min(1, this.gMantle + h / 0.28);
@@ -990,7 +1009,13 @@ export class PlayerMotor implements PlayerMotorApi {
     if (dist <= T.grappleArrive) { this.grapplePop(); return; }
 
     // Aim a little above the target, proportional to the remaining distance: a slight arc.
-    const ay = dy + Math.min(dist, 25) * T.grappleArc;
+    let ay = dy + Math.min(dist, 25) * T.grappleArc;
+    // A downhill cast first pushes off the perch. Pulling downwards from
+    // the first tick can pin the capsule to the slab it is trying to leave.
+    if(this.spring && this._stateTime<.32){
+      const launch=Math.hypot(dx,dz)*.21;
+      ay+=Math.max(0,launch-ay)*clamp01((.32-this._stateTime)/.12);
+    }
     const al = Math.hypot(dx, ay, dz);
     const ease = 0.2 + 0.8 * clamp01(this._stateTime / T.grappleEaseIn);
     const s = this.gSpeed * ease;
@@ -1016,6 +1041,12 @@ export class PlayerMotor implements PlayerMotorApi {
   }
 
   private grapplePop() {
+    if(this.movingGrip && G.uzur?.shoulder?.lowering?.(this.movingGrip,false)){
+      this.lowering=.0001;
+      this.gFrom.copy(this.center).applyMatrix4(G.uzur.shoulder.inverse);
+      this.vel.set(0,0,0);
+      return;
+    }
     const T = this.tuning;
     const rise = Math.max(0.3, this.gTarget.y + this.gPopUp - (this.center.y - FEET));
     this.vel.set(this.gDirX * T.grappleForward, Math.sqrt(2 * T.gravityUp * rise), this.gDirZ * T.grappleForward);
@@ -1447,7 +1478,7 @@ export class PlayerMotor implements PlayerMotorApi {
     this.gDist = 0;
   }
 
-  plantHeart(feet:THREE.Vector3,normal:THREE.Vector3,yaw:number) {
+  plantFeet(feet:THREE.Vector3,normal:THREE.Vector3,yaw:number) {
     this.carryByRock(feet,normal);
     this._grounded=true;
     this.yaw=yaw;

@@ -224,3 +224,9 @@ Reproduce with `proof/wear proof/contact proof/heart zone/broken-caravan golden/
 After the boots, 31,630 starter triangles in one body draw. 15 takes without browser errors. The wide tier-2 wreck is at 155 draws and 656,366 triangles, the Well-Pool at 163 and 648,710. The wet lens peaks at 657,519 triangles on landscape. Make room for closer people before more tailoring. 310 tests and production build passed with the existing chunk-size warning.
 
 The wake fixture now carries a moving mound of sand over the entire buried pass. Replaying the same input still catches at 188, releases at 200 and breaks the plate by 228 across all three layouts. Bottom row of the landscape comparison is the second run after moving the caption clear of the centre. The collapse shot now includes the brace under the spire and keeps the nearer silhouette clear of a rock that previously hid the hand. Check the other fall angles too.
+
+### Room for the new cut
+
+The largest cost at the market was the seams of people on the far bank in both the camera and the sun pass. Two intermediate index buffers keep the source vertices, finish and skin. Switch on a projected footprint with a 10 m floor and do not switch back on the near edge until 8.5 m. The courier, gear preview and faces in conversation stay complete.
+
+Match `zone/broken-caravan golden/first-sight golden/lastwater-aerial golden/well-pool golden/the-pulpit golden/lastwater-night golden/boss-dusk` with `--views p,l`, once with `--q nocull=tailor` and once normally. 14 pairs, unchanged draw counts, normalized JPEG RMSE at most .00380. The pass saves 58,796 triangles on the wide wreck (597,570 total) and 103,299 on the wide pool (545,411). The portrait pool saves 85,604 (485,170). The runner still needs a moving street check after the clothes, market and crowd change. 317 tests and production build passed.

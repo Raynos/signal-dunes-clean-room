@@ -1,5 +1,6 @@
 import { describe,expect,test } from 'vitest';
 import { PerspectiveCamera, Scene } from 'three';
+import { buildHumanoid, OUTFITS } from '../src/entities/humanoidBody';
 import { Clatter } from '../src/render/creatures/clatter';
 import { crowdDetail,reducedSkin } from '../src/render/crowd';
 
@@ -20,6 +21,30 @@ describe('distant skin',()=>{
       }
       expect(valid).toBe(true);
     }finally{actor.dispose();}
+  });
+  test('a distant porter can lose subpixel seams without cutting the lead or a face in dialogue',()=>{
+    const porter=buildHumanoid(OUTFITS.villager),hero=buildHumanoid(OUTFITS.wanderer,{hero:true});
+    const scene=new Scene(), camera=new PerspectiveCamera(60,1,.1,400);
+    scene.add(porter.group,hero.group);
+    const source=porter.mesh.geometry, player=hero.mesh.geometry;
+    const move=(z:number)=>{
+      camera.position.z=z;
+      crowdDetail(scene,camera,600);
+      return porter.mesh.geometry;
+    };
+    try{
+      expect(move(9.99)).toBe(source);
+      const mid=move(11);
+      expect(mid.index!.count).toBeLessThan(source.index!.count*.7);
+      expect(mid.attributes.skinIndex).toBe(source.attributes.skinIndex);
+      expect(mid.attributes.aFin).toBe(source.attributes.aFin);
+      expect(move(9.9)).toBe(mid);
+      expect(move(8.31)).toBe(source);
+      const street=move(18.5);
+      expect(street.index!.count).toBeLessThan(mid.index!.count);
+      expect(hero.mesh.geometry).toBe(player);
+      expect(move(1)).toBe(source);
+    }finally{porter.dispose();hero.dispose();}
   });
   test('the lens restores original geometry and respects a new outfit',()=>{
     const scene=new Scene(), cam=new PerspectiveCamera(60,1,.1,2000);

@@ -13,6 +13,7 @@ import type { UzurTor } from './uzurTor';
 
 // Anchored in a neighbouring mass, never a floating platform. Steps around the
 // front of the neck stay out of the air corridor from the previous grip.
+export const LIP_RANGE=27;
 const ROOTS:Record<string,number[]>={
   rib:[24,18,-13],cleft:[34,33,-9],cheek:[10,44,-2],
   brow:[21,29,11],elbow:[39,29,-8],band:[37,24,2],
@@ -43,6 +44,7 @@ export class Stratum {
   readonly gripLocal=new Vector3();
   readonly centre=new Vector3();
   readonly landing=new Vector3();
+  readonly footfall=new Vector3();
   readonly grip=new Vector3();
   readonly top:Vector3[]=[];
   readonly baseRing:Vector3[]=[];
@@ -92,7 +94,11 @@ export class Stratum {
     this.grip.copy(this.gripLocal).applyMatrix4(m);
     // Pull toward the near edge so a low cast climbs past it instead of
     // catching on the underside. Momentum on release carries over the lip.
-    this.landing.lerpVectors(this.gripLocal,this.base,0.37).applyMatrix4(m);
+    this.landing.lerpVectors(this.gripLocal,this.base,0.37);
+    this.footfall.copy(this.landing);
+    this.footfall.z=this.base.z;
+    this.footfall.applyMatrix4(m);
+    this.landing.applyMatrix4(m);
   }
   contains(v:Vector3,slack=0.06) {
     for(let i=0;i<this.top.length;i++) {
@@ -166,7 +172,7 @@ export class Shoulder {
       }
       bed.remove=combat?.addAnchor?.({
         id:'uzur_'+bed.id,label:bed.def[1],pos:bed.grip,landing:bed.landing,
-        radius:1.27,range:27,popUp:0.61,
+        radius:1.27,range:LIP_RANGE,popUp:0.61,
         available:()=>bed.active && this.support!==bed && this.owner.state==='fight',
         visible:()=>bed.visible(),
         catch:()=>{
@@ -177,6 +183,15 @@ export class Shoulder {
         },
       });
     }
+  }
+
+  /** Keep tension on the rope when the bed is folding under it. An ordinary
+   * pop is relative to the world and the floor can fall faster than the rider. */
+  lowering(landing:Vector3|null,committed:boolean) {
+    const b=this.transfer,move=this.owner.move;
+    if(!b?.active || b.landing!==landing)return null;
+    if(committed || move==='shrug' || move==='roar' || move==='enter3')return b.footfall;
+    return null;
   }
 
   private touched() {

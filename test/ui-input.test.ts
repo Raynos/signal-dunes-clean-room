@@ -3,13 +3,15 @@ import { skillGesture, slideGesture } from '../src/core/inputGestures';
 import { distinctPins } from '../src/ui/guidance';
 import { enqueueNotice, threatBand, touchPads, type Notice } from '../src/ui/hudPolicy';
 
-const ready = { danger: true, ride: null, whip: true, bow: true, ranged: false, skill: true, water: true, call: true, context: false } as const;
+const ready = { danger: true, ride: null, singerFight: false, whip: true, bow: true, ranged: false, skill: true, water: true, call: true, context: false } as const;
 
 describe('touch combat and guidance', () => {
   it('keeps the attack, evasion and jump pads within the seven-pad combat limit', () => {
     expect([...touchPads(ready)].sort()).toEqual(['alt', 'attack', 'dodge', 'heal', 'jump', 'skill1', 'swap']);
     expect(touchPads({ ...ready, context: true }).has('swap')).toBe(false);
     expect([...touchPads({ ...ready, ride: 'singer' })]).toEqual(['dodge', 'jump', 'slide']);
+    expect([...touchPads({ ...ready, ride: 'singer', singerFight: true })]).toEqual(['dodge', 'jump', 'slide', 'attack', 'swap', 'heal']);
+    expect([...touchPads({ ...ready, ride: 'singer', singerFight: true, ranged: true })]).toEqual(['dodge', 'jump', 'slide', 'attack', 'swap', 'alt', 'heal']);
     expect([...touchPads({ ...ready, ride: 'camel' })]).toEqual(['dodge', 'jump', 'dismount']);
     expect(touchPads({ ...ready, danger: false, bow: false }).has('slide')).toBe(true);
   });
