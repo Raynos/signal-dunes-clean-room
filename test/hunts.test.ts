@@ -341,3 +341,78 @@ describe('the shadow through the Skull', () => {
     expect(e.bs.passes).toBe(2);
   });
 });
+
+describe('Old Longhorn at the salt columns', () => {
+  it.each([-1,1])('a late sidestep snaps the horn on side %s and leaves the other flank guarded', side => {
+    d = new Duel(118+side*1.7,94.5,10);
+    const e=d.spawn({id:'old_longhorn',x:118,z:84,yaw:Math.PI});
+    e.aimPoint(d.aim);
+    d.until(()=>e.atkPh===2);
+    d.walk(side,0);
+    d.until(()=>e.atkPh===3);
+    if(process.env.DUEL_TRACE) console.log('horn',side,e.pose.broken,e.pos,d.player.pos,e.bs,e.atk?.id);
+    expect(d.received).toBe(0);
+    expect(e.pose.side).toBe(side);
+    expect(e.pose.broken).toBe(side<0?1:2);
+    expect(e.exposedT).toBeGreaterThan(4);
+    expect(e.weak!.active).toBe(true);
+    d.walk(0,0);
+    d.frame(4);
+    const strike = (sign:number) => {
+      const x=e.pos.x-e.fwdZ*sign*2.2,z=e.pos.z+e.fwdX*sign*2.2;
+      d.motor.teleport(x,G.terrain.heightAt(x,z),z);
+      d.frame(2);
+      return e.takeDamage({amount:100,kind:'slash',attacker:d.player});
+    };
+    expect(strike(side).dealt).toBeGreaterThan(strike(-side).dealt);
+    d.frame(57);
+    expect(e.atkPh).toBe(3);
+    expect(e.bs.charges).toBe(1);
+  });
+});
+
+describe('lightning glass and the Listeners', () => {
+  it.each([false,true])('the Tyrant grounds its fork through the committed point, change side = %s', move => {
+    d=new Duel(208,217,11);
+    const e=d.spawn({id:'prism_tyrant',x:208,z:210,yaw:Math.PI});
+    e.aimPoint(d.aim);
+    const lines:any[]=[];
+    G.events.on('fx:telegraph',p=>lines.push(p));
+    d.until(()=>lines.length===3);
+    expect(lines[0].shape).toBe('circle');
+    const side=e.pose.side!;
+    if(move)d.walk(side,0);
+    d.until(()=>e.atkPh===2);
+    d.walk(0,0);
+    d.until(()=>e.atkPh===3);
+    const strike=e.takeDamage({kind:'arrow',amount:100,attacker:d.player});
+    if(process.env.DUEL_TRACE)console.log('prism',d.player.pos,e.pos,side,strike,d.received);
+    expect(d.received===0).toBe(move);
+    if(move)expect(strike.weak).toBe(true);
+    d.until(()=>e.atkPh===1);
+    expect(e.pose.side).toBe(-side);
+    expect(e.weak!.active).toBe(false);
+  });
+
+  it('three different Listeners return a single marked chord and the stone opens', () => {
+    d=new Duel(64,-140,14);
+    const e=d.spawn({id:'heartstone',x:62,z:-148,yaw:Math.PI});
+    const lines:any[]=[];
+    G.events.on('fx:telegraph',p=>lines.push(p));
+    d.until(()=>e.atkPh===2);
+    if(process.env.DUEL_TRACE)console.log('heart',d.player.pos,e.pos,lines);
+    expect(lines).toHaveLength(3);
+    expect(new Set(lines.map(t=>t.x)).size).toBe(3);
+    d.until(()=>e.atkPh===3);
+    expect(e.bs.fired).toBe(3);
+    expect(e.weak!.active).toBe(true);
+    expect(d.received).toBeGreaterThan(0);
+    const old=G.quests;
+    try{
+      G.quests={currentStep:()=>({id:'hold'})};
+      d.frame(3);
+      expect(e.inCombat).toBe(false);
+      expect(G.threats.count).toBe(0);
+    } finally{G.quests=old;}
+  });
+});

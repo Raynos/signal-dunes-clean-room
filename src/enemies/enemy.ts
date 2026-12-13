@@ -683,7 +683,10 @@ export class Enemy extends Actor {
         if (ang > a.arc * 0.5 + Math.atan2(ctx.pRadius, d)) return false;
       }
     }
-    return this.hitPlayer(a.mult, a.kind, a.knockback, a.pStagger);
+    // The body entered the sweep. A dodge spends this contact just as a hit
+    // would. It cannot catch the player on a later frame of the same edge.
+    this.hitPlayer(a.mult, a.kind, a.knockback, a.pStagger);
+    return true;
   }
 
   /**
@@ -693,7 +696,10 @@ export class Enemy extends Actor {
    */
   hitPlayer(mult: number, kind: DamageKind, knockback: number, pStagger: number, dirX?: number, dirZ?: number): boolean {
     if (!ctx.has || ctx.dead || protectedRide() || (G.threats && !G.threats.eligible(this))) return false;
-    if (ctx.invulnerable) return false;
+    if (ctx.invulnerable) {
+      G.player?.onProjectileDodged?.();
+      return false;
+    }
     let dx = dirX ?? ctx.px - this.pos.x, dz = dirZ ?? ctx.pz - this.pos.z;
     const l = Math.hypot(dx, dz) || 1;
     dx /= l; dz /= l;

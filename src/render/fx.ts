@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { U, ATMO_PARS } from './atmosphere';
+import { StrikeLines } from './strikeLines';
 import { DiveShadows } from './diveShadow';
 import { WakeMesh } from './wakeMesh';
 import { groundYBelow } from '../core/physics';
@@ -450,6 +451,7 @@ export class Fx {
   private arcs: Timed[] = [];
   private rings: Timed[] = [];
   private tgs: Timed[] = [];
+  readonly strikeLines = new StrikeLines(G.scene);
   readonly diveShadows = new DiveShadows(G.scene);
   readonly wakeMesh = new WakeMesh(G.scene);
   private shots: Shot[] = [];
@@ -661,6 +663,12 @@ export class Fx {
     const hasC = e.color !== undefined;
     if (hasC) _c.setHex(e.color!);
     switch (kind) {
+      case 'prism_arc':
+      case 'echo_cord':
+        if (e.tx !== undefined && e.ty !== undefined && e.tz !== undefined) {
+          this.strikeLines.add(kind==='echo_cord', x,y,z,e.tx,e.ty,e.tz);
+        }
+        break;
       case 'sand_puff':
         this.puffs(x, y + 0.05, z, (5 * s + 2) | 0, 1.2 * s, 0.22 * s, 0.7, 0.38);
         break;
@@ -972,6 +980,7 @@ export class Fx {
     if (dt > 0) {
       this.wakeMesh.update(G.wakes);
       this.diveShadows.update();
+      this.strikeLines.update(dt);
     }
     this.playerSand(dt);
     this.dust.update(dt);

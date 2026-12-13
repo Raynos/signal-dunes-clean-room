@@ -4,6 +4,8 @@
 // damage taken) - the reward window. Up close it tosses its horns. The Ironhorn wheels round and
 // comes again before it tires.
 
+import { G } from '../../core/g';
+import { SALT_PILLARS } from '../huntSites';
 import type { AttackDef, Brain, Enemy } from '../enemy';
 import { ctx, fx, inTownKeepOut, rnd, shake, telegraph, yawTo } from '../util';
 import { attack, engage, reachOf } from './common';
@@ -26,6 +28,9 @@ interface S {
   hitDist: number;
   charges: number;
   dustT: number;
+  side: number;
+  snapped: boolean;
+  struck: boolean;
 }
 
 function st(e: Enemy): S {
@@ -33,20 +38,39 @@ function st(e: Enemy): S {
 }
 
 export const chargerBrain: Brain = {
+  blocked(e, x, z) {
+    return Math.abs(x-118) < 14 && Math.abs(z-84)<12
+      && SALT_PILLARS.some(p => (x-p.x)**2+(z-p.z)**2 < (p.r*0.95 + e.radius*0.7)**2);
+  },
+
   init(e) {
-    e.bs = { len: 0, trav: 0, hitDist: 0, charges: 0, dustT: 0 } as S;
+    e.bs = { len: 0, trav: 0, hitDist: 0, charges: 0, dustT: 0, side: 1, snapped:false, struck:false } as S;
     e.accel = 10;
     e.turnRate = 3;
-    e.maxStepUp = 0.7;
+    e.maxStepUp = 0.89;
+    if (e.isElite) {
+      e.aggroR = 14;
+      e.atkSpeed = 1;
+      e.accel = 18;
+      e.weak!.radius = 0.69;
+    }
   },
 
   idle(e) {
+    if (e.isElite) {
+      e.stop();
+      e.act = 'work';
+      e.actT = ((G.time?.now ?? 0) / 5) % 1;
+      st(e).snapped = st(e).struck = false;
+      return;
+    }
     // Grazing: slow drifts with long pauses, head down.
     e.wander(10, e.stats.walk * 0.4, 4, 10);
   },
 
   onAggro(e) {
     e.startBusy('alert', 'taunt', 0.8);
+    e.facePlayer(4);
     return true;
   },
 
@@ -77,12 +101,16 @@ export const chargerBrain: Brain = {
   attackEvent(e, a, ev) {
     const s = st(e);
     if (a === CHARGE || a === RECHARGE) {
-      if (ev === 'windup') fx('sand_puff', e.pos.x + e.fwdX, e.groundY, e.pos.z + e.fwdZ, 0.7);
+      if (ev === 'windup') {
+        s.struck = false;
+        e.vel.multiplyScalar(0.25);
+        fx('sand_puff', e.pos.x + e.fwdX, e.groundY, e.pos.z + e.fwdZ, 0.7);
+      }
       if (ev === 'commit') {
         // The line runs through where you stand and well beyond: it will overrun.
         const dx = ctx.px - e.pos.x, dz = ctx.pz - e.pos.z;
         s.hitDist = Math.hypot(dx, dz);
-        s.len = s.hitDist + 10;
+        s.len = s.hitDist + (e.isElite ? 6.2 : 10);
         s.trav = 0;
         e.atkYaw = yawTo(dx, dz);
         e.yaw = e.atkYaw;
@@ -94,6 +122,11 @@ export const chargerBrain: Brain = {
       }
       if (ev === 'recover') {
         e.ghost = false;
+        if (s.struck) {
+          e.recoverOverride = e.exposedT = 4.2;
+          e.poiseMeter = 0;
+          return;
+        }
         const again = (e.rare || e.isElite) && s.charges < 2 && !e.atkHit;
         if (again) e.recoverOverride = 0.5;
         else if (!e.atkHit && e.stats.exposed) {
@@ -104,7 +137,7 @@ export const chargerBrain: Brain = {
         }
       }
       if (ev === 'end') {
-        if ((e.rare || e.isElite) && s.charges < 2 && e.tdist > 5) {
+        if (!s.struck && (e.rare || e.isElite) && s.charges < 2 && e.tdist > 5) {
           // Ironhorn: wheel round and come again.
           e.startAttack(RECHARGE);
         }
@@ -127,6 +160,26 @@ export const chargerBrain: Brain = {
         s.dustT = 0.15;
         fx('sand_puff', e.pos.x, e.groundY, e.pos.z, 0.8);
       }
+      if (e.isElite) for (const p of SALT_PILLARS) {
+        const x = p.x - e.pos.x, z = p.z - e.pos.z;
+        const along = x*e.fwdX + z*e.fwdZ;
+        const across = z*e.fwdX - x*e.fwdZ;
+        if (along < 0 || along > e.radius + p.r + 0.82 + dt*v || Math.abs(across) > p.r+e.radius*0.93) continue;
+        s.struck = true;
+        if (!s.snapped) {
+          s.side = across < 0 ? -1 : 1;
+          s.snapped = true;
+          fx('stone_chips', p.x, e.groundY+2.3, p.z, 1.52);
+        }
+        fx('glass_shards', p.x, e.groundY+2.1, p.z, 1.14);
+        G.audio?.play('glass_tinkle', { x:p.x, y:e.groundY+2.1, z:p.z, pitch:0.59, vol:0.88 });
+        shake(0.74,p.x,e.groundY,p.z,0.35);
+        e.vel.set(0,0,0);
+        e.stop();
+        e.kbX = -2.5 * e.fwdX; e.kbZ = -2.5 * e.fwdZ;
+        e.endActive();
+        return;
+      }
       if (!e.atkHit) {
         const dx = ctx.px - e.pos.x, dz = ctx.pz - e.pos.z;
         const fwd = dx * e.fwdX + dz * e.fwdZ;
@@ -135,14 +188,15 @@ export const chargerBrain: Brain = {
           const m = (e.stats.charge?.damage ?? e.stats.damage * 1.8) / Math.max(1, e.stats.damage);
           // Throw the player off to the side of the horns.
           const sgn = dx * -e.fwdZ + dz * e.fwdX >= 0 ? 1 : -1;
+          e.atkHit = true;
           if (e.hitPlayer(m, 'crush', a.knockback, a.pStagger, e.fwdX - e.fwdZ * sgn * 0.6, e.fwdZ + e.fwdX * sgn * 0.6)) {
-            e.atkHit = true;
             shake(0.6, ctx.px, ctx.py, ctx.pz, 0.3);
           }
         }
       }
       const ahead = inTownKeepOut(e.pos.x + e.fwdX * 3, e.pos.z + e.fwdZ * 3, 1);
       if (s.trav >= s.len || e.blockedT > 0 || ahead || e.atkT > 4) {
+        if (e.isElite) e.vel.multiplyScalar(0.36);
         if (e.blockedT > 0) fx('dust_ring', e.pos.x, e.groundY, e.pos.z, 1.2);
         e.endActive();
       }
@@ -154,6 +208,39 @@ export const chargerBrain: Brain = {
       e.actT = Math.min(1, e.atkT / Math.max(0.1, e.stats.exposed?.seconds ?? 2));
     }
   },
+
+  tick(e) {
+    if (!e.isElite) return;
+    const s = st(e);
+    e.pose.beat = e.atk === CHARGE || e.atk === RECHARGE ? 'horn_charge' : e.atk?.id;
+    e.pose.side = s.side;
+    e.pose.broken = s.snapped ? (s.side < 0 ? 1 : 2) : 0;
+    e.weakOpen = e.exposedT > 0 || (s.snapped && e.atkPh !== 2);
+    e.pose.opening = +e.weakOpen;
+    if (s.struck && e.atkPh === 3) {
+      e.act = 'down';
+      e.actT = Math.min(1, e.atkT / 0.74);
+    }
+  },
+
+  posed(e) {
+    if (!e.isElite || !e.weak?.active) return;
+    const w = e.weak.center, side = st(e).side;
+    if (e.visual?.point(side < 0 ? 'flank_l' : 'flank_r',w)) return;
+    w.set(e.pos.x - side*e.fwdZ*e.radius, e.pos.y + e.height*(st(e).struck ? 0.38 : 0.58),
+      e.pos.z + side*e.fwdX*e.radius);
+  },
+
+  modifyHit(e, hit, res) {
+    if (!e.isElite || !hit.attacker) return;
+    const x = hit.attacker.pos.x - e.pos.x, z = hit.attacker.pos.z - e.pos.z;
+    const side = (z*e.fwdX - x*e.fwdZ) / Math.max(0.01, Math.hypot(x,z));
+    if (e.weakOpen && st(e).snapped && (res.weak || side*st(e).side > 0.25)) {
+      if (!res.weak) res.dealt *= 1.52;
+      res.weak = true;
+    } else if (!e.weakOpen && !res.weak) res.dealt *= 0.58;
+  },
+  onStagger(e) { return e.isElite && !!e.atk; },
 
   onDeath(e) {
     fx('blood', e.pos.x, e.pos.y + 1.3, e.pos.z, e.isElite ? 2 : 1.4);
