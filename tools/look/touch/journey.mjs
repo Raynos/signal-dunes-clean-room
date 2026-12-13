@@ -81,7 +81,8 @@ try {
       break;
     }
     const stage = [s.quest, s.step, s.objective, s.panel, s.level, s.area, s.boss?.phase].join('/');
-    const progress = [s.quest, s.step, s.objective, s.objectiveProgress, s.boss?.phase, s.boss?.hp, s.mountain?.support, routeAdvances].join('/');
+    const damage = killProgress(s);
+    const progress = [s.quest, s.step, s.objective, s.objectiveProgress, s.boss?.phase, s.boss?.hp, s.mountain?.support, damage, routeAdvances].join('/');
     if (progress !== pending) {
       pending = progress;
       progressAt = Date.now();
@@ -277,13 +278,17 @@ async function modal(s) {
   await delay(165);
 }
 
+function killProgress(s) {
+  if (s.requirement?.kind !== 'kill') return '';
+  const targets = [].concat(s.requirement.target ?? []);
+  const tag = s.requirement.tag;
+  return s.enemy.filter((e) => tag ? e.tag === tag : targets.some((id) => e.codes.includes(id)))
+    .map((e) => `${e.id}:${Math.round(e.hp)}`).sort().join(',');
+}
+
 async function step(s) {
   if (s.mode === 'dead' || s.canPlay === false) { await delay(260); return; }
-  if (s.water > 0 && s.hp < s.maxHp * .46 && Date.now() - lastHeal > 3700 && await phone.pad('heal')) {
-    lastHeal = Date.now();
-    await delay(410);
-    return;
-  }
+  if (await drinkIfNeeded(s)) return;
   if (s.step === 'mount') { await mount(s); return; }
   if (s.step === 'razor' && s.rider && /^Dismount/.test(s.route?.next.name ?? '')) {
     await delay(280);
@@ -340,6 +345,10 @@ async function step(s) {
   const tag = huntBarbs ? 'ms04_rib' : kill?.tag;
   const target = s.enemy.find((e) => tag ? e.tag === tag : codes.some((code) => e.codes.includes(code)) && e.d < 47);
   const threats = s.enemy.filter((e) => e.d < 8 && s.inCombat && s.step !== 'razor');
+  if (s.step === 'cores' && target) {
+    const golems = s.enemy.filter((e) => e.codes.includes('golem') && e.d < 33).sort((a, b) => a.hp - b.hp || a.d - b.d);
+    if (golems.length) { await fightGolem(s, golems[0]); return; }
+  }
   if (s.step === 'rusk' && target?.d <= 22) {
     const outrider = threats.find((enemy) => enemy.id !== target.id && !enemy.codes.includes('camel'));
     if (outrider) await fight(s, outrider);
@@ -360,12 +369,23 @@ async function step(s) {
   if (!required && s.prompt && s.pin && s.requirement?.kind === 'flag' && dist(s.pin, s) < 2.1 && await useNearby(s, s.prompt.id)) {
     return;
   }
+  if (s.step === 'strike' && s.route?.blocked && s.pin && dist(s, s.pin) < 13) {
+    await crossGlassDais(s);
+    return;
+  }
   const next = s.route?.next ?? s.pin;
   if (next && dist(next, s) > .77) {
     await drive(s, next, 455, /^Take the sand chute|^Follow the chute/.test(next.name) && s.y < 13.8 ? 'slide' : '');
   } else {
     await delay(290);
   }
+}
+
+async function drinkIfNeeded(s) {
+  if (s.water <= 0 || s.hp >= s.maxHp * .46 || Date.now() - lastHeal <= 3700 || !await phone.pad('heal')) return false;
+  lastHeal = Date.now();
+  await delay(410);
+  return true;
 }
 
 async function useNearby(s, id) {
@@ -377,6 +397,14 @@ async function useNearby(s, id) {
   lastUse = Date.now();
   await delay(225);
   return true;
+}
+
+async function crossGlassDais(s) {
+  // The low drum can be jumped. The walking planner can omit this short route in either direction.
+  const takingKey = s.requirement?.id === 'spire_glass';
+  const jump = takingKey && dist(s, s.pin) < 9;
+  const angle = wrapped(direction(s, s.pin) - s.cam);
+  await phone.walk(-Math.sin(angle), Math.cos(angle), jump || !takingKey ? 790 : 275, jump ? 'jump' : '');
 }
 
 async function mount(s) {
@@ -513,6 +541,23 @@ async function ridePass(s, captain) {
   if (s.lashHint === 'Unseat' && s.grip?.actor === captain.id) { await castLash(s); return; }
   if (captain.d > 12) { await drive(s, captain, 405); return; }
   if (await aim(s, captain.aimPoint ?? captain, .16)) await delay(100);
+}
+
+async function fightGolem(s, golem) {
+  const pack = s.enemy.filter((e) => !e.codes.includes('golem') && e.d < 5 && s.inCombat);
+  const tell = s.warnings.find((w) => w.source === golem.id && w.remaining < 1.02);
+  const bearing = wrapped(direction(s, golem) - s.cam);
+  if (pack.length > 1 || tell && Date.now() - lastDodge > 1250 || golem.d < 7) {
+    lastDodge = Date.now();
+    const nearby = pack[0];
+    const turn = pack.length > 1 ? direction(s, nearby) - s.cam + Math.PI
+      : bearing + (golem.d < 7 ? Math.PI : Math.PI * .5);
+    await phone.walk(-Math.sin(turn), Math.cos(turn), 580, 'dash');
+    return;
+  }
+  if (pack.length) { await fight(s, pack[0]); return; }
+  if (golem.d > 27) { await drive(s, golem, 490); return; }
+  await rangedFight(s, golem);
 }
 
 async function fightMountain(s) {
@@ -817,7 +862,7 @@ async function restAt(id) {
   const observeRest = `(() => {
     const p = G.interact.get(${JSON.stringify(id)});
     if (!p || !['campfire','bed','rest'].includes(p.kind)) return null;
-    const pin = { x:p.x, y:p.gy, z:p.z, name:p.prompt };
+    const pin = { x:p.x, y:p.gy, z:p.z, near:p.radius, name:p.prompt };
     return { pin, next:G.routes?.routeTo(pin)?.next ?? pin };
   })()`;
   const finish = Date.now() + 88000;
@@ -826,7 +871,9 @@ async function restAt(id) {
     const rest = await phone.page.eval(observeRest, 5000);
     if (!rest) throw new Error(`The rest point ${id} is unavailable.`);
     if (s.panel) { await modal(s); continue; }
-    if (s.enemy.find((e) => e.d < 7 && s.inCombat)) { await fight(s, s.enemy[0]); continue; }
+    if (await drinkIfNeeded(s)) continue;
+    const distance = dist(s, rest.pin);
+    if (distance < 9 && s.enemy[0]?.d < 7 && s.inCombat) { await fight(s, s.enemy[0]); continue; }
     const at = s.nearby.find((e) => e.id === id);
     if (at) {
       const direct = s.prompt?.id === id;
@@ -845,7 +892,7 @@ async function restAt(id) {
         return;
       }
     }
-    await drive(s, rest.next);
+    await drive(s, rest.next, distance > 14 ? 690 : 420, distance > 14 ? 'dash' : '');
   }
   throw new Error(`No completed rest at ${id}.`);
 }
