@@ -962,6 +962,13 @@ export class QuestSystem {
   }
 
   private objSpot(st: QState, list: List, i: number, o: Objective): { x: number; y?: number; z: number; near?: number } | null {
+    if (o.type === 'interact' && o.id === 'glassfall_seed_*') {
+      const p = playerPos();
+      const seeds: readonly { id: string; live: boolean; harvested: boolean; x: number; z: number }[] = G.worldState?.glassSeeds ?? [];
+      const ready = seeds.filter(s => s.live && !s.harvested && G.interact?.has?.(s.id));
+      if (p) ready.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      if (ready[0]) return { x: ready[0].x, z: ready[0].z, near: 2.4 };
+    }
     if (o.marker) {
       const s = spotOf(o.marker);
       return s ? { x: s.x, y: s.y, z: s.z, near: s.r } : null;

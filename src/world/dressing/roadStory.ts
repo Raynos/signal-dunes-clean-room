@@ -68,6 +68,19 @@ function makeAftermath(kind: string): THREE.Mesh {
         pot(b, -0.42, 0, 0.66, 0, 0.46, 0xb06246, 0.17);
         lanternBody(b, 1.12, 0.25, 0.46, 0.72);
         return;
+      case 'glass_charge':
+      case 'glass_scar': {
+        const charging = kind === 'glass_charge';
+        const glaze = { color: charging ? 0x87cdce : 0x6f8381, color2: 0xc1d4c9, surf: S.GLASS, ground: null,
+          glow: charging ? 0.52 : 0.04 };
+        for (let i = 0; i < 6; i++) {
+          const a = i * Math.PI / 3 + Math.sin(i * 1.81) * 0.15;
+          const x = Math.sin(a), z = Math.cos(a);
+          b.beam(x * 0.18, 0.024, z * 0.18, x * 0.95, 0.052, z * 0.95, 0.021, glaze);
+          b.beam(x * 0.95, 0.052, z * 0.95, x * 1.74 - z * 0.22, 0.027, z * 1.74 + x * 0.22, 0.016, glaze);
+        }
+        return;
+      }
       case 'cool_glass': case 'live_glass':
         for (let i = 0; i < 7; i++) {
           const a = i * 2.11, d = i * 0.25;
@@ -276,7 +289,8 @@ export function buildRoadStory(parent: THREE.Object3D, events: Happenings | null
     }
     const marks: Mark[] = events?.aftermath.flatMap((a) => a.markers) ?? [];
     if (!events?.frozen) for (const s of world.glassSeeds) {
-      if (s.live && G.interact?.has?.(s.id)) marks.push({ x: s.x, z: s.z, kind: 'live_glass' });
+      if (s.live) marks.push({ x: s.x, z: s.z, kind: s.harvested ? 'glass_scar' : 'live_glass' });
+      else if (s.warned) marks.push({ x: s.x, z: s.z, kind: 'glass_charge' });
     }
     const active = new Set<string>();
     for (const m of marks) {
