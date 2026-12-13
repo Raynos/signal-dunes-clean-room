@@ -132,6 +132,14 @@ describe('touch action prompts', () => {
     const clue = { kind: 'read', prompt: 'Read the five sockets', group: 'dungeon' };
     expect(isEssentialPrompt('interact', clue.prompt, clue)).toBe(false);
   });
+
+  it('keeps active caravan work reachable while danger narrows the touch arc', () => {
+    const trace = { kind: 'cut', prompt: 'Cut the snagged lead trace', group: 'happening' };
+    const wheel = { kind: 'repair', prompt: 'Brace the wheel while Nadi sets the pin', group: 'happening' };
+    for (const job of [trace, wheel]) expect(isEssentialPrompt('interact', job.prompt, job)).toBe(true);
+    expect(isEssentialPrompt('interact', trace.prompt, { ...trace, group: 'world' })).toBe(false);
+    expect(isEssentialPrompt('interact', trace.prompt, wheel)).toBe(false);
+  });
 });
 
 describe('touch combat and guidance', () => {
