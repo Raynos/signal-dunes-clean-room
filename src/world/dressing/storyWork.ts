@@ -222,6 +222,9 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     for (const n of nests) n.barb.visible = !G.story?.has(`picked:${n.id}`);
     const via = Number(G.story?.get('glass_grounded_via')) || 0;
     for (const [i, c] of conductors.entries()) {
+      // The plinth still marks the site at a distance. Its moving lever and
+      // small contact only matter within sight of the working assembly.
+      c.mount.visible = !eye || eye.distanceToSquared(c.mount.position) < (c.mount.visible ? 66 : 62) ** 2;
       c.handle.rotation.x = via === i + 1 ? -0.86 : G.story?.has('glass_key_placed') ? -0.13 : 0.18;
       c.core.visible = !!G.story?.has(`set:glass_conductor_${i + 1}`);
     }
@@ -325,7 +328,7 @@ function barbNest(parent: THREE.Object3D, id: string): { holder: THREE.Group; ba
   return { holder, barb };
 }
 
-function makeConductorHandle(parent: THREE.Object3D, side: string, x: number, z: number): { handle: THREE.Group; core: THREE.Mesh } {
+function makeConductorHandle(parent: THREE.Object3D, side: string, x: number, z: number): { mount: THREE.Group; handle: THREE.Group; core: THREE.Mesh } {
   const a = Math.atan2(POI.spire_glass.x - x, POI.spire_glass.z - z);
   const mount = new THREE.Group();
   mount.name = `${side} conductor linkage`;
@@ -348,7 +351,7 @@ function makeConductorHandle(parent: THREE.Object3D, side: string, x: number, z:
     b.cyl(0, 0.72, 0.72, 0.11, 0.15, 0.6, { color: 0x8fcdcf, color2: 0x9ef0df, surf: S.GLASS, glow: 1.15, ry: 0.75, ground: null });
     b.box(0, 0.99, 0.72, 0.3, 0.035, 0.28, { ...IRON, color: 0x696c48, ry: 0.3 });
   });
-  return { handle, core };
+  return { mount, handle, core };
 }
 
 class GroundWire {
