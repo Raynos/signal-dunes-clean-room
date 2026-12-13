@@ -147,6 +147,9 @@ export const UZUR_ROUTE: readonly [number, number][] = [
 const KEEP_OUTS: { x: number; z: number; r: number }[] = [{ x: TOWN.x, z: TOWN.z, r: UZUR.townKeep }];
 /** Its own plateau: steep rims make a bad stage. Walk targets only (it starts up there). */
 const PLATEAU = { x: 148, z: -178, r: 82 };
+// Already down in a save from an older terrain revision. This bearing
+// keeps both approaches and the full shoulder traverse on the low sand.
+const LOW_BASIN = { x:-25, z:-137, yaw:Math.PI/2 };
 for (const m of MASSIFS) {
   const near = Math.hypot(m.x - SLEEPER.x, m.z - SLEEPER.z) < 260;
   if (near) KEEP_OUTS.push({ x: m.x, z: m.z, r: Math.max(m.rx, m.rz) + (m.kind === 'pinnacle' ? 42 : 45) });
@@ -607,8 +610,8 @@ export class UzurTor {
     this.plantR.fill(0);
   }
 
-  /** `sameWorld` false (the world changed since the save): where it stood is dropped and it wakes
-   *  on its own ledge; what is broken and whether it is up or down still load. */
+  /** A world change drops the old transform. A walking body starts at
+   * its ledge, a fallen one in a surveyed basin with both elbows clear. */
   restore(d: { finish?:Finish; passage?:number; broken?: string[]; state?: string; x?: number; z?: number; yaw?: number } | null, sameWorld = true): void {
     if (!d || typeof d !== 'object') return;
     this.clearFooting?.();
@@ -629,11 +632,17 @@ export class UzurTor {
     for (let i = 0; i < 4; i++) this.limbWeak[i] = this.cores[i].broken;
     if (d.state !== 'awake' && d.state !== 'dead') return; // 'dormant', missing or unknown
     const lim = PLAY_HALF - 6;
-    if (sameWorld && Number.isFinite(d.x) && Number.isFinite(d.z)) {
+    const placed=sameWorld && Number.isFinite(d.x) && Number.isFinite(d.z);
+    if (placed) {
       this.root.x = Math.max(-lim, Math.min(lim, d.x!));
       this.root.z = Math.max(-lim, Math.min(lim, d.z!));
     }
     if (sameWorld && Number.isFinite(d.yaw)) this.yaw = d.yaw!;
+    if(!placed && d.state==='awake' && this.brokenLegs===4) {
+      this.root.x=LOW_BASIN.x;
+      this.root.z=LOW_BASIN.z;
+      this.yaw=LOW_BASIN.yaw;
+    }
     const rig = G.sleeperRig;
     try {
       rig?.setShellIntact?.(false);
@@ -672,9 +681,8 @@ export class UzurTor {
         if(this.resume==='quiet')this.rewardIn=8-clamp(t,0,7.999);
       }
     } else {
-      this.mixer.snap(POSE_KNUCKLE, 'knuckle');
       this.enterState('roam');
-      this.startMove('walk');
+      this.waitForReturn(true);
     }
     if (rig) rig.awake = this.state === 'dead' ? 0 : 1;
   }
@@ -1024,6 +1032,10 @@ export class UzurTor {
 
   private updateRoam(dt: number): void {
     if(this.pilgrim(dt))return;
+    if(this.brokenLegs===4){
+      if(!G.quests && P.has && Math.hypot(P.x-this.root.x,P.z-this.root.z)<UZUR.reengage)this.startFight();
+      return;
+    }
     const wp = UZUR_ROUTE[this.routeIdx];
     if (Math.hypot(wp[0] - this.root.x, wp[1] - this.root.z) < 25) this.routeIdx = (this.routeIdx + 1) % UZUR_ROUTE.length;
     if (this.move !== 'walk') this.startMove('walk');
@@ -1718,9 +1730,26 @@ export class UzurTor {
     this.restoreRespawn();
     this.phase = 0;
     this.enterState('roam');
-    this.mixer.play(POSE_KNUCKLE, 2, 'knuckle');
-    this.startMove('walk');
+    this.waitForReturn(false);
     G.events?.emit('boss:phase', { phase: 0, name: 'Reset' });
+  }
+
+  /** Waiting for an approach is not a new stride. Leave the mountain
+   * where the player brought it down, including its bearing. */
+  private waitForReturn(loaded:boolean) {
+    if(this.brokenLegs!==4 || this.onApproach) {
+      if(loaded)this.mixer.snap(POSE_KNUCKLE,'knuckle');
+      this.startMove('walk');
+      return;
+    }
+    this.move='none';
+    this.moveT=0;
+    this.liftW.fill(0);
+    const down=this.brokenChest===2;
+    const pose=down?POSE_KNEEL:POSE_HEART_SLUMP;
+    const name=down?'kneel':'heart_slump';
+    if(loaded)this.mixer.snap(pose,name);
+    else this.mixer.play(pose,2,name);
   }
 
   /** Drop transient fight state before the caller restores its original world snapshot.
