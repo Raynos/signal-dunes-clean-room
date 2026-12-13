@@ -94,7 +94,9 @@ export class Journey {
     if (this.lessons.has(lesson)) return false;
     this.lessons.add(lesson);
     const device = G.input?.device ?? 'kbm';
-    G.events?.emit('ui:toast', { text: LESSONS[lesson][device], kind: 'info' });
+    const hud = G.ui?.hud;
+    if (typeof hud?.lesson === 'function') hud.lesson(lesson);
+    else G.events?.emit('ui:toast', { text: LESSONS[lesson][device], kind: 'info' });
     this.introT = 4.5;
     return true;
   }

@@ -12,6 +12,7 @@ import { MAX_LEVEL, xpDeltaMult } from './curves';
 import { rollEnemyHit, rollPlayerHit, type HitRoll } from './combatMath';
 import { enemyStats, type Rank } from './enemyStats';
 import { Inventory, type CompareResult, type SortMode } from './inventory';
+import { Crafting } from './crafting';
 import { EQUIP_SLOTS, ITEMS, type EquipSlot, type ItemDef, type StatMods, type WeaponStats } from './items';
 import { rollDrops, type Drop } from './loot';
 import { MOVESETS, SIGNAL_BURST, SKILLS, signalBurst, type Moveset } from './moves';
@@ -63,6 +64,8 @@ export class Rpg {
   hp = 1;
   readonly inventory = new Inventory();
   readonly shops: Shops;
+  readonly crafting: Crafting;
+  private deliveries: Record<string, number> = {};
   stats: PlayerStats;
   readonly waterskin = { charges: 3, max: 3 };
   /** One-time upgrades bought from vendors (waterskin_1, whip_popper ...). */
@@ -83,6 +86,7 @@ export class Rpg {
 
   constructor() {
     this.shops = new Shops(this);
+    this.crafting = new Crafting(this);
     this.stats = computeStats(1, {});
     this.reset();
     registerSave('rpg', {
@@ -128,6 +132,7 @@ export class Rpg {
     this.xpToNext = xpToNext(1);
     this.gold = START.gold;
     this.upgrades = {};
+    this.deliveries = {};
     this.buffs = [];
     this.hots = [];
     this.cds.clear();
@@ -240,6 +245,62 @@ export class Rpg {
     }
     if (added < n) this.emit('ui:toast', { text: 'Your pack is full.', kind: 'warn' });
     return added === n;
+  }
+
+  /** The camp retains earned gear if the pack cannot receive it. An empty gear slot needs no space. */
+  rewardItem(itemId: string, count = 1): boolean {
+    const item = ITEMS[itemId];
+    if (!item) return false;
+    const slot = item.slot;
+    const fit = Math.min(count, this.inventory.room(itemId));
+    if (fit >= count) return this.addItem(itemId, count);
+    let remaining = count;
+    if (slot && !this.equipped[slot] && this.level >= item.reqLevel) {
+      this.equipped[slot] = itemId;
+      remaining--;
+      this.afterEquipChange(slot, itemId);
+    }
+    const added = Math.min(remaining, fit);
+    if (added) this.addItem(itemId, added);
+    remaining -= added;
+    if (remaining > 0) {
+      this.deliveries[itemId] = (this.deliveries[itemId] ?? 0) + remaining;
+      this.emit('ui:toast', { text: `${item.name} is with Fenn for pickup when you have room.`, kind: 'loot' });
+      this.requestSave();
+    }
+    return true;
+  }
+
+  rewardDeliveries(): { id: string; name: string; count: number }[] {
+    return Object.entries(this.deliveries).map(([id, count]) => ({ id, count, name: ITEMS[id]?.name ?? id }));
+  }
+
+  claimDelivery(id: string): boolean {
+    const count = Math.min(this.deliveries[id] ?? 0, this.inventory.room(id));
+    if (!count) return false;
+    const remain = this.deliveries[id] - count;
+    if (remain) this.deliveries[id] = remain;
+    else delete this.deliveries[id];
+    return this.addItem(id, count);
+  }
+
+  reservedMaterialCount(id: string): number {
+    const q = G.quests;
+    if (id === 'singer_barb' && q?.currentStep('main_04_bones')?.id === 'barbs') return 6;
+    if (id === 'fulgurite_core' && ['cores', 'rig', 'conductors'].includes(q?.currentStep('main_06_third_voice')?.id ?? '')) return 3;
+    if (id === 'strider_horn' && q?.currentStep('side_gut_and_glass')?.id === 'makings') return 2;
+    return 0;
+  }
+
+  finishCraft(draft: Inventory, itemId: string, count: number, price: number): void {
+    const item = ITEMS[itemId];
+    this.inventory.deserialize(draft.serialize());
+    this.gold -= price;
+    this.emit('rpg:gold', { amount: -price, total: this.gold });
+    this.emit('rpg:loot', { itemId, count, rarity: item.rarity, name: item.name });
+    this.emit('rpg:inventory', {});
+    this.wearIfBetter(itemId);
+    this.requestSave();
   }
 
   /**
@@ -616,7 +677,7 @@ export class Rpg {
     return {
       v: 1, level: this.level, xp: this.xp, gold: this.gold, hp: Math.round(this.hp),
       inv: this.inventory.serialize(), ws: this.waterskin.charges, up: { ...this.upgrades },
-      ult: this.ultUnlocked, spires: [...this.litSpires], shops: this.shops.serialize(), counters: { ...this.counters },
+      deliveries: { ...this.deliveries }, ult: this.ultUnlocked, spires: [...this.litSpires], shops: this.shops.serialize(), counters: { ...this.counters },
     };
   }
 
@@ -649,6 +710,8 @@ export class Rpg {
     this.gold = Math.floor(num(d.gold, 0, 1e7, START.gold));
     this.inventory.deserialize(d.inv);
     this.upgrades = {};
+    this.deliveries = {};
+    for (const [id, n] of Object.entries(d.deliveries ?? {})) if (ITEMS[id] && Number.isFinite(n) && Number(n) > 0) this.deliveries[id] = Math.min(999, Math.floor(Number(n)));
     if (d.up && typeof d.up === 'object') for (const k of Object.keys(d.up)) if (UPGRADES[k] && d.up[k]) this.upgrades[k] = true;
     this.ultUnlocked = !!d.ult;
     this.litSpires = new Set(Array.isArray(d.spires) ? d.spires.filter((s: any) => typeof s === 'string') : []);

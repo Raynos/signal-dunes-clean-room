@@ -144,6 +144,10 @@ export interface BuybackRow {
 }
 
 const BUYBACK_MAX = 12;
+const STORY_GEAR = new Set([
+  'scimitar_worn', 'whip_drover', 'bow_horn', 'scimitar_longsignal', 'maul_torbreaker', 'garb_signalkeeper',
+  'listening_bell', 'surveyors_glass',
+]);
 
 function flagSet(flag: string): boolean {
   try {
@@ -237,7 +241,9 @@ export class Shops {
 
   sellValue(itemId: string, count = 1): number {
     const d = ITEMS[itemId];
-    if (!d || d.key || d.sell <= 0) return 0;
+    if (!d || d.key || d.sell <= 0 || STORY_GEAR.has(itemId)) return 0;
+    const reserved = this.rpg.reservedMaterialCount(itemId);
+    if (reserved > 0 && this.rpg.inventory.bagCount(itemId) - count < reserved) return 0;
     return d.sell * count;
   }
 
@@ -269,7 +275,9 @@ export class Shops {
     for (const s of [...this.rpg.inventory.bag]) {
       const d = ITEMS[s.id];
       if (d && (d.kind === 'material' || d.kind === 'trophy') && d.sell > 0) {
-        const r = this.sell(s.id, this.rpg.inventory.bagCount(s.id));
+        const count = this.rpg.inventory.bagCount(s.id) - this.rpg.reservedMaterialCount(s.id);
+        if (count <= 0) continue;
+        const r = this.sell(s.id, count);
         if (r.ok) total += r.gold ?? 0;
       }
     }

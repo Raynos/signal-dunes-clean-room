@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import type { TargetDef } from './sites';
+import { onTop } from '../quests/runtime';
 
 const DOWN_TIME = 25;
 
@@ -61,6 +62,7 @@ export class TrainingTarget extends Actor {
 
   protected override resolveDamage(hit: HitInfo): HitResult {
     if (!this.up || this.downT > 0) return { dealt: 0, killed: false };
+    if (this.def.step === 'marks' && (hit.kind !== 'arrow' && hit.kind !== 'bullet' || (G.motor?.pos.y ?? -Infinity) < onTop('farseer'))) return { dealt: 0, killed: false };
     return { dealt: Math.max(1, Math.round(hit.amount)), killed: false };
   }
 

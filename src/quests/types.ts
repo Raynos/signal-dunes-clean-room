@@ -312,6 +312,8 @@ export interface QuestDef {
   /** Quest-wide optional objectives, tracked across every step. */
   extras?: Objective[];
   rewards?: Rewards;
+  /** A repeat can pay a different reward after the first hand-in. */
+  repeatRewards?: Rewards;
   /** Quest started automatically on completion. */
   next?: string;
   repeatable?: boolean;
