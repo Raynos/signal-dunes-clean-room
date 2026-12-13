@@ -98,6 +98,16 @@ Run `proof/nettle-shop zone/whip-maker` with `--views d,l --profile`. All figure
 Two fresh copies of the earned Nettle checkpoint used ordinary touch actions after Continue at Lastwater’s south gate. The courier spoke with Nettle, aimed at the moving brass eye, caught the load and climbed to the Watch-post. The quest reached Brask with 145 health and three drinks in 10.6 simulation seconds in landscape and 11.1 in portrait. Both runs were on the same workshop revision with no browser exceptions. [Landscape catch](story-proof/nettle/catch-landscape-input.jpg) · [portrait catch](story-proof/nettle/catch-portrait-input.jpg) · [input trace](story-proof/nettle/native.trace.json).
 
 
+## The Warden’s forecourt
+
+From the inside of the south gate, the last clear line to Rahe crosses the open plaza. The hall should read as somewhere people tally crews and wait for news. The new work belongs to the wall, sheltered edge and roof. The porch jambs, route to Rahe, existing stair and west turn to Nettle are the layout reference.
+
+| Section | API and starting values |
+|---|---|
+| §4.7 and §4.9 | Earthen shell, patched shutters, threshold and public fittings inside the existing façade planes. Keep the 9 × 7 × 4.4 m house body and its opaque hull. Structured timber, dyed linen and bronze; exact support at every visible joint. |
+| §5.9 and §6.2 | Close seams use the hall or masonry batch, with low shadow counts. Fit decorative markers flush to the forecourt outside running lines. Preserve all site random streams. |
+| §7.8 and §11.9 | Rahe retains the real slate and gesture. Compare fixed views of arrival, tally, porch, both flanks, the turn back to the plaza and night. Verify the actual quest handover at both normal input scales. |
+
 ## Lastwater workers and road crews
 
 Sun-faded indigo, madder, fern, flax and ochre mark occupations from the opposite side of the well. Use existing golden daylight for the fixed comparisons. A small copper edge may catch the strongest highlight on a worker, and the worn cloth stays matte. At hand height the slate, sling, snuffer and traces have seams and actual attachment points. The palette, posture and tools tell the same story in sun and under the market awning.

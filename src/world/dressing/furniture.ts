@@ -128,8 +128,8 @@ export function house(A: Area, x: number, z: number, w: number, d: number, h: nu
     if (o.upper) {
       const uw = tw * o.upper, ud = td * 0.62, uh = 2.3;
       const ux = (tw - uw) / 2 - 0.3, uz = -(td - ud) / 2 + 0.3;
-      b.box(ux, h, uz, uw, uh, ud, { color: col, surf: S.PLASTER, taper: 0.04, ao: 0.2, tint: 0.08, ground: null });
-      b.box(ux, h + uh, uz, uw * 0.97, 0.3, ud * 0.97, { color: col, surf: S.PLASTER, taper: 0.03, ground: null });
+      b.box(ux, h, uz, uw, uh, ud, { color: col, surf: wallSurface, taper: 0.04, ao: 0.2, tint: 0.08, ground: null });
+      b.box(ux, h + uh, uz, uw * 0.97, 0.3, ud * 0.97, { color: col, surf: wallSurface, taper: 0.03, ground: null });
       b.box(ux - uw * 0.2, h + 0.95, uz + ud / 2 - 0.04, 0.5, 0.8, 0.12, { color: 0x1a1410, surf: S.VOID });
       b.box(ux + uw * 0.2, h + 0.1, uz + ud / 2 - 0.04, 0.85, 1.8, 0.12, { color: 0x1a1410, surf: S.VOID });
     }

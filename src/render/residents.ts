@@ -169,6 +169,30 @@ const SERVE_WATER = defineClip('resident:serve-water', [
   [1, { hR: [.23,-.36,-.18], hL: [-.14,-.33,-.28], dR: [.17,-.99,-.08], spineX: 0, headX: -.12 }],
 ]);
 
+const REVIEW_ROLL = defineClip('resident:review-roll', [
+  [0, { hL: [-.134,-.282,-.366], hR: [.117,-.187,-.35], dL: [.44,.75,-.49],
+    dR: [-.24,-.60,-.77], chestX: -.08, spineY: -.07, headX: -.255, headY: -.047 }],
+  [.22, { hR: [.047,-.218,-.423], hL: [-.131,-.266,-.384], headX: -.31, spineY: -.041 }],
+  [.44, { hR: [.083,-.231,-.393], hL: [-.126,-.277,-.372], headX: -.269, headY: .023 }],
+  [.64, { hR: [.178,-.281,-.332], chestX: -.039, headX: -.066, headY: .042 }],
+  [.84, { hR: [.157,-.232,-.361], hL: [-.13,-.287,-.363], headX: -.107, headY: -.025 }],
+  [1, { hL: [-.134,-.282,-.366], hR: [.117,-.187,-.35], dL: [.44,.75,-.49],
+    dR: [-.24,-.60,-.77], chestX: -.08, spineY: -.07, headX: -.255, headY: -.047 }],
+]);
+
+const MARK_ROLL = defineClip('resident:mark-roll', [
+  [0, { hL: [-.128,-.264,-.373], hR: [.112,-.172,-.33], dL: [.42,.76,-.49],
+    dR: [-.31,-.47,-.83], chestX: -.061, spineY: -.038, headX: -.22 }],
+  [.18, { hR: [.048,-.212,-.406], hL: [-.121,-.26,-.386], chestX: -.091, headX: -.29 }],
+  [.30, { hR: [.018,-.251,-.391], headX: -.30 }, 'i'],
+  [.46, { hR: [.077,-.194,-.435], spineY: -.066 }],
+  [.57, { hR: [.025,-.246,-.379], headX: -.277 }],
+  [.71, { hR: [.085,-.198,-.391], hL: [-.128,-.272,-.379], chestX: -.061 }],
+  [.87, { hR: [.177,-.294,-.326], headX: -.066, headY: .068, chestX: -.028 }],
+  [1, { hL: [-.134,-.282,-.366], hR: [.151,-.23,-.362], dL: [.44,.75,-.49],
+    dR: [-.24,-.60,-.77], chestX: -.033, spineY: -.031, headX: -.08, headY: -.042 }],
+]);
+
 const BRAID_LASH = defineClip('resident:braid-lash', [
   [0, { hR: [.16,-.24,-.37], hL: [-.134,-.217,-.356], dR: [-.58,-.08,-.81],
     dL: [.59,.05,-.81], chestX: -.09, spineX: -.035, headX: -.245 }],
@@ -211,7 +235,7 @@ const INDICATE_CART = defineClip('resident:indicate-water-cart', [
 ]);
 
 const TASKS: Record<string, string | undefined> = {
-  check_names: 'n_work@write', scratch_name: 'n_work@write', count_evacuation: 'n_work@write',
+  check_names: REVIEW_ROLL.name, scratch_name: MARK_ROLL.name, count_evacuation: MARK_ROLL.name,
   copy_wall: 'n_work@write', carry_ledger: 'n_work@write',
   braid_lash: BRAID_LASH.name, test_knot: TEST_KNOT.name,
   tend_forge: FORGE_STRIKE.name, hold_flank: 'pose:crossed',
@@ -252,6 +276,10 @@ export function poseResident(id: string, drive: HumanoidDrive, pose: CreaturePos
     poseTraveler(drive, pose, seed, false);
     return;
   }
+  if (id === 'rahe' && (job === 'check_names' || job === 'scratch_name' || job === 'count_evacuation')) {
+    drive.grip = [.64, .71];
+    drive.expression = { attention: .72, voice: 0, brow: -.17, squint: .17 };
+  }
   if (id === 'nettle' && (job === 'braid_lash' || job === 'test_knot')) {
     drive.grip = [.74, job === 'test_knot' ? .79 : .61];
     drive.expression = { attention: .81, voice: 0, brow: -.16, squint: .24 };
@@ -259,7 +287,9 @@ export function poseResident(id: string, drive: HumanoidDrive, pose: CreaturePos
   if (clip.startsWith('pose:')) drive.weapon = clip;
   else {
     drive.action = clip;
-    drive.actionT = job === 'pour_cups' ? fennServingPhase(pose.taskTime ?? 0)
-      : (((pose.taskTime ?? 0) / look.rhythm) + (seed % 7) * .097) % 1;
+    const t = pose.taskTime ?? 0;
+    drive.actionT = job === 'pour_cups' ? fennServingPhase(t)
+      : job === 'scratch_name' ? Math.min(1, t / 3.45)
+        : ((t / look.rhythm) + (seed % 7) * .097) % 1;
   }
 }

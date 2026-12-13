@@ -1,3 +1,4 @@
+import { G } from '../core/g';
 import type { CreaturePose } from '../core/contracts';
 import type { HumanoidDrive, HumanoidExpression } from '../entities/humanoidAnim';
 import { defineClip, type Clip } from '../entities/humanoidClips';
@@ -144,11 +145,12 @@ const KEY_LEATHER = { color:0x51382c, color2:0x866551, surf:S.CLOTH };
 
 /** A held story item follows the speaking actor's palm and leaves with that page. */
 export class FieldHandProp {
-  private constructor(private readonly mesh: THREE.Mesh, private readonly gesture: string) {}
+  private constructor(private readonly mesh: THREE.Mesh, private readonly gesture: string, private readonly scribe: boolean) {}
 
   static make(id: string, hand: THREE.Bone): FieldHandProp | undefined {
     const bell = id === 'pilgrim', voice = KEYS[id];
-    if (!bell && !voice) return undefined;
+    const scribe = id === 'rahe';
+    if (!bell && !voice && !scribe) return undefined;
     const batch = new Batch();
     if (bell) {
       batch.cyl(0,-.058,0,.027,.041,.066,{ ...KEY_BRASS, open:true, seg:14 });
@@ -166,16 +168,37 @@ export class FieldHandProp {
       batch.box(.024,-.110,.003,.019,.021,.017,KEY_BRASS);
       batch.beam(-.012,-.024,.013,.016,-.046,.014,.007,{ ...KEY_LEATHER, round:true });
     }
-    const mesh = batch.build(makePropMaterial(),bell?'The Pilgrim’s bell':`Voice-Key · ${voice}`);
+    if (scribe) {
+      const reed = { color: 0xb7975f, color2: 0xd0b280, surf: S.WOOD };
+      batch.beam(0, .048, 0, 0, -.084, 0, .008, { ...reed, round:true, t2: .006 });
+      batch.beam(0, -.069, 0, .003, -.122, 0, .006, { ...KEY_BRASS, round:true, t2: .0025 });
+      for (let i = 0; i < 3; i++) batch.cyl(0, -.044 + .01 * i, 0, .010, .01, .006, { ...KEY_LEATHER, seg: 5 });
+    }
+    const mesh = batch.build(makePropMaterial(),
+      scribe ? 'Rahe’s split-reed stylus' : bell ? 'The Pilgrim’s bell' : `Voice-Key · ${voice}`);
     mesh.position.set(.015,-.07,-.04);
     mesh.rotation.set(bell ? .35 : -.48,.27,-.16);
+    if (scribe) {
+      mesh.position.set(.008,-.078,-.061);
+      mesh.rotation.set(.62,-.17,.3);
+      mesh.castShadow = false;
+    }
     mesh.visible = false;
     hand.add(mesh);
-    return new FieldHandProp(mesh,bell?'offer_bell':'give_voice_key');
+    return new FieldHandProp(mesh, bell ? 'offer_bell' : 'give_voice_key', scribe);
   }
 
   update(pose: CreaturePose): void {
-    this.mesh.visible = pose.action === 'talk' && pose.gesture === this.gesture && pose.dead < 0;
+    if (!this.scribe) {
+      this.mesh.visible = pose.action === 'talk' && pose.gesture === this.gesture && pose.dead < 0;
+      return;
+    }
+    const job = pose.gesture;
+    const eye = G.camera?.position;
+    const at = G.npcs?.get('rahe')?.pos;
+    this.mesh.visible = pose.action === 'work' && pose.dead < 0 &&
+      (job === 'check_names' || job === 'scratch_name' || job === 'count_evacuation') &&
+      (!eye || !at || (eye.x - at.x) ** 2 + (eye.z - at.z) ** 2 < 19 ** 2);
   }
 
   dispose(): void {

@@ -26,6 +26,7 @@ import { dressChute } from './watchChute';
 import { approachBands, finishTownDetail, gateTextile, tradeCanopy, type HouseStyle } from './lastwaterArchitecture';
 import { braskForge, wellHead } from './lastwaterTrades';
 import { nettleWorkshop, nettleBench } from './lastwaterNettle';
+import { dressWardenHall, wardenVessels } from './wardenHall';
 import { loomPanel } from './shelter';
 import { oilLantern, streetLamp } from './lastwaterFixtures';
 import { perimeterButtress, perimeterGateTower, perimeterWall } from './lastwaterPerimeter';
@@ -43,13 +44,11 @@ export function buildTown(parent: THREE.Object3D): Area {
   const E = Math.PI / 2, W = -Math.PI / 2, SO = 0;
 
   // ---- the civic buildings ---------------------------------------------------------------------
-  // Warden's hall (Rahe stands in front of it)
-  const hy = house(A, -1, -4.5, 9, 7, 4.4, SO, { color: 0xdcc199, upper: 0.5, stairs: true, awning: [PAL.indigo, PAL.cream], windows: 4, facade: finish('warden') });
-  banner(A, -4.6, 0.2, 5.2, PAL.indigo, { accent: PAL.saffron, yaw: 0, len: 2.6 });
-  banner(A, 2.6, 0.2, 5.2, PAL.indigo, { accent: PAL.saffron, yaw: Math.PI, len: 2.6 });
-  // roof: watch fire bowl and a signal horn frame
-  b.cyl(1.2, hy + 4.4 + 2.6, -6.2, 0.5, 0.2, 0.3, { color: PAL.brass, surf: S.METAL, seg: 8, ground: null });
-  b.cyl(1.2, hy + 4.4 + 2.86, -6.2, 0.3, 0.42, 0.06, { color: PAL.ember, surf: S.STONE, glow: 4, seg: 8, ground: null });
+  // Warden's hall and the public tally in its shelter
+  const hy = house(A, -1, -4.5, 9, 7, 4.4, SO, {
+    color: 0xdcc199, wallSurface: S.RAMMED, upper: 0.5, stairs: true, windows: 4, lantern: false, facade: finish('warden'),
+  });
+  dressWardenHall(A, masonry, parent, hy);
 
   // Archive (Onnoway): domed, with stone tablets stacked outside
   const ay = house(A, -17, -12.5, 7, 6, 3.6, SO, { color: 0xe3caa3, dome: true, awning: [PAL.cream, PAL.teal], windows: 2, facade: finish('archive') });
@@ -367,7 +366,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   streetLamp(A, -14.4, 6.0, 3.0, 0.3);
   streetLamp(A, 12.4, 14.2, 3.2, -1.2);
   streetLamp(A, -0.4, 47.2, 3.2, 0.2);
-  potCluster(A, -4.8, -0.6, 5, 0.6);
+  wardenVessels(A);
   potCluster(A, 5.9, 18.6, 4, 0.5);
   goods(A, 11.5, -6.2, 4, 0.9);
   goods(A, -14.2, -8.6, 3, 0.7);
