@@ -88,6 +88,24 @@ describe('interrupted physical input', () => {
     tick();
     expect(input.pressed('attack')).toBe(true);
   }));
+
+  it('requires a fresh keyboard press after a menu interrupts a held draw', () => withInput(({ input, tick, key }) => {
+    input.setKeyboardBindings({ attack: 'KeyZ' });
+    key('keydown', 'KeyZ');
+    tick();
+    expect(input.held('attack')).toBe(true);
+    input.setGameplayEnabled(false);
+    input.setGameplayEnabled(true);
+    tick();
+    expect(input.held('attack')).toBe(false);
+    expect(input.pressed('attack')).toBe(false);
+    key('keyup', 'KeyZ');
+    tick();
+    expect(input.released('attack')).toBe(false);
+    key('keydown', 'KeyZ');
+    tick();
+    expect(input.pressed('attack')).toBe(true);
+  }));
 });
 
 describe('touch action prompts', () => {
