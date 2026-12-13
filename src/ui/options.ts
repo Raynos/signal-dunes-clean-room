@@ -50,6 +50,8 @@ export function optionsBody(s: UISettings, page: OptionPage, bindingKind: Bindin
     case 'audio':
       body = group('Levels', range('master', 'Master volume') + range('music', 'Score') + range('sfx', 'Sound effects')) +
         group('Playback', toggle('mono', 'Mono mix', 'Send both channels to each output') + stereoDiagram() +
+          toggle('protectPeaks', 'Reduce loud peaks', 'Soften the loudest strikes and explosions') +
+          ('audioSession' in navigator ? toggle('playInSilentMode', 'Play in silent mode') : '') +
           toggle('subtitles', 'Sound captions', 'Include direction for important sounds') + toggle('haptics', 'Haptic feedback'));
       break;
     case 'access':
