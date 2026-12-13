@@ -1,6 +1,11 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { G } from '../src/core/g';
 import { Routes } from '../src/worldlogic/routes';
+import { Discovery } from '../src/worldlogic/discovery';
+import { Interactables } from '../src/worldlogic/interact';
+import { QuestGate } from '../src/worldlogic/questGate';
+import { Weather } from '../src/worldlogic/weather';
+import { WorldScript } from '../src/worldlogic/world';
 import { NPC } from '../src/world/cast';
 import { climbFoot, PULPIT_GATE } from '../src/world/climbs';
 import { ERG_KEYWAY, LASTWATER_REST, POI } from '../src/world/zone';
@@ -148,6 +153,48 @@ describe('route service', () => {
     const blocked = routes.routeTo({ x: 58, z: 134, y: -54, name: 'Echoing Stair' })!;
     expect(blocked.blocked).toBe(true);
     expect(blocked.path.at(-1)?.name).toBe('Hall door');
+  });
+
+  test('surface guidance reaches the real Sink prompt and uses a reached Cantor landing after Continue', () => {
+    const previous = { story: G.story, dungeon: G.dungeon, interact: G.interact, camels: G.camels };
+    const story = G.story = new Story(), dungeon = G.dungeon = new Undercroft();
+    const interact = G.interact = new Interactables();
+    const gate = new QuestGate(), weather = new Weather();
+    const world = new WorldScript(interact, gate, weather, new Discovery());
+    G.camels = null;
+    try {
+      const routes = new Routes();
+      const hall = { x: 64, y: -38, z: 106, name: 'Descend the stair' };
+      const entry = interact.get('sink_descend')!;
+      place(59, 77);
+      expect(routes.routeTo(hall)?.blocked).toBe(true);
+      story.set('sink_open');
+      const view = routes.routeTo(hall)!;
+      const approach = view.path.filter(p => p.floor === 'surface').at(-1)!;
+      expect(view.blocked).toBe(false);
+      const angle = Math.atan2(entry.z - approach.z, entry.x - approach.x);
+      expect(interact.score(entry, approach.x, approach.y, approach.z, Math.cos(angle), Math.sin(angle))).toBeGreaterThanOrEqual(0);
+      place(approach.x, approach.z, approach.y);
+      expect(routes.routeTo(hall)?.next.name).toBe(entry.prompt);
+      G.camels = { riding: true };
+      expect(routes.routeTo(hall)?.next.name).toBe('Dismount to enter the Sink');
+      G.camels = null;
+
+      Object.assign(dungeon.state.doors, { door1: true, door2: true, door3: true });
+      dungeon.state.cantorPhase = 2;
+      const resume = interact.get('sink_resume')!;
+      place(resume.x, resume.z, resume.gy);
+      const fight = routes.routeTo({ x: 64, y: -86, z: 166, name: 'The Cantor' })!;
+      expect(fight.next).toMatchObject({ x: resume.x, y: resume.gy, z: resume.z, near: resume.radius, name: resume.prompt });
+      expect(fight.path.some(p => p.floor === 'cantor' && p.y === -77)).toBe(true);
+      expect(fight.path.some(p => p.name === 'Hall door')).toBe(false);
+      expect(routes.routeTo(hall)?.next.name).toBe(entry.prompt);
+    } finally {
+      world.dispose();
+      gate.dispose();
+      weather.dispose();
+      Object.assign(G, previous);
+    }
   });
 
   test('Patience can use the west gate both ways and leaves on the walkable side of the Razor', () => {
