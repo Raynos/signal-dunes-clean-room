@@ -32,6 +32,15 @@ Each character’s work animation reads the same scheduled task as the actual to
 
 Normal desktop input from the earned native epilogue save walked through all seven conversations in one run at 535 health and three drinks. [Approaching Rahe](story-proof/residents/rahe-approach.jpg), [speaking to Nettle from the workshop side](story-proof/residents/nettle-greeting.jpg), and [speaking to Imra beside Hask’s loan](story-proof/residents/imra-greeting.jpg) show the actual player camera. A palm partly hid Fenn in one live composition. The individual face views use the fixed comparison cameras.
 
+### People beyond Lastwater
+
+Ysolde ties a split feather to an indigo wrap with kite line. Jun wears a bleached collar and parks both salt-blue lenses above his eyes. Kesh keeps one worn shoulder plate and the empty clasp holes of his old cap. The Listening Pilgrim wears a low folded wrap and a stone pin. The same skinned rig carries the fitted ears, brows, eyelids and cheeks. Dye transitions and headband seams stay visible in the Roost’s first light and under the Narrows wall.
+
+- Kite-Mother Ysolde at dawn. [Before](story-proof/field-cast/ysolde-before.jpg) and [after](story-proof/field-cast/ysolde-after.jpg).
+- Jun Marrow at the Saltcutters. [Before](story-proof/field-cast/jun-before.jpg), [after](story-proof/field-cast/jun-after.jpg), and [phone render tier](story-proof/field-cast/jun-phone.jpg).
+- Kesh in the Narrows shade. [Before](story-proof/field-cast/kesh-before.jpg) and [after](story-proof/field-cast/kesh-after.jpg).
+- The Listening Pilgrim seated among the stones at dusk. [Before](story-proof/field-cast/pilgrim-before.jpg) and [after](story-proof/field-cast/pilgrim-after.jpg).
+
 ## Read receipts
 
 | Entry | API | Starting values and traps |
@@ -39,6 +48,7 @@ Normal desktop input from the earned native epilogue save walked through all sev
 | §7.1–7.3 Shared cast and silhouette | Keep the existing skinned body and vary the worker’s headwrap, robe, trim and tool from the live definition | The new profiles use the same weights as the model’s existing gear. Check the jaw and shoulder seams close enough to see cloth intersections. |
 | §7.9 Character light | Existing skin and cloth shading and the prop kit’s existing material | Saturated complementary fill blacks out skin and dark cloth. Keep the same neutral environment while judging the new dyes. |
 | §7.5–7.8 and §7.12 Named faces | Fit the existing weighted orbital ridge, lids, brow, jaw and skin shading from optional resident profiles, then build the hats over those landmarks | Preserve the current eye and jaw hinge. Check the fit in sun and shade from near profile and three-quarter views. Give the opening and hat brim enough breathing room to turn during speech. |
+| §7.2 and §7.3 Field wraps and hardware | Rolled cloth cuts, cords and small hardware weighted with the named heads | Wrap rings carry their normal seam into a rounded tip. Check live profile, neck and ear clearances. Keep Jun’s lenses higher than the brow to show both eyes while he counts. |
 | §7.10 Bone-sphere culling | `SkinnedMesh.boundingSphere` via bones | 30-frame rescan, grow by max(1 m, 35%) plus 0.5 m. Avoid full CPU skinning. Character rigs and draw budgets are owned by integration. |
 | §8.1 Gaze | Body yaw and `CreaturePose.aimYaw` | Head takes 86% within ±0.8 rad, deadband for casual look, facing blend around 0.3 s. Evaluate current pose. |
 | §8.2 Planted feet | `CreaturePose.speed` and terrain height | Work routes report actual metres per second after starts and stops. Flat-plane gait requires separate slope handling. |

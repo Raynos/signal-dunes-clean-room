@@ -75,6 +75,38 @@ const RESIDENTS: Record<string, ResidentLook | undefined> = {
       resident: { headwear: 'road-hood', face: { jaw: .04, cheeks: .16, nose: 1.09, mouth: 1.08,
         brow: -.6, eyes: .87, weathering: .66, hair: 0x342420, iris: 0x58372a, jewelry: 'right' } } },
   },
+  ysolde: {
+    kit: ['shawl','reel'], idle: 'pose:roost-keeper', rhythm: 5.4, listen: .055,
+    fitting: { seed: 688, build: .91, head: 'wrap', veil: false, goggles: false, mantle: true, skirt: .63,
+      colors: { tunic: 0x675881, cloak: 0x55506d, scarf: 0x93614d, head: 0x565579, skin: 0xa87863,
+        trim: 0xc5ae8a, trousers: 0x494446, wraps: 0x8a776a, leather: 0x50392d, metal: 0x9d805b },
+      resident: { headwear: 'roost-wrap', face: { jaw: -.08, cheeks: .03, nose: 1.29, mouth: .84,
+        brow: -1.9, eyes: .79, weathering: .98, hair: 0x918679, iris: 0x444237, scar: -1 } } },
+  },
+  jun: {
+    kit: ['apron','slate'], idle: 'pose:salt-count', rhythm: 2.8, listen: -.045,
+    fitting: { seed: 695, build: 1.10, head: 'wrap', veil: false, goggles: false, mantle: false, skirt: .34,
+      colors: { tunic: 0xbbad98, cloak: 0x66727c, scarf: 0x849da5, head: 0xc0b2a0, skin: 0xa96d4e,
+        trim: 0x436b79, trousers: 0x6d6258, wraps: 0xc9b9a4, leather: 0x4e4238, metal: 0x927759 },
+      resident: { headwear: 'salt-wrap', face: { jaw: .11, cheeks: .08, nose: .89, mouth: 1.04,
+        brow: .6, eyes: .84, weathering: .64, hair: 0x382c26, iris: 0x523829, beard: 'stubble' } } },
+  },
+  kesh: {
+    kit: ['jacket','patch'], idle: 'pose:deserter-watch', rhythm: 4.7, listen: .012,
+    fitting: { seed: 709, build: 1.035, head: 'wrap', veil: false, goggles: false, pauldron: 'left', skirt: .37,
+      colors: { tunic: 0x6a5050, cloak: 0x594746, scarf: 0x884e46, head: 0x655040, skin: 0x905a45,
+        trim: 0x917967, trousers: 0x484041, wraps: 0x897263, leather: 0x4b3933, metal: 0x68594f },
+      resident: { headwear: 'banner-cap', face: { jaw: .21, cheeks: -.05, nose: 1.16, mouth: .95,
+        brow: -3.3, eyes: .85, weathering: .71, hair: 0x292325, iris: 0x483632, beard: 'trimmed', scar: 1 } } },
+  },
+  pilgrim: {
+    kit: ['sash','patch'], idle: 'pose:pilgrim-rest', rhythm: 5.7, listen: -.05,
+    fitting: { seed: 716, build: .93, head: 'wrap', veil: false, goggles: false, mantle: true, skirt: .68,
+      colors: { tunic: 0x6e7764, cloak: 0x69655d, scarf: 0x7d7773, head: 0xa19788, skin: 0xae7e62,
+        trim: 0xb9a484, trousers: 0x6c655c, wraps: 0x9b937c, leather: 0x625047, metal: 0x948877 },
+      resident: { headwear: 'pilgrim-wrap', face: { jaw: -.13, cheeks: .08, nose: 1.21, mouth: .84,
+        brow: 1.6, eyes: .86, weathering: .62, hair: 0x6b6264, iris: 0x554233, jewelry: 'left' } } },
+  },
 };
 
 export function residentLook(id: string, base: Outfit) {
@@ -93,6 +125,10 @@ defineCarry('pose:water-stall', { spineY: .07, chestX: .04, hR: [.25,-.46,-.11],
 defineCarry('pose:lead-rail', { hipsX: .038, spineY: -.10, chestX: .045, hR: [.16,-.47,-.08], dR: [-.5,-.9,-.26] }, .64);
 defineCarry('pose:archive-stand', { headX: -.055, chestX: -.045, hR: [.08,-.40,-.17], hL: [-.1,-.43,-.14], dR: [-.7,-.7,-.2], dL: [.8,-.6,-.4] }, .14);
 defineCarry('pose:caravan-rest', { hipsX: -.035, spineY: -.09, hL: [-.27,-.41,.012], dL: [.25,-.9,-.25], hR: [.15,-.43,-.14], dR: [-.5,-.75,-.4] }, .69);
+defineCarry('pose:roost-keeper', { chestX: -.047, headX: .052, chestY: -.08, hL: [-.24,-.33,-.18], dL: [.4,-.5,-.77], hR: [.22,-.49,-.08], dR: [-.4,-.84,-.36] }, .88);
+defineCarry('pose:salt-count', { hipsX: .025, spineY: .075, chestX: -.035, hL: [-.2,-.34,-.27], dL: [.5,-.54,-.68], hR: [.22,-.42,-.17], dR: [-.68,-.56,-.47] }, .25);
+defineCarry('pose:deserter-watch', { hipsX: -.055, chestY: -.11, headX: -.012, hR: [.24,-.38,-.11], dR: [-.6,-.4,-.6], hL: [-.24,-.47,-.07], dL: [.74,-.62,-.22] }, .42);
+defineCarry('pose:pilgrim-rest', { spineX: -.05, chestX: -.07, headX: .083, hR: [.19,-.37,-.25], dR: [-.58,-.58,-.52], hL: [-.19,-.39,-.21], dL: [.61,-.59,-.48] }, .73);
 
 const INSPECT = defineClip('resident:brush', [
   [0, { hR: [.19,-.15,-.32], dR: [.4,-.45,-.85], hL: [-.21,-.19,-.38], dL: [.04,-.65,-.8], chestX: -.09, headX: -.12 }],
