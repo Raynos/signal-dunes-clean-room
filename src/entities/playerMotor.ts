@@ -23,7 +23,7 @@ import { GROUPS_PLAYER, QUERY_WORLD, raycastWorld } from '../core/physics';
 import { NO_PROGRESS, NoProgressWatch } from '../core/unstuck';
 import { PLAY_HALF } from '../world/zone';
 import {
-  HERO, UNDER_LAND, bodyPenetrated, embeddedAt, findOpenGround, inUndercroft, isOpenGround, landAt, meshAround,
+  HERO, UNDER_LAND, bodyPenetrated, embeddedAt, findOpenGround, groundBelow, inUndercroft, isOpenGround, landAt, meshAround,
   reachFrom, type Spot,
 } from '../core/openGround';
 import { respawnSpot } from './unstuck';
@@ -112,6 +112,7 @@ export class PlayerMotor implements PlayerMotorApi {
   /** Capsule centre (authoritative internally; `pos` is derived each update). */
   private readonly center = new THREE.Vector3();
   private readonly lastOut = new THREE.Vector3();
+  private conversationStep?: { x: number; z: number; speaker: THREE.Vector3; elapsed: number };
 
   // input snapshot (per frame)
   private im = 0; // stick magnitude 0..1
@@ -371,7 +372,11 @@ export class PlayerMotor implements PlayerMotorApi {
     this._state = s;
     this._stateTime = 0;
     if (prev === 'dodge') this._invulnerable = false;
-    if (s !== 'ground') { this.skidT = 0; this.skidding = false; }
+    if (s !== 'ground') {
+      this.conversationStep = undefined;
+      this.skidT = 0;
+      this.skidding = false;
+    }
     if (s !== 'slide') { this._carve = 0; this.tuck = 0; this.brake = 0; }
     if (s !== 'ground' && s !== 'dodge') this._sprinting = false;
     this.updateSlideVisual();
@@ -525,6 +530,7 @@ export class PlayerMotor implements PlayerMotorApi {
   // --- ground ------------------------------------------------------------------------------------
 
   private simGround(h: number) {
+    if (this.stepForConversation(h)) return;
     const T = this.tuning;
     const m = this.im;
     const dx = this.idx, dz = this.idz;
@@ -611,7 +617,7 @@ export class PlayerMotor implements PlayerMotorApi {
    * Move a grounded body by a horizontal displacement following the ground plane, then snap
    * down. Leaves the ground (state 'air') if nothing standable is within snap distance.
    */
-  private moveAlongGround(dx: number, dz: number, h: number) {
+  private moveAlongGround(dx: number, dz: number, h: number, recoverFromWall = true) {
     const n = this.gN;
     const dy = -(n.x * dx + n.z * dz) / Math.max(n.y, 0.35) - 0.01;
     const y0 = this.center.y;
@@ -621,7 +627,7 @@ export class PlayerMotor implements PlayerMotorApi {
     const want = Math.hypot(dx, dz);
     if (want > 1e-4 && Math.hypot(_moved.x, _moved.z) < 0.3 * want) this.blockedT += h;
     else this.blockedT = 0;
-    if (this.blockedT > 0.12) this.wallFix();
+    if (recoverFromWall && this.blockedT > 0.12) this.wallFix();
     if (!this.settle(this.tuning.snapDist)) {
       this.vel.y = Math.min((this.center.y - y0) / h, 2);
       this.toAirFromGround();
@@ -1492,6 +1498,7 @@ export class PlayerMotor implements PlayerMotorApi {
   }
 
   private place(x: number, y: number, z: number, yaw?: number): void {
+    this.cancelConversationStep();
     this.center.set(x, y + FEET, z);
     this.vel.set(0, 0, 0);
     if (yaw !== undefined) this.yaw = yaw;
@@ -1517,6 +1524,64 @@ export class PlayerMotor implements PlayerMotorApi {
     }
     this._stateTime = 0;
     this.writeOut();
+  }
+
+  /** Make space only when the two actors already overlap. Let the same
+   * capsule that walks there reject a wall, and keep to the same footing. */
+  makeConversationSpace(speaker: THREE.Vector3): boolean {
+    this.cancelConversationStep();
+    const { pos, cc, collider } = this;
+    if (!this._grounded || this._state !== 'ground' || Math.abs(pos.y - speaker.y) > .34) return false;
+    const dx = pos.x - speaker.x, dz = pos.z - speaker.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance >= .55) return false;
+    const away = distance > .03 ? Math.atan2(dx, dz) : this.yaw;
+    for (const turn of [0, .62, -.62, 1.22, -1.22, 1.55, -1.55]) {
+      const x = Math.sin(away + turn), z = Math.cos(away + turn);
+      const along = dx * x + dz * z;
+      const reach = Math.sqrt(.93 ** 2 - distance ** 2 + along ** 2) - along;
+      const toX = pos.x + x * reach, toZ = pos.z + z * reach;
+      const floor = groundBelow(toX, pos.y + .23, toZ, .46);
+      const middle = groundBelow(pos.x + x * reach * .5, pos.y + .23, pos.z + z * reach * .5, .46);
+      if (!floor || !middle || floor.ny < .83 || middle.ny < .83 || !isOpenGround(toX, floor.y, toZ)) continue;
+      cc.computeColliderMovement(collider, { x:toX - pos.x, y:Math.max(0, floor.y - pos.y), z:toZ - pos.z }, undefined, QUERY_WORLD);
+      const swept = cc.computedMovement();
+      if (Math.hypot(swept.x - (toX - pos.x), swept.z - (toZ - pos.z)) > .055) continue;
+      this.conversationStep = { x:toX, z:toZ, speaker, elapsed:0 };
+      this.vel.set(0, 0, 0);
+      this.jumpBuf = this.dashBuf = this.lungeDur = this.lungeT = 0;
+      this.sprintLatch = this._sprinting = false;
+      return true;
+    }
+    return false;
+  }
+
+  cancelConversationStep(): void {
+    if (!this.conversationStep) return;
+    this.conversationStep = undefined;
+    this.vel.x = this.vel.z = 0;
+  }
+
+  private stepForConversation(h: number): boolean {
+    const step = this.conversationStep;
+    if (!step) return false;
+    const dx = step.x - this.center.x, dz = step.z - this.center.z;
+    const d = Math.hypot(dx, dz);
+    if (!G.dialog?.isOpen || !this._grounded || d < .015 || step.elapsed > .85) {
+      this.cancelConversationStep();
+      return false;
+    }
+    step.elapsed += h;
+    const pace = Math.min(1.8, .6 + step.elapsed * 5.5, .52 + d * 4.7);
+    const fraction = Math.min(1, pace * h / d);
+    const x0 = this.center.x, z0 = this.center.z;
+    this.moveAlongGround(dx * fraction, dz * fraction, h, false);
+    this.vel.x = (this.center.x - x0) / h;
+    this.vel.z = (this.center.z - z0) / h;
+    this.yaw = turnToward(this.yaw, Math.atan2(this.center.x - step.speaker.x,this.center.z - step.speaker.z), 7 * h);
+    if (!this._grounded || this.blockedT > .10) this.cancelConversationStep();
+    else this.footsteps();
+    return true;
   }
 
   /** The supporting bone moved after the controller and physics step. Keep
