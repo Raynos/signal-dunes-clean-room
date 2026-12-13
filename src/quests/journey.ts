@@ -81,11 +81,22 @@ export class Journey {
 
   get completed(): JourneySummary | null { return this.completion; }
 
+  get raceBest(): number | null { return Number(G.story?.get('dry_run_best')) || null; }
+
+  retryRace(): boolean {
+    if (G.quests?.currentStep('side_dry_run')?.id !== 'mount' || !G.story?.has('dry_run_retry') || G.player?.alive === false) return false;
+    const did = !!G.camels?.restartRace?.();
+    if (did) G.story?.set('dry_run_retry', false);
+    return did;
+  }
+
   private teach(lesson: Lesson): boolean {
     if (this.lessons.has(lesson)) return false;
     this.lessons.add(lesson);
     const device = G.input?.device ?? 'kbm';
-    G.events?.emit('ui:toast', { text: LESSONS[lesson][device], kind: 'info' });
+    const hud = G.ui?.hud;
+    if (typeof hud?.lesson === 'function') hud.lesson(lesson);
+    else G.events?.emit('ui:toast', { text: LESSONS[lesson][device], kind: 'info' });
     this.introT = 4.5;
     return true;
   }

@@ -37,7 +37,7 @@ void main() {
   vec3 R = reflect(-V, N);
   R.y = abs(R.y);
   vec3 sky = mix(uSkyHorizon, uSkyZenith, pow(clamp(R.y, 0.0, 1.0), 0.3)) * 0.82;
-  float tsh = terrainShadow(vW, vW.y - 0.3);
+  float tsh = objectShadow(vW,N);
   float sd = max(dot(R, uSunDir), 0.0);
   float glint = (pow(sd, 380.0) * 9.0 + pow(sd, 40.0) * 0.3) * tsh;
   float d = max(vDepth, 0.0);

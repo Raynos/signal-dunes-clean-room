@@ -1,0 +1,87 @@
+import * as THREE from 'three';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { G } from '../src/core/g';
+import { Events } from '../src/core/events';
+import { Story } from '../src/quests/story';
+import { Memories } from '../src/rpg/trials';
+import { Rpg } from '../src/rpg/rpg';
+import { SAVE_KEY, saveGame, setWorldStamp, wipeSave } from '../src/rpg/save';
+import { MAIN_QUEST } from '../src/quests/content/mainQuest';
+import { totalXpForLevel } from '../src/rpg/stats';
+import { mainChapterXp, mainStepXp } from '../src/quests/xp';
+
+let projectiles: { clear: ReturnType<typeof vi.fn>; mark: ReturnType<typeof vi.fn> };
+let storage: Map<string, string>;
+let t: Memories;
+
+beforeEach(() => {
+  storage = new Map();
+  (globalThis as any).localStorage = { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value), removeItem: (key: string) => storage.delete(key) };
+  setWorldStamp('trial-test');
+  G.events = new Events();
+  G.story = new Story();
+  G.story.set('game_complete');
+  G.rpg = new Rpg();
+  G.rpg.grantXp(totalXpForLevel(15));
+  const m = { pos: new THREE.Vector3(-15, 0, -7), yaw: 0, teleport(x: number, y: number, z: number, yaw: number) { this.pos.set(x, y, z); this.yaw = yaw; } };
+  G.motor = m as typeof G.motor;
+  G.terrain = { heightAt: () => 0 } as typeof G.terrain;
+  G.spawner = { spawnGroup: () => [{ id: 37 }], despawnTag: vi.fn(), setSuppressed: vi.fn() };
+  G.projectiles = projectiles = { mark: vi.fn(() => 14), clear: vi.fn() };
+  G.trials = t = new Memories();
+});
+
+afterEach(() => {
+  t.exit();
+  wipeSave();
+  delete (globalThis as any).localStorage;
+});
+
+test('memory saves the living world and restores exact inventory and resources after a win', () => {
+  G.rpg.waterskin.charges = 1;
+  G.rpg.setHp(217);
+  G.rpg.addGold(500);
+  const wallet = G.rpg.gold;
+  expect(t.start('rusk')).toBe(true);
+  expect(G.rpg.waterskin.charges).toBe(3);
+  const saved = storage.get(SAVE_KEY)!;
+  expect(JSON.parse(saved).sections.rpg.ws).toBe(1);
+  expect(JSON.parse(saved).sections.memories.returnOnReload.x).toBe(-15);
+  G.rpg.waterskin.charges--;
+  G.rpg.addGold(700);
+  G.rpg.addItem('warden_rivet', 10);
+  G.story.set('rusk_unseated');
+  expect(saveGame()).toBe(false);
+  expect(storage.get(SAVE_KEY)).toBe(saved);
+  t.update(25);
+  G.events.emit('actor:died', { actor: { id: 37, kind: 'enemy', name: 'Captain Rusk', pos: G.motor.pos, level: 12 }, xp: 0, killer: null });
+  t.update(3.1);
+  expect(t.last).toMatchObject({ id: 'rusk', outcome: 'cleared', waterUsed: 1, elapsed: 25 });
+  expect(t.records.rusk).toMatchObject({ attempts: 1, clears: 1, best: 25 });
+  expect(G.rpg.gold).toBe(wallet);
+  expect(G.rpg.countItem('warden_rivet')).toBe(0);
+  expect(G.rpg.hp).toBe(217);
+  expect(G.rpg.waterskin.charges).toBe(1);
+  expect(G.story.has('rusk_unseated')).toBe(false);
+  expect(G.motor.pos.x).toBe(-15);
+  expect(projectiles.clear).toHaveBeenCalledWith(14);
+});
+
+test('memory defeat restores the real expedition without a loot duplicate', async () => {
+  expect(t.start('rusk')).toBe(true);
+  G.rpg.setHp(0);
+  expect(G.rpg.onEnemyKilled('captain_rusk', 12, 'elite')).toEqual({ xp: 0, coin: 0, drops: [] });
+  G.events.emit('player:died', {});
+  await Promise.resolve();
+  expect(t.current).toBeNull();
+  expect(t.last?.outcome).toBe('lost');
+  expect(G.story.has('game_complete')).toBe(true);
+  expect(G.rpg.hp).toBeGreaterThan(0);
+  expect(G.rpg.countItem('trophy_captain_rusk')).toBe(0);
+});
+
+test('all nine pre-finale campaign chapters pay for level 15 through completed objectives', () => {
+  const first = MAIN_QUEST.slice(0, 9);
+  const earned = first.reduce((sum, chapter) => sum + mainChapterXp(chapter.chapter!) + chapter.steps.length * mainStepXp(chapter.chapter!, chapter.steps.length), 0);
+  expect(earned).toBeGreaterThanOrEqual(totalXpForLevel(15));
+});

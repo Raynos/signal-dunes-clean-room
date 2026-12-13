@@ -17,6 +17,7 @@ async function build(g: Gt): Promise<void> {
   const { TerrainData } = await import('../src/world/height');
   const { buildLandforms } = await import('../src/world/landforms');
   const { buildTown } = await import('../src/world/dressing/town');
+  const { buildHuntSites } = await import('../src/enemies/huntSites');
   const { buildSites } = await import('../src/world/dressing/sites');
   const { buildSetPieces } = await import('../src/world/dressing/setpieces');
   const { Undercroft } = await import('../src/dungeon/dungeon');
@@ -31,6 +32,7 @@ async function build(g: Gt): Promise<void> {
   g.landforms = buildLandforms();
   g.physics.step();
   buildTown(g.scene);
+  buildHuntSites(g.scene);
   g.physics.step();
   // What Undercroft.init() builds before it wires interactions: the rooms, doors, the trap plate.
   const uc = new Undercroft() as any;

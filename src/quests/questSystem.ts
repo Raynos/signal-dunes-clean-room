@@ -326,6 +326,12 @@ export class QuestSystem {
     const d = this.defs.get(st.id)!;
     const step = d.steps[st.step];
     runActions(step.onComplete, this.ctx(st));
+    if (d.id === 'side_dry_run' && step.id === 'run') {
+      const run = Math.round(st.stepTime * 100) / 100;
+      const best = Number(G.story?.get('dry_run_best')) || Infinity;
+      if (run > 0 && run < best) G.story?.set('dry_run_best', run);
+      G.story?.set('dry_run_retry', false);
+    }
     if (d.kind === 'main') grantXp(step.xp ?? mainStepXp(d.chapter ?? 1, d.steps.length), `quest:${d.id}`);
     // An onComplete action may have finished or failed this quest already.
     if (st.status !== 'active' || this.defs.get(st.id)?.steps[st.step] !== step) return;
@@ -338,7 +344,7 @@ export class QuestSystem {
     st.status = 'done';
     st.runs++;
     st.pending = [];
-    const r = d.rewards ?? {};
+    const r = (st.runs > 1 ? d.repeatRewards ?? d.rewards : d.rewards) ?? {};
     const xp = r.xp ?? (d.kind === 'main' ? mainChapterXp(d.chapter ?? 1) : d.kind === 'side' ? sideXp(d.level) : 0);
     grantRewards({ ...r, xp }, `quest:${d.id}`);
     if (d.kind !== 'main') this.track(d.id, false);
@@ -353,6 +359,13 @@ export class QuestSystem {
   private failStep(st: QState, reason: string): void {
     const d = this.defs.get(st.id)!;
     const step = d.steps[st.step];
+    if (d.id === 'side_dry_run' && step.id === 'run') {
+      for (const t of st.stepTags) despawnTag(t);
+      G.story?.set('dry_run_retry', true);
+      this.enterStep(st, this.stepIndexOf(d.id, 'mount'));
+      toast(`${reason} Retry from Hask’s pen.`, 'warn');
+      return;
+    }
     const mode = step.onFail ?? (d.kind === 'main' || d.kind === 'side' ? 'restart' : 'fail');
     if (mode === 'fail') {
       this.fail(st.id, reason);
@@ -526,6 +539,7 @@ export class QuestSystem {
   }
 
   private onEvent(type: keyof GameEvents, p: any): void {
+    if (G.trials?.current) return;
     switch (type) {
       case 'actor:died': this.onKill(p?.actor); break;
       case 'world:interact': if (p?.id) this.onInteract(String(p.id)); break;
@@ -611,7 +625,7 @@ export class QuestSystem {
             for (let i = 0; i < st.prog.length; i++) st.prog[i] = 0;
             for (const k of Object.keys(st.seen)) if (k.startsWith('s')) delete st.seen[k];
             if (step.wrongCue) emit('story:cue', { id: step.wrongCue, arg: id });
-            toast('The note dies in the dark. Begin again.', 'warn');
+            if (!G.dungeon?.signals) toast('The note dies in the dark. Begin again.', 'warn');
             this.dirty = true;
             continue;
           }
@@ -709,7 +723,12 @@ export class QuestSystem {
       if (st.status !== 'active') continue;
       const d = this.defs.get(st.id)!;
       const step = d.steps[st.step];
-      st.stepTime += dt;
+      const moving = (G.motor?.speed ?? 0) > 0.9 || (!!G.input && Math.hypot(G.input.move.x, G.input.move.y) > 0.16);
+      if (step.timeStartsMoving && st.stepTime === 0 && moving) {
+        G.story?.set('dry_run_retry', false);
+        if (d.id === 'side_dry_run') toast('Go!', 'info');
+      }
+      if (!step.timeStartsMoving || st.stepTime > 0 || moving) st.stepTime += dt;
       if (step.timeLimit && st.stepTime > step.timeLimit) {
         this.failStep(st, 'Out of time.');
         continue;
@@ -811,6 +830,7 @@ export class QuestSystem {
         const need = QuestSystem.need(o);
         if (arr[i] >= need) return;
         if (!o.via?.length) {
+          if (o.at && Math.hypot(p.x - o.at.x, p.z - o.at.z) > (o.at.r ?? 12)) return;
           this.setProg(st, list, i, 1);
           return;
         }
@@ -833,12 +853,12 @@ export class QuestSystem {
     const act = [...this.states.values()].filter((s) => s.status === 'active');
     const kindOf = (s: QState) => this.defs.get(s.id)!.kind;
     const out: QState[] = [];
-    out.push(...act.filter((s) => kindOf(s) === 'happening'));
     if (this.mainTracked) out.push(...act.filter((s) => kindOf(s) === 'main'));
     for (const id of [...this.tracked].reverse()) {
       const s = this.states.get(id);
       if (s && s.status === 'active') out.push(s);
     }
+    out.push(...act.filter((s) => kindOf(s) === 'happening'));
     return out;
   }
 
@@ -916,7 +936,7 @@ export class QuestSystem {
       }
       case 'defend': return { x: o.at.x, y: o.at.y, z: o.at.z };
       case 'ride': {
-        const wp = o.via?.[this.progArr(st, list)[i] ?? 0];
+        const wp = o.via?.[this.progArr(st, list)[i] ?? 0] ?? o.at;
         return wp ? { x: wp.x, z: wp.z } : null;
       }
       case 'kill': {
@@ -944,6 +964,12 @@ export class QuestSystem {
       }
       default: return null;
     }
+  }
+
+  private stepJournal(step: Step): string {
+    const chord = /^chord([123])$/.exec(step.id);
+    const clues: string[] = chord ? G.dungeon?.signals?.clues?.(Number(chord[1])) ?? [] : [];
+    return [step.journal, ...clues.slice(1)].filter(Boolean).join(' ');
   }
 
   journal(): { active: JournalEntry[]; completed: JournalEntry[]; byKind: Record<QuestKind, { active: JournalEntry[]; completed: JournalEntry[] }> } {

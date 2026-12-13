@@ -11,7 +11,8 @@ import { TerrainMesh, TerrainShadowBaker } from './world/terrainMesh';
 import { PLAYER_START, SLEEPER } from './world/zone';
 import { buildLandforms } from './world/landforms';
 import { SleeperRig } from './entities/sleeperRig';
-import { setMood, mood, MOODS, U } from './render/atmosphere';
+import { SunDepth } from './render/sunDepth';
+import { updateAtmosphere, setMood, mood, MOODS, U } from './render/atmosphere';
 
 type Fn = (dt: number, rawDt: number) => void;
 
@@ -73,6 +74,8 @@ export async function bootStage(): Promise<Stage> {
   const tmesh = new TerrainMesh(terrain, noise);
   G.scene.add(tmesh.group);
   const shadowBaker = new TerrainShadowBaker(tmesh.textures.height);
+  const sunDepth = new SunDepth();
+  G.sunDepth = sunDepth;
   G.terrainMesh = tmesh;
   await loading(0.38, 'Cutting the canyon');
   G.landforms = buildLandforms();
@@ -163,7 +166,9 @@ export async function bootStage(): Promise<Stage> {
     sleeper.update(dt, tm.now);
     tmesh.update(camera.position);
     rs.shadowFocus.copy(view.on || !stage.camera ? camera.position : stage.focus);
+    updateAtmosphere(dt,tm.now);
     shadowBaker.update(G.renderer);
+    sunDepth.update(U.uSunDir.value);
     for (let i = 0; i < stage.late.length; i++) stage.late[i](dt, rawDt);
     rs.render(dt);
     for (let i = 0; i < stage.end.length; i++) stage.end[i](dt, rawDt);

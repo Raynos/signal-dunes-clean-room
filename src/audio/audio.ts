@@ -134,6 +134,8 @@ export class AudioEngine implements AudioApi {
   private ambTarget: Partial<Record<AmbLayer, number>> = {};
   private space: ReverbSpace = 'open';
   private paused = false;
+  private mono = false;
+  private silent = false;
   private wantRunning = false;
   private timer = 0;
   private lastUpdate = -1e9;
@@ -216,16 +218,21 @@ export class AudioEngine implements AudioApi {
     lim.attack.value = 0.001;
     lim.release.value = 0.1;
     this.master = ctx.createGain();
+    // Mix once, downstream of spatial audio, music, stereo impulses and UI.
+    this.master.channelCountMode = 'explicit';
+    this.master.channelInterpretation = 'speakers';
+    this.master.channelCount = this.mono ? 1 : 2;
     this.master.connect(comp);
     comp.connect(lim);
     lim.connect(ctx.destination);
 
     this.pauseLP = ctx.createBiquadFilter();
     this.pauseLP.type = 'lowpass';
-    this.pauseLP.frequency.value = 20000;
+    this.pauseLP.frequency.value = this.paused ? 900 : 20000;
     this.pauseLP.Q.value = 0.5;
     this.pauseLP.connect(this.master);
     this.world = ctx.createGain();
+    this.world.gain.value = this.worldLevel();
     this.world.connect(this.pauseLP);
 
     this.sfxBus = ctx.createGain();
@@ -351,6 +358,23 @@ export class AudioEngine implements AudioApi {
     this.verbSend.gain.setTargetAtTime(send, now, tc);
   }
 
+  /** Also valid before the first user gesture creates the audio graph. */
+  setMono(on: boolean): void {
+    this.mono = on;
+    if (this.master) this.master.channelCount = on ? 1 : 2;
+  }
+
+  private worldLevel() {
+    return this.silent ? 0 : this.paused ? 0.6 : 1;
+  }
+
+  /** A missing fifth note cuts the room, including reverb tails. Leave menu feedback live. */
+  setSilence(on: boolean): void {
+    if (on === this.silent) return;
+    this.silent = on;
+    if (this.ctx) this.world.gain.setTargetAtTime(this.worldLevel(), this.ctx.currentTime, on ? 0.012 : 0.14);
+  }
+
   /** Muffle the world (not UI) while a menu/pause is up. */
   setPaused(p: boolean): void {
     if (p === this.paused) return;
@@ -358,7 +382,7 @@ export class AudioEngine implements AudioApi {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     this.pauseLP.frequency.setTargetAtTime(p ? 900 : 20000, now, p ? 0.08 : 0.2);
-    this.world.gain.setTargetAtTime(p ? 0.6 : 1, now, 0.1);
+    this.world.gain.setTargetAtTime(this.worldLevel(), now, 0.1);
   }
 
   /** Dip the music briefly under a loud moment (0..1). */

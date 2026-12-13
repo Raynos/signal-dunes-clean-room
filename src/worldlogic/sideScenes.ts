@@ -1,0 +1,128 @@
+import { G } from '../core/g';
+import { POI } from '../world/zone';
+import type { Interactables } from './interact';
+import type { Routes } from './routes';
+import { standNear, Walker, type WalkerDef } from './walkers';
+
+export interface SideScene {
+  id: string;
+  quest: string;
+  x: number; z: number;
+  model: string;
+  description: string;
+  active: boolean;
+}
+
+const SCENES: readonly Omit<SideScene, 'active'>[] = [
+  { id: 'hask_race_notes', quest: 'side_dry_run', x: 19.6, z: 5.8, model: 'race_notches', description: 'Fresh timing marks are cut into Hask’s rail.' },
+  { id: 'nettle_braid_sample', quest: 'side_gut_and_glass', x: -23.8, z: 0.3, model: 'braided_fall', description: 'Nettle has hung the new braid under her awning.' },
+  { id: 'brask_stock_stamp', quest: 'side_proving', x: 7.2, z: 23.3, model: 'proved_jezail', description: 'Brask has stamped the proved barrel.' },
+  { id: 'hull_full_cistern', quest: 'side_water_run', x: -52, z: -110, model: 'full_cistern', description: 'The Hull’s cistern has water again.' },
+  { id: 'imra_lead_rope', quest: 'side_lost_string', x: -14, z: 51, model: 'old_salt_trace', description: 'The repaired trace is hanging at the gate.' },
+  { id: 'onnoway_rubbing_board', quest: 'side_rubbings', x: -15.8, z: -7.4, model: 'rubbing_wall', description: 'A long rubbing joins the marks from the twelve tablets.' },
+  { id: 'jun_tally', quest: 'side_cutters', x: 103.8, z: 129.1, model: 'cutter_spear_rack', description: 'Two tools are at work. Ilo’s place is laid out by the lamp.' },
+  { id: 'kesh_changed_flag', quest: 'side_hole_in_flag', x: 170.3, z: 75.8, model: 'plain_flag', description: 'Kesh has raised an undyed flag above his fire.' },
+  { id: 'ysolde_restored_nests', quest: 'side_kite_eggs', x: -91.3, z: -197, model: 'aerie_nest', description: 'Ysolde has lined a place for the returned eggs.' },
+  { id: 'pilgrim_bell', quest: 'side_vigil', x: 60, z: -143, model: 'vigil_bell', description: 'The bell’s echo can be heard among the standing stones.' },
+  { id: 'rahe_courier_name', quest: 'found_sealed_letter', x: -1, z: 3, model: 'courier_ledger', description: 'Rahe wrote Mardin’s name in the ledger with a full line to himself.' },
+  { id: 'surveyor_scar', quest: 'found_survey', x: 58, z: -214, model: 'survey_rubbing', description: 'The two surveys line up against the new scar.' },
+];
+
+const CUTTERS: readonly WalkerDef[] = [
+  { id: 'bram', name: 'Bram', role: 'Saltcutter', kind: 'drover', seed: 1804, color: 0xb8a58a, kit: 'felt cuffs and a wooden lever', start: { x: 132, z: 180 } },
+  { id: 'suni', name: 'Suni', role: 'Saltcutter', kind: 'villager', seed: 2805, color: 0xa7726e, kit: 'red mask and wrapped hands', start: { x: 96, z: 170 } },
+];
+const HOUSEHOLD: readonly WalkerDef[] = [
+  { id: 'luma', name: 'Luma', role: 'Hull household', kind: 'villager', seed: 6108, color: 0x9a7b4f, kit: 'ocher headwrap, goatskin cup', start: { x: -81, z: 62 } },
+  { id: 'enn', name: 'Enn', role: 'Hull household', kind: 'drover', seed: 7518, color: 0x858c77, kit: 'reed bundle and wet scarf', start: { x: -86, z: 57 } },
+];
+
+export class SideScenes {
+  readonly markers: SideScene[] = SCENES.map((s) => ({ ...s, active: false }));
+  readonly people: Walker[] = [];
+  private elapsed = 0;
+  private tick = 0;
+  private started = new Set<string>();
+
+  constructor(private readonly interact: Interactables, private readonly routes: Routes) {
+    this.register();
+    G.events?.on('world:interact', ({ id }) => {
+      if (id === 'cutter_bram' || id === 'cutter_suni') G.story?.set(`found:${id}`);
+      if (id === 'hull_cistern') G.story?.set('hull_cistern_full');
+    });
+  }
+
+  private register(): void {
+    this.interact.add({ id: 'hull_water', kind: 'water', group: 'world', x: -52, z: -110, radius: 3, prompt: 'Refill at the Hull’s cistern',
+      enabled: () => !!G.story?.has('hull_cistern_full') || !!G.quests?.isDone('side_water_run'),
+      onUse: () => { G.rpg?.refillWaterskin(); return true; },
+    });
+    this.interact.add({ id: 'ring_vigil_bell', kind: 'bell', group: 'world', x: 60, z: -143, radius: 2.7, prompt: 'Ring the Pilgrim’s bell',
+      enabled: () => !!G.rpg?.hasItem('listening_bell'), onUse: () => this.bell(),
+    });
+    this.interact.add({ id: 'courier_ledger', kind: 'read', group: 'world', x: -0.5, z: 3, radius: 2.6, prompt: 'Read Mardin’s name in the ledger',
+      enabled: () => !!G.quests?.isDone('found_sealed_letter'), onUse: () => this.read('Mardin. Twenty years old. Held the Red Road post through three storms.'),
+    });
+    this.interact.add({ id: 'survey_rubbing', kind: 'read', group: 'world', x: 58, z: -214, radius: 2.8, prompt: 'Lay the survey rubbing over its stakes',
+      enabled: () => !!G.quests?.isDone('found_survey'), onUse: () => this.read(G.story?.has('sleeper_defeated') ? 'The three stakes align with the mountain’s old shadow. The rock face lies farther south now.' : 'The two rubbings agree on the stakes. The rock has drifted forty paces.'),
+    });
+    this.interact.add({ id: 'onnoway_voice_fragment', kind: 'read', group: 'world', x: -16.7, z: -7.4, radius: 2.5, prompt: 'Play the Voices from your rubbings',
+      enabled: () => (G.collectibles?.counts?.().tablet.have ?? 0) >= 4, onUse: () => !!G.collectibles?.playVoices?.(),
+    });
+  }
+
+  private read(text: string): boolean { G.events?.emit('ui:toast', { text, kind: 'info' }); return true; }
+
+  private bell(): boolean {
+    const x = 60, z = -143, y = G.terrain?.heightAt?.(x, z) ?? 0;
+    G.audio?.play('town_chime', { x, y: y + 1.1, z, vol: 0.8 });
+    if (!G.story?.has('sleeper_defeated')) G.audio?.play('town_chime', { x: 101, z: -150, y: y + 6, vol: 0.6, delay: 1.1, pitch: 0.56 });
+    return this.read(G.story?.has('sleeper_defeated') ? 'The sound goes out across the scar and thins to wind.' : 'The bell rings once. Far away, the slope sends one low note back.');
+  }
+
+  update(dt: number): void {
+    this.elapsed += dt;
+    this.tick -= dt;
+    if (this.tick > 0) return;
+    this.tick = 1;
+    const q = G.quests;
+    if (!q) return;
+    for (const mark of this.markers) mark.active = q.isDone(mark.quest) || (mark.id === 'hull_full_cistern' && G.story?.has('hull_cistern_full')) || (mark.id === 'imra_lead_rope' && G.story?.has('caravans_return'));
+    for (const d of CUTTERS) {
+      const found = !!G.story?.has(`found:cutter_${d.id}`);
+      if (!found && !q.isActive('side_cutters') && !q.isDone('side_cutters')) continue;
+      const a = this.aliveAt(d);
+      if ((q.isDone('side_cutters') || q.currentStep('side_cutters')?.id === 'tally') && !this.started.has(d.id)) {
+        const alreadyHome = this.elapsed < 3 && q.isDone('side_cutters');
+        const to = standNear(99 + (d.id === 'suni' ? 2 : 0), 131, 5);
+        if (alreadyHome) a.pos.copy(to);
+        else a.path.start(a, to, this.routes);
+        this.started.add(d.id);
+      }
+      a.stance = a.path.moving ? 'idle' : found || q.isDone('side_cutters') ? 'work' : 'sit';
+      a.gesture = a.path.moving ? 'carry_tools' : found ? 'work_salt' : 'rest';
+    }
+    if (q.isDone('side_water_run')) for (const d of HOUSEHOLD) {
+      const a = this.aliveAt(d);
+      a.task = 'water the seedlings'; a.gesture = 'pour_cups'; a.stance = 'work';
+      a.facing = POI.dry_sister;
+    }
+  }
+
+  private aliveAt(d: WalkerDef): Walker {
+    const present = this.people.find((p) => p.def.id === d.id && !p.remove);
+    if (present) return present;
+    const actor = new Walker(d);
+    this.people.push(actor);
+    return actor;
+  }
+
+  reset(): void {
+    for (const p of this.people) p.remove = true;
+    this.people.length = 0;
+    this.started.clear();
+    this.elapsed = 0;
+    this.tick = 0;
+    for (const mark of this.markers) mark.active = false;
+  }
+}

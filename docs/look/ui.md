@@ -41,3 +41,17 @@ Source `e209813`. The existing capture set is [HUD](../media/hud/README.md) and 
 - The opening V1 encounter fixture produced five touch pads, a 53 CSS px minimum side, and zero overlapping pad rectangles in [portrait](ui-proof/hud-portrait.jpg) and [landscape](ui-proof/hud-landscape.jpg). `G.ui.hud.check()` exposes the live bounds check. This does not measure handset response.
 - Dodge and jump keep their physical slots. Move a finger down from Dodge to slide. The skill pad accepts tap, drag toward the middle for the second skill, drag outward for Signal Burst, and away from the fan to cancel. The tray can be selected under accessibility options. Lock taps check the visible actor and world occlusion.
 - One 2.5 second notice replaces the stack. The tracker and world use one route destination, with the story's route service when available. Combat and chat share a durable UI history for the current session. The combat layout and gesture regression suite passed.
+
+### Reading and equipment checkpoint
+
+- §7.2, §7.9, §8.1 | Reuse equipped humanoid geometry and a settled ground pose. Local orthographic preview at 304 × 386 px, one shared renderer, no shadow maps, asynchronous pixel readback once per equipment or view change. Body and weapon materials need the existing atmosphere declarations. A no-fog scene omitted them, so the preview keeps a fog object and places the lens 3.3 m away.
+- The [Chart](ui-proof/chart-portrait.jpg) displayed the full zone, continuous fog, searchable discoveries, legend and working zoom/recenter in the 402 × 874 browser viewport. Dungeon sections come from the existing room, stair and door layout.
+- The [Pack](ui-proof/pack-portrait.jpg) rendered the equipped L1 heroine and scimitar while the game was paused. Existing item slots stay usable. Settings now exposes per-stance aim, keyboard and pad bindings, picture, volume, captions, text scale and motion controls.
+
+### Narrative and services checkpoint
+
+- The Journal opens the active and finished story, read-back for found tablets, vistas and clues, a controls page shown in active bindings, recent dialogue, and observed hunt notes. The local Road Channel shows neighbors and selectable reports, party members and combat history.
+- The Board has nine locally drawn witness silhouettes. Crafting, buyback inspection and trades keep the list beside the selected item. Opening the menu or changing orientation cancels interrupted holds.
+- The ending ledger takes its numbers from the recorded expedition, then rolls credits and returns control. The death panel uses the encounter's cause and clue when supplied by combat.
+- After the first render, the loader now exposes the live canvas alone during its 420 ms dissolve. The live title interface appears when that transition is done. This closes the double title exposure seen in integration.
+- UI branch build and typecheck passed. All 80 Vitest tests passed across six files. Hardware response, full route completion, and independent art scoring remain integration release gates.

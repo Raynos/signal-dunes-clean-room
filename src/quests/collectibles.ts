@@ -4,6 +4,7 @@
 
 import { G } from '../core/g';
 import { hashString } from '../core/math';
+import { POI } from '../world/zone';
 import type { CollectibleDef, CollectKind } from './types';
 import { CACHE_LOOT, COLLECTIBLES, COLLECT_MILESTONES } from './content/collectibles';
 import { TABLETS, type Tablet } from './content/lore';
@@ -17,6 +18,25 @@ export interface CollectibleView extends CollectibleDef {
 const KIND_LABEL: Record<CollectKind, string> = {
   shard: 'Signal Shard', tablet: 'Echo Tablet', vista: 'Vista', cache: 'Cache',
 };
+
+export interface VistaAnnotation { vista: string; name: string; x: number; z: number; clue: string }
+const VISTA_ROUTES: Record<string, { to: string; clue: string }> = {
+  vista_first_sight: { to: 'lastwater', clue: 'Follow the bright road down the gap to the well.' },
+  vista_razor_crest: { to: 'threadneedle', clue: 'The low bank leads beneath Threadneedle. The straight fall is the faster line.' },
+  vista_mirror: { to: 'spire_glass', clue: 'Black glass forks all turn toward the third spire.' },
+  vista_pulpit: { to: 'mirror_pool', clue: 'Look for the three palms in the cut of the northern mesa.' },
+  vista_farseer: { to: 'the_sink', clue: 'The dark hollow south of the road marks the first stair.' },
+  vista_lastwater_rock: { to: 'the_hull', clue: 'The Bone Road’s northeast shoulder goes past a dry wreck.' },
+  vista_skull_brow: { to: 'rib_walk', clue: 'The small ledges on the skull’s east side lead down between the ribs.' },
+  vista_kite_perch: { to: 'spire_wormgrave', clue: 'Keep the three long ribs between you and the low ash.' },
+};
+const PHRASE = [
+  { voice: 'Erg', tablets: [3, 4], pitch: 0.82 },
+  { voice: 'Marrow', tablets: [5, 6, 7], pitch: 1.0 },
+  { voice: 'Glass', tablets: [8, 10], pitch: 1.26 },
+  { voice: 'High', tablets: [2, 9, 11], pitch: 1.52 },
+  { voice: 'Heart', tablets: [12], pitch: 0.62 },
+];
 
 export class Collectibles {
   private defs = new Map<string, CollectibleDef>();
@@ -69,7 +89,33 @@ export class Collectibles {
     return TABLETS.find((t) => t.n === n);
   }
 
+  vistaRoutes(): VistaAnnotation[] {
+    return Object.entries(VISTA_ROUTES).flatMap(([vista, key]) => {
+      if (!this.found.has(vista)) return [];
+      const p = POI[key.to];
+      return [{ vista, name: p.name, x: p.x, z: p.z, clue: key.clue }];
+    });
+  }
+
+  voices(): { voice: string; learned: boolean }[] {
+    return PHRASE.map((n) => ({ voice: n.voice, learned: n.voice === 'Heart' ? !!G.story?.has('sleeper_defeated') : n.tablets.some((t) => this.found.has(`tablet_${String(t).padStart(2, '0')}`)) }));
+  }
+
+  playVoices(): boolean {
+    const learned = this.voices();
+    if (!learned.some((p) => p.learned)) return false;
+    const pos = G.motor?.pos;
+    if (!pos) return false;
+    PHRASE.forEach((note, i) => {
+      if (learned[i].learned) G.audio?.play('town_chime', { x: pos.x, y: pos.y + 1.35, z: pos.z, delay: i * 0.75, pitch: note.pitch, vol: 0.67 });
+    });
+    emit('story:cue', { id: 'rubbing_voice_fragment', arg: learned.map((p) => p.learned ? p.voice : 'hollow').join(',') });
+    toast(learned.map((p) => p.learned ? p.voice : '…').join('  ·  '), 'info');
+    return true;
+  }
+
   collect(id: string): boolean {
+    if (G.trials?.current) return false;
     const d = this.defs.get(id);
     if (!d || this.found.has(id)) return false;
     this.found.add(id);
@@ -87,6 +133,7 @@ export class Collectibles {
         grantXp(vistaXp(lvl), src);
         emit('ui:banner', { title: d.name, sub: 'Vista', kind: 'discover' });
         emit('story:cue', { id: 'vista', arg: d.id });
+        if (d.id === 'vista_pulpit') G.discovery?.reveal?.(POI.mirror_pool.x, POI.mirror_pool.z, 18);
         break;
       case 'cache': {
         const tier = d.tier ?? 1;

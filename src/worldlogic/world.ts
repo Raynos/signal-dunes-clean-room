@@ -20,7 +20,7 @@ import { groundY, hasItem, settle } from './util';
 
 const NETTLE_LOAD = { x: -27, z: -1 };
 const GLASS_SITE = POI.spire_glass;
-type LessonAnchor = { id: string; pos: THREE.Vector3; label: string; catch: () => boolean };
+type LessonAnchor = { id: string; pos: THREE.Vector3; label: string; catch: () => boolean; available?: () => boolean; radius?: number; range?: number };
 const combatWithLessons = () => G.combat as CombatApi & { addAnchor?: (anchor: LessonAnchor) => () => void };
 const SPIRE_IDS = ['spire_erg', 'spire_wormgrave', 'spire_glass', 'spire_redwall'];
 
@@ -127,6 +127,13 @@ export class WorldScript {
         });
       } else this.site(s, { onUse: () => { G.dungeon?.exit?.(); } });
     }
+    this.interact.add({ id: 'retry_dry_run', kind: 'race', group: 'quest', x: 19, z: 4, radius: 3.4, prompt: 'Retry the Dry Run already mounted',
+      enabled: () => G.quests?.currentStep('side_dry_run')?.id === 'mount' && !!G.story?.has('dry_run_retry') && !!G.camels?.restartRace,
+      onUse: () => !!G.journey?.retryRace(),
+    });
+    this.interact.add({ id: 'onnoway_rubbing', kind: 'memory', group: 'world', x: -14.8, z: -6.8, radius: 2.8, prompt: 'Read Onnoway’s new wall',
+      enabled: () => !!G.story?.has('game_complete') && !G.trials?.current, onUse: () => !!G.trials?.menu?.(),
+    });
     this.site(BOARD_SITE, { onUse: () => { G.dialog?.start?.('board'); } });
     // Counters stand at the vendor's right hand, so facing picks between counter and vendor.
     for (const sh of SHOP_SITES) {
@@ -239,7 +246,7 @@ export class WorldScript {
     }
     const combat = combatWithLessons();
     if (wants && !this.detachLoad && combat?.addAnchor) {
-      this.detachLoad = combat.addAnchor({ id: 'nettle_load', pos: load.pos, label: 'Catch Nettle’s load', catch: () => this.catchLoad(true) });
+      this.detachLoad = combat.addAnchor({ id: 'nettle_load', pos: load.pos, label: 'Catch Nettle’s load', available: () => this.gate.wants('nettle_load'), radius: 0.72, range: 13, catch: () => this.catchLoad(true) });
     } else if (!wants && this.detachLoad) {
       this.detachLoad();
       this.detachLoad = null;
@@ -336,6 +343,7 @@ export class WorldScript {
         this.poiFx('the_sleeper', 'sand_burst', 8, 0);
         break;
       case 'mountain_breath':
+        if (G.story?.has('sleeper_defeated')) { this.poiFx('listeners', 'sand_puff', 0.8, 0); break; }
         this.shake(0.35, 3);
         this.poiFx('listeners', 'signal', 1.5, 2);
         break;

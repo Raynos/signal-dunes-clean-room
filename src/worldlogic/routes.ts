@@ -207,6 +207,8 @@ export class Routes {
     }
     if (from.floor === 'cantor' && final.floor === 'surface' && (G.story?.has?.('truth_known') || G.dungeon?.state?.cantorDead)) {
       const rope = NODES.points.exit_shortcut;
+      const arch = NODES.points.supply_door;
+      if (from.x >= arch.x) path.push(point(arch.x, arch.z, 'Keepers’ supply passage', arch.y, 'cantor'));
       path.push(point(rope.x, rope.z, 'Use the supply passage exit rope', rope.y, 'cantor'));
       path.push(...(this.surfacePath(entrance, final) ?? [entrance]));
       return { path, blocked: false };

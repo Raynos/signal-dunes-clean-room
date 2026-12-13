@@ -1,0 +1,495 @@
+import { G } from '../core/g';
+import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
+import { BIOMES, PLAYER_START, ZONE_HALF, ZONE_SIZE, type PoiDef } from '../world/zone';
+import { esc } from './dom';
+import { floorName, routeTo, type Pin, type RouteView } from './guidance';
+import { icon } from './icons';
+import type { UI } from './index';
+import { drawIcon } from './zoneMap';
+
+const FLOORS = ['surface', 'hall', 'stair', 'loft', 'cantor'] as const;
+type Floor = typeof FLOORS[number];
+const DEPTH: Record<Floor, number> = { surface: 0, hall: -38, stair: -54, loft: -68, cantor: -86 };
+const FLOOR_ROOMS: Record<Floor, string[]> = {
+  surface: [], hall: ['landing', 'descent', 'hall', 'passage', 'reliquary'], stair: ['stair'], loft: ['loft'], cantor: ['chamber'],
+};
+const INK = '#233346';
+const ACCENT = '#9c6632';
+const MAP_LEGEND: [string, string][] = [['p_quest', 'Story route'], ['p_side', 'Pin'], ['p_town', 'Settlement'], ['p_vista', 'Vista'], ['p_elite', 'Hunt'], ['p_dungeon', 'Descent']];
+
+type Place = { id: string; x: number; y?: number; z: number; name: string; kind: string; blurb?: string; level?: number; floor: Floor };
+const snapFloor = (y?: number): Floor => y === undefined || y > -24 ? 'surface' : y > -46 ? 'hall' : y > -61 ? 'stair' : y > -75 ? 'loft' : 'cantor';
+
+export class Chart {
+  private floor: Floor = 'surface';
+  private x = 0;
+  private z = 0;
+  private scale = 1;
+  private minScale = .5;
+  private w = 0;
+  private h = 0;
+  private dpr = 1;
+  private dirty = true;
+  private version = -1;
+  private wrap: HTMLElement | null = null;
+  private canvas: HTMLCanvasElement | null = null;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private root: HTMLElement | null = null;
+  private observer: ResizeObserver | null = null;
+  private pin: Place | null = null;
+  private route: RouteView | undefined;
+  private places: Place[] = [];
+  private filter = '';
+  private pointers = new Map<number, { x: number; y: number }>();
+  private moved = 0;
+  private pinch = 0;
+  private pinchAt: { x: number; y: number } | null = null;
+
+  constructor(private ui: UI) {}
+
+  body(): string {
+    const depth = this.floor === 'surface' ? 'Surface' : `${Math.abs(DEPTH[this.floor])} m below the road`;
+    return `<div class="chart"><section class="mapwrap" aria-label="Chart view"><canvas tabindex="0" aria-label="Map. Use arrow keys to pan, plus and minus to zoom, or choose a place from the list."></canvas><div class="chart-controls"><button type="button" data-act="map-zoom" data-arg="1.3" aria-label="Zoom in">+</button><button type="button" data-act="map-zoom" data-arg="${1 / 1.3}" aria-label="Zoom out">−</button><button type="button" data-act="map-center" aria-label="Recenter on current position">${icon('lock')}</button></div><div class="chart-scale" aria-hidden="true"></div><div class="chart-depth">${depth}</div></section><aside class="chart-sidebar"><div class="chart-floors"></div><label class="chart-search"><span>Find a place</span><input type="search" aria-label="Find a place" placeholder="Search discoveries" value="${esc(this.filter)}" /></label><div class="chart-detail"></div><div class="chart-places" aria-label="Discovered locations"></div><details class="chart-legend" open><summary>Legend</summary><div>${MAP_LEGEND.map(([glyph, name]) => `<span>${icon(glyph)}${name}</span>`).join('')}</div></details></aside></div>`;
+  }
+
+  enter() {
+    const pos = G.motor?.pos;
+    this.floor = G.dungeon?.inside ? snapFloor(pos?.y) : 'surface';
+    this.pin = null;
+    this.filter = '';
+    this.scale = 0;
+    this.x = this.floor === 'surface' ? 0 : 61;
+    this.z = this.floor === 'surface' ? 0 : 134;
+  }
+
+  mount(root: HTMLElement) {
+    this.unmount();
+    this.root = root.querySelector('.chart');
+    if (!this.root) return;
+    this.wrap = this.root.querySelector('.mapwrap');
+    this.canvas = this.wrap?.querySelector('canvas') ?? null;
+    if (!this.canvas || !this.wrap) return;
+    this.ctx = this.canvas.getContext('2d');
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(this.wrap);
+    this.root.addEventListener('input', (event) => {
+      const field = event.target as HTMLInputElement;
+      if (field.type !== 'search') return;
+      this.filter = field.value;
+      this.fillPlaces();
+    });
+    this.canvas.addEventListener('pointerdown', this.down);
+    this.canvas.addEventListener('pointermove', this.move);
+    this.canvas.addEventListener('pointerup', this.up);
+    this.canvas.addEventListener('pointercancel', this.up);
+    this.canvas.addEventListener('lostpointercapture', this.up);
+    this.canvas.addEventListener('wheel', (event) => {
+      event.preventDefault();
+      this.zoom(event.deltaY < 0 ? 1.15 : .87, event.offsetX, event.offsetY);
+    }, { passive: false });
+    this.canvas.addEventListener('keydown', (event) => {
+      const moves: Record<string, [number, number]> = { ArrowLeft: [-28, 0], ArrowRight: [28, 0], ArrowUp: [0, -28], ArrowDown: [0, 28] };
+      const move = moves[event.key];
+      if (move) this.pan(move[0], move[1]);
+      else if (event.key === '+' || event.key === '=') this.zoom(1.25);
+      else if (event.key === '-') this.zoom(.8);
+      else if (event.key === 'Home') this.center();
+      else return;
+      event.preventDefault();
+    });
+    this.resize();
+    this.refresh();
+  }
+
+  unmount() {
+    this.observer?.disconnect();
+    this.observer = null;
+    this.pointers.clear();
+    this.root = this.wrap = this.canvas = this.ctx = null;
+  }
+
+  update() {
+    if (!this.ctx) return;
+    if (this.version !== this.ui.zoneMap.version) this.refresh();
+    if (!this.dirty) return;
+    this.dirty = false;
+    this.draw();
+  }
+
+  private resize() {
+    if (!this.wrap || !this.canvas) return;
+    this.dpr = Math.min(2, devicePixelRatio || 1);
+    this.w = this.wrap.clientWidth;
+    this.h = this.wrap.clientHeight;
+    if (!this.w || !this.h) return;
+    this.canvas.width = Math.round(this.w * this.dpr);
+    this.canvas.height = Math.round(this.h * this.dpr);
+    const size = this.floor === 'surface' ? ZONE_SIZE : 98;
+    const before = this.minScale;
+    this.minScale = Math.min(this.w, this.h) / size * .91;
+    this.scale = this.scale ? this.scale * this.minScale / before : this.minScale * (this.floor === 'surface' ? 1 : 1.16);
+    this.clamp();
+  }
+
+  private refresh() {
+    this.version = this.ui.zoneMap.version;
+    this.places = this.floor === 'surface' ? this.surfacePlaces() : this.dungeonPlaces();
+    const target = this.ui.chartPin ?? undefined;
+    this.route = routeTo(target);
+    this.fillFloors();
+    this.fillPlaces();
+    this.fillDetail();
+    this.dirty = true;
+  }
+
+  private surfacePlaces(): Place[] {
+    const result = this.ui.zoneMap.visiblePois().map((p: PoiDef): Place => ({ ...p, floor: 'surface' }));
+    if (this.ui.zoneMap.discovered.has('lastwater')) {
+      for (const n of G.npcs?.list ?? []) if (n.marker && n.marker !== 'talk') result.push({ id: n.id, name: n.name, kind: n.marker === 'shop' ? 'shop' : 'quest', x: n.pos.x, z: n.pos.z, level: n.level, floor: 'surface', blurb: n.title });
+    }
+    for (const aftermath of G.happenings?.aftermath ?? []) {
+      for (const [i, p] of (aftermath.markers ?? []).entries()) {
+        if (!this.ui.zoneMap.seenAt(p.x, p.z)) continue;
+        result.push({ ...p, id: `event-${aftermath.id}-${i}`, kind: 'event', floor: 'surface', blurb: aftermath.detail });
+      }
+    }
+    return result;
+  }
+
+  private dungeonAvailable(): boolean {
+    return this.floor !== 'surface' || !!G.dungeon?.inside || !!G.story?.has?.('sink_open') || this.ui.zoneMap.discovered.has('the_sink');
+  }
+
+  private dungeonPlaces(): Place[] {
+    const allowed = FLOOR_ROOMS[this.floor];
+    return UNDERCROFT_LAYOUT.rooms.filter((r) => allowed.includes(r.id) && r.id !== 'passage' && r.id !== 'reliquary').map((r) => ({
+      id: r.id, x: r.anchor?.x ?? (r.min.x + r.max.x) / 2, z: r.anchor?.z ?? (r.min.z + r.max.z) / 2, y: r.floorY,
+      name: r.name, kind: 'dungeon', floor: this.floor,
+    }));
+  }
+
+  private fillFloors() {
+    const target = this.root?.querySelector('.chart-floors');
+    if (!target) return;
+    target.innerHTML = !this.dungeonAvailable() ? '' : `<label>Undercroft section</label><div>${FLOORS.map((floor) => `<button type="button" data-act="map-floor" data-arg="${floor}" aria-pressed="${this.floor === floor}"><i></i><span>${esc(floorName(floor))}</span><small>${floor === 'surface' ? '0' : '−' + Math.abs(DEPTH[floor])} m</small></button>`).join('')}</div>`;
+  }
+
+  private fillPlaces() {
+    const target = this.root?.querySelector('.chart-places');
+    if (!target) return;
+    const query = this.filter.trim().toLocaleLowerCase();
+    const sorted = this.places.filter((p) => !query || `${p.name} ${p.kind}`.toLocaleLowerCase().includes(query)).sort((a, b) => a.name.localeCompare(b.name));
+    target.innerHTML = sorted.length ? sorted.map((p) => `<button type="button" data-act="map-place" data-arg="${esc(p.id)}"${this.pin?.id === p.id ? ' aria-current="location"' : ''}>${icon(this.glyph(p.kind))}<span>${esc(p.name)}</span></button>`).join('') : '<p>No matching places.</p>';
+  }
+
+  private fillDetail() {
+    const target = this.root?.querySelector('.chart-detail');
+    if (!target) return;
+    const p = this.pin;
+    const route = this.route;
+    const finalName = route?.final.name ?? this.ui.chartPin?.label ?? '';
+    const tracked = !!this.ui.chartPin;
+    const manual = tracked ? '<button type="button" class="chart-pin secondary" data-act="map-clear">Clear map pin</button>' : '';
+    if (!p) {
+      target.innerHTML = finalName ? `<h3>${esc(finalName)}</h3>${route ? `<p>${Math.round(route.distance)} m · ${esc(floorName(route.final.floor))}</p><small>${esc(route.next.name)}</small>` : ''}${manual}` : '';
+      return;
+    }
+    const band = G.routes?.levelBand?.(p.x, p.z);
+    const levels = p.floor !== 'surface' ? 'Under the Dunes' : p.level ? `Level ${p.level}` : band?.min ? `Levels ${band.min}–${band.max}` : '';
+    const distance = route ? `${Math.round(route.distance)} m by route` : G.motor ? `${Math.round(Math.hypot(G.motor.pos.x - p.x, G.motor.pos.z - p.z))} m away` : '';
+    target.innerHTML = `<h3>${esc(p.name)}</h3><p>${[levels, distance].filter(Boolean).map(esc).join(' · ')}</p>${p.blurb ? `<small>${esc(p.blurb)}</small>` : ''}${route?.blocked ? '<small>Route ends at a closed passage.</small>' : ''}<button type="button" class="chart-pin" data-act="map-pin">${icon('p_quest')} Track this place</button>${manual}`;
+  }
+
+  setFloor(floor: string) {
+    if (!(FLOORS as readonly string[]).includes(floor) || (floor !== 'surface' && !this.dungeonAvailable())) return;
+    this.floor = floor as Floor;
+    this.pin = null;
+    this.filter = '';
+    const input = this.root?.querySelector<HTMLInputElement>('input[type="search"]');
+    if (input) input.value = '';
+    this.scale = 0;
+    this.x = this.floor === 'surface' ? 0 : 60;
+    this.z = this.floor === 'surface' ? 0 : 134;
+    this.resize();
+    this.refresh();
+    const depth = this.root?.querySelector('.chart-depth');
+    if (depth) depth.textContent = this.floor === 'surface' ? 'Surface' : `${Math.abs(DEPTH[this.floor])} m below the road`;
+  }
+
+  select(id: string, centre = true) {
+    const place = this.places.find((p) => p.id === id);
+    if (!place) return;
+    this.pin = place;
+    this.route = routeTo(this.toPin(place));
+    if (centre) {
+      this.x = place.x;
+      this.z = place.z;
+      this.scale = Math.max(this.scale, this.minScale * 1.7);
+      this.clamp();
+    }
+    this.fillPlaces();
+    this.fillDetail();
+    this.dirty = true;
+  }
+
+  track() {
+    if (!this.pin) return;
+    this.ui.chartPin = this.toPin(this.pin);
+    this.route = routeTo(this.ui.chartPin);
+    this.fillDetail();
+    this.dirty = true;
+  }
+
+  clear() {
+    this.ui.chartPin = null;
+    this.pin = null;
+    this.refresh();
+  }
+
+  private toPin(p: Place): Pin {
+    return { x: p.x, y: p.y, z: p.z, label: p.name, kind: 'side', questId: `chart-${p.id}` };
+  }
+
+  private glyph(kind: string): string {
+    if (kind === 'quest' || kind === 'event' || kind === 'shop') return `p_${kind === 'event' ? 'side' : kind}`;
+    return `p_${kind}`;
+  }
+
+  zoom(factor: number, px = this.w / 2, py = this.h / 2) {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    const old = this.scale;
+    const k = Math.max(this.minScale, Math.min(this.minScale * 7, old * factor));
+    if (old === k) return;
+    this.x += (px - this.w / 2) * (1 / old - 1 / k);
+    this.z += (py - this.h / 2) * (1 / old - 1 / k);
+    this.scale = k;
+    this.clamp();
+  }
+
+  center() {
+    const pos = G.motor?.pos ?? { ...PLAYER_START, y: 0 };
+    const floor = G.dungeon?.inside ? snapFloor(pos.y) : 'surface';
+    if (floor !== this.floor) this.setFloor(floor);
+    this.x = pos.x;
+    this.z = pos.z;
+    this.clamp();
+  }
+
+  private clamp() {
+    const surface = this.floor === 'surface';
+    const cx = surface ? 0 : 60, cz = surface ? 0 : 134;
+    const halfX = surface ? ZONE_HALF : 42, halfZ = surface ? ZONE_HALF : 54;
+    const dx = Math.max(0, halfX - this.w * .32 / this.scale);
+    const dz = Math.max(0, halfZ - this.h * .32 / this.scale);
+    this.x = Math.min(cx + dx, Math.max(cx - dx, this.x));
+    this.z = Math.min(cz + dz, Math.max(cz - dz, this.z));
+    this.dirty = true;
+  }
+
+  private pan(dx: number, dy: number) { this.x += dx / this.scale; this.z += dy / this.scale; this.clamp(); }
+
+  private down = (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    if (!this.pointers.size) this.moved = 0;
+    this.canvas?.setPointerCapture(event.pointerId);
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    this.pinch = 0;
+  };
+
+  private move = (event: PointerEvent) => {
+    const point = this.pointers.get(event.pointerId);
+    if (!point) return;
+    const dx = event.clientX - point.x, dy = event.clientY - point.y;
+    point.x = event.clientX;
+    point.y = event.clientY;
+    if (this.pointers.size < 2) {
+      this.moved += Math.hypot(dx, dy);
+      this.pan(-dx, -dy);
+      return;
+    }
+    const [a, b] = [...this.pointers.values()];
+    const gap = Math.hypot(a.x - b.x, a.y - b.y);
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const bounds = this.canvas?.getBoundingClientRect();
+    if (this.pinch > 0 && bounds && this.pinchAt) {
+      this.zoom(gap / this.pinch, center.x - bounds.left, center.y - bounds.top);
+      this.pan(this.pinchAt.x - center.x, this.pinchAt.y - center.y);
+    }
+    this.pinch = gap;
+    this.pinchAt = center;
+    this.moved = 100;
+  };
+
+  private up = (event: PointerEvent) => {
+    if (!this.pointers.delete(event.pointerId)) return;
+    this.pinch = 0;
+    this.pinchAt = null;
+    const bounds = this.canvas?.getBoundingClientRect();
+    if (event.type !== 'pointerup' || this.moved > 7 || !bounds) return;
+    let best: Place | null = null;
+    let near = 28;
+    for (const p of this.places) {
+      const d = Math.hypot(this.px(p.x) - (event.clientX - bounds.left), this.py(p.z) - (event.clientY - bounds.top));
+      if (d < near) { near = d; best = p; }
+    }
+    if (best) this.select(best.id, false);
+  };
+
+  private px(x: number) { return (x - this.x) * this.scale + this.w / 2; }
+  private py(z: number) { return (z - this.z) * this.scale + this.h / 2; }
+
+  private draw() {
+    const c = this.ctx;
+    if (!c || !this.w || !this.h) return;
+    const { dpr, w, h, scale } = this;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = '#ede0c4';
+    c.fillRect(0, 0, w, h);
+    if (this.floor === 'surface') {
+      c.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * this.px(0), dpr * this.py(0));
+      this.ui.zoneMap.draw(c);
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      this.drawGrid(c, 50);
+    } else {
+      this.drawGrid(c, 5);
+      this.drawDungeon(c);
+    }
+    this.drawRoute(c);
+    this.drawPlaces(c);
+    this.drawPlayer(c);
+    this.drawCompass(c);
+    const distance = this.floor === 'surface' ? (this.scale > 2 ? 25 : 100) : 10;
+    const label = this.root?.querySelector<HTMLElement>('.chart-scale');
+    if (label) {
+      label.textContent = `${distance} m`;
+      label.style.width = `${Math.min(this.w * .32, distance * this.scale)}px`;
+    }
+  }
+
+  private drawGrid(c: CanvasRenderingContext2D, step: number) {
+    const xmin = Math.floor((this.x - this.w / this.scale / 2) / step) * step;
+    const zmin = Math.floor((this.z - this.h / this.scale / 2) / step) * step;
+    c.beginPath();
+    for (let x = xmin; this.px(x) < this.w; x += step) { c.moveTo(this.px(x), 0); c.lineTo(this.px(x), this.h); }
+    for (let z = zmin; this.py(z) < this.h; z += step) { c.moveTo(0, this.py(z)); c.lineTo(this.w, this.py(z)); }
+    c.strokeStyle = '#63564728';
+    c.lineWidth = .6;
+    c.stroke();
+  }
+
+  private drawDungeon(c: CanvasRenderingContext2D) {
+    const allowed = FLOOR_ROOMS[this.floor];
+    c.textAlign = 'center';
+    c.font = '600 15px "Cormorant Garamond", Georgia, serif';
+    for (const room of UNDERCROFT_LAYOUT.rooms) {
+      if (!allowed.includes(room.id) || (room.id === 'reliquary' && !G.dungeon?.doorOpen?.('door1'))) continue;
+      const x = this.px(room.min.x), y = this.py(room.min.z);
+      const w = (room.max.x - room.min.x) * this.scale, h = (room.max.z - room.min.z) * this.scale;
+      c.fillStyle = room.id === 'descent' ? '#ae9d83' : '#c7b79b';
+      c.fillRect(x, y, w, h);
+      c.strokeStyle = INK;
+      c.lineWidth = 1.3;
+      c.strokeRect(x, y, w, h);
+    }
+    for (const ramp of UNDERCROFT_LAYOUT.ramps) {
+      if (!allowed.includes(ramp.room)) continue;
+      const x0 = this.px(ramp.x0), x1 = this.px(ramp.x1), z0 = this.py(ramp.z0), z1 = this.py(ramp.z1);
+      c.beginPath(); c.moveTo(x0, z0); c.lineTo(x1, z1);
+      c.lineWidth = ramp.w * this.scale;
+      c.strokeStyle = '#b58f67';
+      c.stroke();
+      const dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz);
+      if (len < 1) continue;
+      const wx = -dz / len * c.lineWidth / 2, wz = dx / len * c.lineWidth / 2;
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const t = i / 10, x = x0 + dx * t, z = z0 + dz * t;
+        c.moveTo(x - wx, z - wz); c.lineTo(x + wx, z + wz);
+      }
+      c.strokeStyle = '#604c3b'; c.lineWidth = 1; c.stroke();
+    }
+    for (const door of UNDERCROFT_LAYOUT.doors) {
+      if (snapFloor(door.y) !== this.floor || door.kind === 'secret') continue;
+      const open = G.dungeon?.doorOpen?.(door.id);
+      drawIcon(c, open ? 'next' : 'padlock', this.px(door.x), this.py(door.z), 17, open ? '#f1ddab' : '#f3d8ba');
+    }
+    const rope = UNDERCROFT_LAYOUT.points.exit_rope;
+    if (this.floor === 'hall') drawIcon(c, 'w_whip', this.px(rope.x), this.py(rope.z), 19, '#faead0');
+  }
+
+  private drawRoute(c: CanvasRenderingContext2D) {
+    const route = this.route;
+    if (!route) return;
+    const p = G.motor?.pos;
+    c.beginPath();
+    let last: { x: number; z: number } | null = p && (G.dungeon?.inside ? snapFloor(p.y) : 'surface') === this.floor ? p : null;
+    if (last) c.moveTo(this.px(last.x), this.py(last.z));
+    for (const point of route.path) {
+      if ((point.floor ?? snapFloor(point.y)) !== this.floor) { last = null; continue; }
+      if (last) c.lineTo(this.px(point.x), this.py(point.z));
+      else c.moveTo(this.px(point.x), this.py(point.z));
+      last = point;
+    }
+    c.lineCap = 'round';
+    c.strokeStyle = '#ebd6a8';
+    c.lineWidth = 4.4;
+    c.stroke();
+    c.setLineDash([4, 4]);
+    c.lineWidth = 2;
+    c.strokeStyle = ACCENT;
+    c.stroke();
+    c.setLineDash([]);
+    if ((route.next.floor ?? snapFloor(route.next.y)) === this.floor) drawIcon(c, 'p_quest', this.px(route.next.x), this.py(route.next.z), 20, '#fff0ba', '#594020');
+  }
+
+  private drawPlaces(c: CanvasRenderingContext2D) {
+    const stamp = new Set<string>();
+    const shown = this.pin ? [this.pin, ...this.places.filter((p) => p !== this.pin)] : this.places;
+    for (const p of shown) {
+      const x = this.px(p.x), y = this.py(p.z);
+      if (x < 1 || x > this.w - 1 || y < 1 || y > this.h - 1) continue;
+      const grid = `${Math.floor(x / 23)}:${Math.floor(y / 23)}`;
+      if (stamp.has(grid)) continue;
+      stamp.add(grid);
+      if (this.pin === p) {
+        c.beginPath(); c.arc(x, y, 15, 0, Math.PI * 2); c.fillStyle = '#f6deac'; c.fill();
+        c.strokeStyle = ACCENT; c.lineWidth = 1.3; c.stroke();
+      }
+      drawIcon(c, this.glyph(p.kind), x, y, this.pin === p ? 20 : 16, p.kind === 'vista' || p.kind === 'quest' ? '#fff0bd' : '#f8e8d1', INK);
+      const big = p.kind === 'town' || p.kind === 'dungeon' || p === this.pin;
+      if (big || (this.scale > this.minScale * 2.8 && (p.kind === 'landmark' || p.kind === 'spire' || p.kind === 'vista'))) this.mapLabel(c, p.name, x, y + 12, big ? 16 : 13);
+    }
+    if (this.floor !== 'surface' || this.scale > this.minScale * 1.9) return;
+    for (const area of Object.values(BIOMES)) {
+      if (area.id === 'oasis') continue;
+      const pX = this.px(area.x), pY = this.py(area.z);
+      if (pX < 24 || pX > this.w - 24 || pY < 22 || pY > this.h - 22) continue;
+      this.mapLabel(c, area.name, pX, pY - 3, 13);
+      this.mapLabel(c, `${area.levelRange[0]}–${area.levelRange[1]}`, pX, pY + 10, 11);
+    }
+  }
+
+  private mapLabel(c: CanvasRenderingContext2D, value: string, x: number, y: number, size: number) {
+    c.font = `650 ${size}px "Cormorant Garamond", Georgia, serif`;
+    c.textBaseline = 'top'; c.textAlign = 'center'; c.lineJoin = 'round';
+    c.strokeStyle = '#efe2c8'; c.lineWidth = 2.8; c.strokeText(value, x, y);
+    c.fillStyle = INK; c.fillText(value, x, y);
+  }
+
+  private drawPlayer(c: CanvasRenderingContext2D) {
+    const p = G.motor;
+    if (!p || (G.dungeon?.inside ? snapFloor(p.pos.y) : 'surface') !== this.floor) return;
+    c.save(); c.translate(this.px(p.pos.x), this.py(p.pos.z)); c.rotate(-(G.cam?.yaw ?? p.yaw));
+    c.beginPath(); c.moveTo(0, -9); c.lineTo(6.5, 7); c.lineTo(0, 4); c.lineTo(-6.5, 7); c.closePath();
+    c.fillStyle = '#293f57'; c.fill(); c.lineWidth = 1.6; c.strokeStyle = '#fff1d7'; c.stroke(); c.restore();
+  }
+
+  private drawCompass(c: CanvasRenderingContext2D) {
+    const x = 35, y = 44;
+    c.save(); c.translate(x, y); c.beginPath(); c.arc(0, 0, 14, 0, Math.PI * 2);
+    c.strokeStyle = '#514736'; c.lineWidth = 1; c.stroke();
+    c.fillStyle = INK; c.beginPath(); c.moveTo(0, -15); c.lineTo(4, 0); c.lineTo(0, 3); c.lineTo(-4, 0); c.closePath(); c.fill();
+    c.strokeStyle = INK; c.beginPath(); c.moveTo(0, -15); c.lineTo(0, 15); c.moveTo(-15, 0); c.lineTo(15, 0); c.stroke();
+    c.font = '700 11px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText('N', 0, -18); c.restore();
+  }
+}

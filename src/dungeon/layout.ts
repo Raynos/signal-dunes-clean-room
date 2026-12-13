@@ -256,8 +256,13 @@ const ROOMS: Room[] = [
   {
     id: 'chamber', name: "The Cantor's Chamber", mood: 'chamber',
     min: v(40, -86, 150), max: v(92, -52, 176), floorY: CA.y, ceilY: -52,
-    openings: [],
+    openings: [{ side: 'w', a: 169, b: 174, y0: -86, y1: -81.3 }],
     open: ['n'],
+  },
+  {
+    id: 'supply', name: 'The Keepers’ Supply Room', mood: 'vault',
+    min: v(26, -86, 167), max: v(39, -79.2, 175), floorY: -86, ceilY: -79.2,
+    openings: [{ side: 'e', a: 169, b: 174, y0: -86, y1: -81.3 }],
   },
 ];
 
@@ -357,6 +362,7 @@ const DOORS: DoorSlot[] = [
   { id: 'door2', x: 45, y: -54, z: 146.5, w: 6, h: 3.5, thick: 1, yaw: 0, kind: 'door', cue: { id: 'uc_door', arg: '2' }, mat: 'bronze' },
   // Door 3: the loft's east end, top of flight 1 (closes behind you while the Cantor sings).
   { id: 'door3', x: 89, y: -68, z: 162.5, w: 6, h: 4, thick: 1, yaw: 0, kind: 'gate', cue: { id: 'uc_door', arg: '3' }, mat: 'bronze' },
+  { id: 'supply', x: 39.5, y: -86, z: 171.5, w: 5, h: 4.7, thick: 0.5, yaw: Math.PI / 2, kind: 'door', cue: null, mat: 'carved' },
   // The hollow wall into the hidden vault.
   { id: 'secret', x: 39, y: -54, z: 134, w: 4, h: 4, thick: 2, yaw: Math.PI / 2, kind: 'secret', cue: null, mat: 'carved' },
 ];
@@ -394,6 +400,7 @@ const LIGHTS: LightDef[] = [
   { x: 64, y: -80, z: 172, color: 0x8fd8ff, intensity: 2.2, range: 26, kind: 'signal', room: 'chamber' },
   { x: 46, y: -82, z: 154, color: 0xff9a4a, intensity: 1.6, range: 18, kind: 'brazier', room: 'chamber' },
   { x: 84, y: -82, z: 154, color: 0xff9a4a, intensity: 1.6, range: 18, kind: 'brazier', room: 'chamber' },
+  { x: 32.5, y: -83.2, z: 168.2, color: 0xffbd78, intensity: 1.15, range: 12, kind: 'brazier', room: 'supply' },
 ];
 
 const ARENA = {
@@ -416,7 +423,13 @@ const CHESTS: ChestDef[] = [
 const POINTS: Record<string, PointDef> = {
   entry: { id: 'entry', x: 64, y: -30, z: 86.5, yaw: Math.PI, room: 'landing' },
   exit_rope: { id: 'exit_rope', x: 64, y: -30, z: 85, yaw: 0, room: 'landing' },
-  exit_shortcut: { id: 'exit_shortcut', x: 44, y: CA.y, z: 172, yaw: 0, room: 'chamber' },
+  exit_shortcut: { id: 'exit_shortcut', x: 28.5, y: CA.y, z: 172, yaw: Math.PI / 2, room: 'supply' },
+  supply_door: { id: 'supply_door', x: 40.5, y: CA.y, z: 171.5, yaw: Math.PI / 2, room: 'chamber' },
+  supply_bed: { id: 'supply_bed', x: 33.2, y: CA.y, z: 168.9, yaw: Math.PI, room: 'supply' },
+  clue_hall: { id: 'clue_hall', x: 64, y: H.y, z: 122, yaw: Math.PI, room: 'hall' },
+  clue_stair: { id: 'clue_stair', x: 61, y: ST.y, z: 139.4, yaw: Math.PI, room: 'stair' },
+  clue_loft: { id: 'clue_loft', x: 72, y: LO.y, z: 158.5, yaw: Math.PI, room: 'loft' },
+  counterweight: { id: 'counterweight', x: 81, y: -34.3, z: 122.7, yaw: 0, room: 'hall' },
   mural: { id: 'mural', x: CA.x, y: CA.y, z: CA.z + 8, yaw: Math.PI, room: 'chamber' },
   heart: { id: 'heart', x: CA.x, y: CA.y, z: CA.z + 4, yaw: Math.PI, room: 'chamber' },
   cantor: { id: 'cantor', x: CA.x, y: CA.y, z: CA.z, yaw: Math.atan2(-1, 0), room: 'chamber' },
@@ -456,6 +469,9 @@ function build(): UndercroftLayout {
   for (const p of ARENA.pillars) shapes.push({ kind: 'cyl', id: `metronome_${p.x}_${p.z}`, room: 'chamber', role: 'pillar', mat: 'signal_glass', solid: true, cx: p.x, cy: ARENA.y + 8, cz: p.z, r: 1.3, hh: 8 });
   shapes.push(box('mural', 'chamber', 'prop', 'mural', 52, CA.y, 175.4, 76, CA.y + 12, 176, false));
   shapes.push({ kind: 'cyl', id: 'heart_pedestal', room: 'chamber', role: 'prop', mat: 'bronze', solid: true, cx: CA.x, cy: CA.y + 0.5, cz: CA.z + 4, r: 0.8, hh: 0.5 });
+  shapes.push(box('keeper_bench', 'supply', 'prop', 'rubble', 32, -86, 167.5, 36, -85.44, 168.8));
+  shapes.push(box('keeper_blanket', 'supply', 'prop', 'carved', 32.1, -85.44, 167.59, 35.83, -85.39, 168.72, false));
+  shapes.push({ kind: 'cyl', id: 'keeper_bowl', room: 'supply', role: 'prop', mat: 'bronze', solid: false, cx: 33, cy: -85.35, cz: 167.95, r: 0.29, hh: 0.08 });
   return {
     rooms: ROOMS,
     shapes,

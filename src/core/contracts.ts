@@ -136,6 +136,7 @@ export interface AudioApi {
   setAmbience(a: Partial<{ wind: number; storm: number; town: number; cave: number; water: number; night: number; heat: number }>): void;
   volumes: { master: number; music: number; sfx: number };
   applyVolumes(): void;
+  setMono?(on: boolean): void;
   update(dt: number): void;
 }
 
@@ -217,6 +218,7 @@ export interface CameraRigApi {
   readonly aimOrigin: THREE.Vector3;
   readonly aimDir: THREE.Vector3;
   setMode(mode: CameraMode): void;
+  snap?(yaw: number, pitch?: number): void;
   shake(amount: number, duration?: number): void;
   /** Recoil kick in radians (pitch up, random yaw). Recovers automatically. */
   kick(pitch: number, yaw?: number): void;

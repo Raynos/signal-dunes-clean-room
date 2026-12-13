@@ -1,3 +1,21 @@
+# Signal Dunes V2 · active build
+
+Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REMASTER-PLAN.md), [look and proof register](docs/LOOK.md), [combat notes](docs/look/combat.md), [world systems](docs/look/story.md) and [UI checks](docs/look/ui.md). The V1 report below is retained for its escape and save regressions. V2 is under construction.
+
+## Checkpoint of 13 December
+
+The integrated build through `522cde4` has the new clock, market routines, opening, regional rescue state, hunt and side-story systems, trial and dungeon hooks, controls, maps, Pack, new sky, long shadows, revised combat framing, lash, sand bank and the first two hunt behaviors. The start stays alive for two minutes without input on the earlier opening test. The current gameplay pictures are still far from the [targets](docs/look/targets/README.md).
+
+The next playable proof is the white shell against the blue courier. The verified charge trajectory needs a distinct body, breakable plates, ground contacts and motion. Finish the hero, lash and title shot, route art, audio and events. Check [the whole work order](docs/REMASTER-PLAN.md#1-the-work-order) after each slice. Repeat the full campaign and unassisted review only on an integrated build. Keep original saves and tests, including the cases tied to exact obstacle positions. Reserve the last 5% of weekly usage and stop there as requested.
+
+## Bible: what was wrong or missing
+
+- §1.6 and §11.4. The bridge in `d8f3ed4` initialized both new backends on this Mac. ShaderMaterial and compile hooks fail to carry this game's actual lighting, displaced terrain and post. The device supports WebGPU. This material stack is the constraint. Continue testing WebGLRenderer. Keep the V1 build separate. The interim `?look=old` compares the light and sky only, and can go after an on-device comparison.
+- §5.2 and §5.9. Stable seeding has to cover the rejection test too. A local height edit shifted distant obstacle placement and broke one no-progress test. `008be72` bases those rolls on the original dune survey and grounds the result on current terrain.
+- §9.5b. Clearing the arm alone left the locked crossing behind the lens. `51e9a80` follows both projected bodies, lets go for manual input and tests with a live charge.
+
+---
+
 # Signal Dunes: where V1 stands and what comes next
 
 Written 2026-11-30, at the end of the V1 build.

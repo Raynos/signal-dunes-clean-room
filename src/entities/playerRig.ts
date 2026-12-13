@@ -16,12 +16,15 @@ export class PlayerRig {
   readonly body: HumanoidBody;
   readonly anim: HumanoidAnimator;
   readonly drive: HumanoidDrive = makeDrive();
+  private readonly standing = makeDrive();
   readonly cloak: ClothSheet;
   readonly scarfA: ClothSheet;
   readonly scarfB: ClothSheet;
   /** Sockets for weapons: in the right hand, on the back, at the left hip. */
   readonly handR = new THREE.Group();
   readonly handL = new THREE.Group();
+  readonly tipL = new THREE.Object3D();
+  readonly tipR = new THREE.Object3D();
   readonly back = new THREE.Group();
   readonly hip = new THREE.Group();
   private spheres: ClothSphere[] = [];
@@ -51,6 +54,8 @@ export class PlayerRig {
     b.handR.add(this.handR);
     this.handL.position.set(0, -0.075, -0.02);
     b.handL.add(this.handL);
+    this.handL.add(this.tipL);
+    this.handR.add(this.tipR);
     this.back.position.set(0, 0.1, 0.19);
     b.chest.add(this.back);
     this.hip.position.set(-0.17, 0.02, 0.02);
@@ -67,6 +72,16 @@ export class PlayerRig {
       if (e.slot !== 'garb') return;
       this.body.mesh.geometry = humanoidGeometry(heroOutfit((e.itemId && ITEMS[e.itemId]?.garb?.tier) || 1), true);
     });
+  }
+
+  /** Only the visual pose moves at the title. Saved actors, clock and input stay frozen. */
+  title(dt: number, origin: THREE.Vector3, yaw: number, time: number) {
+    this.group.position.copy(origin);
+    this.group.rotation.y = yaw;
+    this.standing.modeT = time;
+    this.anim.update(dt, this.standing);
+    this.dress(dt, time, true);
+    this.started = false;
   }
 
   update(dt: number) {
@@ -116,9 +131,11 @@ export class PlayerRig {
 
     this.anim.update(dt, d);
 
-    // First person: the body steps out of the way of the lens.
-    const fp = G.cam?.fpBlend ?? 0;
-    const show = fp < 0.82;
+    this.dress(dt, G.time.now, (G.cam?.fpBlend ?? 0) < 0.82);
+  }
+
+  private dress(dt: number, now: number, show: boolean) {
+    const b = this.body.bones;
     this.body.mesh.visible = show;
     this.cloak.mesh.visible = show;
     this.scarfA.mesh.visible = show;
@@ -150,7 +167,6 @@ export class PlayerRig {
       const a = u * 1.3;
       pins[i].set(Math.sin(a) * 0.25, -0.02 - 0.13 * Math.pow(Math.cos(a), 3), Math.cos(a) * 0.168 + 0.012).applyMatrix4(b.chest.matrixWorld);
     }
-    const now = G.time.now;
     this.cloak.update(dt, S, now);
     this.scarfA.pins[0].set(-0.1, 0.02, 0.085).applyMatrix4(b.neck.matrixWorld);
     this.scarfA.pins[1].set(-0.02, 0.03, 0.105).applyMatrix4(b.neck.matrixWorld);

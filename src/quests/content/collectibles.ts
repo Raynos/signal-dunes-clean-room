@@ -73,12 +73,12 @@ const TABLET_ROWS: Row[] = [
   [148, -46, 'mesa_top', 'redwall', 'On the Pulpit, beside the High Spire'],
   [220, -48, 'pool', 'redwall', 'Behind the palms at the Hidden Pool'],
   [66, -152, 'ruin', 'sleeper', 'At the foot of the tallest Listener'],
-  [72, 142, 'underground', 'road', 'In the Undercroft, in the Choir Loft'],
+  [74, 158, 'underground', 'road', 'In the Undercroft, on the Choir Loft parapet'],
 ];
 
 export const TABLETS_PLACED: CollectibleDef[] = TABLET_ROWS.map(([x, z, place, biome, hint], i) => ({
   id: `tablet_${String(i + 1).padStart(2, '0')}`, kind: 'tablet', name: `Echo Tablet ${i + 1}`, x, z, place, biome, hint,
-  ref: String(i + 1), ...(place === 'underground' ? { y: -66 } : {}),
+  ref: String(i + 1), ...(place === 'underground' ? { y: -68 } : {}),
 }));
 
 export const VISTAS: CollectibleDef[] = [

@@ -6,27 +6,33 @@
 // `ui:open` is emitted when the open panel changes and consumed when another system asks for one.
 
 import { G } from '../core/g';
-import { haptic } from '../core/input';
+import { haptic, type Input } from '../core/input';
+import { ALL_ACTIONS, type Action } from '../core/contracts';
+import { ACTION_NAMES, canBindKey, KEY_DEFAULTS, PAD_DEFAULTS, PAD_LABELS } from '../core/inputBindings';
 import { EQUIP_SLOTS, ITEMS, RARITY_COLOR, RARITY_NAME, type EquipSlot, type ItemDef, type Rarity } from '../rpg/items';
 import { SHOPS, type ShopId } from '../rpg/shops';
-import { hasSave, newGame, saveInfo } from '../rpg/save';
+import { hasSave, newGame, saveGame, saveInfo } from '../rpg/save';
 import { startSpot, unstuck } from '../entities/unstuck';
-import { PLAYER_START, ZONE_SIZE, biomeNameAt, type PoiDef } from '../world/zone';
+import { biomeNameAt } from '../world/zone';
 import { icon } from './icons';
-import { POI_COLOR, drawIcon } from './zoneMap';
-import { clamp01, el, esc } from './dom';
+import { Chart } from './chart';
+import { HeroPreview } from './heroPreview';
+import { controlGuide, formatDuration, journalBody, type JournalTab } from './journal';
+import { creditsBody, deathBody, endingBody, seal } from './presentation';
+import { witnessDrawing } from './witness';
+import { el, esc } from './dom';
+import { optionsBody, settingValue, type BindingKind, type OptionPage, type PendingBind } from './options';
+import { NUMBER_RANGES } from './settings';
 import type { UI, UISettings } from './index';
 
-const seal = '<span class="signal-seal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
-
 export type Panel =
-  | 'inventory' | 'quests' | 'map' | 'settings' | 'pause' | 'shop' | 'bounties' | 'dialog' | 'title' | 'death' | 'character' | 'context' | 'chat' | null;
+  | 'inventory' | 'quests' | 'map' | 'settings' | 'pause' | 'shop' | 'bounties' | 'dialog' | 'title' | 'death' | 'character' | 'context' | 'chat' | 'ending' | 'credits' | 'help' | null;
 
 const HUB = ['inventory', 'quests', 'map', 'settings'] as const;
 const HUB_TABS: [string, string, string, string][] = [
-  ['inventory', 'bag', 'Pack', 'I'], ['quests', 'journal', 'Journal', 'J'], ['map', 'map', 'Map', 'M'], ['settings', 'settings', 'Settings', ''],
+  ['inventory', 'bag', 'Pack', 'I'], ['quests', 'journal', 'Journal', 'J'], ['map', 'map', 'Chart', 'M'], ['settings', 'settings', 'Settings', ''],
 ];
-const PAUSES = new Set<Panel>(['inventory', 'quests', 'map', 'settings', 'pause', 'shop', 'bounties', 'title', 'context', 'chat']);
+const PAUSES = new Set<Panel>(['inventory', 'quests', 'map', 'settings', 'pause', 'shop', 'bounties', 'title', 'context', 'chat', 'ending', 'credits', 'help']);
 const SLOT_ICON: Record<EquipSlot, string> = { melee: 'w_scimitar', whip: 'w_whip', ranged: 'w_bow', garb: 'garb', charm: 'charm' };
 const SLOT_NAME: Record<EquipSlot, string> = { melee: 'Blade', whip: 'Whip', ranged: 'Ranged', garb: 'Garb', charm: 'Charm' };
 /** Rarity inks that read on parchment (RARITY_COLOR is for dark panels). */
@@ -42,8 +48,6 @@ const SHOP_FAIL: Record<string, string> = {
   gold: 'Not enough marks.', bag_full: 'Your pack is full.', level: 'You are not seasoned enough for that yet.', locked: 'Not for sale yet.',
   sold_out: 'Sold out.', owned: 'You already own it.', cannot_sell: 'Nobody will buy that.', requires_previous: 'Buy the earlier work first.',
 };
-const QUEST_PIN: Record<string, string> = { main: 'p_quest', side: 'p_side', bounty: 'bounty', happening: 'star' };
-const QUALITY = ['Low', 'Medium', 'High', 'Ultra'];
 const DEATH_LINES = [
   'The dunes keep what they take. They did not keep you.',
   'Sand in the mouth, the Signal in the ears. Get up.',
@@ -63,10 +67,19 @@ export class Screens {
 
   private sel: string | null = null;
   private selQuest: string | null = null;
+  private journalTab: JournalTab = 'active';
+  private selectedFind: string | null = null;
+  private wrongNotes = new Map<string, number>();
+  private observations = new Map<string, string>();
+  private conversations: { speaker: string; text: string }[] = [];
+  private replayTimers: number[] = [];
+  private awaitingEnding = false;
+  private creditsT = 0;
+  private deathCause = '';
   private dirty = false;
 
   private shopId: ShopId | null = null;
-  private shopTab: 'buy' | 'sell' | 'back' = 'buy';
+  private shopTab: 'buy' | 'sell' | 'back' | 'craft' = 'buy';
   private shopSel: string | null = null;
 
   private dlgView: any = null;
@@ -82,17 +95,19 @@ export class Screens {
   private armNew = false;
   private channel: 'zone' | 'party' | 'log' = 'zone';
 
-  private map = {
-    x: 0, z: 0, k: 1, kMin: 1, w: 0, h: 0, dpr: 1, dirty: false, ctx: null as CanvasRenderingContext2D | null,
-    ptrs: new Map<number, { x: number; y: number }>(), moved: 0, pinch: 0, sel: null as PoiDef | null, info: null as HTMLElement | null,
-    left: 0, top: 0,
-  };
-  private drag: { el: HTMLElement; key: keyof UISettings; left: number; width: number } | null = null;
+  private chart: Chart;
+  private preview = new HeroPreview();
+  private optionPage: OptionPage = 'controls';
+  private bindingKind: BindingKind = 'keys';
+  private bindPending: PendingBind | null = null;
+  private bindStatus = '';
+  private previousFocus: HTMLElement | null = null;
 
   constructor(private ui: UI) {
     this.layer = ui.screenLayer;
-    for (const k of ['win', 'small', 'shop', 'board', 'dlg', 'title', 'death', 'chat', 'context']) {
-      const e = el('scr' + (k === 'dlg' ? ' dlg' : k === 'title' ? ' title' : k === 'death' ? ' death' : ''));
+    this.chart = new Chart(ui);
+    for (const k of ['win', 'small', 'shop', 'board', 'dlg', 'title', 'death', 'chat', 'context', 'ending', 'credits', 'help']) {
+      const e = el('scr' + (['dlg', 'title', 'death', 'ending', 'credits'].includes(k) ? ' ' + k : ''));
       this.scr[k] = e;
       this.layer.appendChild(e);
     }
@@ -100,10 +115,14 @@ export class Screens {
       const t = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (t && this.layer.contains(t)) this.act(t.dataset.act!, t.dataset.arg ?? '', t);
     });
-    this.layer.addEventListener('pointerdown', (e) => this.sliderDown(e));
-    addEventListener('pointermove', (e) => this.sliderMove(e));
-    addEventListener('pointerup', () => this.sliderUp());
-    addEventListener('pointercancel', () => this.sliderUp());
+    this.layer.addEventListener('input', (e) => this.settingInput(e));
+    addEventListener('keydown', this.captureBinding, { capture: true });
+    addEventListener('pointerdown', (e) => {
+      if (this.bindPending?.kind !== 'keys' || e.pointerType !== 'mouse') return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.assignKey('Mouse' + e.button);
+    }, { capture: true });
     addEventListener('keydown', (e) => this.key(e));
 
     const ev = G.events;
@@ -117,7 +136,8 @@ export class Screens {
       if (this.cur === 'dialog') this.hide();
     });
     ev.on('shop:open', (p) => this.open('shop', p.shop));
-    ev.on('player:died', () => {
+    ev.on('player:died', (e) => {
+      this.deathCause = e.killer?.name ?? '';
       this.deathT = 1.3;
     });
     ev.on('player:respawn', () => {
@@ -128,6 +148,21 @@ export class Screens {
     ev.on('rpg:inventory', inv);
     ev.on('rpg:gold', inv);
     ev.on('quest:tracker', inv);
+    ev.on('world:collect', inv);
+    ev.on('story:cue', (cue) => {
+      if (cue.id === 'journey_completed') this.awaitingEnding = true;
+      if (cue.id === 'uc_wrong_note') {
+        const id = G.quests?.currentStep?.('main_08_undercroft')?.id;
+        if (id) this.wrongNotes.set(id, (this.wrongNotes.get(id) ?? 0) + 1);
+      }
+    });
+    ev.on('quest:completed', (quest) => { if (quest.id === 'main_10_long_signal' && !G.journey) this.awaitingEnding = true; });
+    ev.on('actor:aggro', ({ actor }) => {
+      const name = actor.name;
+      if (this.observations.has(name)) return;
+      const clue = this.fieldClue(name);
+      if (clue) this.observations.set(name, clue);
+    });
   }
 
   /** True while the HUD should be out of the way. */
@@ -143,6 +178,10 @@ export class Screens {
 
   open(p: Panel, arg?: string) {
     if (p === null) return this.close();
+    if (this.cur === null) this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (p !== 'settings') this.bindPending = null;
+    if (p !== 'quests') this.stopReplay();
+    if (p === 'credits') this.creditsT = 24;
     if (p === 'character') p = 'inventory';
     if (p === 'dialog' && !G.dialog?.isOpen) return;
     if (p === 'shop') {
@@ -151,8 +190,10 @@ export class Screens {
       this.shopTab = 'buy';
       this.shopSel = null;
     }
-    if (this.cur === 'inventory' && p !== 'inventory') G.rpg?.markSeen?.();
+    if (this.cur === 'inventory' && p !== 'inventory') { G.rpg?.markSeen?.(); this.preview.mount(null); }
     if (p === 'title') this.armNew = false;
+    if (p === 'map' && this.cur !== 'map') this.chart.enter();
+    if (p !== 'map' && this.cur === 'map') this.chart.unmount();
     if (p === 'chat') G.social?.markRead?.();
     this.cur = p;
     this.render();
@@ -188,14 +229,18 @@ export class Screens {
       G.dialog.close(); // emits dialog:close -> hide()
       if (this.cur === null) return;
     }
-    if (p === 'inventory') G.rpg?.markSeen?.();
+    if (p === 'inventory') { G.rpg?.markSeen?.(); this.preview.mount(null); }
     this.hide();
   }
 
   private hide() {
+    if (this.cur === 'map') this.chart.unmount();
+    this.stopReplay();
     this.cur = null;
     for (const k in this.scr) this.scr[k].classList.remove('on');
     this.sync();
+    if (this.previousFocus?.isConnected && G.input?.device !== 'touch') this.previousFocus.focus({ preventScroll: true });
+    this.previousFocus = null;
   }
 
   toggle(p: Panel) {
@@ -226,14 +271,28 @@ export class Screens {
 
   private show(k: string, html: string): HTMLElement {
     const s = this.scr[k];
+    const active = document.activeElement;
+    const old = active instanceof HTMLElement && s.contains(active) ? active : null;
+    const hadPanel = s.classList.contains('on');
+    const scrollers = ['.col.main', '.col.side', '.chart-sidebar'].map((sel) => [sel, s.querySelector(sel)?.scrollTop ?? 0] as const);
     for (const o in this.scr) if (o !== k) this.scr[o].classList.remove('on');
-    const main = s.querySelector('.col.main');
-    const top = main ? main.scrollTop : 0;
     s.innerHTML = html;
     s.classList.add('on');
-    if (top > 0) {
-      const m2 = s.querySelector('.col.main');
-      if (m2) m2.scrollTop = top;
+    s.setAttribute('role', 'dialog');
+    s.setAttribute('aria-modal', 'true');
+    s.setAttribute('aria-label', s.querySelector('h1,h2')?.textContent?.trim() || String(this.cur ?? 'Game'));
+    for (const [sel, top] of scrollers) if (top > 0) s.querySelector(sel)?.scrollTo({ top });
+    const actions = [...s.querySelectorAll<HTMLElement>('[data-act]')];
+    for (const act of actions) {
+      if (act instanceof HTMLButtonElement || act.classList.contains('dim') || act.classList.contains('dbox')) continue;
+      act.setAttribute('role', 'button');
+      act.tabIndex = 0;
+      if (act.classList.contains('dis')) act.setAttribute('aria-disabled', 'true');
+    }
+    if (G.input?.device !== 'touch' && (old || !hadPanel)) {
+      const replacement = old ? actions.find((act) => act.dataset.act === old.dataset.act && act.dataset.arg === old.dataset.arg) : null;
+      const first = replacement ?? s.querySelector<HTMLElement>('button:not(:disabled), [role="button"][tabindex="0"]');
+      first?.focus({ preventScroll: true });
     }
     return s;
   }
@@ -242,6 +301,14 @@ export class Screens {
 
   update(dt: number) {
     const inp = G.input;
+    if (this.awaitingEnding && this.cur === null && G.cam?.mode !== 'cinematic' && !G.boss?.active) {
+      this.awaitingEnding = false;
+      this.open('ending');
+    }
+    if (this.cur === 'credits') {
+      this.creditsT -= dt;
+      if (this.creditsT <= 0) { this.hide(); return; }
+    }
     if (this.deathT > 0) {
       this.deathT -= dt;
       if (this.deathT <= 0 && (G.player?.deadTimer ?? 1) > 0) {
@@ -251,6 +318,7 @@ export class Screens {
       }
     }
     if (inp) {
+      this.padMenu(inp as Input);
       if (inp.pressed('pause')) {
         inp.consume('pause');
         if (this.cur === null) this.open('pause');
@@ -262,18 +330,31 @@ export class Screens {
     const c = this.cur;
     if (c === null) return;
     if (c === 'dialog') this.stepDialog(dt);
-    else if (c === 'map') {
-      if (this.map.dirty) this.drawMap();
-    } else if (this.dirty && (c === 'inventory' || c === 'quests' || c === 'shop' || c === 'bounties')) this.render();
+    else if (c === 'map') this.chart.update(); else if (this.dirty && (c === 'inventory' || c === 'quests' || c === 'shop' || c === 'bounties')) this.render();
     this.dirty = false;
   }
 
   private key(e: KeyboardEvent) {
     const c = this.cur;
-    if (c === null || e.repeat || e.metaKey) return;
+    if (c === null && e.code === 'KeyL' && !e.repeat && !e.metaKey && !e.ctrlKey) { this.open('chat'); return; }
+    if (c === null || e.repeat || e.metaKey || e.defaultPrevented || (e.code !== 'Tab' && e.target instanceof Element && e.target.closest('input, select, textarea'))) return;
     const code = e.code;
+    if (code === 'Tab') {
+      const focus = this.focusables();
+      const i = focus.indexOf(document.activeElement as HTMLElement);
+      if (focus.length && (i === -1 || (e.shiftKey && i === 0) || (!e.shiftKey && i === focus.length - 1))) {
+        e.preventDefault();
+        focus[e.shiftKey ? focus.length - 1 : 0].focus();
+      }
+      return;
+    }
+    if ((code === 'Enter' || code === 'Space') && e.target instanceof HTMLElement && e.target.getAttribute('role') === 'button') {
+      e.preventDefault();
+      e.target.click();
+      return;
+    }
     if (c === 'dialog') {
-      if (code === 'Enter' || code === 'Space' || code === 'KeyF') {
+      if ((code === 'Enter' || code === 'Space' || code === 'KeyF') && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
         this.dlgNext();
       } else if (code.startsWith('Digit')) {
@@ -287,7 +368,7 @@ export class Screens {
       }
     } else if (c === 'death') {
       if (code === 'Enter' || code === 'Space') this.act('rise', '', this.scr.death);
-    } else if ((HUB as readonly string[]).includes(c as string)) {
+    } else if (c !== 'map' && (HUB as readonly string[]).includes(c as string)) {
       const i = (HUB as readonly string[]).indexOf(c as string);
       if (code === 'KeyE' || code === 'ArrowRight') this.open(HUB[(i + 1) % HUB.length]);
       else if (code === 'KeyQ' || code === 'ArrowLeft') this.open(HUB[(i + HUB.length - 1) % HUB.length]);
@@ -309,6 +390,9 @@ export class Screens {
       case 'death': this.renderDeath(); break;
       case 'context': this.renderContext(); break;
       case 'chat': this.renderChat(); break;
+      case 'ending': this.renderEnding(); break;
+      case 'credits': this.renderCredits(); break;
+      case 'help': this.renderHelp(); break;
     }
   }
 
@@ -353,15 +437,16 @@ export class Screens {
       body = this.questBody();
     } else if (c === 'map') {
       title = 'Chart';
-      sub = esc(G.discovery?.areaName || (G.motor ? biomeNameAt(G.motor.pos.x, G.motor.pos.z) : ''));
-      body = `<div class="mapwrap"><canvas></canvas><div class="mapinfo"></div><div class="legend">${icon('p_quest')}<span>Quest</span>${icon('p_town')}<span>Town</span>${icon('p_spire')}<span>Signal spire</span>${icon('p_camp')}<span>Camp</span>${icon('arrow')}<span>You</span></div><div class="bt sm ghost recenter" data-act="map-center">${icon('lock')}Centre</div><div class="zoom"><div class="bt" data-act="map-zoom" data-arg="1.5">${icon('plus')}</div><div class="bt" data-act="map-zoom" data-arg="0.667"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></div></div></div>`;
+      sub = 'Signal Dunes';
+      body = this.chart.body();
     } else {
       title = 'Settings';
       body = `<div class="col main">${this.settingsBody()}</div>`;
     }
     const tabs = HUB_TABS.map(([id, ic, name, key]) => `<div class="tab${id === c ? ' on' : ''}" data-act="tab" data-arg="${id}">${icon(ic)}<span>${name}</span>${key ? `<span class="key">${key}</span>` : ''}</div>`).join('');
     const s = this.show('win', `<div class="dim" data-act="close"></div><div class="win paper">${this.head(title, sub)}<div class="tabs">${tabs}</div><div class="body">${body}</div></div>`);
-    if (c === 'map') this.setupMap(s);
+    if (c === 'map') this.chart.mount(s);
+    if (c === 'inventory') this.preview.mount(s.querySelector('.pack-preview canvas'));
   }
 
   // ---- pack -----------------------------------------------------------------------------------
@@ -369,7 +454,7 @@ export class Screens {
   private slotHtml(id: string, count: number, opts: { isNew?: boolean; up?: boolean; sel?: boolean; act?: string } = {}): string {
     const d = ITEMS[id];
     if (!d) return '<div class="slot"></div>';
-    return `<div class="slot has${opts.sel ? ' sel' : ''}" style="--rc:${RARITY_COLOR[d.rarity]}" data-act="${opts.act ?? 'item'}" data-arg="${id}">${icon(d.icon)}${count > 1 ? `<span class="ct">${count}</span>` : ''}${opts.isNew ? '<i class="nw"></i>' : ''}${opts.up ? '<span class="up">&#9650;</span>' : ''}${d.slot ? `<span class="lvl">${d.level}</span>` : ''}</div>`;
+    return `<div class="slot has${opts.sel ? ' sel' : ''}" style="--rc:${RARITY_COLOR[d.rarity]}" data-act="${opts.act ?? 'item'}" data-arg="${id}" aria-label="${esc(d.name)}" title="${esc(d.name)}">${icon(d.icon)}${count > 1 ? `<span class="ct">${count}</span>` : ''}${opts.isNew ? '<i class="nw"></i>' : ''}${opts.up ? '<span class="up">&#9650;</span>' : ''}${d.slot ? `<span class="lvl">${d.level}</span>` : ''}</div>`;
   }
 
   private invBody(): string {
@@ -381,7 +466,7 @@ export class Screens {
       const id: string | null = inv.equipped[s];
       const d = id ? ITEMS[id] : null;
       eq += d
-        ? `<div class="slot has${this.sel === id ? ' sel' : ''}" style="--rc:${RARITY_COLOR[d.rarity]}" data-act="item" data-arg="${id}">${icon(d.icon)}<span class="lvl">${d.level}</span><span class="lab">${SLOT_NAME[s]}</span></div>`
+        ? `<div class="slot has${this.sel === id ? ' sel' : ''}" style="--rc:${RARITY_COLOR[d.rarity]}" data-act="item" data-arg="${id}" aria-label="${esc(d.name)}" title="${esc(d.name)}">${icon(d.icon)}<span class="lvl">${d.level}</span><span class="lab">${SLOT_NAME[s]}</span></div>`
         : `<div class="slot empty">${icon(SLOT_ICON[s])}<span class="lab">${SLOT_NAME[s]}</span></div>`;
     }
     let bag = '';
@@ -390,10 +475,14 @@ export class Screens {
     let keys = '';
     for (const id in inv.keyItems) if (inv.keyItems[id] > 0) keys += this.slotHtml(id, inv.keyItems[id], { sel: this.sel === id });
     const st = r.stats, wm = r.getWeapon('melee'), wr = r.getWeapon('ranged');
-    const stats = `<div class="stats"><span>Health</span><b>${Math.round(r.hp)} / ${Math.round(r.maxHp)}</b>${wm ? `<span>Blade hit</span><b>${wm.hitDamage}</b>` : ''}${wr ? `<span>Ranged hit</span><b>${wr.hitDamage}</b>` : ''}<span>Defence</span><b>${Math.round(st.defence)}</b><span>Crit chance</span><b>${Math.round(st.critChance * 100)}%</b><span>Waterskin</span><b>${r.waterskin.charges} / ${r.waterskin.max}</b></div>`;
-    const main = `<div class="col main"><div class="h2">Equipped</div><div class="eq">${eq}</div><div class="h2">Pack<span class="bt sm ghost" data-act="sort">${icon('sort')}Sort</span></div><div class="grid">${bag}</div>${keys ? `<div class="h2">Kept close</div><div class="grid">${keys}</div>` : ''}<div class="h2">Level ${r.level}</div>${stats}</div>`;
+    const stat = (name: string, value: number | string) => `<div><span>${name}</span><strong>${value}</strong></div>`;
+    const stats = [stat('Health', `${Math.round(r.hp)} / ${Math.round(r.maxHp)}`), stat('Defence', Math.round(st.defence)),
+      wm ? stat('Blade damage', wm.hitDamage) : '', wr ? stat('Ranged damage', wr.hitDamage) : '',
+      stat('Critical chance', Math.round(st.critChance * 100) + '%'), stat('Waterskin', `${r.waterskin.charges} / ${r.waterskin.max}`)].join('');
+    const look = `<div class="pack-summary"><div class="pack-preview">${seal}<canvas role="img" aria-label="Current equipped heroine"></canvas><div class="pack-turn"><button type="button" data-act="pack-turn" data-arg="-1" aria-label="Rotate heroine left">‹</button><button type="button" data-act="pack-turn" data-arg="1" aria-label="Rotate heroine right">›</button></div></div><div class="pack-stats"><div class="pack-level">Level ${r.level}</div><div class="pack-name">Wanderer</div><div class="pack-numbers">${stats}</div></div></div>`;
+    const main = `<div class="col main pack-main">${look}<div class="h2">Equipped</div><div class="eq">${eq}</div><div class="h2">Pack<button type="button" class="bt sm ghost" data-act="sort">${icon('sort')}Sort</button></div><div class="grid">${bag}</div>${keys ? `<div class="h2">Kept close</div><div class="grid">${keys}</div>` : ''}</div>`;
     const d = this.sel ? ITEMS[this.sel] : null;
-    return main + `<div class="col side">${d && r.countItem(d.id) > 0 ? this.itemCard(d, 'pack') : this.ui.layout === 'portrait' ? '' : '<div class="empty">Choose something from your pack.</div>'}</div>`;
+    return main + `<div class="col side pack-detail">${d && r.countItem(d.id) > 0 ? this.itemCard(d, 'pack') : ''}</div>`;
   }
 
   private itemCard(d: ItemDef, ctx: 'pack' | 'buy' | 'sell', extra = ''): string {
@@ -428,86 +517,139 @@ export class Screens {
       if (d.slot) btns += eqSlot ? `<div class="bt ghost" data-act="unequip" data-arg="${eqSlot}">Unequip</div>` : `<div class="bt gold${low ? ' dis' : ''}" data-act="equip" data-arg="${d.id}">${icon('check')}Equip</div>`;
       if (d.use) btns += `<div class="bt${low ? ' dis' : ''}" data-act="use" data-arg="${d.id}">${d.use.type === 'mount' ? 'Use' : d.kind === 'consumable' ? 'Eat' : 'Use'}</div>`;
     }
-    return `<div class="card" style="--rcd:${RARITY_INK[d.rarity]}"><div class="rar">${RARITY_NAME[d.rarity as Rarity]} ${KIND_NAME[d.kind] ?? ''}${d.slot ? ` &middot; Level ${d.level}` : ''}</div><div class="hero"><div class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${icon(d.icon)}</div><div><div class="h1">${esc(d.name)}</div>${big}</div></div>${kv ? `<div class="kv">${kv}</div>` : ''}${cur ? `<div class="note">Compared with ${esc(cur.name)}</div>` : eqSlot ? '<div class="note">Equipped</div>' : ''}${low ? `<div class="note" style="color:#b02a18">Requires level ${d.reqLevel}</div>` : ''}<div class="cardbtns">${btns}${extra}</div>${d.special ? `<div class="spec">${esc(d.special)}</div>` : ''}<div>${esc(d.desc)}</div>${d.flavor ? `<div class="flav">${esc(d.flavor)}</div>` : ''}</div>`;
+    return `<div class="card item-card" data-kind="${d.kind}" style="--rcd:${RARITY_INK[d.rarity]}"><div class="rar">${RARITY_NAME[d.rarity as Rarity]} ${KIND_NAME[d.kind] ?? ''}${d.slot ? ` &middot; Level ${d.level}` : ''}</div><div class="hero"><div class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${icon(d.icon)}</div><div><div class="h1">${esc(d.name)}</div>${big}</div></div>${kv ? `<div class="kv">${kv}</div>` : ''}${cur ? `<div class="note">Compared with ${esc(cur.name)}</div>` : eqSlot ? '<div class="note">Equipped</div>' : ''}${low ? `<div class="note" style="color:#b02a18">Requires level ${d.reqLevel}</div>` : ''}<div class="cardbtns">${btns}${extra}</div>${d.special ? `<div class="spec">${esc(d.special)}</div>` : ''}<div>${esc(d.desc)}</div>${d.flavor ? `<div class="flav">${esc(d.flavor)}</div>` : ''}</div>`;
   }
 
   // ---- journal --------------------------------------------------------------------------------
 
   private questBody(): string {
-    const q = G.quests;
-    const j = q?.journal?.();
-    if (!j) return '<div class="col main"><div class="empty">No journal yet.</div></div>';
-    const all: any[] = [...j.active, ...j.completed];
-    if (!this.selQuest || !all.some((e) => e.id === this.selQuest)) this.selQuest = j.active[0]?.id ?? j.completed[0]?.id ?? null;
-    const row = (e: any) => `<div class="li ${e.kind}${e.id === this.selQuest ? ' sel' : ''}${e.status === 'active' ? '' : ' dis'}" data-act="quest" data-arg="${e.id}"><div class="pin">${icon(e.status === 'active' ? QUEST_PIN[e.kind] ?? 'p_side' : 'check')}</div><div><div class="lt">${esc(e.title)}</div><div class="ls">${e.kind === 'main' ? (e.chapter ? `Chapter ${e.chapter}` : 'Main quest') : e.kind === 'side' ? 'Side quest' : e.kind === 'bounty' ? 'Bounty' : 'Happening'}${e.level ? ` &middot; Level ${e.level}` : ''}${e.region ? ` &middot; ${esc(String(e.region).replace(/^./, (ch) => ch.toUpperCase()))}` : ''}</div></div>${e.tracked && e.status === 'active' ? '<div class="lr"><span class="badge gold">Tracked</span></div>' : ''}</div>`;
-    let list = `<div class="h2">Active</div>${j.active.length ? j.active.map(row).join('') : '<div class="empty">The road is quiet.</div>'}`;
-    if (j.completed.length) list += `<div class="h2" style="margin-top:2rem">Finished</div>${j.completed.map(row).join('')}`;
-    const cc = G.collectibles?.counts?.();
-    if (cc) {
-      const names: Record<string, string> = { shard: 'Signal shards', tablet: 'Echo tablets', vista: 'Vistas', cache: 'Caches' };
-      list += '<div class="h2" style="margin-top:2rem">Discoveries</div><div class="prog">' + Object.keys(cc).map((k) => `<div><b>${cc[k].have}</b> / ${cc[k].total}<small>${names[k] ?? k}</small><u><i style="--v:${cc[k].total ? cc[k].have / cc[k].total : 0}"></i></u></div>`).join('') + '</div>';
-    }
-    const e = all.find((x) => x.id === this.selQuest);
-    let side = '';
-    if (e) {
-      const steps = e.steps.map((s: any, i: number) => {
-        const curStep = e.status === 'active' && i === e.steps.length - 1;
-        const objs = curStep ? `<ul class="steps objs">${e.objectives.map((o: any) => `<li class="${o.done ? 'done' : 'cur'}">${esc(o.text)}${o.need > 1 ? ` <b style="display:inline;font:700 1.25rem var(--f-u)">${Math.min(o.have, o.need)}/${o.need}</b>` : ''}</li>`).join('')}</ul>` : '';
-        return `<li class="${curStep ? 'cur' : 'done'}"><b>${esc(s.title)}</b>${esc(s.journal)}${objs}</li>`;
-      }).reverse().join('');
-      side = `<span class="badge${e.kind === 'main' ? ' gold' : e.kind === 'bounty' ? ' red' : ''}">${e.kind === 'main' ? 'Main quest' : e.kind}</span><div class="h1" style="margin-top:0.6rem">${esc(e.title)}</div><div class="it">${esc(e.summary)}</div><ul class="steps">${steps}</ul>${e.status === 'active' ? `<div class="cardbtns"><div class="bt${e.tracked ? ' ghost' : ' gold'}" data-act="track" data-arg="${e.id}">${icon('p_quest')}${e.tracked ? 'Stop tracking' : 'Track'}</div></div>` : ''}`;
-    }
-    return `<div class="col main">${list}</div><div class="col side">${side}</div>`;
+    return journalBody({ tab: this.journalTab, quest: this.selQuest, find: this.selectedFind,
+      puzzleHints: this.wrongNotes, observations: this.observations, conversations: this.conversations });
+  }
+
+  private fieldClue(name: string): string {
+    if (/Clatter/i.test(name)) return 'When the pale claw lodges, the lash has a short opening. The back of its cut carries you uphill.';
+    if (/Pale Howler/i.test(name)) return 'The pale throat swells before it calls. Break the call before the pack closes.';
+    if (/Gilt Finback|Greyfin/i.test(name)) return 'Watch the split track. Firm ground stops the sand from carrying the false fin.';
+    if (/Gilded Warden/i.test(name)) return 'The hinged shield declares its protected side. Cross behind it when it plants.';
+    if (/Ray|Carrion/i.test(name)) return 'Read the shadow under the dive. Moving sideways lets the wing pass before it climbs.';
+    if (/Rusk/i.test(name)) return 'His lance declares the lane. At the end of a pass the rider can be caught with the lash.';
+    if (/Tyrant|Golem/i.test(name)) return 'The bright branch leads to the strike. The dim flank opens as the charge goes through the ground.';
+    if (/Cantor/i.test(name)) return 'The raised hand takes a breath of dust before the ring. The missing beat opens the chest.';
+    return '';
+  }
+
+  private stopReplay() {
+    for (const timer of this.replayTimers) clearTimeout(timer);
+    this.replayTimers.length = 0;
+  }
+
+  private replayVoices(raw: string) {
+    this.stopReplay();
+    if (!raw) { G.collectibles?.playVoices?.(); return; }
+    const voices = raw.split(',').map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i <= 4).slice(0, 5);
+    if (!voices.length) { G.collectibles?.playVoices?.(); return; }
+    const matches = this.layer.querySelectorAll<HTMLElement>('.scr.on .voice-strip li');
+    const pitch = [.8, .9, 1.06, 1.2];
+    voices.forEach((voice, i) => {
+      this.replayTimers.push(window.setTimeout(() => {
+        for (const mark of matches) mark.classList.toggle('sounding', Number(mark.dataset.voice) === voice);
+        if (voice < 4) G.audio?.play?.('signal_ping', { vol: .45, pitch: pitch[voice] });
+      }, 440 * i));
+    });
+    this.replayTimers.push(window.setTimeout(() => { for (const mark of matches) mark.classList.remove('sounding'); }, 440 * voices.length + 130));
   }
 
   // ---- settings -------------------------------------------------------------------------------
 
   private settingsBody(): string {
+    return optionsBody(this.ui.settings, this.optionPage, this.bindingKind, this.bindPending, this.bindStatus);
+  }
+
+  private settingInput(e: Event) {
+    const input = e.target;
+    if (!(input instanceof HTMLInputElement) || !input.dataset.setting || this.cur !== 'settings') return;
+    const key = input.dataset.setting as keyof UISettings;
     const s = this.ui.settings;
-    const slider = (key: string, v: number, label: string) => `<div class="slider" data-set="${key}" style="--v:${clamp01(v).toFixed(3)}"><i></i><u></u><b>${label}</b></div>`;
-    const toggle = (key: string, on: boolean) => `<div class="toggle${on ? ' on' : ''}" data-act="toggle" data-arg="${key}"></div>`;
-    const q = s.quality < 0 ? G.quality?.tier ?? 2 : s.quality;
-    const changed = s.quality >= 0 && s.quality !== (G.quality?.tier ?? s.quality);
-    return `<div class="h2">Controls</div><div class="set">
-      <label>Look sensitivity<small>Camera speed for touch, mouse and pad</small></label>${slider('sens', (s.sens - 0.3) / 2.2, s.sens.toFixed(2) + 'x')}
-      <label>Invert vertical look</label>${toggle('invertY', s.invertY)}
-      <label>Left-handed controls<small>Mirror the stick and the buttons</small></label>${toggle('lefty', s.lefty)}
-      <label>Gyro aiming<small>Tilt the phone to fine-aim while sighted</small></label>${toggle('gyro', s.gyro)}
-    </div><div class="h2" style="margin-top:2.4rem">Picture</div><div class="set">
-      <label>Quality<small>${changed ? 'Restart to apply the new quality' : 'Lower it if the game stutters'}</small></label><div class="seg">${QUALITY.map((n, i) => `<span class="${i === q ? 'on' : ''}" data-act="quality" data-arg="${i}">${n}</span>`).join('')}</div>
-      ${changed ? '<label></label><div class="bt sm gold" data-act="reload" style="justify-self:end">Restart now</div>' : ''}
-    </div><div class="h2" style="margin-top:2.4rem">Sound</div><div class="set">
-      <label>Master volume</label>${slider('master', s.master, Math.round(s.master * 100) + '%')}
-      <label>Music</label>${slider('music', s.music, Math.round(s.music * 100) + '%')}
-      <label>Effects</label>${slider('sfx', s.sfx, Math.round(s.sfx * 100) + '%')}
-    </div>`;
+    if (input.type === 'range') {
+      const range = NUMBER_RANGES[key];
+      if (!range || !Number.isFinite(input.valueAsNumber)) return;
+      const value = Math.min(range[1], Math.max(range[0], input.valueAsNumber));
+      (s as unknown as Record<string, number>)[key] = value;
+      const output = input.nextElementSibling;
+      if (output) output.textContent = settingValue(key, value);
+    } else if (input.type === 'checkbox' && typeof s[key] === 'boolean') {
+      (s as unknown as Record<string, boolean>)[key] = input.checked;
+      if (key === 'gyro' && input.checked) {
+        void (G.input as Input).enableGyro?.().then((ok) => {
+          if (ok || !s.gyro) return;
+          s.gyro = false;
+          this.ui.applySettings();
+          if (input.isConnected) input.checked = false;
+          this.ui.toast('Motion aiming is unavailable.', 'warn');
+        });
+      }
+    }
+    this.ui.applySettings();
   }
 
-  private sliderDown(e: PointerEvent) {
-    const t = (e.target as HTMLElement).closest<HTMLElement>('.slider');
-    if (!t || !t.dataset.set) return;
-    const r = t.getBoundingClientRect();
-    this.drag = { el: t, key: t.dataset.set as keyof UISettings, left: r.left, width: Math.max(1, r.width) };
-    this.sliderMove(e);
+  private captureBinding = (e: KeyboardEvent) => {
+    const waiting = this.bindPending;
+    if (!waiting || e.repeat || this.cur !== 'settings') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.code === 'Escape') { this.bindPending = null; this.bindStatus = ''; this.render(); }
+    else if (waiting.kind === 'keys' && !e.metaKey && !e.altKey) this.assignKey(e.code);
+  };
+
+  private assignKey(code: string) {
+    const action = this.bindPending?.action;
+    if (!action || !canBindKey(code)) {
+      this.bindStatus = 'That input is reserved. Choose another.';
+      this.render();
+      return;
+    }
+    const s = this.ui.settings;
+    const old = s.keyBindings[action] ?? KEY_DEFAULTS[action][0];
+    const owner = (G.input as Input).keyOwner?.(code);
+    s.keyBindings = { ...s.keyBindings, ...(owner && owner !== action ? { [owner]: old } : null), [action]: code };
+    this.bindStatus = `${ACTION_NAMES[action]} updated.`;
+    this.bindPending = null;
+    this.ui.applySettings();
+    this.render();
   }
 
-  private sliderMove(e: PointerEvent) {
-    const d = this.drag;
-    if (!d) return;
-    const v = clamp01((e.clientX - d.left) / d.width);
-    const s = this.ui.settings as unknown as Record<string, number>;
-    const val = d.key === 'sens' ? Math.round((0.3 + v * 2.2) * 20) / 20 : Math.round(v * 20) / 20;
-    if (s[d.key] === val) return;
-    s[d.key] = val;
-    d.el.style.setProperty('--v', (d.key === 'sens' ? (val - 0.3) / 2.2 : val).toFixed(3));
-    d.el.lastElementChild!.textContent = d.key === 'sens' ? val.toFixed(2) + 'x' : Math.round(val * 100) + '%';
-    this.ui.applySettings(false);
+  private assignPad(button: number) {
+    const action = this.bindPending?.action;
+    if (!action || button < 0 || button >= PAD_LABELS.length) return;
+    const s = this.ui.settings;
+    const old = s.padBindings[action] ?? PAD_DEFAULTS[action];
+    const owner = ALL_ACTIONS.find((key) => (s.padBindings[key] ?? PAD_DEFAULTS[key]) === button);
+    s.padBindings = { ...s.padBindings, ...(owner && owner !== action ? { [owner]: old } : null), [action]: button };
+    this.bindStatus = `${ACTION_NAMES[action]} updated.`;
+    this.bindPending = null;
+    this.ui.applySettings();
+    this.render();
   }
 
-  private sliderUp() {
-    if (!this.drag) return;
-    this.drag = null;
-    this.ui.applySettings(true);
+  private focusables(): HTMLElement[] {
+    return [...this.layer.querySelectorAll<HTMLElement>('.scr.on button:not(:disabled), .scr.on input:not(:disabled), .scr.on [role="button"][tabindex="0"], .scr.on canvas[tabindex="0"], .scr.on summary')].filter((control) => control.getClientRects().length && control.getAttribute('aria-disabled') !== 'true');
+  }
+
+  private padMenu(input: Input) {
+    if (!this.cur || input.device !== 'gamepad') return;
+    const pad = input.gamepad;
+    if (!pad) return;
+    if (this.bindPending?.kind === 'pad' && pad.pressedButton >= 0) { this.assignPad(pad.pressedButton); return; }
+    if (pad.pressed(1)) { this.close(); return; }
+    const focus = this.focusables();
+    const index = focus.indexOf(document.activeElement as HTMLElement);
+    if (pad.pressed(12) || pad.pressed(14)) focus[(index - 1 + focus.length) % focus.length]?.focus();
+    else if (pad.pressed(13) || pad.pressed(15)) focus[(index + 1) % focus.length]?.focus();
+    else if (pad.pressed(0)) {
+      if (this.cur === 'dialog' && index < 0) this.dlgNext();
+      else (focus[index] ?? focus[0])?.click();
+    }
   }
 
   // ---- pause ----------------------------------------------------------------------------------
@@ -516,8 +658,15 @@ export class Screens {
     const r = G.rpg, m = G.motor;
     const info = saveInfo();
     const ago = info ? Math.max(0, Math.round((Date.now() - info.savedAt) / 60000)) : -1;
-    const hub = (act: string, arg: string, ic: string, name: string) => `<div class="hubb" data-act="${act}" data-arg="${arg}">${icon(ic)}${name}</div>`;
-    this.show('small', `<div class="dim" data-act="close"></div><div class="win small paper">${this.head('Paused', '', false)}<div class="body"><div class="col main"><div class="h1">${esc(G.discovery?.areaName || (m ? biomeNameAt(m.pos.x, m.pos.z) : 'Signal Dunes'))}</div><div class="muted">Level ${r?.level ?? 1}${ago >= 0 ? ` &middot; saved ${ago < 1 ? 'just now' : ago + ' min ago'}` : ''}</div><div class="hub">${hub('close', '', 'next', 'Resume')}${hub('tab', 'inventory', 'bag', 'Pack')}${hub('tab', 'quests', 'journal', 'Journal')}${hub('tab', 'map', 'map', 'Chart')}${hub('tab', 'chat', 'journal', 'Road Channel' + (this.ui.chatUnread ? ` · ${this.ui.chatUnread}` : ''))}${hub('tab', 'settings', 'settings', 'Settings')}${hub('title', '', 'back', 'Title')}</div><div class="unstuck"><div class="bt sm ghost" data-act="unstuck">Unstuck</div><small>Caught in the rocks? Press again to go back to your last rest.</small></div></div></div></div>`);
+    const hub = (act: string, arg: string, ic: string, name: string) => `<button type="button" class="hubb" data-act="${act}" data-arg="${arg}">${icon(ic)}<span>${name}</span></button>`;
+    const extra = G.trials?.current ? hub('leave-memory', '', 'back', 'Leave memory') : (G.journey?.completed || G.story?.has?.('game_complete')) ? hub('tab', 'ending', 'star', 'Journey record') : '';
+    const retry = G.story?.has?.('dry_run_retry') ? hub('retry-race', '', 'mount', 'Retry the Dry Run') : '';
+    const area = G.discovery?.areaName || (m ? biomeNameAt(m.pos.x, m.pos.z) : 'Signal Dunes');
+    this.show('small', `<div class="dim" data-act="close"></div><div class="win small paper pause-window">${this.head('Paused', '', false)}<div class="body"><div class="col main"><div class="h1">${esc(area)}</div><div class="muted">Level ${r?.level ?? 1}${ago >= 0 ? ` · saved ${ago < 1 ? 'just now' : ago + ' min ago'}` : ''}</div><div class="hub">${hub('close', '', 'next', 'Resume')}${hub('tab', 'inventory', 'bag', 'Pack')}${hub('tab', 'quests', 'journal', 'Journal')}${hub('tab', 'map', 'map', 'Chart')}${hub('tab', 'chat', 'talk', 'Road Channel' + (this.ui.chatUnread ? ` · ${this.ui.chatUnread}` : ''))}${hub('tab', 'settings', 'settings', 'Settings')}${hub('tab', 'help', 'journal', 'Controls')}${extra}${retry}</div><div class="pause-footer"><button type="button" class="bt ghost" data-act="unstuck">Unstuck</button><button type="button" class="bt ghost" data-act="title">Title screen</button></div></div></div></div>`);
+  }
+
+  private renderHelp() {
+    this.show('help', `<div class="dim" data-act="close"></div><div class="win paper help-window">${this.head('Controls', '', false)}<div class="body"><div class="col main">${controlGuide()}<button type="button" class="bt ghost" data-act="tab" data-arg="settings">Change controls</button></div></div></div>`);
   }
 
   // ---- shop -----------------------------------------------------------------------------------
@@ -526,6 +675,7 @@ export class Screens {
     const r = G.rpg, id = this.shopId;
     if (!r || !id) return;
     const def = SHOPS[id], shops = r.shops, tab = this.shopTab;
+    const crafting: { id: string; name: string; item: string; price: number; desc: string; materials: { name: string; have: number; need: number }[]; reason?: string }[] = r.crafting?.list?.(id) ?? [];
     let rows = '', card = '';
     if (tab === 'buy') {
       const list = shops.listing(id);
@@ -555,30 +705,45 @@ export class Screens {
         card = this.itemCard(ITEMS[b.id], 'sell', `<div class="bt gold" data-act="sell" data-arg="1">Sell &middot; ${one}</div>${b.count > 1 ? `<div class="bt" data-act="sell" data-arg="${b.count}">Sell all &middot; ${shops.sellValue(b.id, b.count)}</div>` : ''}`);
       }
       rows = `<div class="row" style="margin-bottom:1rem"><div class="bt sm ghost" data-act="sell-mats">Sell all materials</div></div>` + rows;
+    } else if (tab === 'craft') {
+      if (!crafting.some((entry) => entry.id === this.shopSel)) this.shopSel = crafting[0]?.id ?? null;
+      rows = crafting.map((work) => `<button type="button" class="li${work.id === this.shopSel ? ' sel' : ''}" data-act="shop-sel" data-arg="${esc(work.id)}"><span class="slot has">${icon(ITEMS[work.item]?.icon ?? 'bag')}</span><span><span class="lt">${esc(work.name)}</span><span class="ls">${esc(work.reason ?? 'Ready')}</span></span><span class="lr">${price(work.price)}</span></button>`).join('');
+      const entry = crafting.find((work) => work.id === this.shopSel);
+      if (entry) {
+        const list = entry.materials.map((mat) => `<li><span>${esc(mat.name)}</span><b>${mat.have} / ${mat.need}</b></li>`).join('');
+        card = `<div class="card craft-card"><div class="h1">${esc(entry.name)}</div><p>${esc(entry.desc)}</p><ul>${list}</ul>${entry.reason ? `<div class="note">${esc(entry.reason)}</div>` : ''}<button type="button" class="bt gold" data-act="craft" data-arg="${esc(entry.id)}"${entry.reason ? ' disabled' : ''}>${icon('coin')}Craft · ${entry.price}</button></div>`;
+      }
     } else {
       const list = shops.buybackList;
+      if (list.length && (this.shopSel === null || !list[Number(this.shopSel)])) this.shopSel = '0';
       list.forEach((b: any, i: number) => {
         const d = ITEMS[b.id];
-        if (d) rows += `<div class="li" data-act="buyback" data-arg="${i}"><div class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${icon(d.icon)}${b.count > 1 ? `<span class="ct">${b.count}</span>` : ''}</div><div><div class="lt">${esc(d.name)}</div><div class="ls">Tap to buy back</div></div><div class="lr">${price(b.price, r.gold >= b.price)}</div></div>`;
+        if (d) rows += `<div class="li${this.shopSel === String(i) ? ' sel' : ''}" data-act="shop-sel" data-arg="${i}"><div class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${icon(d.icon)}${b.count > 1 ? `<span class="ct">${b.count}</span>` : ''}</div><div><div class="lt">${esc(d.name)}</div><div class="ls">${b.count || 1} in this lot</div></div><div class="lr">${price(b.price, r.gold >= b.price)}</div></div>`;
       });
       if (!list.length) rows = '<div class="empty">Nothing sold this visit.</div>';
+      const i = Number(this.shopSel); const entry = list[i]; const d = entry ? ITEMS[entry.id] : null;
+      if (d) card = this.itemCard(d, 'buy', `<button type="button" class="bt gold" data-act="buyback" data-arg="${i}"${r.gold < entry.price ? ' disabled' : ''}>Buy back · ${entry.price}</button>`);
     }
-    const tabs = ([['buy', 'coin', 'Buy'], ['sell', 'bag', 'Sell'], ['back', 'back', 'Buy back']] as const).map(([t, ic, n]) => `<div class="tab${t === tab ? ' on' : ''}" data-act="shop-tab" data-arg="${t}">${icon(ic)}<span>${n}</span></div>`).join('');
-    this.show('shop', `<div class="dim" data-act="close"></div><div class="win paper">${this.head(esc(def.name), '')}<div class="tabs">${tabs}</div><div class="body"><div class="col main"><div class="it" style="margin-bottom:1.2rem">&ldquo;${esc(def.greeting)}&rdquo;</div>${rows}</div><div class="col side">${card}</div></div></div>`);
+    const pages = [['buy', 'coin', 'Buy'], ['sell', 'bag', 'Sell'], ['back', 'back', 'Buy back']];
+    if (crafting.length) pages.push(['craft', 'w_scimitar', 'Craft']);
+    const tabs = pages.map(([t, ic, n]) => `<button type="button" class="tab${t === tab ? ' on' : ''}" data-act="shop-tab" data-arg="${t}" aria-pressed="${tab === t}">${icon(ic)}<span>${n}</span></button>`).join('');
+    this.show('shop', `<div class="dim" data-act="close"></div><div class="win paper shop-window">${this.head(esc(def.name), '')}<div class="tabs">${tabs}</div><div class="body"><div class="col main shop-list">${rows}</div><div class="col side shop-detail">${card}</div></div></div>`);
   }
 
   // ---- bounty board ---------------------------------------------------------------------------
 
   private renderBoard() {
     const list: any[] = G.bounties?.list?.() ?? [];
-    const posters = list.map((b, i) => {
+    const posters = list.map((b) => {
       const lines = (b.poster?.[0] ?? []).map((l: string) => `<p>${esc(l)}</p>`).join('');
       const btn = b.state === 'offered' ? `<div class="bt" data-act="bounty-take" data-arg="${b.id}">Take the notice</div>`
         : b.state === 'ready' ? `<div class="bt gold" data-act="bounty-claim" data-arg="${b.id}">${icon('coin')}Claim reward</div>`
         : b.state === 'active' ? '<div class="bt ghost dis">Hunt in progress</div>' : '';
-      return `<div class="poster${b.state === 'done' ? ' done' : ''}" style="--rot:${((i * 37) % 5) * 0.5 - 1}deg"><div class="wl">${b.kind === 'elite' ? 'Wanted' : 'Notice'} &middot; Level ${b.level}</div><div class="sk2">${icon(b.kind === 'elite' ? 'skull' : 'bounty')}</div><div class="pn">${esc(b.title)}</div>${lines}<div class="rw"><span>${icon('coin')}${b.gold}</span><span>${icon('star')}${b.xp} XP</span></div>${btn}${b.state === 'done' ? '<div class="stamp">Paid</div>' : b.state === 'active' ? '<div class="stamp" style="border-color:#27467a;color:#27467a">Taken</div>' : ''}</div>`;
+      const best = b.record?.best ? `Best ${formatDuration(b.record.best)}${b.record.stamps ? ` · ${b.record.stamps} mastery knots` : ''}` : '';
+      return `<article class="poster${b.state === 'done' ? ' done' : ''}"><div class="wl">Level ${b.level}${b.state === 'done' ? ' · Paid' : b.state === 'active' ? ' · Taken' : ''}</div><canvas width="320" height="136" data-witness="${esc(b.id)}" role="img" aria-label="Witness sketch for ${esc(b.title.replace(/^Wanted: /i, ''))}"></canvas><div class="pn">${esc(b.title.replace(/^Wanted: /i, ''))}</div>${lines}${b.clause ? `<p class="mastery-clause">${esc(b.clause)}</p>` : ''}${best ? `<p class="hunt-best">${esc(best)}</p>` : ''}${b.gold || b.xp ? `<div class="rw"><span>${icon('coin')}${b.gold}</span><span>${icon('star')}${b.xp} XP</span></div>` : ''}${btn}</article>`;
     }).join('');
-    this.show('board', `<div class="dim" data-act="close"></div><div class="win paper">${this.head('Bounty Board', 'Lastwater')}<div class="body"><div class="col main">${posters ? `<div class="board">${posters}</div>` : '<div class="empty">The board is bare. Come back when the caravans are in.</div>'}</div></div></div>`);
+    const screen = this.show('board', `<div class="dim" data-act="close"></div><div class="win paper">${this.head('Bounty Board', 'Lastwater')}<div class="body"><div class="col main">${posters ? `<div class="board">${posters}</div>` : '<div class="empty">The board is bare. Come back when the caravans are in.</div>'}</div></div></div>`);
+    for (const canvas of screen.querySelectorAll<HTMLCanvasElement>('[data-witness]')) witnessDrawing(canvas, canvas.dataset.witness ?? '');
   }
 
   // ---- dialogue -------------------------------------------------------------------------------
@@ -586,18 +751,24 @@ export class Screens {
   private renderDialog() {
     const v = G.dialog?.current;
     if (!v) return;
+    if (v !== this.dlgView) {
+      const recent = this.conversations.at(-1);
+      if (!recent || recent.speaker !== v.speaker || recent.text !== v.text) this.conversations.push({ speaker: v.speaker, text: v.text });
+      if (this.conversations.length > 60) this.conversations.shift();
+    }
     this.dlgView = v;
     this.dlgText = v.text;
     this.dlgN = 0;
     this.dlgShown = -1;
     this.dlgDone = false;
     const you = /^you$/i.test(v.speaker) || v.speaker === G.player?.name;
-    const s = this.show('dlg', `<div class="dim"></div><div class="dbox paper typing" data-act="dlg-next"><div class="who${you ? ' you' : ''}">${esc(v.speaker)}${v.title && !you ? `<small>${esc(v.title)}</small>` : ''}</div><div class="txt"><span class="a"></span><span class="rest"></span></div><div class="choices"></div><div class="more"></div><div class="hint">${this.ui.layout === 'desktop' ? 'Space to continue' : 'Tap to continue'}</div></div>`);
+    const s = this.show('dlg', `<div class="dim"></div><div class="dbox paper typing" data-act="dlg-next"><div class="who${you ? ' you' : ''}">${esc(v.speaker)}${v.title && !you ? `<small>${esc(v.title)}</small>` : ''}</div><div class="txt"><span class="a"></span><span class="rest" aria-hidden="true"></span></div><div class="choices"></div><div class="more"></div><div class="dialogue-nav"><button type="button" data-act="dlg-next">Continue ${icon('next')}</button><button type="button" data-act="dlg-skip">Skip to choice</button></div></div>`);
     this.dlgBox = s.querySelector('.dbox');
     this.dlgA = s.querySelector('.a');
     this.dlgRest = s.querySelector('.rest');
     this.dlgRest!.textContent = v.text;
     this.dlgA!.style.whiteSpace = this.dlgRest!.style.whiteSpace = 'pre-line';
+    if (this.ui.settings.dialogueInstant) this.dlgFinish();
   }
 
   private stepDialog(dt: number) {
@@ -630,7 +801,7 @@ export class Screens {
     const plain = ch.length === 0 || (ch.length === 1 && !ch[0].tag && ch[0].text === 'Continue');
     if (!plain) {
       box.classList.add('pick');
-      box.querySelector('.choices')!.innerHTML = ch.map((c, i) => `<div class="choice ${c.tag ?? ''}" data-act="dlg-choice" data-arg="${i}"><span class="n">${i + 1}</span>${icon(CHOICE_ICON[c.tag ?? ''] ?? 'talk')}<span>${esc(c.text)}</span></div>`).join('');
+      box.querySelector('.choices')!.innerHTML = ch.map((c, i) => `<button type="button" class="choice ${c.tag ?? ''}" data-act="dlg-choice" data-arg="${i}"><span class="n" aria-hidden="true">${i + 1}</span>${icon(CHOICE_ICON[c.tag ?? ''] ?? 'talk')}<span>${esc(c.text)}</span></button>`).join('');
     }
   }
 
@@ -642,7 +813,7 @@ export class Screens {
       return;
     }
     const ch = this.dlgView?.choices ?? [];
-    if (ch.length > 1) return; // must pick
+    if (ch.length > 1 || (ch.length === 1 && (ch[0].tag || ch[0].text !== 'Continue'))) return;
     const before = d.current;
     d.advance();
     if (d.current === before && d.isOpen) d.close();
@@ -672,7 +843,15 @@ export class Screens {
 
   private renderDeath() {
     const line = DEATH_LINES[(G.rpg?.counters?.deaths ?? 0) % DEATH_LINES.length];
-    this.show('death', `<div class="dim"></div><h1>The sand takes you</h1><p>${line}</p><div class="bt" data-act="rise">Rise at the last camp</div>`);
+    this.show('death', deathBody(this.deathCause, String(G.deathHint || line), !!G.trials?.current));
+  }
+
+  private renderEnding() {
+    this.show('ending', endingBody());
+  }
+
+  private renderCredits() {
+    this.show('credits', creditsBody(this.ui.settings.reduceMotion));
   }
 
   // ============================================================================== actions
@@ -699,12 +878,30 @@ export class Screens {
         return;
       }
       case 'tab': G.audio?.play?.('ui_tab'); this.open(arg as Panel); return;
-      case 'item': this.sel = this.sel === arg && this.ui.layout === 'portrait' ? null : arg; break;
+      case 'item': this.sel = this.sel === arg ? null : arg; break;
       case 'equip': if (r.equip(arg)) this.sel = arg; break;
       case 'unequip': r.unequip(arg); break;
       case 'use': if (!r.useItem(arg)) this.ui.toast('That would do nothing right now.', 'warn'); break;
       case 'sort': r.sortBag(); break;
+      case 'pack-turn': this.preview.turn(Number(arg)); return;
       case 'quest': this.selQuest = arg; break;
+      case 'journal-view': this.journalTab = arg as JournalTab; this.stopReplay(); break;
+      case 'journal-find': this.selectedFind = arg; break;
+      case 'journal-chart': {
+        const find = G.collectibles?.def?.(arg);
+        if (!find || !G.collectibles?.isFound?.(arg)) return;
+        this.ui.chartPin = { x: find.x, z: find.z, y: find.y, label: find.name, kind: 'side', questId: `find-${arg}` };
+        this.open('map');
+        return;
+      }
+      case 'vista-route': {
+        const trail = G.collectibles?.vistaRoutes?.().find((entry: { vista: string }) => entry.vista === arg);
+        if (!trail) return;
+        this.ui.chartPin = { x: trail.x, z: trail.z, label: trail.name, kind: 'side', questId: 'vista-trail' };
+        this.open('map');
+        return;
+      }
+      case 'replay-voices': this.replayVoices(arg); return;
       case 'track': {
         const j = G.quests.journal();
         const e = j.active.find((x: any) => x.id === arg);
@@ -717,14 +914,32 @@ export class Screens {
         this.ui.applySettings();
         break;
       }
+      case 'option-page': this.optionPage = arg as OptionPage; this.bindPending = null; this.bindStatus = ''; break;
+      case 'bind-device': this.bindingKind = arg as BindingKind; this.bindPending = null; this.bindStatus = ''; break;
+      case 'bind':
+        if (ALL_ACTIONS.includes(arg as Action)) this.bindPending = { action: arg as Action, kind: this.bindingKind };
+        this.bindStatus = '';
+        break;
+      case 'bind-reset':
+        if (this.bindingKind === 'keys') this.ui.settings.keyBindings = {};
+        else this.ui.settings.padBindings = {};
+        this.bindPending = null;
+        this.bindStatus = 'Defaults restored.';
+        this.ui.applySettings();
+        break;
       case 'quality': this.ui.settings.quality = parseInt(arg, 10); this.ui.applySettings(); break;
       case 'reload': {
+        if (this.cur !== 'title' && !this.fromTitle && !G.trials?.current) saveGame();
         const u = new URL(location.href);
-        u.searchParams.set('q', String(this.ui.settings.quality));
+        if (this.ui.settings.quality < 0) u.searchParams.delete('q');
+        else u.searchParams.set('q', String(this.ui.settings.quality));
         location.href = u.toString();
         return;
       }
       case 'title': this.open('title'); return;
+      case 'end-credits': this.open('credits'); return;
+      case 'leave-memory': G.trials?.exit?.(); this.hide(); return;
+      case 'retry-race': if (G.journey?.retryRace?.()) this.hide(); return;
       case 'title-settings': this.cur = 'settings'; this.fromTitle = true; break;
       case 'continue': this.hide(); G.audio?.unlock?.(); return;
       case 'new-cancel': this.armNew = false; break;
@@ -743,8 +958,12 @@ export class Screens {
         this.ui.toast(res === 'moved' ? 'You find your footing.' : 'You make your way back to your last rest.', 'info');
         return;
       }
-      case 'rise': if ((G.player?.deadTimer ?? 0) > 0) G.player.respawn(); else this.hide(); return;
-      case 'shop-tab': this.shopTab = arg as 'buy' | 'sell' | 'back'; this.shopSel = null; break;
+      case 'rise':
+        if (G.trials?.current) { G.trials.exit(); this.hide(); }
+        else if ((G.player?.deadTimer ?? 0) > 0) G.player.respawn();
+        else this.hide();
+        return;
+      case 'shop-tab': this.shopTab = arg as typeof this.shopTab; this.shopSel = null; break;
       case 'shop-sel': this.shopSel = arg; break;
       case 'buy': this.shopResult(r.shops.buy(this.shopId, arg, 1)); break;
       case 'sell': if (this.shopSel) this.shopResult(r.shops.sell(this.shopSel, parseInt(arg, 10) || 1)); break;
@@ -754,12 +973,30 @@ export class Screens {
         break;
       }
       case 'buyback': this.shopResult(r.shops.buyback(parseInt(arg, 10))); break;
+      case 'craft':
+        if (!r.crafting?.craft?.(this.shopId, arg)) this.ui.toast('Crafting materials are unavailable.', 'warn');
+        break;
       case 'bounty-take': G.bounties?.accept(arg); break;
       case 'bounty-claim': G.bounties?.turnIn(arg); break;
       case 'dlg-next': this.dlgNext(); return;
+      case 'dlg-skip': {
+        for (let i = 0; i < 12 && G.dialog?.isOpen; i++) {
+          const current = G.dialog.current;
+          if (!current) break;
+          if (current !== this.dlgView) this.renderDialog();
+          this.dlgFinish();
+          this.dlgNext();
+          if (G.dialog.current === current) break;
+        }
+        return;
+      }
       case 'dlg-choice': this.dlgChoose(parseInt(arg, 10)); return;
-      case 'map-zoom': this.zoomMap(parseFloat(arg)); return;
-      case 'map-center': this.centerMap(); return;
+      case 'map-zoom': this.chart.zoom(parseFloat(arg)); return;
+      case 'map-center': this.chart.center(); return;
+      case 'map-floor': this.chart.setFloor(arg); return;
+      case 'map-place': this.chart.select(arg); return;
+      case 'map-pin': this.chart.track(); return;
+      case 'map-clear': this.chart.clear(); return;
       default: return;
     }
     if (this.cur !== null) this.render();
@@ -783,189 +1020,13 @@ export class Screens {
     this.ui.zoneMap.reset();
     this.ui.chartPin = null;
     this.ui.hud.resetTips();
-    this.sel = this.selQuest = null;
+    this.sel = this.selQuest = this.selectedFind = null;
+    this.journalTab = 'active';
+    this.observations.clear();
+    this.conversations.length = 0;
+    this.wrongNotes.clear();
     this.hide();
     G.audio?.unlock?.();
   }
 
-  // ============================================================================== chart
-
-  private setupMap(s: HTMLElement) {
-    const wrap = s.querySelector('.mapwrap') as HTMLElement, cv = wrap.querySelector('canvas')!;
-    const m = this.map;
-    const rect = wrap.getBoundingClientRect();
-    m.dpr = Math.min(2, window.devicePixelRatio || 1);
-    m.left = rect.left;
-    m.top = rect.top;
-    m.w = cv.width = Math.max(2, Math.round(rect.width * m.dpr));
-    m.h = cv.height = Math.max(2, Math.round(rect.height * m.dpr));
-    m.ctx = cv.getContext('2d');
-    m.kMin = (Math.min(m.w, m.h) / ZONE_SIZE) * 0.95;
-    m.k = m.kMin * 1.9;
-    m.info = wrap.querySelector('.mapinfo');
-    m.sel = null;
-    m.ptrs.clear();
-    this.centerMap();
-    wrap.addEventListener('pointerdown', (e) => {
-      if ((e.target as HTMLElement).closest('.bt')) return;
-      wrap.setPointerCapture(e.pointerId);
-      m.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      m.moved = 0;
-      m.pinch = 0;
-    });
-    wrap.addEventListener('pointermove', (e) => {
-      const p = m.ptrs.get(e.pointerId);
-      if (!p) return;
-      const dx = e.clientX - p.x, dy = e.clientY - p.y;
-      p.x = e.clientX;
-      p.y = e.clientY;
-      if (m.ptrs.size >= 2) {
-        const [a, b] = [...m.ptrs.values()];
-        const dist = Math.hypot(a.x - b.x, a.y - b.y);
-        if (m.pinch > 0 && dist > 0) this.zoomMap(dist / m.pinch);
-        m.pinch = dist;
-        m.moved = 99;
-        return;
-      }
-      m.moved += Math.abs(dx) + Math.abs(dy);
-      m.x -= (dx * m.dpr) / m.k;
-      m.z -= (dy * m.dpr) / m.k;
-      this.clampMap();
-    });
-    const up = (e: PointerEvent) => {
-      const had = m.ptrs.delete(e.pointerId);
-      m.pinch = 0;
-      if (had && m.moved < 8 && e.type === 'pointerup' && !(e.target as HTMLElement).closest('.bt')) this.pickPoi((e.clientX - m.left) * m.dpr, (e.clientY - m.top) * m.dpr);
-    };
-    wrap.addEventListener('pointerup', up);
-    wrap.addEventListener('pointercancel', up);
-    wrap.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      this.zoomMap(e.deltaY < 0 ? 1.15 : 0.87);
-    }, { passive: false });
-  }
-
-  private clampMap() {
-    const m = this.map, half = ZONE_SIZE / 2;
-    const lx = Math.max(0, half - (m.w / 2 / m.k) * 0.7), lz = Math.max(0, half - (m.h / 2 / m.k) * 0.7);
-    m.x = Math.max(-lx, Math.min(lx, m.x));
-    m.z = Math.max(-lz, Math.min(lz, m.z));
-    m.dirty = true;
-  }
-
-  private zoomMap(f: number) {
-    const m = this.map;
-    m.k = Math.max(m.kMin, Math.min(m.kMin * 7, m.k * f));
-    this.clampMap();
-  }
-
-  private centerMap() {
-    const m = this.map, p = G.motor?.pos;
-    m.x = p ? p.x : 0;
-    m.z = p ? p.z : 0;
-    this.clampMap();
-  }
-
-  private pickPoi(sx: number, sy: number) {
-    const m = this.map;
-    let best: PoiDef | null = null, bd = 26 * m.dpr;
-    for (const p of this.ui.zoneMap.visiblePois()) {
-      const d = Math.hypot((p.x - m.x) * m.k + m.w / 2 - sx, (p.z - m.z) * m.k + m.h / 2 - sy);
-      if (d < bd) {
-        bd = d;
-        best = p;
-      }
-    }
-    m.sel = best;
-    if (m.info) {
-      m.info.classList.toggle('on', !!best);
-      if (best) {
-        const pp = G.motor?.pos;
-        const dist = pp ? Math.round(Math.hypot(best.x - pp.x, best.z - pp.z)) : 0;
-        m.info.innerHTML = `<div class="h1">${esc(best.name)}</div><div class="muted">${esc(best.kind)} &middot; ${dist} m away</div>${best.blurb ? `<div class="it" style="margin-top:0.5rem">${esc(best.blurb)}</div>` : ''}`;
-      }
-    }
-    m.dirty = true;
-  }
-
-  private drawMap() {
-    const m = this.map, c = m.ctx;
-    if (!c) return;
-    m.dirty = false;
-    const zm = this.ui.zoneMap, dpr = m.dpr, k = m.k;
-    const X = (x: number) => (x - m.x) * k + m.w / 2, Y = (z: number) => (z - m.z) * k + m.h / 2;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = '#b89c66';
-    c.fillRect(0, 0, m.w, m.h);
-    c.setTransform(k, 0, 0, k, m.w / 2 - m.x * k, m.h / 2 - m.z * k);
-    zm.draw(c, true);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    const labels = k > m.kMin * 1.5;
-    c.textAlign = 'center';
-    c.textBaseline = 'top';
-    c.lineJoin = 'round';
-    const label = (text: string, x: number, y: number, size: number, col = '#2a1c0e') => {
-      c.font = `600 ${Math.round(size * dpr)}px Cochin, "Iowan Old Style", Palatino, Georgia, serif`;
-      c.lineWidth = 3.2 * dpr;
-      c.strokeStyle = 'rgba(240,226,192,0.9)';
-      c.strokeText(text, x, y);
-      c.fillStyle = col;
-      c.fillText(text, x, y);
-    };
-    for (const p of zm.visiblePois()) {
-      const x = X(p.x), y = Y(p.z);
-      if (x < -40 || y < -40 || x > m.w + 40 || y > m.h + 40) continue;
-      const big = p.kind === 'town' || p.kind === 'boss' || p.kind === 'spire' || p === m.sel;
-      drawIcon(c, 'p_' + p.kind, x, y, (big ? 24 : 19) * dpr, POI_COLOR[p.kind] ?? '#f0deb4');
-      if (labels || big) label(p.name, x, y + 12 * dpr, big ? 13 : 11);
-      if (p === m.sel) {
-        c.beginPath();
-        c.arc(x, y, 17 * dpr, 0, 6.2832);
-        c.lineWidth = 2 * dpr;
-        c.strokeStyle = '#e39a26';
-        c.stroke();
-      }
-    }
-    const npcs: any[] = G.npcs?.list ?? [];
-    for (const n of npcs) {
-      if (!n.marker || n.marker === 'talk') continue;
-      drawIcon(c, n.marker === 'shop' ? 'p_shop' : 'p_quest', X(n.pos.x), Y(n.pos.z), 17 * dpr, n.marker === 'shop' ? '#cfe6ff' : '#f8cd6a');
-    }
-    for (const w of this.ui.hud.waypoints) {
-      const x = X(w.x), y = Y(w.z);
-      const col = w.kind === 'side' ? '#a9cbf6' : w.kind === 'bounty' ? '#ff9a84' : w.kind === 'happening' ? '#b4ea8c' : '#f8cd6a';
-      c.beginPath();
-      c.arc(x, y, 15 * dpr, 0, 6.2832);
-      c.fillStyle = 'rgba(227,154,38,0.22)';
-      c.fill();
-      drawIcon(c, w.kind === 'main' ? 'p_quest' : 'p_side', x, y, 24 * dpr, col);
-      if (w.label && (!G.motor || Math.hypot(x - X(G.motor.pos.x), y - Y(G.motor.pos.z)) > 46 * dpr)) label(w.label, x, y + 14 * dpr, 12, '#6b3a05');
-    }
-    const p = G.motor;
-    if (p) {
-      const yaw = G.cam?.yaw ?? p.yaw;
-      c.save();
-      c.translate(X(p.pos.x), Y(p.pos.z));
-      c.rotate(-yaw);
-      const u = dpr * 1.25;
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.arc(0, 0, 34 * u, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55);
-      c.closePath();
-      c.fillStyle = 'rgba(255,247,223,0.32)';
-      c.fill();
-      c.beginPath();
-      c.moveTo(0, -11 * u);
-      c.lineTo(7 * u, 8 * u);
-      c.lineTo(0, 4 * u);
-      c.lineTo(-7 * u, 8 * u);
-      c.closePath();
-      c.fillStyle = '#fff7df';
-      c.fill();
-      c.lineWidth = 1.8 * dpr;
-      c.strokeStyle = '#20160a';
-      c.stroke();
-      c.restore();
-    }
-  }
 }
