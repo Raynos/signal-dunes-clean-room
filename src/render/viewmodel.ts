@@ -6,7 +6,6 @@
 // string and the archer toward -y).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { G } from '../core/g';
 import { atmo } from './atmosphere';
 
 type V = [number, number, number];
@@ -149,44 +148,58 @@ class Kit {
 
 let mats: THREE.MeshStandardMaterial[] | null = null;
 
-/** A small sky to reflect: blue overhead, a bright warm horizon, sand below, and the sun. */
-function reflection(): THREE.Texture | null {
-  const r = G.renderer;
-  if (!r) return null;
-  const sc = new THREE.Scene();
-  const geo = new THREE.SphereGeometry(10, 32, 20), n = geo.attributes.position.count, col = new Float32Array(n * 3);
-  const sky = new THREE.Color(0x6f9fd8), hor = new THREE.Color(0xfff0d0), sand = new THREE.Color(0xc89a5e), c = new THREE.Color();
-  for (let i = 0; i < n; i++) {
-    const y = geo.attributes.position.getY(i) / 10;
-    if (y >= 0) c.copy(hor).lerp(sky, Math.pow(y, 0.55)); else c.copy(hor).lerp(sand, Math.min(1, -y * 4));
-    c.multiplyScalar(y >= 0 ? 1.15 : 0.9);
-    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  sc.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, toneMapped: false })));
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(18, 15, 10), toneMapped: false }));
-  sun.position.set(-3.5, 6.5, 5.5);
-  sc.add(sun);
-  const pm = new THREE.PMREMGenerator(r);
-  const tex = pm.fromScene(sc, 0.03).texture;
-  pm.dispose();
-  geo.dispose();
-  return tex;
+// Every metal surface sees the same sky as its bearer. Keep the real
+// direct highlight from the scene sun, and take the broad reflection
+// from the current horizon. The underground halls have no open sky.
+function polishedMetal() {
+  const m=new THREE.MeshStandardMaterial({
+    vertexColors:true,roughness:.34,metalness:.74,side:THREE.DoubleSide,
+  });
+  m.onBeforeCompile=(shader)=>{
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSteel;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSteel=position;');
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vSteel;
+        uniform sampler2D uNoiseTex;`)
+      .replace('#include <roughnessmap_fragment>', /* glsl */ `#include <roughnessmap_fragment>
+        // The same longitudinal brush marks stay attached as the arm
+        // rolls over. Mip filtering removes them on distant silhouettes.
+        vec2 stroke=vec2((vSteel.x-.81*vSteel.y)*41.,vSteel.z*1.54);
+        vec4 brush=texture2D(uNoiseTex,stroke);
+        float worn=smoothstep(.31,.64,brush.g);
+        roughnessFactor=clamp(roughnessFactor+.21*(brush.r-.46)+.11*(worn-.52),.22,.54);
+        diffuseColor.rgb*=.83+.27*brush.r+.07*worn;`)
+      .replace('#include <opaque_fragment>', /* glsl */ `
+        #ifdef USE_FOG
+        {
+          vec3 n=normalize((vec4(normal,0.)*viewMatrix).xyz);
+          vec3 v=normalize(cameraPosition-vAtmoWorld);
+          vec3 dir=reflect(-v,n);
+          float grazing=pow(1.-clamp(dot(n,v),0.,1.),5.);
+          vec3 sky=mix(uSkyHorizon,uSkyZenith,sqrt(max(0.,dir.y)));
+          vec3 land=uAmbGround*vec3(.82,.72,.6)+.07*uSunColor;
+          vec3 env=mix(land,sky,smoothstep(-.21,.13,dir.y));
+          // The metal picks up a broader highlight along the blown
+          // dust near the horizon. The sun itself stays shadowed.
+          env+=uSkyHorizon*.18*(1.-smoothstep(.015,.198,abs(dir.y)));
+          env=mix(env,vec3(.049,.047,.054),uUnderground);
+          vec3 finish=mix(diffuseColor.rgb,vec3(.85),grazing);
+          outgoingLight+=finish*env*(.67-.31*roughnessFactor);
+        }
+        #endif
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey=()=> 'polished steel';
+  return atmo(m,{rim:.08});
 }
 
 function materials(): THREE.MeshStandardMaterial[] {
-  if (mats) return mats;
-  let env: THREE.Texture | null = null;
-  try { env = reflection(); } catch { env = null; }
-  const mk = (roughness: number, metalness: number, envI: number) => {
-    // two-sided: where the lens cuts through a sleeve or the butt, the cut shows a wall and not a hole
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness, side: THREE.DoubleSide });
-    if (env) { m.envMap = env; m.envMapIntensity = envI; }
-    return atmo(m, { rim: 0.18 });
-  };
-  // polished wood stays wood: much reflection and its top turns white where it runs away from the eye
-  mats = [mk(0.86, 0, 0.2), mk(0.44, 0, 0.2), mk(0.32, env ? 0.8 : 0.35, 0.7)];
-  return mats;
+  const dull=(roughness:number)=>atmo(new THREE.MeshStandardMaterial({
+    vertexColors:true,roughness,metalness:0,side:THREE.DoubleSide,
+  }),{rim:.16});
+  return mats??=[dull(.86),dull(.44),polishedMetal()];
 }
 
 // ---------------------------------------------------------------------------------------------
