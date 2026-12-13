@@ -1,0 +1,152 @@
+import { Scene, Vector3 } from 'three';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { G } from '../src/core/g';
+import { addStaticBox, initPhysics } from '../src/core/physics';
+import { Cantor } from '../src/boss/cantor';
+import { seedBoss } from '../src/boss/util';
+import { CantorPose, gesture, RuskPose } from '../src/combat/duelPose';
+import type { CreaturePose } from '../src/core/contracts';
+import { Camels } from '../src/mounts/camels';
+import { TerrainData } from '../src/world/height';
+import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
+import { enemies } from '../src/enemies/util';
+import { Duel } from './duel';
+
+// The gate and a chamber at different heights, without cover or art.
+let d:Duel,c:Cantor|undefined;
+const a=UNDERCROFT_LAYOUT.arena;
+const trace=(...args:unknown[])=>{if(process.env.DUEL_TRACE)console.log(...args);};
+beforeAll(async()=>{
+  G.scene=new Scene();
+  G.terrain=new TerrainData();
+  await initPhysics();
+  addStaticBox(190,-1,-2,43,1,42);
+  addStaticBox(a.x,a.y-1,a.z,43,1,42);
+  G.physics.step();
+},30000);
+afterEach(()=>{
+  G.camels=G.boss=G.dungeon=undefined;
+  c?.dispose();c=undefined;
+  d?.close();
+});
+
+function gate(x:number,z:number,hz=30,y=0) {
+  d=new Duel(x,z,10,undefined,hz,42,y);
+  G.camels=new Camels();
+  const r=d.spawn({id:'captain_rusk',x:190,z:-2,yaw:Math.PI/2});
+  d.combat.lockOn(r);
+  return r;
+}
+
+function choir(phase:1|2|3,x=a.x+2,z=a.z-3,hz=30) {
+  seedBoss(922);
+  d=new Duel(x,z,12,undefined,hz,72,a.y);
+  c=new Cantor(a);
+  G.actors.add(c);
+  G.dungeon={inside:true,cantor:c};
+  G.boss={active:true,id:'cantor'};
+  c.checkpointPhase=phase;
+  c.awaken();
+  c.aimPoint(d.aim);
+  d.combat.lockOn(c);
+  d.until(()=>c?.stage===1,7);
+  return c;
+}
+
+describe('Gate and choir support targets',()=>{
+  it('keeps a rigid stave and reachable hands through each phrase and handoff',()=>{
+    let max=0,low=1e3,high=0,travel=0;
+    const pose=new CantorPose();
+    const socket=new Vector3();
+    for(const beat of ['baton_sweep','quad_slash','hymn_ring','tempo_step','choir_beam','crescendo']){
+      for(const side of [-1,1]){
+        const p={beat,side} as CreaturePose;
+        for(const phase of [1,2,3]){
+          if(phase===3 && beat==='crescendo')p.beat='cantor_silence';
+          const prev=pose.tip.clone();
+          for(let i=0;i<=120;i++){
+            gesture(p,phase,i/120);
+            pose.solve(p);
+            if(!i && phase>1)travel=Math.max(travel,pose.tip.distanceTo(prev));
+            for(let j=0;j<4;j++){
+              socket.set(j%2 ? .64 : -.64,(j<2?3.10:2.18)-pose.sink,0);
+              max=Math.max(max,socket.distanceTo(pose.wrist[j]));
+            }
+            low=Math.min(low,pose.tip.y);
+            high=Math.max(high,pose.tip.y);
+            if(Math.abs(pose.tip.distanceTo(pose.wrist[3])-2.1)>1e-6)throw Error('baton length');
+          }
+        }
+      }
+    }
+    trace('choir',max,low,high,travel);
+    expect(max).toBeLessThan(2);
+    expect(low).toBeGreaterThan(0);
+    expect(low).toBeLessThan(.06);
+    expect(travel).toBeLessThan(.001);
+  });
+
+  it('targets the moving head as the rider leans and turns back through the gate',()=>{
+    const r=gate(182,-5);
+    const body=new RuskPose();
+    const point=new Vector3();
+    d.until(()=>r.atk?.id==='rusk_hook' && r.atkPh===1 && r.actT>.4,14);
+    const side=r.bs.side;
+    body.solve(r.pose);
+    expect(Math.sign(body.lean)).toBe(-side*Math.sign(r.fwdX));
+    d.until(()=>r.atkPh===2 && !!r.weak?.active);
+    body.solve(r.pose);
+    r.root.updateMatrixWorld(true);
+    point.copy(body.weak).applyMatrix4(r.root.matrixWorld);
+    trace('saddle',r.pos,r.root.position,r.bs.tip,point,r.weak?.center);
+    expect(point.distanceTo(r.weak!.center)).toBeLessThan(1e-5);
+    expect(body.grip.distanceTo(body.tip)).toBeCloseTo(2.65,6);
+    expect(r.bs.tip.y).toBeGreaterThan(.6);
+    expect(r.bs.tip.y).toBeLessThan(1.7);
+    expect(r.bs.tip.distanceTo(point.copy(body.tip).applyMatrix4(r.root.matrixWorld))).toBeLessThan(1e-5);
+    expect(r.root.position.distanceTo(r.bs.camel.saddlePoint(point))).toBeLessThan(.001);
+  },30000);
+
+  it('keeps the hand in reach during a moving beam after the Echo is interrupted',()=>{
+    const boss=choir(2),pose=new CantorPose();
+    d.frame(8);
+    const e=enemies.find(o=>o.pose.beat==='echo_reply')!;
+    e.takeDamage({attacker:d.player,amount:12,kind:'whip'});
+    expect(boss.score.interrupts).toBe(1);
+    d.until(()=>boss.stage===1 && boss.progress>1.83);
+    d.aim.copy(boss.score.arm);
+    d.frame(2);
+    expect(d.combat.lashHint).toBe('Free arm');
+    d.tap('alt');
+    const arm=new Vector3();
+    let error=0,largest=0;
+    const at=boss.score.arm.clone();
+    while(boss.stage===1||boss.stage===2) {
+      pose.solve(boss.pose);
+      expect(pose.anchor).toBe(0);
+      boss.root.updateMatrixWorld(true);
+      arm.copy(pose.wrist[pose.anchor]).applyMatrix4(boss.root.matrixWorld);
+      error=Math.max(error,arm.distanceTo(boss.score.arm));
+      largest=Math.max(largest,arm.distanceTo(at));
+      d.frame();
+    }
+    trace('Echo',largest,error,d.latches,d.received);
+    expect(error).toBeLessThan(.00001);
+    expect(largest).toBeGreaterThan(1.1);
+    expect(d.latches).toBe(1);
+    expect(d.received).toBe(0);
+  },30000);
+
+  it('hits the planted baton point as the ring reaches the floor',()=>{
+    const boss=choir(1);
+    d.until(()=>boss.stage===2);
+    const planted = boss.score.baton.clone();
+    expect(planted.y-a.y).toBeGreaterThan(0);
+    expect(planted.y-a.y).toBeLessThan(.06);
+    d.hold('jump',true);
+    d.until(()=>boss.stage===3 && boss.progress>1.9);
+    expect(boss.score.baton.distanceTo(planted)).toBeLessThan(.00001);
+    expect(boss.weak.active).toBe(true);
+    expect(boss.weak.center.distanceTo(boss.score.chest)).toBeLessThan(.00001);
+  },30000);
+});

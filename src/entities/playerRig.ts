@@ -2,7 +2,9 @@
 
 import * as THREE from 'three';
 import { G } from '../core/g';
-import { angleDelta, damp, clamp } from '../core/math';
+import { angleDelta, damp, clamp, smoothstep } from '../core/math';
+import { singerFrame } from '../mounts/singerFrame';
+import { SINGER_TUNING as T, type Singer } from '../mounts/singer';
 import { buildHumanoid, heroOutfit, humanoidGeometry, OUTFITS, type HumanoidBody } from './humanoidBody';
 import { HumanoidAnimator, makeDrive, driveFromCombat, type HumanoidDrive, type HumanoidMode } from './humanoidAnim';
 import { ClothSheet, type ClothSphere } from './cloth';
@@ -15,6 +17,7 @@ const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _axis = new THREE.Vector3(), _side = new THREE.Vector3();
 const _basis = new THREE.Matrix4();
+const _deck = new THREE.Quaternion();
 
 export class PlayerRig {
   readonly group = new THREE.Group();
@@ -106,6 +109,17 @@ export class PlayerRig {
     this.visY = !m.grounded || Math.abs(dy) > 0.7 ? m.pos.y : damp(this.visY, m.pos.y, 26, dt);
     this.group.position.set(m.pos.x, this.visY, m.pos.z);
     this.group.rotation.set(0, m.yaw, 0);
+    const singer: Singer|undefined = m.state==='external' && G.singer?.hasPlayer ? G.singer : undefined;
+    d.undertow=singer?.climbProgress;
+    d.towSide=singer?.towSide;
+    d.ducked=singer?.riderDucked;
+    if(singer) {
+      this.visY=m.pos.y;
+      this.group.position.copy(m.pos);
+      const progress=smoothstep(.57,1,singer.climbProgress);
+      const deck=singerFrame(singer.segments[T.riderSeg],singer.bank,_basis);
+      this.group.quaternion.slerp(_deck.setFromRotationMatrix(deck),progress);
+    }
     if(heart) {
       // The last step happens on moving stone. Take the full rigid frame,
       // without the terrain step filter that would leave the rider behind.
@@ -138,6 +152,7 @@ export class PlayerRig {
     this.turn = damp(this.turn, clamp(rawTurn, -8, 8), 10, dt);
     this.lastYaw = m.yaw;
     d.turn = this.turn;
+    d.lookYaw = singer ? clamp(this.turn*.58,-.5,.5) : 0;
     d.carve = m.carve;
     d.tuck = (m as any).tuck ?? 0;
     const n = m.groundNormal;

@@ -13,8 +13,9 @@ import { PAL, banner, cairn, campfire, fence, goods, lanternBody, palm, rack, re
 import { buildRoostDescent } from './roostDescent';
 import { buildPulpitHoist } from './pulpitHoist';
 import { makeWater } from './water';
+import { crown, outcrop } from './fulgurite';
 
-const BONE = 0xe2d8c0, BONE_D = 0xa89c84, GLASS = 0xa8e0d4, GLASS_D = 0x4a7a78;
+const BONE = 0xe2d8c0, BONE_D = 0xa89c84;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 function rng(seed: number) {
@@ -76,13 +77,18 @@ function fulgurWood(A: Area, r: () => number) {
     const y = A.h(x, z), lean = (r() - 0.5) * 0.3, yaw = r() * 6.28;
     const top = V(Math.sin(yaw) * lean * h, h, Math.cos(yaw) * lean * h);
     const pts = curve([[0, -0.8, 0], [top.x * 0.3 + (r() - 0.5) * 0.5, h * 0.4, top.z * 0.3 + (r() - 0.5) * 0.5], [top.x * 0.7, h * 0.75, top.z * 0.7], [top.x, top.y, top.z]], 7);
-    b.add(tubeGeo(pts, (t) => (0.16 + h * 0.035) * (1 - t * 0.85), 5, { caps: true }), M(x, y, z), { color: GLASS_D, color2: GLASS, surf: S.GLASS, glow: 0.35, ground: y });
+    const limbs = [];
     const nb = 2 + Math.floor(r() * 3);
     for (let i = 0; i < nb; i++) {
       const t = 0.35 + r() * 0.5, p = pts[Math.floor(t * 7)], a = r() * 6.28, l = h * (0.2 + r() * 0.3);
       const e = V(p.x + Math.sin(a) * l * 0.8, p.y + l * 0.75, p.z + Math.cos(a) * l * 0.8), mid = p.clone().lerp(e, 0.5).add(V((r() - 0.5) * l * 0.3, l * 0.12, (r() - 0.5) * l * 0.3));
-      b.add(tubeGeo([p.clone(), mid, e], (tt) => (0.09 + h * 0.012) * (1 - tt * 0.9), 4, { caps: true }), M(x, y, z), { color: GLASS, color2: 0xf0fff8, surf: S.GLASS, glow: 0.7, ground: null });
+      limbs.push({at: Math.floor(t * 7), mid, end: e});
     }
+    // Separate stream for secondary forks so growing a new one can
+    // never re-roll a post, stone or climbing route.
+    b.add(crown(Math.round(x*1738+z*2971),pts,limbs),M(x,y,z),{
+      surf:S.FULGURITE, ground:y, ao:.37,
+    });
     if (h > 5) A.post(x, y, z, h * 0.6, 0.3);
   };
   for (let i = 0; i < 58; i++) {
@@ -93,7 +99,9 @@ function fulgurWood(A: Area, r: () => number) {
   const m = POI.mirror_heart;
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * 6.28 + r() * 0.2, d = 12 + r() * 2, x = m.x + Math.sin(a) * d, z = m.z + Math.cos(a) * d, y = A.h(x, z);
-    b.cyl(x, y - 0.3, z, 0.04, 0.3 + r() * 0.25, 0.9 + r() * 2.2, { seg: 4, color: GLASS_D, color2: 0xf0fff8, surf: S.GLASS, glow: 0.5, ground: y, rz: (r() - 0.5) * 0.4, rx: (r() - 0.5) * 0.4 });
+    const growth=outcrop(6101+i,0.3+r()*.25,.9+r()*2.2);
+    const rz=(r()-.5)*.4, rx=(r()-.5)*.4;
+    b.add(growth,M(x,y-.3,z,0,rx,rz),{surf:S.FULGURITE, ground:y, ao:.43});
   }
 }
 
@@ -212,7 +220,11 @@ function scatter(A: Area, r: () => number) {
     biomeWeights(x, z, w);
     const k = r();
     if (w.salt > 0.5) {
-      if (k < 0.5) b.cyl(x, y - 0.2, z, 0.02, 0.1 + r() * 0.2, 0.4 + r() * 1.3, { seg: 4, color: GLASS_D, color2: 0xf0fff8, surf: S.GLASS, glow: 0.4, ground: y, rz: (r() - 0.5) * 0.7, rx: (r() - 0.5) * 0.7 });
+      if (k < 0.5) {
+        const g = outcrop(7618+i,.1+r()*.2,.4+r()*1.3);
+        const rz=(r()-.5)*.7, rx=(r()-.5)*.7;
+        b.add(g,M(x,y-.2,z,0,rx,rz),{surf:S.FULGURITE, ground:y, ao:.23});
+      }
       else A.rocks.rock(x, z, 0.3 + r() * 0.5, i, { sink: 0.3 });
     } else if (w.ash > 0.5) {
       if (k < 0.3) { // a spray of small ribs

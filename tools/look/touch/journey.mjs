@@ -288,7 +288,7 @@ function killProgress(s) {
 }
 
 async function step(s) {
-  if (s.mode === 'dead' || s.canPlay === false) { await delay(260); return; }
+  if (s.mode === 'dead' || s.canPlay === false || (s.mode === 'external' && !s.rider)) { await delay(260); return; }
   if (await drinkIfNeeded(s)) return;
   if (s.step === 'mount') { await mount(s); return; }
   if (s.step === 'razor' && s.rider && /^Dismount/.test(s.route?.next.name ?? '')) {
@@ -322,6 +322,14 @@ async function step(s) {
     return;
   }
   if (s.step === 'hold') { await holdMarrow(s); return; }
+  if (s.step === 'tremor' && await useNearby(s, 'pulpit_windlass')) {
+    phone.log('windlass-boarded', { layout: s.layout, position: [s.x, s.y, s.z] });
+    return;
+  }
+  if (s.pin?.label.startsWith('Find Rahe’s scout')) {
+    if (!await useNearby(s, 'uzur_scout_line')) await drive(s, s.route?.next ?? s.pin);
+    return;
+  }
   if (s.mountain && ['legs', 'chest', 'crown'].includes(s.step)) {
     if (s.step === 'crown') await climbMountain(s);
     else await fightMountain(s);
@@ -675,6 +683,17 @@ async function climbMountain(s) {
   if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(270); return; }
   if (!s.grounded) { await delay(180); return; }
   const support = s.mountain.support;
+  if (support === 'gap') {
+    if (s.mountain.move === 'kneel' && dist(s, s.mountain.crown) > 1.2) await drive(s, s.mountain.crown, 185);
+    else await delay(170);
+    return;
+  }
+  if (support && s.mountain.move === 'shrug') {
+    const bed = s.mountain.ledges.find((ledge) => ledge.id === support);
+    if (bed && !s.mountain.braced) await drive(s, bed.centre, 240);
+    else await delay(160);
+    return;
+  }
   const chain = { rib: 'cleft', cleft: 'cheek', cheek: 'brow', brow: 'shoulder', elbow: 'band', band: 'shoulder', shoulder: 'saddle', saddle: 'gap' };
   const [name, side] = support?.split('_') ?? [];
   const next = chain[name];
@@ -948,7 +967,6 @@ async function restAt(id) {
     if (s.panel) { await modal(s); continue; }
     if (await drinkIfNeeded(s)) continue;
     const distance = dist(s, rest.pin);
-    if (distance < 9 && s.enemy[0]?.d < 7 && s.inCombat) { await fight(s, s.enemy[0]); continue; }
     const at = s.nearby.find((e) => e.id === id);
     if (at) {
       const direct = s.prompt?.id === id;

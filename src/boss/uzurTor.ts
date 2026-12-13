@@ -2229,13 +2229,16 @@ export class UzurTor {
     try {
       if(this.seat)this.seat.visible=this.state!=='dormant' && (this.state!=='waking'||this.stateT>1.8);
       rig.applyPose(this.final);
-      if(this.state==='waking' && rig.shellGroup) {
-        rig.shellGroup.rotation.set(-this.pitch,this.shellYaw-this.yaw,-this.roll,'YXZ');
-        rig.shellGroup.position.y=this.shellHeight-this.root.y;
-      }
       rig.root.position.copy(this.root);
       rig.root.rotation.order = 'YXZ';
       rig.root.rotation.set(this.pitch, this.yaw, this.roll);
+      if(this.state==='waking' && rig.shellGroup) {
+        // The shell stays in the dormant frame as the body underneath turns.
+        // Negating the Euler angles in the same order leaves a residual roll.
+        const inv=rig.shellGroup.quaternion.copy(rig.root.quaternion).invert();
+        rig.shellGroup.position.set(0,this.shellHeight-this.root.y,0).applyQuaternion(inv);
+        inv.multiply(_q.setFromAxisAngle(_v.set(0,1,0),this.shellYaw));
+      }
       if (this.state !== 'dormant' && this.state !== 'waking') rig.awake = this.state === 'dead' ? 0 : this.state==='collapse'?1-smooth((this.stateT-3.15)/3.84):1;
     } catch (err) {
       console.warn('[uzur] rig sync failed', err);

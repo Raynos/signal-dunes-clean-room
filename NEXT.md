@@ -2,6 +2,12 @@
 
 Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REMASTER-PLAN.md), [look and proof register](docs/LOOK.md), [combat notes](docs/look/combat.md), [world systems](docs/look/story.md) and [UI checks](docs/look/ui.md). The V1 report below is retained for its escape and save regressions. V2 is under construction.
 
+## Latest playable checkpoint
+
+[Ride and reach the Glass Flats](docs/media/v2/undertow/README.md). The courier has a repaired travelling coat, boots and moving soles. Old Clatter has a traversable wake and moving openings. The Singer banks underfoot, a visible line connects to the caught plate and the shell carries its own growth marks. The far pan has eroded salt lips, crystal tubes and a broken skyline beyond the walkable map. [Earlier photographs](docs/media/v2/first-pass/README.md) preserve the preceding pass. Read [the detailed capture register](docs/LOOK.md#a-foothold-on-the-singer) before comparing views.
+
+A saved touch run reached the third Voice, then fell twice on the road to Kesh. A desktop input run reached Marrow. Different revisions, external input scripts, browser touch emulation. Use those routes for regression. Keep the unassisted review clean. Rerun the natural ride after the new skin, footing and camera. Check whether the short vault hides a snag on a stone at the edge of the Cradle. The mantle is still stiff in close views, the forest forks too regularly, the town is unfinished and the other mounts still need a full art pass.
+
 ## Checkpoint of 13 December
 
 The integrated build through `522cde4` has the new clock, market routines, opening, regional rescue state, hunt and side-story systems, trial and dungeon hooks, controls, maps, Pack, new sky, long shadows, revised combat framing, lash, sand bank and the first two hunt behaviors. The start stays alive for two minutes without input on the earlier opening test. The current gameplay pictures are still far from the [targets](docs/look/targets/README.md).

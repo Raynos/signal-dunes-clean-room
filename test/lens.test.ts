@@ -76,6 +76,32 @@ test('manual look, held lash and first person retain pointing control',()=>{
   expect(rig.yaw-y).toBeCloseTo(.22);
 });
 
+test.each([.46,1.6,2.16])('Singer aims from the rider and waits for the player to release at aspect %f',aspect=>{
+  const {rig,combat,look}=stage(aspect);
+  combat.lockTarget=null;
+  G.motor.pos.set(0,8,0);
+  G.motor.setExternal(true);
+  rig.setMode('mount');
+  rig.follow={dist:12.8,height:1.82,yaw:1.9,tow:1};
+  for(let i=0;i<110;i++)rig.update(1/60);
+  expect(rig.yaw).toBeCloseTo(1.9,2);
+  const feet=G.motor.pos.clone().project(G.camera);
+  expect(Math.abs(feet.y)).toBeLessThan(.84);
+  rig.follow={dist:21,height:3.25,yaw:-.4,tow:0};
+  rig.setMode('first');
+  look.yaw=-.45;look.pitch=.29;
+  rig.update(1/60);
+  const yaw=rig.yaw, pitch=rig.pitch;
+  look.yaw=look.pitch=0;
+  for(let i=0;i<130;i++)rig.update(1/60);
+  expect(rig.yaw).toBeCloseTo(yaw,5);
+  expect(rig.pitch).toBeCloseTo(pitch,5);
+  expect(G.camera.position.y-G.motor.pos.y).toBeCloseTo(1.63,2);
+  rig.setMode('mount');
+  for(let i=0;i<240;i++)rig.update(1/60);
+  expect(rig.yaw).toBeCloseTo(-.4,2);
+});
+
 test('keep a visible fin in frame while its body cannot be damaged',()=>{
   const {rig,target} = stage(.46);
   Object.assign(target,{targetable:false,trackable:true});

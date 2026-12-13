@@ -1,20 +1,125 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { G } from '../src/core/g';
+import { Input } from '../src/core/input';
 import { skillGesture, slideGesture } from '../src/core/inputGestures';
 import { distinctPins } from '../src/ui/guidance';
 import { enqueueNotice, isEssentialPrompt, threatBand, touchPads, type Notice } from '../src/ui/hudPolicy';
 
 const ready = { danger: true, ride: null, singerFight: false, whip: true, bow: true, ranged: false, skill: true, water: true, call: true, context: false } as const;
 
+function withInput(run: (fixture: { input: Input; tick: (ms?: number) => void; connected: (on: boolean) => void;
+  trigger: (value: number) => void; key: (name: string, code: string) => void; cancel: ReturnType<typeof vi.fn> }) => void) {
+  let time = 0;
+  let connected = true;
+  const events = new EventTarget();
+  const buttons = Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 }));
+  const pad = { index: 0, timestamp: 1, connected: true, axes: [0, 0, 0, 0], buttons };
+  const combat = G.combat;
+  const cancel = vi.fn();
+  G.combat = { cancelInput: cancel } as typeof G.combat;
+  vi.stubGlobal('location', { search: '' });
+  vi.stubGlobal('document', new EventTarget());
+  vi.stubGlobal('Element', class {});
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('addEventListener', events.addEventListener.bind(events));
+  vi.stubGlobal('navigator', { getGamepads: () => connected ? [pad] : [] });
+  vi.stubGlobal('performance', { now: () => time });
+  try {
+    const input = new Input({ style: {} } as HTMLCanvasElement);
+    const tick = (ms = 16) => { input.endFrame(); time += ms; input.update(ms / 1000); };
+    const key = (name: string, code: string) => events.dispatchEvent(Object.assign(new Event(name, { cancelable: true }),
+      { code, repeat: false, metaKey: false, ctrlKey: false }));
+    run({ input, tick, connected: (on) => { connected = on; }, trigger: (value) => { buttons[7].value = value; }, key, cancel });
+  } finally {
+    G.combat = combat;
+    vi.unstubAllGlobals();
+  }
+}
+
+describe('interrupted physical input', () => {
+  it('cancels a disconnected draw and requires a fresh trigger press on reconnect', () => withInput(({ input, tick, connected, trigger, cancel }) => {
+    trigger(.8);
+    tick();
+    expect(input.held('attack')).toBe(true);
+    connected(false);
+    tick();
+    expect(input.held('attack')).toBe(false);
+    expect(input.released('attack')).toBe(false);
+    expect(cancel).toHaveBeenCalledTimes(1);
+
+    connected(true);
+    for (let i = 0; i < 6; i++) tick(100);
+    expect(input.pressed('attack')).toBe(false);
+    expect(input.held('attack')).toBe(false);
+    trigger(0);
+    tick();
+    trigger(.8);
+    tick();
+    expect(input.pressed('attack')).toBe(true);
+    trigger(0);
+    tick();
+    expect(input.released('attack')).toBe(true);
+  }));
+
+  it('discards the old and new actions when a held trigger is remapped', () => withInput(({ input, tick, trigger }) => {
+    trigger(.8);
+    tick();
+    input.gamepad.setBindings({ attack: 6, alt: 7 });
+    tick();
+    expect(input.released('attack')).toBe(false);
+    expect(input.pressed('alt')).toBe(false);
+    trigger(0);
+    tick();
+    trigger(.8);
+    tick();
+    expect(input.pressed('alt')).toBe(true);
+  }));
+
+  it('clears a remapped attack after Cmd without completing its charge', () => withInput(({ input, tick, key }) => {
+    input.setKeyboardBindings({ attack: 'KeyZ' });
+    key('keydown', 'KeyZ');
+    tick();
+    expect(input.held('attack')).toBe(true);
+    key('keyup', 'MetaLeft');
+    tick();
+    expect(input.held('attack')).toBe(false);
+    expect(input.released('attack')).toBe(false);
+    key('keydown', 'KeyZ');
+    tick();
+    expect(input.pressed('attack')).toBe(true);
+  }));
+
+  it('requires a fresh keyboard press after a menu interrupts a held draw', () => withInput(({ input, tick, key }) => {
+    input.setKeyboardBindings({ attack: 'KeyZ' });
+    key('keydown', 'KeyZ');
+    tick();
+    expect(input.held('attack')).toBe(true);
+    input.setGameplayEnabled(false);
+    input.setGameplayEnabled(true);
+    tick();
+    expect(input.held('attack')).toBe(false);
+    expect(input.pressed('attack')).toBe(false);
+    key('keyup', 'KeyZ');
+    tick();
+    expect(input.released('attack')).toBe(false);
+    key('keydown', 'KeyZ');
+    tick();
+    expect(input.pressed('attack')).toBe(true);
+  }));
+});
+
 describe('touch action prompts', () => {
   it('keeps a reachable quest action and required talk usable during combat', () => {
-    const speaker = { prompt: 'Talk to Jun Marrow', group: 'npc', requiredTalk: () => true };
-    const conductor = { prompt: 'Set a charged core', group: 'quest' };
-    const rest = { prompt: 'Rest at the Saltcutter Camp', group: 'world' };
+    const speaker = { kind: 'npc', prompt: 'Talk to Jun Marrow', group: 'npc', requiredTalk: () => true };
+    const conductor = { kind: 'spire_conductor', prompt: 'Set a charged core', group: 'quest' };
+    const rest = { kind: 'campfire', prompt: 'Rest at the Saltcutter Camp', group: 'world' };
+    const windlass = { kind: 'route', prompt: 'Ride the Banner windlass down', group: 'world' };
     expect(isEssentialPrompt('interact', speaker.prompt, speaker)).toBe(true);
     expect(isEssentialPrompt('interact', conductor.prompt, conductor)).toBe(true);
     expect(isEssentialPrompt('interact', rest.prompt, rest)).toBe(false);
     expect(isEssentialPrompt('interact', rest.prompt, speaker)).toBe(false);
     expect(isEssentialPrompt('jump', 'Climb', rest)).toBe(true);
+    expect(isEssentialPrompt('interact', windlass.prompt, windlass)).toBe(true);
   });
 });
 

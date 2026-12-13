@@ -158,6 +158,34 @@ function boots(g) {
   }
   return {feet:[left,right],state:g.motor.state,y:g.motor.pos.y,depth};
 }
+
+// Free look from the road. At 60 Hz the exposed upper fault comes into
+// profile just left of the summit on frame 200, before the first piece sinks.
+for(const [id,x,z,pitch] of [
+  ['proof/slabs',-71,-64,.314],['proof/slabs-low',76,-118,.683],['proof/slabs-side',-10,-215,.426],
+]) MEDIA_SHOTS.push({
+  id,hour:'golden',shake:true,keep:true,
+  sequence:id==='proof/slabs'?[63,107,142,169,189,200,213,229,244,257,285,320,350,405]:[133,185,200,244,275,311],
+  async setup(M,A){
+    const g=A.g;
+    A.place(x,z);
+    g.cam.snap(Math.atan2(x-138,z+178),pitch);
+    await M.frames(14);
+    this.start=g.time.frame;
+    g.uzur.wake();
+    await M.frames(2);
+  },
+  async take(f,M,A){
+    const g=A.g,s=g.sleeperRig;
+    const n=f-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    return {seconds:g.uzur.stateT,remaining:s.shell.filter(c=>!c.gone).length,hero:g.motor.pos,
+      exterior:s.shell.reduce((n,c)=>n+c.mesh.geometry.index.count/3,0),
+      interior:s.shell.reduce((n,c)=>n+c.inside.geometry.index.count/3,0),
+      range:s.stone[1].mesh.geometry.drawRange};
+  },
+});
+
 MEDIA_SHOTS.push({
   id:'proof/contact', hour:'dawn', story:'main_01_dead_air:imra',
   sequence:['heel','right','walk','trail','bank','uphill','downhill'],
@@ -517,3 +545,95 @@ for(const phase of [2,3])MEDIA_SHOTS.push({
     }
   });
 }
+
+// The last breach sees the far side of the pan. The high lens shows the edge of
+// the playable survey, the other three test the same surface underfoot.
+MEDIA_SHOTS.push({
+  id:'proof/brine', hour:'noon', story:'main_06_third_voice:conductors',
+  sequence:['breach','arrival','farm','pan','crust','east'],
+  async setup(M,A) {
+    A.place(97,157,-1.22);
+    A.clear();
+    await M.step(12);
+  },
+  async take(key,M,A) {
+    const shots={
+      breach:[[12,49,178],[154,-10,163],M.v==='p'?69:48],
+      arrival:[[73,3,136],[155,-12,165],51],
+      farm:[[89,-11,111],[121,-9,145],56],
+      pan:[[148,-13,132],[192,-13,168],46],
+      crust:[[137,-14.18,135],[140,-15,137],52],
+      east:[[234,-13,200],[307,-14,216],48],
+    };
+    const [pos,at,fov]=shots[key];
+    const g=A.g;
+    A.place(pos[0],pos[2]+5,A.face(pos[0],pos[2],at[0],at[2]));
+    M.cam({pos,at,fov});
+    await M.step(5);
+    return {pos,at,y:g.terrain.heightAt(pos[0],pos[2]),fov};
+  }
+});
+
+// The creature approaches, catches and tows an equipped hero. Keep the
+// real modes, then freeze the ride for a turntable around one bend.
+MEDIA_SHOTS.push({
+  id:'proof/undertow',hour:'golden',story:'main_05_undertow:ride',
+  sequence:['hook','climb','camera','top','feet','cheek','gill','song','tail'],
+  async setup(M,A){
+    const g=A.g,S=g.singer;
+    A.clear();g.cheat.mounts();A.god(true);
+    const x=-190.8, z=30.38;
+    A.place(x,z,0);
+    await M.frames(2);
+    if(!g.rpg.hasItem('singer_hook'))g.rpg.addItem('singer_hook');
+    S.rideable=true;
+    if(!S.callTo(x,z))throw Error('rejected Caller');
+    const attempts={};
+    for(let i=0;i<220;i++) {
+      await M.frames(15);
+      const result=S.tryHook(g.motor.pos);
+      attempts[result]=1+(attempts[result]||0);
+      if(result==='hooked')break;
+    }
+    if(S.mode!=='hooked')throw Error('no tow '+S.mode+' '+JSON.stringify([attempts,g.motor.pos,S.headPos]));
+    await M.frames(32);
+  },
+  async take(key,M,A){
+    const g=A.g,S=g.singer, rider=g.motor.pos;
+    if(key==='climb') {
+      for(let i=0;i<100&&S.mode==='hooked';i++)await M.step(1);
+      await M.step(34);
+      if(S.mode!=='climb')throw Error('no ascent');
+    }
+    if(key==='camera') {
+      await M.step(123);
+      if(S.mode!=='riding')throw Error('no ride');
+      g.paused=true;
+    }
+    function frame(k,side,y,ahead,ty,forward,fov) {
+      const seg=S.segments[k], p=seg.pos, d=seg.dir;
+      const at=p.clone().addScaledVector(d,forward);
+      at.y+=ty;
+      const r=at.clone().set(-d.z,0,d.x).normalize();
+      const eye=p.clone().addScaledVector(r,side).addScaledVector(d,ahead);
+      eye.y=Math.max(eye.y+y,g.terrain.heightAt(eye.x,eye.z)+.95);
+      M.cam({pos:eye.toArray(),at:at.toArray(),fov:M.v==='p'?fov*1.43:fov});
+    }
+    if(key==='top') frame(3,5.1,13,-13,3.5,3.1,46);
+    if(key==='feet') {
+      const dir=S.segments[3].dir.clone();
+      const side=dir.clone().set(-dir.z,0,dir.x).normalize();
+      const up=side.clone().cross(dir).normalize();
+      const eye=rider.clone().addScaledVector(side,.53).addScaledVector(dir,2.23).addScaledVector(up,2.18);
+      M.cam({pos:eye.toArray(),at:rider.clone().addScaledVector(up,.78).toArray(),fov:44});
+    }
+    if(key==='cheek') frame(0,-12,4.3,11,1.4,.58,41);
+    if(key==='gill') frame(4,17,2.7,2.4,1.7,0,38);
+    if(key==='song') {S.mouthOpen=1;S.song=1;frame(0,3,2.7,16,1.,0,52);}
+    if(key==='tail') frame(13,-42,28,-22,2.6,-2,52);
+    await M.step(1);
+    const m=g.scene.getObjectByName('singer');
+    return {mode:S.mode,on:S.hasPlayer,bank:S.bank,tri:m.geometry.index.count/3,
+      pos:rider.toArray(),song:S.song,open:S.mouthOpen,eye:g.camera.position.toArray()};
+  }
+});

@@ -54,7 +54,7 @@ export class CameraRig implements CameraRigApi {
   readonly aimOrigin = new THREE.Vector3();
   readonly aimDir = new THREE.Vector3(0, 0, -1);
   /** Override the follow distance / pivot height (mounts, the Singer, boss framing). null = default. */
-  follow: { dist: number; height: number; yaw?: number } | null = null;
+  follow: { dist: number; height: number; yaw?: number; tow?: number } | null = null;
   /** Cinematic shot: when `active`, the camera eases to it and ignores input. */
   readonly cine = { active: false, pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50, blend: 0 };
   /** Extra roll (radians) requested by mounts. */
@@ -212,12 +212,15 @@ export class CameraRig implements CameraRigApi {
     }
     const speed = m.speed;
     const sliding = m.state === 'slide';
-    // Long boom (the Singer): with thumbs busy, settle high and look down the length of the thing.
-    if (this.follow && this.sinceLook > 0.8) this.pitch = damp(this.pitch, -0.44, 1.4, dt);
+    // Pull around the outside of the animal, then look ahead from
+    // the same shoulder. A deliberate look or a raised bow wins.
+    const tow=this.follow?.tow??0;
+    const settle=this.sinceLook>lerp(.8,.18,tow)&&!cine.active&&!this.adsOn&&this.mode!=='first'&&fp<.04;
+    if (this.follow && settle) this.pitch=damp(this.pitch,lerp(-.46,-.255,tow),lerp(1.8,5,tow),dt);
     // ...and swing in behind where it is heading, on every device: left alone, the boom ends up
     // across the body and the creature fills the screen.
     const folYaw = this.follow ? this.follow.yaw : undefined;
-    if (folYaw !== undefined && this.sinceLook > 0.8) this.yaw += angleDelta(this.yaw, folYaw) * (1 - Math.exp(-1.5 * dt));
+    if (folYaw !== undefined && settle) this.yaw+=angleDelta(this.yaw,folYaw)*(1-Math.exp(-lerp(1.85,reduced?3.3:6.1,tow)*dt));
     // Lazy follow: with thumbs busy, the camera drifts behind the direction of travel.
     if (folYaw === undefined && this.mode !== 'first' && !m.strafe && !cine.active && !G.combat?.lockTarget && speed > 1.2) {
       const device = input.device;
@@ -289,7 +292,7 @@ export class CameraRig implements CameraRigApi {
     if (rise > .001) _f.applyAxisAngle(_r,-rise*(1-e)*(1-smoothstep(-.13,.07,pitch)));
 
     // ---- first person eye ----
-    _eye.set(m.pos.x + _f.x * 0.1, this.pivot.y - T.pivotHeight + T.eyeHeight, m.pos.z + _f.z * 0.1);
+    _eye.set(m.pos.x + _f.x * 0.1, this.pivot.y - (fol?baseH:T.pivotHeight) + T.eyeHeight, m.pos.z + _f.z * 0.1);
     _p.lerp(_eye, e);
 
     // ---- fov ----

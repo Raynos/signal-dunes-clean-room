@@ -77,7 +77,8 @@ export function observe() {
         .map((ring) => ((Math.hypot(player.x - ring.x, player.z - ring.z) - ring.r0) / (ring.r - ring.r0)) * ring.life - ring.t + ring.delay),
     } : null,
     mountain: mountain ? {
-      root: point(mountain.root), move: mountain.move, support: mountain.supportId, transferring: Boolean(mountain.shoulder.transfer),
+      root: point(mountain.root), crown: point(mountain.crown), move: mountain.move, support: mountain.supportId,
+      transferring: Boolean(mountain.shoulder.transfer), braced: mountain.shoulder.braced,
       sweep: mountain.sweep.active ? {
         centre: point(mountain.sweep.centre), dx: mountain.sweep.dx, dz: mountain.sweep.dz,
         halfWidth: mountain.sweep.halfWidth, halfLength: mountain.sweep.halfLength,
