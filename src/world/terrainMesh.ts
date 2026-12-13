@@ -2,6 +2,7 @@
 // baked height texture, plus the sand shader (the look of the whole game lives here).
 
 import * as THREE from 'three';
+import { skipCut, tilesFor, VisibleTiles } from '../render/visibility';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { GRID_N, rawHeight, type TerrainData } from './height';
 import { ZONE_HALF } from './zone';
@@ -527,16 +528,35 @@ export class TerrainMesh {
     const M = 64;
     const full = makeGrid(M, 0);
     const ring = makeGrid(M, 31);
+    // The xz displacement is entirely described by the centre, cell size and at most
+    // one coarse-grid rounding step. Give each cell a conservative full height interval.
+    const tables = skipCut('rings') ? null : [full,ring].map(g => {
+      const table = tilesFor(g,10,1.1);
+      for (const {bounds} of table.tiles) { bounds.min.y = -128; bounds.max.y = 360; }
+      return table;
+    });
     const levelCount = 7;
     for (let l = 0; l < levelCount; l++) {
       const cell = 0.5 * Math.pow(2, l);
-      const mat = l === 0 ? this.material : this.material; // shared program; per-level uniforms set in onBeforeRender
-      const mesh = new THREE.Mesh(l === 0 ? full : ring, mat);
+      const base = l === 0 ? full : ring;
+      const visible = tables && new VisibleTiles(tables[l===0?0:1]);
+      // Allocate the same number of geometry UUIDs for the uncut reference. The review
+      // harness seeds Math.random and later actors otherwise start at a different gait.
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', base.attributes.position);
+      geometry.setIndex(visible ? visible.attribute : base.index);
+      const matrix = new THREE.Matrix4().makeScale(cell,1,cell);
+      const mesh = new THREE.Mesh(geometry,this.material);
+      mesh.name = 'Sand • ' + cell + ' m';
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       mesh.castShadow = false;
       const center = new THREE.Vector3();
-      mesh.onBeforeRender = () => {
+      mesh.onBeforeRender = (_r,_s,camera) => {
+        if (visible) {
+          visible.select(camera,matrix.setPosition(center));
+          geometry.setDrawRange(0,visible.count);
+        }
         this.material.uniforms.uCenter.value.copy(center);
         this.material.uniforms.uCell.value = cell;
         this.material.uniformsNeedUpdate = true;

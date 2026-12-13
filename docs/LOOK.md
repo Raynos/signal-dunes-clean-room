@@ -107,3 +107,9 @@ Greyfin's ridge at (−64,196) reached 70.17° inside the old 14 m hunting radiu
 ### Sun beyond the boom
 
 [Heightfield and near shadow → add the plateau and Sleeper](look/baseline/long-shadows.jpg). Directional terms take the minimum of the four visibilities. Snap on the actual light plane. Use `--q shadows=near`, `shadows=static`, `shadows=mountain` and the default for comparison. The 724 m static depth and 268 m walking shadow cache independently. At normal desktop resolution use 4096 and 2048. The phone uses 2048 and 1024. In the static eight of the nine samples, both caches held after warmup. First Sight and the Pulpit gain long shadows at zero extra draws on those frames. Boss Dusk added 2/133,012 draws/triangles. Compare `shadows=full` to the reduced moving shadow through identical matrix indices. Phone portrait 721,796 → 638,852 triangles and landscape 757,925 → 674,981. Moving shadow cost 50,068. JPEG RMSE zero for all four phone comparisons including First Sight. Landscape and cold rebuilds still need work. The actual geometry still determines foot and camera contact.
+
+### Ground behind the lens
+
+Use `--q nocull=rings` to submit the full seven levels. With 10-cell tiles and a 1.1-cell margin, 15 matched views saved 74,276–144,996 triangles with unchanged call counts. Boss Dusk landscape now costs 171/598,245 and portrait 166/533,316. First Sight portrait 110/471,222, landscape **136/832,147** remains over. This is a viewport test on the Mac.
+
+One early comparison had a 0.00773 normalized JPEG difference outlining the water seller. A repeat at the same setting matched exactly. The number of geometry UUIDs consumed by Three changed the seeded random sequence used by idle motions. Giving both paths identical allocations isolated the effect. The Well-Pool triple then matched exactly, and in nine corrected checks the largest difference was 0.000177 at First Sight landscape, also seen on a same-setting repeat.
