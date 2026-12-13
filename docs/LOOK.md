@@ -4,7 +4,7 @@ A wind-carved desert kept alive by hand. Low dawn for First Sight, clear midday 
 
 ## Read receipts
 
-The remaster note, ten laws, §§1–3, 7 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
+The remaster note, ten laws, §§1–3, 5, 7 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
 
 | Section | Interface | Initial values and traps |
 |---|---|---|
@@ -22,6 +22,11 @@ The remaster note, ten laws, §§1–3, 7 and 11 and reference notes on renderer
 | §3.1–3.2 | Shared sky radiance and extinction | Clear first 12 m. Azimuth-driven horizon, height scale 46 m, 0.86 cap before distant merge. |
 | §3.3–3.4 | Wind-combed deck and billow formations | 512² noise, drift 0.0022, two extinction steps, torn edges. No radial streaks or unlit cells. |
 | §3.5–3.7 | Shaft strength, storm and night | Use open sky, near-dark and far-light dust, cold gap at height. Dim additive particles instead of colouring. |
+| §5.1, §5.3, §5.10 | Far silhouette | 3 m normals, bend ridges, 4 m rows at the edge. Filter out frequencies under two cells. |
+| §5.2 | Height data and collision | Probe each slope at 500/1024 m. Keep voluntary slides and reject forced slides in the hunt. |
+| §5.4–5.6 | Tilted shelves and spurs | Share CPU and shader dip, 7.5–11 m beds, 10–20 m outcrops, keep routes and climbing anchors clear. |
+| §5.7–5.8 | Blended normals and curvature | 40% face on sides, 10% top. Reject over 2.4 m second differences at 3/6/9 m. |
+| §5.9, §5.11–5.13 | Buildings, cave and detail | 0.21 m courses, independent hashes, 0.02–0.11 m veins. No new draws for courses. |
 | §7.1–7.4 | Parameterised weighted head and hands | Shared skeleton, 14+ sides on curved sleeves, 4 influences, dark irises. Inspect deformation and back. |
 | §7.5–7.9 | Skin, lid and expression material | Separate eye regions, 0.3 s attention, weighted corners. Inspect in side light and dialogue. |
 | §7.10 | Bounded skinned mesh | Bind sphere ×1.5 + 1.5 m in object space. Check every gait and projected shadow. |
@@ -73,3 +78,7 @@ Bounded rigs saved 41–84 draws and 197,204–361,584 triangles across ten desk
 [15-minute V1 route](look/baseline/road-v1.jpg). 900.037 s wall clock, 898.08 s simulation. First kill prompt cleared at 4.95 s, water at 11.43, saddle at 12.58, town at 38.19, Nettle prompt at 86.31, then follow the same circuit 24 times. Input driver with route knowledge. Shots at 0.1, 7.2, 20.3, 29.3, 43.8, 60.1, 75, 101.4, 118.9, 180, 281.6, 421.3, 502.9, 634.4, 779.6, 819.7, 856 and 897 simulation seconds.
 
 [Lighting trial](look/baseline/daylight-trials.jpg). Read each row left to right as V1, ochre, opal and silver. The same three geometries at First Sight, Erg from Above and the Pulpit. All three trials run the same V2 code before changing cloud shape. Compared using `--q look=ochre` etc. Opal separates the mountain and foreground without the near-black upper rock of silver or the dusty fill of ochre. Erg still needs a deeper horizon, slope variation and toe shadows. All ten desktop light controls rendered without shader errors. Next replace the radial clouds.
+
+### Clatter's saddle
+
+The combined slopes of the large Razor and transverse dunes reached 40.51° on a one-cell sample within 18 m. Automatic sliding starts at 35°. The new fall line keeps the banked shoulders, tops out at 25.86° on that sample and fades out over 26 m downhill, 37 m uphill. An initial 26 m circular fade created a 54.89° rising rim and was rejected. The test covers every cell inside and two bands of exit bearings along the raised ridge. Other faces beyond it remain slide routes.
