@@ -22,6 +22,8 @@
 
 **From the pool to the summit.** [The date grove](look/critic/r17/README.md), [the eye and cuff](look/courier-view.md), [the keyboard rematch](look/combat-proof/rematch.md) and [the crystal proof](look/combat.md) include separate held views and ordinary input. On `a054b20` all 807 tests in 79 files and production build passed, with the existing 5.24 MB chunk warning. Repeat the camera handoff over the first rib and the [two heavy views](LOOK.md#at-the-water-before-the-first-wind) around the shore on the full build.
 
+**First uncoached approach.** [The collision with the lantern line](look/critic/r18/README.md) and [relay](look/combat-proof/rematch.md#relay) separate an independent agent’s early play from the endgame regression. In a clean worktree at `1f68885`, 815 tests across 80 files, type checking and the production build passed. A large 5,241.43 kB chunk still warrants attention. Primary open tests include input after closing the Chart, the blind ascent to the watch-post, both finale exits with a new camera, and device and outside review.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.

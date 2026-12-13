@@ -4,6 +4,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[First walk and the lamp](docs/look/critic/r18/README.md). The clean production build at `1f68885` passed 815 tests across 80 files, including type checking before the bundle. The 5,241.43 kB chunk still triggers a warning. An uncoached agent started at the wreck and reached the lesson through phone browser inputs. Its fresh run exposed an occluding helper and lamp, an ambiguous ability glyph and a misleading gesture hint. The lab repeats are separate. The revised launcher and placements passed 46 focused checks, the lamp change five and the introductory HUD 12. The assisted portrait replay reached Brask at 145/145 from New.
+
+The [relay](docs/look/combat-proof/rematch.md#relay) shows a real three-fight clear. Investigate the first-person crest after the launch correction, and retest the Chart and mouse capture with real input after the uncoached browser lost look input. Recheck normal touch play in a single orientation and after rotation. Continue the well, opening and ordinary enemy art passes. No independent release verdict yet.
+
 [Under the date palms](docs/look/critic/r17/README.md). On `a054b20` all 807 tests in 79 files passed in a clean checkout. Type checking and production build passed with the existing 5.24 MB chunk warning. Later changes include a [shared cuff](docs/look/courier-view.md), [core geometry](docs/look/combat.md) and more irregular weathering on the trunk. The [keyboard memory](docs/look/combat-proof/rematch.md) on `a27afd0` cleared the left route in 195.84 seconds of score time. That pilot knew the route. Its first overlapping wave sample was at altitude. The airborne pursuit after the leap can still cover the upper-right view.
 
 The [reverse views](docs/LOOK.md#at-the-water-before-the-first-wind) caught the heaviest scene around the pool. Keep those views while adding the moving water, contact shadows and fine close geometry. Check the new stall, crest, rock and market on both mobile orientations. Human review and handset measurements remain open.
