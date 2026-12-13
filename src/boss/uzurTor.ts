@@ -12,7 +12,7 @@
 //  fight phase 2 "Heart": drops onto its forearms; beam sweeps L→R, then the chest opens
 //        (chest_l / chest_r) for UZUR.exposeTime s. A Singer ram slumps it (chest low + open).
 //  fight phase 3 "Kneel": kneels; heaves, roars and rockfall; climb to the crown and interact
-//        `sleeper_crown` → heart timeline → boss:defeated → collapse (story:cue sleeper_falls).
+//        `sleeper_crown` → heart → collapse → boss:defeated → eight quiet seconds → reward.
 //
 // Player death respawns at the arena edge; broken cores stay broken. If the player is away
 // (> UZUR.leaveDist) for UZUR.leaveTime s the fight resets (unbroken cores heal, adds go).
@@ -49,6 +49,15 @@ import { P, emitCue, fx, hurtPlayerPercent, rnd, rndRange, shakeAt, snapPlayer, 
 
 const S = SLEEPER_SCALE;
 const FINALE = 'main_10_long_signal';
+type Finish = { beat:'heart'|'collapse'|'quiet'; t:number };
+interface MountainSave {
+  state:'dormant'|'awake'|'dead';
+  broken:string[];
+  passage?:number;
+  finish?:Finish;
+  x:number; z:number; yaw:number;
+}
+
 
 // ---------------------------------------------------------------------------------------------
 // Data
@@ -412,6 +421,10 @@ export class UzurTor {
   private walkT = 0;
   /** Seconds after the kill until the zone's packs return. */
   private calmT = 0;
+  /** Consuming the Heart commits the finale. Its remaining performance and
+   * reward must survive a save, independently of the quest wait timer. */
+  private rewardIn=0;
+  private resume:Finish['beat']|'legacy'|null=null;
   private restT = 0;
   private addsT = 20;
   private rockT = 0;
@@ -548,9 +561,12 @@ export class UzurTor {
   }
 
   /** Save data: broken cores, whether it is up or down, and where it stands. */
-  serialize(): { passage?:number;broken: string[]; state: 'dormant' | 'awake' | 'dead'; x: number; z: number; yaw: number } {
+  serialize(): MountainSave {
+    const finish:Finish|undefined=this.state==='heart'||this.state==='collapse'
+      ? { beat:this.state,t:this.stateT }
+      : this.rewardIn>0?{ beat:'quiet',t:8-this.rewardIn }:undefined;
     const st = this.state === 'dormant' ? 'dormant' : this.state === 'dead' || this.state === 'collapse' || this.state === 'heart' ? 'dead' : 'awake';
-    return { ...(this.onApproach?{passage:this.approachT}:{}), broken: this.cores.filter((c) => c.broken).map((c) => c.def.id), state: st, x: this.root.x, z: this.root.z, yaw: this.yaw };
+    return { ...(finish?{finish}:{}), ...(this.onApproach?{passage:this.approachT}:{}), broken: this.cores.filter((c) => c.broken).map((c) => c.def.id), state: st, x: this.root.x, z: this.root.z, yaw: this.yaw };
   }
 
   private clearFooting(){
@@ -566,9 +582,11 @@ export class UzurTor {
 
   /** `sameWorld` false (the world changed since the save): where it stood is dropped and it wakes
    *  on its own ledge; what is broken and whether it is up or down still load. */
-  restore(d: { passage?:number; broken?: string[]; state?: string; x?: number; z?: number; yaw?: number } | null, sameWorld = true): void {
+  restore(d: { finish?:Finish; passage?:number; broken?: string[]; state?: string; x?: number; z?: number; yaw?: number } | null, sameWorld = true): void {
     if (!d || typeof d !== 'object') return;
     this.clearFooting?.();
+    this.rewardIn=this.calmT=0;
+    this.resume=null;
     this.onApproach=d.state==='awake' && Number.isFinite(d.passage) && d.passage!<65;
     this.approachT=this.onApproach?clamp(d.passage!,0,65):0;
     const broken = Array.isArray(d.broken) ? d.broken : [];
@@ -598,14 +616,38 @@ export class UzurTor {
     this.freshPlacement=true;
     if (d.state === 'dead') {
       this.phase = 4;
-      this.mixer.snap(POSE_COLLAPSE, 'collapse');
-      this.enterState('dead');
+      const f=d.finish;
+      const t=Number.isFinite(f?.t)?f!.t:0;
+      if(f?.beat==='heart') {
+        this.resume='heart';
+        this.phase=3;
+        this.move='kneel';
+        this.enterState('heart');
+        this.stateT=clamp(t,0,UZUR.heartTime-.2);
+        this.moveStep=this.stateT<1.2?0:1;
+        this.mixer.snap(this.moveStep===0?POSE_KNEEL:POSE_KNEEL_SHRUG,'kneel');
+        if(this.moveStep===0)this.mixer.play(POSE_KNEEL_SHRUG,1.2,'heart_spasm');
+        else this.mixer.play(POSE_KNEEL,1.5,'kneel');
+        this.mixer.update(this.moveStep===0?this.stateT:this.stateT-1.2);
+      }else if(f?.beat==='collapse') {
+        this.resume='collapse';
+        this.enterState('collapse');
+        this.stateT=clamp(t,0,UZUR.collapseTime-.05);
+        this.mixer.snap(POSE_KNEEL,'kneel');
+        this.mixer.play(POSE_COLLAPSE,UZUR.collapseTime,'collapse');
+        this.mixer.update(this.stateT);
+      }else {
+        this.mixer.snap(POSE_COLLAPSE, 'collapse');
+        this.enterState('dead');
+        this.resume=f?.beat==='quiet'?'quiet':'legacy';
+        if(this.resume==='quiet')this.rewardIn=8-clamp(t,0,7.999);
+      }
     } else {
       this.mixer.snap(POSE_KNUCKLE, 'knuckle');
       this.enterState('roam');
       this.startMove('walk');
     }
-    if (rig) rig.awake = d.state === 'dead' ? 0 : 1;
+    if (rig) rig.awake = this.state === 'dead' ? 0 : 1;
   }
 
   // -------------------------------------------------------------------------------------------
@@ -721,25 +763,22 @@ export class UzurTor {
         this.checkLeave(dt);
         break;
       case 'heart':
-        this.updateHeart(dt);
+        if(!this.resume)this.updateHeart(dt);
         break;
       case 'collapse': {
         // the shot of it falling keeps the falling body in frame
         this.shotTrack = 1;
-        if (this.stateT >= UZUR.collapseTime) this.enterState('dead');
+        if (!this.resume && this.stateT >= UZUR.collapseTime) this.enterState('dead');
         break;
       }
       case 'dead':
+        if(!this.resume && this.rewardIn>0 && (this.rewardIn-=dt)<=0)this.reward();
         break;
     }
     this.pose(dt);
     this.walkRootMotion(dt);
     this.ground(dt);
     this.place();
-    if(this.state==='dead' && this.stateT===0) {
-      fx('uzur_settle',this.root.x,this.root.y,this.root.z);
-      emitCue('sleeper_settled');
-    }
     this.syncCores();
     this.bearing.update(dt,this.liftW);
     this.shoulder.update(dt);
@@ -750,6 +789,8 @@ export class UzurTor {
     this.syncRig();
     this.loose?.update(this);
     this.crownInteract();
+    if(this.resume)this.continueEnding();
+    else if(this.state==='dead' && this.stateT===0)this.settle();
   }
 
   private enterState(s: State): void {
@@ -1414,13 +1455,18 @@ export class UzurTor {
     this.hazards.clear();
     if (this.crownPrompt) { this.crownPrompt = false; G.events?.emit('ui:prompt', { text: null }); }
     this.mixer.play(POSE_KNEEL_SHRUG, 1.2, 'heart_spasm');
+    G.spawner?.despawnTag?.('uzur_adds');
+    this.heartShot();
+  }
+
+  private heartShot() {
+    const dur=Math.max(.3,UZUR.heartTime-this.stateT);
     G.events?.emit('boss:cine', {
-      id: 'heart_driven', dur: UZUR.heartTime, blend: 0.5, x: this.crown.x + 14, y: this.crown.y + 8, z: this.crown.z + 14,
+      id: 'heart_driven', dur, blend: 0.5, x: this.crown.x + 14, y: this.crown.y + 8, z: this.crown.z + 14,
       tx: this.crown.x, ty: this.crown.y, tz: this.crown.z, fov: 45,
     });
     fx('signal', this.crown.x, this.crown.y, this.crown.z, 8);
-    fx('uzur_heart',this.crown.x,this.crown.y,this.crown.z,UZUR.heartTime);
-    G.spawner?.killTag?.('uzur_adds');
+    fx('uzur_heart',this.crown.x,this.crown.y,this.crown.z,dur);
   }
 
   private updateHeart(_dt: number): void {
@@ -1429,18 +1475,58 @@ export class UzurTor {
     if (this.moveStep === 1 && t > UZUR.heartTime - 1) { this.moveStep = 2; G.events?.emit('ui:fade', { to: 1, dur: 0.6 }); }
     if (this.moveStep === 2 && t > UZUR.heartTime - 0.2) {
       this.moveStep = 3;
-      // Off its back before it falls.
-      const p = this.safeEdge(P.x, P.z, 120);
-      const gy = G.terrain ? G.terrain.heightAt(p.x, p.z) : this.root.y;
-      G.motor?.teleport?.(p.x, gy + 0.3, p.z, yawTo(this.root.x - p.x, this.root.z - p.z));
-      this.defeat(p.x, gy, p.z);
+      this.landAtEdge(P.x,P.z);
       G.events?.emit('ui:fade', { to: 0, dur: 1.2 });
-      if (this.state === 'heart') this.startCollapse();
+      this.startCollapse();
+      if(!G.trials?.current)emitCue('sleeper_falls');
     }
   }
 
-  private defeat(x: number, y: number, z: number): void {
-    this.phase = 4;
+  private landAtEdge(x:number,z:number) {
+    const p=this.perimeter(x,z,129);
+    if(!p)return;
+    G.motor?.teleport?.(p.x,p.y,p.z,p.yaw);
+    G.cam?.snap?.(p.yaw,.19);
+  }
+
+  /** First live frame after loading. Quest state, camera and player are now
+   * available and the bones have their current matrices. */
+  private continueEnding() {
+    const beat=this.resume;
+    this.resume=null;
+    if(beat==='legacy') {
+      if(!G.trials?.current && G.quests?.currentStep?.(FINALE)?.id==='fall') {
+        G.spawner?.setSuppressed?.(true);
+        this.settle();
+      }
+      return;
+    }
+    G.spawner?.setSuppressed?.(true);
+    if(beat==='quiet') {
+      this.calmT=this.rewardIn+52;
+    }else if(beat==='heart') {
+      const gap=this.shoulder.find('gap');
+      G.motor?.teleport?.(gap.centre.x,gap.centre.y+.025,gap.centre.z,this.yaw);
+      this.heartShot();
+    }else {
+      this.landAtEdge(TOWN.x,TOWN.z);
+      this.fallShot();
+    }
+  }
+
+  private settle() {
+    const memory=!!G.trials?.current;
+    this.rewardIn=memory?0:8;
+    this.calmT=60;
+    this.restoreRespawn();
+    fx('uzur_settle',this.root.x,this.root.y,this.root.z);
+    if(!memory)emitCue('sleeper_settled');
+    G.events?.emit('boss:defeated', {});
+  }
+
+  private reward() {
+    this.rewardIn=0;
+    if(G.trials?.current)return;
     const rpg = G.rpg;
     let xp = 0;
     if (rpg?.onEnemyKilled) {
@@ -1448,35 +1534,34 @@ export class UzurTor {
         const r = rpg.onEnemyKilled(BOSSES.sleeper.id, UZUR.level, 'boss');
         xp = r?.xp ?? 0;
         const drops = (r?.drops ?? []).filter((d: { itemId: string }) => d.itemId !== 'scimitar_longsignal');
-        drops.forEach((d: { itemId: string; count: number }, i: number) => {
-          const ox = Math.sin(i * 2.4) * 2, oz = Math.cos(i * 2.4) * 2;
-          if (G.pickups?.drop) G.pickups.drop(d.itemId, d.count, x + ox, y + 0.4, z + oz);
-          else rpg.addItem?.(d.itemId, d.count);
-        });
+        for(const d of drops) {
+          if(rpg.rewardItem)rpg.rewardItem(d.itemId,d.count);
+          else rpg.addItem?.(d.itemId,d.count);
+        }
       } catch (err) {
         console.warn('[uzur] loot failed', err);
       }
     }
     this.body.pos.copy(this.crown);
     G.events?.emit('actor:died', { actor: this.body, killer: G.player ?? null, xp });
-    G.events?.emit('boss:defeated', {});
-    // the zone stays empty while it falls and the dust settles: nothing bites the victor during the collapse shot
-    this.calmT = 60;
-    if (!G.quests) emitCue('sleeper_falls');
-    this.restoreRespawn();
   }
 
   startCollapse(): void {
     if (this.state === 'collapse' || this.state === 'dead') return;
-    if (this.phase < 4 && this.state !== 'heart') this.phase = 4;
+    this.phase=4;
     this.enterState('collapse');
-    fx('uzur_fall',this.root.x,this.root.y+25,this.root.z,UZUR.collapseTime);
     this.beamOff();
     this.hazards.clear();
     this.mixer.play(POSE_COLLAPSE, UZUR.collapseTime, 'collapse');
-    this.cineAt('sleeper_falls', UZUR.collapseTime + 1, -1.3, 200, 30, 40);
-    shakeAt(1, this.root.x, this.root.z, 800, UZUR.collapseTime);
     for (const c of this.cores) { c.exposed = false; c.targetable = false; c.zone.active = false; }
+    this.fallShot();
+  }
+
+  private fallShot(){
+    const dur=Math.max(.08,UZUR.collapseTime-this.stateT);
+    fx('uzur_fall',this.root.x,this.root.y+25,this.root.z,dur);
+    this.cineAt('sleeper_falls',dur+1,-1.3,200,30,40);
+    shakeAt(1,this.root.x,this.root.z,800,dur);
   }
 
   // --- death / leaving -----------------------------------------------------------------------
@@ -1543,6 +1628,8 @@ export class UzurTor {
     G.motor?.cancelGrapple?.();
     this.restoreRespawn();
     this.onApproach=false;
+    this.resume=null;
+    this.rewardIn=0;
     this.phase = this.leaveT = this.calmT = this.fightT = this.shotTrack = this.cycle = 0;
     this.addsT = 20;
     this.fightQueued = false;
