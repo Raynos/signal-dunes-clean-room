@@ -163,8 +163,8 @@
 .journal-window .journal-main .journal-chord h3, .journal-window .journal-main .field-entry h4, .journal-window .journal-main .control-guide dt { color: var(--folio-text); }
 .journal-window .journal-main .field-entry p, .journal-window .journal-main .control-guide dd { color: var(--folio-soft); }
 .journal-window .journal-main .field-entry, .journal-window .journal-main .control-guide > div { border-color: var(--folio-line); }
-.sd-ui[data-layout='portrait'] .journal-window:has(.journal-detail:not(:empty)) .journal-main { flex: 0 1 auto; max-height: 43%; border-right: 0; border-bottom: 1px solid var(--folio-line); }
-.sd-ui[data-layout='portrait'] .journal-window .journal-detail { max-height: none; }
+.sd-ui[data-layout='portrait'] .journal-window:has(.journal-detail:not(:empty)) .journal-main { flex: 0 0 auto; max-height: 43%; border-right: 0; border-bottom: 1px solid var(--folio-line); }
+.sd-ui[data-layout='portrait'] .journal-window .journal-detail { flex: 1 1 0%; max-height: none; }
 .sd-ui[data-layout='portrait'] .journal-window .journal-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 8px; position: sticky; top: 0; z-index: 1; }
 
 .sd-ui .chat-window .body { background: var(--folio-weave); }

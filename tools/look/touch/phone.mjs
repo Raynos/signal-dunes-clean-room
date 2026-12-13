@@ -105,6 +105,17 @@ export class Phone {
     await this.release();
   }
 
+  async pinch({ x, y }, before, after) {
+    const fingers = (half) => [{ x: x - half, y, id: 1 }, { x: x + half, y, id: 2 }];
+    await this.release();
+    await this.start(fingers(before));
+    for (let i = 1; i <= 7; i++) {
+      await delay(21);
+      await this.move(fingers(before + (after - before) * i / 7));
+    }
+    await this.release();
+  }
+
   async look(yaw, pitch, touch) {
     const limit = (v, max) => Math.max(-max, Math.min(max, v));
     const k = (Math.PI * 170) / (180 * Math.min(this.w, this.h));

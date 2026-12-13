@@ -25,8 +25,6 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const direction = (a, b) => Math.atan2(a.x - b.x, a.z - b.z);
 const RAZOR_STOPS = [[-156, 78], [-154, 76], [-152, 78], [-152, 83], [-152, 90], [-152, 96], [-154, 98], [-154, 106], [-154, 115], [-154, 124], [-160, 130]]
   .map(([x, z]) => ({ x, z }));
-const ERG_RUNOUT = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149, 162], [-164, 179]]
-  .map(([x, z]) => ({ x, z }));
 let lastRecovery = 0;
 let lastStrike = 0;
 let lastDodge = 0;
@@ -39,8 +37,6 @@ let stopped = 0;
 let lastRecord = 0;
 let lastProgress = '';
 let razorStation = 0;
-let ergLeg = null;
-let ergLegDistance = Infinity;
 let routeAdvances = 0;
 let warned = false;
 let interrupted = false;
@@ -135,6 +131,11 @@ async function menus() {
   await phone.waitFor(`G.ui.root.dataset.layout === ${JSON.stringify(phone.orientation)}`);
   await delay(250);
   await phone.screenshot(`chart-${phone.orientation}`);
+  const mapCenter = await phone.point('.scr.on .mapwrap canvas');
+  if (!mapCenter) throw new Error('The Chart has no visible touch surface.');
+  const zoomed = await phone.page.eval('G.ui.screens.chart.scale');
+  await phone.pinch(mapCenter, 32, 57);
+  await phone.waitFor(`G.ui.screens.chart.scale > ${zoomed * 1.18}`);
   if (!await phone.act('map-zoom', '+')) throw new Error('Chart zoom cannot be touched.');
   if (!await phone.act('map-center')) throw new Error('Chart center cannot be touched.');
   if (!await phone.act('tab', 'Settings')) throw new Error('Settings is unavailable from touch Chart.');
@@ -290,23 +291,16 @@ async function mount(s) {
 }
 
 async function approachErg(s) {
-  if (ergLeg === null) {
-    const next = ERG_RUNOUT.findIndex((point) => point.z >= s.z - 1.5);
-    ergLeg = next < 0 ? ERG_RUNOUT.length : next;
+  const next = s.route?.next ?? s.pin;
+  if (!next) { await delay(190); return; }
+  const name = next.name ?? '';
+  if (s.rider && name.startsWith('Dismount')) {
+    if (!await phone.pad('interact', 120)) throw new Error('The mounted layout does not expose Dismount.');
+    await delay(620);
+    return;
   }
-  while (ergLeg < ERG_RUNOUT.length && dist(s, ERG_RUNOUT[ergLeg]) < 3.1) {
-    phone.log('erg-runout', { leg: ergLeg, position: [s.x, s.y, s.z] });
-    ergLeg++;
-    ergLegDistance = Infinity;
-  }
-  const routePoint = ERG_RUNOUT[ergLeg] ?? s.pin;
-  if (!routePoint) { await delay(190); return; }
-  const remaining = dist(s, routePoint);
-  if (remaining < ergLegDistance - 5) {
-    ergLegDistance = remaining;
-    routeAdvances++;
-  }
-  if (!s.rider && s.y < 4 && s.hp >= s.maxHp * .6 && !s.inCombat && dist(s, routePoint) > 23) {
+  if (name.startsWith('Climb the windward shoulder') && s.y < 36 && !s.rider) { await climbRazor(s); return; }
+  if (!s.rider && s.y < 4 && s.hp >= s.maxHp * .6 && !s.inCombat && s.route?.distance > 80 && dist(s, RAZOR_STOPS[0]) > 21) {
     if (/^Ride/.test(s.pads.interact ?? '') && await phone.pad('interact')) { await delay(700); return; }
     if (!s.camelCalled && Date.now() - lastCall > 14000 && await phone.tap('.sd-ui .b-mount')) {
       lastCall = Date.now();
@@ -314,10 +308,8 @@ async function approachErg(s) {
       return;
     }
   }
-  const request = JSON.stringify({ x: routePoint.x, z: routePoint.z, name: 'Erg runout' });
-  const next = await phone.page.eval(`G.routes?.routeTo(${request})?.next`);
-  const movingFast = remaining > 28 || s.rider;
-  await drive(s, next ?? routePoint, s.rider ? 770 : 620, movingFast ? 'dash' : '');
+  const pad = s.rider ? 'dash' : /^Slide off toward/.test(name) ? 'slide' : '';
+  await drive(s, next, s.rider ? 770 : 620, pad);
 }
 
 async function climbStages(s, stage, massif) {
