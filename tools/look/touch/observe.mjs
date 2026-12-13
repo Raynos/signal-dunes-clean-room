@@ -20,7 +20,8 @@ export function observe() {
     && Math.abs(a.pos.y - player.y) < 9 && distance(a.pos) <= 90).map((a) => ({
     ...point(a.pos), d: distance(a.pos), id: a.id, hp: a.hp, name: a.name, tag: a.tag, rank: a.rank,
     codes: [a.enemyId, a.eliteId, a.bossId, a.defId, a.baseId, a.kind].filter(Boolean),
-    phase: a.atkPh, beat: a.atk?.id, draw: screen(a.pos, (a.height || 1) * .59), aimPoint: point(a.aimPoint(player.clone())),
+    phase: a.atkPh, beat: a.atk?.id, mounted: Boolean(a.mounted), open: Boolean(a.weakOpen),
+    draw: screen(a.pos, (a.height || 1) * .59), aimPoint: point(a.aimPoint(player.clone())),
   })).sort((a, b) => a.d - b.d);
   const nearby = g.interact?.alternatives?.() ?? [];
   const pads = Object.fromEntries(Array.from(document.querySelectorAll('.sd-ui [data-action]')).flatMap((pad) => {
@@ -40,12 +41,13 @@ export function observe() {
   const warnings = (g.threats?.warnings ?? []).map((w) => ({ ...point(w), kind: w.kind, source: w.source, remaining: w.remaining, d: distance(w) }));
   const camelTarget = g.camels.target;
   const skill = g.rpg.skillsFor(g.combat.stance === 'ranged' ? 'ranged' : 'melee')[0];
+  const mountain = g.boss?.active && g.boss.id === 'sleeper' ? g.uzur : null;
   return {
     x: player.x, y: player.y, z: player.z, cam: g.cam.yaw, pitch: g.cam.pitch,
     touch: g.input.settings.touchSensitivity * g.input.lookScale, mode: g.motor.state, grounded: g.motor.grounded,
     hp: g.rpg.hp, maxHp: g.rpg.maxHp, level: g.rpg.level, water: g.rpg.waterskin.charges,
     panel: g.ui.panel, title: g.titleActive, layout: g.ui.root.dataset.layout, pads, choices,
-    device: g.input.device, audio: g.audio.unlocked, paused: g.paused, time: g.time.real,
+    device: g.input.device, audio: g.audio.unlocked, paused: g.paused, canPlay: g.input.gameplayEnabled, time: g.time.real,
     heading: g.motor.yaw, checkpoint: point(g.player.respawnPoint),
     area: g.discovery.areaName, quest: main?.questId, step: mainStep?.id, objective: objective?.text,
     objectiveProgress: objective?.have,
@@ -54,15 +56,32 @@ export function observe() {
     nearby, prompt: g.interact?.nearest ? { id: g.interact.nearest.id, text: g.interact.nearest.prompt } : null,
     enemy, lock: g.combat.lockTarget?.id, inCombat: g.combat.inCombat, action: g.combat.action?.anim,
     stance: g.combat.stance, ads: g.combat.adsOn, lash: target ? screen(target) : null, lashHint: g.combat.lashHint,
-    grip: target ? { ...point(target), id: rig?.choice?.anchor?.id, kind: rig?.choice?.kind, src: rig?.choice?.lip?.src } : null,
+    grip: target ? { ...point(target), id: rig?.choice?.anchor?.id, actor: rig?.choice?.actor?.id,
+      kind: rig?.choice?.kind, src: rig?.choice?.lip?.src } : null,
     grips, targets, aimOrigin: point(g.cam.aimOrigin), aimDir: point(g.cam.aimDir),
     load: g.worldState?.lesson.load.active ? point(g.worldState.lesson.load.pos) : null, warnings,
     skillReady: !!skill && g.rpg.skillReady(skill.id), rider: g.camels.mounted?.id || g.singer?.hasPlayer || false,
     camel: point(g.camels.owned?.pos), camelPrompt: camelTarget ? g.camels.promptFor(camelTarget) : null,
     camelCalled: Boolean(g.camels.called),
     singer: g.singer?.mode,
+    singerDiving: Boolean(g.singer?.riderDucked), singerSurging: Boolean(g.singer?.surging),
     nests: mainStep?.id === 'barbs' ? (g.worldState?.barbNests ?? []).filter((n) => !g.story.has(`picked:${n.id}`)) : [],
     boss: g.boss?.active ? { id: g.boss.id, phase: g.boss.phase, name: g.boss.name, hp: g.boss.hpFrac } : null,
+    mountain: mountain ? {
+      root: point(mountain.root), move: mountain.move, support: mountain.supportId, transferring: Boolean(mountain.shoulder.transfer),
+      sweep: mountain.sweep.active ? {
+        centre: point(mountain.sweep.centre), dx: mountain.sweep.dx, dz: mountain.sweep.dz,
+        halfWidth: mountain.sweep.halfWidth, halfLength: mountain.sweep.halfLength,
+        warning: mountain.sweep.warn, travel: mountain.sweep.travel, elapsed: mountain.sweep.time,
+      } : null,
+      cores: mountain.cores.filter((c) => !c.broken).map((c) => {
+        const pos = c.aimPoint(player.clone());
+        return { ...point(pos), id: c.def.id, d: distance(pos), health: c.frac, open: c.exposed, draw: screen(pos) };
+      }),
+      ledges: mountain.phase === 3 ? mountain.shoulder.beds.filter((b) => b.active).map((b) => ({
+        id: b.id, grip: point(b.grip), centre: point(b.centre), d: distance(b.grip),
+      })) : [],
+    } : null,
   };
 }
 
