@@ -341,3 +341,137 @@ describe('the shadow through the Skull', () => {
     expect(e.bs.passes).toBe(2);
   });
 });
+
+describe('Old Longhorn at the salt columns', () => {
+  it.each([-1,1])('a late sidestep snaps the horn on side %s and leaves the other flank guarded', side => {
+    d = new Duel(118+side*1.7,94.5,10);
+    const e=d.spawn({id:'old_longhorn',x:118,z:84,yaw:Math.PI});
+    e.aimPoint(d.aim);
+    d.until(()=>e.atkPh===2);
+    d.walk(side,0);
+    d.until(()=>e.atkPh===3);
+    if(process.env.DUEL_TRACE) console.log('horn',side,e.pose.broken,e.pos,d.player.pos,e.bs,e.atk?.id);
+    expect(d.received).toBe(0);
+    expect(e.pose.side).toBe(side);
+    expect(e.pose.broken).toBe(side<0?1:2);
+    expect(e.exposedT).toBeGreaterThan(4);
+    expect(e.weak!.active).toBe(true);
+    d.walk(0,0);
+    d.frame(4);
+    const strike = (sign:number) => {
+      const x=e.pos.x-e.fwdZ*sign*2.2,z=e.pos.z+e.fwdX*sign*2.2;
+      d.motor.teleport(x,G.terrain.heightAt(x,z),z);
+      d.frame(2);
+      return e.takeDamage({amount:100,kind:'slash',attacker:d.player});
+    };
+    expect(strike(side).dealt).toBeGreaterThan(strike(-side).dealt);
+    d.frame(57);
+    expect(e.atkPh).toBe(3);
+    expect(e.bs.charges).toBe(1);
+  });
+});
+
+describe('lightning glass and the Listeners', () => {
+  it.each([false,true])('the Tyrant grounds its fork through the committed point, change side = %s', move => {
+    d=new Duel(208,217,11);
+    const e=d.spawn({id:'prism_tyrant',x:208,z:210,yaw:Math.PI});
+    e.aimPoint(d.aim);
+    const lines:any[]=[];
+    G.events.on('fx:telegraph',p=>lines.push(p));
+    d.until(()=>lines.length===3);
+    expect(lines[0].shape).toBe('circle');
+    const side=e.pose.side!;
+    if(move)d.walk(side,0);
+    d.until(()=>e.atkPh===2);
+    d.walk(0,0);
+    d.until(()=>e.atkPh===3);
+    const strike=e.takeDamage({kind:'arrow',amount:100,attacker:d.player});
+    if(process.env.DUEL_TRACE)console.log('prism',d.player.pos,e.pos,side,strike,d.received);
+    expect(d.received===0).toBe(move);
+    if(move)expect(strike.weak).toBe(true);
+    d.until(()=>e.atkPh===1);
+    expect(e.pose.side).toBe(-side);
+    expect(e.weak!.active).toBe(false);
+  });
+
+  it('three different Listeners return a single marked chord and the stone opens', () => {
+    d=new Duel(64,-140,14);
+    const e=d.spawn({id:'heartstone',x:62,z:-148,yaw:Math.PI});
+    const lines:any[]=[];
+    G.events.on('fx:telegraph',p=>lines.push(p));
+    d.until(()=>e.atkPh===2);
+    if(process.env.DUEL_TRACE)console.log('heart',d.player.pos,e.pos,lines);
+    expect(lines).toHaveLength(3);
+    expect(new Set(lines.map(t=>t.x)).size).toBe(3);
+    d.until(()=>e.atkPh===3);
+    expect(e.bs.fired).toBe(3);
+    expect(e.weak!.active).toBe(true);
+    expect(d.received).toBeGreaterThan(0);
+    const old=G.quests;
+    try{
+      G.quests={currentStep:()=>({id:'hold'})};
+      d.frame(3);
+      expect(e.inCombat).toBe(false);
+      expect(G.threats.count).toBe(0);
+    } finally{G.quests=old;}
+  });
+});
+
+describe('Deadeye Vane above the Kestrel rim', () => {
+  it.each([true,false])('uses two glints and a finite crossing window, in shade = %s', covered => {
+    d=new Duel(covered?208:214,68,12);
+    addHuntGrips();
+    const e=d.spawn({id:'deadeye_vane',x:214,z:60});
+    e.aimPoint(d.aim);
+    let glints=0;
+    G.events.on('fx:spawn',p=>{if(p.kind==='glint')glints++;});
+    d.until(()=>e.atkPh===3);
+    d.frame(4);
+    if(process.env.DUEL_TRACE)console.log('rim',covered,e.pos,d.player.pos,glints,d.received,e.bs);
+    expect(e.atk?.id).toBe('deadeye_glint');
+    expect(glints).toBe(2);
+    expect(e.weak!.active).toBe(true);
+    expect(e.bs.shots).toBe(covered?0:1);
+    expect(d.received===0).toBe(covered);
+    d.until(()=>e.bs.relocT>0);
+    d.frame(22);
+    expect(e.pos.x).toBeLessThan(212.5);
+    expect(e.weak!.active).toBe(true);
+  });
+
+  it('swings over the solid shade roof during the release', () => {
+    d=new Duel(208,73,12);
+    addHuntGrips();
+    const e=d.spawn({id:'deadeye_vane',x:214,z:60});
+    const hook=G.grapplePoints.list.find((p:any)=>p.src==='rim_shade')!;
+    d.aim.copy(hook.pos);
+    d.until(()=>e.atkPh===1 && e.actT>0.65);
+    if(process.env.DUEL_TRACE)console.log('rim grip',d.motor.pos,e.pos,hook.pos,d.combat.lashHint);
+    expect(d.combat.lashHint).toBe('Ledge');
+    d.tap('alt');
+    let peak=0;
+    d.until(()=>{
+      peak=Math.max(peak,d.motor.pos.y);
+      return e.atkPh===3;
+    });
+    expect(d.latches).toBe(1);
+    expect(peak).toBeGreaterThan(hook.pos.y);
+    expect(d.received).toBe(0);
+  });
+});
+
+describe('the gilded shield', () => {
+  it('stops the frontal approach, allows the rear approach and drops after a slam', () => {
+    d=new Duel(208,217,11);
+    const e=d.spawn({id:'warden_gilded',x:208,z:210,yaw:Math.PI});
+    d.until(()=>e.pose.beat==='ward_guard');
+    const strike=()=>e.takeDamage({kind:'arrow',amount:100,attacker:d.player});
+    expect(strike().blocked).toBe(true);
+    d.motor.teleport(208,G.terrain.heightAt(208,207),207);
+    d.frame(2);
+    expect(strike().dealt).toBe(100);
+    d.until(()=>e.atkPh===3 && e.atk?.id==='slam',30);
+    expect(e.pose.opening).toBe(1);
+    expect(e.weak?.active).toBe(true);
+  });
+});

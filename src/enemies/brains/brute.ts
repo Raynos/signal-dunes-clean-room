@@ -28,13 +28,14 @@ const RUSH = attack({
 
 interface S {
   coreR: number;
+  guard: number;
 }
 
 const isWarden = (e: Enemy) => e.baseId === 'warden';
 
 export const bruteBrain: Brain = {
   init(e) {
-    e.bs = { coreR: e.weak ? e.weak.radius : 0.4 } as S;
+    e.bs = { guard:0, coreR: e.weak ? e.weak.radius : 0.4 } as S;
     e.accel = 8;
     e.turnRate = 2.4;
     e.maxStepUp = 0.6;
@@ -98,7 +99,19 @@ export const bruteBrain: Brain = {
     }
   },
 
-  tick(e) {
+  tick(e,dt) {
+    if (isWarden(e) && e.rare) {
+      // Turn the articulated shield slower than the body. Hips and shield
+      // can point in different directions during an attack commitment.
+      const s=e.bs as S;
+      const off=Math.max(-0.64,Math.min(0.64,angleDelta(e.yaw,e.tyaw)));
+      if (!e.atk || e.atkPh===1) s.guard += (off-s.guard)*Math.min(1,dt*4.8);
+      const open=!!e.reactA || (e.atkPh===3 && e.atk!==SWEEP);
+      e.pose.beat = open ? 'ward_lower' : 'ward_guard';
+      e.pose.side = s.guard;
+      e.pose.opening = +open;
+      e.weakOpen = open;
+    }
     // Core glow: bright while recovering from a slam.
     const rec = e.atk === SLAM && e.atkPh === 3;
     e.glow = rec ? 1 : e.mode === 'combat' ? 0.3 : 0.1;
@@ -106,11 +119,12 @@ export const bruteBrain: Brain = {
 
   modifyHit(e, hit, res) {
     // Gilded Warden: the shield faces you. Hit it from behind (or in the core).
-    if (!(isWarden(e) && e.rare) || res.weak) return;
+    if (!(isWarden(e) && e.rare) || e.pose.opening) return;
     const a = hit.attacker;
     if (!a) return;
     const from = Math.atan2(-(a.pos.x - e.pos.x), -(a.pos.z - e.pos.z));
-    if (Math.abs(angleDelta(e.yaw, from)) < 1.2) {
+    if (Math.abs(angleDelta(e.yaw+(e.bs as S).guard, from)) < 1.2) {
+      res.weak = false;
       res.dealt *= 0.15;
       res.blocked = true;
       fx('spark', e.pos.x + e.fwdX, e.pos.y + 1.5, e.pos.z + e.fwdZ, 1);

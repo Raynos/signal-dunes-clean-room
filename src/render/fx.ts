@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { U, ATMO_PARS } from './atmosphere';
+import { CantorFloor } from './cantorFloor';
+import { StrikeLines } from './strikeLines';
 import { DiveShadows } from './diveShadow';
 import { WakeMesh } from './wakeMesh';
 import { groundYBelow } from '../core/physics';
@@ -450,6 +452,8 @@ export class Fx {
   private arcs: Timed[] = [];
   private rings: Timed[] = [];
   private tgs: Timed[] = [];
+  readonly cantorFloor = new CantorFloor(G.scene);
+  readonly strikeLines = new StrikeLines(G.scene);
   readonly diveShadows = new DiveShadows(G.scene);
   readonly wakeMesh = new WakeMesh(G.scene);
   private shots: Shot[] = [];
@@ -661,6 +665,48 @@ export class Fx {
     const hasC = e.color !== undefined;
     if (hasC) _c.setHex(e.color!);
     switch (kind) {
+      case 'prism_arc':
+      case 'echo_cord':
+        if (e.tx !== undefined && e.ty !== undefined && e.tz !== undefined) {
+          this.strikeLines.add(kind==='echo_cord', x,y,z,e.tx,e.ty,e.tz);
+        }
+        break;
+      case 'cantor_hymn':
+        for(let j=0;j<29;j++){
+          const a=j*2.4, r=rnd(1.8,4.8), k=1/rnd(0.84,1.5);
+          const u=Math.sin(a)*r, v=Math.cos(a)*r;
+          this.dust.add(x+u,y+0.2,z+v,-u*k,0.7,-v*k,1/k,0.71,0.15,0.73,0.49,0.26,0.32,PUFF,0.1,0);
+        }
+        break;
+      case 'cantor_silence':
+        this.puffs(x,y,z,7,0.7,0.2,0.68,0.44);
+        break;
+      case 'cantor_shift':
+      case 'cantor_erg':
+      case 'cantor_marrow':
+      case 'cantor_glass':
+      case 'cantor_high':
+        this.ring(x,y,z,1.8,0.6,_c.r*1.4,_c.g*1.4,_c.b*1.4);
+        this.sparks(x,y,z,8,_c.r*2,_c.g*2,_c.b*2,3,0,1,0);
+        break;
+      case 'rusk_fall':
+        this.sparks(x,y,z,5,2.4,1.55,0.71,2.8,dx,0.2,dz);
+        break;
+      case 'wake_spray': {
+        // A dark falloff in the lee is easier to read against the spray.
+        // The chip trajectories start on the displaced surface, not the dune.
+        const sand = this.sand;
+        const n = 4 + Math.floor(s*6);
+        for (let j=0;j<n;j++) {
+          const speed = rnd(0.45,1.74)*s, sun = rnd(0.83,1.52);
+          this.dust.add(x+rnd(-0.19,0.19),y+0.07,z+rnd(-0.19,0.19),
+            dx*speed + rnd(-0.68,0.68),rnd(0.67,3.1)*s,dz*speed+rnd(-0.68,0.68),
+            rnd(0.38,0.82),rnd(0.014,0.034),0.009,sand.r*sun,sand.g*sun,sand.b*sun,0.95,CHIP,10,0.36);
+        }
+        this.dust.add(x,y+0.1,z,dx*0.82,0.44,dz*0.82,0.71,0.22,1.14*s,
+          sand.r*1.23,sand.g*1.21,sand.b*1.19,0.28,PUFF,0.48,0.5);
+        break;
+      }
       case 'sand_puff':
         this.puffs(x, y + 0.05, z, (5 * s + 2) | 0, 1.2 * s, 0.22 * s, 0.7, 0.38);
         break;
@@ -972,6 +1018,8 @@ export class Fx {
     if (dt > 0) {
       this.wakeMesh.update(G.wakes);
       this.diveShadows.update();
+      this.strikeLines.update(dt);
+      this.cantorFloor.update(G.dungeon?.cantor);
     }
     this.playerSand(dt);
     this.dust.update(dt);

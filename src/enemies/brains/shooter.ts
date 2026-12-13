@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { G } from '../../core/g';
 import { raycastWorld } from '../../core/physics';
 import type { Brain, Enemy } from '../enemy';
+import { SHADES } from '../huntSites';
 import { fireAt } from '../shots';
 import { tryToken } from '../tokens';
 import { ctx, fx, rnd, rndRange, telegraph } from '../util';
@@ -16,6 +17,10 @@ const AIMSHOT = attack({
   id: 'aimshot', windup: 1.25, active: 0.12, recover: 0.9, windupAction: 'aim', action: 'shoot', recoverAction: 'idle',
   token: 'ranged', range: 0, arc: 0, mult: 1, kind: 'bullet', knockback: 3, pStagger: 0.5, noHit: true,
   lockAt: 0.62, track: 2.5, heavy: true, weapon: 'banner_jezail',
+});
+const GLINT = attack({
+  ...AIMSHOT, id:'deadeye_glint', windup:2.14, active:0.17, recover:2.34,
+  recoverAction:'block', lockAt:0.64, mult:1.35,
 });
 const BASH = attack({
   id: 'bash', windup: 0.45, active: 0.16, recover: 0.6, range: 1.2, arc: 1.5, mult: 0.7, kind: 'blunt',
@@ -34,6 +39,9 @@ interface S {
   shots: number;
   postT: number;
   lockY?: number;
+  covered?: boolean;
+  behind?: boolean;
+  side?: number;
 }
 
 function st(e: Enemy): S {
@@ -65,7 +73,23 @@ function checkLos(e: Enemy): boolean {
   return !h.hit;
 }
 
+// Test the same rotated roof that casts the shadow, below the boards only.
+export function inShade(x:number,y:number,z:number) {
+  for (const p of SHADES) {
+    const dx = x-p.x, dz = z-p.z, a = Math.cos(p.yaw), b = Math.sin(p.yaw);
+    if (Math.abs(a*dx-b*dz) > 2.11 || Math.abs(b*dx+a*dz) > 1.42) continue;
+    if (y + 0.45 < G.terrain.heightAt(p.x,p.z) + p.h) return p;
+  }
+}
+
 function pickRelocation(e: Enemy, s: S): void {
+  if (e.isElite) {
+    s.side = -(s.side ?? 1);
+    s.rx = e.home.x + s.side * 5.5;
+    s.rz = e.home.z + 1.45;
+    s.relocT = 2.55;
+    return;
+  }
   const side = rnd() < 0.5 ? -1 : 1;
   const a = Math.atan2(e.pos.x - ctx.px, e.pos.z - ctx.pz) + side * rndRange(0.35, 0.7);
   const d = Math.min(26, Math.max(16, e.tdist));
@@ -80,12 +104,26 @@ export const shooterBrain: Brain = {
     e.bs = s;
     e.accel = 14;
     e.turnRate = 6;
+    if (e.isElite) {
+      e.atkSpeed=1;
+      e.critChance=0;
+      e.aggroR=16.5;
+      e.yaw=Math.PI;
+      e.weak!.radius=0.29;
+    }
   },
 
   idle(e, dt) {
     // On watch: stand the post, sweep the view now and then.
     const s = st(e);
     e.moveTo(e.home.x, e.home.z, e.stats.walk * 0.5, 1);
+    if(e.isElite){
+      s.shots=s.relocT=0;
+      s.side=1;
+      s.behind=false;
+      e.face(Math.PI + Math.sin(s.postT+=dt*0.6)*0.48,1.3);
+      return;
+    }
     s.postT -= dt;
     if (s.postT <= 0) {
       s.postT = rndRange(3, 7);
@@ -113,6 +151,17 @@ export const shooterBrain: Brain = {
       if (left < 1.5 || e.blockedT > 0) s.relocT = 0;
       return;
     }
+    if (e.isElite) {
+      e.facePlayer(4);
+      // At shade an obscured first attempt is followed by a close approach.
+      // The target can leave under the eaves while Vane is changing sides.
+      if (!s.los || (s.behind && inShade(ctx.px,ctx.py,ctx.pz))) {
+        if (d>2.2) e.moveTo(ctx.px,ctx.pz,e.stats.run*0.86);
+        return;
+      }
+      if (e.canAttack() && e.facingPlayer(1.4)) e.startAttack(GLINT);
+      return;
+    }
     if (d < 9) {
       // Back-pedal while facing you.
       const ax = e.pos.x - ctx.px, az = e.pos.z - ctx.pz;
@@ -137,7 +186,7 @@ export const shooterBrain: Brain = {
 
   attackEvent(e, a, ev) {
     const s = st(e);
-    if (a !== AIMSHOT) return;
+    if (a !== AIMSHOT && a !== GLINT) return;
     if (ev === 'windup') fx('glint', e.pos.x, e.pos.y + e.height * 0.85, e.pos.z, 1);
     if (ev === 'commit') {
       // Locked: the line shows where the round is going.
@@ -146,9 +195,24 @@ export const shooterBrain: Brain = {
       const remain = Math.max(0.2, e.windupDur(a) - e.atkT);
       telegraph('line', e.pos.x, e.pos.z, len, remain, e.yaw, { w: 0.6 });
       s.lockY = ctx.py + ctx.pHeight * 0.6;
+      s.covered = a===GLINT && !!inShade(ctx.px,ctx.py,ctx.pz);
+      if (a===GLINT) {
+        fx('glint', _o.x,_o.y,_o.z,1.4);
+        G.audio?.play('hit_armor',{x:_o.x,y:_o.y,z:_o.z,vol:0.5,pitch:1.7});
+      }
     }
     if (ev === 'active') {
       muzzle(e, _o);
+      if (a===GLINT) {
+        s.behind = s.covered || !!inShade(ctx.px,ctx.py,ctx.pz) || !checkLos(e);
+        if(s.behind) {
+          // Lose the trace. The delayed second glint can still be beaten by
+          // arriving under the roof before release, even after lock.
+          e.act='block';
+          fx('sand_puff',e.pos.x,e.groundY,e.pos.z,0.57);
+          return;
+        }
+      }
       const deadeye = e.rare || e.isElite;
       fireAt(e, _o.x, _o.y, _o.z, e.atkX, s.lockY ?? ctx.py + 1.1, e.atkZ, {
         kind: 'bullet', speed: SHOT_SPEED, gravity: 0, mult: deadeye ? 1.5 : 1, dmgKind: 'bullet', knockback: 3,
@@ -159,6 +223,14 @@ export const shooterBrain: Brain = {
       s.shots++;
     }
     if (ev === 'end' && (e.rare || e.isElite)) pickRelocation(e, s);
+  },
+
+  tick(e) {
+    if (!e.isElite) return;
+    e.weakOpen = e.atkPh===3 || st(e).relocT>0;
+    e.pose.beat = e.atk?.id;
+    e.pose.side = st(e).side;
+    e.pose.opening = +e.weakOpen;
   },
 
   onDeath(e) {

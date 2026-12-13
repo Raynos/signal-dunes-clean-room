@@ -62,6 +62,7 @@ export class Batch {
   private idx = new Uint32Array(3 * 8192);
   count = 0;
   icount = 0;
+  private parts: number[] = [];
   /** Default ground level for sand staining (world y). null = none. */
   ground: number | null = null;
   /** Current local frame: everything added is placed inside it. */
@@ -151,6 +152,7 @@ export class Batch {
         }
       }
     }
+    this.parts.push(this.count);
     return this;
   }
 
@@ -201,7 +203,8 @@ export class Batch {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
-    tileMesh(mesh, 10, 1.2);
+    tileMesh(mesh, 10, 1.2, this.parts);
+    this.parts = [];
     // release the build buffers
     this.pos = new Float32Array(0); this.nor = new Int8Array(0); this.col = new Uint16Array(0); this.uv = new Float32Array(0); this.surf = new Uint8Array(0); this.idx = new Uint32Array(0);
     return mesh;
@@ -562,6 +565,7 @@ export class RockBatch {
   private dust: number[] = [];
   private idx: number[] = [];
   private cpos: number[] = [];
+  private parts: number[] = [];
   private cidx: number[] = [];
   get empty() { return this.pos.length === 0; }
 
@@ -586,6 +590,7 @@ export class RockBatch {
       this.idx.push(base + k);
       if (collide) this.cidx.push(cbase + k);
     }
+    this.parts.push(this.pos.length / 3);
     return this;
   }
 
@@ -608,7 +613,8 @@ export class RockBatch {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
-    tileMesh(mesh, 14);
+    tileMesh(mesh, 14, 0, this.parts);
+    this.parts = [];
     if (this.cidx.length) addStaticTrimesh(new Float32Array(this.cpos), new Uint32Array(this.cidx));
     this.pos = []; this.nor = []; this.dust = []; this.idx = []; this.cpos = []; this.cidx = [];
     return mesh;

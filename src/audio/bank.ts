@@ -177,8 +177,9 @@ export class BufferBank {
     const buf = this.ctx.createBuffer(1, data.length, sr);
     if (buf.copyToChannel) buf.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
     else buf.getChannelData(0).set(data);
+    const previous = this.ready.get(key);
     this.ready.set(key, { buf, loop, used: performance.now() });
-    this.bytes += data.length * 4;
+    this.bytes += (data.length - (previous?.buf.length ?? 0)) * 4;
     if (this.bytes > BANK_BUDGET.bytes) this.evict();
   }
 

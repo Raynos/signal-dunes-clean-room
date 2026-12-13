@@ -139,3 +139,19 @@ Run `node tools/look/lenses.mjs --session shell-review --out shots/shell --views
 `SHELL_TRACE=1 pnpm exec vitest run test/shell.test.ts --silent=false` runs against the physical heightfield with the mesh active. At 16 headings the six foot sockets sit 25 mm up, with the tips extending into sand. The held grip is 35–39 cm up and at most 13 cm from the intended horizontal mark. The chosen seam takes a real lash and breaks. The model costs one draw, 29,728 triangles in each pass. The 181-test integrated suite and production build passed with the physics bundle warning.
 
 **Open.** At the turn toward the mountain the portrait take peaks at 710,240 triangles and wide at 859,776. Improve the far side of the view. The bank reads like a grey extrusion on the slope. The shell needs sand shedding, stronger occlusion at its joints, less uniform gills, a broken fragment in motion and a second look at noon. The courier, distant terrain and ground are interim. No human, handset or release judgement here.
+
+### Distant actors
+
+`?nocull=crowd` disables the index change. Twelve matched pictures of First Sight, Boss Dusk, Well-Pool and Broken Caravan in three layouts. No change to calls, between zero and 145,430 fewer triangles. First Sight wide fell from 834,717 to 689,287. The wreck wide fell from 902,190 to 778,233. Largest JPEG RMSE 0.00193 at Well-Pool desktop where the difference sits on a 33 px background figure. Close bodies and ground stay intact. The extra file tests two issues that matter in play, moving bones and re-equipping clothes at distance. 190 tests passed on the integrated build with type check and production build. Profile again with the final costumes and sets. Both wide shots still cost too much.
+
+### Far cliff
+
+`?nocull=cliffs` disables the far levels. MeshoptSimplifier from the installed Three release takes the complete rim at absolute budgets of 0.12 and 0.32 m before frustum tiling. Keep the same surveyed vertices and take no cut within 52 m. The camera chooses from measured render height and field of view. Orthographic shadow and collision retain the full surface.
+
+Fifteen pairs in three layouts. From zero to 122,755 triangles saved and no change in draw counts. First Sight wide 137/608,273, Broken Caravan wide 136/655,478. Maximum JPEG RMSE 0.00504 at First Sight wide, restricted to far wall normals and its fine rim. The peak and road are unchanged. The lit edge on the right still changes by about a pixel. Revisit in movement with the new stone. A pair of automated checks caught an absent bounding box and now checks near and far, orthographic sun, unchanged physics and index validity.
+
+### Distant tents, timber and boulders
+
+`?nocull=sets` disables the three per-cell cuts. At 0.055, 0.16 and 0.35 m the first pruning pass lost palm crowns, flags and lintels that cover little area but hold the town together at distance. Pin long lightweight shapes. The test for all vertices of a long thin flag catches a buffer error which drew part of that geometry at the origin. Another compares near and far in one draw. Keep the sky and road checks for each future batch.
+
+Fifteen pairs from the same town seed, including new rail. 3,025–120,688 triangles removed, unchanged calls, max JPEG RMSE 0.00540. A comparison against pre-rail shots erroneously measured up to 0.09334 in town. The changed fence took a different number of random draws before generating palm leaves. Split local seeds by site as we rebuild. Portrait and wide Clatter replay now peak at 396,621 and 486,108. Fixing the RPG fixture seed gave 240 player HP, 2,297 boss HP and right valve gone through frame 572 on all three. Live saves retain their own roll. A jagged edge on the wake still needs attention. 203/203 tests, type check and production build passed. Real frame times, cold start and handsets remain to be measured.

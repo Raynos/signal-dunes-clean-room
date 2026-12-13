@@ -75,6 +75,7 @@ function unhorse(e: Enemy, dx: number, dz: number, lash: boolean) {
   if (!e.mounted) return;
   const s = state(e);
   s.stray = s.camel;
+  fx('rusk_fall',e.pos.x,e.pos.y+1.84,e.pos.z,1);
   s.rise = s.camel ? Math.max(1.4, s.saddle.y - e.groundY) : 2;
   s.fall = 0.001;
   dismount(e, dx, dz);

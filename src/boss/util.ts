@@ -49,6 +49,9 @@ export function snapPlayer(): void {
   }
   P.has = true;
   if (m) {
+    // Boss fields tick before ActorManager updates the player's actor.
+    // A jump or sidestep must be credited on the simulation frame it occurred.
+    if (m.pos) { P.x = m.pos.x; P.y = m.pos.y; P.z = m.pos.z; }
     P.vx = m.vel?.x ?? 0; P.vz = m.vel?.z ?? 0;
     P.grounded = m.grounded !== false;
     P.invulnerable = !!m.invulnerable;

@@ -3,6 +3,7 @@
 // of BufferSource + Gain nodes per bar and no live synthesis.
 
 import { E, Synth, crossfadeLoop, mtof, seedFrom } from './synth';
+import { ROAD_VOICES, VOICE_DUR, voiceInstrument, writeVoice } from './voices';
 
 export interface InstRender {
   data: Float32Array;
@@ -50,6 +51,11 @@ function loopRender(len: number, x: number, pre: number, sr: number, seed: numbe
 const smooth01 = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 const INST: Record<string, (m: number, seed: number) => InstRender> = {
+  ...Object.fromEntries(ROAD_VOICES.map((voice) => [voiceInstrument(voice), (m: number, seed: number) => {
+    const s = new Synth(VOICE_DUR[voice], LO, seed);
+    writeVoice(s, voice, m);
+    return finish(s, .12);
+  }])),
   /** Oud-ish: paired courses (slightly detuned) plucked with a plectrum click. */
   pluck: (m, seed) => {
     const f = mtof(m);
@@ -81,8 +87,8 @@ const INST: Record<string, (m: number, seed: number) => InstRender> = {
   /** Formant choir, 'oo' (darker). */
   choir_u: (m, seed) => choir(m, seed, [330, 800, 2300]),
   /** Tanpura-like drone: cycling plucks with buzzy jawari, steady-state loop. */
-  drone: (_m, seed) => drone([45, 50, 50, 38], seed),
-  drone_low: (_m, seed) => drone([38, 45, 38, 26], seed),
+  drone: (_m, seed) => drone([57, 62, 57, 50], seed),
+  drone_low: (_m, seed) => drone([43, 44, 48, 51], seed),
   doum: (v, seed) => {
     const s = new Synth(0.6, MID, seed + v);
     thump(s, 0, 82, 55, 0.12, 1, 1.6);

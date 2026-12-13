@@ -13,6 +13,7 @@ import { houndBrain } from './hound';
 import { humanoidBrain } from './humanoid';
 import { ruskBrain } from './rusk';
 import { riderBrain } from './rider';
+import { stonesBrain } from './stones';
 import { shooterBrain } from './shooter';
 
 export const BRAINS: Record<EnemyArchetype, Brain> = {
@@ -29,6 +30,7 @@ export const BRAINS: Record<EnemyArchetype, Brain> = {
 };
 
 export function brainFor(arch: EnemyArchetype, id?: string): Brain {
+  if (id === 'prism_tyrant' || id === 'heartstone') return stonesBrain;
   if (id === 'captain_rusk') return ruskBrain;
   if (id === 'old_clatter') return clatterBrain;
   return BRAINS[arch] ?? humanoidBrain;

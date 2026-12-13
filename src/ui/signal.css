@@ -377,6 +377,7 @@
   color: #3b3b37; font: 650 10px/1.2 system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
 .chart-scale { position: absolute; left: 15px; bottom: 35px; border: solid #4c4738; border-width: 0 1px 1px; height: 7px; color: #403829; font: 650 9px/1.2 system-ui, sans-serif; text-align: center; text-shadow: 0 0 1px #fff8e8; }
 .chart-floors:empty, .chart-detail:empty, .chart-places:empty { display: none; }
+.chart-section { display: block; width: 100%; max-height: 105px; margin-top: 6px; border: 1px solid #b39c7f; object-fit: contain; background: #f1e3c8; }
 .chart-floors > div { display: grid; gap: 3px; margin-top: 5px; }
 .chart-floors button {
   position: relative; display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 8px;
@@ -412,6 +413,7 @@
 .sd-ui[data-layout="portrait"] .chart-legend { order: -1; }
 .sd-ui[data-layout="portrait"] .chart-legend > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .sd-ui[data-layout="portrait"] .chart-floors > div { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sd-ui[data-layout="portrait"] .chart-section { max-height: 76px; }
 .sd-ui[data-layout="portrait"] .chart-floors button { min-height: 48px; padding: 5px 3px; display: grid; grid-template-columns: 1fr; gap: 1px; text-align: center; font-size: 10px; }
 .sd-ui[data-layout="portrait"] .chart-floors button i { display: none; }
 .sd-ui[data-layout="landscape"] .chart-sidebar { padding-right: calc(10px + var(--sar)); }
