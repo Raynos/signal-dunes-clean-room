@@ -58,9 +58,10 @@ Source `e209813`. The existing capture set is [HUD](../media/hud/README.md) and 
 
 ### Integrated controls and reading
 
+- The [full screen inventory](ui-inventory.md) links the integrated proof boards, entry points, source and release checks for the interface.
 - Fresh title to [Salt Road](ui-proof/v2-salt-road-portrait.jpg) used real browser touch events in the 402 × 874 lens. A simultaneous joystick and Attack hold produced forward input and held attack, then released both. The equipment fixture exposed seven pads at 402 × 874 and 874 × 402, with 53 CSS px minimum sides and no overlaps. Rotating during a hold cleared it. Touch activated Dodge and a local [Road Channel](ui-proof/v2-channel-landscape.jpg) reply from Adel Flint with an actual destination. The seven fight slots are also asserted in a unit fixture for a combat state.
 - Integrated desktop at 1440 × 900 kept a warning in a single 263 × 30 px rectangle at x 16 and y 808, with 13 px type. Native mouse yaw, Journal stop and retrack, a persisted key remap, equipped Pack rotation, map pin and clear, and return from credits all passed with zero uncaught browser exceptions.
-- The [Undercroft section](ui-proof/undercroft-section.jpg) uses actual stair stations and their vertical depths. It marks hinged passages and rope egress and keeps button focus after switching levels. This local test opened the Chart with the Sink flag set and selected Choir Loft. It does not represent travel to the room.
+- The [Undercroft section](ui-proof/undercroft-section.jpg) uses actual stair stations and their vertical depths. It marks hinged passages and rope egress and keeps button focus after switching levels. This local test opened the Chart with the Sink flag set and selected Choir Loft in a chart fixture.
 
 ### Re-bake after world art
 

@@ -10,8 +10,8 @@ export const ridgeYaw = Math.atan2(SLEEPER.x-PLAYER_START.x,SLEEPER.z-PLAYER_STA
 const strata = [
   [  0,   0,132,1.37,1.77,1.88,1.59, .15],
   [  6,  12,122,1.78,2.24,2.31,2.41,-.11],
-  [ 37,  -3,109,2.48,1.28,2.17,2.62, .14],
-  [ 26,  21,103,2.68,3.09,2.33,3.92,-.18],
+  [ 35,  -3,105,2.48,1.28,2.17,2.62, .14],
+  [ 24,  17,105,2.29,3.09,2.23,3.92,-.18],
   [  7,  36, 76,1.87,1.39,2.34,3.03,-.28],
   [ 47,  18, 81,2.48,1.28,3.28,2.62,-.21],
   [-18,   4,108,2.21,1.34,2.52,1.89, .27],
@@ -65,9 +65,11 @@ export function ridgeHeight(x:number,z:number) {
   // Leave an open shelf on both west approaches. The range behind the
   // sleeping summit belongs to the distant scenery outside the playable cube.
   const indent = smoothstep(4,31,north)*smoothstep(1,22,west);
-  const radius = 60 - 13*indent - 9*smoothstep(24,42,west)*(1-indent) + 2.1*cross + 1.7*bend;
+  const radius = 60 - 13*indent - 9*smoothstep(24,42,west)*(1-indent) + 3.1*cross + 2.4*bend;
   const d = radius-rm;
-  return lerp(Math.min(-64,h),h,smoothstep(0,19,d));
+  const recess = smoothstep(25,44,rm)*(1-smoothstep(50,67,rm));
+  h+=recess*(10*bend + (radial-.63)*13 + 8*cross);
+  return lerp(Math.min(-64,h),h,smoothstep(0,20,d));
 }
 
 export const CELL=1.48, X0=-122, Z0=-118, TOE=-57;

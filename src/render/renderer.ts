@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { G, type Quality } from '../core/g';
 import { snapLight } from './sunDepth';
+import { markSightline } from '../world/dressing/kit';
 import { crowdDetail } from './crowd';
 import { U, patchShaderChunks, mood } from './atmosphere';
 import { Post } from './post';
@@ -146,6 +147,7 @@ export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
       sun.target.position.copy(_v);
       sun.position.copy(_v).addScaledVector(sd, 130);
       sun.target.updateMatrixWorld();
+      markSightline(!G.titleActive && !G.view?.on,G.motor?.pos);
       crowdDetail(scene,camera,post.sceneTarget.height);
       post.render(scene, camera, dt, G.time.now);
     },

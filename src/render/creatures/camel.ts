@@ -284,6 +284,7 @@ function buildCamel(coatI: number, tackI: number, mode: 'bare' | 'saddle' | 'pac
     points: {
       center: [QB.body, [0, 0, 0]], head: [QB.head, [0, 0, -0.15]], weak: [QB.head, [0, 0, -0.15]],
       saddle: [QB.body, [0, 0.66, -0.17]], back: [QB.body, [0, 0.66, -0.17]], muzzle: [QB.head, [0, -0.08, -0.4]],
+      halter: [QB.head, [0, -.112, -.303]],
     },
     radius: 1.0, height: tall ? 2.6 : 2.45,
   };
