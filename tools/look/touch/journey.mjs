@@ -977,8 +977,7 @@ async function restAt(id) {
         return;
       }
     }
-    const next = distance < 7.6 ? rest.pin : rest.next;
-    await drive(s, next, distance > 14 ? 690 : 420, distance > 14 ? 'dash' : '');
+    await drive(s, rest.next, distance > 14 ? 690 : 420, distance > 14 ? 'dash' : '');
   }
   throw new Error(`No completed rest at ${id}.`);
 }
