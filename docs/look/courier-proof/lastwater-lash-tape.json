@@ -1,0 +1,89 @@
+[
+  {
+    "at": "2026-12-13T18:59:31.814Z",
+    "kind": "lash",
+    "step": "load",
+    "grip": {
+      "x": -27.1036029554247,
+      "y": -11.353992693481445,
+      "z": -1,
+      "id": "nettle_load",
+      "kind": "custom"
+    },
+    "label": "Catch Nettle’s load",
+    "position": [
+      -21.101607245460855,
+      -12.937309082205216,
+      5.109454501915025
+    ],
+    "mode": null,
+    "hp": null,
+    "exceptions": null
+  },
+  {
+    "at": "2026-12-13T18:59:33.644Z",
+    "kind": "lash",
+    "step": "rock",
+    "grip": {
+      "x": -27.8821199335355,
+      "y": 13.871034600745318,
+      "z": -8.917965500803403,
+      "kind": "lip",
+      "src": "lastwater_rock"
+    },
+    "label": "Ledge",
+    "position": [
+      -22.734268743907364,
+      -12.951432623260812,
+      2.851440846744424
+    ],
+    "mode": null,
+    "hp": null,
+    "exceptions": null
+  },
+  {
+    "at": "2026-12-13T18:59:34.039Z",
+    "kind": "lash-attached",
+    "step": "rock",
+    "grip": null,
+    "label": null,
+    "position": [
+      -23.711008024816238,
+      -8.140237164995675,
+      0.6399831561315636
+    ],
+    "mode": "grapple",
+    "hp": 145,
+    "exceptions": null
+  },
+  {
+    "at": "2026-12-13T18:59:35.750Z",
+    "kind": "goal",
+    "step": "brask",
+    "grip": null,
+    "label": null,
+    "position": [
+      -28.713626472693704,
+      13.777302473471458,
+      -11.118473113147559
+    ],
+    "mode": null,
+    "hp": null,
+    "exceptions": null
+  },
+  {
+    "at": "2026-12-13T18:59:35.885Z",
+    "kind": "finish",
+    "step": "brask",
+    "grip": null,
+    "label": null,
+    "position": [
+      -28.759720984329306,
+      13.784595839460339,
+      -11.190196848107519
+    ],
+    "mode": "ground",
+    "hp": 145,
+    "exceptions": []
+  }
+]
