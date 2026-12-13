@@ -350,6 +350,25 @@ async function step(s) {
     if (!await useNearby(s, 'uzur_scout_line')) await drive(s, s.route?.next ?? s.pin);
     return;
   }
+  if (s.quest === 'main_08_undercroft' && !s.inside) {
+    const next = s.route?.next ?? s.pin;
+    if (s.step === 'tremor' && next) {
+      if (!await useNearby(s, 'npc_onnoway')) await drive(s, next, 725, 'dash');
+      return;
+    }
+    if (s.rider && next?.name === 'Dismount to enter the Sink') {
+      if (!await phone.pad('interact')) throw new Error('The Sink entrance asks for Dismount, but the control is unavailable.');
+      await delay(650);
+      return;
+    }
+    const entry = s.route?.next.name.startsWith('Return to the reached Undercroft') ? 'sink_resume' : 'sink_descend';
+    if (await useNearby(s, entry)) {
+      phone.log('sink-entry', { route: entry, layout: s.layout, position: [s.x, s.y, s.z] });
+      await delay(920);
+      return;
+    }
+    if (next) { await drive(s, next, 660, 'dash'); return; }
+  }
   if (s.mountain && ['legs', 'chest', 'crown'].includes(s.step)) {
     if (s.step === 'crown') await climbMountain(s);
     else await fightMountain(s);
@@ -402,7 +421,6 @@ async function step(s) {
   if (s.step === 'rock') { await climbWatch(s); return; }
   if (s.step === 'practice' && s.targets.length && /^(hit|shoot)/i.test(s.objective)) { await practice(s); return; }
   if (s.step === 'barbs' && s.requirement?.kind === 'collect' && s.nests.length) { await harvestBarb(s); return; }
-  if (s.step === 'descend' && await useNearby(s, 'sink_descend')) return;
   if (s.step === 'climb_out' && (await useNearby(s, 'uc_shortcut') || await useNearby(s, 'uc_exit'))) return;
   const required = s.requirement?.kind === 'talk' ? `npc_${s.requirement.npc}` : s.requirement?.kind === 'interact' ? s.requirement.id : null;
   if (required && !required.endsWith('*') && await useNearby(s, required)) return;
@@ -640,9 +658,12 @@ async function fightCantor(s, target) {
   }
   if (cantor.aisle && !cantor.aisle.safe) {
     if (s.grip?.id === `cantor_hand_${cantor.id}` && !s.action) { await castLash(s); return; }
-    const centre = cantor.aisle.x;
+    const { x: centre, alternate, min, max } = cantor.aisle;
     const aisle = Math.round((s.x - centre) / CANTOR_AISLE_SPACING);
-    const x = Math.max(cantor.aisle.min, Math.min(cantor.aisle.max, centre + aisle * CANTOR_AISLE_SPACING));
+    const centres = [-1, 0, 1].map(offset => centre + (aisle + offset) * CANTOR_AISLE_SPACING);
+    const x = [...centres, alternate].filter(candidate => Number.isFinite(candidate) && candidate >= min && candidate <= max)
+      .sort((a, b) => Math.abs(a - s.x) - Math.abs(b - s.x))[0];
+    if (x === undefined) { await delay(125); return; }
     const a = wrapped(direction(s, { x, z: s.z }) - s.cam);
     await phone.walk(-Math.sin(a), Math.cos(a), Math.min(485, Math.abs(x - s.x) * 150 + 75), 'dash');
     return;
