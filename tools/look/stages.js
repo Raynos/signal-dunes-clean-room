@@ -1444,7 +1444,7 @@ MEDIA_SHOTS.push({
     if(key==='side')lens(5.2,1.79,-.63,1.94,-.2,51);
     if(key==='back')lens(-3.96,2.5,4.1,1.91,.05,51);
     if(key==='bridle')lens(1.08,2.276,-2.14,2.23,-1.32,38);
-    if(key==='eye')lens(-.57,2.289,-1.58,2.25,-1.32,31);
+    if(key==='eye')lens(-.718,2.501,-1.535,2.36,-1.32,36);
     if(key==='belt')lens(-2.5,2,.21,2,.08,37);
     if(key==='lift'){this.drive=true;this.h=[];}
     if(this.drive)M.cam({yaw:a,pitch:-.15});

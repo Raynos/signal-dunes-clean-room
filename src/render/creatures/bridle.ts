@@ -228,3 +228,70 @@ function chamfron(g:MountSkin,field:number,trim:number,bind:number){
   }
   g.use('brass').limb([[0,2.424,-1.25],[0,2.47,-1.25]],.031,.021,trim,head,{radial:9});
 }
+
+export interface TackPalette {field:number;stripe:number;border:number;cushion:number;tassel:number}
+
+/** Three gathered bundles per cheek, each fixed to a separate brass fitting.
+ * The upper bridle loops behind the ears and passes under the eye socket. */
+export function ridingHalter(g:MountSkin,T:TackPalette,leather:number,war:boolean){
+  const head=QB.head;
+  const dyes=war?[0xa82a2a,0x923e32,0x872120]:[T.border,T.cushion,T.stripe];
+  const rope=war?0x673130:T.field;
+  const welt=war?GOLD:T.stripe;
+  // Nose pad and rolled piping. Follow the fuller upper jaw and allow the
+  // lower half of the loop to open with the bite.
+  const loops=[-.026,-.023,-.019,-.016,-.009,.009,.016,.019,.023,.026];
+  const out=[-.002,0,.003,.001,.003,.003,.001,.003,0,-.002];
+  const colors=[leather,rope,welt,leather,rope,rope,leather,welt,rope,leather];
+  g.use('weave').sheet(loops.length,29,(i,j)=>{
+    const a=j*TAU/28, lift=Math.sin(a), y=2.201+.119*lift-.017*Math.max(0,lift);
+    const w=.094+out[i]-.011*Math.max(0,-lift);
+    const p:V3=[w*Math.cos(a),y+lift*out[i],-1.437+loops[i]-.041*lift];
+    const skin:Skin=[head,QB.jaw,Math.max(0,-lift)];
+    return {p,skin,col:colors[i],shade:.91+.13*hash(j*8.81+i)};
+  });
+  for(const s of [-1,1]){
+    const strap:V3[]=[
+      [s*.091,2.176,-1.436],[s*.107,2.181,-1.384],[s*.113,2.195,-1.335],
+      [s*.12,2.209,-1.283],[s*.121,2.226,-1.234],[s*.11,2.236,-1.192],
+      [s*.088,2.25,-1.146],[s*.043,2.251,-1.101],[0,2.254,-1.096]];
+    g.use('leather').limb(strap,.016,.016,leather,head,{radial:7});
+    for(const dir of [-1,1]) {
+      const cord=strap.map(([x,y,z],i)=>[x+s*(i<7?.01:0),y+dir*.01,z+(i<7?0:.01)] as V3);
+      g.use('weave').limb(cord,.0065,.0065,dir<0?rope:welt,head,{radial:5});
+    }
+    // Cheek ring and a double thickness under the head of the buckle.
+    const ring=(x:number,y:number,z:number,r:number,bone:Skin)=>{
+      g.use('brass').limb(Array.from({length:13},(_,j)=>[s*x,y+r*Math.sin(j*TAU/12),z+r*Math.cos(j*TAU/12)] as V3),
+        .0039,.0039,GOLD,bone,{radial:5,side:[1,0,0]});
+    };
+    ring(.099,2.166,-1.438,.023,head);
+    for(let k=0;k<3;k++){
+      const [x,y,z]=strap[k+2];
+      const c=dyes[k];
+      const h=(war?.076:.1)+.019*Math.sin(3.65*k+1.2);
+      const r=war?.012:.017;
+      g.use('brass').blob([x+s*.018,y,z],.01,.014,.013,welt,head,7,4);
+      g.use('glass').blob([x+s*.027,y,z],.005,.008,.008,war?0x732428:0x227d89,head,6,4);
+      g.use('weave').limb([[x+s*.019,y-.009,z],[x+s*.022,y-.043,z],[x+s*.019,y-h,z]],.005,.008,rope,head,{radial:5});
+      const start=y-h*.78;
+      const edge=y-h-.058;
+      g.use('brass').limb([[x+s*.02,start+.008,z],[x+s*.02,start-.009,z]],r*.87,r*.63,welt,head,{radial:7});
+      const tuft=[R([x+s*.02,start,z],r*.59,r*.63,c,head),
+        R([x+s*.021,start-.026,z],r,r*.95,c,head),
+        R([x+s*.016,edge+.016,z+.007],r*1.27,r*1.23,c,head),
+        R([x+s*.012,edge,z+.011],r*.96,r*.97,c,head)];
+      g.use('weave').tube(tuft,{radial:10,cap1:.23,shade:(i,a)=>.67+.24*hash(a*16.54+k)+i*.11,
+        disp:(i,a)=>i===3?[.003*Math.sin(a),.013*(hash(a*4.66)-.5),.003*Math.cos(a)]:[0,0,0]});
+    }
+    // A little slack, falling to the player's separate hand grips.
+    const P:V3[] = [[s*.098,2.148,-1.45],[s*.125,2.073,-1.351],[s*.159,2.002,-1.25],
+      [s*.191,1.918,-1.085],[s*.2,1.892,-.95],[s*.184,1.909,-.822],
+      [s*.143,1.957,-.68],[s*.091,2.031,-.553],[s*.028,2.14,-.47]];
+    const sk:Skin[]=[head,[head,QB.neck3,.21],[head,QB.neck3,.6],
+      [QB.neck2,QB.body,.22],[QB.neck2,QB.body,.5],[QB.neck2,QB.body,.68],
+      [QB.neck1,QB.body,.8],[QB.neck1,QB.body,.91],QB.body];
+    g.use('leather').limb(P,.008,.007,leather,i=>sk[i],{radial:6,squash:.66});
+    g.use('weave').limb([P[0],[s*.105,2.132,-1.43],[s*.113,2.107,-1.4]],.011,.008,rope,head,{radial:6,col1:welt});
+  }
+}
