@@ -683,10 +683,11 @@
 
 /* ================================================================== additions (hud.ts) */
 /* the stick returns to its rest spot when let go (the input layer leaves --ox/--oy behind) */
-.z-move:not(.active) .stick { left: 9.6rem; top: calc(100% - 12.4rem - var(--sab)); }
-.sd-ui[data-layout="landscape"] .z-move:not(.active) .stick { left: calc(12.5rem + var(--sal)); top: calc(100% - 10.5rem); }
-.sd-ui[data-lefty="1"] .z-move:not(.active) .stick { left: auto; right: 9.6rem; }
-.sd-ui[data-lefty="1"][data-layout="landscape"] .z-move:not(.active) .stick { left: auto; right: calc(12.5rem + var(--sar)); }
+.z-move .stick-home { position: absolute; width: 0; height: 0; pointer-events: none; }
+:is(.stick-home, .z-move:not(.active) .stick) { left: 9.6rem; top: calc(100% - 12.4rem - var(--sab)); }
+.sd-ui[data-layout="landscape"] :is(.stick-home, .z-move:not(.active) .stick) { left: calc(12.5rem + var(--sal)); top: calc(100% - 10.5rem); }
+.sd-ui[data-lefty="1"] :is(.stick-home, .z-move:not(.active) .stick) { left: auto; right: 9.6rem; }
+.sd-ui[data-lefty="1"][data-layout="landscape"] :is(.stick-home, .z-move:not(.active) .stick) { left: auto; right: calc(12.5rem + var(--sar)); }
 .z-move:not(.active) .stick .knob { transform: none; }
 
 /* action cluster: centre of each button from the right / bottom edge. An arc round the attack. */

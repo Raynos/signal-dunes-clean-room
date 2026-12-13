@@ -3,12 +3,14 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { closeSession } from '../../media/cdp.mjs';
 import { Phone, delay, wrapped } from './phone.mjs';
+import { hudMeasureScript } from './hud-measure.mjs';
 
 const { values } = parseArgs({ options: {
   url:{type:'string',default:'http://127.0.0.1:5474/'}, save:{type:'string'}, speaker:{type:'string',default:'nettle'},
   session:{type:'string',default:'dunes-dialogue-framing'}, out:{type:'string',default:'shots/dialogue-framing'},
   layout:{type:'string',default:'portrait'}, 'also-rotate':{type:'boolean'}, large:{type:'boolean'},
   choices:{type:'boolean'}, 'exit-check':{type:'boolean'}, tight:{type:'boolean'}, strict:{type:'boolean'},
+  'prompt-check':{type:'boolean'}, nearby:{type:'boolean'}, short:{type:'boolean'}, lefty:{type:'boolean'}, pad:{type:'boolean'},
 } });
 if (!values.save || !['portrait','landscape','desktop'].includes(values.layout)) throw Error('Use an earned checkpoint and a supported layout.');
 const directory=resolve(values.out), url=new URL(values.url), desk=values.layout==='desktop';
@@ -29,10 +31,21 @@ const targetIds=[`npc_${values.speaker}`,`traveler_${values.speaker}`];
 const planar=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
 
 try {
+  if(values.pad) await page.initScript(`(() => {
+    // A virtual standard pad exercises the real reader, bindings and menu focus.
+    const buttons=Array.from({length:17},()=>({pressed:false,touched:false,value:0}));
+    const pad={index:0,id:'QA Standard Controller',mapping:'standard',connected:true,axes:[0,0,0,0],buttons,timestamp:1};
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]});
+    window.qaPad=(index,pressed)=>{
+      buttons[index]={pressed,touched:pressed,value:Number(pressed)};
+      pad.timestamp=performance.now();
+    };
+    window.qaStick=(index,value)=>{pad.axes[index]=value; pad.timestamp=performance.now();};
+  })()`);
   if (desk) {
     await page.send('Emulation.setTouchEmulationEnabled',{enabled:false});
     await page.viewport(1440,900,1);phone.w=1440;phone.h=900;
-  } else await phone.rotate(values.layout);
+  } else await resize(values.layout);
   await page.open(new URL('signal/OFL.txt',url).href);
   if(await page.eval(`!!localStorage.getItem('signal-dunes.save.v2')`)) throw Error('Use an empty proof profile.');
   await page.eval(`localStorage.setItem('signal-dunes.save.v2',${JSON.stringify(readFileSync(values.save,'utf8'))})`);
@@ -40,12 +53,18 @@ try {
   if(desk) await key('Enter','Enter',13,45,'\r');
   else if(!await phone.act('continue')) throw Error('No Continue for this earned save.');
   await phone.waitFor('G.input.gameplayEnabled && !G.titleActive');
-  if(values.large && !desk) await largeReading();
+  if((values.large || values.lefty) && !desk) await readingSettings();
   await approach();
   await phone.waitFor(`G.ui.panel==='dialog' && G.dialog.npcId===${npc}`);
   await capture('opening');
+  if(values['prompt-check']){
+    report.promptClear=await page.eval('window.qaPromptClear');
+    if(values.strict && (!report.promptClear || report.promptClear.opacity!=='0' || report.promptClear.pointer!=='none')) {
+      throw Error('An obsolete prompt stayed visible or interactive after the action.');
+    }
+  }
   if(values['also-rotate']&&!desk){
-    await phone.rotate(values.layout==='portrait'?'landscape':'portrait');
+    await resize(values.layout==='portrait'?'landscape':'portrait');
     await capture('rotated');
   }
   if(values.choices){
@@ -56,7 +75,7 @@ try {
     await phone.waitFor('!!document.querySelector(".scr.on .dbox.pick")',2000);
     await capture('choices');
     if(values['also-rotate']&&!desk){
-      await phone.rotate(values.layout);
+      await resize(values.layout);
       await capture('choices-return');
     }
   }
@@ -88,6 +107,15 @@ async function key(code,key,windowsVirtualKeyCode,ms=55,text){
   await page.send('Input.dispatchKeyEvent',{type:'keyUp',...p});
 }
 
+async function padPress(button, ms=125){
+  await page.eval(`qaPad(${button},true)`);
+  await delay(ms);
+  await page.eval(`qaPad(${button},false)`);
+  await delay(70);
+  await phone.waitFor('G.input.device==="gamepad"');
+  report.virtualPadHint=await page.eval('G.input.controlHint("interact")');
+}
+
 async function turn(difference,s){
   if(!desk) return phone.look(difference,0,s.look);
   const dx=-Math.max(-1.3,Math.min(1.3,difference))/.0022;
@@ -99,21 +127,39 @@ async function turn(difference,s){
   for(let i=1;i<=count;i++){await delay(17);await move(720-dx/2+dx*i/count);}
 }
 
-async function largeReading(){
+async function resize(layout){
+  const size=values.short ? layout==='portrait'?[360,740]:[640,360] : undefined;
+  await phone.rotate(layout,size);
+}
+
+async function readingSettings(){
   if(!await phone.pad('pause') || !await phone.act('tab','Settings') || !await phone.act('option-page','Accessibility')) throw Error('No Accessibility settings.');
-  const sel='.scr.on #opt-textScale';
+  if(values.large){
+    const sel='.scr.on #opt-textScale';
+    const slider=await findSetting(sel);
+    const right=await page.eval(`document.querySelector('${sel}').getBoundingClientRect().right`);
+    await phone.press({x:right-2,y:slider.y});
+    await phone.waitFor('G.ui.settings.textScale===1.3');
+    report.textScale=1.3;
+  }
+  if(values.lefty){
+    const toggle=await findSetting('.scr.on #opt-lefty');
+    await phone.press(toggle);
+    await phone.waitFor('G.ui.settings.lefty');
+    report.lefty=true;
+  }
+  await phone.act('close');
+}
+
+async function findSetting(sel){
   for(let i=0;i<5&&!await phone.point(sel);i++){
     const scroller=await phone.point('.scr.on .option-body');
     if(!scroller)throw Error('No Accessibility scroll field.');
     await phone.drag(scroller,0,-155,195);
   }
-  const slider=await phone.point(sel);
-  if(!slider)throw Error('The reading scale is unavailable.');
-  const right=await page.eval(`document.querySelector('${sel}').getBoundingClientRect().right`);
-  await phone.press({x:right-2,y:slider.y});
-  await phone.waitFor('G.ui.settings.textScale===1.3');
-  await phone.act('close');
-  report.textScale=1.3;
+  const field=await phone.point(sel);
+  if(!field)throw Error(`Setting is unavailable: ${sel}`);
+  return field;
 }
 
 async function continueLine(){
@@ -152,16 +198,20 @@ async function approach(){
     if(targetIds.includes(s.near)){
       const stance=values.tight&&!desk?await narrowApproach(s):s;
       report.approach={...stance,gap:planar(stance,stance.target)};
+      if(values['prompt-check']) await checkPrompt();
       await phone.screenshot('approach');
-      if(desk)await key('KeyF','f',70);
-      else await phone.tap('.sd-ui .w-prompt.on');
+      if(values.nearby){
+        if(await chooseNearby(stance))return;
+        throw Error('The real approach did not have two available actions.');
+      }
+      if(values.pad) await padPress(2);
+      else if(desk)await key('KeyF','f',70);
+      else if(!await phone.tap('.sd-ui .w-prompt.on'))throw Error('The contextual button is unreachable.');
       return;
     }
     if(!desk&&s.options.some(id=>targetIds.includes(id))){
-      if(await phone.tap('.sd-ui .w-prompt.on[data-gesture="context"]',undefined,500)){
-        for(const id of targetIds)if(await phone.tap(`.scr.on [data-act="context-use"][data-arg="${id}"]`))return;
-        await phone.act('close');
-      }
+      if(values['prompt-check']) await checkPrompt();
+      if(await chooseNearby(s))return;
     }
     const path=await page.eval(`G.routes.walk(G.motor.pos,${JSON.stringify(s.target)})`);
     const next=path.find(p=>planar(s,p)>1.6)??s.target;
@@ -173,6 +223,79 @@ async function approach(){
     else await phone.walk(0,1,ms);
   }
   throw Error('The native path did not reach the speaker.');
+}
+
+async function checkPrompt(){
+  if(values.pad && !await page.eval('G.input.device==="gamepad"')){
+    await page.eval('qaStick(2,.45)');
+    await phone.waitFor('G.input.device==="gamepad"');
+    await page.eval('qaStick(2,0)');
+    await delay(250);
+  }
+  await phone.waitFor('!!document.querySelector(".w-prompt.on.context-position")',1700);
+  const frame=await page.eval(hudMeasureScript);
+  const prompt=frame.rects.find(r=>r.role==='prompt');
+  const {courier,stick,markers}=await page.eval(`(async () => {
+    const {courierPromptBounds}=await import('/src/ui/contextPrompt.ts');
+    const ring=document.querySelector('.stick .ring');
+    return {courier:courierPromptBounds(innerWidth,innerHeight,G.motor.pos.clone()),
+      stick:ring?.getBoundingClientRect().toJSON(),markers:[...document.querySelectorAll('.np.on[data-fac="npc"], .w-grap.on, .wp.on')]
+        .map(n=>({label:n.innerText, box:n.getBoundingClientRect().toJSON()}))};
+  })()`);
+  if(!prompt)throw Error('No contextual hit target.');
+  const intersects=box=>!!box && prompt.x<box.right && prompt.x+prompt.w>box.left && prompt.y<box.bottom && prompt.y+prompt.h>box.top;
+  const bodyOverlap=intersects(courier), stickOverlap=intersects(stick);
+  const overlaps=frame.overlaps.filter(row=>row.roles.includes('prompt'));
+  const markerOverlap=markers.filter(marker=>intersects(marker.box));
+  report.prompt={viewport:frame.viewport,prompt,courier,stick,bodyOverlap,stickOverlap,markerOverlap,overlaps,outside:frame.outside.filter(row=>row.role==='prompt')};
+  if(values.strict && (bodyOverlap || stickOverlap || markerOverlap.length || overlaps.length || prompt.blocked || report.prompt.outside.length)) {
+    throw Error('The contextual action covers a protected part of the frame.');
+  }
+  await page.eval(`(() => {
+    if(window.qaPromptClearListener)return;
+    window.qaPromptClearListener=G.events.on('ui:prompt',p=>{
+      if(p.text)return;
+      const button=document.querySelector('.w-prompt');
+      const css=getComputedStyle(button);
+      window.qaPromptClear={opacity:css.opacity,pointer:css.pointerEvents,visibility:css.visibility};
+    });
+  })()`);
+}
+
+async function chooseNearby(s){
+  if(s.options.length<2 || !s.options.some(id=>targetIds.includes(id)))return false;
+  await phone.waitFor('G.ui.hud.contextAvailable',900);
+  if(values.pad)await padPress(2,475);
+  else if(desk)await key('KeyF','f',70,475);
+  else if(!await phone.tap('.sd-ui .w-prompt.on[data-context-options]',undefined,475))return false;
+  await phone.waitFor('G.ui.panel==="context"',1200);
+  const contextRows=`[...document.querySelectorAll('.scr.on [data-act="context-use"]')].map(n=>n.dataset.arg)`;
+  report.context={before:s.options,rows:await page.eval(contextRows) };
+  await phone.screenshot('nearby');
+  if(values['also-rotate']&&!desk){
+    await resize(values.layout==='portrait'?'landscape':'portrait');
+    report.context.rotatedRows=await page.eval(contextRows);
+    if(JSON.stringify(report.context.rotatedRows)!==JSON.stringify(report.context.rows))throw Error('Rotation changed the nearby actions.');
+    await phone.screenshot('nearby-rotated');
+    await resize(values.layout);
+  }
+  for(const id of targetIds){
+    if(!report.context.rows.includes(id))continue;
+    if(values.pad||desk){
+      const chosen=`document.activeElement?.dataset.arg===${JSON.stringify(id)}`;
+      for(let i=0;i<12&&!await page.eval(chosen);i++){
+        if(values.pad)await padPress(13);
+        else await key('Tab','Tab',9,38);
+      }
+      if(!await page.eval(chosen))throw Error('Cannot focus the nearby option.');
+      if(values.pad)await padPress(0);
+      else await key('Enter','Enter',13,45,'\r');
+      return true;
+    }
+    if(await phone.tap(`.scr.on [data-act="context-use"][data-arg="${id}"]`))return true;
+  }
+  await phone.act('close');
+  return false;
 }
 
 async function narrowApproach(s){
