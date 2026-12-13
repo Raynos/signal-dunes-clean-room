@@ -54,7 +54,8 @@ describe('on-foot context prompts', () => {
 test('a touch hold uses the live choices even while the ellipsis has an old state', () => {
   class Button extends EventTarget {
     dataset: Record<string, string> = { action:'interact' };
-    classList = { add:vi.fn(), remove:vi.fn() };
+    ordinary = true;
+    classList = { add:vi.fn(), remove:vi.fn(), contains:(name: string) => name === 'context-position' && this.ordinary };
     closest() { return this; }
     hasAttribute(name: string) { return name === 'data-context-options'; }
   }
@@ -72,7 +73,9 @@ test('a touch hold uses the live choices even while the ellipsis has an old stat
       addLook:vi.fn(), touchDown:vi.fn(), touchUp:vi.fn(), touchTap:vi.fn(), touchCancel:vi.fn(),
       lockedAt:() => false, selectTarget:vi.fn(), touchActivity:vi.fn(),
     };
-    const touch = new TouchControls(host) as unknown as { root: object; onDown(e: PointerEvent): void; onUp(e: PointerEvent): void };
+    const touch = new TouchControls(host) as unknown as {
+      root: object; onDown(e: PointerEvent): void; onMove(e: PointerEvent): void; onUp(e: PointerEvent): void;
+    };
     touch.root = { contains:(el: Button) => el === btn };
     const event = { target:btn, clientX:50, clientY:50, pointerId:2, pointerType:'touch', timeStamp:0, preventDefault:vi.fn() };
     const down = { ...event, type:'pointerdown' } as unknown as PointerEvent;
@@ -87,10 +90,34 @@ test('a touch hold uses the live choices even while the ellipsis has an old stat
     btn.dataset.gesture = 'context';
     host.contextAvailable = false;
     touch.onDown(down);
+    expect(host.touchTap).not.toHaveBeenCalled();
     touch.onUp(up);
     vi.advanceTimersByTime(400);
     expect(opens).toHaveBeenCalledTimes(1);
+    expect(host.touchTap).toHaveBeenCalledTimes(1);
+    expect(host.touchDown).not.toHaveBeenCalled();
+
+    for (const choices of [false,true]) {
+      host.contextAvailable = choices;
+      touch.onDown(down);
+      touch.onMove({ ...event, type:'pointermove', clientX:68, timeStamp:30 } as unknown as PointerEvent);
+      touch.onMove({ ...event, type:'pointermove', clientX:78, timeStamp:60 } as unknown as PointerEvent);
+      vi.advanceTimersByTime(400);
+      touch.onUp(up);
+    }
+    expect(host.addLook).toHaveBeenCalled();
+    expect(host.touchTap).toHaveBeenCalledTimes(1);
+    expect(opens).toHaveBeenCalledTimes(1);
+
+    touch.onDown(down);
+    touch.onUp({ ...up, clientX:80 } as PointerEvent);
+    expect(host.touchTap).toHaveBeenCalledTimes(1);
+
+    btn.ordinary = false;
+    host.contextAvailable = false;
+    touch.onDown(down);
     expect(host.touchDown).toHaveBeenCalledTimes(1);
+    touch.onUp(up);
     expect(host.touchUp).toHaveBeenCalledTimes(1);
   } finally {
     vi.unstubAllGlobals();
