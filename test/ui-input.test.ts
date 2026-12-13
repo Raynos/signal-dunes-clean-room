@@ -121,6 +121,17 @@ describe('touch action prompts', () => {
     expect(isEssentialPrompt('jump', 'Climb', rest)).toBe(true);
     expect(isEssentialPrompt('interact', windlass.prompt, windlass)).toBe(true);
   });
+
+  it('keeps marked routes into, back to and out of the Undercroft actionable', () => {
+    const routes = [
+      { kind: 'dungeon_enter', prompt: 'Climb down into the Sink', group: 'world' },
+      { kind: 'dungeon_resume', prompt: 'Return to the reached Undercroft landing', group: 'world' },
+      { kind: 'dungeon_exit', prompt: 'Climb the keeper’s supply rope', group: 'dungeon' },
+    ];
+    for (const route of routes) expect(isEssentialPrompt('interact', route.prompt, route)).toBe(true);
+    const clue = { kind: 'read', prompt: 'Read the five sockets', group: 'dungeon' };
+    expect(isEssentialPrompt('interact', clue.prompt, clue)).toBe(false);
+  });
 });
 
 describe('touch combat and guidance', () => {

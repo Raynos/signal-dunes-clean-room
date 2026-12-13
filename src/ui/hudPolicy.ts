@@ -41,10 +41,12 @@ export function touchPads(state: TouchState): ReadonlySet<TouchPad> {
   return pads;
 }
 
+const EXPEDITION_ROUTES = new Set(['route', 'dungeon_enter', 'dungeon_resume', 'dungeon_exit']);
+
 export function isEssentialPrompt(action: Action, text: string, site?: Pick<InteractDef, 'kind' | 'prompt' | 'group' | 'requiredTalk'> | null): boolean {
   if (!text) return false;
   if (action !== 'interact' || /caller|crown|heart|hook|hold on|mount|dismount|leap off/i.test(text)) return true;
-  return site?.prompt === text && (site.kind === 'route' || site.group === 'quest' || site.requiredTalk?.() === true);
+  return site?.prompt === text && (EXPEDITION_ROUTES.has(site.kind) || site.group === 'quest' || site.requiredTalk?.() === true);
 }
 
 export function threatBand(delta: number): 'trivial' | 'lower' | 'even' | 'higher' | 'danger' {
