@@ -334,7 +334,9 @@ export class Hud {
     this.captions = el('w-caption');
     this.warning = el('w-warning');
     this.captions.hidden = this.warning.hidden = true;
-    h.append(this.loot, this.log, this.captions, this.warning);
+    const cues = el('w-combat-cues');
+    cues.append(this.warning, this.captions);
+    h.append(this.loot, this.log, cues);
     this.ui.topLayer.append(b, this.toasts);
     const gone = (e: AnimationEvent) => {
       const t = e.target as HTMLElement;

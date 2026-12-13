@@ -330,14 +330,52 @@
 .w-warning[data-side="right"]::before { content: '▶'; }
 .w-warning[data-side="behind"]::before { content: '▼'; }
 .w-caption { position: absolute; left: 50%; bottom: calc(14rem + var(--sab)); transform: translateX(-50%); padding: 6px 10px; max-width: 60vw; background: #111c2cea; color: #fff3db; font: 550 13px/1.25 system-ui, sans-serif; text-align: center; }
-.sd-ui[data-layout="portrait"] .w-caption { bottom: calc(31rem + var(--sab)); }
-.sd-ui[data-layout="portrait"]:has(.w-prompt.on) .w-caption:not([data-grapple]) { bottom: calc(35rem + var(--sab)); }
-.sd-ui[data-layout="portrait"] .w-caption[data-grapple] { top: calc(14.7rem + var(--sat)); bottom: auto; }
-.sd-ui[data-layout="landscape"] .w-caption {
-  bottom: calc(9.3rem + var(--sab)); max-width: min(45vw, 360px);
-  font-size: calc(13px * var(--text-scale, 1));
+/* Keep the touch cue rail outside the aiming window and the action pads. */
+.w-combat-cues { display: contents; }
+.sd-ui:not([data-layout="desktop"]) .w-combat-cues {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  gap: 5px; pointer-events: none;
 }
-.sd-ui[data-layout="landscape"]:has(.w-prompt.on.actionable) .w-caption { bottom: calc(6.6rem + var(--sab)); }
+.sd-ui:not([data-layout="desktop"]) .w-combat-cues > :is(.w-caption, .w-warning) {
+  position: static; inset: auto; transform: none; min-width: 0;
+  max-width: 100%; overflow-wrap: anywhere;
+}
+.sd-ui:not([data-layout="desktop"]) .w-combat-cues .w-caption {
+  font-size: clamp(13px, calc(13px * var(--text-scale, 1)), 18px);
+}
+.sd-ui:not([data-layout="desktop"]) .w-combat-cues .w-warning {
+  min-height: 0; padding: 5px 9px;
+  font-size: clamp(11px, calc(11px * var(--text-scale, 1)), 16px);
+}
+.sd-ui:not([data-layout="desktop"]) .w-combat-cues .w-warning::before {
+  display: inline; margin: 0 5px 0 0;
+}
+.sd-ui[data-layout="portrait"] .w-combat-cues {
+  top: calc(clamp(171px, 27dvh, 255px) + var(--sat));
+  width: min(calc(92vw - var(--sal) - var(--sar)), 344px);
+  display: grid; justify-items: center;
+}
+.sd-ui[data-layout="portrait"]:has(.w-event:not([hidden])) .w-combat-cues {
+  top: calc(max(255px, 30dvh) + var(--sat));
+}
+.sd-ui[data-layout="portrait"] .w-combat-cues:has(.w-caption[data-grapple]:not([hidden])) {
+  top: calc(14.7rem + var(--sat));
+}
+.sd-ui[data-layout="portrait"] .w-combat-cues .w-warning[data-side="left"] { justify-self: start; }
+.sd-ui[data-layout="portrait"] .w-combat-cues .w-warning[data-side="right"] { justify-self: end; }
+.sd-ui[data-layout="landscape"] .w-combat-cues {
+  --cue-keepout: calc(20rem * var(--control-scale, 1) + max(24px, 2.65rem * var(--control-scale, 1)) + 9px + max(var(--sal), var(--sar)));
+  bottom: calc(55px + var(--sab));
+  width: min(452px, max(128px, calc(100vw - 2 * var(--cue-keepout))));
+  display: grid; justify-items: center;
+}
+.sd-ui[data-layout="landscape"] .w-combat-cues .w-caption { line-height: 1.2; }
+.sd-ui[data-layout="landscape"]:has(.w-prompt.on.actionable) .w-combat-cues {
+  --cue-keepout: calc(11.8rem * var(--control-scale, 1) + max(24px, 2.65rem * var(--control-scale, 1)) + 9px + max(var(--sal), var(--sar)));
+  top: calc(119px + var(--sat)); bottom: auto;
+  width: min(520px, max(128px, calc(100vw - 2 * var(--cue-keepout))));
+  display: flex; align-items: start; justify-content: center;
+}
 @keyframes sd-signal-notice { 0% { opacity: 0; transform: translateY(-4px); } 9%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .sd-ui[data-motion="reduced"] .w-banner.go { animation-name: sd-signal-notice-still; }
 @keyframes sd-signal-notice-still { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
