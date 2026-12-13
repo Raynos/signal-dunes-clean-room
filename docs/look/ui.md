@@ -29,3 +29,9 @@ Source `e209813`. The existing capture set is [HUD](../media/hud/README.md) and 
 - Fresh Salt Road play before and during the first commitment. Count independent controls and text lanes. Verify the same dodge location through travel, fight, mount and aim.
 - Lastwater Chart and vendor with a selected known location or item. Inspect full legend, two simultaneous columns on touch, and keyboard focus.
 - The ending record in the live world, then credits and return. Show progression backed by the actual run summary.
+
+### Arrival checkpoint
+
+- The shipped First Sight captures are served locally as two WebPs. The running V1 stage shown in [portrait](ui-proof/live-title-portrait.jpg) and [desktop](ui-proof/live-title-desktop.jpg) appears after the first render. Re-capture the still from V2 late in integration.
+- A blocked dynamic import showed the [retry view](ui-proof/boot-retry-portrait.jpg). Removing the request block and activating Try again returned to the live title. The menu buttons are discoverable by role. Typecheck and production build passed at this checkpoint.
+- The title shares the loading seal and uses [Cormorant Garamond](https://fonts.google.com/specimen/Cormorant+Garamond), bundled as a Latin variable font with the SIL Open Font License.

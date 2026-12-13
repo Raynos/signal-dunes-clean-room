@@ -2,22 +2,47 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#1a0f08" />
-    <title>Signal Dunes</title>
-    <style>
-      html, body { margin: 0; height: 100%; background: #120a05; overflow: hidden; }
-    </style>
+    <meta name="theme-color" content="#17202e" />
+    <title>Signal Dunes · The Long Signal</title>
+    <link rel="stylesheet" href="/signal/arrival.css" />
   </head>
   <body>
     <canvas id="game"></canvas>
     <div id="ui"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <main id="arrival" class="arrival" aria-label="Loading Signal Dunes">
+      <picture class="arrival-view" aria-hidden="true">
+        <source media="(max-aspect-ratio: 3/4)" srcset="/signal/salt-road-tall.webp" />
+        <img src="/signal/salt-road-wide.webp" alt="" fetchpriority="high" />
+      </picture>
+      <div class="arrival-frame" aria-hidden="true"></div>
+      <div class="arrival-masthead">
+        <span class="signal-seal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>First Sight <span aria-hidden="true">/</span> Salt Road</span>
+      </div>
+      <div class="arrival-title">
+        <p>The Long Signal</p>
+        <h1>Signal<br />Dunes</h1>
+        <blockquote>“We dug the well where the four roads cross, because here the ground is quiet.”</blockquote>
+        <cite>From <em>The Quiet Crossing</em></cite>
+      </div>
+      <div class="arrival-foot">
+        <div class="arrival-status">
+          <p data-boot-stage role="status">Reading the road</p>
+          <div class="arrival-progress" aria-hidden="true"><i data-boot-bar></i></div>
+          <p data-boot-tip>Climbing to a vista reveals the land around it.</p>
+          <button class="arrival-retry" data-boot-retry type="button" hidden>Try again <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="arrival-drift">
+          <canvas id="boot-drift" width="320" height="80" aria-label="Trace a line in the sand. Wind slowly erases it." tabindex="0"></canvas>
+          <p>Trace the sand</p>
+        </div>
+      </div>
+      <noscript><p class="arrival-no-script">Enable JavaScript to open Signal Dunes.</p></noscript>
+    </main>
+    <script type="module" src="/src/entry.ts"></script>
   </body>
 </html>

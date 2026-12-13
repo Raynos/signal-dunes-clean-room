@@ -8,6 +8,7 @@
 // 1rem = 10px x layout scale: everything in ui.css is in rem, so one number resizes the whole UI.
 
 import './ui.css';
+import './signal.css';
 import { G } from '../core/g';
 import { ZoneMap } from './zoneMap';
 import { el } from './dom';
