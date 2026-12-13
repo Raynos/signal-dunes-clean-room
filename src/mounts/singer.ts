@@ -1510,6 +1510,8 @@ export class Singer extends Actor {
     const T = SINGER_TUNING;
     const m = G.motor;
     const wasRiding = this.mode === 'riding';
+    // Clear the body on a deliberate transfer before its segments can bowl the former rider over.
+    if (wasRiding && how === 'leap') this.playerHitCd = Math.max(this.playerHitCd, 2);
     this.riderDucked = false;
     this.riderInvulnerable = false;
     this.surging = false;
