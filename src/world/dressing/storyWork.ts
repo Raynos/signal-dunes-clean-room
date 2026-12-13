@@ -5,7 +5,7 @@ import type { LastwaterLife } from '../../worldlogic/life';
 import type { WorldScript } from '../../worldlogic/world';
 import { QUEST_SITES } from '../../worldlogic/sites';
 import { Batch, DUST, M, S, latheGeo, makePropMaterial } from './kit';
-import { PAL, pot } from './furniture';
+import { PAL, lanternBody, pot } from './furniture';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const TETHER = new THREE.CylinderGeometry(0.024, 0.024, 1, 6);
@@ -62,6 +62,13 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   mesh.name = 'Lastwater’s water and field equipment';
   parent.add(mesh);
   const skin = prop(mesh, 'seamed morning delivery skin', (b) => skinPack(b, 0.89));
+  const lead = new LeadTrace(mesh);
+  const lamp = prop(mesh, 'lamp keeper’s hand lantern', (b) => {
+    lanternBody(b, 0, -0.43, 0, 0.78);
+    const handle = new THREE.TorusGeometry(0.112, 0.018, 7, 15, Math.PI);
+    b.add(handle, M(0, -0.025, 0), { ...IRON, color: 0xa48953 });
+    handle.dispose();
+  });
   const left = tie(mesh), right = tie(mesh), stream = tie(mesh, SEA);
   stream.scale.x = stream.scale.z = 0.42;
   const pourFrom = new THREE.Vector3(), pourTo = new THREE.Vector3();
@@ -103,7 +110,13 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   let age = 0;
   return (dt) => {
     age += dt;
+    lead.update(dt);
     const d = life.delivery;
+    lamp.visible = life.nightLamp.visible;
+    if (lamp.visible) {
+      lamp.position.copy(life.nightLamp.pos);
+      lamp.rotation.set(Math.sin(age * 4) * 0.11, life.nightLamp.yaw, Math.cos(age * 3.4) * 0.10);
+    }
     skin.visible = left.visible = right.visible = d.visible;
     stream.visible = d.visible && d.state === 'pouring';
     if (d.visible) {
@@ -137,6 +150,74 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     }
     wire.update(world.conduction, via > 0 ? 2.4 : 0.85);
   };
+}
+
+/** One lead rope pays out from the selected camel to Imra and the courier. */
+class LeadTrace {
+  private readonly segments = 22;
+  private readonly sides = 6;
+  private readonly mesh: THREE.Mesh;
+  private readonly points = new THREE.Float32BufferAttribute(new Float32Array((this.segments + 1) * this.sides * 3), 3)
+    .setUsage(THREE.DynamicDrawUsage);
+  private readonly halter = new THREE.Vector3();
+  private readonly hand = new THREE.Vector3();
+  private readonly courier = new THREE.Vector3();
+  private time = 0;
+
+  constructor(scene: THREE.Object3D) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', this.points);
+    const tris: number[] = [];
+    for (let i = 0; i < this.segments; i++) for (let j = 0; j < this.sides; j++) {
+      const m = i * this.sides;
+      const a = m + j, b = m + (j + 1) % this.sides;
+      tris.push(a, a + this.sides, b, b, a + this.sides, b + this.sides);
+    }
+    geometry.setIndex(tris);
+    this.mesh = new THREE.Mesh(geometry, HEMP);
+    this.mesh.name = 'Imra’s paid-out lead rope';
+    this.mesh.visible = false;
+    this.mesh.frustumCulled = false;
+    this.mesh.castShadow = true;
+    scene.add(this.mesh);
+    G.events?.on('story:cue', ({ id }) => {
+      if (id !== 'epilogue_old_salt' && id !== 'epilogue_borrowed_camel' && id !== 'old_salt_reunion') return;
+      this.time = 10;
+      G.npcs?.get?.('imra')?.react('pass_lead');
+    });
+  }
+
+  update(dt: number): void {
+    this.time = Math.max(0, this.time - dt);
+    const imra = G.npcs?.get?.('imra');
+    const hasLead = G.camels?.storyLead && G.camels.getLeadHalter?.(this.halter);
+    this.mesh.visible = this.time > 0 && !!imra && !!hasLead;
+    if (!this.mesh.visible || !imra) return;
+    if (!imra.body?.point('hand_r', this.hand)) this.hand.set(imra.pos.x + 0.31, imra.pos.y + 0.94, imra.pos.z + 0.21);
+    const distance = this.hand.distanceTo(this.halter);
+    if (distance > 7.5) { this.mesh.visible = false; return; }
+    const hero = G.playerRig?.handL;
+    if (hero && this.time < 8.7) {
+      hero.getWorldPosition(this.courier);
+      if (this.courier.distanceTo(this.hand) < 1.95) this.hand.lerp(this.courier, Math.min(1, (8.7 - this.time) / 1.2) * 0.82);
+    }
+    const from = this.halter, to = this.hand;
+    const dx = to.x - from.x, dz = to.z - from.z;
+    const length = Math.max(0.001, Math.hypot(dx, dz));
+    const sag = Math.min(0.46, length * 0.17);
+    for (let i = 0; i <= this.segments; i++) {
+      const t = i / this.segments;
+      const y = THREE.MathUtils.lerp(from.y, to.y, t) - 4 * sag * t * (1 - t);
+      for (let j = 0; j < this.sides; j++) {
+        const pitch = 2 * Math.PI * j / this.sides;
+        const rib = Math.cos(pitch) * (0.021 + 0.003 * Math.sin(i * 3.9 + j));
+        this.points.setXYZ(i * this.sides + j, from.x + dx * t - dz * rib / length,
+          y + Math.sin(pitch) * 0.022, from.z + dz * t + dx * rib / length);
+      }
+    }
+    this.points.needsUpdate = true;
+    this.mesh.geometry.computeVertexNormals();
+  }
 }
 
 function ergFoundation(parent: THREE.Object3D): [THREE.Mesh, THREE.Mesh] {
