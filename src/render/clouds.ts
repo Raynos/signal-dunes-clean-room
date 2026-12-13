@@ -29,7 +29,7 @@ vec3 satellite(vec3 sky, vec3 d, vec3 axis, float size, vec3 tint, float phase) 
   // Earthlight should be almost lost in the bright sky. At night it eclipses the stars.
   float k = max(0., dot(np,uSunDir)+phase);
   float hemi = smoothstep(-.13,.1,dot(n,uSunDir)+phase);
-  vec3 glow = tint * albedo * (.014 + (pow(k,.53)*.8+.15) * hemi) * (.55+uStars*1.8);
+  vec3 glow = tint * albedo * (.004 + (pow(k,.56)*1.08+.085) * hemi) * (.62+uStars*1.47);
   float edge = (1.-smoothstep(1.-aa,1.+aa,r))*smoothstep(.01,.18,d.y);
   return mix(sky,glow+sky*(1.-uStars*.94),edge);
 }
@@ -74,7 +74,7 @@ vec3 cirrus(vec3 sky, vec3 d, float low, float sun) {
   float strength = smoothstep(.425,.702,fibres+.35*(fine-.5)) * smoothstep(.43,.69,group.g*.58+group.b*.42);
   strength *= .32+.85*smoothstep(.36,.62,group.r);
   vec3 lit = mix(uSkyHorizon,uSunColor*.7,.57)*(1.+sun*.37);
-  return mix(sky,lit,strength*.31*smoothstep(.03,.22,d.y)*(1.-low*.57)*(1.-uStars*.91));
+  return mix(sky,lit,strength*(.15+.09*sun)*smoothstep(.03,.22,d.y)*(1.-.63*smoothstep(.25,.69,d.y))*(1.-low*.57)*(1.-uStars*.91));
 }
 
 vec3 cloudDeck(vec3 sky, vec3 d, float sun, float low) {
@@ -90,7 +90,7 @@ vec3 cloudDeck(vec3 sky, vec3 d, float sun, float low) {
   float th = .562 + (1.-m.g)*.052 - low*.057 - uWind.w*.078;
   float body = smoothstep(th, th+.109, den);
   float shelf = smoothstep(.012,.095,d.y);
-  float alpha = body*shelf*(.86-.33*uStars);
+  float alpha = body*shelf*(.75-.33*uStars)*(1.-.64*smoothstep(.12,.55,d.y)*(1.-uWind.w));
   float thick = max(0.,vapour(uv+drift*.021)-th) + max(0.,vapour(uv+drift*.067)-th);
   float light = exp(-thick*16.)*(1.-body*.29);
   vec3 under = mix(uAmbSky*.45+uFogColor*.29,sky,.36);
@@ -136,7 +136,7 @@ vec3 banks(vec3 sky, vec3 d, float sun, float low) {
   vec3 under = mix(sky*.71,uFogColor,.33);
   vec3 trim = (uSkyHorizon*.54+uSunColor*.47) * (.94+sun*.32);
   vec3 body = mix(under,trim,k*k);
-  float alpha = edges*on*(.56+low*.21)*(1.-uStars*.72);
+  float alpha = edges*on*(.49+low*.18)*(1.-smoothstep(.077,.24,d.y)*.72)*(1.-uStars*.72);
   return mix(sky,body,alpha);
 }
 void main() {
@@ -146,7 +146,7 @@ void main() {
   float low = 1.-smoothstep(.075,.3,uSunDir.y);
   vec3 col = airColour(d);
   if (uStars>.01) col += starlight(d);
-  col = satellite(col,d,uMoonDir,.052,vec3(1.,.91,.78),.058);
+  col = satellite(col,d,uMoonDir,.046,vec3(1.,.95,.89),-.038);
   col = satellite(col,d,uMoon2Dir,.021,vec3(.69,.78,1.),.31);
   float solar = 1.-smoothstep(.42,.97,uStars);
   float a = length(d-uSunDir);

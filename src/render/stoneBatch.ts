@@ -113,6 +113,7 @@ export class StoneBatch {
       mat4 piece = stoneTransform();
       if (piece[3].w == 0.) { gl_Position = vec4(2.,2.,2.,1.); return; }
       wp = piece * wp;
+      rest = rest * mat3(piece);
       vec3 n = mat3(piece) * normal;
     `);
     const mesh = this.mesh = new THREE.Mesh(combine(this.pieces),material);

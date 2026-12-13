@@ -233,6 +233,9 @@ function slimBody(x: number, cy: number, z: number): boolean {
 
 /** Does a hero body standing with its feet at (x, y, z) overlap a solid (body, feet, or inside a mesh)? */
 export function bodyBlocked(x: number, y: number, z: number): boolean {
+  // A single open surface covers the dormant mountain. Old saves inside it
+  // must escape that solid, even when standing exactly on the terrain floor.
+  if (y+.08 < (G.ridge?.surface(x,z) ?? -Infinity)) return true;
   return propOverlap(x, y, z) || meshAround(x, y + 0.9, z) !== null;
 }
 
@@ -249,6 +252,7 @@ export function embeddingOf(x: number, y: number, z: number): Set<number> {
   overlapsInto(RAPIER, W, x, y + FEET_UP, z, FEET_R, QUERY_STATIC, s);
   overlapsInto(RAPIER, W, x, y + HERO.radius + 0.08, z, HERO.radius - 0.02, QUERY_STATIC, s);
   overlapsInto(RAPIER, W, x, y + 1.4, z, HERO.radius - 0.02, QUERY_STATIC, s);
+  if (y+.08 < (G.ridge?.surface(x,z) ?? -Infinity)) s.add(G.ridge.handle);
   const m = meshAround(x, y + 0.9, z);
   if (m) s.add(m.handle);
   return s;
