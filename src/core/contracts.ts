@@ -330,6 +330,7 @@ export interface SingerSegment {
 
 /** The player's fighting state, read by the animator, camera and HUD. Implemented by combat/. */
 export interface CombatApi {
+  readonly aimedAtGrip?: boolean;
   /** What is in hand. Ranged in hand means first person. */
   readonly stance: 'none' | 'melee' | 'whip' | 'ranged';
   /** Weapon class in hand ('scimitar', 'spear', 'daggers', 'maul', 'whip', 'bow', 'rifle', 'repeater') or null. */
