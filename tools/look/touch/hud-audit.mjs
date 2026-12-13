@@ -13,6 +13,7 @@ const { values } = parseArgs({ options: {
   fights: { type: 'string', default: 'rusk,cantor,uzur' },
   hands: { type: 'string', default: 'right,left' },
   samples: { type: 'string', default: '12' },
+  'control-size': { type: 'string', default: 'large' },
   'skill-tray': { type: 'boolean' },
   'exercise-skills': { type: 'boolean' },
   'record-burst': { type: 'boolean' },
@@ -36,6 +37,9 @@ const results = [];
 let recoveredBurst;
 const samples = Number(values.samples);
 if (!Number.isInteger(samples) || samples < 1) throw Error('Samples must be a positive integer.');
+const controlSizes = { small: .85, normal: 1, large: 1.2 };
+if (!Object.hasOwn(controlSizes, values['control-size'])) throw Error('Choose small, normal or large controls.');
+const controlScale = controlSizes[values['control-size']];
 
 try {
   if (values['record-burst']) {
@@ -142,7 +146,7 @@ async function applySafeArea(orientation) {
 
 async function useLargeControls(left) {
   if (!await phone.pad('pause') || !await phone.act('tab', 'Settings') || !await phone.act('option-page', 'Accessibility')) throw Error('Accessibility settings unavailable.');
-  await moveSlider('textScale');
+  await moveSlider('textScale', 1.3);
   if (await phone.page.eval('G.ui.settings.lefty') !== left) {
     if (!await phone.tap('.scr.on #opt-lefty')) throw Error('Handedness is unavailable.');
     await phone.waitFor(`G.ui.settings.lefty === ${left}`);
@@ -152,7 +156,7 @@ async function useLargeControls(left) {
     await phone.waitFor('G.ui.settings.skillTapMenu');
   }
   if (!await phone.act('option-page', 'Controls')) throw Error('Control settings unavailable.');
-  await moveSlider('controlScale');
+  await moveSlider('controlScale', controlScale);
   if (!await phone.act('close')) throw Error('Could not return from Settings.');
 }
 
@@ -212,17 +216,22 @@ async function finishRecordingBurst(name) {
   writeFileSync(resolve(directory, `${name}.webm`), Buffer.from(bytes, 'base64'));
 }
 
-async function moveSlider(id) {
-  if (await phone.page.eval(`G.ui.settings.${id} >= ${id === 'textScale' ? 1.3 : 1.2}`)) return;
+async function moveSlider(id, expected) {
+  if (await phone.page.eval(`G.ui.settings.${id} === ${expected}`)) return;
   const control = `.scr.on #opt-${id}`;
   for (let pass = 0; pass < 3 && !await phone.point(control); pass++) {
     const body = await phone.point('.scr.on .option-body');
     if (!body) throw Error('Settings scroll unavailable.');
     await phone.drag(body, 0, -170, 260);
   }
-  const point = await phone.page.eval(`(() => {const b=document.querySelector(${JSON.stringify(control)}).getBoundingClientRect();return {x:b.right-2,y:b.y+b.height/2};})()`);
+  const point = await phone.page.eval(`(() => {
+    const slider = document.querySelector(${JSON.stringify(control)});
+    const b = slider.getBoundingClientRect();
+    const t = (${expected} - Number(slider.min)) / (Number(slider.max) - Number(slider.min));
+    return { x: b.left + Math.max(2, Math.min(b.width - 2, b.width * t)), y: b.y + b.height / 2 };
+  })()`);
   await phone.press(point);
-  await phone.waitFor(`G.ui.settings.${id} === ${id === 'textScale' ? 1.3 : 1.2}`);
+  await phone.waitFor(`G.ui.settings.${id} === ${expected}`);
 }
 
 async function enterMemory(fight) {
