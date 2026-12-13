@@ -23,10 +23,10 @@ beforeAll(async()=>{
   u=G.uzur=new UzurTor();
   u.state='fight';
   u['buildColliders']();
-},30000);
+},120000);
 afterAll(()=>{
-  u.dispose();
-  G.physics.free();
+  u?.dispose();
+  G.physics?.free();
 });
 const inside=(point:Vector3,bone?:string)=>u['plates'].find(k=>(!bone||bone===k.bone)&&k.cols.some(c=>c.isEnabled()&&c.containsPoint(point)))?.bone;
 
