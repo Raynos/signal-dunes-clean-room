@@ -55,7 +55,16 @@ it.each([{saddled:false},{saddled:true},{packs:true},{armoured:true},{armoured:t
       if(f!==surface.getX(idx[i+1])||f!==surface.getX(idx[i+2]))mixed++;
     }
     expect(mixed).toBe(0);
+    const low=geo.userData.silhouette;
+    let out=0;
+    for(let i=0;i<low.length;i+=3){
+      const a=surface.getX(low[i]),b=surface.getX(low[i+1]),c=surface.getX(low[i+2]);
+      if(a!==b || b!==c || a===undefined)out++;
+    }
+    expect(out).toBe(0);
     const levels=[.014,.028,.059,.123].map(step=>reducedSkin(geo,step).index!.count/3);
+    expect(levels[0]).toBeLessThan(idx.length*.15);
+    expect(levels[0]).toBeGreaterThan(levels[1]);
     const shadow=[.014,.028].map(step=>reducedSkin(geo,step,false).index!.count/3);
     expect(levels[2]).toBeLessThan(idx.length*.12);
     if(process.env.TACK_TRACE)console.log({options,vertices:surface.count,triangles:idx.length/3,levels,shadow});

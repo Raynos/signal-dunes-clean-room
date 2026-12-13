@@ -1,5 +1,5 @@
 import { Uint8BufferAttribute } from 'three';
-import { Geo, R, hash, lerp, type RigDef, type Skin, type V3 } from './beastKit';
+import { Geo, R, hash, lerp, type RigDef, type Ring, type TubeOpts, type Skin, type V3 } from './beastKit';
 import { QB } from './quad';
 
 const SURFACES = { coat:0, leather:1, weave:2, brass:3, glass:4 };
@@ -9,6 +9,57 @@ type Surface=keyof typeof SURFACES;
  * to the last visible index so a strap doesn't melt into the coat. */
 export class MountSkin extends Geo {
   private finishes:number[]=[];
+  private ranges:[number,number,number[]][]=[];
+
+  /** Hide a whole sewn piece once its width is subpixel. This runs once
+   * when building the geometry. Colour and shadow share the cut lengths. */
+  fine(draw:()=>void) {
+    const start=this.idx.length;
+    draw();
+    this.ranges.push([start,this.idx.length,[]]);
+  }
+
+  /** Keep authored arcs and the same bind points in the lower index.
+   * First and last rows never move, even where two pieces meet. */
+  override sheet(rows:number,cols:number,at:Parameters<Geo['sheet']>[2]) {
+    const start=this.idx.length,base=this.pos.length/3;
+    super.sheet(rows,cols,at);
+    if(cols<8)return;
+    const out:number[]=[];
+    for(let i=0;i<rows-1;i+=rows>10?2:1){
+      const next=Math.min(rows-1,i+(rows>10?2:1));
+      for(let j=0;j<cols-1;j+=2){
+        const a=base+i*cols+j,c=base+next*cols+j;
+        const d=Math.min(2,cols-j-1);
+        out.push(a,c,a+d,a+d,c,c+d);
+      }
+    }
+    this.ranges.push([start,this.idx.length,out]);
+  }
+
+  override tube(rings:Ring[],o:TubeOpts={}){
+    const start=this.idx.length,base=this.pos.length/3;
+    super.tube(rings,o);
+    const n=o.radial??10;
+    if(o.flat || n<6)return;
+    const out:number[]=[];
+    const flip=this.idx[start+1]===base+1;
+    const triangle=(a:number,b:number,c:number)=>flip?out.push(a,c,b):out.push(a,b,c);
+    const step=n>9?2:1, rows=rings.length;
+    const end=base+(rows-1)*n;
+    for(let j=0;j<n;j+=step){
+      const k=j+step>=n?0:j+step;
+      for(let i=0;i<rows-1;i+=rows>5?2:1){
+        const a=base+i*n,b=base+n*Math.min(rows-1,i+(rows>5?2:1));
+        triangle(a+j,b+j,a+k);
+        triangle(a+k,b+j,b+k);
+      }
+      let cap=end+n;
+      if((o.cap0??.5)>=0)triangle(cap++,base+j,base+k);
+      if((o.cap1??.5)>=0)triangle(cap,end+k,end+j);
+    }
+    if(out.length<this.idx.length-start)this.ranges.push([start,this.idx.length,out]);
+  }
   private material:Surface='coat';
 
   use(material:Surface) {
@@ -32,6 +83,18 @@ export class MountSkin extends Geo {
       throw Error('MountSkin needs a finish for every vertex, including faceted pieces');
     result.setAttribute('finish',new Uint8BufferAttribute(this.finishes,1));
     result.userData.tailored=true;
+    const low:number[]=[];
+    let cursor=0;
+    // A tiny whole part can contain several profile cuts.
+    for(const [a,b,ids] of this.ranges.sort((x,y)=>x[0]-y[0]||y[1]-x[1]||x[2].length-y[2].length)){
+      if(a<cursor)continue;
+      while(cursor<a)low.push(this.idx[cursor++]);
+      low.push(...ids);
+      cursor=b;
+    }
+    while(cursor<this.idx.length)low.push(this.idx[cursor++]);
+    result.userData.silhouette=this.finishes.length<65536?new Uint16Array(low):new Uint32Array(low);
+    result.name='Camel';
     return result;
   }
 }
@@ -150,12 +213,14 @@ export function barding(g:MountSkin,captain:boolean){
       const pos=scalePoint(t,a,widths[i]+ridge);
       return {p:pos,col:color[i],skin:joint(mantleRow(t)[4]),shade:.83+hash(12.5*j+34.87*k)*.29};
     });
-    for(const j of [0,4,8,12,16,20]){
-      const a=j*TAU/24;
-      const t=base+.41;
-      const p=scalePoint(t,a,.036);
-      g.blob(p,.012,.013,.012,trim,joint(mantleRow(t)[4]),5,3);
-    }
+    g.fine(()=>{
+      for(const j of [0,4,8,12,16,20]) {
+        const a=j*TAU/24;
+        const t=base+.41;
+        const p=scalePoint(t,a,.036);
+        g.blob(p,.012,.013,.012,trim,joint(mantleRow(t)[4]),5,3);
+      }
+    });
   }
   // Embossed front of the collar and two overlapping saddle wings.
   const chest=QB.chest;
@@ -256,27 +321,31 @@ export function ridingHalter(g:MountSkin,T:TackPalette,leather:number,war:boolea
       [s*.12,2.209,-1.283],[s*.121,2.226,-1.234],[s*.11,2.236,-1.192],
       [s*.088,2.25,-1.146],[s*.043,2.251,-1.101],[0,2.254,-1.096]];
     g.use('leather').limb(strap,.016,.016,leather,head,{radial:7});
-    for(const dir of [-1,1]) {
-      const cord=strap.map(([x,y,z],i)=>[x+s*(i<7?.01:0),y+dir*.01,z+(i<7?0:.01)] as V3);
-      g.use('weave').limb(cord,.0065,.0065,dir<0?rope:welt,head,{radial:5});
-    }
+    g.fine(()=>{
+      for(const dir of [-1,1]) {
+        const cord=strap.map(([x,y,z],i)=>[x+s*(i<7?.01:0),y+dir*.01,z+(i<7?0:.01)] as V3);
+        g.use('weave').limb(cord,.0065,.0065,dir<0?rope:welt,head,{radial:5});
+      }
+    });
     // Cheek ring and a double thickness under the head of the buckle.
     const ring=(x:number,y:number,z:number,r:number,bone:Skin)=>{
       g.use('brass').limb(Array.from({length:13},(_,j)=>[s*x,y+r*Math.sin(j*TAU/12),z+r*Math.cos(j*TAU/12)] as V3),
         .0039,.0039,GOLD,bone,{radial:5,side:[1,0,0]});
     };
-    ring(.099,2.166,-1.438,.023,head);
+    g.fine(()=>ring(.099,2.166,-1.438,.023,head));
     for(let k=0;k<3;k++){
       const [x,y,z]=strap[k+2];
       const c=dyes[k];
       const h=(war?.076:.1)+.019*Math.sin(3.65*k+1.2);
       const r=war?.012:.017;
-      g.use('brass').blob([x+s*.018,y,z],.01,.014,.013,welt,head,7,4);
-      g.use('glass').blob([x+s*.027,y,z],.005,.008,.008,war?0x732428:0x227d89,head,6,4);
+      g.fine(()=>{
+        g.use('brass').blob([x+s*.018,y,z],.01,.014,.013,welt,head,7,4);
+        g.use('glass').blob([x+s*.027,y,z],.005,.008,.008,war?0x732428:0x227d89,head,6,4);
+      });
       g.use('weave').limb([[x+s*.019,y-.009,z],[x+s*.022,y-.043,z],[x+s*.019,y-h,z]],.005,.008,rope,head,{radial:5});
       const start=y-h*.78;
       const edge=y-h-.058;
-      g.use('brass').limb([[x+s*.02,start+.008,z],[x+s*.02,start-.009,z]],r*.87,r*.63,welt,head,{radial:7});
+      g.fine(()=>g.use('brass').limb([[x+s*.02,start+.008,z],[x+s*.02,start-.009,z]],r*.87,r*.63,welt,head,{radial:7}));
       const tuft=[R([x+s*.02,start,z],r*.59,r*.63,c,head),
         R([x+s*.021,start-.026,z],r,r*.95,c,head),
         R([x+s*.016,edge+.016,z+.007],r*1.27,r*1.23,c,head),

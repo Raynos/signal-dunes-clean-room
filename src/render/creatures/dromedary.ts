@@ -61,31 +61,35 @@ export function head(g:MountSkin,C:Coat,rig:RigDef,helmet:boolean){
   })),{radial:12,cap0:.1,cap1:.1,side:[1,0,0]});
   for(const s of [-1,1]){
     g.use('coat').blob([s*.058,2.219,-1.268],.041,.078,.099,mixc(C.belly,C.back,.77),HEAD,11,7);
-    // The mouth turns up at the corner and closes before the chin.
-    g.use('leather').limb([[s*.065,2.152,-1.493],[s*.069,2.14,-1.534],[s*.07,2.125,-1.575],
-      [s*.063,2.115,-1.612],[s*.041,2.11,-1.643],[s*.004,2.109,-1.661]],.0015,.0036,LIP,
-      [HEAD,JAW,.38],{radial:5,side:[1,0,0]});
-    g.use('coat').limb([[s*.062,2.144,-1.448],[s*.066,2.122,-1.522],[s*.065,2.107,-1.573],
-      [s*.051,2.098,-1.626],[s*.018,2.103,-1.653]],.007,.006,mixc(C.belly,hair,.5),JAW,{radial:7});
-    const noseEdge:V3[]=[[s*.069,2.218,-1.584],[s*.073,2.222,-1.59],[s*.074,2.216,-1.605],
-      [s*.069,2.206,-1.631],[s*.047,2.193,-1.658],[s*.021,2.176,-1.669]];
-    g.limb(noseEdge,.011,.003,hair,HEAD,{radial:8,col1:nose});
-    g.use('leather').limb(noseEdge.map(([x,y,z])=>[x+s*.006,y-.005,z] as V3),
-      .008,.002,LASH,HEAD,{radial:6,squash:.58,side:[1,0,0]});
-    g.use('coat').limb(noseEdge.map(([x,y,z])=>[x+s*.007,y+.006,z+.002] as V3),
-      .007,.002,mixc(C.belly,hair,.43),HEAD,{radial:6});
+    g.fine(()=>{
+      // The mouth turns up at the corner and closes before the chin.
+      g.use('leather').limb([[s*.065,2.152,-1.493],[s*.069,2.14,-1.534],[s*.07,2.125,-1.575],
+        [s*.063,2.115,-1.612],[s*.041,2.11,-1.643],[s*.004,2.109,-1.661]],.0015,.0036,LIP,
+        [HEAD,JAW,.38],{radial:5,side:[1,0,0]});
+      g.use('coat').limb([[s*.062,2.144,-1.448],[s*.066,2.122,-1.522],[s*.065,2.107,-1.573],
+        [s*.051,2.098,-1.626],[s*.018,2.103,-1.653]],.007,.006,mixc(C.belly,hair,.5),JAW,{radial:7});
+      const noseEdge:V3[]=[[s*.069,2.218,-1.584],[s*.073,2.222,-1.59],[s*.074,2.216,-1.605],
+        [s*.069,2.206,-1.631],[s*.047,2.193,-1.658],[s*.021,2.176,-1.669]];
+      g.limb(noseEdge,.011,.003,hair,HEAD,{radial:8,col1:nose});
+      g.use('leather').limb(noseEdge.map(([x,y,z])=>[x+s*.006,y-.005,z] as V3),
+        .008,.002,LASH,HEAD,{radial:6,squash:.58,side:[1,0,0]});
+      g.use('coat').limb(noseEdge.map(([x,y,z])=>[x+s*.007,y+.006,z+.002] as V3),
+        .007,.002,mixc(C.belly,hair,.43),HEAD,{radial:6});
+    });
     eye(g,C,s);
     ear(g,C,s);
   }
   if(!helmet){
     // Broken crown of stiff hair above the eyes.
-    for(let j=0;j<24;j++){
-      const x=.093*(hash(j*4.2)-.5),z=-1.206+.101*(hash(j*4.61)-.5);
-      const len=.014+.027*hash(j+21);
-      g.use('coat').limb([[x,2.346,z],[x*.86,2.354+len*.61,z+.017],
-        [x*.79,2.351+len,z+.023+.035*hash(j)]],.013,.001,hair,HEAD,
-        {col1:mixc(C.belly,C.back,hash(j*.6)),radial:4,squash:.59});
-    }
+    g.fine(()=>{
+      for(let j=0;j<24;j++) {
+        const x=.093*(hash(j*4.2)-.5),z=-1.206+.101*(hash(j*4.61)-.5);
+        const len=.014+.027*hash(j+21);
+        g.use('coat').limb([[x,2.346,z],[x*.86,2.354+len*.61,z+.017],
+          [x*.79,2.351+len,z+.023+.035*hash(j)]],.013,.001,hair,HEAD,
+          {col1:mixc(C.belly,C.back,hash(j*.6)),radial:4,squash:.59});
+      }
+    });
   }
 }
 
@@ -95,33 +99,35 @@ function eye(g:MountSkin,C:Coat,s:number){
   g.use('coat').blob([s*.087,y+.006,z],.027,.042,.06,mixc(C.dark,C.back,.15),HEAD,13,8);
   g.blob([s*.091,y+.029,z+.003],.022,.024,.058,brow,HEAD,11,6);
   g.use('glass').blob([s*.104,y,z],.016,.018,.028,0x372016,HEAD,14,9);
-  g.blob([s*.118,y,z-.001],.0026,.009,.014,0x100c0d,HEAD,11,7);
-  // Lids meet just below the centre of the eyeball. Keep the corners
-  // attached to the skull whilst the rim and lashes descend together.
-  const rim=(t:number,upper:boolean,h:number):V3=>{
-    const open=(1-t*t);
-    const lift=upper?.0126:-.0135;
-    const x=.098-.016*t*t+(.025-h*.02)*open;
-    return [s*(x+.008*Math.sin(Math.PI*h)),
-      y+.004*t+lift*(open+1.81*h),z+.041*t*(1+.33*h)];
-  };
-  for(const upper of [false,true]){
-    g.use('coat').sheet(6,17,(i,j)=>{
-      const h=i/5,t=j/8-1;
-      const skin:Skin=upper?[HEAD,lidBone,(1-t*t)*(1-h)]:HEAD;
-      const col=i===0?LASH:i===1?C.dark:i<=3&&upper?brow:C.back;
-      return {p:rim(t,upper,h),col,skin,shade:i===1?.67:.92+.12*hash(j*7.11)};
-    });
-  }
-  // The fringe follows the moving rim. Shorter toward the tear duct.
-  for(let i=0;i<18;i++){
-    const t=(i/17-.5)*1.81;
-    const [x,yy,zz]=rim(t,true,.01);
-    const len=(.014+.009*hash(i+5))*(.98-t*t*.55);
-    const v:Skin=[HEAD,lidBone,1-t*t];
-    g.use('leather').fan([[x,yy-.001,zz-.002],[x,yy+.001,zz+.002],
-      [x+s*len,yy-.004+.007*hash(i*3.1),zz+.006*t]],LASH,v,{col1:0x372016});
-  }
+  g.fine(()=>{
+    g.blob([s*.118,y,z-.001],.0026,.009,.014,0x100c0d,HEAD,11,7);
+    // Lids meet just below the centre of the eyeball. Keep the corners
+    // attached to the skull whilst the rim and lashes descend together.
+    const rim=(t:number,upper:boolean,h:number):V3=>{
+      const open=(1-t*t);
+      const lift=upper?.0126:-.0135;
+      const x=.098-.016*t*t+(.025-h*.02)*open;
+      return [s*(x+.008*Math.sin(Math.PI*h)),
+        y+.004*t+lift*(open+1.81*h),z+.041*t*(1+.33*h)];
+    };
+    for(const upper of [false,true]){
+      g.use('coat').sheet(6,17,(i,j)=>{
+        const h=i/5,t=j/8-1;
+        const skin:Skin=upper?[HEAD,lidBone,(1-t*t)*(1-h)]:HEAD;
+        const col=i===0?LASH:i===1?C.dark:i<=3&&upper?brow:C.back;
+        return {p:rim(t,upper,h),col,skin,shade:i===1?.67:.92+.12*hash(j*7.11)};
+      });
+    }
+    // The fringe follows the moving rim. Shorter toward the tear duct.
+    for(let i=0;i<18;i++){
+      const t=(i/17-.5)*1.81;
+      const [x,yy,zz]=rim(t,true,.01);
+      const len=(.014+.009*hash(i+5))*(.98-t*t*.55);
+      const v:Skin=[HEAD,lidBone,1-t*t];
+      g.use('leather').fan([[x,yy-.001,zz-.002],[x,yy+.001,zz+.002],
+        [x+s*len,yy-.004+.007*hash(i*3.1),zz+.006*t]],LASH,v,{col1:0x372016});
+    }
+  });
 }
 
 function ear(g:MountSkin,C:Coat,s:number){
