@@ -16,6 +16,7 @@ export interface PadHost {
   readonly gameplayEnabled: boolean;
   addLook(yaw: number, pitch: number): void;
   setPadAction(a: number, on: boolean): void;
+  cancelPadActions(): void;
   padActivity(): void;
 }
 
@@ -45,6 +46,8 @@ export class GamepadReader {
   private want = new Uint8Array(ALL_ACTIONS.length);
   private prevMask = 0;
   private downMask = 0;
+  private waitingForSample = false;
+  private suppressedMask = 0;
   private map = resolvedPad({}).map((a) => ALL_ACTIONS.indexOf(a));
   bindings: PadOverrides = {};
   private lt = false;
@@ -65,6 +68,10 @@ export class GamepadReader {
     if (this.bindings === bindings) return;
     this.bindings = bindings;
     this.map = resolvedPad(bindings).map((a) => ALL_ACTIONS.indexOf(a));
+    if (this.index >= 0) {
+      this.cancelButtons();
+      this.waitingForSample = true;
+    }
   }
 
   poll(dt: number): void {
@@ -87,6 +94,7 @@ export class GamepadReader {
       if (this.index >= 0) this.drop();
       return;
     }
+    if (this.index >= 0 && this.index !== pad.index) this.cancelButtons();
     this.index = pad.index;
     const T = PAD_TUNING;
     const b = pad.buttons;
@@ -96,10 +104,17 @@ export class GamepadReader {
     this.lt = (b[6]?.value ?? 0) > (this.lt ? T.triggerOff : T.triggerOn);
     this.rt = (b[7]?.value ?? 0) > (this.rt ? T.triggerOff : T.triggerOn);
     for (let i = 0; i < this.map.length; i++) {
+      if (i === 6 ? this.lt : i === 7 ? this.rt : b[i]?.pressed) mask |= 1 << i;
+    }
+    if (this.waitingForSample) {
+      this.suppressedMask = mask;
+      this.waitingForSample = false;
+    }
+    this.suppressedMask &= mask;
+    mask &= ~this.suppressedMask;
+    for (let i = 0; i < this.map.length; i++) {
       const action = this.map[i];
-      if (action < 0 || !(i === 6 ? this.lt : i === 7 ? this.rt : b[i]?.pressed)) continue;
-      want[action] = 1;
-      mask |= 1 << i;
+      if (action >= 0 && (mask & (1 << i))) want[action] = 1;
     }
 
     const ax = pad.axes;
@@ -165,10 +180,16 @@ export class GamepadReader {
     this.index = -1;
     this.moveX = 0;
     this.moveY = 0;
+    this.cancelButtons();
+    this.waitingForSample = true;
+  }
+
+  private cancelButtons(): void {
     this.prevMask = 0;
+    this.suppressedMask = 0;
     this.lt = this.rt = false;
     this.stickWasActive = false;
     this.fullTime = 0;
-    for (let a = 0; a < this.want.length; a++) this.host.setPadAction(a, false);
+    this.host.cancelPadActions();
   }
 }
