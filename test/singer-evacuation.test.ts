@@ -66,8 +66,7 @@ it.each(APPROACHES)('guides a real Singer wake past the wagon from $name at $hz 
     const initial = routes.routeTo(pin)!;
     expect(initial.final).toMatchObject(wagon.site);
     let next = initial.next;
-    const nominal = cadence === .24;
-    for (let frame = 0; frame < hz * (nominal ? 44 : 48) && wagon.status === 'moving'; frame++) {
+    for (let frame = 0; frame < hz * 44 && wagon.status === 'moving'; frame++) {
       if (frame % Math.ceil(hz * cadence) === 0) {
         const route = routes.routeTo(pin)!;
         expect(route.blocked).toBe(false);
@@ -83,7 +82,7 @@ it.each(APPROACHES)('guides a real Singer wake past the wagon from $name at $hz 
     }
     expect(wagon, `last guidance: ${next.name} from ${singer.headPos.toArray()}`).toMatchObject({ status: 'saved', sheltered: true });
     expect(story.has('intercept_sheltered')).toBe(true);
-    expect(G.time.now + REVEAL_SECONDS, `minimum ride clearance ${clearance}`).toBeLessThan(nominal ? 52 : 62);
+    expect(G.time.now + REVEAL_SECONDS, `minimum ride clearance ${clearance}`).toBeLessThan(52);
     expect(singer.riding).toBe(true);
     expect(d.rpg.hp).toBe(d.rpg.maxHp);
     expect(clearance).toBeGreaterThanOrEqual(-NAV_CELL);
