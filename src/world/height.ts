@@ -204,9 +204,16 @@ export function biomeWeights(x: number, z: number, out?: BiomeWeights): BiomeWei
   const wg = BIOMES.wormgrave;
   o.ash = 1 - smoothstep(0.72, 1.08, Math.hypot(x - wg.x, z - wg.z) / wg.r + n);
   const gl = BIOMES.glass;
-  // Glass pan: a rounded square hugging the SE corner.
+  // The roadward bank is also the Singer's hand-off to the shore. Beyond
+  // the last walkable cell close the basin, so its old high water marks
+  // turn inland and there is a dune skyline behind the Glass Spire.
   const gd = Math.hypot(Math.max(0, gl.x - 28 - x), Math.max(0, gl.z - 28 - z)) / 62 + n * 0.6;
   o.salt = 1 - smoothstep(0.78, 1.0, gd);
+  if (o.salt && (x > ZONE_HALF || z > ZONE_HALF)) {
+    const bend = noise2(x / 87, z / 75, 34);
+    const bay = Math.hypot((x - 181) * 1.07, z - 172) + bend * 28 + n * 44;
+    o.salt *= 1 - smoothstep(116, 181, bay) * smoothstep(250, 298, Math.max(x, z));
+  }
   // Redwall: ellipse on the east side.
   const rdx = (x - 190) / 86;
   const rdz = (z + 2) / 104;
@@ -299,7 +306,11 @@ function heightNoRoad(x: number, z: number, bw: BiomeWeights): number {
   if (outer > 0) {
     // Beyond the zone: endless generic mega dunes for the horizon.
     const far = periodicDunes(wx, wz, 240, 41, 0.9) * 52 + periodicDunes(wx, wz, 110, 43, 0.8) * 16;
-    mega = Math.max(mega, far * outer);
+    // Blowouts lead to low tongues at the broken salt shore. Leave
+    // gaps below the far needles instead of piling up an even ramp.
+    const finger = noise2(x / 67, z / 58, 97);
+    const shore = smoothstep(51, 122, Math.min(x, z)) * (1 - smoothstep(376, 488, e));
+    mega = Math.max(mega, far * outer * (1 - shore * (.82 - .15 * finger)));
   }
   h += mega * duneMask;
 

@@ -34,3 +34,11 @@ The screen captures come from the integrated build around `20b7b40` at 1440 × 9
 | Ending and credits | [Ledger and credits](../../src/ui/presentation.ts), [journey persistence](../../src/quests/journey.ts) | Complete the journey and return to Lastwater. Open credits from the ledger, return and revisit the record in Pause. | The render fixture checks presentation and return. A natural uninterrupted completion supplies the campaign receipt. |
 
 The offset warning, tablet view, short descent profile and relevant route pins all use the same sources as the playable scene. Font and loading art live in `public/signal/`. Interface marks are registered in [icons.ts](../../src/ui/icons.ts), and the local Canvas witness plates and town Chart use authored shapes and live data. The [sound inventory](audio-inventory.md) links the entire underlying cue palette and sample counts.
+
+## Input and completion review
+
+The focused input tests exercise controller disconnect and reconnect, remapping with a trigger held, and releasing Cmd with a remapped keyboard Attack held. These use the gameplay input system with simulated device state. In Settings, a controller can use up and down to focus a slider, then left and right to adjust it. The dashboard retains a matching enabled focus target after a refresh. Escape closes a panel from search or settings fields, and a remapped Interact key advances dialogue.
+
+The controller review still needs a physical pad for selection, remapping, dead-zone tuning, vibration and connection loss. The desktop pass needs a trackpad with pointer lock off, keyboard navigation through the final dialogue and credits, and 1440p and ultrawide checks. Phone review needs the target handset in both orientations, safe insets, large reading size, left-handed controls, motion permission, simultaneous aiming and movement, and touch-to-response measurement.
+
+The native Chromium touch campaign has reached Chapter VII with earned gear, recovered from deaths and verified Continue from named camps. The remaining release evidence includes the completed native touch run, the independent fresh desktop run, physical handset play, a clean final fight, phase-by-phase Continue, and the saved journey record and postgame return. [Native touch pilot](../../tools/look/touch/README.md)

@@ -26,6 +26,10 @@ export interface HumanoidDrive {
   mode: HumanoidMode;
   /** Seconds in the current mode. */
   modeT: number;
+  /** Set only while on the Singer. Zero during the tow, one on its back. */
+  undertow?: number;
+  towSide?: number;
+  ducked?: boolean;
   /** Vertical speed (air pose). */
   vy: number;
   /** Yaw rate, rad/s (lean into turns). */
@@ -400,7 +404,35 @@ export class HumanoidAnimator {
 
     // ---- riding (straddle, knees out) / sitting on the ground (cross-legged) ----
     const rk = this.rideK;
-    if (rk > 0.001) {
+    if (d.undertow!==undefined) {
+      // Ski wide, pull the lead knee up and clear the flange before
+      // planting the sole. Only the camel uses the seated straddle.
+      const t=d.undertow, vault=Math.sin(Math.PI*t), side=d.towSide??1;
+      const surf=smoothstep(.45,1,t);
+      const pressure=d.ducked?.21:.064*smoothstep(15,24,speed);
+      this.footL.set(-.195,.026+.39*vault,-.212-.11*vault);
+      this.footR.set(.194,.028+.17*vault,.236+.139*vault);
+      this.pitchL=.28*vault;
+      this.pitchR=-.43*vault;
+      hipsY=.734+.067*vault-.036*(1-surf)-pressure+.014*breath;
+      hipsX=.063*(1-surf)*side+.043*clamp(d.turn,-1,1);
+      hipsZ=.114-.072*surf+.031*pressure;
+      hipsYaw=-.38;
+      hipsRoll=0;
+      rootRz=0;
+      spineX=-.18-.17*vault-pressure*.85;
+      chestX=-.13-.46*pressure;
+      spineY=lerp(.23*side,.14,surf);
+      chestY=lerp(.26*side,.12,surf);
+      headY=.18*side*(1-surf);
+      headX=.24+.36*pressure;
+      aL[0]=-.2+.67*vault;
+      aR[0]=.93+.71*vault-.39*surf;
+      aL[2]=-.89-.27*vault+.21*surf;
+      aR[2]=.09-.16*side*(1-surf);
+      fL=.48+.25*vault;
+      fR=.53+.66*surf;
+    } else if (rk > 0.001) {
       const sit = this.sitK;
       this.footL.lerp(_v.set(lerp(-0.3, -0.26, sit), lerp(0.34, 0.03, sit), lerp(-0.12, -0.3, sit)), rk);
       this.footR.lerp(_v.set(lerp(0.3, 0.24, sit), lerp(0.34, 0.03, sit), lerp(-0.12, -0.26, sit)), rk);

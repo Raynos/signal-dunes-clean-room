@@ -415,6 +415,12 @@ export class Input implements InputApi, TouchHost, PadHost {
     }
     this.setSrc(SRC_PAD, a, on);
   }
+  cancelPadActions(): void {
+    clearTimeout(this.padContextTimer);
+    this.padContextTimer = 0;
+    this.padContext = false;
+    this.cancelSource(SRC_PAD);
+  }
   padActivity(): void {
     this.setDevice('gamepad');
   }
@@ -461,6 +467,19 @@ export class Input implements InputApi, TouchHost, PadHost {
         if (this.total(a) === 0) this.push(a, 0);
       }
     }
+  }
+
+  private cancelSource(src: number): void {
+    let combat = false;
+    for (let a = 0; a < NA; a++) {
+      const k = src * NA + a;
+      if (this.cnt[k] === 0) continue;
+      this.cnt[k] = 0;
+      if (this.total(a) !== 0) continue;
+      this.discardAction(a);
+      combat ||= a === A_ATTACK || a === A_ALT || a === A_SWAP;
+    }
+    if (combat) this.cancelCombat();
   }
 
   /** Down + up edge for sources with no hold (wheel, lock-loss pause). */
@@ -616,7 +635,10 @@ export class Input implements InputApi, TouchHost, PadHost {
     if (code === 'MetaLeft' || code === 'MetaRight') {
       this.keysDown.clear();
       this.moveKeys.fill(0);
-      this.zeroSrc(SRC_KEY);
+      clearTimeout(this.contextTimer);
+      this.contextTimer = 0;
+      this.contextKey = '';
+      this.cancelSource(SRC_KEY);
       return;
     }
     if (!this.keysDown.delete(code)) return;

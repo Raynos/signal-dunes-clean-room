@@ -19,6 +19,12 @@ async function build(g: Gt): Promise<void> {
   const { buildTown } = await import('../src/world/dressing/town');
   const { buildWatchChute } = await import('../src/world/dressing/watchChute');
   const { buildHuntSites } = await import('../src/enemies/huntSites');
+  const { WorldScript } = await import('../src/worldlogic/world');
+  const { Discovery } = await import('../src/worldlogic/discovery');
+  const { Interactables } = await import('../src/worldlogic/interact');
+  const { QuestGate } = await import('../src/worldlogic/questGate');
+  const { Weather } = await import('../src/worldlogic/weather');
+  const { GrapplePoints } = await import('../src/combat/grapplePoints');
   const { buildSites } = await import('../src/world/dressing/sites');
   const { buildSetPieces } = await import('../src/world/dressing/setpieces');
   const { Undercroft } = await import('../src/dungeon/dungeon');
@@ -33,6 +39,7 @@ async function build(g: Gt): Promise<void> {
   g.landforms = buildLandforms();
   g.ridge = (await import('../src/world/sleepingGround')).sleepingGround();
   g.physics.step();
+  g.grapplePoints = new GrapplePoints().build(terrain);
   buildTown(g.scene);
   buildWatchChute(g.scene);
   buildHuntSites(g.scene);
@@ -42,7 +49,20 @@ async function build(g: Gt): Promise<void> {
   uc.buildColliders();
   const plate = uc.layout.traps.find((t: any) => t.kind === 'collapse');
   if (plate) uc.addBox(`trap_${plate.id}`, plate.x, plate.y - 0.5, plate.z, plate.hx ?? 2, 0.5, plate.hz ?? 2, 0, 0);
-  buildSites(g.scene);
+  // buildSites reads the *settled* interactables. Without them the test map
+  // silently omits the Cradle's standing stones, tents, conductors and Sink.
+  const previous = g.interact;
+  const interact = g.interact = new Interactables();
+  const gate = new QuestGate(), weather = new Weather();
+  const script = new WorldScript(interact, gate, weather, new Discovery());
+  try {
+    buildSites(g.scene);
+  } finally {
+    script.dispose();
+    gate.dispose();
+    weather.dispose();
+    g.interact = previous;
+  }
   buildSetPieces(g.scene);
   g.physics.step();
 }
