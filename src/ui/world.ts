@@ -12,6 +12,7 @@ import { raycastWorld } from '../core/physics';
 import { threatBand } from './hudPolicy';
 import { waypointRange } from './guidance';
 import type { Combat } from '../combat/combat';
+import type { ScreenBox } from './contextPrompt';
 
 interface Plate {
   el: HTMLElement;
@@ -58,6 +59,7 @@ export class WorldUI {
   private usedPlateX = new Float32Array(NP_MAX);
   private usedPlateY = new Float32Array(NP_MAX);
   private usedPlateHalf = new Float32Array(NP_MAX);
+  private trackerBoxes: ScreenBox[] = [];
 
   constructor(private ui: UI) {
     const w = ui.worldLayer;
@@ -103,6 +105,7 @@ export class WorldUI {
   }
 
   onLayout() {
+    this.pickT = 0;
     for (const p of this.plates) p.tf = '';
     for (const w of this.wps) w.tf = '';
   }
@@ -192,6 +195,13 @@ export class WorldUI {
     if (this.pickT <= 0) {
       this.pickT = 0.15;
       this.pickPlates();
+      this.trackerBoxes.length = 0;
+      if (this.ui.layout !== 'desktop' && this.plates.some(p => p.actor)) {
+        for (const node of this.ui.root.querySelectorAll('.w-tracker .q, .w-boss.on, .btn.on')) {
+          const box = node.getBoundingClientRect();
+          if (box.width && box.height && getComputedStyle(node).visibility === 'visible') this.trackerBoxes.push(box);
+        }
+      }
     }
     this.updateGrapple();
     this.movePlates();
@@ -331,6 +341,16 @@ export class WorldUI {
       const half = p.npc ? Math.min(W * .21, 78) : 46.5;
       const edge = p.npc ? half : 28;
       let vis = ok && this.sx > edge && this.sx < W - edge && this.sy > (p.npc ? 55 : 45) && this.sy < H - 50;
+      const s = Math.max(p.npc ? .84 : .62, Math.min(1, 9 / Math.max(1, this.depth)));
+      if (vis && a && this.trackerBoxes.length) {
+        // Fixed status and touch targets have priority over a projected plate.
+        const rem = 10 * this.ui.scale;
+        const margin = p.el.classList.contains('on') ? 2 : 6;
+        const side = 6.5 * rem * s + margin;
+        const top = this.sy - 5.6 * rem - margin;
+        vis = !this.trackerBoxes.some(box =>
+          this.sx + side > box.left && this.sx - side < box.right && this.sy + margin > box.top && top < box.bottom);
+      }
       const grip = this.lessonGrip;
       if (p.npc && grip && Math.abs(this.sx - grip.x) < half + 22 && Math.abs(this.sy - grip.y) < 42) vis = false;
       if (vis) {
@@ -345,7 +365,6 @@ export class WorldUI {
       this.usedPlateX[used] = this.sx;
       this.usedPlateHalf[used] = half;
       this.usedPlateY[used++] = this.sy;
-      const s = Math.max(p.npc ? .84 : .62, Math.min(1, 9 / Math.max(1, this.depth)));
       const anchor = p.npc ? 'translate(-50%,-100%)' : 'translateY(-100%)';
       const tf = `translate3d(${this.sx.toFixed(1)}px,${this.sy.toFixed(1)}px,0) ${anchor} scale(${s.toFixed(2)})`;
       if (tf !== p.tf) {

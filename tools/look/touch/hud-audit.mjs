@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { closeSession } from '../../media/cdp.mjs';
-import { hudMeasureScript } from './hud-measure.mjs';
+import { hudMeasureScript, hudSightScript } from './hud-measure.mjs';
 import { Phone, delay, wrapped } from './phone.mjs';
 
 const { values } = parseArgs({ options: {
@@ -14,6 +14,7 @@ const { values } = parseArgs({ options: {
   hands: { type: 'string', default: 'right,left' },
   samples: { type: 'string', default: '12' },
   'control-size': { type: 'string', default: 'large' },
+  sight: { type: 'boolean' },
   'skill-tray': { type: 'boolean' },
   'exercise-skills': { type: 'boolean' },
   'record-burst': { type: 'boolean' },
@@ -90,13 +91,14 @@ try {
         }
         let best = -1;
         for (let sample = 0; sample < samples; sample++) {
-          const hud = await phone.page.eval(hudMeasureScript);
+          const hud = await phone.page.eval(values.sight ? hudSightScript : hudMeasureScript);
           if (!hud.memory || await phone.page.eval('G.ui.panel !== null')) break;
           entry.frames.push(hud);
           const important = hud.overlaps.filter(overlap => overlap.interactive).length + hud.outside.length + hud.undersize.length;
           const density = hud.rects.filter(r => ['boss','target','prompt','caption','warning','event'].includes(r.role)).length;
           const conflicts = hud.overlaps.length + hud.rects.filter(r => r.blocked > 0).length;
-          const score = important * 6 + conflicts * 2 + density;
+          const covered = hud.sight?.labels.filter(point => point.under.length).length ?? 0;
+          const score = important * 6 + conflicts * 2 + covered * 3 + density;
           if (score > best) {
             best = score;
             await phone.screenshot(`${fight}-${hand}-${size.join('x')}`);
