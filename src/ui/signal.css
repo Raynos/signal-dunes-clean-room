@@ -330,7 +330,8 @@
 .w-warning[data-side="behind"]::before { content: '▼'; }
 .w-caption { position: absolute; left: 50%; bottom: calc(14rem + var(--sab)); transform: translateX(-50%); padding: 6px 10px; max-width: 60vw; background: #111c2cea; color: #fff3db; font: 550 13px/1.25 system-ui, sans-serif; text-align: center; }
 .sd-ui[data-layout="portrait"] .w-caption { bottom: calc(31rem + var(--sab)); }
-.sd-ui[data-layout="portrait"]:has(.w-prompt.on) .w-caption { bottom: calc(35rem + var(--sab)); }
+.sd-ui[data-layout="portrait"]:has(.w-prompt.on) .w-caption:not([data-grapple]) { bottom: calc(35rem + var(--sab)); }
+.sd-ui[data-layout="portrait"] .w-caption[data-grapple] { top: calc(14.7rem + var(--sat)); bottom: auto; }
 .sd-ui[data-layout="landscape"] .w-caption {
   bottom: calc(9.3rem + var(--sab)); max-width: min(45vw, 360px);
   font-size: calc(13px * var(--text-scale, 1));
