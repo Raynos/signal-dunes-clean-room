@@ -33,6 +33,8 @@ export function launch(u:UzurTor,s:Singer,f:Arc){
   s['hasDesire']=true;s['desiredYaw']=f.want;
   s['vy']=f.vy;s['ramCd']=0;
   s['depthGoal']=f.dive?'dive':'surface';
+  u.limbWeak[0]=true;
+  u.limbWeak[1]=f.bone!=='foreR';
   pose(u,f.fromPose);
   const t=s.tuning;
   const height=f.dive?t.diveLaunch:t.rideBreachRiderApex-s.segments[t.riderSeg].radius;
@@ -62,7 +64,7 @@ export function arc(u:UzurTor,s:Singer,f:Arc,hz:number){
     s['moveHead'](dt);
     s['pushTrail']();
     s['layoutSegments'](dt);
-    if(f.phase===1){
+    if(f.bone==='foreR'){
       if(!lead) {
         const speed=s.speed;
         bearing.update(dt,[0,0,0,0]);
@@ -81,7 +83,7 @@ export function arc(u:UzurTor,s:Singer,f:Arc,hz:number){
     }
     if(!s['ballistic'])s['depthGoal']='surface';
   }
-  if(f.phase===1){
+  if(f.bone==='foreR'){
     u['syncColliders'](dt);
     G.physics.step();
   }

@@ -44,7 +44,7 @@ it.each(arcs)('clears the mounted eye and rider on the $tag',f=>{
   for(const hz of [30,60,120]){
     u.cores[1].hp=u.cores[1].maxHp;
     const {feet,ground,lead,gap,lostSpeed,kick,impacts}=arc(u,s,f,hz);
-    if(f.phase===1){
+    if(f.bone==='foreR'){
       expect(kick).toBe(open);
       expect(lead).toBeGreaterThan(.5);
       expect(impacts).toBe(1);
@@ -52,6 +52,7 @@ it.each(arcs)('clears the mounted eye and rider on the $tag',f=>{
       expect(lostSpeed).toBeGreaterThan(0);
       expect(u.cores[1].hp).toBeLessThan(u.cores[1].maxHp);
     }else{
+      expect(impacts).toBe(0);
       expect(kick).toBeLessThan(open);
     }
     const end=f.track.at(-1)!;
