@@ -1935,8 +1935,8 @@ MEDIA_SHOTS.push({
 
 // The first street turn, then working height at the two racks and the practice eye.
 MEDIA_SHOTS.push({
-  id:'proof/nettle-shop', hour:'golden', story:'main_02_lastwater:load',
-  sequence:['approach','alley','counter','range','working','night'],
+  id:'proof/nettle-shop', hour:'golden',
+  sequence:['approach','alley','counter','range','working','hands','night','night-work','range-live'],
   async setup(M,A) {
     A.clear();
     A.place(-23.21045,3.14912,.757139,-12.95273);
@@ -1949,16 +1949,28 @@ MEDIA_SHOTS.push({
       counter:[[-25.15,-11.12,3.85],[-22.12,-11.95,.31],56],
       range:[[-28.98,-11.09,3.39],[-26.81,-10.87,-.98],54],
       working:[[-26.39,-11.32,2.35],[-23.92,-11.75,2.05],48],
+      hands:[[-22.96,-11.39,.69],[-24.11,-11.72,1.98],51],
+      'night-work':[[-26.65,-11.39,3.64],[-24.60,-11.65,3.36],55],
+      'range-live':[[-28.98,-11.09,3.39],[-26.81,-10.87,-.98],54],
       night:[[-25.15,-11.12,3.85],[-22.12,-11.90,.31],56],
     };
     if(key==='night')await A.hour('night');
+    if(key==='range-live'){
+      await A.hour('golden');
+      A.story('main_02_lastwater:load');
+      A.place(-22.79046,3.84154,.757139,-12.94789);
+    }
     if(key!=='approach'){
       const [pos,at,fov]=marks[key];
       M.cam({pos,at,fov});
     }
-    await M.step(key==='night'?108:24);
+    if(key==='night-work')await M.step(180);
+    else await M.step(key==='night'?108:24);
     const a=A.g.npcs.get('nettle');
-    return { pos:A.g.motor.pos.toArray(),camera:A.g.camera.position.toArray(),nettle:a?.pos.toArray(),task:a?.task };
+    const load=A.g.worldState.lesson.load;
+    return { pos:A.g.motor.pos.toArray(),camera:A.g.camera.position.toArray(),nettle:a?.pos.toArray(),task:a?.task,
+      braid:A.g.scene.getObjectByName('Nettle’s working braid')?.visible,
+      load:{active:load.active,caught:load.caught,pos:load.pos.toArray()} };
   },
 });
 

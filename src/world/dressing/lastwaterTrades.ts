@@ -124,45 +124,6 @@ export function braskForge(A: Area, detail: Batch) {
   A.solid(BRASK_ANVIL.x, A.h(BRASK_ANVIL.x, BRASK_ANVIL.z) + .4, BRASK_ANVIL.z, .35, .45, .4);
 }
 
-export function nettleBench(A: Area, detail: Batch) {
-  const x = -22.6, z = .2, y = A.h(x,z), yaw = -Math.PI / 2;
-  const b = A.props;
-  b.frame(x, y, z, yaw, () => {
-    for (const ax of [-.712, .708]) for (const az of [-.218, .229]) {
-      b.beam(ax + Math.sign(ax) * .05, -.171, az * 1.14, ax, .735, az, .105,
-        { ...timber, color: 0x5a3c2b, color2: 0x8d633e, t2: .109 });
-    }
-    b.box(0, .278, 0, 1.726, .087, .313, { ...timber, color: 0x5f412f });
-    b.box(0, .691, 0, 1.77, .122, .542, { ...timber, color: 0x503728, taper: .024 });
-    for (let i = 0; i < 4; i++) b.box(.008 * (i - 2), .798 + .003 * Math.sin(i),
-      -.267 + i * .169, 1.92 - i * .011, .056, .157,
-      { ...timber, color: [0x8f6b46, 0x96734c, 0x855d3b, 0x8b643f][i], ry: -.008 * Math.cos(i) });
-  });
-  detail.frame(x, y, z, yaw, () => {
-    const r = mulberry32(0xb4a1d);
-    const cords = [0x6c4b38, 0x5c3f30, 0xa57245, 0x673827];
-    for (let k = 0; k < 3; k++) {
-      const points = Array.from({ length: 30 }, (_, i) => {
-        const t = i / 29, a = t * Math.PI * (3.3 + k * .4);
-        const d = .162 - .053 * t + .008 * Math.sin(i * 4.3 + k);
-        return new THREE.Vector3(-.603 + k * .56 + d * Math.sin(a), .878 + .017 * t,
-          .011 + d * Math.cos(a));
-      });
-      detail.add(tubeGeo(points, .021 + .008 * r(), 5, { caps: true }), null,
-        { ...timber, color: cords[k], color2: cords[k + 1] });
-      const loose = points.at(-1)!;
-      const tail = curve([[loose.x, loose.y, loose.z], [loose.x + .081, .894, .234],
-        [loose.x + .156, .843, .321], [loose.x + .191, .718, .358]], 7);
-      detail.add(tubeGeo(tail, (t) => .026 - .017 * t, 5, { caps: true }), null,
-        { ...timber, color: cords[k] });
-    }
-    detail.box(.772, .854, -.097, .13, .049, .222, { ...leather, color: 0x995938, ry: .28 });
-    detail.beam(.692, .909, -.23, .838, .91, .02, .019, { ...timber, color: 0x603a2b, round: true });
-    detail.beam(.804, .909, -.031, .873, .91, .081, .009, { ...metal, color: burnished, round: true });
-  });
-  A.solid(x, y + .4, z, .35, .4, .95);
-}
-
 export function wellHead(A: Area, detail: Batch) {
   const x = -11.2, z = 13.4, y = A.h(x, z);
   A.props.frame(x, y, z, .4, () => {

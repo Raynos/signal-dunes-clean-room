@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { G } from '../../core/g';
 import { ERG_RUNOUT, THREADNEEDLE_TRAVERSE } from '../razorTrail';
 import { buildRazorWaymarks } from './razorWaymarks';
+import { NettleBraid } from './nettleBraid';
+import { nettlePracticeFrame, nettlePracticeWeight } from './lastwaterNettle';
 import { POI } from '../zone';
 import type { LastwaterLife } from '../../worldlogic/life';
 import type { WorldScript } from '../../worldlogic/world';
@@ -67,6 +69,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   const skin = prop(mesh, 'seamed morning delivery skin', (b) => skinPack(b, 0.89));
   skin.matrixAutoUpdate = true;
   const lead = new LeadTrace(mesh);
+  const braid = new NettleBraid(mesh);
   const scoutCord = prop(mesh, 'blue cord at the evacuation gate', (b) => {
     b.beam(0, -0.12, 0, -0.04, 2.31, 0, 0.056, { ...WOOD, round: true });
     b.beam(-0.04, 2.21, 0, 0.42, 2.26, 0.09, 0.034, { ...WOOD, round: true });
@@ -151,22 +154,8 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   const { x: lx, z: lz } = QUEST_SITES.find((s) => s.id === 'nettle_load')!;
   const ly = h(lx, lz);
   const hook = p(lx, ly + 3.40, lz);
-  prop(mesh, 'notched lash training crosspiece', (b) => {
-    for (const side of [-1, 1]) {
-      const x = lx + 1.35 * side, z = lz - 0.28;
-      b.beam(x, ly - 0.19, z, x - 0.16 * side, ly + 3.51, z + 0.28, 0.091, { ...WOOD, round: true });
-      b.beam(x - 0.75 * side, ly - 0.12, z - 0.65, x, ly + 1.45, z, 0.054, WOOD);
-      for (let j = 0; j < 5; j++) b.cyl(x - 0.14 * side, ly + 3.19 + j * 0.04, lz, 0.109, 0.109, 0.028, { ...HEMP_PROP, seg: 9 });
-    }
-    b.beam(lx - 1.43, ly + 3.38, lz, lx + 1.43, ly + 3.38, lz, 0.108, WOOD);
-  });
-  const load = prop(mesh, 'nettle’s weighted hide and brass eye', (b) => {
-    skinPack(b, 0.61);
-    const eye = new THREE.TorusGeometry(0.17, 0.031, 7, 19);
-    b.add(eye, M(0, 0.36, 0.015), { ...IRON, color: 0xac8650 });
-    eye.dispose();
-    b.beam(-0.32, -0.30, -0.11, 0.28, -0.29, -0.11, 0.055, IRON);
-  });
+  prop(mesh, 'notched lash training crosspiece', b => nettlePracticeFrame(b, lx, ly, lz));
+  const load = prop(mesh, 'nettle’s weighted hide and brass eye', nettlePracticeWeight);
   load.matrixAutoUpdate = true;
   const lashLine = tie(mesh);
   const loadTop = new THREE.Vector3();
@@ -188,6 +177,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     const eye = G.camera?.position;
     cairns.visible = !eye || Math.hypot(eye.x + 134, eye.z - 138) < 120;
     lead.update(dt);
+    braid.update(eye);
     scoutCord.visible = world.canReturnToUzur;
     fire.visible = world.ergRestReached;
     const d = life.delivery;

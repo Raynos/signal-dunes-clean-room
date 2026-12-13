@@ -169,6 +169,29 @@ const SERVE_WATER = defineClip('resident:serve-water', [
   [1, { hR: [.23,-.36,-.18], hL: [-.14,-.33,-.28], dR: [.17,-.99,-.08], spineX: 0, headX: -.12 }],
 ]);
 
+const BRAID_LASH = defineClip('resident:braid-lash', [
+  [0, { hR: [.16,-.24,-.37], hL: [-.134,-.217,-.356], dR: [-.58,-.08,-.81],
+    dL: [.59,.05,-.81], chestX: -.09, spineX: -.035, headX: -.245 }],
+  [.17, { hR: [.052,-.197,-.392], hL: [-.121,-.213,-.345], chestX: -.119, headX: -.29 }],
+  [.32, { hR: [.102,-.274,-.391], hL: [-.08,-.23,-.382], dR: [-.74,.21,-.64], spineY: -.038 }],
+  [.51, { hR: [.194,-.234,-.434], hL: [-.162,-.214,-.352], dR: [-.48,.13,-.86], spineY: .054, headX: -.196 }],
+  [.67, { hR: [.193,-.235,-.433], hL: [-.156,-.213,-.35], headX: -.193, chestX: -.075 }],
+  [.84, { hR: [.115,-.229,-.369], hL: [-.101,-.252,-.376], spineY: .022, headX: -.221 }],
+  [1, { hR: [.16,-.24,-.37], hL: [-.134,-.217,-.356], dR: [-.58,-.08,-.81],
+    dL: [.59,.05,-.81], spineY: 0, chestX: -.09, spineX: -.035, headX: -.245 }],
+]);
+
+const TEST_KNOT = defineClip('resident:test-knot', [
+  [0, { hR: [.127,-.275,-.33], hL: [-.11,-.274,-.368], dR: [-.49,.05,-.86],
+    dL: [.48,.07,-.87], chestX: -.058, headX: -.211 }],
+  [.22, { hR: [.132,-.136,-.369], hL: [-.091,-.169,-.394], headX: -.14 }],
+  [.44, { hR: [.214,-.082,-.361], hL: [-.161,-.158,-.406], spineY: .052, headX: -.098 }],
+  [.65, { hR: [.215,-.083,-.362], hL: [-.162,-.159,-.405], chestX: -.049, headX: -.104 }],
+  [.83, { hR: [.158,-.24,-.313], hL: [-.124,-.24,-.382], spineY: .02, headX: -.171 }],
+  [1, { hR: [.127,-.275,-.33], hL: [-.11,-.274,-.368], dR: [-.49,.05,-.86],
+    dL: [.48,.07,-.87], chestX: -.058, spineY: 0, headX: -.211 }],
+]);
+
 const HOLD_INJURED_RIBS = defineClip('resident:wreck-recovery', [
   [0, { hipsX: -.052, hipsY: -.064, spineX: -.172, spineY: -.04, chestX: -.057, headX: -.095,
     hL: [.087,-.267,-.238], dL: [.72,-.24,-.64], hR: [.228,-.422,-.148], dR: [-.09,-.92,-.374] }],
@@ -190,7 +213,7 @@ const INDICATE_CART = defineClip('resident:indicate-water-cart', [
 const TASKS: Record<string, string | undefined> = {
   check_names: 'n_work@write', scratch_name: 'n_work@write', count_evacuation: 'n_work@write',
   copy_wall: 'n_work@write', carry_ledger: 'n_work@write',
-  braid_lash: 'n_work@braid', test_knot: 'n_work@braid',
+  braid_lash: BRAID_LASH.name, test_knot: TEST_KNOT.name,
   tend_forge: FORGE_STRIKE.name, hold_flank: 'pose:crossed',
   brush_camel: INSPECT.name, calm_camel: INSPECT.name, pour_cups: SERVE_WATER.name, steady_wreck: HOLD_INJURED_RIBS.name,
 };
@@ -228,6 +251,10 @@ export function poseResident(id: string, drive: HumanoidDrive, pose: CreaturePos
   if (!clip) {
     poseTraveler(drive, pose, seed, false);
     return;
+  }
+  if (id === 'nettle' && (job === 'braid_lash' || job === 'test_knot')) {
+    drive.grip = [.74, job === 'test_knot' ? .79 : .61];
+    drive.expression = { attention: .81, voice: 0, brow: -.16, squint: .24 };
   }
   if (clip.startsWith('pose:')) drive.weapon = clip;
   else {
