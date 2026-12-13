@@ -32,6 +32,14 @@ The Chart and compass now follow the named road, camp turn and low nose of the d
 
 [Native touch dismount](story-proof/razor/dismount-input.jpg) · [Native progress beyond the switchback](story-proof/razor/runout-input.jpg). A genuine level 3 save continued at Lastwater. Touch input mounted Patience, followed each live compass turn and stepped down at (−156.90,71.70). The same compass led the courier on foot through the switchback and Razor surf to the Erg runout in 85.75 simulation seconds. Health stayed at 170 with no browser errors. The 30 and 60 Hz player and camel motors both cleared the pen, took the road, dismounted and handed control back. The same motor recovered from five reproduced toe and slip-face positions, including the exact point where the first test camel lost traction.
 
+| Section | Approach waymarks |
+|---|---|
+| §5.6 and §6.2 | Four independently bedded stone chocks hold each narrow timber. The placement reads the real slope under every chock and uses its own fixed prop seeds. The pennant follows the same points as the compass. |
+| §5.9 and §9.1 | The linen tails have stitched bends and loose corners. Hooded brass lamps and windward ties sit below the sails. The lamps at the step-off form a pair, and the fixtures sit outside the hoof line. |
+| §11.9 | Hold the same mounted lens for day, storm with and without waymarks, and night. The last lens stands just above the traveller’s eye on the step-off approach. |
+
+[Storm without the marks](story-proof/razor/storm-before.jpg) · [the same storm with marks](story-proof/razor/storm.jpg) · [night at the first turn](story-proof/razor/night.jpg). The new lamps sit between the rise and the base of the wall. The fixed landscape phone snapshots measured 49 draws and 212,265 triangles before the lamp batch and 51 and 216,425 with it. The night view measured 52 and 215,454. Both shadow and post passes are counted. `proof/razor-waymarks` repeats daylight, storm and night from the same placed camel. These are staged looks. The unaltered touch trace above uses the actual compass and mount controls.
+
 ## Lastwater workers and road crews
 
 Sun-faded indigo, madder, fern, flax and ochre mark occupations from the opposite side of the well. Use existing golden daylight for the fixed comparisons. A small copper edge may catch the strongest highlight on a worker, and the worn cloth stays matte. At hand height the slate, sling, snuffer and traces have seams and actual attachment points. The palette, posture and tools tell the same story in sun and under the market awning.
