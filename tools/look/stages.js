@@ -223,7 +223,8 @@ for(const [phase,id] of [[1,'play/choir'],[2,'play/echo'],[3,'play/silence']]) M
     duelKit(A,12);
     if(!d.beginCantorMemory())throw Error('Chamber unavailable');
     const a=d.layout.arena,e=this.cantor=d.cantor;
-    const x=a.x+2,z=a.z-3;
+    const close=phase===3&&new URLSearchParams(location.search).has('closeDervish');
+    const x=close?e.pos.x:a.x+2,z=close?e.pos.z+2.8:a.z-3;
     A.place(x,z,A.face(x,z,e.pos.x,e.pos.z),a.y+.06);
     this.start=g.time.frame;
     e.checkpointPhase=phase;
@@ -240,6 +241,11 @@ for(const [phase,id] of [[1,'play/choir'],[2,'play/echo'],[3,'play/silence']]) M
       const jump=e.attack==='hymn_ring' && (e.stage===1&&e.progress>1.5 || e.stage===2);
       const pull=e.attack==='choir_beam'&& e.stage===1 && e.progress>1.8 && !cast && c.lashHint==='Free arm';
       if(pull){this.tells.push([n,'cast']);cast=true;}
+      if(close){
+        const spin=e.silent&&!cast;
+        if(spin){this.tells.push([n,'spin']);cast=true;}
+        i.virtualPress('skill1',spin);
+      }
       i.virtualPress('jump',!!jump);
       i.virtualMove(jump?.25:0,jump?.78:0);
       i.virtualPress('alt',!!pull);
@@ -250,6 +256,7 @@ for(const [phase,id] of [[1,'play/choir'],[2,'play/echo'],[3,'play/silence']]) M
     const g=A.g,e=this.cantor,n=f-(g.time.frame-this.start);
     if(n>0)await M.step(n);
     return {clock:g.time.now,state:g.motor.state,hero:g.motor.pos,hp:g.rpg.hp,actor:e.pos,
+      distance:Math.hypot(e.pos.x-g.motor.pos.x,e.pos.z-g.motor.pos.z),skill:g.combat.action?.id,
       phase:e.phase,action:e.attack,stage:e.stage,t:e.progress,counter:e.counter,chord:e.score.chord,
       baton:e.score.baton,arm:e.score.arm,chest:e.score.chest,open:e.open,hint:g.combat.lashHint,tells:this.tells};
   }

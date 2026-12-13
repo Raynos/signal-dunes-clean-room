@@ -193,6 +193,17 @@ export class Cantor extends Actor {
     return this.state !== 'dormant' && this.state !== 'dead';
   }
 
+  /** Solid while planted. The dash, vault, two passing blade skills and
+   * the arm swing all cross this line deliberately. */
+  get solidRadius(): number {
+    if (!this.engaged || !this.alive || (this.attack === 'tempo_step' && this.stage === 2)) return 0;
+    const m = G.motor;
+    if (m.state === 'dodge' || m.state === 'grapple') return 0;
+    const id = G.combat?.action?.id;
+    if (id === 'scim_mirage' || id === 'dag_shadowcut' || id === 'spear_vault') return 0;
+    return this.radius;
+  }
+
   /** Wake and start the duel (the dungeon calls this when the player walks onto the arena floor). */
   awaken(): void {
     if (this.state !== 'dormant') return;

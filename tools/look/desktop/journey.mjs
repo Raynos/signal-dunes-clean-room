@@ -15,13 +15,20 @@ const waypoints=raw=>raw.map(([x,z])=>({x,z}));
 const shoulder=waypoints([[-156,78],[-154,76],[-152,78],[-152,83],[-152,90],[-152,96],[-154,98],[-154,106],[-154,115],[-154,124],[-160,130]]);
 const cairns=waypoints([[-128,116],[-126,125],[-128,133],[-130.7,141.9],[-138,150],[-149,162],[-164,179]]);
 const tiers={
-  melee:[['scimitar_saltsteel',3],['scimitar_tulwar',6],['scimitar_shamshir',10]],
+  melee:[['scimitar_saltsteel',3],['scimitar_tulwar',6],['scimitar_duskfang',10],['scimitar_shamshir',12]],
   ranged:[['bow_kitewing',6],['bow_banner',8]],
   whip:[['whip_ninebraid',4],['whip_singergut',8],['whip_thundercrack',11]],
   garb:[['garb_saltcutter',3],['garb_bonepicker',6],['garb_bannerbreaker',9]],
 };
+const flights={
+  stair:[[79,-38,126.5],[81,-38,138],[76,-38,144],[52,-54,144]],
+  loft:[[45,-54,146.5],[48,-54,149],[70,-68,149]],
+  cantor:[[83,-68,156],[89,-68,161],[89,-77,172],[88,-77,174],[86,-77,174],[74,-86,174]],
+};
+const landings=new Map();
 const circle=Array.from({length:10},(_,i)=>({x:-128+17*Math.sin(i*Math.PI/5),z:-118+17*Math.cos(i*Math.PI/5)}));
 let circling=-1,ringSide=1,shore=0,unseated=false;
+let cantHp=Infinity,chorus='',seasoned=false;
 let track,saving=false,bend=0,label='',progress=0,last,blocked=0,station=0;
 try{
   while(!stopping&&d.wall<Number(o.seconds)){
@@ -65,6 +72,10 @@ try{
       continue;
     }
     if(d.wall-progress>90){d.log('stall',{s},true);await d.shot('stall-'+s.step);break;}
+    if(!s.water&&s.hp<s.maxHp*.46&&s.bag.includes('date_bread')&&d.ready('food',1.2)&&!s.rider&&s.grounded){
+      await eat(s,'date_bread');
+      continue;
+    }
     if(s.water&&s.hp<s.maxHp*.6&&d.ready('KeyH',s.action==='drink'?2:.85))await d.tap('KeyH');
     if(s.action==='drink'&&!s.rider){
       await d.move('KeyW');
@@ -86,6 +97,21 @@ try{
   await d.checkpoint('stop-'+state.step);
 }finally{try{await d.pause();}finally{d.page.close();}}
 
+async function eat(s,id){
+  await d.release();
+  d.mark('food');
+  await d.tap('KeyI');
+  await delay(240);
+  if((await d.read()).panel!=='inventory')return false;
+  const found=await d.scrollPack(id);
+  await delay(160);
+  const used=found&&await d.button('use',id);
+  await delay(215);
+  const after=await d.read();
+  d.log('food',{id,found,used,before:s.hp,after:after.hp},true);
+  if(after.panel==='inventory')await d.tap('Escape');
+  return used;
+}
 async function upgrade(s){
   const items=[];
   for(const [slot,order] of Object.entries(tiers)){
@@ -120,7 +146,7 @@ async function modal(s){
       const j=s.choices.findIndex(c=>c.tag==='leave');
       const choice=i>=0?i:j>=0?j:0;
       d.log('choice',{all:s.choices,choice});
-      await d.tap(s.choices.length===1?'Space':'Digit'+(1+choice));
+      await d.tap('Digit'+(1+choice));
     }else await d.tap('Space');
     await delay(200);
   }else if(s.panel==='pause'){
@@ -480,14 +506,174 @@ async function redwall(s){
     else if(rusk.d<3.55&&(!warning||warning.remaining>.65)&&d.ready('left',.36))await d.click('left',78);
     return;
   }
-  if(s.step==='climb')return climb(s,'pulpit','mesa_pulpit');
+  if(s.step==='climb'){
+    if(s.grounded&&s.y>54)return steer(s,s.pin,.6,['ShiftLeft']);
+    return climb(s,'pulpit','mesa_pulpit');
+  }
+  if(s.step==='light'&&distance(s,s.pin)<9){
+    if(s.prompt?.id==='spire_redwall')return use();
+    return steer(s,s.pin,.6);
+  }
   if(s.prompt&&s.prompt.id===s.requirement?.id)return use();
   const danger=s.enemy.find(e=>e.mode==='combat'&&e.d<4.7);
   if(danger)return hit(s,danger);
   if(guide)return steer(s,guide,.52,distance(s,guide)>8?['ShiftLeft']:[]);
 }
 
+async function descend(s){
+  if(s.mode==='external'||s.saved==='rest_pulpit_delivery'||s.y<39)return d.release();
+  if(s.burst.ready&&s.enemy.some(e=>e.tag==='ms07_pulpit'&&e.d<14)&&d.ready('KeyR',3)){
+    await d.release();
+    d.log('fourth-voice',{x:s.x,y:s.y,z:s.z,enemies:s.enemy.filter(e=>e.d<16).map(e=>[e.name,e.hp,e.d]),equipment:s.equipment},true);
+    await d.tap('KeyR',117);
+    return;
+  }
+  if(s.action==='signal_burst'){
+    if(s.burst.left&&d.ready('echo',2)){
+      d.mark('echo');
+      d.log('echo',{...s.burst,hp:s.hp},true);
+      await d.shot('echo');
+    }
+    return;
+  }
+  const close=s.enemy.find(e=>e.tag==='ms07_pulpit'&&e.d<5.5&&e.mode==='combat');
+  if(close)return hit(s,close);
+  if(s.prompt?.id==='pulpit_windlass')return use();
+  if(s.windlass)return steer(s,s.windlass,.42,distance(s,s.windlass)>7?['ShiftLeft']:[]);
+}
+async function stride(s,heading){
+  const a=angle(heading-s.cam);
+  await d.move(Math.cos(a)>.36?'KeyW':Math.cos(a)<-.36&&'KeyS',
+    Math.sin(a)>.51?'KeyA':Math.sin(a)<-.51&&'KeyD');
+}
+
+async function cantor(s){
+  const c=s.cantor,target=s.enemy.find(e=>e.id===c.id);
+  const value=[c.phase,c.state,c.attack,s.choir.counter,c.silence>0].join('/');
+  if(value!==chorus){
+    chorus=value;
+    d.log('cantor',{phrase:value,sim:s.now,life:target?.hp,hp:s.hp,water:s.water,swings:s.choir.swings,breaths:s.choir.breaths,d:target?.d},true);
+    if((s.choir.counter||c.silence>0||c.state==='transition')&&d.ready('ticket',2)){
+      await d.shot(s.choir.counter??(c.silence?'silence':'phase'+c.phase));
+      d.mark('ticket');
+    }
+  }
+  if(!target||['awaken','transition'].includes(c.state)||s.mode==='grapple')return d.release();
+  if(target.hp<cantHp){cantHp=target.hp;progress=d.wall;}
+  if(s.stance==='ranged'){
+    if(d.ready('Tab',.8))await d.tap('Tab');
+    return;
+  }
+  const yaw=bearing(s,target);
+  if(!s.lock)await head(s,target.aimPoint,true,0);
+  if(s.lock!==target.id&&d.ready('KeyT',1.2)&&Math.abs(angle(yaw-s.cam))<.32){
+    await d.tap('KeyT');
+    return;
+  }
+  const ring=c.rings.find(t=>t>.01&&t<.35);
+  const hymn=c.attack==='hymn_ring';
+  const close=hymn&&c.stage===1&&target.d<4.8&&c.windupLeft<.24;
+  if(s.grounded&&(close||Number.isFinite(ring))&&d.ready('evade',.92)){
+    d.log('hymn-jump',{in:ring??c.windupLeft,d:target.d},true);
+    d.mark('evade');
+    if(distance(s,s.choir.baton)>.85)await stride(s,bearing(s,s.choir.baton));
+    else await d.move();
+    return d.tap('Space',215);
+  }
+  if(hymn&&(c.stage===1&&c.windupLeft<.9||!s.grounded&&c.stage>=2)){
+    if(distance(s,s.choir.baton)>.75)return stride(s,bearing(s,s.choir.baton));
+    return d.release();
+  }
+  if(c.aisle&&s.grip?.id==='cantor_hand_'+c.id&&!s.action&&d.ready('right',1.15)){
+    d.log('hand',{sim:s.now,x:s.x,z:s.z,d:target.d},true);
+    await d.release();
+    return d.click('right',101);
+  }
+  if(c.aisle&&!c.aisle.safe){
+    const {x,alternate,min,max}=c.aisle;
+    const i=Math.round((s.x-x)/10.8);
+    const lane=[alternate,x+(i-1)*10.8,x+i*10.8,x+(i+1)*10.8].filter(p=>Number.isFinite(p)&&p>=min&&p<=max).sort((a,b)=>Math.abs(a-s.x)-Math.abs(b-s.x))[0];
+    if(lane!==undefined)return stride(s,bearing(s,{x:lane,z:s.z}));
+  }
+  if(c.aisle&&c.stage<3)return d.release();
+  const step=c.attack==='tempo_step',sweep=['quad_slash','baton_sweep'].includes(c.attack);
+  if((step||sweep)&&target.d<(step?14.5:6.4)&&c.stage===1&&c.windupLeft<.57){
+    await stride(s,yaw+(step?Math.PI/2:Math.PI));
+    if(s.grounded&&d.ready('evade',1)){
+      d.mark('evade');
+      await d.tap('ShiftLeft',148);
+    }
+    return;
+  }
+  if(sweep&&c.stage===2&&target.d<6.4)return stride(s,yaw+Math.PI);
+  if(c.phase===3&&!c.silence){
+    if(c.attack==='crescendo')return walk(s,target,2.25);
+    return d.release();
+  }
+  await walk(s,target,2.2);
+  if(s.action==='signal_burst')return;
+  if(c.silence>1.1&&target.d<4.5&&s.burst.ready&&d.ready('KeyR',2)){
+    d.log('silent-burst',{d:target.d,sim:s.now,life:target.hp},true);
+    return d.tap('KeyR',112);
+  }
+  if(target.d<3.55&&(!c.windupLeft||c.windupLeft>1)){
+    if(s.skillReady&&d.ready('KeyQ',2.5)&&c.stage!==1)return d.tap('KeyQ',87);
+    if(d.ready('left',.32))await d.click('left',72);
+  }
+}
+async function undercroft(s){
+  if(s.mode==='external')return d.release();
+  if(s.step==='tremor'&&s.y>39)return descend(s);
+  if(s.step==='tremor'&&s.prompt?.id==='npc_onnoway')return use();
+  if(s.step==='sink'&&s.saved!=='rest_lastwater'&&s.x<14&&s.z<10){
+    if(s.prompt?.id==='rest_lastwater')return use();
+    const bed=await d.page.eval("(()=>{const b=G.interact.get('rest_lastwater');return G.routes.routeTo({x:b.x,y:b.gy,z:b.z,name:b.prompt,near:b.radius})?.next})()");
+    if(bed)return steer(s,bed,.53);
+  }
+  if(!s.inside&&s.prompt?.id===(s.reachedLanding?'sink_resume':'sink_descend'))return use();
+  if(s.inside){
+    if((s.step==='chord2'&&s.hp<s.maxHp*.89)||(s.step==='chord3'&&s.hp<s.maxHp*.99)){
+      await d.release();
+      return;
+    }
+    if(s.prompt?.id===s.requirement?.id&&s.prompt)return use();
+    if(s.step==='climb_out'&&['uc_shortcut','uc_exit'].includes(s.prompt?.id))return use();
+    if(s.cantor)return cantor(s);
+    if(!seasoned&&s.step==='cantor'&&s.y< -76&&s.grounded&&s.bag.includes('salt_cake')&&d.ready('food',1.3)){
+      seasoned=await eat(s,'salt_cake');
+      return;
+    }
+    const flight=flights[s.step];
+    if(flight&&s.y>flight.at(-1)[1]+1.13){
+      let k=landings.get(s.step)??0;
+      while(k<flight.length){
+        const [x,y,z]=flight[k],target={x,y,z};
+        if(distance(s,target)>1.07||Math.abs(s.y-y)>1.49){
+          await head(s,target,false,y<s.y-1.2?-.33:-.16);
+          await walk(s,target,.3);
+          return;
+        }
+        landings.set(s.step,++k);
+      }
+    }
+    const foe=s.enemy.find(e=>e.tag==='uc_'+s.step);
+    if(foe){
+      if(s.step==='loft'&&s.burst.ready&&s.enemy.filter(e=>e.tag==='uc_loft'&&e.d<14).length>=3){
+        await d.release();
+        await d.tap('KeyR',111);
+        d.log('loft-burst',{x:s.x,y:s.y,z:s.z,hp:s.hp},true);
+        return;
+      }
+      if(s.action==='signal_burst')return d.move();
+      return hit(s,foe);
+    }
+  }
+  const goal=s.route?.next??s.pin;
+  if(!goal)return d.release();
+  return steer(s,goal,.52,distance(s,goal)>7?['ShiftLeft']:[]);
+}
 async function road(s){
+  if(s.quest==='main_08_undercroft')return undercroft(s);
   if(s.quest==='main_07_hollow_banner')return redwall(s);
   if(['mount','razor','surf'].includes(s.step)||s.step==='spire_fight'&&s.requirement?.kind==='reach')return erg(s);
   if(s.step==='report'&&s.quest==='main_03_first_voice'){
