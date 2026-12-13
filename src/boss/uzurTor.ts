@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import { evaded } from '../combat/evade';
 import { G } from '../core/g';
-import { findOpenGround, onTerrain, type Spot } from '../core/openGround';
+import { findOpenGround, isOpenGround, onTerrain, type Spot } from '../core/openGround';
 import { wakeSample } from '../combat/wakes';
 import { enemies } from '../enemies/util';
 import type { PlayerMotor } from '../entities/playerMotor';
@@ -713,7 +713,22 @@ export class UzurTor {
     this.setPhase(ph, true);
     const pl = G.player;
     if (pl?.respawnPoint && !this.savedRespawn) this.savedRespawn = { x: pl.respawnPoint.x, z: pl.respawnPoint.z, yaw: pl.respawnYaw };
-    try { G.singer?.summonForBoss?.(this.root.x, this.root.z); } catch { /* optional */ }
+    this.callRide();
+  }
+
+  private callRide() {
+    if (this.phase>2) return;
+    const singer=G.singer;
+    const p=G.motor?.pos;
+    // The boss is often on an inaccessible mesa with the player more
+    // than 100 m away. Leave the lead pass at the reached sand instead.
+    const landing=p && !singer?.hasPlayer && singer?.canCallAt?.(p.x,p.z) ? p : undefined;
+    singer?.summonForBoss?.(this.root.x,this.root.z,landing);
+  }
+
+  private shelteredInTown() {
+    return P.has && P.alive && !G.singer?.hasPlayer && !G.trials?.current &&
+      Math.hypot(P.x-TOWN.x,P.z-TOWN.z) < TOWN.r+3;
   }
 
   private setPhase(ph: number, resume = false): void {
@@ -740,7 +755,7 @@ export class UzurTor {
     if (ph === 1) this.startMove('walk');
     else if (ph === 2) {
       this.startMove('enter2');
-      try { G.singer?.summonForBoss?.(this.root.x, this.root.z); } catch { /* optional */ }
+      if(!resume)this.callRide();
     } else if (ph === 3) this.startMove('enter3');
     if(ph>=2 && !this.onBoard && !this.shoulder.transfer)this.cine(ph===2?'uzur_heart':'uzur_kneel',3.2);
   }
@@ -760,6 +775,10 @@ export class UzurTor {
       if (P.has) G.spawner?.clearAround?.(P.x, P.z, 70, 180);
       G.spawner?.setSuppressed?.(false);
     }
+    // Crossing the gate on foot ends the pursuit. A roaming mountain
+    // coming within 150 m cannot start dropping stones on a named rest.
+    if(this.state==='fight' && !this.onApproach && this.shelteredInTown() &&
+       !this.playerOnBoss() && this.reachedFinale())this.resetFight();
     this.hazards.update(dt);
     if (this.state !== 'dormant') this.activeT += dt;
     if(this.onApproach) {
@@ -1645,7 +1664,7 @@ export class UzurTor {
   private onPlayerDied(): void {
     this.shoulder.detach();
     if (!this.active) return;
-    const p = this.perimeter(P.x,P.z,125) ?? this.safeEdge(P.x, P.z, 125);
+    const p = this.perimeter(P.x,P.z,125,true) ?? this.safeEdge(P.x, P.z, 125);
     G.player?.setRespawn?.(p.x, p.z, yawTo(this.root.x - p.x, this.root.z - p.z));
     this.beamOff();
   }
@@ -1653,6 +1672,13 @@ export class UzurTor {
   private onPlayerRespawn(): void {
     if (!this.active) return;
     this.hazards.clear();
+    this.sweep.clear();
+    this.stillT=0;
+    this.rainCd=3.7;
+    this.addsT=Math.max(this.addsT,7);
+    this.callRide();
+    const p=G.motor?.pos;
+    if(p)G.cam?.snap?.(yawTo(this.root.x-p.x,this.root.z-p.z),-.07);
   }
 
   private restoreRespawn(): void {
@@ -1722,7 +1748,7 @@ export class UzurTor {
   /** Re-engage after a reset when the player comes back (quest still on the fight step). */
   private maybeReengage(): void {
     if (this.state !== 'roam' || (this.log.resets===0 && !this.reachedFinale()))return;
-    if (P.has && Math.hypot(P.x - this.root.x, P.z - this.root.z) < UZUR.reengage) this.startFight();
+    if (P.has && !this.shelteredInTown() && Math.hypot(P.x - this.root.x, P.z - this.root.z) < UZUR.reengage) this.startFight();
   }
 
   // -------------------------------------------------------------------------------------------
@@ -1846,7 +1872,8 @@ export class UzurTor {
        G.camels?.riding || G.singer?.hasPlayer || G.cam?.mode==='cinematic' || (G.cam as any)?.cine?.active ||
        G.threats?.count || this.onApproach || this.sweep.active ||
        (this.state!=='roam' && this.state!=='fight'))return false;
-    if(Math.hypot(this.root.x-p.x,this.root.z-p.z)<115 || this.nearThreat(p))return false;
+    if(Math.hypot(this.root.x-p.x,this.root.z-p.z)<115 && Math.hypot(p.x-TOWN.x,p.z-TOWN.z)>TOWN.r+3)return false;
+    if(this.nearThreat(p))return false;
     return this.brokenLegs>0 || this.reachedFinale();
   }
 
@@ -1865,12 +1892,34 @@ export class UzurTor {
   /** Re-evaluate at the moment of departure. Return the yaw to the body,
    * not the heading of the road that brought us here. */
   approachSpot() {
-    return this.canResumeAtEdge ? this.perimeter(TOWN.x,TOWN.z,134) : null;
+    return this.canResumeAtEdge ? this.perimeter(TOWN.x,TOWN.z,134,true) : null;
   }
 
-  private perimeter(x:number,z:number,dist:number) {
+  // A single valid footprint at a cliff edge can still cost half a life
+  // on the first dodge. Check the escape in both directions across the
+  // approach and sample the whole runout, including the downhill edge.
+  private clearExit(p:Spot,yaw:number) {
+    const t=G.terrain;
+    if(Math.max(Math.abs(p.x),Math.abs(p.z))>PLAY_HALF-28 ||
+        Math.hypot(p.x-TOWN.x,p.z-TOWN.z)<TOWN.r+24)return false;
+    for(let i=0;i<12;i++) {
+      const a=yaw+i*Math.PI/6;
+      const dx=Math.sin(a),dz=Math.cos(a);
+      for(const r of [6,13]){
+        const x=p.x+dx*r,z=p.z+dz*r;
+        const y=t.heightAt(x,z);
+        if(Math.abs(y-p.y)>.57*r || t.slopeAt(x,z)>.60)return false;
+        if(r===6 && (i===3 || i===9) && !isOpenGround(x,y,z))return false;
+      }
+    }
+    return true;
+  }
+
+  private perimeter(x:number,z:number,dist:number,retry=false) {
     const base=Math.atan2(x-this.root.x,z-this.root.z);
     const sample=wakeSample();
+    let open:(Spot & {yaw:number})|null=null;
+    let reserve:(Spot & {yaw:number})|null=null;
     const accept=(p:Spot)=>onTerrain(p) && !this.nearThreat(p) &&
       !G.wakes?.sample?.(p.x,p.z,sample)?.id;
     for(let i=0;i<36;i++) {
@@ -1879,9 +1928,16 @@ export class UzurTor {
       if(Math.abs(px)>230 || Math.abs(pz)>230 || Math.hypot(px-TOWN.x,pz-TOWN.z)<TOWN.r+6)continue;
       if(!G.terrain || G.terrain.slopeAt?.(px,pz)>.48)continue;
       const spot=findOpenGround(px,G.terrain.heightAt(px,pz),pz,1.5,0,accept);
-      if(spot)return {...spot,yaw:yawTo(this.root.x-spot.x,this.root.z-spot.z)};
+      if(!spot)continue;
+      const place={...spot,yaw:yawTo(this.root.x-spot.x,this.root.z-spot.z)};
+      if(!retry)return place;
+      reserve??=place;
+      if(!this.clearExit(place,place.yaw))continue;
+      if(this.brokenChest===2)return place;
+      open??=place;
+      if(G.singer?.canCallAt?.(place.x,place.z) ?? G.terrain.isLooseSand(place.x,place.z))return place;
     }
-    return null;
+    return open??reserve;
   }
 
   /** A safe spot on open ground `dist` m from the boss, toward (x, z) if possible. */
