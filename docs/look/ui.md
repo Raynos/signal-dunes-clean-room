@@ -35,3 +35,9 @@ Source `e209813`. The existing capture set is [HUD](../media/hud/README.md) and 
 - The shipped First Sight captures are served locally as two WebPs. The running V1 stage shown in [portrait](ui-proof/live-title-portrait.jpg) and [desktop](ui-proof/live-title-desktop.jpg) appears after the first render. Re-capture the still from V2 late in integration.
 - A blocked dynamic import showed the [retry view](ui-proof/boot-retry-portrait.jpg). Removing the request block and activating Try again returned to the live title. The menu buttons are discoverable by role. Typecheck and production build passed at this checkpoint.
 - The title shares the loading seal and uses [Cormorant Garamond](https://fonts.google.com/specimen/Cormorant+Garamond), bundled as a Latin variable font with the SIL Open Font License.
+
+### Combat controls checkpoint
+
+- The opening V1 encounter fixture produced five touch pads, a 53 CSS px minimum side, and zero overlapping pad rectangles in [portrait](ui-proof/hud-portrait.jpg) and [landscape](ui-proof/hud-landscape.jpg). `G.ui.hud.check()` exposes the live bounds check. This does not measure handset response.
+- Dodge and jump keep their physical slots. Move a finger down from Dodge to slide. The skill pad accepts tap, drag toward the middle for the second skill, drag outward for Signal Burst, and away from the fan to cancel. The tray can be selected under accessibility options. Lock taps check the visible actor and world occlusion.
+- One 2.5 second notice replaces the stack. The tracker and world use one route destination, with the story's route service when available. Combat and chat share a durable UI history for the current session. The combat layout and gesture regression suite passed.
