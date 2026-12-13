@@ -8,6 +8,8 @@
 
 import * as THREE from 'three';
 import { CELL, X0, Z0, TOE, ridgeHeight, ridgeSurvey } from './ridge';
+import { ridgeBreak } from '../render/ridgeBreak';
+import { shedSlab } from '../boss/shellFall';
 import { StoneBatch } from '../render/stoneBatch';
 import { skipCut } from '../render/visibility';
 import { mulberry32, lerp, clamp01, easeInOutCubic, smoothstep, noise2, fbm2, ridged2 } from '../core/math';
@@ -439,8 +441,9 @@ export class SleeperRig {
    * The mountain: a continuous shell of rock over the kneeling body, pre-fractured into slabs
    * that slough off when it wakes. While it is intact the body underneath is not drawn.
    */
-  readonly shell: { mesh: THREE.Mesh; out: THREE.Vector3; speed: number; delay: number; spin: number; gone: boolean }[] = [];
+  readonly shell: { mesh: THREE.Mesh; inside: THREE.Mesh; out: THREE.Vector3; speed: number; delay: number; spin: number; gone: boolean }[] = [];
   readonly shellGroup = new THREE.Group();
+  private readonly interiors = new THREE.Group();
   /** The ruined Fifth Voice as it shows on the dormant summit. */
   readonly summitSpire = new THREE.Group();
   shellIntact = true;
@@ -817,16 +820,20 @@ export class SleeperRig {
       const mesh = new THREE.Mesh(geo, this.shellMaterial);
       mesh.frustumCulled = false;
       this.shellGroup.add(mesh);
+      const inside=ridgeBreak(mesh);
+      this.interiors.add(inside);
       const cx = sx / n, cy = sy / n, cz = sz / n - 8;
       const l = Math.hypot(cx, cz) || 1;
       this.shell.push({
-        mesh, out: new THREE.Vector3(cx / l, 0, cz / l),
+        mesh, inside, out: new THREE.Vector3(cx / l, 0, cz / l),
         speed: 5 + rng() * 6,
         // The summit cracks first; the skirts go last.
         delay: clamp01(1 - (cy + 40) / 170) * 5.5 + rng() * 1.2,
         spin: (rng() - 0.5) * 0.25, gone: false,
       });
     }
+    // The dormant batch ends before the first of the fresh faces.
+    this.shellGroup.add(this.interiors);
     this.root.add(this.shellGroup);
 
     // The broken spire that crowns the summit: the one thing on the mountain that was built.
@@ -871,40 +878,31 @@ export class SleeperRig {
   /** Intact: the mountain. Not intact: slabs are free to fall and the body is drawn. */
   setShellIntact(v: boolean) {
     this.shellIntact = v;
+    this.interiors.visible = !v;
     this.ground?.solidWhileAsleep(v);
     this.bones.pelvis.visible = !v;
     this.summitSpire.visible = v;
     if (v) {
       this.shellGroup.visible = true;
+      this.shellGroup.quaternion.identity();
+      this.shellGroup.position.set(0,0,0);
       for (const c of this.shell) {
         c.mesh.position.set(0, 0, 0);
         c.mesh.rotation.set(0, 0, 0);
-        c.mesh.visible = true;
+        c.mesh.visible = c.inside.visible = true;
         c.gone = false;
       }
     }
   }
 
   /** Slough the mountain off. Call every frame with seconds since waking began. */
-  updateShell(t: number, dt: number) {
+  updateShell(t: number, _dt: number) {
     let left = 0;
     for (const c of this.shell) {
       if (c.gone) continue;
       left++;
-      if (t < c.delay) {
-        // Pre-break shudder.
-        const k = clamp01((t - c.delay + 1.2) / 1.2);
-        c.mesh.position.y = Math.sin(t * 47 + c.delay * 9) * 0.25 * k;
-        continue;
-      }
-      const lt = t - c.delay;
-      const p = c.mesh.position;
-      p.addScaledVector(c.out, c.speed * dt * (0.4 + lt * 0.5));
-      p.y -= (2 + lt * 13) * dt;
-      c.mesh.rotation.x += c.spin * dt * c.out.z;
-      c.mesh.rotation.z -= c.spin * dt * c.out.x;
-      if (p.y < -150) {
-        c.mesh.visible = false;
+      if (shedSlab(c.mesh,c.inside,c.out,c.speed,c.spin,c.delay,t)) {
+        c.mesh.visible = c.inside.visible = false;
         c.gone = true;
       }
     }

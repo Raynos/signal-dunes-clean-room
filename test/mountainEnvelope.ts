@@ -40,8 +40,14 @@ class Envelope {
 export function surveyBody(u:UzurTor) {
   const rig=G.sleeperRig as SleeperRig;
   const rocks=BONE_NAMES.map(name=>({name,hull:new Envelope(rig.rockPoints(name))}));
+  const slip={lateral:0,drop:0,atLast:-Infinity,gone:0};
+  const prior=new Vector3();
+  const skin=rig.shell.map(c=>{
+    const surfaces=[c.mesh,c.inside].map(m=>m.geometry.getAttribute('position'));
+    return {mesh:c.mesh,surfaces,hull:new Envelope(surfaces.map(a=>a.array as Float32Array)),last:c.mesh.matrixWorld.clone(),live:false};
+  });
   const beds=u.shoulder.beds.map(b=>({bed:b,hull:new Envelope([b.hull,b.anchorHull])}));
-  const maxima:Record<string,number>={rock:0,bed:0,zone:0,rider:0,debris:0};
+  const maxima:Record<string,number>={rock:0,bed:0,zone:0,rider:0,debris:0,shell:0};
   const worst:Record<string,string>={};
   const phases=new Set<string>();
   const limbs=[0,0,0,0];
@@ -59,6 +65,26 @@ export function surveyBody(u:UzurTor) {
   function sample(){
     samples++;
     phases.add(u.state==='fight'?u.move:u.state);
+    if(u.state==='waking' && rig.shellGroup.visible) {
+      rig.root.updateMatrixWorld(true);
+      for(const piece of skin){
+        const {mesh,hull,last}=piece;
+        if(mesh.visible)record('shell',hull.extreme(mesh.matrixWorld,maxima.shell),'ridge');
+        if(piece.live) {
+          for(const attr of piece.surfaces)for(let i=0;i<attr.count;i++){
+            v.fromBufferAttribute(attr,i);
+            prior.copy(v).applyMatrix4(last);
+            v.applyMatrix4(mesh.matrixWorld);
+            slip.lateral=Math.max(slip.lateral,Math.hypot(prior.x-v.x,prior.z-v.z));
+            slip.drop=Math.max(slip.drop,Math.abs(prior.y-v.y));
+            if(!mesh.visible)slip.atLast=Math.max(slip.atLast,v.y-G.terrain.heightAt(v.x,v.z));
+          }
+          if(!mesh.visible)slip.gone++;
+        }
+        piece.live=mesh.visible;
+        last.copy(mesh.matrixWorld);
+      }
+    }
     for(const {name,hull} of rocks)record('rock',hull.extreme(u.skel.bones[name].matrixWorld,maxima.rock),name);
     for(const {bed,hull} of beds)if(bed.active){
       record('bed',hull.extreme(u.shoulder.matrix,maxima.bed),bed.id);
@@ -73,7 +99,7 @@ export function surveyBody(u:UzurTor) {
     if(u.settling.active)for(const f of u.settling.fragments)if(f.live)sphere('debris',f.pos,f.radius*1.45,f.bone);
   }
   return {
-    sample,maxima,worst,limbs,phases,get samples(){return samples;},
+    sample,maxima,worst,slip,limbs,phases,get samples(){return samples;},
     get inside(){return Object.values(maxima).every(x=>x<ZONE_HALF);},
   };
 }
