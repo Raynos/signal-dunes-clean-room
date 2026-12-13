@@ -9,6 +9,7 @@ import { initRenderer } from './render/renderer';
 import { makeNoiseTexture } from './render/textures';
 import { TerrainMesh, TerrainShadowBaker } from './world/terrainMesh';
 import { PLAYER_START, SLEEPER } from './world/zone';
+import { prepareGeology } from './render/geology';
 import { buildLandforms } from './world/landforms';
 import { SleeperRig } from './entities/sleeperRig';
 import { SunDepth } from './render/sunDepth';
@@ -58,6 +59,7 @@ export async function bootStage(): Promise<Stage> {
   const t0 = performance.now();
   // Download / instantiate the physics module while constructing the heightfield.
   const physics = initPhysics();
+  const geology = prepareGeology();
   const terrain = new TerrainData();
   terrain.build();
   G.terrain = terrain;
@@ -78,6 +80,7 @@ export async function bootStage(): Promise<Stage> {
   G.sunDepth = sunDepth;
   G.terrainMesh = tmesh;
   await loading(0.38, 'Cutting the canyon');
+  await geology;
   G.landforms = buildLandforms();
   await loading(0.44, 'Raising the Sleeper');
   const sleeper = new SleeperRig();

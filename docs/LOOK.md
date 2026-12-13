@@ -143,3 +143,9 @@ Run `node tools/look/lenses.mjs --session shell-review --out shots/shell --views
 ### Distant actors
 
 `?nocull=crowd` disables the index change. Twelve matched pictures of First Sight, Boss Dusk, Well-Pool and Broken Caravan in three layouts. No change to calls, between zero and 145,430 fewer triangles. First Sight wide fell from 834,717 to 689,287. The wreck wide fell from 902,190 to 778,233. Largest JPEG RMSE 0.00193 at Well-Pool desktop where the difference sits on a 33 px background figure. Close bodies and ground stay intact. The extra file tests two issues that matter in play, moving bones and re-equipping clothes at distance. 190 tests passed on the integrated build with type check and production build. Profile again with the final costumes and sets. Both wide shots still cost too much.
+
+### Far cliff
+
+`?nocull=cliffs` disables the far levels. MeshoptSimplifier from the installed Three release takes the complete rim at absolute budgets of 0.12 and 0.32 m before frustum tiling. Keep the same surveyed vertices and take no cut within 52 m. The camera chooses from measured render height and field of view. Orthographic shadow and collision retain the full surface.
+
+Fifteen pairs in three layouts. From zero to 122,755 triangles saved and no change in draw counts. First Sight wide 137/608,273, Broken Caravan wide 136/655,478. Maximum JPEG RMSE 0.00504 at First Sight wide, restricted to far wall normals and its fine rim. The peak and road are unchanged. The lit edge on the right still changes by about a pixel. Revisit in movement with the new stone. A pair of automated checks caught an absent bounding box and now checks near and far, orthographic sun, unchanged physics and index validity.

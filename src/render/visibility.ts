@@ -2,6 +2,7 @@
 // independently for each lens and each shadow. Vertex attributes, topology and collision stay
 // untouched. A cell contains full triangles, including their extents outside the nominal cell.
 import * as THREE from 'three';
+import { cliffIndices, cuts } from './geology';
 
 type Indices = Uint16Array | Uint32Array;
 type Tile = { bounds: THREE.Box3; start: number; end: number };
@@ -11,9 +12,9 @@ const bypass = new URLSearchParams(globalThis.location?.search).get('nocull');
 export const skipCut = (name: string) => bypass === 'all' || bypass === name;
 
 /** Reorder triangles by the cell containing their centroid once, during construction. */
-export function tilesFor(geometry: THREE.BufferGeometry, width: number, sway = 0): Table {
+export function tilesFor(geometry: THREE.BufferGeometry, width: number, sway = 0, indices?: Indices): Table {
   const pos = geometry.getAttribute('position');
-  const input = geometry.index!;
+  const input = indices ? new THREE.BufferAttribute(indices, 1) : geometry.index!;
   const sorted = new Map<number, { bounds: THREE.Box3; ids: number[] }>();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   const step = 1 / (3 * width);
@@ -84,19 +85,38 @@ export class VisibleTiles {
 }
 
 /** Only install on a static mesh with its own index. Restore the original for solid queries. */
-export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0) {
+export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff') {
   const geo = mesh.geometry;
   const original = geo.index;
   if (skipCut('tiles') || !original || original.count < 3000) return;
   const table = tilesFor(geo, width, sway);
   if (table.tiles.length < 3) return;
-  const views = new WeakMap<THREE.Camera, VisibleTiles>();
-  const near = new VisibleTiles(table);
-  let main: THREE.Camera | undefined;
-  function select(camera: THREE.Camera) {
-    main ??= camera;
-    let v = camera === main ? near : views.get(camera);
-    if (!v) { v = new VisibleTiles(table); views.set(camera,v); }
+  const levels = [table];
+  if (shape === 'cliff' && !skipCut('cliffs')) {
+    for (const indices of cliffIndices(geo)) levels.push(tilesFor(geo, width, sway, indices));
+  }
+  if (levels.length > 1 && !geo.boundingBox) geo.computeBoundingBox();
+  const views = new WeakMap<THREE.Camera, {level: number; select: VisibleTiles[]}>();
+  const eye = new THREE.Vector3(), inverse = new THREE.Matrix4();
+  const size = new THREE.Vector2();
+  function select(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
+    let view = views.get(camera);
+    if (!view) {
+      view = {level:0, select:[]};
+      views.set(camera, view);
+    }
+    const perspective = (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
+    if (levels.length > 1 && perspective && geo.boundingBox) {
+      eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inverse.copy(mesh.matrixWorld).invert());
+      const distance = geo.boundingBox.distanceToPoint(eye);
+      const h = renderer.getRenderTarget()?.height ?? renderer.getDrawingBufferSize(size).y;
+      const metres = distance * 2 / (h * camera.projectionMatrix.elements[5]);
+      // Use a single level around the rim. Never expose the seam of a nearby
+      // climb. Hysteresis also prevents chatter under a breathing camera.
+      while (view.level+1 < levels.length && distance > 60 && metres > cuts[view.level]*.95) view.level++;
+      while (view.level > 0 && (distance < 52 || metres < cuts[view.level-1]*.77)) view.level--;
+    }
+    const v = view.select[view.level] ??= new VisibleTiles(levels[view.level]);
     v.select(camera, mesh.matrixWorld);
     geo.setIndex(v.attribute);
     geo.setDrawRange(0,v.count);
@@ -105,8 +125,8 @@ export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0) {
     geo.setIndex(original);
     geo.setDrawRange(0,Infinity);
   }
-  mesh.onBeforeRender = (_renderer, _scene, camera) => select(camera);
-  mesh.onBeforeShadow = (_renderer, _scene, _camera, shadow) => select(shadow);
+  mesh.onBeforeRender = (_renderer, _scene, camera) => select(_renderer, camera);
+  mesh.onBeforeShadow = (_renderer, _scene, _camera, shadow) => select(_renderer, shadow);
   mesh.onAfterShadow = mesh.onAfterRender = restore;
 }
 

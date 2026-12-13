@@ -30,7 +30,7 @@ export function buildLandforms(): Landforms {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.name = m.id;
-    tileMesh(mesh, 12);
+    tileMesh(mesh, 12, 0, 'cliff');
     group.add(mesh);
     addStaticGeometry(geo, IDENT);
   }
@@ -40,7 +40,7 @@ export function buildLandforms(): Landforms {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.name = a.id;
-    tileMesh(mesh, 12);
+    tileMesh(mesh, 12, 0, 'cliff');
     group.add(mesh);
     addStaticGeometry(geo, IDENT);
   }
