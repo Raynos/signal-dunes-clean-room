@@ -37,3 +37,5 @@ Inspect [Fint's pool](https://www.trailsofmorocco.com/private-day-trip-to-fint-o
 ### Registered art targets
 
 [First Sight](look/targets/first-sight.jpg) · [prompt](look/targets/README.md) · [V1 control](media/golden/first-sight-d.jpg). Concept only, never a game frame or source of light values. The apex, antenna, pillar, roofs and moon held to within roughly 1% of the frame. Exclude the new far-left rock shoulder from the brief. At 1440 width, fix 10–35 px buttress cuts, 3–9 px chipped ledges, 30–80 px broken talus silhouettes, 2–8 px crest wisps and a ~135 px featureless moon. Recheck from directly below the same ledge and around the bend.
+
+[Well-Pool](look/targets/well-pool.jpg) · [V1 control](media/golden/well-pool-d.jpg). The gate, counter, Fenn's head and jug lip stay registered. The bridge from here to there calls for 1–4 px split leaflets in 100–230 px crowns, 10–30 px counter joinery and rope lashings, 2–10 px fired rim/glaze breaks, 3–12 px paver seams catching water and a broken bank with reflected walls and fronds over the 850 px expanse of water.
