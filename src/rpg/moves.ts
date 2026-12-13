@@ -244,7 +244,7 @@ export const SCIMITAR: MeleeMoveset = {
 export const SPEAR: MeleeMoveset = {
   cls: 'spear',
   style: 'Reach',
-  desc: 'Long thrusts that keep teeth at a distance, a lunge that skewers, a sweep for crowds.',
+  desc: 'Long thrusts and a broad sweep. Stand still and hold a heavy thrust to stop a charging Strider.',
   attackMoveScale: 0.3,
   combo: [
     step({ id: 'spear_1', name: 'Thrust', anim: 'spear_1', dmg: 1.0, windup: 0.15, active: 0.09, recovery: 0.24, lunge: 0.7, kind: 'pierce',
@@ -266,7 +266,7 @@ export const SPEAR: MeleeMoveset = {
       windup: 0.22, active: 0.2, recovery: 0.45, shape: { kind: 'circle', reach: 4.2 }, tags: ['aoe', 'knockdown'],
       stagger: 1.0, knockback: 6, kind: 'blunt', hitStopMs: 80, shake: 0.25 }),
     skill({ id: 'spear_vault', name: 'Skyfall Vault', cls: 'spear', cooldown: 12, dmg: 2.6, anim: 'spear_vault',
-      desc: 'Pole-vault up to 8 m and drive the spear down; a shockwave rings out from the point.',
+      desc: 'Vault up to 8 m past a guard and drive the spear down. The shockwave hits on landing.',
       windup: 0.15, active: 0.55, recovery: 0.45, distance: 8, shape: { kind: 'circle', reach: 3.4 },
       tags: ['leap', 'aoe', 'iframes', 'shockwave'], stagger: 1.2, knockback: 7, kind: 'pierce', hitStopMs: 120, shake: 0.45 }),
   ],
@@ -327,7 +327,7 @@ export const MAUL: MeleeMoveset = {
   },
   skills: [
     skill({ id: 'maul_slam', name: 'Ground Slam', cls: 'maul', cooldown: 10, dmg: 1.9, anim: 'maul_slam',
-      desc: 'Leap and slam: a ring of sand and force bursts out and throws everything down.',
+      desc: 'Leap into a crushing landing. Carry a slide into the leap to reach a distant plate.',
       windup: 0.35, active: 0.2, recovery: 0.7, distance: 3, shape: { kind: 'circle', reach: 5.5 },
       tags: ['aoe', 'shockwave', 'knockdown', 'leap'], stagger: 2.0, knockback: 9, kind: 'crush', hitStopMs: 180, shake: 0.7 }),
     skill({ id: 'maul_juggernaut', name: 'Juggernaut', cls: 'maul', cooldown: 18, dmg: 0, anim: 'maul_roar',
