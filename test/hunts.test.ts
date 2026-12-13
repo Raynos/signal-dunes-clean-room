@@ -1,5 +1,6 @@
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { G } from '../src/core/g';
+import { Story } from '../src/quests/story';
 import { Camels } from '../src/mounts/camels';
 import { buildHuntSites, addHuntGrips } from '../src/enemies/huntSites';
 import { ELITES } from '../src/world/cast';
@@ -10,7 +11,7 @@ import { buildWorld } from './world';
 
 let d: Duel;
 beforeAll(async () => { await buildWorld(); buildHuntSites(G.scene); G.physics.step(); }, 120_000);
-afterEach(() => { d?.close(); G.camels = undefined; });
+afterEach(() => { d?.close(); G.story = undefined; G.camels = undefined; });
 
 describe('Greyfin and the real wake', () => {
   it('a false twin ripple carries no weight or hit, the real fin does both', () => {
@@ -86,6 +87,7 @@ describe('Greyfin and the real wake', () => {
 
 function gate(x = 181, z = -2, tag?: string) {
   d = new Duel(x, z, 10);
+  G.story = new Story();
   G.camels = new Camels();
   addHuntGrips();
   const r = d.spawn({ id: 'captain_rusk', x: 190, z: -2, yaw: Math.PI / 2, tag });
@@ -140,6 +142,7 @@ describe('Captain Rusk, his camel and the Red Gate', () => {
     until(()=>d.combat.lashHint==='Unseat');
     d.tap('alt');
     until(()=>!r.mounted, 35);
+    expect(G.story.has('rusk_unseated')).toBe(true);
     expect(r.bs.stray.rider).toBeNull();
     expect(r.reactA).toBe('down');
     expect(flags).toEqual([true]);
@@ -169,6 +172,7 @@ describe('Captain Rusk, his camel and the Red Gate', () => {
     until(()=>d.combat.lashHint==='Unseat');
     d.tap('alt');
     until(()=>!r.mounted, 35);
+    expect(G.story.has('rusk_unseated')).toBe(false);
     expect(r.bs.stray.remove).toBe(true);
     expect(flags).toEqual([]);
     expect(huntApproach(r)).toBeUndefined();
