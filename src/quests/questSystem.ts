@@ -991,6 +991,10 @@ export class QuestSystem {
         return npc && { ...npc, near: 2.65 };
       }
       case 'flag': {
+        if (o.flag === 'undercroft_escaped_with_heart') {
+          const rope = G.interact?.get?.('uc_shortcut');
+          return rope ? { x: rope.x, y: rope.gy, z: rope.z, near: rope.radius, name: rope.prompt } : null;
+        }
         if (o.flag === 'singer_finale_called') return G.routes?.callerGround?.() ?? null;
         if (o.flag === 'glass_grounded' && !G.story?.has('glass_grounded_via')) {
           const p = playerPos();

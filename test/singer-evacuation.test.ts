@@ -12,14 +12,18 @@ import { buildWorld } from './world';
 
 beforeAll(buildWorld, 120_000);
 
+const FIRST_DESKTOP = { x:17.8569, z:80.80212, yaw:.865665, speed:9 };
+const SUPPLY_CONTINUE = { x:22.32542, z:83.21994, yaw:.520653, speed:7.76656 };
 const APPROACHES = [
-  { hz:30, x:30.9, z:110.03, recorded:false },
-  { hz:60, x:31, z:109.95, recorded:false },
-  { hz:30, x:31.824, z:109.56, recorded:true },
-  { hz:60, x:31.824, z:109.56, recorded:true },
+  { name:'west Caller', hz:30, x:30.9, z:110.03, head:null },
+  { name:'west Caller', hz:60, x:31, z:109.95, head:null },
+  { name:'first desktop expedition', hz:30, x:31.824, z:109.56, head:FIRST_DESKTOP },
+  { name:'first desktop expedition', hz:60, x:31.824, z:109.56, head:FIRST_DESKTOP },
+  { name:'resumed supply rope', hz:30, x:33.12787, z:108.17429, head:SUPPLY_CONTINUE },
+  { name:'resumed supply rope', hz:60, x:33.12787, z:108.17429, head:SUPPLY_CONTINUE },
 ];
 
-it.each(APPROACHES)('guides a real Singer wake past the wagon at $hz Hz with recorded approach $recorded', ({hz, x, z, recorded}) => {
+it.each(APPROACHES)('guides a real Singer wake past the wagon from $name at $hz Hz', ({hz, x, z, head}) => {
   const previous = { singer: G.singer, happenings: G.happenings, quests: G.quests, story: G.story, dungeon: G.dungeon };
   const d = new Duel(x, z, 15, [], hz);
   const singer = G.singer = new Singer(), p = d.motor.pos;
@@ -39,11 +43,11 @@ it.each(APPROACHES)('guides a real Singer wake past the wagon at $hz Hz with rec
     d.frame(Math.ceil(hz * .45));
     d.tap('jump');
     d.until(() => singer.riding, 4);
-    if (recorded) {
-      // The first mounted desktop frame from the genuine Keeper's rope save.
-      const head = singer as unknown as { placeHead(x: number, z: number, yaw: number, deep: boolean): void; speed: number };
-      head.placeHead(17.8569, 80.80212, .865665, false);
-      head.speed = 9;
+    if (head) {
+      // Begin with the first mounted frame recorded during the corresponding expedition.
+      const placed = singer as unknown as { placeHead(x: number, z: number, yaw: number, deep: boolean): void; speed: number };
+      placed.placeHead(head.x, head.z, head.yaw, false);
+      placed.speed = head.speed;
       singer.summonForBoss(137.95, -177.99);
     } else singer.summonForBoss(52, -149);
     events.update(G.time.now + REVEAL_SECONDS);
