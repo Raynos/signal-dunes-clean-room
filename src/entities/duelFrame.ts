@@ -24,7 +24,7 @@ export class DuelFrame {
     const c = G.combat;
     const enemy = c?.lockTarget;
     const m = G.motor;
-    const enabled = allow && enemy?.alive && !enemy.remove && enemy.targetable;
+    const enabled = allow && enemy?.alive && !enemy.remove && (enemy.targetable || ('trackable' in enemy && enemy.trackable));
     if (!enabled) {
       this.weight = damp(this.weight,0,12,dt);
       this.extra = damp(this.extra,0,8,dt);

@@ -76,6 +76,14 @@ test('manual look, held lash and first person retain pointing control',()=>{
   expect(rig.yaw-y).toBeCloseTo(.22);
 });
 
+test('keep a visible fin in frame while its body cannot be damaged',()=>{
+  const {rig,target} = stage(.46);
+  Object.assign(target,{targetable:false,trackable:true});
+  target.pos.x = 9;
+  for(let i=0;i<90;i++) rig.update(1/60);
+  expect(Math.abs(target.aimPoint(new THREE.Vector3()).project(G.camera).x)).toBeLessThan(.8);
+});
+
 test('sweep a physical lens around two walls in all mounts and on foot',()=>{
   const {rig,combat,look} = stage(1.9,40);
   combat.lockTarget = null;
