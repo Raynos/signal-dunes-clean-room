@@ -64,6 +64,36 @@ function approach(sign:number) {
   return slab;
 }
 describe('Uzur-Tor',()=>{
+  it('opens on the measured bone, rejects a sealed hit and keeps spent sockets on reload',()=>{
+    start([]);
+    const rig=G.sleeperRig as SleeperRig;
+    const tick=()=>{
+      d.frame();
+      rig.update(d.dt,G.time.now);
+    };
+    tick();
+    for(let i=0;i<6;i++){
+      expect(rig.corePos(i,new Vector3()).distanceTo(u.cores[i].center)).toBeLessThan(.001);
+      expect(rig.cores[i].open).toBe(i<4);
+    }
+    const hit=(j:number,amount:number)=>u.cores[j].takeDamage({attacker:d.player,kind:'pierce',zone:'core',amount});
+    expect(hit(4,15000).blocked).toBe(true);
+    expect(hit(1,2000).dealt).toBeGreaterThan(0);
+    tick();
+    expect(rig.cores[4].glow.w).toBe(0);
+    expect(rig.cores[1].glow.w).toBeGreaterThan(.9);
+    expect(hit(0,30000).dealt).toBeGreaterThan(0);
+    tick();
+    expect(rig.cores[0].pieces.every(p=>p.age===d.dt)).toBe(true);
+    const saved=u.serialize();
+    expect(saved.broken).toEqual(['leg_fl']);
+    u.restore(saved);
+    tick();
+    expect(rig.cores[0].pieces.every(p=>p.age===Infinity)).toBe(true);
+    expect(rig.cores[0].glow.y).toBe(0);
+    expect(rig.cores[1].glow.z).toBe(0);
+    expect(rig.cores[1].pieces.every(p=>p.age===-1)).toBe(true);
+  });
   it.each([[-1,30],[1,30],[-1,60],[1,120]])('boards the first fallen rib as the four feet stagger, side %i at %i Hz',(sign,hz)=>{
     start([...ids.slice(0,4),sign<0?'chest_l':'chest_r'],west,hz);
     const slab=approach(sign);

@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { Phone, delay, wrapped } from './phone.mjs';
 import { observeScript } from './observe.mjs';
 
@@ -13,7 +14,9 @@ const { values: options } = parseArgs({ options: {
   rest: { type: 'string' },
   equip: { type: 'string', multiple: true },
   fresh: { type: 'boolean', default: false },
+  seed: { type: 'string' },
   reload: { type: 'boolean', default: false },
+  'lash-receipt': { type: 'boolean', default: false },
   verifyMenus: { type: 'boolean', default: false },
   verifyMount: { type: 'boolean', default: false },
   'ram-legs': { type: 'boolean', default: false },
@@ -22,6 +25,7 @@ const { values: options } = parseArgs({ options: {
   'leave-active': { type: 'boolean', default: false },
 } });
 if (!['portrait', 'landscape'].includes(options.orientation)) throw Error('Choose portrait or landscape.');
+if (options.seed && options.fresh) throw Error('Choose a fresh run or an earned seed.');
 const directory = resolve(options.out);
 const phone = await Phone.attach({ session: options.session, directory, profile: resolve(directory, 'profile') });
 const read = () => phone.page.eval(observeScript, 5000);
@@ -99,6 +103,12 @@ process.on('SIGINT', () => { interrupted = true; });
 
 try {
   await phone.rotate(options.orientation);
+  if (options.seed) {
+    const saved = readFileSync(options.seed, 'utf8');
+    await phone.page.open(new URL('signal/OFL.txt', options.url).href);
+    if (await phone.page.eval(`!!localStorage.getItem('signal-dunes.save.v2')`)) throw Error('Use an empty profile for the earned seed.');
+    await phone.page.eval(`localStorage.setItem('signal-dunes.save.v2', ${JSON.stringify(saved)})`);
+  }
   if (options.reload) await phone.page.open(options.url);
   await phone.open(options.url);
   await enter();
@@ -1181,6 +1191,13 @@ async function castLash(s) {
   lastUse = Date.now();
   phone.log('lash', { step: s.step, grip: s.grip, label: s.lashHint, position: [s.x, s.y, s.z] });
   await delay(390);
+  if (options['lash-receipt']) {
+    const attached = await read();
+    if (attached.mode === 'grapple') {
+      phone.log('lash-attached', attached);
+      await phone.screenshot(`lash-attached-${attached.step}-${attached.x.toFixed(1)}`);
+    }
+  }
   return true;
 }
 

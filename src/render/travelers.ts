@@ -276,7 +276,12 @@ export class TravelerGear {
 
   constructor(private readonly body: HumanoidBody, private readonly look: WalkerAppearance, private readonly streetRange = Infinity) {
     this.cloth = beltMesh(body.outfit, look);
-    if (this.cloth) body.bones.spine.add(this.cloth);
+    if (this.cloth) {
+      // Thin belts lie against the clothed body. Keep their own shadows
+      // at conversation distance, then let the body carry the outline.
+      this.cloth.userData.liesOnCoat=true;
+      body.bones.spine.add(this.cloth);
+    }
     this.prop = look.gear === 'patch' ? null : toolMesh(body.outfit.seed, look);
     if (this.prop) {
       this.prop.matrixAutoUpdate = true;

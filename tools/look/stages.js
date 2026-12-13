@@ -396,6 +396,66 @@ for(const indoors of [true,false]) MEDIA_SHOTS.push({
   }
 });
 
+// Follow one embedded joint from the same angles at two scales.
+// Damage and the lens are staged. Exposure, position and break are live.
+MEDIA_SHOTS.push({
+  id:'proof/mineral',hour:'golden',
+  sequence:['opening','far','far-rock','joint','joint-rock','matte','strike','scar','muted','break','part','tumble','fall','spent','shut','rib','heart','heart-rock'],
+  async setup(M,A){
+    const g=A.g,u=g.uzur,T=g.THREE;
+    g.rpg.grantXp(999999);
+    A.place(-75,-81,0);
+    this.restore=n=>{
+      u.restore({state:'awake',broken:u.cores.slice(0,n).map(c=>c.def.id),x:-25,z:-137,yaw:Math.PI/2});
+      u.startFight();
+    };
+    this.restore(0);
+    this.look=(i,d,x,y)=>{
+      const m=g.sleeperRig.cores[i].mesh, at=u.cores[i].center;
+      const eye=new T.Vector3(x,y,-1).normalize().multiplyScalar(d*(M.v==='p'?1.47:1))
+        .applyQuaternion(m.getWorldQuaternion(new T.Quaternion())).add(at);
+      eye.y=Math.max(g.terrain.heightAt(eye.x,eye.z)+.85,eye.y);
+      M.cam({pos:eye.toArray(),at:at.toArray(),fov:M.v==='p'?56:45});
+    };
+    if(!await M.until(()=>u.cores[0].exposed,100))throw Error('No exposed knuckle');
+    await M.step(3);
+  },
+  async take(key,M,A){
+    const g=A.g,u=g.uzur,i=key==='shut'?4:['heart','heart-rock','rib'].includes(key)?5:0;
+    const c=u.cores[i],m=g.sleeperRig.cores[i].mesh;
+    const hit=k=>c.takeDamage({attacker:g.player,kind:'pierce',amount:Math.round(c.maxHp*k),zone:'core'});
+    if(key==='far')await M.step(48);
+    if(key==='matte'){this.bloom=g.render.post.bloomEnabled;g.render.post.bloomEnabled=false;}
+    if(key==='strike'){g.render.post.bloomEnabled=this.bloom;hit(.42);await M.step(2);}
+    if(key==='scar')await M.step(20);
+    if(key==='muted'){this.flash=g.ui.settings.flash;g.ui.settings.flash=0;hit(.11);await M.step(2);}
+    if(key==='break'){g.ui.settings.flash=this.flash;await M.step(12);hit(2);await M.step(3);}
+    if(key==='part')await M.step(4);
+    if(key==='tumble')await M.step(8);
+    if(key==='fall')await M.step(10);
+    if(key==='spent')await M.step(131);
+    if(key==='rib'){
+      this.restore(5);
+      await M.step(443);
+      if(!c.exposed)throw Error('No rib opening');
+    }
+    if(key==='rib'){
+      const bed=u.shoulder.find('rib_l'), eye=bed.centre.clone(); eye.y+=1.6;
+      M.cam({pos:eye.toArray(),at:c.center.toArray(),fov:48});
+    }else if(i>=4)this.look(i,27,i===4?-.21:.21,-.12);
+    else if(key.startsWith('far'))this.look(i,99,-.35,-.11);
+    else this.look(i,22,-.41,.12);
+    const hide=key.endsWith('-rock'),original=m.children.map(part=>part.visible);
+    if(hide)for(const part of m.children)part.visible=false;
+    g.paused=true;
+    await M.step(2);
+    g.paused=false;
+    if(hide)m.children.forEach((part,index)=>part.visible=original[index]);
+    return {centre:c.center.toArray(),time:g.time.now,id:c.def.id,move:u.move,hp:c.hp,open:c.exposed,broken:c.broken,
+      bloom:g.render.post.bloomEnabled,flash:g.ui.settings.flash};
+  }
+});
+
 // Count courier pixels twice from the same camera, with and without
 // the Singer. Measure just the skinned body, excluding gear, particles
 // and loose cloth. This separates apparent size from occlusion.

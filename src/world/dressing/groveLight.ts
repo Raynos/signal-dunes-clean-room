@@ -50,27 +50,33 @@ const pigment=/* glsl */`
   vec3 V=normalize(cameraPosition-p);
   vec3 c=diffuseColor.rgb;
   if(vKind<1.5) {
-    // A chevron of old leaf bases. Sockets under the upper lip hold
-    // dust. Long cracks open along the fibres and die out at the scar.
+    // Old cuts follow two crossing helices, offset by a half turn of a
+    // single base. Broad plates catch the sky along a worn broken lip.
     vec2 uv=vLeaf;
-    vec4 grain=texture2D(uNoiseTex,uv*vec2(.48,.144));
-    vec4 pit=texture2D(uNoiseTex,uv*vec2(2.87,.39)+grain.rg*.31);
-    vec2 cell=uv+vec2(grain.a-.5,pit.b-.5)*.23;
-    cell.x+=.5*mod(floor(cell.y),2.);
-    vec2 q=fract(cell);
-    float side=abs(q.x-.5);
-    float v=q.y-.34*side;
-    float gap=1.-smoothstep(.013,.136,abs(v-.076));
-    float lip=1.-smoothstep(.047,.224,abs(v-.239));
-    float split=smoothstep(.415,.512,side)*(1.-smoothstep(.34,.87,q.y));
-    float k=1.-smoothstep(.06,.65,max(fwidth(uv.x),fwidth(uv.y)));
-    float splitF=abs(pit.r*.61+grain.g*.39-.515);
-    float narrow=(1.-smoothstep(.012,.072,splitF))*k;
-    float edge=(1.-.76*gap)*(1.-.54*split);
-    float bark=.28+grain.b*.72+pit.r*.67+.26*(grain.r-.5);
-    c*=bark*mix(1.,edge*(.78+.58*lip),k)*(1.-.48*narrow);
-    c+=vec3(.069,.032,.014)*lip*(.39+pit.b)*k;
-    float bump=(.012*lip-.013*gap-.008*split)*k+.013*grain.r+.008*pit.g-.003*narrow;
+    vec4 soil=texture2D(uNoiseTex,uv*vec2(.153,.069));
+    vec4 grain=texture2D(uNoiseTex,uv*vec2(.779,.353)+soil.rb*.29);
+    vec4 pit=texture2D(uNoiseTex,uv*vec2(4.32,1.38)+grain.rg*.41);
+    vec4 hairs=texture2D(uNoiseTex,vec2(10.51,.94)*uv+pit.ar*.28+grain.gr*.38);
+    vec2 torn=vec2(uv.x,uv.y*.51)+.44*(soil.gr-.5)+.21*(grain.ag-.5)+.066*(pit.br-.5);
+    vec2 cell=fract(vec2(torn.x+torn.y,torn.x-torn.y));
+    float lateral=cell.x+cell.y-1.;
+    float vertical=cell.x-cell.y;
+    float joint=min(min(cell.x,cell.y),min(1.-cell.x,1.-cell.y));
+    float cavity=1.-smoothstep(.006,.095,joint);
+    float lift=min(1.-cell.x,cell.y);
+    float lip=1.-smoothstep(.017,.166,abs(lift-.134));
+    float seam=abs(hairs.g*.64+pit.b*.36-.529);
+    float narrow=(1.-smoothstep(.013,.088,seam))*smoothstep(.316,.72,pit.g);
+    float k=1.-smoothstep(.135,.64,max(fwidth(uv.x),fwidth(uv.y)));
+    float closeBark=1.-smoothstep(.012,.39,max(fwidth(uv.x),fwidth(uv.y)));
+    float chalk=smoothstep(.56,.76,soil.b*.45+pit.a*.35+grain.a*.31);
+    float comb=clamp(.11+grain.r*.43+pit.r*.84+.7*hairs.a+.58*(soil.b-.5),.23,1.89);
+    float bark=(1.-.24*abs(lateral))*(1.-.17*vertical);
+    if(vKind>.5) {cavity*=.26;lip*=.27;}
+    c*=comb*mix(1.,bark*(1.-.79*cavity)*(.86+.8*lip),k)*(1.-.45*narrow*closeBark);
+    c=mix(c,vec3(.57,.363,.213)*(.43+.88*hairs.g),chalk*.33);
+    c+=vec3(.038,.021,.01)*k*lip*pit.a;
+    float bump=(.013*lip-.017*cavity+.007*vertical)*k+.018*grain.r+.013*pit.g+.004*hairs.r-.002*narrow;
     vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);
     vec3 s=cross(b,normal),t=cross(normal,a);
     float detP=dot(a,s);
@@ -90,13 +96,13 @@ const pigment=/* glsl */`
     // the back. A folded edge reflects a thin cool line from the sky.
     float fold=fibre.b-.5;
     normal=normalize(normal+vec3(.37,.16,.2)*fold);
-    c=mix(c,c*vec3(1.69,1.04,.57),clamp(fibre.g,0.,1.));
-    c*=.34+fibre.r*.97;
+    c=mix(c,c*vec3(1.46,1.05,.61),clamp(fibre.g,0.,1.));
+    c*=.38+fibre.r*1.08;
     float through=max(0.,dot(-wN,uSunDir));
     float shine=pow(max(0.,dot(reflect(-uSunDir,wN),V)),18.);
     float farSide=pow(max(0.,dot(-V,uSunDir)),3.2);
     float shade=terrainShadow(p,p.y-.46);
-    totalEmissiveRadiance+=(c*vec3(1.,1.01,.48)*(.16+.13*farSide)*through
+    totalEmissiveRadiance+=(c*vec3(1.,1.01,.48)*(.21+.184*farSide)*through
       +vec3(.094,.091,.056)*shine)*uSunColor*shade;
   }
   diffuseColor.rgb=c;`;

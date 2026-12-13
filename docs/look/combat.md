@@ -542,3 +542,30 @@ The paired plumes originate on either side of the segment that actually crosses 
 ### Rematch and the six targets
 
 The [first rematch](combat-proof/rematch.md) on a27afd0 ended at full health with seven confirmed support transfers. It also exposed three view defects in the flight to the rib, the chest sight and the first sight line from the memory arrival.
+
+#### Brief • blue quartz in the joints
+
+The [ram](combat-proof/rematch-ram.jpg) and [rib](combat-proof/rematch-shot.jpg) expose a broad additive disc and a flat centre competing with the reticle. The old core was drawn up to six radii closer to the eye than the contact. Use one distinct quartz growth per joint. It should sit in a weathered cut with the lower planes in shadow and narrowly lit cleavage edges against the warm rock. Keep a cold silhouette on open joints beyond bow range without a second outline through the arm. Sealed joints must read differently from a broken socket. Break the actual shape along visible seams, carrying the fragments away from the moving limb and leaving the spent bed behind. The room light stays outside this change.
+
+Following the graphics bible §§4.1–4.2, 4.10, 9.1, 9.1b, 9.3, 9.5c and 11.3, compare a fixed far and near lens before and after with a second exposure of the rock alone. Keep bloom and flash independent from the legible form. Include a muted contact, the first open, a damaged hit, a split, actual motion and a left-rib view across to the right chest. Use real contact points and the running boss for every lens. Stage damage and framing for this comparison and use a separate hands-on pass for player sight.
+
+#### Contact and break • quartz
+
+The [original](combat-proof/joint-before.jpg) and [current](combat-proof/joint.jpg) desktop wrist share the exact camera at 22 m. On the first new take a separate flat plate around the mineral fought the silhouette of the arm. I discarded it. The actual surfaces of the limb now carry the reflected light and spreading fractures. They use bone-space addresses so another passing arm stays clear of them. Prisms and small inclusions seat in the rock itself. No forward depth offset. The glow changes on the cut edge, and the rib sight looks at the actual underside of the other core.
+
+A real hit releases outer splinters at different levels of damage. The [break at 250 ms](combat-proof/fracture.jpg) and [spent joint at 2.6 s](combat-proof/spent.jpg) are from the landscape lens. The wrist rises about eight metres in the first 400 ms. The moving rock overtook the first loose pieces in an early take. The pieces now inherit the limb velocity and respond when the rising face catches up. The flight is cosmetic. The individual pieces rotate in world space, test their vertices against the ground, cool, sink and retire. No collision added to the climb. The incoming glass, the broken stubs and the moving pieces use one draw per joint. The original used two.
+
+The numbers below compare each shot with an additional exposure in the same paused frame hiding that joint. Count a changed pixel when the difference in at least one encoded channel reaches 16/255. Cyan also requires B − R > 24 and G − R > 12. Blue above 247 is counted only on changed pixels. All percentages are fractions of the full frame. The luma percentiles use only changed pixels. JPEG comparison includes visible spill and does not measure radiant energy.
+
+| View | Changed | Cyan | Blue >247 | Luma p10 / p50 / p90 |
+| --- | ---: | ---: | ---: | --- |
+| Original arm, 22 m | 50.80% | 29.48% | 3.96% | 91 / 174 / 220 |
+| Arm, 22 m | 16.71% | 11.28% | 0.16% | 68 / 128 / 183 |
+| Original arm, 99 m | 2.34% | 1.17% | 0.20% | 110 / 192 / 221 |
+| Arm, 99 m | 0.82% | 0.49% | 0.01% | 78 / 138 / 186 |
+| Original chest, 27 m | 50.94% | 33.31% | 3.17% | 84 / 156 / 204 |
+| Chest, 27 m | 13.56% | 10.91% | 0.02% | 57 / 102 / 175 |
+
+Run the proof/mineral lens on d,p,l without HUD. Then run `node tools/look/mineral.mjs OUT/proof/mineral-*-rock.jpg`. On 571f996 plus these changes there were zero capture errors in 18 stepped frames × 3 layouts. At the long mark cyan covered 0.49% in portrait and 0.36% in landscape. The matte frame turns bloom off while the courier is still. The muted frame sets flash to zero before an actual damaging hit. These are high-tier desktop and middle-tier emulated mobile captures with staged damage and viewpoints. In the original desktop take the phase change required manually stepping the media clock. The fixture now steps 443 ticks and matches those original times, centres and camera components within 0.00001.
+
+Four mineral tests cover closed cuts, independent motion, retirement and restore at 30, 60 and 120 Hz. A separate integrated boss test aligns all six centres, hits sealed and open joints and restores one break. It passed with all four moving first-rib cases. No new claim about handset performance.

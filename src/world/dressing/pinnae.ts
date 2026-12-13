@@ -25,18 +25,18 @@ export interface Leaflet {
 export function makeSpray(index:number) {
   const rng=mulberry32(4311+index*133);
   const spray:Leaflet[]=[];
-  const count=[48,57,52,44][index];
+  const count=[61,68,58,56][index];
   for(const side of [-1,1]) {
     const warm=rng()*.12;
     for(let j=0;j<count;j++){
       if(rng()<.046)continue;
       const k=(j+rng()*.54)/count;
-      const start=.138+k*.811;
+      const start=.151+k*.796;
       const fan=Math.pow(Math.sin(Math.PI*(.098+k*.902)),.58);
       const reach=(.698+.254*rng())*fan*(1.-.21*k);
-      const sweep=(.034+.121*k+.067*rng())*fan;
-      const width=(.36+rng()*.58)*.81/count;
-      const turn=(rng()-.61)*.052*fan;
+      const sweep=(.051+.109*k+.039*rng())*fan;
+      const width=(.318+rng()*.42)*.91/count;
+      const turn=(-.034+(rng()-.54)*.027)*fan;
       const twist=(rng()-.5)*.09;
       spray.push({side,start,reach,width,sweep:Math.min(sweep,.99-start),turn,twist,
         sun:.48+.49*rng(),warmth:warm+rng()*.24+(j<5?.144:0)});

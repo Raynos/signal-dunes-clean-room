@@ -4,6 +4,11 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Under the date palms](docs/look/critic/r17/README.md). On `a054b20` all 807 tests in 79 files passed in a clean checkout. Type checking and production build passed with the existing 5.24 MB chunk warning. Later changes include a [shared cuff](docs/look/courier-view.md), [core geometry](docs/look/combat.md) and more irregular weathering on the trunk. The [keyboard memory](docs/look/combat-proof/rematch.md) on `a27afd0` cleared the left route in 195.84 seconds of score time. That pilot knew the route. Its first overlapping wave sample was at altitude. The airborne pursuit after the leap can still cover the upper-right view.
+
+The [reverse views](docs/LOOK.md#at-the-water-before-the-first-wind) caught the heaviest scene around the pool. Keep those views while adding the moving water, contact shadows and fine close geometry. Check the new stall, crest, rock and market on both mobile orientations. Human review and handset measurements remain open.
+
+
 [What Patience hears](docs/look/critic/r16/README.md) and [what changes under the saddle](docs/LOOK.md#a-sound-on-the-left). The ear follows buried traffic, the neck counters a stop and four measured feet drive the hoof sounds and prints. At `975a1da` a detached checkout passed 787 tests in 75 files, type checking and production build. The 5.23 MB chunk warning remains. Through `0352dba` the new seat passed 16 focused checks and the TypeScript build. The [forge contact](docs/look/audio.md) is audible. The [Singer hint](docs/look/ui.md) moved clear of the driver.
 
 At Lastwater, inspect the [work order for the grove and the pool](docs/LOOK.md#at-the-water-before-the-first-wind) against the registered well target. Guard the wide Nettle bench, Supply climb and Narrows in addition to the plaza views. Check the Singer’s descent and the route from the western shoulder together. The portrait tip needs another pass through the crest.
