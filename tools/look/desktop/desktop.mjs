@@ -21,13 +21,27 @@ const read=`(()=>{
     selected:g.interact?.nearest&&{x:g.interact.nearest.x,z:g.interact.nearest.z},
     choices:g.dialog?.current?.choices?.map(c=>({tag:c.tag,label:c.text}))??s.choices,
     burst:{ready:g.rpg.skillReady('signal_burst'),left:g.rpg.cooldownLeft('signal_burst'),spires:g.rpg.spiresLit},
+    canCall:s.quest==='main_09_mountain_walks'||s.mountain?g.singer.callerUsableHere():false,
+    wagon:s.quest==='main_09_mountain_walks'||s.mountain?(()=>{
+      const wagon=g.happenings.intercept;
+      if(!wagon)return null;
+      const way=g.quests.getWaypoints().find(v=>v.questId==='hap_caravan_intercept');
+      const next=way&&g.routes.routeTo({...way,id:way.questId,name:way.label})?.next;
+      return {next,status:wagon.status,seconds:wagon.seconds,centre:wagon.position,sheltered:wagon.sheltered};
+    })():null,
+    finale:s.mountain?(()=>{
+      const u=g.uzur;
+      return {state:u.state,yaw:u.yaw,moveT:u.moveT,rams:u.log.rams,breaks:u.log.coreBreaks,
+        ground:g.terrain.heightAt(s.x,s.z),speed:g.singer.speed,safe:g.singer.riderInvulnerable,wear:u.bearing.feet.map(f=>f.fall),
+        hp:u.cores.map(c=>Math.round(c.hp)),cover:g.wakes.sample(s.x,s.z,{}).sheltered};
+    })():null,
     choir:s.cantor?(()=>{
       const c=g.dungeon.cantor;
       return {baton:c.score.baton,arm:c.score.arm,counter:c.counter,swings:c.score.swings,breaths:c.score.breaths};
     })():null,
     windlass:(()=>{const a=g.interact.get('pulpit_windlass');return a&&{x:a.x,y:a.gy,z:a.z};})(),
     saved:JSON.parse(localStorage.getItem('signal-dunes.save.v2'))?.sections?.rest?.stop,
-    complete:g.journey?.completed,singerPrompt:g.singer?.prompt,
+    complete:g.story?.has('game_complete'),singerPrompt:g.singer?.prompt,
     overlay:document.querySelector('.sd-ui .w-prompt')?.textContent,
     high:g.actors.list.filter(a=>a.tag&&a.alive&&a.faction==='hostile'&&a.targetable!==false&&Math.abs(a.pos.y-s.y)>=9&&a.pos.distanceTo(m.pos)<68)
       .map(a=>({...a.pos,d:Math.hypot(a.pos.x-s.x,a.pos.z-s.z),name:a.name,id:a.id,tag:a.tag,hp:a.hp,aimPoint:a.aimPoint(m.pos.clone())})),
@@ -41,6 +55,7 @@ export class Desktop {
   start=Date.now();
   index=0;
   timing={};
+  lastSim=0;
   constructor(page,dir){
     this.page=page;
     this.dir=dir;
@@ -97,18 +112,26 @@ export class Desktop {
       this.mark('session');
       await ab(this.session,'get','url');
     }
-    return this.page.eval(read,4500);
+    const state=await this.page.eval(read,4500);
+    this.lastSim=state?.now??this.lastSim;
+    return state;
   }
   async shot(name){
     const stem=`${this.start}-${String(++this.index).padStart(3,'0')}-${name}`;
     writeFileSync(resolve(this.dir,stem+'.jpg'),await this.page.shot(1280,800,1,90));
+    this.log('shot',{at:this.lastSim,name:stem});
     return stem;
   }
   async checkpoint(name){
     const data=await this.page.eval('localStorage.getItem("signal-dunes.save.v2")');
-    if(data)writeFileSync(resolve(this.dir,`${this.start}-${this.index}-${name}.json`),data);
+    if(!data)return;
+    const file=`${this.start}-${this.index}-${name}.json`;
+    writeFileSync(resolve(this.dir,file),data);
+    const disk=JSON.parse(data);
+    this.log('save',{at:this.lastSim,file,world:disk.world,completed:disk.sections?.journey?.completed});
   }
   async key(code,down){
+    this.log('key',{at:this.lastSim,code,down});
     await this.page.send('Input.dispatchKeyEvent',{type:down?'keyDown':'keyUp',key:codeName(code),code});
   }
   async move(...keys){
@@ -124,6 +147,7 @@ export class Desktop {
   }
   async pointer(button){
     if(button===this.mouse)return;
+    this.log('mouse',{at:this.lastSim,x:this.x,y:this.y,button});
     const mouse=async(type,b,buttons)=>this.page.send('Input.dispatchMouseEvent',{
       type,x:this.x,y:this.y,button:b,buttons,clickCount:1,
     });
@@ -138,6 +162,7 @@ export class Desktop {
   }
   async point(x,y){
     this.x=x;this.y=y;
+    this.log('move',{at:this.lastSim,x,y});
     await this.page.send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y,buttons:this.mouse==='left'?1:this.mouse==='right'?2:0});
   }
   async look(yaw,pitch,scale=1){
