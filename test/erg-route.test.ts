@@ -204,3 +204,30 @@ it('walks back down the stone traverse without taking away the nearby slide', ()
     expect(d.rpg.hp).toBe(d.rpg.maxHp);
   } finally { d.close(); }
 },30_000);
+
+it.each([[-100.57,112.80],[-102.14,115.62],[-102.87,106.2]])('walks around the far arch pier and reaches the Erg runout from (%f,%f)', (x,z) => {
+  const previous = { dungeon:G.dungeon, camels:G.camels };
+  const d = new Duel(x,z,3,[],60);
+  G.dungeon = { inside:false };
+  G.camels = { riding:false };
+  const routes = new Routes(), p = d.motor.pos;
+  const purpose = { x:-176, z:196, name:'Clear the spire grounds', near:25 };
+  const stations = new Set<string>();
+  try {
+    for (let i=0; i<60*16 && Math.hypot(p.x+126,p.z-125)>2; i++) {
+      const route = routes.routeTo(purpose)!;
+      expect(route.blocked,p.toArray().join(',')).toBe(false);
+      const next = route.next;
+      if (next.id) stations.add(next.id);
+      d.aim.set(next.x,p.y+1.55,next.z);
+      d.walk(0,1);
+      d.frame();
+    }
+    expect([...stations]).toEqual(['threadneedle_arc','threadneedle_traverse']);
+    expect(Math.hypot(p.x+126,p.z-125),p.toArray().join(',')).toBeLessThan(2.5);
+    expect(d.rpg.hp).toBe(d.rpg.maxHp);
+  } finally {
+    d.close();
+    Object.assign(G,previous);
+  }
+},30_000);

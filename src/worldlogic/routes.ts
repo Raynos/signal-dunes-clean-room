@@ -11,7 +11,7 @@ import type { Waypoint } from '../quests/questSystem';
 import type { CaravanIntercept } from '../quests/happenings';
 import { DUNGEON_SITES, ERG_REST } from './sites';
 import { watchChuteSpine } from '../world/dressing/watchChute';
-import { ERG_RUNOUT, RAZOR_RIDE_STOP, RAZOR_TRAIL, RAZOR_WAYMARKS, THREADNEEDLE_TRAVERSE, razorTrailDistance, threadneedleTraverseDistance } from '../world/razorTrail';
+import { ERG_RUNOUT, RAZOR_RIDE_STOP, RAZOR_TRAIL, RAZOR_WAYMARKS, THREADNEEDLE_EAST_ARC, THREADNEEDLE_TRAVERSE, razorTrailDistance, threadneedleTraverseDistance } from '../world/razorTrail';
 import { PULPIT_HOIST } from '../world/pulpitHoist';
 import {
   MARROW_ACCESS, MARROW_BONE_LINE, SPIRE_ACCESSES, SPIRE_PLATFORM_RISE, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess,
@@ -233,7 +233,7 @@ export class Routes {
       (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
     const direct = c?.route.next;
-    const preciseTurn = direct?.id === 'cradle_draw' || direct?.id === 'razor_downhill' || direct?.id?.startsWith('erg_haul_') ||
+    const preciseTurn = direct?.id === 'cradle_draw' || direct?.id === 'threadneedle_arc' || direct?.id === 'razor_downhill' || direct?.id?.startsWith('erg_haul_') ||
       direct?.name === 'Dismount and climb the windward shoulder';
     const cacheRange = preciseTurn ? .55 : from.floor === 'surface' ? 4 : 1.75;
     if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && final.near === c.final.near && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < cacheRange && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
@@ -438,7 +438,7 @@ export class Routes {
     const close = (p: RoutePoint) => p.name === 'Line up with Hask’s gate' ? dist2(from,p) < .65
       : p.id === 'cradle_draw' ? dist2(from, p) < .75
       : p.id === 'razor_waymark' || p.id === 'razor_downhill' ? dist2(from,p) < 2.25
-      : p.id === 'threadneedle_traverse' ? dist2(from,p) < .9
+      : p.id === 'threadneedle_traverse' || p.id === 'threadneedle_arc' ? dist2(from,p) < .9
       : p.name === 'Climb the windward shoulder' && p.z < 86
       ? dist2(from, p) < 1.15 && Math.abs(from.y - p.y) < 1.5
       : within(from, p, p.floor === 'surface' ? (p.name.includes('chute') ? 3 : 1.5) : 1.7);
@@ -457,6 +457,8 @@ export class Routes {
     const haulway = this.ergHaulway(from, final, mounted);
     if (haulway) return haulway;
     if (dist2(final, POI.spire_erg) > 32) return null;
+    const aroundPier = !mounted && this.threadneedleEast(from, final);
+    if (aroundPier) return { path:aroundPier };
     const lowerBank = from.x > -124 && from.z < 124.5 && from.z > 114 && from.y < 26;
     const runout = lowerBank ? null : this.ergRunout(from, final, mounted, !mounted && this.onThreadneedleFace(from));
     if (runout) return { path: runout };
@@ -490,6 +492,24 @@ export class Routes {
     path.push(...ridge.path);
     const arrival = this.ergRunout(path.at(-1)!, final, false, true);
     return arrival ? { path: [...path, ...arrival], action: ridge.action } : null;
+  }
+
+  private threadneedleEast(from: RoutePoint, final: RoutePoint): RoutePoint[] | null {
+    const {x,z} = from;
+    if (x < -107.9 || x > -94 || z < 103.8 || z > 125 ||
+      (x <= -103.15 && z < 119.8) || threadneedleTraverseDistance(x,z) < 1.4) return null;
+    const arc = THREADNEEDLE_EAST_ARC.map(([tx,tz]) => ({
+      ...point(tx,tz,'Curve around the far pier'), id:'threadneedle_arc',
+    }));
+    const start = z < 116.25 ? 0 : z < 119.9 ? 1 : x > -103.65 ? 2 : x > -106.35 ? 3 : arc.length;
+    const stone = THREADNEEDLE_TRAVERSE.map(([tx,tz]) => ({
+      ...point(tx,tz,'Cross the exposed stone below Threadneedle'), id:'threadneedle_traverse',
+    }));
+    const approach = this.surfacePath(from,arc[start] ?? stone[0]);
+    if (!approach) return null;
+    const path = arc[start] ? [...approach,...arc.slice(start + 1),...stone] : [...approach,...stone.slice(1)];
+    const arrival = this.ergRunout(path.at(-1)!,final,false);
+    return arrival ? [...path,...arrival] : null;
   }
 
   private ergHaulway(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; action?: RoutePoint } | null {
