@@ -299,6 +299,7 @@ export class Enemy extends Actor {
   /** A surfacing fin can remain in the lens while its buried body ignores new hits. */
   trackable = false;
   saddleOpen = true;
+  lashSocket?: THREE.Vector3;
 
   deadT = -1;
 

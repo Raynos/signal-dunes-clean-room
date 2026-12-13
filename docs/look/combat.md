@@ -73,7 +73,7 @@ Static dressing builds at enemy boot through `buildHuntSites`. One group per are
 | Skull eye | −182, −166.5 with shelf 5.6 m above the sand |
 | Salt pillars | 118, 91 and 127, 79 and 109, 80 |
 | Kestrel shade roofs | 208, 68 and 222, 65 |
-| Red Gate shelters | 187, 3.4 and 193, −7.3 |
+| Red Gate shelters | 181, −6.75 and 200, 3.14 |
 
 ## Red Gate drill
 
@@ -241,3 +241,11 @@ Focused physics tests on a flat court and empty chamber, without art, passed. Al
 Fixed 1440 × 900 q3, frames 200 and 244, road, low and north. The old vertical extrusion left an edge-on sliver in /tmp/combat-evidence/rift5/proof/slabs-side-d-244.jpg. Stepped independent blocks in rift6 left small unsupported stones when the light came through. Connecting both profiles in the order they were generated produced alternating teeth in rift9. Linking vertices to the previous bed on the **same side** of the fracture gave the two tapering edges in /tmp/combat-evidence/rift10/proof/slabs-side-d-244.jpg and slabs-d-200.jpg. From below (slabs-low-d-244.jpg) the escarpment has an overhang and casts relief on the fresh face. All three takes completed without script errors.
 
 The original 8,390 triangles of the summit remain the complete draw until release. The fresh faces increase that to 31,656 during the reveal, one draw in each of the stone and sun passes. FX follows three actual crest points per slab and emits scree once per crossing. Rehearsing the 62-second approach at 30 Hz produced 733 shales and 21 visible ground crossings. Over 1,860 poses the largest absolute axis on the breaking shell was 247.607 m, the largest lateral step was 1.417 m and all 24 slabs disappeared at least 6.139 m below the terrain. Typecheck passed.
+
+## At the edge of the Red Gate
+
+The stone toes of both cliffs extend under the old stage positions. Rays from the middle of the road hit the south face 3 m from centre, before reaching the hand. A shelf inside a cliff can make a plausible landing in a simulation while its actor is buried from view. Move to the west and east ends of the opening and require a clear sightline across both platforms, three lateral positions at three heights apiece. The test casts to a real platform, lands, waits for the next turn, launches from that roof and catches the shoulder before it reaches the point of departure. The lash, cord and range check follow the same right shoulder, including the fall from the tack. Twelve scuffs on the outside of the second turn lead the path before the rider commits.
+
+At 30 / 60 / 120 Hz the west catch took place with 6.51 / 6.27 / 5.94 m in front of the camel, each with no damage taken. The forward catch gives 2.72 s on the sand. A normal catch after either pass gives 1.8 s. A real catch now writes Story, including a save round trip. Exposure near the edge of the field is based on the player's position. At 22 m warn which way to turn, outside 27 m require 4.4 s out of the yard to leave. The captain backs in when his own recovery takes him wide. Earlier, his own motion past 22 m reset his health. Re-entry after 3.72 s preserved the duel at all three rates. The five on-foot checks at each rate compare three crossings with a late stand and an early dodge. A leap clears the low thrust, a slide ducks the feint's return, stepping across the locked lane beats the long lunge. A successful read buys .76 s and a stronger counter.
+
+The real-collision hunts suite passed 38 cases. The equipped, level-ten logical-input saddle route ended at 81.57 s, the mounted archery route at 139.03 s, both on the first life. These checks do not measure discoverability or turn speed on a real device. The touch pilot's report also showed inactive riders crowding the first approach. The targeting filter now keeps a retreating caravan escort out of the assisted cast, lock and flick during the duel. Free shots and sweeping attacks can still hit bodies in the line.

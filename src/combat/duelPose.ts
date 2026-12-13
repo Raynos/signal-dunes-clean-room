@@ -57,7 +57,7 @@ export class RuskPose {
       this.bow=.13*set-.41*drive-.23*bluff;
       extend=-.32*set+.75*drive+.23*bluff;
       across=.18+(feint?1.05*set-2.31*drive:-.29*set);
-      angle=.38-.33*set-.16*drive-.15*bluff;
+      angle=.38-.33*set-(p.beat==='rusk_heel' ? .31 : feint ? .035 : .16)*drive-.15*bluff;
     }
     const h=p.mounted ? .73 : 1.77, w=.286;
     const x=-Math.sin(this.lean)*.69, y=h+.69*(Math.cos(this.bow)*Math.cos(this.lean)-1);

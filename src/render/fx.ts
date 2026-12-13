@@ -755,6 +755,21 @@ export class Fx {
         this.ring(x,y,z,1.8,0.6,_c.r*1.4,_c.g*1.4,_c.b*1.4);
         this.sparks(x,y,z,8,_c.r*2,_c.g*2,_c.b*2,3,0,1,0);
         break;
+      case 'rusk_skid': {
+        const yaw=e.yaw??0;
+        const vx=-Math.sin(yaw)*s, vz=-Math.cos(yaw)*s;
+        const sand=this.sand;
+        for(let j=0;j<6;j++){
+          const spread=rnd(-.45,.45), speed=rnd(1.36,5.7);
+          this.dust.add(x-vz*spread,y+.06,z+vx*spread,vx*speed,rnd(.55,1.42),vz*speed,
+            rnd(.38,.61),rnd(.025,.042),.01,sand.r*1.8,sand.g*1.36,sand.b*.91,1,CHIP,8,.23);
+        }
+        this.dust.add(x,y+.13,z,vx*2,.32,vz*2,.61,.24,.82,sand.r,sand.g*.76,sand.b*.61,.29,PUFF,.3,.35);
+        break;
+      }
+      case 'rusk_break':
+        this.sparks(x,y,z,9,2.45,1.5,.56,3.4*s,0,.55,0);
+        break;
       case 'rusk_fall':
         this.sparks(x,y,z,5,2.4,1.55,0.71,2.8,dx,0.2,dz);
         break;

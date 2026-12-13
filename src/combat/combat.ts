@@ -25,12 +25,12 @@ import { WATERSKIN_HEAL } from '../rpg/stats';
 import type { ResolvedWeapon, WeaponSlotId } from '../rpg/rpg';
 import type { WeaponProc } from '../rpg/items';
 import { COMBAT_TUNING as T } from './tuning';
-import { LashAim, type LashAnchor, type LashChoice } from './lash';
+import { lashPoint, LashAim, type LashAnchor, type LashChoice } from './lash';
 import { Footwork } from './footwork';
 import { AimAssist } from './aimAssist';
 import type { ProjectileView } from './projectiles';
 import {
-  defenceOf, emit, enemyIdOf, fx, fxClear, fxo, haptic, rayZone, hitStop, impactFxFor, isMountedRider, isPlayerTarget,
+  canFocus, defenceOf, emit, enemyIdOf, fx, fxClear, fxo, haptic, rayZone, hitStop, impactFxFor, isMountedRider, isPlayerTarget,
   isYankable, shake,
 } from './util';
 
@@ -736,7 +736,7 @@ export class Combat implements CombatApi {
     let bestS = Infinity;
     const cone = T.softConeDeg * DEG;
     for (const a of actors.list) {
-      if (!isPlayerTarget(a, T.hitNeutral)) continue;
+      if (!isPlayerTarget(a, T.hitNeutral) || !canFocus(a)) continue;
       const dx = a.pos.x - _o.x, dz = a.pos.z - _o.z;
       const dy = a.pos.y - m.pos.y;
       if (Math.abs(dy) > 4 + a.height) continue;
@@ -972,7 +972,7 @@ export class Combat implements CombatApi {
     a.moveScale = WHIP.attackMoveScale;
     const m = G.motor;
     a.yaw = m.yaw = yawOf(tgt.pos.x - m.pos.x, tgt.pos.z - m.pos.z);
-    tgt.aimPoint(a.whipTarget);
+    lashPoint(tgt,a.whipTarget);
     this.pullCd = pl.cooldown;
     this.whipOut(a.whipTarget);
   }
@@ -1265,7 +1265,7 @@ export class Combat implements CombatApi {
     const pl = G.player as Actor;
     if (!t || !t.alive) { this.whipBack(); return; }
     const m = G.motor;
-    t.aimPoint(this.whipLatch);
+    lashPoint(t,this.whipLatch);
     this.whip.phase = 'latched';
     this.whip.t = 0;
     this.latchedActor = t;
@@ -1322,7 +1322,7 @@ export class Combat implements CombatApi {
     shake(0.12, 0.2);
     haptic('light');
     if (grip.anchor?.catch?.()) { this.whipBack(); return; }
-    const opts = { popUp: grip.anchor?.popUp ?? WHIP.grapple.popUp, follow: !!grip.anchor || grip.lip?.kind === 'boss' };
+    const opts = { popUp: grip.anchor?.popUp ?? grip.lip?.popUp ?? WHIP.grapple.popUp, follow: !!grip.anchor || grip.lip?.kind === 'boss' };
     const ok = m.startGrapple(grip.anchor?.landing ?? grip.pos, opts);
     if (!ok) this.whipBack();
   }
@@ -2134,6 +2134,7 @@ export class Combat implements CombatApi {
   // =============================================================================================
 
   private canTrack(actor: Actor) {
+    if (!canFocus(actor)) return false;
     return isPlayerTarget(actor, T.hitNeutral) || (actor.alive && actor.faction === 'hostile'
       && !!(actor as Actor & { trackable?: boolean }).trackable);
   }
@@ -2170,7 +2171,7 @@ export class Combat implements CombatApi {
     this.getAim(_aimO, _aimD);
     const duel = G.threats?.duel;
     if (duel?.trackable && this.canTrack(duel) && duel.pos.distanceTo(G.motor.pos) < T.lockRange) return duel;
-    const filt = (a: Actor) => isPlayerTarget(a, T.hitNeutral);
+    const filt = (a: Actor) => isPlayerTarget(a, T.hitNeutral) && canFocus(a);
     const r = actors.inCone(_aimO, _aimD, T.lockRange, T.lockConeDeg * DEG, filt);
     if (r) return r.actor;
     _aimD.y = 0;
@@ -2225,7 +2226,7 @@ export class Combat implements CombatApi {
     let best: Actor | null = null;
     let bestA = Infinity;
     for (const a of actors.list) {
-      if (a === lt || !isPlayerTarget(a, T.hitNeutral)) continue;
+      if (a === lt || !isPlayerTarget(a, T.hitNeutral) || !canFocus(a)) continue;
       const d = Math.hypot(a.pos.x - m.pos.x, a.pos.z - m.pos.z);
       if (d > T.lockRange) continue;
       const da = angleDelta(cur, yawOf(a.pos.x - m.pos.x, a.pos.z - m.pos.z));
@@ -2241,7 +2242,7 @@ export class Combat implements CombatApi {
     if (this._stance === 'ranged') {
       this.softTarget = this.aim.target;
       if (!this.softTarget && G.actors && G.cam) {
-        const r = G.actors.raycast(G.cam.aimOrigin, G.cam.aimDir, 120, (a) => isPlayerTarget(a, T.hitNeutral), this.aim.pad);
+        const r = G.actors.raycast(G.cam.aimOrigin, G.cam.aimDir, 120, (a) => isPlayerTarget(a, T.hitNeutral) && canFocus(a), this.aim.pad);
         this.softTarget = r ? r.actor : null;
       }
       return;
@@ -2309,7 +2310,7 @@ export class Combat implements CombatApi {
       if (this.acting && a.slot === 'whip') {
         dur = a.type === 'grapple' ? a.windup : a.type === 'whipPull' ? a.windup + a.active : a.windup + a.active;
         el = a.t;
-        if (a.target && a.type !== 'grapple' && a.target.alive) a.target.aimPoint(this.whipLatch);
+        if (a.target && a.type !== 'grapple' && a.target.alive) lashPoint(a.target,this.whipLatch);
       } else {
         this.whipBack();
         return;
@@ -2323,7 +2324,7 @@ export class Combat implements CombatApi {
     } else if (w.phase === 'latched') {
       const holdPull = this.acting && a.type === 'whipPull' && a.t < a.windup + a.active + T.whipPullHold;
       const holdGrapple = m.state === 'grapple' || (this.acting && a.type === 'grapple' && this.phase() !== 'recovery');
-      if (holdPull && this.latchedActor?.alive) this.latchedActor.aimPoint(this.whipLatch);
+      if (holdPull && this.latchedActor?.alive) lashPoint(this.latchedActor,this.whipLatch);
       else if (!holdPull && !holdGrapple) { this.whipBack(); return; }
       w.t = clamp01(w.t + dt * 3);
       w.tip.copy(this.whipLatch);
