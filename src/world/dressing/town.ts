@@ -22,6 +22,7 @@ import { fennMarket } from './lastwaterMarket';
 import { approachBands, finishTownDetail, gatePier, gateTextile, tradeCanopy, type HouseStyle } from './lastwaterArchitecture';
 import { braskForge, nettleBench, wellHead } from './lastwaterTrades';
 import { loomPanel } from './shelter';
+import { oilLantern, streetLamp } from './lastwaterFixtures';
 
 const WALL_R = 46.5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -171,7 +172,7 @@ export function buildTown(parent: THREE.Object3D): Area {
         const px = -0.9 + (i % 5) * 0.45 + (r() - 0.5) * 0.1, py = 0.95 + Math.floor(i / 5) * 0.62 + (r() - 0.5) * 0.1;
         b.add(boxGeo(0.3 + r() * 0.1, 0.4 + r() * 0.1, 0.012), M(px, py, -0.05, 0, 0, (r() - 0.5) * 0.25), { color: i === 2 ? PAL.madder : [0xe6d8b8, 0xd8c8a0, 0xcbb88c][i % 3], surf: S.CLOTH, ground: null, sway: 0.02 });
       }
-      lanternBody(b, 1.15, 2.05, -0.2);
+      oilLantern(b, 1.15, 2.05, -0.2, 1.06, true);
     });
     A.solid(2, y0 + 1.1, 12, 1.2, 1.1, 0.1);
   }
@@ -197,7 +198,7 @@ export function buildTown(parent: THREE.Object3D): Area {
     b.box(hx, A.h(hx, hz) + (i > 1 ? 0.6 : 0), hz, 1.2, 0.6, 0.8, { color: PAL.straw, surf: S.CLOTH, ry: i * 0.3, ao: 0.2, tint: 0.1 });
   }
   goods(A, 17.4, 9.4, 4, 0.8);
-  lampPost(A, 18.2, 0.4, 3.2, 0.6);
+  streetLamp(A, 18.2, 0.4, 3.2, 0.6);
 
   // ---- practice yard (the first-weapon tutorial) -----------------------------------------------
   fence(A, [[17.2, 28.2], [17.2, 34.2], [24.6, 34.4]], { h: 1.0, collide: true });
@@ -342,11 +343,11 @@ export function buildTown(parent: THREE.Object3D): Area {
   }
 
   // lamps and small life at street corners
-  lampPost(A, -8.6, 26.4, 3.2, 1.2);
-  lampPost(A, -6.2, 0.6, 3.2, 2.4);
-  lampPost(A, -14.4, 6.0, 3.0, 0.3);
-  lampPost(A, 12.4, 14.2, 3.2, -1.2);
-  lampPost(A, -0.4, 47.2, 3.2, 0.2);
+  streetLamp(A, -8.6, 26.4, 3.2, 1.2);
+  streetLamp(A, -6.2, 0.6, 3.2, 2.4);
+  streetLamp(A, -14.4, 6.0, 3.0, 0.3);
+  streetLamp(A, 12.4, 14.2, 3.2, -1.2);
+  streetLamp(A, -0.4, 47.2, 3.2, 0.2);
   potCluster(A, -4.8, -0.6, 5, 0.6);
   potCluster(A, 5.9, 18.6, 4, 0.5);
   goods(A, 11.5, -6.2, 4, 0.9);
@@ -405,7 +406,7 @@ function townGate(A: Area, detail: Batch, x: number, z: number, yaw: number, col
         color: 0x1a1410, surf: S.VOID, ry: face < 0 ? Math.PI : 0,
       });
       for (let k = 0; k < 3; k++) b.add(cylGeo(0.08, 0.08, 4.4, 6), M(-0.9 + k * 0.9, 5.3, -2.2, 0, Math.PI / 2), { color: PAL.woodDark, surf: S.WOOD, ground: null });
-      lanternBody(b, -s * 1.75, 3.0, 1.2, 1.3);
+      oilLantern(b, -s * 1.75, 3.0, 1.2, 1.3, false);
       b.box(-s * 1.6, 3.38, 1.2, 0.4, 0.05, 0.05, { color: PAL.iron, surf: S.METAL, ground: null });
     });
     const seed = (Math.round(tx * 100) | 0) ^ Math.imul(Math.round(tz * 100), 619);

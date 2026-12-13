@@ -2,8 +2,12 @@ import * as THREE from 'three';
 import { G } from '../../core/g';
 import { mulberry32, type Rng } from '../../core/math';
 import { POOL } from '../zone';
+import { FENN_CUP, FENN_STALL } from '../townTrades';
 import { type Area, Batch, latheGeo, M, makePropMaterial, S, tubeGeo } from './kit';
 import { loomPanel } from './shelter';
+import { earthenware, JARS } from './lastwaterCeramics';
+import { oilLantern } from './lastwaterFixtures';
+import { makeServingStream } from './fennWater';
 
 type Point = [number, number, number];
 
@@ -14,81 +18,7 @@ const hemp = { surf: S.WOOD, ground: null, color: 0xc2975f, color2: 0xe4b37a, cl
 const bronze = { surf: S.METAL, ground: null, color: 0x815337 };
 const pi = Math.PI;
 
-// Wheel-thrown profiles run from the foot, round the shoulder and lip, and back into the mouth.
-const JARS: [number, number][][] = [
-  [[0, 0], [.146, 0], [.16, .035], [.265, .13], [.313, .285], [.31, .44], [.272, .555],
-    [.228, .617], [.168, .667], [.136, .73], [.141, .796], [.171, .829], [.177, .864], [.154, .885],
-    [.129, .865], [.109, .78], [.102, .685], [.057, .36], [0, .29]],
-  [[0, 0], [.115, 0], [.119, .03], [.169, .08], [.206, .21], [.207, .366], [.184, .485],
-    [.144, .588], [.106, .66], [.086, .742], [.088, .817], [.11, .852], [.102, .881],
-    [.079, .88], [.064, .84], [.065, .736], [.04, .59], [0, .53]],
-  [[0, 0], [.171, 0], [.182, .047], [.233, .072], [.281, .127], [.311, .216], [.323, .261],
-    [.314, .292], [.279, .293], [.271, .269], [.241, .197], [.196, .138], [.117, .105], [0, .101]],
-  [[0, 0], [.228, 0], [.24, .03], [.311, .09], [.361, .217], [.375, .427], [.363, .592],
-    [.324, .742], [.245, .845], [.185, .864], [.181, .907], [.218, .942], [.222, .981], [.193, .996],
-    [.165, .98], [.162, .898], [.201, .824], [.236, .701], [.102, .418], [0, .38]],
-];
-
-const FIRES = [0xaa542e, 0xbe7341, 0x8b452d, 0xa35532];
-const OCHRE = new THREE.Color(0xe4b075);
-const INK = new THREE.Color(0x375e58);
-
-function earthenware(b: Batch, x: number, y: number, z: number, kind: number, scale: number, base: number, tilt: number, yaw: number, glaze: boolean, detail: boolean, drystone?: Area) {
-  const full = JARS[kind];
-  const rim = full.reduce((hi, p) => Math.max(hi, p[1]), 0);
-  const profile = detail ? full.flatMap((p, i, all) => {
-    const q = all[i + 1];
-    if (!q || !glaze || p[1] > q[1] || q[1] < rim * .57 || p[1] > rim * .86) return [p];
-    const intermediate = (t: number): [number, number] => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-    return [p, intermediate(.33), intermediate(.67)];
-  }) : full.filter((_, i) => i % 2 === 0 || i === full.length - 1);
-  const g = latheGeo(profile, detail ? 18 : 8);
-  const positions = g.getAttribute('position');
-  const colors: number[] = [];
-  const clay = new THREE.Color(base), color = new THREE.Color();
-  for (let i = 0; i < positions.count; i++) {
-    const vx = positions.getX(i), vy = positions.getY(i), vz = positions.getZ(i);
-    const u = Math.atan2(vx, vz), h = vy / rim;
-    const band = kind === 2 ? .74 : .671;
-    const tooth = Math.abs(Math.sin(4 * u + yaw));
-    const edge = band + .084 * tooth;
-    const mineral = .96 + .078 * Math.cos(u * 2 + h * 7 + yaw) + .06 * Math.sin(u * 11 + h * 23);
-    const blemish = Math.max(0, Math.sin(17 * u + h * 19) * Math.sin(13 * u - h * 25) - .67);
-    color.copy(clay).multiplyScalar(mineral).lerp(OCHRE, blemish * .35);
-    if (glaze && Math.abs(h - edge) < .081) color.lerp(INK, .63 + .18 * (1 - tooth));
-    if (glaze && Math.abs(h - band - .145) < .037) color.lerp(OCHRE, .78 - .12 * tooth);
-    if (glaze && kind !== 2 && Math.abs(h - band + .107) < .026) color.lerp(OCHRE, .67);
-    if (h > .95) color.lerp(OCHRE, .46 + .19 * Math.sin(u * 7));
-    if (detail && h > .095) {
-      const wheel = 1 + .0091 * Math.cos(9 * u + yaw) + .0113 * Math.cos(u * 6 + vy * 9);
-      const chipped = h > .97 ? -.009 * Math.max(0, Math.cos(u * 9 + yaw) - .56) : 0;
-      positions.setXYZ(i, vx * wheel, vy + chipped, vz * wheel);
-    }
-    colors.push(color.r, color.g, color.b);
-  }
-  if (detail) { g.computeVertexNormals(); g.computeBoundingBox(); }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  const foot = full.reduce((min, [radius, height]) =>
-    Math.min(min, height * Math.cos(tilt) - radius * Math.abs(Math.sin(tilt))), 0);
-  let seat = y - .016 - foot * scale;
-  if (drystone && tilt) {
-    const axis = new THREE.Euler(tilt, yaw, 0, 'YXZ');
-    const sample = new THREE.Vector3();
-    for (const [radius, height] of profile) {
-      for (let i = 0; i < 12; i++) {
-        const a = i * Math.PI / 6;
-        sample.set(radius * Math.sin(a), height, radius * Math.cos(a)).applyEuler(axis).multiplyScalar(scale);
-        seat = Math.max(seat, drystone.h(x + sample.x, z + sample.z) - sample.y - .026);
-      }
-    }
-  }
-  b.add(g, M(x, seat, z, yaw, tilt, 0, scale), { ...plaster, ao: .13, tint: .12 });
-  if (kind === 1 && detail) b.frame(x, seat, z, yaw, () => {
-    const handle = [[.105, .802, 0], [.211, .778, 0], [.24, .664, 0], [.194, .511, 0]]
-      .map(([px, py, pz]) => new THREE.Vector3(px * scale, py * scale, pz * scale));
-    b.add(tubeGeo(handle, .022 * scale, 6, { caps: true }), M(0, 0, 0, 0, tilt), { ...plaster, color: base });
-  });
-}
+const FIRES = [0xb3653a, 0xb8764c, 0x9b5237, 0xae6546];
 
 /** Keep the old sequence of cluster rolls so the remaining market and the palm grove stay seeded. */
 function vesselCluster(A: Area, b: Batch, r: Rng, x: number, z: number, count: number, spread: number, detail: boolean) {
@@ -99,7 +29,17 @@ function vesselCluster(A: Area, b: Batch, r: Rng, x: number, z: number, count: n
     const kind = Math.floor(r() * JARS.length), scale = .7 + r() * .5;
     const tilt = r() < .12 ? 1.45 : 0, yaw = r() * 6;
     const y = A.h(px, pz) + (detail ? .018 : 0);
-    earthenware(b, px, y, pz, kind, scale, FIRES[finish], tilt, yaw, finish !== 2, detail, A);
+    if (detail && !tilt && kind !== 2) {
+      // The base sits on a low woven ring that can be carried under a jar.
+      const mat = new THREE.TorusGeometry(([.161, .121, .18, .216][kind]) * scale, .031 * scale, 5, 16);
+      b.add(mat, M(px, y + .005, pz, yaw, Math.PI / 2), { ...hemp, color: 0x8f6c44 });
+      mat.dispose();
+    }
+    earthenware(b, px, y, pz, {
+      kind, scale, base: FIRES[finish], tilt, yaw, detail, footing: A,
+      finish: finish === 0 && kind !== 2 ? 'glazed' : finish === 2 ? 'bare' : 'painted',
+      water: kind === 2 && !tilt && i % 2 === 1,
+    });
   }
 }
 
@@ -145,24 +85,16 @@ function wrappedSpar(b: Batch, x: number, y: number, z: number, seed: number) {
 
 function fennLantern(b: Batch, x: number, roof: number, z: number, length: number, detail: boolean) {
   const y = roof - length;
-  b.beam(x, roof, z, x, y + .217, z, .006, { ...hemp, round: true });
-  b.cyl(x, y + .18, z, .028, .116, .092, { ...bronze, seg: 6 });
-  b.cyl(x, y + .021, z, .088, .077, .158, {
-    surf: S.GLASS, ground: null, color: 0xe9923b, glow: 2.65, seg: 8,
-  });
-  b.cyl(x, y, z, .092, .074, .026, { ...bronze, seg: 6 });
-  if (!detail) return;
-  for (let i = 0; i < 6; i++) {
-    const a = i * pi / 3;
-    const u = x + .094 * Math.cos(a), v = z + .094 * Math.sin(a);
-    b.beam(u, y, v, u, y + .194, v, .013, bronze);
-  }
+  b.beam(x, roof, z, x + .021, y + .308, z, .006, { ...hemp, round: true });
+  oilLantern(b, x + .021, y, z, .9, detail);
 }
 
 function counter(b: Batch, detail: boolean) {
   b.box(0, -.08, .75, 2.7, .92, .70, {
     ...plaster, color: 0x8c5136, color2: 0xab643e, tint: .1, ao: .28,
   });
+  b.box(STALL_X - FENN_CUP.x, .853, .266, .94, .061, .25,
+    { ...wood, color: 0x997b53, color2: 0xc3a376, ry: -.008 });
   if (!detail) {
     b.box(0, .85, .75, 2.90, .061, .817, { ...wood, color: 0xb49162 });
     return;
@@ -176,24 +108,41 @@ function counter(b: Batch, detail: boolean) {
     b.box(0, .848 + .001 * i, .432 + i * .208, 2.90 - (i % 3) * .016, .062, .193,
       { ...wood, color: [0x967550, 0xb59569, 0xa0835a, 0xc0a174][i], color2: 0xbc9e73, ry: .002 * (i - 2) });
   }
-  b.add(loomPanel(16, 4, (u, v) => [2.64 * (u - .5), .704 - v * .153, 1.129 + .006 * Math.sin(u * 34)]), null,
-    { surf: S.FLY, color: 0x574331, dye: 0x79998c, ground: null, double: true });
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const x = (i - 2.5) * .441;
+      const upper = .042 * Math.sin(i * 9);
+      b.box(x, .22 + upper, .75 + side * .351, .429 - .018 * (i % 3), .503 - upper, .033, {
+        ...plaster, color: [0x9c603e, 0x965840, 0xa06343, 0x9f613c][i % 4],
+        color2: 0xaa7450, taper: .007, ry: .012 * Math.cos(i), rz: .012 * Math.sin(i * 17),
+      });
+    }
+    const binding = (u: number, v: number): Point => [
+      2.86 * (u - .5), .846 - v * (.158 + .019 * Math.cos(29 * u)),
+      .75 + side * (.407 + .008 * Math.sin(u * 34) + v * .008),
+    ];
+    b.add(loomPanel(12, 4, binding), null,
+      { surf: S.RUG, color: 0x604b36, dye: 0x43625d, ground: null, double: true });
+  }
+  b.add(loomPanel(6, 4, (u, v) => [1.381 + .009 * Math.sin(13 * u), .843 - v * .167, .339 + .819 * u]), null,
+    { surf: S.RUG, color: 0x69543a, dye: 0x4a6b62, ground: null, double: true });
   const run = (u: number, v: number): Point => {
-    const x = -.64 + .38 * (u - .5) + .012 * v;
-    return v < .5
-      ? [x, .923 + .007 * Math.sin(8 * u), .455 + 1.46 * v]
-      : [x, .924 - .64 * (v - .5), 1.184 + .017 * Math.sin(10 * u)];
+    const x = -.72 + .44 * (u - .5) + .012 * v;
+    if (v < .26) return [x, .917 - .574 * (.26 - v), .319 - .027 * Math.cos(8 * u) * (.26 - v)];
+    if (v > .78) return [x, .922 - .51 * (v - .78), 1.180 + .017 * Math.sin(12 * u) + .008 * v];
+    return [x, .917 + .012 * Math.sin(14 * u), .319 + 1.658 * (v - .26)];
   };
-  b.add(loomPanel(8, 8, run), null, { surf: S.RUG, color: 0xb99b6a, dye: 0x417275, ground: null, double: true });
+  b.add(loomPanel(8, 12, run), null, { surf: S.RUG, color: 0xab8a5d, dye: 0x547876, ground: null, double: true });
   for (let i = 0; i < 11; i++) {
-    const [x, y, z] = run((i + .5) / 11, 1);
-    b.beam(x, y, z, x + .007 * Math.sin(i), y - .046 - .013 * Math.cos(i * 6), z + .005, .007, hemp);
+    for (const side of [0, 1]) {
+      const [x, y, z] = run((i + .5) / 11, side);
+      b.beam(x, y, z, x + .007 * Math.sin(i), y - .046 - .013 * Math.cos(i * 6), z + side * .005, .007, hemp);
+    }
   }
 }
 
-const STALL_X = -12;
-const STALL_Z = 29.9;
-const DETAIL_DISTANCE = 48;
+const { x: STALL_X, z: STALL_Z } = FENN_STALL;
+const DETAIL_DISTANCE = 12.4;
 const VIEW_DISTANCE = 142;
 
 function marketView(A: Area, b: Batch, r: Rng, detail: boolean) {
@@ -225,6 +174,13 @@ function marketView(A: Area, b: Batch, r: Rng, detail: boolean) {
         b.beam(x + .031, top - .019, z + .071, x + .105, top - .118, z + .098, .013, hemp);
       }
     }
+    for (const sign of [-1, 1]) {
+      const x = sign * 1.48;
+      spar(b, [x, 1.94, -1.17], [x, 2.54, -.62], .034, sign * 7, false);
+      spar(b, [x, 1.84, 1.17], [x, 2.36, .67], .032, sign * -7, false);
+      b.beam(x, 2.55, -1.23, x * 1.079, 2.31, -.93, .009, hemp);
+      b.beam(x, 2.33, 1.23, x * 1.079, 2.13, .91, .009, hemp);
+    }
     const canopy = (u: number, v: number): Point => [3.68 * (u - .5), roofY(u, v), -1.31 + 2.625 * v];
     b.add(loomPanel(detail ? 24 : 8, detail ? 16 : 4, canopy), null, {
       surf: S.FLY, color: 0x315c57, dye: 0x9d9c74, double: true, ground: null,
@@ -237,8 +193,8 @@ function marketView(A: Area, b: Batch, r: Rng, detail: boolean) {
       });
       b.add(fringe, null, { surf: S.FLY, color: 0x28584e, dye: 0xbd9d62, double: true, ground: null });
     }
-    if (detail) for (let i = 0; i < 44; i++) {
-      const [px, py, pz] = canopy((i + .4) / 44, 1);
+    if (detail) for (let i = 0; i < 36; i++) {
+      const [px, py, pz] = canopy((i + .4) / 36, 1);
       const ay = py - .069 - .014 * Math.cos(i * 1.7);
       for (const s of [-1, 1]) b.beam(px + s * .004, ay, pz + .014, px + .022 * Math.cos(i) + s * .011,
         ay - .044 - .017 * Math.sin(i + s), pz + .033 + s * .006, .0065,
@@ -253,8 +209,11 @@ function marketView(A: Area, b: Batch, r: Rng, detail: boolean) {
     for (let i = 0; i < 6; i++) {
       const px = -1.05 + .42 * i + (r() - .5) * .1, pz = .75 + (r() - .5) * .24;
       const kind = Math.floor(r() * 3), scale = .41 + r() * .17, angle = r() * 6;
-      earthenware(b, px, .914, pz, i === 2 || i === 3 ? 2 : kind, scale, FIRES[(i + 1) % FIRES.length],
-        0, angle, i % 2 === 0, detail);
+      const serving = i === 2;
+      earthenware(b, serving ? STALL_X - FENN_CUP.x : px, FENN_CUP.surface, serving ? STALL_Z - FENN_CUP.z : pz, {
+        kind: serving || i === 3 ? 2 : kind, scale: serving ? .52 : scale, base: FIRES[(i + 1) % FIRES.length],
+        yaw: angle, detail, finish: i % 2 === 0 ? 'painted' : 'bare', water: serving,
+      });
     }
     for (const hx of [-.48, .52]) {
       const twist = r() * .08;
@@ -300,13 +259,15 @@ export function fennMarket(A: Area, parent: THREE.Object3D) {
   const craft = local.build(material, 'lastwater:fenn-craft');
   const distant = broad.build(material, 'lastwater:fenn-distant');
   craft.userData.sunCaster = distant.userData.sunCaster = true;
+  const serve = G.stage ? makeServingStream(A, parent) : null;
   parent.add(craft, distant, paving);
   G.stage?.late.push(() => {
     const p = G.camera.position;
-    const limit = DETAIL_DISTANCE + (craft.visible ? 4 : -4);
+    const limit = DETAIL_DISTANCE + (craft.visible ? 1.2 : -1.2);
     const distance = (p.x - STALL_X) ** 2 + (p.y - y) ** 2 + (p.z - STALL_Z) ** 2;
     paving.visible = craft.visible = distance < limit ** 2;
     distant.visible = !craft.visible && distance < VIEW_DISTANCE ** 2;
+    serve?.(craft.visible);
   });
   distant.visible = false;
 }

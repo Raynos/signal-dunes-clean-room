@@ -90,9 +90,26 @@ function upperFrieze(b: Batch, width: number, depth: number, height: number, sty
   const z = depth * .4795, y = height + .016;
   const left = -width * .47;
   const right = width * .47;
-  const painted = style === 'archive' || style === 'warden' || style === 'kettle';
+  const painted = style === 'archive' || style === 'warden' || style === 'kettle' || style === 'shore';
   b.box(0, y + .345, z - .141, width * .951, .071, .314, { ...sandrock, color: oxide(look.stone, 1.048) });
   b.box(0, y + .04, z + .019, width * .929, .095, .037, { ...sandrock, color: oxide(look.stone, .846) });
+  if (style === 'shore') {
+    const returnZ = depth * .477;
+    for (const side of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const front = Math.abs(Math.sin(side)) < .01;
+      const half = (front ? width : depth) * .468;
+      b.frame(0, 0, 0, side, () => {
+        const edge = front ? returnZ : width * .477;
+        for (let x = -half + .28; x < half - .14; ) {
+          const w = Math.min(half - x, .446 + .314 * r());
+          const ht = .142 + .079 * r();
+          b.box(x, height + .405 + .016 * r(), edge - .099, w - .019, ht, .296,
+            { ...sandrock, color: oxide(look.stone, .91 + .11 * r()), taper: .035, rz: .033 * (r() - .5) });
+          x += w + .218 + r() * .042;
+        }
+      });
+    }
+  }
   if (painted) {
     b.box(0, y + .169, z + .015, width * .907, .103, .023,
       { ...sandrock, color: oxide(look.stone, .966) });

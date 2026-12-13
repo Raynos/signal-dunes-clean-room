@@ -59,6 +59,10 @@ The 48 m stall detail changes at the same vessel positions and cuts the flagston
 
 The later [stall fitting](story-proof/lastwater/fenn-warp.jpg) shows larger, uneven spars, knots that wrap both directions, a lower centre in the woven cloth, and dyed hanging threads. The clay slips follow denser wheel profiles. A tilted jar finds its support with the same rotated profile under the visible vessel. The phone-tier fit with the adjacent masonry preview ran at 153 calls and 566,976 triangles.
 
+The next fit adds fired slip, worn rims, drips from the lip and rubbed geometric bands on the wheel profiles. The counter has a rope-bound working shelf and textile on both faces. Street lamps carry hooded brass cages on curved posts. The market stalls beyond have woven roofs and separate goods in each bowl. The village well head has an open stone lining, rope-drum, raised bucket and a visible handle. Near detail uses a 12.4 m boundary with hysteresis and shares the exact props' positions with the coarse version. The street copy still drops beyond 142 m.
+
+[Serving at the night stall after Continue](story-proof/lastwater/fenn-serving-earned.jpg). Ordinary desktop input walked from the actual Kettle checkpoint. Fenn poured before and after her walk to the bank. The stream ran from the animated jug lip to the cup on the raised serving shelf for five full pours of 0.68–0.70 seconds, with the lip within 13 cm horizontally of the cup. The other residents kept walking. The browser reported no exceptions. A cold desktop play through the rebuilt south gate reached Warden in 40.2 active seconds at level 2, 145 health and all three drinks.
+
 ### The civic street and shop fronts
 
 Lastwater’s service buildings carry chipped sandstone underplaster, stepped roof cornices, deeper timber openings and fitted arch voussoirs. The Warden and Archive use lighter fitting stones. The forge takes darker patched ground. Nettle’s awning carries red and unbleached warp under a separate windward hem. Small shop boards show the trade or service above its own timber door. The original closed shells, stair landings and working thresholds stay in the walking graph.

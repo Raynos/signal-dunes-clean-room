@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
-import { BRASK_ANVIL, BRASK_STANCE } from '../world/townTrades';
+import { BRASK_ANVIL, BRASK_STANCE, FENN_ATTENTION, FENN_BANK } from '../world/townTrades';
 import { SmithingContact } from './smithingContact';
 import type { Npcs } from './npcs';
 import type { Routes } from './routes';
@@ -49,7 +49,7 @@ const EVACUATE: Record<string, Stop> = {
 };
 const CAST: Record<string, { task: string; stop?: Stop; night?: Stop; evacuation?: Stop; returnRoad?: Stop }> = {
   nettle: { task: 'braid_lash', night: [-24.8, 3.5, 'test_knot', 5], evacuation: [-15, 48, 'tie_evacuation', 5] },
-  fenn: { task: 'pour_cups', stop: [-13, 25, 'fill_jug', 6, -22, 20], evacuation: [-11, 48, 'pour_evacuation', 4] },
+  fenn: { task: 'pour_cups', stop: [FENN_BANK.x, FENN_BANK.z, 'fill_jug', 6, -22, 20], evacuation: [-11, 48, 'pour_evacuation', 4] },
   hask: { task: 'brush_camel', stop: [19.9, 5.4, 'brush_camel', 8, 22, 5], evacuation: [-14, 51, 'calm_camel', 6] },
   rahe: { task: 'check_names', evacuation: [-3, 49, 'count_evacuation', 5] },
   brask: {
@@ -289,6 +289,11 @@ export class LastwaterLife {
     const atForge = id === 'brask' && index === 1 && !npc.path.moving &&
       Math.hypot(npc.pos.x - BRASK_STANCE.x, npc.pos.z - BRASK_STANCE.z) < .38;
     if (id === 'brask') npc.workTarget = atForge ? BRASK_ANVIL : null;
+    if (id === 'fenn') {
+      const atCounter = index === 0 && !npc.path.moving && npc.pos.distanceToSquared(npc.home) < .68 ** 2;
+      const atBank = index === 1 && !npc.path.moving && Math.hypot(npc.pos.x - FENN_BANK.x, npc.pos.z - FENN_BANK.z) < 1.05;
+      npc.workTarget = atCounter ? FENN_ATTENTION : atBank ? { x: -22, z: 20 } : null;
+    }
     const waitingForAnvil = id === 'brask' && index === 1 && !atForge;
     npc.task = id === 'rahe' && this.elapsed < this.countUntil ? 'scratch_name'
       : waitingForAnvil ? job.task : dest?.[2] ?? job.task;
@@ -312,8 +317,10 @@ export class LastwaterLife {
     this.opening.counting = false;
     this.countUntil = 0;
     this.smith.reset();
-    const smith = this.npcs.get('brask');
-    if (smith) smith.workTarget = null;
+    for (const id of ['brask', 'fenn']) {
+      const npc = this.npcs.get(id);
+      if (npc) npc.workTarget = null;
+    }
     this.evacuation = false;
     this.castIndex.clear();
     for (const w of this.workers) {

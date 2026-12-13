@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { carpet, loomPanel, pitch } from './shelter';
 import { Area, Batch, M, S, boxGeo, curve, cylGeo, latheGeo, panelGrid, sheetGeo, tubeGeo, rnd } from './kit';
 import { mulberry32, type Rng } from '../../core/math';
+import { earthenware } from './lastwaterCeramics';
 import { closedDoor, houseTrim, portal, stonestairs, windowJamb, type HouseStyle } from './lastwaterArchitecture';
 
 export const PAL = {
@@ -319,7 +320,13 @@ export function stall(A: Area, x: number, z: number, yaw: number, cols: [number,
     const top = 0.91;
     for (let i = 0; i < 6; i++) {
       const gx = -w / 2 + 0.45 + ((w - 0.9) / 5) * i + (r() - 0.5) * 0.1, gz = d / 2 - 0.35 + (r() - 0.5) * 0.3;
-      if (ware === 'pots' || ware === 'water') pot(b, gx, top, gz, Math.floor(r() * 3), 0.35 + r() * 0.2, ware === 'water' ? PAL.clayPale : [PAL.clay, PAL.clayDark, PAL.teal][Math.floor(r() * 3)], 0, r);
+      if (ware === 'pots' || ware === 'water') {
+        const kind = Math.floor(r() * 3), scale = .35 + r() * .2;
+        const dye = ware === 'water' ? 0 : Math.floor(r() * 3);
+        const base = [0xba7349, 0x97563b, 0xad684b][dye];
+        earthenware(b, gx, top, gz, { kind, scale, base, yaw: r() * 6, detail: false,
+          finish: dye === 0 ? 'painted' : dye === 2 ? 'glazed' : 'bare', water: ware === 'water' });
+      }
       else if (ware === 'fruit') {
         const fruit = [0xbf6732, 0x933d27, 0xcfa13f, 0x777d44][Math.floor(r() * 4)];
         const hue = 0.89 + b.rng() * .21;
