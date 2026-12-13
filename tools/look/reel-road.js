@@ -1,6 +1,6 @@
 // Opening positions are repeatable. Everything after the start uses the real stick,
 // action buttons, look input, weather, NPC simulation and gameplay camera.
-const ROAD_BEATS = [4, 42, 82, 120, 160, 200, 240, 300, 330, 390, 480, 540, 580, 600];
+const ROAD_BEATS = [0, 4, 42, 82, 120, 160, 200, 240, 300, 330, 390, 480, 540, 580, 600];
 const within = (p, [x, z]) => Math.hypot(p.x - x, p.z - z);
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const bearing = (p, [x, z]) => Math.atan2(p.x - x, p.z - z);
@@ -46,6 +46,8 @@ function roadReel({ id, hour, weather, story, departure, facing, pitch, act, pre
         if(e.surface==='water') this.events.push({ frame:g.time.frame - this.start, wet:[e.x,e.z] });
       });
       g.events.on('world:discover', e => this.events.push({ frame:g.time.frame - this.start, found:e.poi }));
+      clearReelSetupNotices(g);
+      if(!await M.freezeWhen(()=>true,6))throw Error('Missing road start');
       this.start = g.time.frame;
     },
     each(M, A) {
