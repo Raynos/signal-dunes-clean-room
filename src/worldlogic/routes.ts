@@ -7,7 +7,7 @@ import { CLIMBS, climbFoot, PULPIT_GATE } from '../world/climbs';
 import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
 import type { Waypoint } from '../quests/questSystem';
 import { watchChuteSpine } from '../world/dressing/watchChute';
-import { RAZOR_TRAIL, razorTrailDistance } from '../world/razorTrail';
+import { ERG_RUNOUT, RAZOR_TRAIL, razorTrailDistance } from '../world/razorTrail';
 
 export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
 export interface RoutePin { x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
@@ -216,9 +216,10 @@ export class Routes {
   }
 
   private ergApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; action?: RoutePoint } | null {
-    if (dist2(final, POI.spire_erg) > 32 || from.x < -175 || (from.x < -116 && from.z >= 127)) return null;
-    // The high sands directly past Threadneedle already have a local route into the camp.
-    if (razorTrailDistance(from.x, from.z) > 6 && from.x < -98 && from.z > 103 && from.y > 13) return null;
+    if (dist2(final, POI.spire_erg) > 32) return null;
+    const runout = this.ergRunout(from, final, mounted);
+    if (runout) return { path: runout };
+    if (from.x < -175 || (from.x < -116 && from.z >= 127)) return null;
     const path: RoutePoint[] = [];
     if (from.x > -84 && from.z > 134) {
       const fork = point(12, 108, 'Return north along the Salt Road');
@@ -229,12 +230,25 @@ export class Routes {
     const ridge = this.razorRoute(path.at(-1) ?? from, mounted);
     if (ridge.blocked) return null;
     path.push(...ridge.path);
-    const shelter = point(-164, 179, 'Follow the bank above the Erg Spire');
-    const last = this.destinationPath(path.at(-1)!, final, false);
-    if (last) return { path: [...path, ...last], action: ridge.action };
-    const bank = this.surfacePath(path.at(-1)!, shelter);
-    const arrival = bank && this.destinationPath(shelter, final, false);
-    return bank && arrival ? { path: [...path, ...bank, ...arrival], action: ridge.action } : null;
+    const arrival = this.ergRunout(path.at(-1)!, final, false, true);
+    return arrival ? { path: [...path, ...arrival], action: ridge.action } : null;
+  }
+
+  private ergRunout(from: RoutePoint, final: RoutePoint, wide: boolean, fromRidge = false): RoutePoint[] | null {
+    const line = ERG_RUNOUT.map(([x, z], i) => point(x, z, i === 0 ? 'Slide off toward Threadneedle’s runout' : 'Follow the shallow runout toward the Erg Spire'));
+    if (!fromRidge && (from.y < 16 || !line.some((p) => dist2(p, from) < 13))) return null;
+    const next = fromRidge ? line : line.filter(({ z }) => z > from.z + 1.2);
+    const path: RoutePoint[] = [];
+    let last = from;
+    for (const turn of next) {
+      const leg = this.surfacePath(last, turn, wide);
+      if (!leg) return null;
+      path.push(...leg);
+      last = turn;
+      if (final.near && dist2(turn, final) < final.near * 0.92 && (final.near > 8 || Math.abs(turn.y - final.y) < 1.8)) return path;
+    }
+    const arrival = this.destinationPath(last, final, wide);
+    return arrival ? [...path, ...arrival] : null;
   }
 
   private razorRoute(from: RoutePoint, mounted: boolean): { path: RoutePoint[]; blocked: boolean; action?: RoutePoint } {

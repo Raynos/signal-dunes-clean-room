@@ -121,6 +121,25 @@ describe('route service', () => {
     expect(Math.hypot(arrival.x - spire.x, arrival.z - spire.z)).toBeGreaterThan(6);
   });
 
+  test('the Threadneedle runout avoids unwalkable loose slopes on the way to Erg', () => {
+    const routes = new Routes();
+    place(-128, 116);
+    const { x, z } = POI.spire_erg;
+    const view = routes.routeTo({ x, z, name: 'Erg Spire', near: 40 })!;
+    expect(view.blocked).toBe(false);
+    expect(view.next).toMatchObject({ x: -126, z: 125 });
+    const contour = [{ x: -128, z: 116 }, ...view.path.filter((v) => v.name.includes('shallow runout'))];
+    expect(contour).toHaveLength(7);
+    for (let i = 1; i < contour.length; i++) {
+      const a = contour[i - 1], b = contour[i];
+      const count = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z));
+      for (let j = 0; j <= count; j++) {
+        const t = j / count, px = a.x + (b.x - a.x) * t, pz = a.z + (b.z - a.z) * t;
+        expect(G.terrain.slopeAt(px, pz)).toBeLessThan(34 * Math.PI / 180);
+      }
+    }
+  });
+
   test('a return from the south gate toward Erg does not pin the gate underfoot', () => {
     const routes = new Routes();
     const x = -0.63, z = 62.07, spire = POI.spire_erg;
