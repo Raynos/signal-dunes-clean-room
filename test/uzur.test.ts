@@ -928,3 +928,23 @@ it('prefers a loose rib to a second Singer hook at the same input edge',async()=
     expect(u.supportId).toBe('rib_l');
   }finally{singer.dispose();G.singer=undefined;}
 },30000);
+
+it.each([-1,1])('reaches the outer elbow after a crowned eastern retry at side %i',sign=>{
+  start(ids,{x:16.759464,z:-131.916284,yaw:2.042179});
+  d.until(()=>u.move==='kneel' && u.moveT>1.75,24);
+  const stand=u.skel.point('chest',sign*77,44,-15,new Vector3());
+  const b=u.shoulder.find(sign<0?'elbow_l':'elbow_r');
+  d.motor.teleport(stand.x,G.terrain.heightAt(stand.x,stand.z)+.08,stand.z);
+  d.aim.copy(b.grip);
+  d.frame(5);
+  trace('east elbow',sign,point(d.motor.pos),point(b.grip),u.yaw,b.visible(),d.combat.lashHint);
+  expect(d.combat.lashHint).toBe('Elbow');
+  d.tap('alt');
+  for(let i=0;i<100 && !u.onBoard;i++) {
+    d.aim.copy(b.grip);
+    d.frame();
+  }
+  trace('east stand',u.supportId,point(d.motor.pos),u.move);
+  expect(u.supportId).toBe(b.id);
+  expect(d.motor.rescues).toBe(0);
+},30000);
