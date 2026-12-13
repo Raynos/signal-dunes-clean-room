@@ -257,10 +257,19 @@
 }
 .sd-ui .w-target:disabled { pointer-events: none; cursor: default; }
 .sd-ui .w-target :is(.bar, .cast) { display: block; }
-.sd-ui[data-layout="landscape"] .w-boss {
-  --boss-keepout: calc(11.8 * var(--pad-spacing) + max(24px, 2.65rem * var(--control-scale, 1)) + 6px + max(var(--sal), var(--sar)));
-  width: min(76vw, 380px, max(205px, calc(100vw - 2 * var(--boss-keepout))));
+.sd-ui[data-layout="landscape"] .w-target {
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  padding-block: 4px; background-size: 100% 34px; background-repeat: no-repeat;
 }
+.sd-ui[data-layout="landscape"] .w-target .sub {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+}
+.sd-ui[data-layout="landscape"] .w-target .bar { margin-top: 3px; height: 7px; }
+.sd-ui[data-layout="landscape"] {
+  --boss-keepout: calc(11.8 * var(--pad-spacing) + max(24px, 2.65rem * var(--control-scale, 1)) + 6px + max(var(--sal), var(--sar)));
+  --landscape-boss-width: min(76vw, 380px, max(205px, calc(100vw - 2 * var(--boss-keepout))));
+}
+.sd-ui[data-layout="landscape"] .w-boss { width: var(--landscape-boss-width); }
 .sd-ui:not([data-layout="desktop"])[data-boss="1"] .w-target { top: calc(110px + var(--sat)); left: calc(13px + var(--sal)); width: min(42vw, 175px); transform: none; }
 .sd-ui[data-layout="landscape"][data-boss="1"][data-lefty="1"]:not([data-memory]) .w-target { left: auto; right: calc(13px + var(--sar)); }
 .sd-ui[data-layout="portrait"][data-boss="1"][data-memory] .w-target { top: calc(207px + var(--sat)); }
@@ -515,6 +524,12 @@
 }
 @media (max-width: 760px) and (orientation: landscape) {
   .sd-ui[data-layout="landscape"][data-boss="1"] .memory-name { display: none; }
+  .sd-ui[data-layout="landscape"][data-memory] .w-tracker,
+  .sd-ui[data-layout="landscape"][data-memory][data-boss="1"] .w-tracker {
+    top: calc(8px + var(--sat)); left: auto; right: calc(13px + var(--sar));
+    max-width: min(127px, calc((100vw - var(--landscape-boss-width)) / 2 - 21px - max(var(--sal), var(--sar))));
+  }
+  .sd-ui[data-layout="landscape"][data-memory] .w-tracker .memory-track { padding-inline: 7px; }
   .sd-ui[data-layout="landscape"]:not(:has(.w-event:not([hidden]), .w-prompt.on.actionable)) .w-combat-cues {
     top: calc(185px + var(--sat)); bottom: auto; left: calc(14px + var(--sal)); right: auto;
     width: min(30vw, 210px); transform: none; justify-items: start;

@@ -1,0 +1,316 @@
+{
+  "initial": {
+    "exceptions": [],
+    "results": [
+      {
+        "fight": "rusk",
+        "hand": "right",
+        "size": [
+          402,
+          874
+        ],
+        "frames": 10,
+        "device": [
+          "touch"
+        ],
+        "motors": [
+          "dodge",
+          "ground",
+          "stagger"
+        ],
+        "occludedAnchors": [],
+        "actualHitFailures": 0
+      },
+      {
+        "fight": "rusk",
+        "hand": "right",
+        "size": [
+          640,
+          360
+        ],
+        "frames": 10,
+        "device": [
+          "touch"
+        ],
+        "motors": [
+          "air",
+          "ground",
+          "stagger"
+        ],
+        "occludedAnchors": [
+          {
+            "name": "Lance tip",
+            "x": 183,
+            "y": 195,
+            "under": [
+              {
+                "role": "caption",
+                "name": "Hooves setting for a charge · ahead"
+              }
+            ]
+          }
+        ],
+        "actualHitFailures": 0
+      },
+      {
+        "fight": "cantor",
+        "hand": "right",
+        "size": [
+          402,
+          874
+        ],
+        "frames": 10,
+        "device": [
+          "touch"
+        ],
+        "motors": [
+          "air",
+          "dodge",
+          "ground"
+        ],
+        "occludedAnchors": [
+          {
+            "name": "Conducting hand 1",
+            "x": 111,
+            "y": 306,
+            "under": [
+              {
+                "role": "caption",
+                "name": "The Cantor raises the baton · left"
+              }
+            ]
+          }
+        ],
+        "actualHitFailures": 0
+      },
+      {
+        "fight": "cantor",
+        "hand": "right",
+        "size": [
+          640,
+          360
+        ],
+        "frames": 10,
+        "device": [
+          "touch"
+        ],
+        "motors": [
+          "air",
+          "ground"
+        ],
+        "occludedAnchors": [
+          {
+            "name": "Conducting hand 1",
+            "x": 262,
+            "y": 66,
+            "under": [
+              {
+                "role": "boss",
+                "name": "THE CANTOR Phase I"
+              }
+            ]
+          },
+          {
+            "name": "Conducting hand 2",
+            "x": 172,
+            "y": 131,
+            "under": [
+              {
+                "role": "tracker",
+                "name": "Memory 0:03 Water 3 / 3"
+              }
+            ]
+          },
+          {
+            "name": "Conducting hand 3",
+            "x": 131,
+            "y": 194,
+            "under": [
+              {
+                "role": "caption",
+                "name": "The Cantor raises the baton · left"
+              }
+            ]
+          },
+          {
+            "name": "Conducting hand 4",
+            "x": 83,
+            "y": 126,
+            "under": [
+              {
+                "role": "tracker",
+                "name": "Memory 0:04 Water 3 / 3"
+              }
+            ]
+          }
+        ],
+        "actualHitFailures": 0
+      },
+      {
+        "fight": "uzur",
+        "hand": "right",
+        "size": [
+          402,
+          874
+        ],
+        "frames": 10,
+        "device": [
+          "touch"
+        ],
+        "motors": [
+          "air",
+          "ground"
+        ],
+        "occludedAnchors": [],
+        "actualHitFailures": 0
+      },
+      {
+        "fight": "uzur",
+        "hand": "right",
+        "size": [
+          640,
+          360
+        ],
+        "frames": 10,
+        "device": [
+          "touch"
+        ],
+        "motors": [
+          "air",
+          "dodge",
+          "ground"
+        ],
+        "occludedAnchors": [
+          {
+            "name": "Left Hind Core",
+            "x": 123,
+            "y": 121,
+            "under": [
+              {
+                "role": "tracker",
+                "name": "Memory 0:02 Water 3 / 3"
+              }
+            ]
+          },
+          {
+            "name": "Left Hind Core",
+            "x": 145,
+            "y": 142,
+            "under": [
+              {
+                "role": "tracker",
+                "name": "Memory 0:03 Water 3 / 3"
+              }
+            ]
+          },
+          {
+            "name": "Left Hind Core",
+            "x": 163,
+            "y": 158,
+            "under": [
+              {
+                "role": "tracker",
+                "name": "Memory 0:03 Water 3 / 3"
+              }
+            ]
+          }
+        ],
+        "actualHitFailures": 0
+      }
+    ]
+  },
+  "after": {
+    "exceptions": [],
+    "results": [
+      {
+        "fight": "rusk",
+        "hand": "right",
+        "size": [
+          640,
+          360
+        ],
+        "frames": 10,
+        "device": [
+          "touch"
+        ],
+        "motors": [
+          "ground",
+          "stagger"
+        ],
+        "occludedAnchors": [
+          {
+            "name": "Lance tip",
+            "x": 182,
+            "y": 195,
+            "under": [
+              {
+                "role": "caption",
+                "name": "Hooves setting for a charge · ahead"
+              }
+            ]
+          }
+        ],
+        "actualHitFailures": 0
+      },
+      {
+        "fight": "cantor",
+        "hand": "right",
+        "size": [
+          640,
+          360
+        ],
+        "frames": 10,
+        "device": [
+          "touch"
+        ],
+        "motors": [
+          "air",
+          "ground"
+        ],
+        "occludedAnchors": [
+          {
+            "name": "Conducting hand 1",
+            "x": 249,
+            "y": 44,
+            "under": [
+              {
+                "role": "map",
+                "name": "Open Chart"
+              }
+            ]
+          },
+          {
+            "name": "Conducting hand 1",
+            "x": 264,
+            "y": 98,
+            "under": [
+              {
+                "role": "boss",
+                "name": "THE CANTOR Phase I"
+              }
+            ]
+          }
+        ],
+        "actualHitFailures": 0
+      },
+      {
+        "fight": "uzur",
+        "hand": "right",
+        "size": [
+          640,
+          360
+        ],
+        "frames": 10,
+        "device": [
+          "touch"
+        ],
+        "motors": [
+          "air",
+          "ground"
+        ],
+        "occludedAnchors": [],
+        "actualHitFailures": 0
+      }
+    ]
+  }
+}
