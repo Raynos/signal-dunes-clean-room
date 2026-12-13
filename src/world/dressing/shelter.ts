@@ -16,7 +16,7 @@ function site(A: Area,x:number,z:number,yaw:number) {
 
 // One length of material, shared fold normals, dye and three successively
 // coarser cuts. Keep the edges and the actual contact points of the pegs.
-function lengthOfCloth(cols:number, rows:number, at:(u:number,v:number)=>Point, reverse=false) {
+export function loomPanel(cols:number, rows:number, at:(u:number,v:number)=>Point, reverse=false) {
   const pos:number[]=[],uv:number[]=[];
   for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
     const u=i/cols,v=j/rows;
@@ -48,7 +48,7 @@ export function carpet(A:Area,x:number,z:number,w:number,l:number,yaw:number,col
       const lift=.029+.002*Math.cos(33*u+v*4)+.045*fold;
       return [x,ground(x,z)+lift,z];
     };
-    b.add(lengthOfCloth(8,12,at),null,{color:cols[0],dye:cols[1],surf:S.RUG,ground:null});
+    b.add(loomPanel(8,12,at),null,{color:cols[0],dye:cols[1],surf:S.RUG,ground:null});
     for(const end of [0,1]) {
       const pos:number[]=[], idx:number[]=[];
       const n=inside?18:36;
@@ -114,7 +114,7 @@ export function pitch(A:Area,x:number,z:number,yaw:number,w:number,l:number,h:nu
       b.beam(-.123,h-.194,tz,.123,h-.15,tz,.019,cord);
     }
     for(const side of [-1,1]) {
-      const fly=lengthOfCloth(24,8,(u,v)=>arch(u,v,side),side>0);
+      const fly=loomPanel(24,8,(u,v)=>arch(u,v,side),side>0);
       b.add(fly,null,{color:cols[0],dye:cols[1],surf:S.FLY,double:true,ground:null,
         sway:(x,_y,z)=>.089*Math.sin(pi*2*Math.abs(x)/w)*(.41+.59*Math.cos(1.51*z)**2)});
       for(const s of [-1,0,1]) {
@@ -126,7 +126,7 @@ export function pitch(A:Area,x:number,z:number,yaw:number,w:number,l:number,h:nu
         // Short tied ends hang free from a reinforced patch.
         b.beam(ex,ey,ez,ex+.03*side,ey-.064,ez+.013,.032,knot);
       }
-      const flap=lengthOfCloth(8,8,(u,v)=>{
+      const flap=loomPanel(8,8,(u,v)=>{
         const [ex,ey,ez]=arch(1,v,side);
         const cinch=Math.exp(-Math.pow((v-.64)*5,2));
         const width=.018+w*.057*Math.sin(pi*v)+w*.068*v;
@@ -140,7 +140,7 @@ export function pitch(A:Area,x:number,z:number,yaw:number,w:number,l:number,h:nu
       b.beam(kx,ky,kz+.066,kx+side*.027,ky-.24,kz+.133,.018,cord);
       b.cyl(kx+side*.027,ky-.309,kz+.133,.024,.046,.085,{surf:S.CLOTH,color:0xbc5028,seg:6,ground:null,close:true});
     }
-    const rear=lengthOfCloth(12,8,(u,v)=>{
+    const rear=loomPanel(12,8,(u,v)=>{
       const [ex,ey,ez]=arch(0,Math.max(.009,v),1);
       const q=(u*2-1)*ex;
       const floor=ground(q,ez);
