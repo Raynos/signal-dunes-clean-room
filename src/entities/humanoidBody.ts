@@ -307,7 +307,9 @@ export function buildHumanoidGeometry(o: Outfit, hero = false): THREE.BufferGeom
       r([-0.15, 1.08, -0.04], 0.02, 0.02, C.leather, B.spine),
     ], { radial: 6, cap0: 0.3, cap1: 0.3 });
   }
-  return m.build();
+  const geometry=m.build();
+  geometry.userData.tailored=!hero;
+  return geometry;
 }
 
 // ---------------------------------------------------------------------------------------------
