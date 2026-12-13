@@ -31,7 +31,7 @@ const circle=Array.from({length:10},(_,i)=>({x:-128+17*Math.sin(i*Math.PI/5),z:-
 let circling=-1,ringSide=1,shore=0,unseated=false;
 let cantHp=Infinity,chorus='',seasoned=false;
 let heartAt=0,milestone=0;
-let track,saving=false,bend=0,label='',progress=0,last,blocked=0,station=0;
+let recoverArch=false,launched=false,track,saving=false,bend=0,label='',progress=0,last,blocked=0,station=0;
 try{
   while(!stopping&&d.wall<Number(o.seconds)){
     await delay(71);
@@ -203,6 +203,25 @@ async function erg(s){
     if(s.camelTarget&&distance(s,s.camelTarget)<3.1)return use();
     return steer(s,s.camelTarget??p,1.15);
   }
+  if(s.step==='spire_fight'&&s.z>114&&s.z<137&&s.x>-118&&s.y<25)recoverArch=true;
+  if(s.step==='spire_fight'&&s.rider&&s.z>98&&s.z<140)recoverArch=true;
+  if(recoverArch){
+    if(s.x<-126){recoverArch=false;return use();}
+    if(s.rider){
+      const crossing={x:-130,z:Math.max(115,Math.min(124,s.z))};
+      const look=await head(s,crossing);
+      await d.move(Math.abs(look.yaw)<.48&&'KeyW');
+      return;
+    }
+    if(s.camelTarget&&distance(s,s.camelTarget)<3.4)return use();
+    if(s.camel&&distance(s,s.camel)<7)return steer(s,s.camel,.45);
+    const hollow={x:-105.6,z:121};
+    if(distance(s,hollow)>2.7)return steer(s,hollow,.3);
+    await d.release();
+    await head(s,{x:-80,z:113});
+    if(d.ready('whistle',12))await d.tap('KeyF',632);
+    return;
+  }
   const approach=s.step==='spire_fight'&&s.y<30&&s.z<87;
   if(approach&&s.x>-132&&!s.rider){
     if(s.camelTarget&&distance(s,s.camelTarget)<3.4)return use();
@@ -210,6 +229,15 @@ async function erg(s){
   }
   if(s.rider){
     if((s.step!=='razor'&&!approach)||distance(s,shoulder[0])<1.65)return use();
+    if(s.x>=18.8&&s.x<30.2&&s.z>=-2.8&&s.z<10.2){
+      // Ease off at the pen. A full-speed trot takes two metres to stop.
+      const dz=Math.abs(s.z-4),align=dz>.84;
+      const point=align?{x:21.8,z:4}:{x:16,z:4};
+      const {yaw}=await head(s,point);
+      const brake=align&&dz<.39+s.speed*s.speed/11.8&&s.speed>1.3;
+      await d.move(!brake&&Math.abs(yaw)<.49&&'KeyW');
+      return;
+    }
     if(p)return steer(s,p?.name?.startsWith('Dismount')?shoulder[0]:p,.85,s.x<15&&distance(s,p)>11&&Math.abs(angle(bearing(s,p)-s.cam))<.4?['ShiftLeft']:[]);
   }
   if(s.step==='razor'||approach||station&&station<shoulder.length-1){
@@ -238,21 +266,59 @@ async function erg(s){
     return steer(s,launch,.3,s.speed>3||s.mode==='slide'?['KeyC']:[]);
   }
   if(s.y>32&&s.x<-142&&s.z>118&&s.z<138)return steer(s,cairns[0],.3,['KeyC']);
+  if(s.x>-114&&s.z>=123.5&&s.z<142)return steer(s,{x:-107,z:119},.25);
+  const ray=s.enemy.find(a=>a.mode==='combat'&&a.d<25&&a.name==='Dune Ray');
+  if(ray&&s.z>112&&s.x>-112&&s.mode==='ground')return hit(s,ray);
+  if(s.stance==='ranged'){
+    await d.release();
+    if(d.ready('Tab',1.1))await d.tap('Tab');
+    return;
+  }
   const arch=s.grips.find(a=>a.src==='threadneedle');
-  if(arch&&s.z<115.4&&s.x>-122&&s.y<28.5&&s.mode!=='air'){
+  if(arch&&s.mode==='air'&&s.y>26)launched=true;
+  if(arch&&!launched&&s.z<124&&s.x>-118&&s.y<31&&s.mode!=='air'){
     if(s.mode==='grapple'){
+      if(s.z>109){
+        await head(s,{x:-123,z:118});
+        await d.move('KeyW');
+        return;
+      }
       await d.move('KeyD');
-      if(s.y>=24.4){
+      if(s.y>=27){
         await d.tap('Space');
+        launched=true;
         d.log('arch-kick',{x:s.x,y:s.y,z:s.z},true);
       }
       return;
     }
+    if(!s.grip&&s.z>116&&s.x>-111)return steer(s,{x:-108.7,z:114},.1);
     await d.move();
     const look=await head(s,arch,true,0);
     if(s.grip?.src===arch.src&&Math.abs(look.yaw)<.17&&Math.abs(look.pitch)<.22&&d.ready('right',1.1)){
       await d.click('right');
-      await d.move('KeyD');
+      await d.move(s.z>109?'KeyA':'KeyD');
+    }
+    return;
+  }
+  if(s.x>-125&&s.z<127&&s.z>96){
+    if(s.y>30.2&&s.x>-119){
+      launched=true;
+      const ledge={x:-121,z:117};
+      const look=await head(s,ledge);
+      await d.move(Math.abs(look.yaw)<.48&&'KeyW');
+      if(s.grounded&&Math.abs(look.yaw)<.22&&d.ready('leap',1.6)){
+        d.log('arch-leap',{x:s.x,y:s.y,z:s.z},true);
+        await d.move('KeyW','ShiftLeft');
+        await delay(170);
+        await d.tap('Space',285);
+      }
+      return;
+    }
+    const to=s.mode==='air'&&s.y>23?{x:-123,z:118}:s.z<110.5?{x:-113.75,z:110.5}:s.x>-112&&s.z<117?{x:-113.75,z:117}:s.z<118.7&&s.x>-117?{x:-117,z:120.25}:{x:-126,z:125};
+    await steer(s,to,.15);
+    if(Math.abs(angle(bearing(s,to)-s.cam))<.4){
+      if(s.mode==='slide'&&d.ready('Space',.44))await d.tap('Space');
+      if(s.mode==='ground'&&d.ready('ShiftLeft',.81))await d.tap('ShiftLeft',124);
     }
     return;
   }
@@ -342,6 +408,14 @@ async function marrow(s){
     return steer(s,s.route?.next??s.pin,.56,s.y<9&&distance(s,s.route?.next??s.pin)>9?['ShiftLeft']:[]);
   }
   if(!s.pin)return d.release();
+  if(s.action==='signal_burst')return d.release();
+  const clustered=s.enemy.filter(e=>e.mode==='combat'&&e.d<10);
+  if(s.burst.ready&&clustered.length>=3&&s.grounded&&!s.action&&d.ready('KeyR',2)){
+    await d.release();
+    d.log('marrow-burst',{sim:s.now,hp:s.hp,spires:s.burst.spires,targets:clustered.map(e=>[e.id,e.name,e.hp,e.d])},true);
+    await d.tap('KeyR',108);
+    return;
+  }
   if(distance(s,s.pin)>21.8)return steer(s,s.pin,2,['ShiftLeft']);
   const turn=s.warnings.find(w=>['dive','charge','javelin','leap'].includes(w.kind)&&w.remaining<.29);
   if(turn&&d.ready('reverse',1.6)){
@@ -414,15 +488,18 @@ async function ride(s){
     return d.tap('Space',880);
   }
   if(!s.pin)return d.release();
-  const r=distance(s,s.pin);
-  await head(s,s.pin,false,-.28);
-  const turn=Math.abs(angle(bearing(s.singerHead,s.pin)-s.singerHeading));
-  const extras=r>42&&turn<.53?['ShiftLeft']:[];
-  if(turn<.45&&r>48&&!s.singerDiving&&d.ready('KeyC',15)){
+  // The west side of the first crossing skirts the rock below Razor.
+  const first=s.pin.x===-150;
+  const post=first?{x:-168,z:72}:s.pin;
+  const r=distance(s,post);
+  await head(s,post,false,-.28);
+  const turn=Math.abs(angle(bearing(s.singerHead,post)-s.singerHeading));
+  const extras=!first&&r>42&&turn<.53?['ShiftLeft']:[];
+  if(!first&&turn<.45&&r>48&&!s.singerDiving&&d.ready('KeyC',15)){
     d.log('dive',{x:s.x,z:s.z});
     await d.tap('KeyC',130);
   }
-  const err=angle(bearing(s.singerHead,s.pin)-s.cam);
+  const err=angle(bearing(s.singerHead,post)-s.cam);
   await d.move(Math.cos(err)>.34?'KeyW':Math.cos(err)<-.34&&'KeyS',
     Math.sin(err)>.55?'KeyA':Math.sin(err)<-.55&&'KeyD',...extras);
 }
@@ -721,6 +798,10 @@ async function road(s){
   if(s.quest==='main_08_undercroft')return undercroft(s);
   if(s.quest==='main_07_hollow_banner')return redwall(s);
   if(['mount','razor','surf'].includes(s.step)||s.step==='spire_fight'&&s.requirement?.kind==='reach')return erg(s);
+  if(s.step==='light'&&s.quest==='main_03_first_voice'){
+    if(s.prompt?.id==='spire_erg')return use();
+    return steer(s,s.route?.final??s.pin,.35);
+  }
   if(s.step==='report'&&s.quest==='main_03_first_voice'){
     const guide=s.route?.next??s.pin;
     if(s.rider){
