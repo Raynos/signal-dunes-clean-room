@@ -1212,3 +1212,41 @@ MEDIA_SHOTS.push({
       state:g.motor.state,ground:g.motor.grounded};
   }
 });
+
+// Stopped mechanism inspection against the same skyline, before and
+// after the story bit. The player view lives in proof/keyway.
+for (const [part,id,story] of [
+  ['erg','spire_erg','main_03_first_voice:light'],
+  ['marrow','spire_wormgrave','main_04_bones:marrow'],
+  ['glass','spire_glass','main_06_third_voice:conductors'],
+  ['high','spire_redwall','main_07_hollow_banner:climb'],
+]) MEDIA_SHOTS.push({
+  id:'proof/voice-'+part,hour:'golden',story,
+  sequence:['road','seal','key','rise','ring','sky','light','out'],
+  async setup(M,A){
+    const { ERG_ACCESS, SPIRE_ACCESSES,spireBase }=await import('/src/world/spireAccess.ts');
+    const site=[ERG_ACCESS,...SPIRE_ACCESSES].find(v=>v.centre.id===id);
+    const {x,z}=site.centre,a=site.face;
+    this.h=spireBase(site,A.g.terrain.heightAt(x,z))+.4;
+    this.pt=(side,y,r)=>[x+Math.sin(a)*r+Math.cos(a)*side,this.h+y,z+Math.cos(a)*r-Math.sin(a)*side];
+    A.g.story.set('spire_lit:'+id,false);
+    A.clear();A.god(true);
+    const p=this.pt(.9,2.5,5.54);
+    A.place(p[0],p[2],a,null,p[1]+2.41);
+    await M.step(89);
+  },
+  async take(key,M,A){
+    const g=A.g;
+    const lens=(x,y,z,h,w,angle)=>M.cam({pos:this.pt(x,y,z),at:this.pt(0,h,w),fov:angle});
+    const portrait=g.camera.aspect<.8;
+    if(key==='key')g.story.set('spire_lit:'+id,true);
+    if(key==='road')lens(-.8,4.71,15.9,6.4,2.1,portrait?78:45);
+    if(['seal','key','rise'].includes(key))lens(-1.38,3.73,6.35,3.15,3.24,portrait?73:40);
+    if(key==='ring')lens(7.2,20.43,10.5,17.5,0,portrait?89:61);
+    if(key==='sky')lens(4.61,33.5,7.48,31.3,0,portrait?72:58);
+    if(key==='light')lens(-2.6,4.58,10.61,4.06,2.38,portrait?82:57);
+    if(key==='out')lens(14.5,21.8,37.6,16.7,0,portrait?64:51);
+    await M.step(key==='key'?23:key==='rise'?36:key==='ring'?31:key==='sky'?46:key==='light'?82:4);
+    return {id,signal:g.story.spireLit(id),at:g.camera.position.toArray(),height:this.h};
+  }
+});

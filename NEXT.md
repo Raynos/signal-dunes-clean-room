@@ -4,6 +4,8 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Light through the Hall](docs/look/critic/r12/README.md) and [the first socket](docs/LOOK.md#the-buried-step). Through `24a6f6b`, 630 tests and the production build passed. Signal Burst radiates from the player and a solid wall can stop it. The first Voice trigger now faces the keyway, and the three lantern stairs share the same physical courses. Check the first-run and rematch qualifiers in the [plan](docs/REMASTER-PLAN.md).
+
 [The four hands and the difficult turn](docs/look/critic/r11/README.md). The desktop run reached Jun, where the Glass hunt could pursue the player into dialogue. Ordinary dialogue now holds pursuit, incoming damage and the defense timer. Try an already queued hit, a chain of pages and leaving the camp. The hand and hem, Singer boarding out of range, getting back onto a loose slope and Patience’s approach to the bank are integrated. A clean checkout of `f135c8f` passed all 604 tests and built with the large bundle warning. Three save tests initially failed when their stand-in lacked the recall method. They now exercise the real cancellation on load.
 
 Continue through the four galleries, speakers and their work, Rusk, first person, lighting, landscape and population. Check the [remaining gates](docs/REMASTER-PLAN.md) including ordinary play and the final two input routes.
