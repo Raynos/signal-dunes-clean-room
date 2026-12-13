@@ -48,8 +48,9 @@ const SINK = NODES.surface;
 const SINK_CALL_SAND = { x: 30.3, z: 110.3 };
 const SINGER_WAGON_TURNS = [
   { x: -25, z: 98, name: 'Ride west of Lastwater', reach: 15 },
-  { x: -86, z: 98, name: 'Cross the shallow saddle', reach: 8 },
-  { x: -101, z: 85, name: 'Keep Threadneedle on your left', reach: 10 },
+  // These two turns lead across the wide side of the sand saddle before the Dry Sister.
+  { x: -85, z: 98, name: 'Cross the shallow saddle', reach: 8 },
+  { x: -102, z: 88, name: 'Keep Threadneedle on your left', reach: 10 },
   { x: -110, z: 53, name: 'Turn north past the Dry Sister', reach: 14 },
   { x: -102, z: 4, name: 'Cross the Bone Road' },
   { x: -82, z: -30, name: 'Curve toward the evacuation road' },
@@ -281,9 +282,12 @@ export class Routes {
   }
 
   /** The camera looks from the saddle while the head clears the channel. */
-  private saddleBearing(head: RoutePoint, next: RoutePoint): RoutePoint {
+  private saddleBearing(head: RoutePoint, next: RoutePoint, lookAhead = 0): RoutePoint {
     const rider = G.motor?.pos;
-    return rider ? point(next.x + rider.x - head.x,next.z + rider.z - head.z,next.name) : next;
+    if (!rider) return next;
+    const dx = next.x - head.x, dz = next.z - head.z;
+    const lead = Math.max(1, lookAhead / Math.max(.01, Math.hypot(dx,dz)));
+    return point(rider.x + dx * lead,rider.z + dz * lead,next.name);
   }
 
   private singerEvacuation(pin: RoutePin): RouteView | null {
@@ -319,7 +323,16 @@ export class Routes {
       point(final.x + 24, final.z - 14, 'Ride through to lay a wake beside the wagon'),
     ];
     while (route.turn < path.length - 1 && this.passedWagonTurn(from, path, route.turn)) route.turn++;
-    return this.finishRoute(from, final, path.slice(route.turn), false, this.saddleBearing(from,path[route.turn]));
+    const direct = path[route.turn];
+    let guide = direct;
+    if (route.turn === 1 && from.x < -34 && from.x > -57 && from.z > 101 && singer.heading > 2.19) {
+      // Bring the head back onto the west line before the outer bank pushes it into a full circle.
+      guide = point(-66, 85, direct.name);
+    }
+    if (route.turn <= 2 && route.turn >= 1 && from.x < -77 && from.x > -91 && from.z < 94 && singer.heading > 0 && singer.heading < .84) {
+      guide = point(-96, 93, direct.name);
+    }
+    return this.finishRoute(from, final, path.slice(route.turn), false, this.saddleBearing(from,guide,29));
   }
 
   private passedWagonTurn(from: RoutePoint, path: RoutePoint[], index: number): boolean {
@@ -327,6 +340,9 @@ export class Routes {
     const turn = SINGER_WAGON_TURNS[index];
     const reach = !turn ? 4.5 : 'reach' in turn ? turn.reach : SINGER_TURN_REACH;
     if (dist2(from, arrival) < reach) return true;
+    // The western flats also carry a rider around the low side of the saddle.
+    if (index < 3 && from.x < -84 && from.z < 72) return true;
+    if (index < 4 && from.x < -80 && from.z < 34) return true;
     // Advance on crossing the turn even when the rider skirted the point on one side.
     const start = path[index-1] ?? { x:arrival.x + 35, z:arrival.z };
     const end = path[index+1];
