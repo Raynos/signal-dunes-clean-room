@@ -15,6 +15,7 @@ const { values } = parseArgs({ options: {
   samples: { type: 'string', default: '12' },
   'control-size': { type: 'string', default: 'large' },
   sight: { type: 'boolean' },
+  'prove-arm': { type: 'boolean' },
   'skill-tray': { type: 'boolean' },
   'exercise-skills': { type: 'boolean' },
   'record-burst': { type: 'boolean' },
@@ -76,6 +77,7 @@ try {
         await phone.waitFor('G.ui.root.dataset.cine !== "1" && G.input.gameplayEnabled', 16000);
         const entry = { fight, hand, orientation, size, frames: [] };
         results.push(entry);
+        if (values['prove-arm'] && fight === 'cantor') entry.arm = await proveCantorArm();
         if (values['skill-tray'] && await phone.pad('skill1')) {
           const tray = await phone.page.eval(hudMeasureScript);
           entry.tray = tray;
@@ -292,4 +294,58 @@ async function frameMountain() {
       pitch:Math.atan2(b.y+29-p.y,Math.hypot(b.x-p.x,b.z-p.z))-c.pitch,
       sensitivity:G.input.settings.touchSensitivity*G.input.lookScale }; })()`);
   await phone.look(wrapped(wanted.yaw), wanted.pitch, wanted.sensitivity);
+}
+
+/** Stage the saved second movement, then use only normal touch actions. */
+async function proveCantorArm() {
+  await phone.page.eval(`(() => {
+    const c = G.dungeon.cantor;
+    c.checkpointPhase = 2;
+    c.reset();
+    c.awaken();
+    window.__offArmReceipt?.();
+    window.__armEvents = [];
+    window.__offArmReceipt = G.events.on('player:grapple', ({phase,x,y,z}) => window.__armEvents.push({phase,x,y,z}));
+  })()`);
+  await phone.waitFor('G.dungeon.cantor.state === "fight" && G.ui.root.dataset.cine !== "1" && G.input.gameplayEnabled', 18000);
+  const read = () => phone.page.eval(`(() => {
+    const c = G.dungeon.cantor, m = G.motor, cam = G.cam, combat = G.combat;
+    const target = c.aimPoint(new G.THREE.Vector3()).project(G.camera);
+    const x = (target.x + 1) * innerWidth / 2, y = (1 - target.y) * innerHeight / 2;
+    const point = target.z >= -1 && target.z <= 1 && document.elementFromPoint(x, y)?.closest('[data-touch="look"]') ? {x,y} : null;
+    return {
+      point, distance: Math.hypot(c.pos.x-m.pos.x,c.pos.z-m.pos.z), position:m.pos.toArray(),
+      heading: Math.atan2(m.pos.x-c.pos.x,m.pos.z-c.pos.z)-cam.yaw,
+      touch: G.input.settings.touchSensitivity * G.input.lookScale, hint: combat.lashHint,
+      locked: combat.lockTarget === c, stage: c.stage, progress:c.progress, hp:G.rpg.hp,
+    };
+  })()`);
+  const end = Date.now() + 21000;
+  let lock;
+  while (Date.now() < end) {
+    const s = await read();
+    if (!s.locked) {
+      if (s.point) {
+        await phone.press(s.point);
+        if ((await read()).locked) lock = s.point;
+      } else await phone.look(wrapped(s.heading), 0, s.touch);
+      await delay(120);
+      continue;
+    }
+    if (s.hint === 'Free arm' && s.stage === 1 && s.progress > 1.22 && s.progress < 2.27) {
+      await phone.screenshot('native-free-arm-before');
+      if (!await phone.pad('alt', 75)) throw Error('The displayed Free arm has no Lash control.');
+      await phone.waitFor('G.dungeon.cantor.score.swings === 1 && G.motor.state === "grapple"', 3200);
+      await phone.screenshot('native-free-arm-flight');
+      await phone.waitFor('G.dungeon.cantor.counter === "arm"', 3500);
+      const after = await read();
+      const events = await phone.page.eval('window.__offArmReceipt?.(), window.__armEvents');
+      return { stagedMovement: 2, lock, before: s, after, events };
+    }
+    if (s.distance > 7) {
+      const angle = wrapped(s.heading);
+      await phone.walk(-Math.sin(angle), Math.cos(angle), 320);
+    } else await delay(85);
+  }
+  throw Error('Native touch did not find the unattended arm in the live second movement.');
 }

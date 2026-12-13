@@ -1,0 +1,142 @@
+{
+  "matchedFixtures": [
+    {
+      "label": "standard",
+      "side": 1,
+      "turn": [
+        1.9033143656054115,
+        0.5456879699855275
+      ],
+      "stats": {
+        "courier": {
+          "visible": 46,
+          "underPad": 28
+        },
+        "cores": {
+          "visible": 64,
+          "underPad": 4
+        }
+      },
+      "frames": 24,
+      "courierUnderHud": 28,
+      "coresUnderHud": 8,
+      "errors": []
+    },
+    {
+      "label": "middle",
+      "side": -0.45,
+      "turn": [
+        1.9033143656054115,
+        0.5456879699855275
+      ],
+      "stats": {
+        "courier": {
+          "visible": 46,
+          "underPad": 0
+        },
+        "cores": {
+          "visible": 64,
+          "underPad": 3
+        }
+      },
+      "frames": 24,
+      "courierUnderHud": 2,
+      "coresUnderHud": 7,
+      "errors": []
+    },
+    {
+      "label": "mirrored",
+      "side": -1,
+      "turn": [
+        1.9033143656054115,
+        0.5456879699855275
+      ],
+      "stats": {
+        "courier": {
+          "visible": 46,
+          "underPad": 0
+        },
+        "cores": {
+          "visible": 64,
+          "underPad": 3
+        }
+      },
+      "frames": 24,
+      "courierUnderHud": 8,
+      "coresUnderHud": 7,
+      "errors": []
+    }
+  ],
+  "matchedTravel": true,
+  "actualCast": {
+    "stagedMovement": 2,
+    "lock": {
+      "x": 331.86876795766625,
+      "y": 149.7493193517663
+    },
+    "before": {
+      "point": {
+        "x": 290.6483976097094,
+        "y": 163.5914592925953
+      },
+      "distance": 6.461690220855521,
+      "position": [
+        60.956507251690084,
+        -85.99999882966338,
+        157.30033155679158
+      ],
+      "heading": -6.169355512803992,
+      "touch": 1,
+      "hint": "Free arm",
+      "locked": true,
+      "stage": 1,
+      "progress": 1.366565999999992,
+      "hp": 535
+    },
+    "after": {
+      "point": {
+        "x": 277.0757273085877,
+        "y": 182.6837024930115
+      },
+      "distance": 2.6201039134717563,
+      "position": [
+        58.65074997987641,
+        -83.68094913771318,
+        164.9220331366275
+      ],
+      "heading": -5.353575016343791,
+      "touch": 1,
+      "hint": "Crack",
+      "locked": true,
+      "stage": 1,
+      "progress": 2.3331659999999985,
+      "hp": 535
+    },
+    "events": [
+      {
+        "phase": "throw",
+        "x": 58.784419575133256,
+        "y": -82.65,
+        "z": 162.67205859947708
+      },
+      {
+        "phase": "latch",
+        "x": 58.87989850702091,
+        "y": -82.65,
+        "z": 162.49630554632307
+      },
+      {
+        "phase": "pull",
+        "x": 58.83789823394922,
+        "y": -84.08,
+        "z": 164.67188270585154
+      },
+      {
+        "phase": "release",
+        "x": 58.74979536298356,
+        "y": -84.08,
+        "z": 164.42473007997322
+      }
+    ]
+  }
+}

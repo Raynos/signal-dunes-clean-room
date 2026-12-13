@@ -90,6 +90,7 @@ export class CameraRig implements CameraRigApi {
   private cam: THREE.PerspectiveCamera;
   private pivot = new THREE.Vector3();
   private dist = 5;
+  private shoulderSide = 1;
   private arm = new CameraArm();
   private singerView = new SingerView();
   private duel = new DuelFrame();
@@ -238,7 +239,13 @@ export class CameraRig implements CameraRigApi {
     const settings = G.ui?.settings;
     const reduced = !!settings?.reduceMotion;
     const followLock = !G.paused && !cine.active && this.mode === 'third' && !this.follow && !this.adsOn;
-    this.duel.update(this,dt,followLock,Math.abs(look.yaw)+Math.abs(look.pitch),reduced);
+    // On a short left-handed layout the action arc occupies the usual
+    // courier side. Mirror the view through the same swept orbit.
+    const mirror = input.device === 'touch' && settings?.lefty && G.ui?.layout === 'landscape' && G.ui.w <= 760 &&
+      this.mode === 'third' && !this.follow && !G.camels?.riding && !G.singer?.hasPlayer && !G.uzur?.onBoard;
+    const side = mirror ? -.45 : 1;
+    this.shoulderSide = this.started ? damp(this.shoulderSide, side, 11, dt) : side;
+    this.duel.update(this,dt,followLock,Math.abs(look.yaw)+Math.abs(look.pitch),reduced,this.shoulderSide);
     this.low.update(this,dt,followLock,Math.abs(look.yaw)+Math.abs(look.pitch),reduced);
     if (Number.isFinite(this.landingY)) {
       // Roll over the lip on a high cast. Preserve the heading and yield
@@ -372,7 +379,8 @@ export class CameraRig implements CameraRigApi {
     // Raise the orbit point so the hero sits below centre and the world ahead fills the screen.
     const lift = this.dist * Math.tan((fovBase * Math.PI) / 360) * frame * Math.max(0.25, Math.cos(pitch));
     const overhead = mounted ? 0 : smoothstep(.32,.78,sp);
-    const shoulder = fol ? 0 : lerp(T.shoulderPortrait, T.shoulderLandscape, land) + overhead*lerp(.13,.33,land);
+    const shoulder = fol ? 0 : (mounted ? 1 : this.shoulderSide) *
+      (lerp(T.shoulderPortrait, T.shoulderLandscape, land) + overhead*lerp(.13,.33,land));
     _anchor.copy(this.pivot);
     _anchor.y += lift;
     const rise = this.arm.solve(_piv,_anchor,_f,_r,shoulder,this.dist,dt,_p,settle?tow:0);

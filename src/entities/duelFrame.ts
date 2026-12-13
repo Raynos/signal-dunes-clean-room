@@ -25,7 +25,7 @@ export class DuelFrame {
     this.id = -1;
   }
 
-  update(camera: {yaw:number; pitch:number}, dt: number, allow: boolean, input: number, reduced: boolean) {
+  update(camera: {yaw:number; pitch:number}, dt: number, allow: boolean, input: number, reduced: boolean, shoulderSide: number) {
     const c = G.combat;
     const enemy = c?.lockTarget;
     const m = G.motor;
@@ -44,7 +44,7 @@ export class DuelFrame {
     if (this.id !== enemy.id) {
       this.id = enemy.id;
       this.manual = this.yawVel = this.saddleLift = 0;
-      this.side = 1;
+      this.side = Math.sign(shoulderSide) || 1;
     }
     // While the button is down, leave the shoulder under the reticle.
     // On release follow the falling rider immediately. A real manual
@@ -70,7 +70,7 @@ export class DuelFrame {
     this.extra = damp(this.extra,1.12+Math.min(1.8,enemy.radius*.46)+near*.72,6,dt);
     if (follow<.001) { this.yawVel = 0; return; }
     const land = smoothstep(.72,1.35,G.camera.aspect);
-    const flank = Math.min(.42+.24*spread,Math.atan2(.76+land*.72+(1.56-.72*land)*spread,range*.77+.75));
+    const flank = shoulderSide*Math.min(.42+.24*spread,Math.atan2(.76+land*.72+(1.56-.72*land)*spread,range*.77+.75));
     const bearing = Math.atan2(-delta.x,-delta.z);
     let gap = angleDelta(camera.yaw,bearing+flank);
     if (Math.abs(gap)>2.85) gap = Math.abs(gap)*this.side;
