@@ -33,6 +33,7 @@ export interface CaravanIntercept {
 
 const INTERCEPT_SITE = { x: -22, z: -86 };
 const INTERCEPT_DURATION = 62;
+const INTERCEPT_TRAVEL = 17;
 const INTERCEPT_LEAD = { x: 9, z: 17 };
 const INTERCEPT_HEADING = Math.atan2(INTERCEPT_LEAD.x, INTERCEPT_LEAD.z);
 const WHEEL_LINE = [[0, 0], [4.6, 0], [-4.6, 0], [2.2, 3.8], [-2.2, -3.8], [0, 4.8], [0, -4.8]];
@@ -234,26 +235,29 @@ export class Happenings {
   private updateIntercept(dt: number): void {
     const run = this.intercept;
     if (!run || run.status !== 'moving') return;
-    const lead = Math.max(0, 1 - (INTERCEPT_DURATION - run.seconds) / 17);
+    run.seconds = Math.max(0, run.seconds - dt);
+    const lead = Math.max(0, 1 - (INTERCEPT_DURATION - run.seconds) / INTERCEPT_TRAVEL);
     const x = run.position.x = run.site.x + INTERCEPT_LEAD.x * lead;
     const z = run.position.z = run.site.z + INTERCEPT_LEAD.z * lead;
     const p = playerPos();
     const riding = this.quests.mountedKind === 'singer';
-    if (p && riding && Math.hypot(p.x - x, p.z - z) < 40 &&
-      WHEEL_LINE.some(([dx, dz]) => G.wakes?.sample?.(x + dx, z + dz, field).sheltered)) {
+    const sheltered = !!p && riding && Math.hypot(p.x - x, p.z - z) < 40 &&
+      WHEEL_LINE.some(([dx, dz]) => G.wakes?.sample?.(x + dx, z + dz, field).sheltered);
+    const stopped = (G.uzur?.phase ?? 0) >= 2;
+    if (sheltered || (lead === 0 && stopped)) {
       run.status = 'saved';
-      run.sheltered = true;
+      run.sheltered = sheltered;
       G.story?.set('intercept_saved');
       emit('story:cue', { id: 'caravan_intercept_saved', arg: `${x},${z}` });
       requestSave();
       return;
     }
-    run.seconds -= dt;
-    if (run.seconds > 0 && !G.story?.has('sleeper_defeated')) return;
+    if (run.seconds > 0) return;
     run.status = 'missed';
     G.story?.set('intercept_missed');
     this.remains.add('caravan_attack', 'Evacuation Wagon', run.position, 'lost');
     emit('story:cue', { id: 'caravan_intercept_missed', arg: `${x},${z}` });
+    requestSave();
   }
 
   serialize(): unknown {
