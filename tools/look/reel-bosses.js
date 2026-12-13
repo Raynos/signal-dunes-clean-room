@@ -72,7 +72,7 @@ export const BOSS_REEL=[
   },
   {
     id:'reel/shoulder',hour:'golden',keep:true,shake:true,
-    frames:{below:0,turn:32,rim:84,hand:150,cast:184,shoulder:211,fold:246,
+    frames:{below:0,hand:28,turn:55,rim:81,read:145,cast:188,fold:246,
       lift:286,ledge:331,high:371,catch:405,saddle:436,ridge:468,crown:535,end:600},
     async setup(M,A){
       const g=A.g,u=g.uzur,m=g.motor,c=g.combat,i=g.input;
@@ -81,9 +81,9 @@ export const BOSS_REEL=[
       g.rpg.addItem('whip_drover');g.rpg.equip('whip_drover');
       g.singer.dismiss();
       u.restore({state:'awake',broken:u.cores.map(c=>c.def.id),
-        x:16.759464,z:-131.916284,yaw:2.042179});
+        x:-128,z:-183,yaw:-2.816});
       u.startFight();
-      if(!await M.until(()=>u.move==='enter3' && u.moveT>=4.48,1260))throw Error('missing lift');
+      if(!await M.until(()=>u.move==='enter3' && u.moveT>=4.01,1260))throw Error('missing lift');
       const b=u.shoulder.find('band_l');
       const town=this.town=m.pos.clone().set(0,g.terrain.heightAt(0,0)+7,0);
       const run=b.centre.clone().sub(town);
@@ -91,7 +91,8 @@ export const BOSS_REEL=[
       const look=v=>Math.atan2(v.x,v.z);
       m.teleport(at.x,at.y+.095,at.z);
       if(!await M.until(()=>u.supportId===b.id,45))throw Error('no initial band');
-      const dir=m.pos.clone().sub(town);
+      const wrist=u.skel.point('handL',0,-10,-3,m.pos.clone());
+      const dir=m.pos.clone().sub(wrist.lerp(town,.35));
       m.yaw=look(dir);
       g.cam.snap(look(dir),Math.atan2(-dir.y-1.5,Math.hypot(dir.x,dir.z)));
       await M.frames(7);
@@ -104,8 +105,8 @@ export const BOSS_REEL=[
       g.stage.update.push(dt=>{
         const f=g.time.frame-this.start;
         if(dt<=0)return;
-        if(f<70)i.virtualMove(0,f>19&&f<59?-.87:0);
-        if(f<66)return;
+        if(f<90)i.virtualMove(0,f>42&&f<82?-.87:0);
+        if(f<90)return;
         i.virtualPress('alt',f<held);
         if(u.supportId==='gap'){
           const dx=u.crown.x-m.pos.x,dz=u.crown.z-m.pos.z;
@@ -123,7 +124,7 @@ export const BOSS_REEL=[
         const yaw=Math.atan2(Math.sin(angle),Math.cos(angle));
         const pitch=Math.atan2(v.y,Math.hypot(v.x,v.z))-g.cam.pitch;
         const step=(delta,speed)=>Math.min(speed*dt,Math.max(-speed*dt,delta*.24));
-        i.virtualLook(step(yaw,2.35),f>=112?step(pitch,1.96):0);
+        i.virtualLook(step(yaw,2.55),f>=116?step(pitch,1.94):0);
         if(f>=next&&f>166&&Math.abs(yaw)<.18&&c.grappleCandidate?.distanceTo(t.grip)<.18){
           log.push([f,'cast',id]);
           next=f+(id==='shoulder_l'?156:88);held=f+5;i.virtualPress('alt',true);
@@ -134,7 +135,12 @@ export const BOSS_REEL=[
       const g=A.g,u=g.uzur;
       const n=this.frames[key]+this.start-g.time.frame;
       if(n>0)await M.step(n);
-      return {frame:g.time.frame-this.start,clock:g.time.now,hp:g.rpg.hp,actor:g.motor.pos,
+      const joints={};
+      for(const bone of ['armL','foreL','handL','head']){
+        const v=u.skel.point(bone,0,bone==='handL'?-9:0,0,g.motor.pos.clone());
+        joints[bone]={at:v,screen:v.clone().project(g.camera)};
+      }
+      return {frame:g.time.frame-this.start,clock:g.time.now,hp:g.rpg.hp,actor:g.motor.pos,joints,
         move:u.move,phase:u.moveT,foot:u.supportId,grip:g.combat.lashHint,log:this.log,root:u.root,heading:u.yaw,
         town:this.town.clone().project(g.camera),crown:u.shoulder.find('gap').grip.clone().project(g.camera),
         mode:g.motor.state,rescues:g.motor.rescues,ready:u.crownReachable(),prompt:g.ui.hud.promptText};

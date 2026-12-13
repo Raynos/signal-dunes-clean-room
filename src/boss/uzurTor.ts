@@ -42,6 +42,7 @@ import { GROUPS_STATIC, QUERY_WORLD, groundYBelow } from '../core/physics';
 import { BONE_NAMES, BossSkeleton, CONTACT, CROWN, LIMBS, type LimbId } from './skeleton';
 import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, copyPose, lerpPose, newPose, smooth } from './uzurPose';
 import { StrideStone, crownSeat } from '../render/strideStone';
+import type { JointStone } from './stoneGrasp';
 import { KnuckleRoll } from './knuckleRoll';
 import { LimbClearance } from './limbClearance';
 import { Bearing } from './bearing';
@@ -287,7 +288,11 @@ interface Seg {
   col: any;
 }
 
-/** The rock of one bone: a kinematic body carrying a hull for every chunk the rig draws on it. */
+interface FingerPlate extends Plate {
+  part:JointStone;
+  active:boolean;
+}
+/** A kinematic body carrying the convex hulls of a bone's rock chunks. */
 interface Plate {
   bone: BoneName;
   body: any;
@@ -485,6 +490,7 @@ export class UzurTor {
   private readonly segs: Seg[] = [];
   private collidersOn = false;
   private crest?:Ball;
+  private readonly fingers:FingerPlate[]=[];
   private readonly plates: Plate[] = [];
   private readonly plateOf = new Map<number, Plate>();
   /** How far the rock of each planted hand or foot reaches from its contact point at ground level (0: not measured). */
@@ -575,8 +581,10 @@ export class UzurTor {
     if (G.physics) {
       for(const s of this.segs) if(s.body)G.physics.removeRigidBody(s.body);
       for(const p of this.plates) G.physics.removeRigidBody(p.body);
+      for(const p of this.fingers) G.physics.removeRigidBody(p.body);
     }
-    this.segs.length=this.plates.length=0;
+    G.sleeperRig?.grasp?.clear();
+    this.segs.length=this.plates.length=this.fingers.length=0;
     this.plateOf.clear();
   }
 
@@ -2675,6 +2683,17 @@ export class UzurTor {
           console.warn('[uzur] rock collider failed', bone, err);
         }
       }
+      for(const part of rig.grasp?.stones??[]){
+        const desc=R.ColliderDesc.convexHull(part.points);
+        if(!desc)continue;
+        const body=W.createRigidBody(R.RigidBodyDesc.kinematicPositionBased());
+        const col=W.createCollider(desc.setCollisionGroups(GROUPS_STATIC),body);
+        const p:FingerPlate={bone:part.bone,part,body,cols:[col],pts:[],active:false,
+          cur:new THREE.Matrix4(),prev:new THREE.Matrix4()};
+        col.setEnabled(false);
+        this.fingers.push(p);
+        this.plateOf.set(col.handle,p);
+      }
     }
   }
 
@@ -2727,6 +2746,30 @@ export class UzurTor {
     for (const pl of this.plates) for (const c of pl.cols) c.setEnabled(false);
   }
 
+  private moveFingers(){
+    const time=this.state==='fight'&&this.phase===3
+      ? this.move==='enter3'?this.moveT-3.6:this.move==='roar'?this.moveT:0
+      : 0;
+    G.sleeperRig?.grasp?.update(this.skel,time);
+    for(const p of this.fingers){
+      const mesh=p.part.mesh;
+      if(p.active!==mesh.visible)p.cols[0].setEnabled(mesh.visible);
+      if(!mesh.visible){p.active=false;continue;}
+      p.prev.copy(p.cur);
+      p.cur.multiplyMatrices(this.skel.bones[p.bone].matrixWorld,mesh.matrix);
+      p.cur.decompose(_v,_q,_v2);
+      if(!p.active){
+        p.prev.copy(p.cur);
+        p.body.setTranslation(_v,true);
+        p.body.setRotation(_q,true);
+        p.active=true;
+      }else{
+        p.body.setNextKinematicTranslation(_v);
+        p.body.setNextKinematicRotation(_q);
+      }
+    }
+  }
+
   private syncColliders(dt: number): void {
     const on = this.state !== 'dormant' && !(this.state === 'waking' && this.stateT < 6);
     const sk = this.skel;
@@ -2761,6 +2804,7 @@ export class UzurTor {
         pl.body.setRotation(_q, true);
       }
     }
+    this.moveFingers();
     const was = this.collidersOn;
     this.collidersOn = on;
     if (!on) return;

@@ -1,7 +1,7 @@
 // A cheap conservative pass over each rock, then check individual vertices
 // only where that bone could set a new extreme. Transforms include the
 // rotating chest spire, the hulls supporting the bed and the prow stones.
-import { Vector3, type Matrix4 } from 'three';
+import { Vector3, Matrix4 } from 'three';
 import { G } from '../src/core/g';
 import { BONE_NAMES } from '../src/boss/skeleton';
 import type { SleeperRig } from '../src/entities/sleeperRig';
@@ -40,6 +40,8 @@ class Envelope {
 export function surveyBody(u:UzurTor) {
   const rig=G.sleeperRig as SleeperRig;
   const rocks=BONE_NAMES.map(name=>({name,hull:new Envelope(rig.rockPoints(name))}));
+  const joints=rig.grasp.stones.map(s=>({s,hull:new Envelope([s.points])}));
+  const local=new Matrix4();
   const slip={lateral:0,drop:0,atLast:-Infinity,gone:0};
   const prior=new Vector3();
   const skin=rig.shell.map(c=>{
@@ -86,6 +88,10 @@ export function surveyBody(u:UzurTor) {
       }
     }
     for(const {name,hull} of rocks)record('rock',hull.extreme(u.skel.bones[name].matrixWorld,maxima.rock),name);
+    for(const {s,hull} of joints)if(s.mesh.visible){
+      local.multiplyMatrices(u.skel.bones[s.bone].matrixWorld,s.mesh.matrix);
+      record('rock',hull.extreme(local,maxima.rock),s.bone+' grasp');
+    }
     for(const {bed,hull} of beds)if(bed.active){
       record('bed',hull.extreme(u.shoulder.matrix,maxima.bed),bed.id);
       sphere('bed',bed.grip,.65,bed.id);
