@@ -1125,6 +1125,10 @@ export class PlayerMotor implements PlayerMotorApi {
         this.exZ += this.lungeZ * this.lungeDist * (e1 - e0);
       }
     }
+    // Keep the tangent of the step, including a spin's lunge, and let
+    // the capsule sweep resolve the resulting movement against the arena.
+    const body = G.dungeon?.cantor, radius = body?.solidRadius;
+    if (radius) this.separate(body.pos, radius, h);
     // Soft boundary: outward velocity fades out and a gentle push in ramps up over the last metres.
     const inner = PLAY_HALF - T.boundaryRamp;
     const v = this.vel;
@@ -1145,6 +1149,26 @@ export class PlayerMotor implements PlayerMotorApi {
         this.exZ += push;
       }
     }
+  }
+
+  private separate(p: THREE.Vector3, radius: number, h: number) {
+    const x = this.center.x - p.x, z = this.center.z - p.z;
+    const d = Math.hypot(x,z);
+    if (d > radius + CAP_R + 1 || Math.abs(this.center.y - FEET - p.y) > 2.3) return;
+    const nx = d > .001 ? x/d : Math.sin(this.yaw);
+    const nz = d > .001 ? z/d : Math.cos(this.yaw);
+    const v = this.vel;
+    const radial = v.x*nx + v.z*nz;
+    const projected = radial*h + this.exX*nx + this.exZ*nz;
+    // A crossing or moving body can leave both feet inside the boundary.
+    // Ease out at running pace. Never teleport or cancel a retreat.
+    const amount = Math.min(6*h, radius + CAP_R - d) - projected;
+    if (amount <= 0) return;
+    const brake = Math.min(Math.max(0, -radial), amount/h);
+    v.x += brake*nx;
+    v.z += brake*nz;
+    this.exX += (amount - brake*h)*nx;
+    this.exZ += (amount - brake*h)*nz;
   }
 
   /** Move the capsule through the character controller and track the result. */
