@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
-import { mulberry32, type Rng } from '../../core/math';
-import { POOL } from '../zone';
+import type { Rng } from '../../core/math';
+import { MarketPaving } from './marketPaving';
 import { FENN_CUP, FENN_STALL } from '../townTrades';
 import { type Area, Batch, latheGeo, M, makePropMaterial, S, tubeGeo } from './kit';
 import { loomPanel } from './shelter';
@@ -251,7 +251,7 @@ export function fennMarket(A: Area, parent: THREE.Object3D) {
   marketView(A, broad, () => layout[li++], false);
 
   const floor = new Batch();
-  marketStone(A, floor);
+  new MarketPaving(A, floor);
 
   const material = makePropMaterial(A.dust);
   const paving = floor.build(material, 'lastwater:market-flagstones');
@@ -271,45 +271,4 @@ export function fennMarket(A: Area, parent: THREE.Object3D) {
   });
   distant.visible = false;
   return distant;
-}
-
-function marketStone(A: Area, b: Batch) {
-  const rng = mulberry32(0x1a57a7e);
-  const colors = [0xa78059, 0xa27955, 0x9f7655, 0xad8a69, 0xa88c6c, 0xaf8d66, 0x9d7c5d, 0xaa8663];
-  for (let startZ = 27.1; startZ < 38; ) {
-    const courseDepth = .418 + rng() * .186;
-    const z = startZ + courseDepth * .5;
-    let startX = -15.85 + .56 * rng();
-    startZ += courseDepth;
-    while (startX < -2.55) {
-      const stride = .37 + rng() * .39;
-      const x = startX + stride * .5;
-      startX += stride;
-      const apron = Math.hypot((x + 9.3) / 6.7, (z - 32.1) / 5.35);
-      if (apron + .23 * rng() > 1.23 || Math.hypot(x - POOL.x, z - POOL.z) < 11.15) continue;
-      const y = A.h(x, z);
-      const edge = Math.max(0, apron - .76) * .094;
-      const cap = .023 + .009 * rng() - edge;
-      const w = stride * .5 - .009 - rng() * .01, d = courseDepth * .5 - .009 - rng() * .009;
-      const cut = .018 + .069 * rng();
-      const flat = [[-w, -d + cut], [-w + cut * .64, -d], [w - cut * .86, -d], [w, -d + cut * .9],
-        [w, d - cut * .4], [w - cut * .5, d], [-w + cut, d], [-w, d - cut * .7]];
-      const corners = flat.map(([u, v]) => [x + u + (rng() - .5) * .016, z + v + (rng() - .5) * .022]);
-      if (Math.max(...corners.map(([px, pz]) => Math.abs(A.h(px, pz) - y))) > .14) continue;
-      const capRing = corners.flatMap(([px, pz]) => [px, A.h(px, pz) + cap, pz]);
-      const bottom = corners.flatMap(([px, pz]) =>
-        [px + (px - x) * .024, A.h(px, pz) + cap - .024, pz + (pz - z) * .024]);
-      const points = [x, y + cap + .003, z, ...capRing, ...capRing, ...bottom];
-      const index: number[] = [];
-      for (let k = 0; k < corners.length; k++) {
-        const a = 1 + k, c = 1 + (k + 1) % corners.length;
-        index.push(0, c, a, a + 8, c + 8, a + 16, c + 8, c + 16, a + 16);
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-      g.setIndex(index);
-      g.computeVertexNormals();
-      b.add(g, null, { ...stone, color: colors[Math.floor(rng() * colors.length)] });
-    }
-  }
 }
