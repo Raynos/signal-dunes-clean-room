@@ -29,9 +29,8 @@
 //     that mood name.
 //   - Weather: 'clear', 'wind', 'storm' (the sandstorm) or 'lightning', with
 //     an intensity, through the game's own Weather.set.
-//   - The query is `fresh&q=2`: `fresh` is the game's own "new game, no title
-//     screen" switch (src/game.ts) and q=2 is the phone quality tier
-//     (src/render/renderer.ts). Neither changes play. Never `dev=`: that loads
+//   - V2 pins the actual tier before world construction. `fresh` is the game's own
+//     "new game, no title screen" switch (src/game.ts). Never `dev=`: that loads
 //     a look-dev page instead of the game.
 //   - Story state is reached through the game's own debug jump
 //     (G.cheat.jump, src/worldlogic/cheat.ts): every earlier chapter is
@@ -45,8 +44,7 @@ window.MEDIA_ADAPTER = {
   // ======================================================== node side (data)
 
   query(item, view) {
-    if (item && item.titleCard) return 'q=2';
-    return 'fresh&q=2';
+    return (item?.titleCard ? '' : 'fresh&') + 'tier=' + (view === 'd' ? 'desktop' : 'phone') + '&res=1';
   },
 
   views: { p: [402, 874, 2], l: [874, 402, 2], d: [1440, 900, 1] },

@@ -20,13 +20,15 @@ export interface RenderSys {
   height: number;
 }
 
-function detectQuality(): Quality {
-  const ua = navigator.userAgent;
-  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-  const isMobile = /iPhone|iPad|iPod|Android/i.test(ua) || (isTouch && Math.min(screen.width, screen.height) < 820);
-  const params = new URLSearchParams(location.search);
+export function detectQuality(params: URLSearchParams, touch: boolean, ua: string, shortSide: number): Quality {
+  const forced = params.get('tier');
+  const isTouch = forced === 'phone' || (forced !== 'desktop' && touch);
+  const isMobile = forced === 'phone' || (forced !== 'desktop' &&
+    (/iPhone|iPad|iPod|Android/i.test(ua) || (isTouch && shortSide < 820)));
   let tier = isMobile ? 2 : 3;
-  if (params.has('q')) tier = Math.max(0, Math.min(3, parseInt(params.get('q')!, 10) || 0));
+  if (forced !== 'phone' && forced !== 'desktop' && params.has('q')) {
+    tier = Math.max(0, Math.min(3, parseInt(params.get('q')!, 10) || 0));
+  }
   return {
     tier,
     pixelRatio: 1,
@@ -40,8 +42,13 @@ function detectQuality(): Quality {
 
 export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
   patchShaderChunks();
-  const quality = detectQuality();
+  const params = new URLSearchParams(location.search);
+  const quality = detectQuality(params, 'ontouchstart' in window || navigator.maxTouchPoints > 0,
+    navigator.userAgent, Math.min(window.innerWidth, window.innerHeight));
+  const pinned = Number(params.get('res'));
   G.quality = quality;
+  canvas.dataset.tier = quality.isMobile ? 'phone' : 'desktop';
+  canvas.dataset.quality = String(quality.tier);
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -103,8 +110,7 @@ export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
       sys.height = h;
       const dpr = window.devicePixelRatio || 1;
       // Canvas backbuffer at (up to) native; the 3D scene renders at renderScale of that.
-      const maxBackbuffer = quality.isMobile ? 3 : 2;
-      const pr = Math.min(dpr, maxBackbuffer);
+      const pr = Math.min(dpr, 2);
       quality.pixelRatio = pr;
       renderer.setPixelRatio(pr);
       renderer.setSize(w, h, false);
@@ -113,8 +119,11 @@ export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
       // Target scene pixel budget per tier.
       const budget = [0.9e6, 1.5e6, 2.4e6, 4.2e6][quality.tier];
       const px = w * pr * h * pr;
-      post.renderScale = Math.min(1, Math.sqrt(budget / px));
+      post.renderScale = Number.isFinite(pinned) && pinned > 0
+        ? Math.min(1, Math.max(0.5, pinned))
+        : Math.min(1, Math.sqrt(budget / px));
       post.setSize(w * pr, h * pr);
+      canvas.dataset.buffer = post.sceneTarget.width + 'x' + post.sceneTarget.height;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       G.events?.emit('game:resize', { w, h, portrait: h > w });

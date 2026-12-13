@@ -15,6 +15,7 @@ function flag(key) {
   return i < 0 ? false : !!args.splice(i, 1);
 }
 const legacy = flag('v1'), hud = flag('hud'), full = flag('full'), probe = flag('profile');
+const checkPort = flag('probe-webgpu');
 const out = resolve(option('out','shots/look'));
 const session = option('session','sd-v2-lenses');
 const base = option('url',legacy ? 'http://127.0.0.1:5471/' : 'http://127.0.0.1:5462/');
@@ -100,6 +101,10 @@ try {
       if(!legacy && (data.quality.isMobile!==(tier==='phone') || data.quality.tier!==(tier==='phone'?2:3))) throw Error('Tier mismatch: '+JSON.stringify(data.quality));
       if(!data.total)throw Error('No draws recorded');
       write(path+'.jpg',await p.shot(w,h,full ? 1 : 1/dpr,92));
+      if(checkPort){
+        const {rendererProbe}=await import('./renderer-probe.mjs');
+        data.port=await p.eval('('+rendererProbe.toString()+')()',60000);
+      }
       if(probe) {
         const costs=await p.eval('(async()=>{let costs=[];for(let i=0;i<12;i++){await MEDIA.step(1);costs.push([__sample.total,__sample.passes])}return costs})()');
         data.refresh=costs;

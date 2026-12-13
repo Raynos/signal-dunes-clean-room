@@ -1,5 +1,6 @@
 // The game: every system wired onto the stage, in frame order.
 import { G } from './core/g';
+import { loading } from './core/load';
 import type { Stage } from './stage';
 import { Input } from './core/input';
 import { PLAYER_START } from './world/zone';
@@ -31,6 +32,7 @@ import { initEnemies } from './enemies';
 import { initMounts, updateMounts } from './mounts';
 
 export async function startGame(stage: Stage) {
+  await loading(0.51, 'Binding the blue scarf');
   const terrain = stage.terrain;
   G.actors = new ActorManager();
   G.input = new Input(G.canvas);
@@ -56,14 +58,18 @@ export async function startGame(stage: Stage) {
   const { combat, projectiles, pickups } = bootCombat();
   installVisuals();
   initMounts();
+  await loading(0.60, 'Pitching the market awnings');
   buildTown(G.scene);
+  await loading(0.69, 'Opening the market');
   const spawner = initEnemies();
   initWorldLogic();
   initBosses();
   G.physics.step();
+  await loading(0.76, 'Descending to the choir');
   initDungeon();
   const dungeonVis = new DungeonVisual(G.scene);
   const sites = buildSites(G.scene);
+  await loading(0.84, 'Marking the old roads');
   buildSetPieces(G.scene);
   installAudioDirector();
 
@@ -71,6 +77,7 @@ export async function startGame(stage: Stage) {
   // the Undercroft with its doors as a new game has them). Stamp it now, before a save is applied,
   // so the stamp never depends on the save or on where the hero stands (docs/SAVES.md).
   setWorldStamp(stampOfWorld());
+  await loading(0.89, 'Unfolding the chart');
   // The gate, as open ground in this world (a remaster may have dropped a rock on it).
   const start = startSpot();
   motor.teleport(start.x, start.y, start.z, start.yaw);
