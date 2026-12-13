@@ -6,6 +6,7 @@ import { lowerWatchRim } from './watchRun';
 import { CLIMBS, climbFoot } from './climbs';
 import { bakeLedgeLight } from '../render/ledge';
 import { LEDGES, sandstone } from '../render/sandstone';
+import { RED_ROAD } from '../render/redRoad';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { mulberry32, noise2, fbm2, ridged2, smoothstep, clamp01, lerp, type Rng } from '../core/math';
 import { massifD, massifTopY, type TerrainData } from './height';
@@ -93,6 +94,7 @@ precision highp float;
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${ATMO_PARS}
+${RED_ROAD}
 ${LEDGES}
 uniform sampler2D uNoiseTex;
 uniform vec3 uDark;
@@ -174,8 +176,13 @@ void main() {
   dustK = max(dustK,smoothstep(.36,.69,vDust+(nMid.r-.5)*.41+(nHi.b-.5)*.38+(nFine.r-.5)*.14));
   vec3 dustC = uDust*(.71+nHi.r*.34+nFine.g*.19);
   dustC = mix(dustC,uDark*.81,smoothstep(.66,.76,nFine.a)*smoothstep(.45,.6,nHi.a)*.7*nearK);
+  float narrows = redRoad(wp);
+  // Chips collect below the seams in the inclined skirt. Retain
+  // normal variation there even where the slope mask is saturated.
+  float gravel = clamp(.70*(grit.y-.5)+.42*(nMid.r-.5)+.36*(nHi.b-.5)+.42*(nFine.g-.5),-.42,.51);
+  dustC = mix(dustC,vec3(.254,.114,.061)*(.92+gravel)*(.57+.54*cavity),narrows);
   alb = mix(alb,dustC,dustK);
-  Nd = normalize(mix(Nd,N,dustK*.74));
+  Nd = normalize(mix(Nd,N,dustK*(.74-.49*narrows)));
   // Open faces pick up cooler sky. Suppress both the ground bounce and
   // the sheen in a joint, retaining a warm grazed leading edge.
   vec3 L = uSunDir;

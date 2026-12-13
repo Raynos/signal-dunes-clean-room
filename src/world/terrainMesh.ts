@@ -6,6 +6,7 @@ import { sandCombs, sandMinerals } from '../render/sandBed';
 import { saltPlates } from '../render/halite';
 import { skipCut, tilesFor, VisibleTiles } from '../render/visibility';
 import { ReliefBounds } from '../render/reliefBounds';
+import { RED_ROAD } from '../render/redRoad';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { GRID_N, rawHeight, type TerrainData } from './height';
 import { POOL, TOWN, ZONE_HALF } from './zone';
@@ -258,6 +259,7 @@ precision highp float;
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${ATMO_PARS}
+${RED_ROAD}
 uniform sampler2D uNormalTex;
 uniform sampler2D uComb;
 uniform sampler2D uMinerals;
@@ -496,6 +498,14 @@ void main() {
     gloss = salt * (.16 + .78*fill) * (1.-seam*.91);
   }
 
+  // Warm grit under the gate. Keep the crown hard, with scattered
+  // pieces on both shoulders even where the road edge breaks up.
+  float narrows = redRoad(wp);
+  float shoulder = smoothstep(.91,2.72,roadD + (n2.g-.5)*.6 + (gravel.a-.5)*.46);
+  cavity *= 1.-narrows*.49;
+  toneGrain *= 1.-narrows*.29;
+  alb = mix(alb,vec3(.39,.191,.103)*(.68+.61*n2.b),narrows*.74);
+
   // road: packed bed, half-buried flagstones, wheel ruts
   if (road > 0.01) {
     vec2 rp = wp.xz * 2.1 + (n3.rg - 0.5) * 0.5;
@@ -514,6 +524,11 @@ void main() {
     vec3 bed = mix(sand * 0.84, uColRoad * 0.8, 0.3);
     float ruts = (1.0 - smoothstep(0.1, 0.42, abs(roadD - 1.15))) * 0.16;
     vec3 rc = mix(bed * (1.0 - ruts), stone, stoneK * gap);
+    float rut = abs(roadD-1.12+(n2.r-.5)*.26+(grains.a-.5)*.071);
+    vec3 ochre = mix(vec3(.615,.341,.168),vec3(.38,.167,.076),shoulder);
+    ochre *= .86+.25*n2.a+.19*(n3.b-.5)-.22*(1.-smoothstep(.02,.155,rut));
+    ochre *= 1.+.11*smoothstep(.56,.72,n2.b)*(1.-smoothstep(.02,.101,abs(rut-.204)));
+    rc = mix(rc,ochre*(.86+.14*gap)*mix(1.,.58+.69*id,stoneK),narrows);
     alb = mix(alb, rc, road);
     Nd = normalize(mix(Nd, normalize(N + vec3(0.0)), road * 0.6));
   }
@@ -550,6 +565,7 @@ void main() {
   // bounce: shadowed faces that look toward sunlit sand pick up warm fill
   amb += uSunColor * uColSand * 0.05 * (1.0 - sh) * max(dot(Nd, -L * vec3(1.0, 0.0, 1.0)) * 0.5 + 0.5, 0.0);
   // The warm underlight survives a stall roof, but goes with the day.
+  amb+=uSunColor*vec3(.108,.044,.019)*narrows*(1.-sh*sunward)*(.36+.64*ao);
   amb+=uSunColor*vec3(.093,.047,.026)*town*(1.-sh*sunward)*(.44+.56*ao);
   vec3 col = alb * (uSunColor * ndl * sh + amb);
 

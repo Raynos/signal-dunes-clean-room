@@ -2,6 +2,7 @@
 // the opposite wall (or the sun) through the same mark as the rider’s flag.
 import * as THREE from 'three';
 import { type Batch, type Area, M, S, tubeGeo } from './kit';
+import { mulberry32 } from '../../core/math';
 import { oilLantern } from './lastwaterFixtures';
 import { plank } from './wreckWood';
 import { loomPanel } from './shelter';
@@ -180,4 +181,36 @@ export function underGate(A:Area) {
   };
   bracket(188,.27,-1,2.965);
   bracket(192,-5.55,1,3.17);
+  screeBanks(A);
+}
+
+// Edges of the two talus skirts at wheel height. Surveyed at 1 m
+// intervals starting at x = 178. Keep rubble out of the travelling line.
+// A small independent stream leaves both the props and the sim untouched.
+const toes = [
+  [-7.53,-7.31,-7.04,-6.68,-6.49,-6.47,-6.19,-5.59,-5.42,-5.29,-4.73,-4.4,-4.41,
+    -4.39,-4.12,-3.83,-3.85,-4.12,-4.52,-5.07,-5.80,-6.80,-7.36,-7.68,-8.15,-8.55,-9.33],
+  [4.36,2.96,1.93,1.31,1.04,1.06,.89,.70,.52,.40,.01,-.27,-.23,
+    -.14,-.06,-.08,-.06,.31,1.1,1.58,2.05,2.42,2.64,2.86,3.29,3.62,4.43]
+];
+function screeBanks(A: Area) {
+  const rnd = mulberry32(61749);
+  toes.forEach((edge, side) => {
+    const outward = side === 0 ? -1 : 1;
+    for (let i=.6; i<edge.length-1.6; i+=.38+1.1*rnd()) {
+      const size = .088+.203*rnd()**1.5;
+      const pieces = 3+Math.floor(rnd()*6);
+      for (let j=0; j<pieces; j++) {
+        const t = i+(.85*rnd()-.425)*(j?1:.15);
+        const k = Math.floor(t), x = 178+t;
+        const foot = edge[k]+(edge[k+1]-edge[k])*(t-k);
+        const radius = j===0 ? size : .031+size*.55*rnd()**2;
+        const z = foot + outward*(j===0 ? .053 : .076-rnd()**2*.72);
+        if (Math.abs(z+2) < 1.34+radius) continue;
+        A.rocks.rock(x,z,radius,Math.floor(rnd()*8192),{
+          detail: radius>.142 ? 3 : 2, tilt: rnd()-.5, sy: .45+.66*rnd(), sink: .08, collide: false
+        });
+      }
+    }
+  });
 }
