@@ -475,6 +475,52 @@ MEDIA_SHOTS.push({
   },
 });
 
+// Reconstruct the instants from the two played breaches. Keep the
+// horizontal course and compare the observed look with an open angle.
+// Freeze the limb at the original obstruction to isolate its recoil.
+MEDIA_SHOTS.push({
+  id:'proof/breach',hour:'golden',keep:true,
+  sequence:['wrist','look-up','shoulder','look-out','chest','look-ahead'],
+  async setup(M,A){
+    const g=A.g,u=g.uzur;
+    this.pass=await import('/test/breachArc.ts');
+    A.place(5,-184);
+    g.rpg.grantXp(999999);
+    g.rpg.addItem('bow_banner');g.rpg.equip('bow_banner');
+    g.combat.setStance('ranged',true);
+    u.restore({state:'awake',broken:[],x:70,z:-157,yaw:1.86});
+    u.startFight();
+    await M.frames(4);
+    g.singer.suspended=true;
+    g.motor.setExternal(true);
+    g.paused=true;
+  },
+  async take(key,M,A){
+    const g=A.g,T=g.THREE,s=g.singer,m=g.motor,u=g.uzur;
+    const i=Math.floor(this.sequence.indexOf(key)/2);
+    const f=this.pass.arcs[i];
+    if(!key.startsWith('look')){
+      u.move=i===0?'plant':'slump';
+      u.moveT=2;
+      this.result=this.pass.arc(u,s,f,60);
+      u.place();u.syncRig();
+      m.pos.copy(this.result.feet);
+      m.yaw=s.heading;
+      g.stage.focus.copy(m.pos);
+      g.cam.fpBlend=1;
+      for(let j=0;j<20;j++)g.playerRig.update(1/60);
+    }
+    const {feet,ground,lead,gap}=this.result;
+    const pitch=key.startsWith('look')?.12:f.pitch;
+    const yaw=key.startsWith('look')?s.heading:f.yaw;
+    const dir=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+    const eye=feet.clone().add(new T.Vector3(.1*dir.x,1.63,.1*dir.z));
+    M.cam({pos:eye.toArray(),at:eye.clone().add(dir).toArray(),fov:M.v==='p'?66:48});
+    await M.step(8);
+    return {feet,ground,lead,gap,eye};
+  },
+});
+
 // Same right-rib landing and eye from the desktop memory at +112.712 s.
 // Compare the recorded wake to the turn under the moving weight, then look
 // alongside the passing dorsal plates. Only the local pose is reconstructed.
@@ -2496,5 +2542,51 @@ MEDIA_SHOTS.push({
     const pos=level(p),at=level(a),fov=f*(M.v==='p'?1.34:1);
     M.cam({pos,at,fov});await M.step(key==='gust'?53:4);
     return {pos,at,fov,eyeHeight:pos[1]-g.terrain.heightAt(p[0],p[2]),now:g.time.now};
+  },
+});
+
+// A whole serving cycle from the customer's eye. Observe the live worker,
+// attachment and cup. The stage owns the camera, never the job or the hand.
+MEDIA_SHOTS.push({
+  id:'proof/pour', hour:'golden', story:'main_02_lastwater',
+  sequence:['reach','lift','turn','tip','pour','stop','lower','cup','reverse','lamp'],
+  async setup(M,A) {
+    await MS.lens(M,A,[-11.01,-11.27,28.21],[-11.93,-11.82,29.75],{fov:42,abs:true,hero:[-9,27]});
+    this.y=A.g.terrain.heightAt(-12,29.9);
+  },
+  async take(key,M,A) {
+    const g=A.g, a=g.npcs.get('fenn');
+    const held=a.body.traveler.prop;
+    const v=a.pos.clone(), axis=a.pos.clone(), w=a.pos.clone();
+    const rail=g.scene.getObjectByName('lastwater:fenn-serve');
+    const small=t=>Math.round(t*10000)/10000;
+    const phase=()=>((a.body.pose.taskTime??0)/2.8+.291)%1;
+    const survey=()=>{
+      const engaged=a.body.point('tool_tip',v);
+      held.localToWorld(axis.set(0,0,0));
+      const dx=v.x+11.95,dz=v.z-29.714;
+      let clearance=10;
+      const p=held.geometry.attributes.position;
+      for(let i=0;i<p.count;i++) {
+        held.localToWorld(w.fromBufferAttribute(p,i));
+        if((w.x+11.95)**2+(w.z-29.714)**2<.171**2)clearance=Math.min(clearance,w.y-this.y-1.066);
+      }
+      const t=a.body.body.bones.handR.getWorldPosition(w).toArray();
+      return [phase(),Number(engaged),v.x,v.y,v.z,axis.x,axis.y,axis.z,v.y-axis.y,Math.hypot(dx,dz),
+        clearance,Number(rail.visible),...t].map(small);
+    };
+    if(key==='lamp')await A.hour('night');
+    const turn=key==='reverse', close=key==='cup';
+    if(turn) M.cam({pos:[-13.35,-11.53,29.1],at:[-11.98,-11.76,29.77],fov:47});
+    if(close) M.cam({pos:[-11.46,-11.86,29.11],at:[-11.95,-11.91,29.74],fov:38});
+    if(key==='lamp')M.cam({pos:[-9.31,-11.19,27.8],at:[-12,-11.59,29.72],fov:50});
+    const target=[.012,.194,.341,.404,.545,.688,.817,.526,.51,.49][this.sequence.indexOf(key)];
+    const trace=[];
+    for(let i=0;i<170;i++){
+      await M.step(1);
+      trace.push(survey());
+      if(((phase()+1-target)%1)<.0061)break;
+    }
+    return {task:a.body.pose.task,base:this.y,stance:a.pos.toArray(),yaw:a.yaw,trace};
   },
 });

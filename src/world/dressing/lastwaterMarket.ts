@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { G } from '../../core/g';
 import type { Rng } from '../../core/math';
 import { MarketPaving } from './marketPaving';
+import { MarketShade } from './marketShade';
 import { FENN_CUP, FENN_STALL } from '../townTrades';
 import { type Area, Batch, latheGeo, M, makePropMaterial, S, tubeGeo } from './kit';
 import { loomPanel } from './shelter';
@@ -144,7 +145,7 @@ const { x: STALL_X, z: STALL_Z } = FENN_STALL;
 const DETAIL_DISTANCE = 12.4;
 const VIEW_DISTANCE = 142;
 
-function marketView(A: Area, b: Batch, r: Rng, detail: boolean, jars: WaterJar[]) {
+function marketView(A: Area, b: Batch, r: Rng, detail: boolean, jars: WaterJar[], shade?: MarketShade) {
   const y = A.h(STALL_X, STALL_Z);
   const roofY = (u: number, v: number) =>
     2.758 - .238 * v - Math.sin(pi * v) * (.256 + .087 * Math.sin(pi * u) -
@@ -209,9 +210,13 @@ function marketView(A: Area, b: Batch, r: Rng, detail: boolean, jars: WaterJar[]
       const px = -1.05 + .42 * i + (r() - .5) * .1, pz = .75 + (r() - .5) * .24;
       const kind = Math.floor(r() * 3), scale = .41 + r() * .17, angle = r() * 6;
       const serving = i === 2;
-      earthenware(b, serving ? STALL_X - FENN_CUP.x : px, FENN_CUP.surface, serving ? STALL_Z - FENN_CUP.z : pz, {
-        kind: serving || i === 3 ? 2 : kind, scale: serving ? .52 : scale, base: FIRES[(i + 1) % FIRES.length],
-        seat: serving ? FENN_CUP.surface - .001 : i === 1 ? .916 : .910, yaw: angle, detail, finish: i % 2 === 0 ? 'painted' : 'bare', water: serving,
+      const x = serving ? STALL_X - FENN_CUP.x : px, z = serving ? STALL_Z - FENN_CUP.z : pz;
+      const form = serving || i === 3 ? 2 : kind, size = serving ? .52 : scale;
+      shade?.counter(STALL_X - x, STALL_Z - z, form, size, serving);
+      earthenware(b, x, FENN_CUP.surface, z, {
+        kind: form, scale: size, base: FIRES[(i + 1) % FIRES.length],
+        seat: serving ? FENN_CUP.surface - .001 : i === 1 ? .916 : .910,
+        yaw: angle, detail, finish: i % 2 === 0 ? 'painted' : 'bare', water: serving,
       });
     }
     for (const hx of [-.48, .52]) {
@@ -232,6 +237,7 @@ export function fennMarket(A: Area, parent: THREE.Object3D) {
   // Reuse those rolls at both distances so jars never shuffle during the cut.
   const floor = new Batch();
   const jars = waterJars(new MarketPaving(A, floor));
+  const shade = new MarketShade(y, jars);
   const layout: number[] = [], tints: number[] = [];
   const local = new Batch();
   local.rng = () => {
@@ -243,14 +249,14 @@ export function fennMarket(A: Area, parent: THREE.Object3D) {
     const roll = A.rng();
     layout.push(roll);
     return roll;
-  }, true, jars);
+  }, true, jars, shade);
 
   const broad = new Batch();
   let li = 0, ti = 0;
   broad.rng = () => tints[ti++];
   marketView(A, broad, () => layout[li++], false, jars);
 
-  const material = makePropMaterial(A.dust);
+  const material = makePropMaterial(A.dust, shade);
   const paving = floor.build(material, 'lastwater:market-flagstones');
   paving.castShadow = false;
   const craft = local.build(material, 'lastwater:fenn-craft');

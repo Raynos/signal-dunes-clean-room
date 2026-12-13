@@ -142,13 +142,19 @@ export class Bearing {
     const u=this.u,i=f.index,c=u.cores[i];
     const a=u.contacts[i];
     ramPoint.set(a.x,G.terrain.heightAt(a.x,a.z)+5.42,a.z);
-    if(!s.ramTarget(ramPoint,13.4))return;
+    const ground=s.ramTarget(ramPoint,13.4);
+    if(!ground) {
+      const head=s.segments?.[0];
+      if(i>=2 || !s.riding || !head || !u.wristContact(i,head.pos,head.radius,ramPoint))return;
+      if(!s.ramTarget(ramPoint,0))return;
+    }
     this.impactWait=2.33;
     f.recoil=3.3;
     u.log.rams++;
     const speed=clamp01(((s.lastRamSpeed||18)-12)/16);
     c.forceDamage(c.maxHp*(.17+.079*speed+(c.loaded?.048:0)));
-    fx('stone_chips',a.x,a.y+3,a.z,5);
+    if(ground)fx('stone_chips',a.x,a.y+3,a.z,5);
+    else fx('stone_chips',ramPoint.x,ramPoint.y,ramPoint.z,5);
     shakeAt(.83,a.x,a.z,154,.82);
   }
 }

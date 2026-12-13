@@ -2,8 +2,9 @@ import { beforeAll, expect, it } from 'vitest';
 import { type Mesh } from 'three';
 import { G } from '../src/core/g';
 import { FENN_CUP, FENN_STALL } from '../src/world/townTrades';
-import { Batch, S } from '../src/world/dressing/kit';
+import { Batch, S, makePropMaterial } from '../src/world/dressing/kit';
 import { JARS } from '../src/world/dressing/lastwaterCeramics';
+import { MarketShade } from '../src/world/dressing/marketShade';
 import { MarketPaving } from '../src/world/dressing/marketPaving';
 import { waterJars, type WaterJar } from '../src/world/dressing/marketJars';
 import { buildWorld } from './world';
@@ -79,4 +80,34 @@ it('the rendered contact patch reaches the tile beneath each jar', () => {
     expect(min, 'seated piece ' + i).toBeGreaterThan(-.024);
     expect(min, 'contact at piece ' + i).toBeLessThan(.003);
   }
+});
+
+it('keeps spill and contact in separate planes and releases their one shared map', () => {
+  const field = new MarketShade(G.terrain.heightAt(FENN_STALL.x, FENN_STALL.z), stock);
+  const ordinary = makePropMaterial(), local = makePropMaterial(undefined, field);
+  expect(makePropMaterial()).toBe(ordinary);
+  expect(local.customProgramCacheKey()).not.toEqual(ordinary.customProgramCacheKey());
+  const { data, width } = field.texture.image;
+  const read = (x: number, z: number, channel: number) => {
+    const span = channel < 2 ? 14 : 3.4, x0 = channel < 2 ? -17 : FENN_STALL.x - 1.7;
+    const z0 = channel < 2 ? 26 : FENN_STALL.z - 1.9;
+    const i = Math.floor(width * (x - x0) / span), j = Math.floor(width * (z - z0) / span);
+    return data[4 * (i + width * j) + channel];
+  };
+  const { x, z } = FENN_CUP;
+  const before = read(x, z, 0);
+  expect(read(x, z, 2)).toBe(0);
+  field.counter(x, z, 2, .52, true);
+  expect(read(x, z, 2)).toBeGreaterThan(225);
+  expect(read(x + .1, z + .093, 3)).toBeGreaterThan(160);
+  expect(read(x, z, 0)).toBe(before);
+  for (const jar of stock) {
+    const offset = jar.tilt ? .37 * jar.scale : 0;
+    expect(read(jar.x + offset * Math.sin(jar.yaw), jar.z + offset * Math.cos(jar.yaw), 0)).toBeGreaterThan(205);
+  }
+  expect(read(-7, 34, 0)).toBe(0);
+  let freed = 0;
+  field.texture.addEventListener('dispose', () => { freed++; });
+  local.dispose();
+  expect(freed).toBe(1);
 });
