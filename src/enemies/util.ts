@@ -3,6 +3,7 @@
 // so brains can use it without import cycles.
 
 import { G } from '../core/g';
+import type { GatePass } from '../combat/gatePass';
 import type { Actor } from '../entities/actor';
 import type { Enemy } from './enemy';
 import { mulberry32, type Rng } from '../core/math';
@@ -222,7 +223,7 @@ export const fxStats = { telegraphs: 0, byShape: { circle: 0, cone: 0, line: 0 }
 
 export function telegraph(
   shape: 'circle' | 'cone' | 'line', x: number, z: number, r: number, dur: number,
-  yaw?: number, extra?: { arc?: number; w?: number },
+  yaw?: number, extra?: { arc?: number; w?: number; pass?: GatePass },
 ): void {
   fxStats.telegraphs++;
   fxStats.byShape[shape]++;
@@ -232,6 +233,7 @@ export function telegraph(
     ...(yaw !== undefined ? { yaw } : {}),
     ...(extra?.arc !== undefined ? { arc: extra.arc } : {}),
     ...(extra?.w !== undefined ? { w: extra.w } : {}),
+    ...(extra?.pass ? { pass: extra.pass } : {}),
   });
 }
 
