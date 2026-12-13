@@ -13,6 +13,8 @@ const { values } = parseArgs({ options: {
   fights: { type: 'string', default: 'rusk,cantor,uzur' },
   hands: { type: 'string', default: 'right,left' },
   samples: { type: 'string', default: '12' },
+  'skill-tray': { type: 'boolean' },
+  strict: { type: 'boolean' },
 } });
 if (!values.save) throw Error('Supply a copy of the completed journey save for the isolated review profile.');
 const saved = readFileSync(values.save, 'utf8');
@@ -46,6 +48,12 @@ try {
         await phone.waitFor('G.ui.root.dataset.cine !== "1" && G.input.gameplayEnabled', 16000);
         const entry = { fight, hand, orientation, size, frames: [] };
         results.push(entry);
+        if (values['skill-tray'] && await phone.pad('skill1')) {
+          const tray = await phone.page.eval(hudMeasureScript);
+          entry.tray = tray;
+          await phone.screenshot(`skills-${fight}-${hand}-${size.join('x')}`);
+          if (tray.rects.some(r => r.role === 'skill')) await phone.pad('skill1');
+        }
         let best = -1;
         for (let sample = 0; sample < samples; sample++) {
           const hud = await phone.page.eval(hudMeasureScript);
@@ -84,12 +92,25 @@ try {
   await closeSession(values.session);
 }
 
+if (values.strict) {
+  const measured = results.flatMap(entry => [...entry.frames, entry.tray, entry.returnHud].filter(Boolean));
+  const failures = measured.filter(hud => hud.outside.length || hud.undersize.length ||
+    hud.overlaps.length || hud.rects.some(control => control.blocked > 0));
+  if (failures.length || phone.audioWarnings.length) {
+    throw Error(`${failures.length} of ${measured.length} HUD samples failed, with ${phone.audioWarnings.length} runtime warnings. See the audit report.`);
+  }
+}
+
 async function useLargeControls(left) {
   if (!await phone.pad('pause') || !await phone.act('tab', 'Settings') || !await phone.act('option-page', 'Accessibility')) throw Error('Accessibility settings unavailable.');
   await moveSlider('textScale');
   if (await phone.page.eval('G.ui.settings.lefty') !== left) {
     if (!await phone.tap('.scr.on #opt-lefty')) throw Error('Handedness is unavailable.');
     await phone.waitFor(`G.ui.settings.lefty === ${left}`);
+  }
+  if (values['skill-tray'] && !await phone.page.eval('G.ui.settings.skillTapMenu')) {
+    if (!await phone.tap('.scr.on #opt-skillTapMenu')) throw Error('The skill tray setting is unavailable.');
+    await phone.waitFor('G.ui.settings.skillTapMenu');
   }
   if (!await phone.act('option-page', 'Controls')) throw Error('Control settings unavailable.');
   await moveSlider('controlScale');

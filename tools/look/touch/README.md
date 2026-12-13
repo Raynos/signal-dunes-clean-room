@@ -48,6 +48,6 @@ The route has crossed the Wreck, Lastwater, the Razor and Threadneedle, Erg, the
 node tools/look/touch/hud-audit.mjs --url http://127.0.0.1:5474/ --save /path/to/completed-journey.json
 ```
 
-Use a copy of a completed save. The tool loads it into a separate profile, chooses Continue on the title, sets reading and pad scale through Settings, then enters each memory through Onnoway’s actual choices. It samples the painted HUD at 402 × 874, 874 × 402, 360 × 740 and 640 × 360 in both handedness settings. `--fights rusk,cantor,uzur` and `--hands right,left` select a subset.
+Use a copy of a completed save. The tool loads it into a separate profile, chooses Continue on the title, sets reading and pad scale through Settings, then enters each memory through Onnoway’s actual choices. It samples the painted HUD at 402 × 874, 874 × 402, 360 × 740 and 640 × 360 in both handedness settings. `--fights rusk,cantor,uzur` and `--hands right,left` select a subset. Use `--skill-tray` to test the optional named choices and `--strict` to fail on measured intersections, blocked controls or clipped bounds.
 
 Each sample records HUD rectangles, intersections, painted controls below 48 CSS pixels and five real hit-test points per action. The browser also holds actions with the movement stick, uses the target lock and leaves through the pause menu. The report and screenshots live under the ignored `shots/touch-hud-audit/` directory by default. Ship room for the target handset’s safe insets and check physical reach and response on that device.
