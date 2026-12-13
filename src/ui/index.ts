@@ -9,6 +9,7 @@
 
 import './ui.css';
 import './signal.css';
+import './folio.css';
 import { G } from '../core/g';
 import { ZoneMap } from './zoneMap';
 import { el } from './dom';

@@ -40,6 +40,17 @@ describe('route service', () => {
     expect(findOpenGround(bed.x, G.terrain.heightAt(bed.x, bed.z) + 0.25, bed.z, 0.4)).not.toBeNull();
   });
 
+  test('the scout’s cord is on open ground off the evacuation lane', async () => {
+    const { UZUR_SCOUT } = await import('../src/worldlogic/sites');
+    const { findOpenGround } = await import('../src/core/openGround');
+    const { x, z, radius } = UZUR_SCOUT;
+    place(-8, 14);
+    expect(new Routes().routeTo({ x, z, near: radius, name: 'Scout’s cord' })?.blocked).toBe(false);
+    for (const [a, b] of [[x, z], [x + 0.9, z], [x - 0.8, z + 1], [x, z - 1]]) {
+      expect(findOpenGround(a, G.terrain.heightAt(a, b) + 0.2, b, 0.3)).toMatchObject({ x: a, z: b });
+    }
+  });
+
   test('windward rider route avoids the wall and deep pool', () => {
     const routes = new Routes();
     place(-4, 68);
@@ -90,6 +101,11 @@ describe('route service', () => {
       }
     }
     expect(G.terrain.isLooseSand(-168, 134)).toBe(true);
+    place(-152.9, 76.5);
+    expect(routes.routeTo(crest)?.next).toMatchObject({ x: -152, z: 78 });
+    for (const [x, z] of [[-152.9, 76.5], [-151.3, 77], [-150.4, 80]]) {
+      expect(G.terrain.isLooseSand(x, z)).toBe(false);
+    }
     G.camels = null;
   });
 
@@ -103,6 +119,25 @@ describe('route service', () => {
     expect(view.final).toMatchObject({ x: spire.x, z: spire.z });
     expect(Math.hypot(arrival.x - spire.x, arrival.z - spire.z)).toBeLessThan(40);
     expect(Math.hypot(arrival.x - spire.x, arrival.z - spire.z)).toBeGreaterThan(6);
+  });
+
+  test('the Threadneedle runout avoids unwalkable loose slopes on the way to Erg', () => {
+    const routes = new Routes();
+    place(-128, 116);
+    const { x, z } = POI.spire_erg;
+    const view = routes.routeTo({ x, z, name: 'Erg Spire', near: 40 })!;
+    expect(view.blocked).toBe(false);
+    expect(view.next).toMatchObject({ x: -126, z: 125 });
+    const contour = [{ x: -128, z: 116 }, ...view.path.filter((v) => v.name.includes('shallow runout'))];
+    expect(contour).toHaveLength(7);
+    for (let i = 1; i < contour.length; i++) {
+      const a = contour[i - 1], b = contour[i];
+      const count = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z));
+      for (let j = 0; j <= count; j++) {
+        const t = j / count, px = a.x + (b.x - a.x) * t, pz = a.z + (b.z - a.z) * t;
+        expect(G.terrain.slopeAt(px, pz)).toBeLessThan(34 * Math.PI / 180);
+      }
+    }
   });
 
   test('a return from the south gate toward Erg does not pin the gate underfoot', () => {

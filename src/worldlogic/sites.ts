@@ -9,6 +9,9 @@ import { UC_ROOMS } from '../quests/content/mainQuest';
 import { ROAD_CAMPS } from '../mounts/data';
 import { PULPIT_GATE } from '../world/climbs';
 
+/** By the west shoulder of the south gate, beside Rahe’s evacuation count. */
+export const UZUR_SCOUT = { x: -6.05, z: 50.3, radius: 2.3 };
+
 export interface SiteDef {
   id: string;
   kind: string;

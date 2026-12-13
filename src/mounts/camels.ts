@@ -95,7 +95,6 @@ export class Camels {
   private readonly lost = new Map<string, Camel>();
   private readonly offs: (() => void)[] = [];
   private spawned = false;
-  private nearest: Camel | null = null;
 
   constructor() {
     if (G.terrain) this.spawnAll();
@@ -205,25 +204,12 @@ export class Camels {
 
   private updateOnFoot(dt: number) {
     const inp = G.input;
-    const mp = G.motor.pos;
-    // Nearest mountable / interactable camel.
-    let best: Camel | null = null;
-    let bestD = Infinity;
-    for (let i = 0; i < this.list.length; i++) {
-      const c = this.list[i];
-      if (!c.alive) continue;
-      const dx = c.pos.x - mp.x, dz = c.pos.z - mp.z;
-      const d = Math.hypot(dx, dz);
-      if (d > CAMEL_TUNING.mountRange + c.radius || Math.abs(c.pos.y - mp.y) > 3) continue;
-      if (!(this.canRide(c) || (c.role === 'lost' && c.lostId))) continue;
-      if (d < bestD) {
-        bestD = d;
-        best = c;
-      }
-    }
-    this.nearest = best;
+    const best = this.target;
     const motorOk = G.motor.state !== 'dead' && G.motor.state !== 'external' && G.motor.state !== 'grapple';
-    this.setPrompt(best && motorOk ? (best.role === 'lost' ? `Calm ${best.displayName}` : `Ride ${best.role === 'owned' ? best.displayName : 'camel'}`) : null);
+    const world = G.interact;
+    // World logic uses this same live target for the prompt and has first use of the input.
+    if (!world) this.setPrompt(best && motorOk ? this.promptFor(best) : null);
+    if (world && (!world.active || world.nearest)) return;
     if (!inp || G.paused || !motorOk) return;
     if (best && inp.pressed('interact')) {
       inp.consume('interact');
@@ -746,9 +732,24 @@ export class Camels {
     else if (had) G.events?.emit('ui:prompt', { text: null });
   }
 
-  /** The camel the on-foot prompt currently points at. */
+  promptFor(c: Camel): string {
+    return c.role === 'lost' ? `Calm ${c.displayName}` : `Ride ${c.role === 'owned' ? c.displayName : 'camel'}`;
+  }
+
+  /** Live on-foot candidate for both the shared prompt and the mount action. */
   get target(): Camel | null {
-    return this.nearest;
+    const mp = G.motor?.pos;
+    if (!mp || this.phase !== 'none') return null;
+    let best: Camel | null = null, bestD = Infinity;
+    for (const c of this.list) {
+      if (!c.alive || c.remove || Math.abs(c.pos.y - mp.y) > 3) continue;
+      if (!(this.canRide(c) || (c.role === 'lost' && c.lostId))) continue;
+      const d = Math.hypot(c.pos.x - mp.x, c.pos.z - mp.z);
+      if (d > CAMEL_TUNING.mountRange + c.radius || d >= bestD) continue;
+      bestD = d;
+      best = c;
+    }
+    return best;
   }
 
   // --- save ------------------------------------------------------------------------------------------

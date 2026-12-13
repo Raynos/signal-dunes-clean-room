@@ -75,6 +75,8 @@ export class Hud {
   // prompt / reticle / ammo
   private prompt!: HTMLElement; private promptF!: Flags; private cPrompt!: Cell;
   private promptText = '';
+  private promptAction: Action = 'interact';
+  private promptIcon!: HTMLElement;
   private promptKey!: Cell;
   private cross!: HTMLElement; private crossF!: Flags; private hm!: HTMLElement;
   private cSp!: Cell; private cChg!: Cell; private cRl!: Cell; private cBtnChg!: Cell;
@@ -171,6 +173,7 @@ export class Hud {
     this.mkBtn('heal', 'heal', 'heal', 'H');
     this.mkBtn('lock', 'lock', 'lock', 'T');
     const mount = this.mkBtn('mount', null, 'mount', 'Hold F');
+    this.controlLabel(this.mkBtn('dismount', 'interact', 'dismount', 'F'), 'Dismount');
     this.cBtnChg = new Cell(this.btn.attack.el, '--chg');
     mount.el.addEventListener('click', () => {
       const ok = G.camels?.callMount?.();
@@ -250,12 +253,13 @@ export class Hud {
     p.dataset.action = 'interact';
     this.promptF = new Flags(p);
     this.cPrompt = new Cell(p.querySelector('.pt')!);
+    this.promptIcon = p.querySelector('.pic')!;
     this.promptKey = new Cell(p.querySelector('.pkey')!);
     p.addEventListener('signal:context', () => this.openContext());
     p.addEventListener('click', (event) => {
       if (event.detail === 0 && G.input?.gameplayEnabled) {
-        G.input.virtualPress('interact', true);
-        G.input.virtualPress('interact', false);
+        G.input.virtualPress(this.promptAction, true);
+        G.input.virtualPress(this.promptAction, false);
       }
     });
 
@@ -363,8 +367,16 @@ export class Hud {
     ev.on('ui:banner', (p) => this.pushBanner(p));
     ev.on('ui:prompt', (p) => {
       if (p.text) this.cPrompt.set(p.text);
+      const action = p.action === 'jump' || p.action === 'alt' ? p.action : 'interact';
+      if (action !== this.promptAction) {
+        this.promptAction = action;
+        this.prompt.dataset.action = action;
+        this.prompt.toggleAttribute('data-look', action === 'alt');
+        this.promptIcon.innerHTML = icon(action === 'alt' ? 'w_whip' : action);
+        if (action !== 'interact') delete this.prompt.dataset.gesture;
+      }
       this.promptText = p.text ?? '';
-      this.promptF.set('actionable', /caller|crown|heart|hook|hold on|mount|dismount|leap off/i.test(this.promptText));
+      this.promptF.set('actionable', action !== 'interact' || /caller|crown|heart|hook|hold on|mount|dismount|leap off/i.test(this.promptText));
       this.trackerDirty = true;
       this.promptF.set('on', !!p.text);
     });
@@ -498,7 +510,7 @@ export class Hud {
   get logEntries(): readonly { kind: string; text: string; time: number }[] { return this.history; }
 
   get contextAvailable(): boolean {
-    return !!this.promptText && !/caller|crown|heart|hook/i.test(this.promptText) && (G.interact?.alternatives?.().length ?? 0) > 1;
+    return this.promptAction === 'interact' && !!this.promptText && !/caller|crown|heart|hook/i.test(this.promptText) && (G.interact?.alternatives?.().length ?? 0) > 1;
   }
 
   openContext() {
@@ -693,7 +705,7 @@ export class Hud {
         skill: this.skillIds.slice(0, 2).some(Boolean) || !!r.ultimateUnlocked, water: !!ws.max,
         call: !!G.camels?.unlocked && !this.promptText, context: essential });
       for (const [name, b] of Object.entries(B)) b.f.set('on', desktop
-        ? (this.combatOn || ranged) && (name !== 'slide' && name !== 'mount') && (!b.el.classList.contains('off-state') || name === 'heal')
+        ? (this.combatOn || ranged) && (name !== 'slide' && name !== 'mount' && name !== 'dismount') && (!b.el.classList.contains('off-state') || name === 'heal')
         : pads.has(name as TouchPad));
       this.controlLabel(B.dodge, ride === 'singer' ? 'Surge' : ride === 'camel' ? 'Gallop' : 'Dodge or hold to sprint');
       this.controlLabel(B.jump, ride ? 'Hold to leap' : 'Jump');
@@ -705,7 +717,7 @@ export class Hud {
         b.key.set(input.controlHint?.(b.action) ?? '');
         if (desktop) b.f.set('down', inp.held(b.action));
       }
-      this.promptKey.set(input.controlHint?.('interact') ?? 'F');
+      this.promptKey.set(input.controlHint?.(this.promptAction) ?? ACTION_NAMES[this.promptAction]);
     }
   }
 

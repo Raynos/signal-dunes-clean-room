@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
+import { ERG_RUNOUT } from '../razorTrail';
 import { ERG_KEYWAY, POI } from '../zone';
 import type { LastwaterLife } from '../../worldlogic/life';
 import type { WorldScript } from '../../worldlogic/world';
-import { QUEST_SITES } from '../../worldlogic/sites';
-import { Batch, DUST, M, S, latheGeo, makePropMaterial } from './kit';
+import { QUEST_SITES, UZUR_SCOUT } from '../../worldlogic/sites';
+import { Batch, DUST, M, S, latheGeo, makePropMaterial, sheetGeo } from './kit';
 import { PAL, lanternBody, pot } from './furniture';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -63,6 +64,38 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   parent.add(mesh);
   const skin = prop(mesh, 'seamed morning delivery skin', (b) => skinPack(b, 0.89));
   const lead = new LeadTrace(mesh);
+  const scoutCord = prop(mesh, 'blue cord at the evacuation gate', (b) => {
+    b.beam(0, -0.12, 0, -0.04, 2.31, 0, 0.056, { ...WOOD, round: true });
+    b.beam(-0.04, 2.21, 0, 0.42, 2.26, 0.09, 0.034, { ...WOOD, round: true });
+    b.box(0.21, 2.06, 0.02, 0.41, 0.22, 0.022, { color: 0x315f86, color2: 0x8eb7c4, surf: S.CLOTH, rz: 0.098 });
+    const brass = new THREE.TorusGeometry(0.093, 0.019, 6, 15);
+    b.add(brass, M(0.31, 1.92, 0.09), { ...IRON, color: PAL.brass });
+    brass.dispose();
+    for (let i = 0; i < 10; i++) {
+      const x = 0.31 - i * 0.012, y = 1.85 - i * 0.107;
+      b.beam(x, y, 0.09, x - 0.012, y - 0.12, 0.09, 0.025,
+        { color: i % 2 ? 0x294c73 : 0x507899, surf: S.CLOTH, round: true });
+    }
+  });
+  scoutCord.position.set(UZUR_SCOUT.x, h(UZUR_SCOUT.x, UZUR_SCOUT.z), UZUR_SCOUT.z);
+  scoutCord.visible = false;
+  prop(mesh, 'wind-frayed cairns along Threadneedle’s runout', (b) => {
+    for (const i of [1, 3, 5]) {
+      const [px, pz] = ERG_RUNOUT[i];
+      const x = px - 2.8, z = pz + 0.25, y = h(x, z);
+      for (let j = 0; j < 5; j++) {
+        b.box(x + Math.sin(j * 1.66 + i) * 0.12, y - 0.11 + j * 0.125, z + Math.cos(j * 1.62 + i) * 0.17,
+          0.82 - j * 0.12, 0.17, 0.64 - j * 0.09, { color: 0xa3896e, color2: 0xc3ab87, surf: S.STONE,
+            ground: null, taper: 0.21, tint: 0.11, ry: i * 0.22 + j * 1.03, rz: Math.sin(j) * 0.22 });
+      }
+      b.beam(x + 0.08, y + 0.28, z, x - 0.10, y + 1.51, z + 0.01, 0.039, { ...WOOD, round: true });
+      const cloth = sheetGeo(p(x - 0.09, y + 1.43, z), p(x + 0.54, y + 1.37, z - 0.12),
+        p(x + 0.4, y + 1.16, z - 0.14), p(x - 0.07, y + 1.19, z), 6, 3,
+        { sag: 0.04, scallop: 0.045, stripes: [0xc09a76, PAL.madder, 5] });
+      b.add(cloth, null, { surf: S.CLOTH, ground: null, double: true, sway: (v) => Math.max(0, (v - x) * 0.85) });
+      cloth.dispose();
+    }
+  });
   const lamp = prop(mesh, 'lamp keeper’s hand lantern', (b) => {
     lanternBody(b, 0, -0.43, 0, 0.78);
     const handle = new THREE.TorusGeometry(0.112, 0.018, 7, 15, Math.PI);
@@ -111,6 +144,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   return (dt) => {
     age += dt;
     lead.update(dt);
+    scoutCord.visible = world.canReturnToUzur;
     const d = life.delivery;
     lamp.visible = life.nightLamp.visible;
     if (lamp.visible) {

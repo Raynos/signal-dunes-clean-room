@@ -5,7 +5,7 @@
 //
 // Boot (game.ts), after initQuests, combat, visuals, mounts and enemies, before loadGame():
 //   initWorldLogic();
-// Per frame (stage update), after quests.update(dt) and updateMounts (mounts consume interact first):
+// Per frame (stage update), before updateMounts consumes the chosen camel interaction:
 //   updateWorldLogic(dt);
 
 import { G } from '../core/g';
@@ -27,6 +27,7 @@ import { SideScenes } from './sideScenes';
 import { buildPracticeDressing } from '../world/dressing/practice';
 import { buildStoryWork } from '../world/dressing/storyWork';
 import { buildRoadStory } from '../world/dressing/roadStory';
+import { buildSleeperScar } from '../world/dressing/sleeperScar';
 import { buildWatchChute } from '../world/dressing/watchChute';
 
 export { debugJump } from './cheat';
@@ -61,6 +62,7 @@ let callerHeld = 0;
 let dressPractice: ((dt: number) => void) | null = null;
 let dressStoryWork: ((dt: number) => void) | null = null;
 let dressRoadStory: ((dt: number) => void) | null = null;
+let dressSleeperScar: ((dt: number) => void) | null = null;
 
 export function initWorldLogic(): WorldLogic {
   if (wl) return wl;
@@ -79,6 +81,7 @@ export function initWorldLogic(): WorldLogic {
     dressPractice = buildPracticeDressing(G.scene, targets, life);
     dressStoryWork = buildStoryWork(G.scene, life, world);
   }
+  if (G.terrainMesh) dressSleeperScar = buildSleeperScar(G.terrainMesh);
   const social = new DesertSocial(interact, routes);
   const trials = new Memories();
   const sideScenes = new SideScenes(interact, routes);
@@ -145,23 +148,13 @@ function canAct(): boolean {
   return true;
 }
 
-let lastCamel: unknown = null;
-
-/** The camel system's prompt text for its target (mirrors mounts/camels.ts setPrompt). */
-function camelPrompt(c: any): string {
-  return c.role === 'lost' ? `Calm ${c.displayName}` : `Ride ${c.role === 'owned' ? c.displayName : 'camel'}`;
-}
-
 export function updateWorldLogic(dt: number): void {
   const w = wl;
   if (!w) return;
   const inp = G.input;
-  // Mounts run their own prompts and interact handling. While riding, stay out of the way; a camel
-  // in reach wins only when it is closer than our best pick. (Run this BEFORE updateMounts so a
-  // closer NPC / object can claim the press; run after, and camels always win it.)
+  // Resolve one prompt before mount input. A required conversation has priority. At Hask’s
+  // gate Patience gets priority over optional conversation while her first ride is tracked.
   const camel = G.camels?.target ?? null;
-  const camelChanged = camel !== lastCamel;
-  lastCamel = camel;
   const mountBusy = !!(G.camels?.riding || G.singer?.hasPlayer || G.singer?.riding);
   const act = canAct() && !mountBusy;
   w.interact.active = act;
@@ -171,7 +164,8 @@ export function updateWorldLogic(dt: number): void {
   if (best && camel && m && !best.requiredTalk?.()) {
     const dc = Math.hypot(camel.pos.x - m.pos.x, camel.pos.z - m.pos.z);
     const db = Math.hypot(best.x - m.pos.x, best.z - m.pos.z);
-    if (dc <= db) best = w.interact.nearest = null;
+    const firstRide = camel.role === 'owned' && G.quests?.currentStep('main_03_first_voice')?.id === 'mount';
+    if (firstRide || dc <= db) best = w.interact.nearest = null;
   }
 
   // The Singer Caller: hold interact on loose sand when nothing else is in reach.
@@ -187,15 +181,14 @@ export function updateWorldLogic(dt: number): void {
       G.singer.useCaller();
     } else callerHeld = 0;
   } else if (!inp?.held('interact')) callerHeld = 0;
-  if (!best && camel && act) w.interact.yieldPrompt(camelChanged ? null : camelPrompt(camel));
-  else if (mountBusy) w.interact.yieldPrompt(null);
-  else w.interact.syncPrompt(extra);
+  w.interact.syncPrompt(!best && camel && act ? G.camels.promptFor(camel) : extra);
 
   if (act && best && inp?.pressed('interact')) {
     inp.consume('interact');
     w.interact.use(best);
   }
 
+  dressSleeperScar?.(dt);
   if (w.trials.current) { w.trials.update(dt); w.weather.update(dt); return; }
   w.npcs.update(dt);
   w.life.update(dt);

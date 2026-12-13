@@ -35,7 +35,7 @@ export function journalBody(state: JournalState): string {
   if (state.tab === 'finds') [main, aside] = discoveries(state.find);
   else if (state.tab === 'field') [main, aside] = fieldNotes(state);
   else [main, aside] = quests(state);
-  return `<div class="col main journal-main">${tabs}${main}</div><div class="col side journal-detail">${aside}</div>`;
+  return `<div class="col main journal-main">${tabs}${main}</div><div class="col side journal-detail">${aside ? `<div class="journal-sheet">${aside}</div>` : ''}</div>`;
 }
 
 function quests(state: JournalState): [string, string] {
@@ -47,14 +47,15 @@ function quests(state: JournalState): [string, string] {
   const main = `<h3 class="h2">${title}</h3>${options || '<p class="empty">Nothing recorded on this page.</p>'}`;
   if (!selected) return [main, ''];
   const objectives = selected.objectives.length ? `<ul class="journal-objectives">${selected.objectives.map((o) => `<li${o.done ? ' class="done"' : ''}>${icon(o.done ? 'check' : 'p_side')}<span>${esc(o.text)}</span>${o.need > 1 ? `<b>${Math.min(o.have, o.need)} / ${o.need}</b>` : ''}</li>`).join('')}</ul>` : '';
-  const steps = [...selected.steps].reverse().map((s, i) => `<li${s.done ? ' class="done"' : ''}><strong>${esc(s.title)}</strong><p>${esc(s.journal)}</p>${i === 0 ? objectives : ''}</li>`).join('');
+  const steps = [...selected.steps].reverse().map((s, i) => `<li class="${s.done ? 'done' : 'current'}"><strong>${esc(s.title)}</strong><p>${esc(s.journal)}</p>${i === 0 ? objectives : ''}</li>`).join('');
   const track = selected.status === 'active' ? `<button type="button" class="bt ${selected.tracked ? 'ghost' : 'gold'}" data-act="track" data-arg="${esc(selected.id)}">${icon('p_quest')}${selected.tracked ? 'Stop tracking' : 'Track journey'}</button>` : '';
   const puzzle = G.quests?.currentStep?.(selected.id)?.id ?? '';
   const chord = /^chord[1-3]$/.test(puzzle) ? Number(puzzle.at(-1)) : 0;
   const clues: string[] = chord ? G.dungeon?.signals?.clues?.(chord) ?? [] : [];
   const sketch = (state.puzzleHints.get(puzzle) ?? 0) >= 3 || clues.length > 1 ? CHORD_SKETCH[puzzle] : null;
   const hint = sketch ? `<section class="journal-chord"><h3>Rubbing from the chamber</h3>${clues.length > 1 ? `<p>${esc(clues.at(-1))}</p>` : ''}${voiceStrip(sketch)}<button type="button" class="bt ghost" data-act="replay-voices" data-arg="${sketch.join(',')}">Replay the pattern</button></section>` : '';
-  return [main, `<article class="journal-entry"><h3>${esc(selected.title)}</h3><p class="journal-lead">${esc(selected.summary)}</p>${track}${hint}<ol class="journal-steps">${steps}</ol></article>`];
+  const chapter = selected.chapter ? `<span class="journal-chapter">Chapter ${selected.chapter}</span>` : '';
+  return [main, `<article class="journal-entry">${chapter}<h3>${esc(selected.title)}</h3><p class="journal-lead">${esc(selected.summary)}</p>${track}${hint}<ol class="journal-steps">${steps}</ol></article>`];
 }
 
 function discoveries(id: string | null): [string, string] {
