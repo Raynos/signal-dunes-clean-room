@@ -30,6 +30,8 @@ interface Btn {
 }
 
 type BannerMsg = Notice;
+export type CaptionCue = 'ordinary' | 'grapple' | 'signal' | 'danger' | 'scene';
+const CAPTION_PRIORITY: Record<CaptionCue, number> = { ordinary: 0, grapple: 0, signal: 1, danger: 2, scene: 3 };
 
 const KICKER: Record<string, string> = { area: 'Now Entering', discover: 'Discovered', quest: 'The Long Signal', level: 'Level Up', boss: 'The Signal Wakes' };
 const MAP_REM: Record<string, number> = { portrait: 9.2, landscape: 8.8, desktop: 17 };
@@ -93,6 +95,7 @@ export class Hud {
   private captions!: HTMLElement;
   private captionT = 0;
   private captionText = '';
+  private captionCue: CaptionCue = 'ordinary';
   private captionPoint?: { x: number; z: number; source?: number; kind?: string };
   private warning!: HTMLElement;
   private warningKey = '';
@@ -346,6 +349,7 @@ export class Hud {
     this.cBh = new Cell(b.querySelector('.bh')!);
     this.cBs = new Cell(b.querySelector('.bs')!);
     this.captions = el('w-caption');
+    this.captions.setAttribute('role', 'status');
     this.warning = el('w-warning');
     this.captions.hidden = this.warning.hidden = true;
     const cues = el('w-combat-cues');
@@ -1126,22 +1130,26 @@ export class Hud {
     return Math.atan2(Math.sin(angle), Math.cos(angle));
   }
 
-  caption(text: string, point?: { x: number; z: number; source?: number; kind?: string }, cue?: 'grapple') {
-    if (point && G.motor && Math.hypot(point.x - G.motor.pos.x, point.z - G.motor.pos.z) > 105) return;
+  caption(text: string, point?: { x: number; z: number; source?: number; kind?: string }, cue: CaptionCue = 'ordinary') {
+    const range = cue === 'scene' ? Infinity : cue === 'signal' ? 185 : 105;
+    if (point && G.motor && Math.hypot(point.x - G.motor.pos.x, point.z - G.motor.pos.z) > range) return;
+    if (this.captionT > 1.15 && CAPTION_PRIORITY[this.captionCue] > CAPTION_PRIORITY[cue]) return;
+    this.captionCue = cue;
     this.captions.toggleAttribute('data-grapple', cue === 'grapple');
+    this.captions.toggleAttribute('data-scene', cue === 'scene');
     this.captionText = text;
     this.captionPoint = point && { x: point.x, z: point.z, source: point.source, kind: point.kind };
-    this.captionT = 2.4;
+    this.captionT = cue === 'scene' ? 3.4 : 2.4;
   }
 
   private updateThreat(dt: number) {
     this.captionT -= dt;
-    const visible = this.captionT > 0 && this.ui.settings.subtitles && !this.cine;
+    const visible = this.captionT > 0 && this.ui.settings.subtitles && (!this.cine || this.captionCue === 'scene');
     this.captions.hidden = !visible;
     const point = visible ? this.captionPoint : undefined;
     if (visible) {
       let text = this.captionText;
-      if (point) {
+      if (point && !this.cine) {
         const angle = this.direction(point);
         text += Math.abs(angle) > 2.1 ? ' · behind' : angle < -0.38 ? ' · left' : angle > 0.38 ? ' · right' : ' · ahead';
       }
