@@ -15,6 +15,7 @@ import type { EnemyDef, WeaponClass } from '../world/cast';
 import { AudioEngine } from './audio';
 import type { ReverbSpace } from './audio';
 import { ROAD_VOICES, VOICE_SPIRE, spireVoice } from './voices';
+import { FieldAudio } from './fieldAudio';
 
 // ---------------------------------------------------------------------------------------------
 // State
@@ -30,6 +31,7 @@ const S = {
   bossFinal: false,
   bossWakeUntil: -1,
   victoryUntil: -1,
+  cantorQuietUntil: -1,
   riding: 'none' as 'none' | 'camel' | 'singer' | 'boss',
   happening: '' as string,
   weather: 'clear' as string,
@@ -56,6 +58,7 @@ const S = {
 };
 
 const amb = { wind: 0, storm: 0, town: 0, cave: 0, water: 0, night: 0, heat: 0 };
+const field = new FieldAudio();
 
 // ---------------------------------------------------------------------------------------------
 // Helpers
@@ -199,6 +202,10 @@ function playerPos(): Vec3Like | null {
   return m && m.pos ? m.pos : null;
 }
 
+function caption(text: string, pos?: Vec3Like) {
+  G.ui?.hud?.caption?.(text, pos);
+}
+
 function inDungeon(): boolean {
   if (typeof G.inDungeon === 'boolean') return G.inDungeon;
   if (typeof G.inDungeon === 'function') {
@@ -321,7 +328,6 @@ export function installAudioDirector(): void {
         return;
       }
       play(swingFor(cls, !!e.heavy, e.combo), p);
-      if (cls === 'maul' && e.heavy) play('slam', p, 1, 1, 0.32);
       return;
     }
     enemySwing(e.attacker, e.weapon, !!e.heavy);
@@ -380,6 +386,7 @@ export function installAudioDirector(): void {
       const mat = material(e.target);
       play('hit_' + mat, pos, vol);
       if (baseId(e.target) === 'golem') play('hit_stone', pos, 0.5);
+      if (e.weak && (mat === 'armor' || mat === 'stone' || mat === 'chitin') && !e.killed) play('armor_sheds', pos, .62);
     }
     if (e.kind === 'arrow') play('arrow_hit', pos, 0.7);
     if (e.crit || e.weak) play('hit_crit', pos, e.crit ? 1 : 0.6);
@@ -528,7 +535,10 @@ export function installAudioDirector(): void {
   on('world:timeOfDay', (e) => {
     S.mood = (e.mood || 'day').toLowerCase();
   });
-  on('dialog:open', () => play('ui_open', null, 0.8));
+  on('dialog:open', () => {
+    play('ui_open', null, .68);
+    engine()?.focusCue(2.3);
+  });
   on('dialog:close', () => play('ui_close', null, 0.8));
   on('shop:open', () => {
     play('ui_open');
@@ -538,9 +548,44 @@ export function installAudioDirector(): void {
   on('ui:open', (e) => {
     play(e.panel ? 'ui_open' : 'ui_close');
     const muffle = !!e.panel && e.panel !== 'dialog' && e.panel !== 'shop';
-    engine()?.setPaused(muffle);
+    engine()?.setPaused(muffle && !G.titleActive);
   });
-  on('game:pause', (e) => engine()?.setPaused(e.paused));
+  on('game:pause', (e) => engine()?.setPaused(e.paused && !G.titleActive));
+
+  on('fx:spawn', (e) => {
+    switch (e.kind) {
+      case 'prism_arc':
+      case 'echo_cord': {
+        const isPrism = e.kind === 'prism_arc';
+        if (e.tx === undefined || e.ty === undefined || e.tz === undefined || e.y - e.ty < (isPrism ? 11 : 6)) break;
+        const pos = { x: e.tx, y: e.ty, z: e.tz };
+        play(isPrism ? 'prism_ground' : 'listener_answer', pos);
+        caption(isPrism ? 'Lightning striking the grounded glass' : 'A Listener answers', pos);
+        break;
+      }
+      case 'rusk_fall':
+        play('rusk_fall', e);
+        caption('Rusk hits the ground', e);
+        break;
+      case 'cantor_erg': case 'cantor_marrow': case 'cantor_glass': case 'cantor_high':
+        play(`voice_${e.kind.slice(7)}`, e, .91);
+        caption('A chime replies', e);
+        break;
+      case 'cantor_hymn':
+        play('tell_listener', e, .82, 1.17);
+        caption('The Cantor raises the baton', e);
+        break;
+      case 'cantor_shift':
+        play('tell_prism', e, .71, .84);
+        caption('The echo crosses the chamber', e);
+        break;
+      case 'cantor_silence':
+        S.cantorQuietUntil = S.t + clamp(e.scale ?? 4.2, 1, 8);
+        engine()?.setSilence(true);
+        caption('The room falls silent', e);
+        break;
+    }
+  });
 
   // --- mounts, the Singer ------------------------------------------------------------------
   on('mount:on', (e) => {
@@ -668,6 +713,7 @@ function enemySwing(a: ActorRef, weapon: string, heavy: boolean) {
 
 function wantedMusic(): [MusicState, number] {
   const t = S.t;
+  if (G.titleActive) return ['title', 1.25];
   if (t < S.victoryUntil) return ['victory', 3];
   if (t < S.bossWakeUntil) return ['boss_wake', 0.8];
   const cantor = G.dungeon?.cantor;
@@ -728,7 +774,10 @@ function updateAmbience() {
   const m = S.mood;
   const night = m.includes('night') ? 0.8 : /dusk|dawn|evening|twilight/.test(m) ? 0.35 : 0;
   const stormy = S.weather === 'storm' || S.weather === 'lightning' ? S.weatherI : 0;
-  if (dun) {
+  if (G.titleActive) {
+    amb.wind = .31;
+    amb.storm = amb.town = amb.water = amb.night = amb.heat = amb.cave = 0;
+  } else if (dun) {
     amb.wind = 0;
     amb.storm = 0;
     amb.town = 0;
@@ -766,13 +815,17 @@ export function directorUpdate(dt: number): void {
     if (!(dt > 0) || !Number.isFinite(dt)) dt = 0;
     if (dt > 0.25) dt = 0.25;
     S.t += dt;
-    engine()?.setSilence(!!G.dungeon?.silence);
+    const cantorPause = G.dungeon?.cantor?.silent ?? S.t < S.cantorQuietUntil;
+    const silent = !G.titleActive && (!!G.dungeon?.silence || cantorPause);
+    engine()?.setSilence(silent);
     const m = G.motor;
 
     // Listener: at the player's head when we have one, facing the camera's view yaw.
     const yaw = G.cam?.yaw ?? m?.yaw ?? 0;
     if (m && m.pos) a.setListener(m.pos.x, m.pos.y + 1.6, m.pos.z, yaw);
     else if (G.camera) a.setListener(G.camera.position.x, G.camera.position.y, G.camera.position.z, yaw);
+
+    if (m?.pos && !G.titleActive && !G.paused && !silent) field.update(m.pos, G.threats?.warnings ?? [], G.wakes?.list ?? []);
 
     if (S.slide && m) {
       const sp = m.speed || 0;
