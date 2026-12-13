@@ -171,7 +171,7 @@ export function wellHead(A: Area, detail: Batch) {
       [1.166,.37],[1.135,.704],[1.17,.788],[1.24,.809],[1.244,.887],
       [1.204,.939],[.858,.939],[.826,.904],[.833,.788],[.872,.749],[.915,.254]];
     b.add(latheGeo(coping, 14), null, {
-      ...firedStone, color: 0xa58765, color2: 0xb79c77, ground: y, ao: .18,
+      ...firedStone, color: 0x97795c, color2: 0xa68b6a, ground: y, ao: .18,
     });
     b.cyl(0, .3, 0, 1, 1, .05, { color: 0x10343c, surf: S.GLASS, seg: 12, ground: null });
     for (const s of [-1, 1]) {
@@ -203,17 +203,48 @@ export function wellHead(A: Area, detail: Batch) {
   });
   detail.frame(x, y, z, .4, () => {
     for (let j = 0; j < 3; j++) {
-      const y0 = .004 + j * .252, r = 1.236 - .047 * j;
+      const y0 = -.011 + j * .251, r = 1.221 - .045 * j;
       for (let i = 0; i < 14; i++) {
         const a = i * Math.PI / 7 + j * .219;
         detail.frame(Math.sin(a) * r, y0, Math.cos(a) * r, a, () => {
-          const w = .498 + .036 * Math.cos(i * 21.3 + j * 6);
-          detail.box(0, 0, -.026, w, .231, .119, { ...firedStone,
-            color: [0xa58662,0xaf906b,0x9d8060,0xb59a75][(i + 2 * j) % 4], taper: .07,
-            rz: .033 * Math.sin(i * 7 + j), ry: .019 * Math.cos(j - i),
+          const w = .519 - .022 * j + .039 * Math.cos(i * 21.3 + j * 6);
+          detail.box(0, 0, -.026, w, .237, .126, { ...firedStone,
+            color: [0x9a7758,0xab8967,0x957353,0xb29372][(i + 2 * j) % 4], taper: .055,
+            rz: .039 * Math.sin(i * 7 + j), ry: .028 * Math.cos(j - i),
           });
         });
       }
+    }
+    const r = mulberry32(0xd4b033);
+    for (let i = 0; i < 12; i++) {
+      const span = Math.PI / 6, start = i * span + .004 + r() * .009;
+      const end = (i + 1) * span - .004 - r() * .011;
+      const layers = [
+        [.872 + r() * .021, .947 + r() * .017], [1.226 + r() * .026, .969 + r() * .021],
+        [1.204 + r() * .021, .883 + r() * .015], [.839 + r() * .026, .903 + r() * .013],
+      ];
+      const points: number[] = [], triangles: number[] = [];
+      for (const a of [start, (start + end) * .5, end]) {
+        for (const [radius, height] of layers) points.push(radius * Math.sin(a), height, radius * Math.cos(a));
+      }
+      for (let k = 0; k < 2; k++) for (let j = 0; j < 4; j++) {
+        const a = k * 4 + j, q = k * 4 + (j + 1) % 4;
+        triangles.push(a, q, a + 4, q, q + 4, a + 4);
+      }
+      triangles.push(0, 3, 1, 1, 3, 2, 8, 9, 11, 9, 10, 11);
+      const indexed = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+      indexed.setIndex(triangles);
+      const wedge = indexed.toNonIndexed();
+      wedge.computeVertexNormals();
+      detail.add(wedge, null, { ...firedStone, color: [0x9d7e5e,0xb59671,0xa68969,0xa78360][i % 4] });
+      wedge.dispose();
+      indexed.dispose();
+    }
+    for (const s of [-1, 1]) {
+      const peg = s * 1.19;
+      detail.cyl(peg, 2.877, .001, .096, .098, .045, { ...metal, color: 0x54463b, seg: 7, rz: s * Math.PI / 2 });
+      for (let i = 0; i < 3; i++) detail.cyl(s * (1.215 - i * .006), 2.82 + i * .045, 0,
+        .086, .084, .031, { ...timber, color: i === 1 ? 0x9a754d : 0xbaa071, seg: 7, close: true });
     }
     for (let i = 0; i < 7; i++) {
       const ax = .061 + .014 * i;
