@@ -2,6 +2,7 @@ import { Scene } from 'three';
 import { afterEach,beforeAll,expect,it } from 'vitest';
 import { G } from '../src/core/g';
 import { addStaticBox,initPhysics } from '../src/core/physics';
+import { PULPIT_HOIST } from '../src/world/pulpitHoist';
 import { SPAWN_POINTS } from '../src/enemies/spawnTable';
 import { validSpawn } from '../src/enemies/util';
 import { surveyHeightAt, TerrainData } from '../src/world/height';
@@ -110,3 +111,28 @@ it('empties only the idle roost, leaving the event flock and a live attack intac
   expect(roost.members.length).toBe(2);
   expect(flock.alive).toBe(true);
 },30000);
+
+it('keeps the windlass and Red Gate turns clear of the static Banner patrols',()=>{
+  d=new Duel(126,4,10);
+  const t=G.terrain;
+  try{
+    G.terrain=Object.create(t);
+    G.terrain.heightAt=surveyHeightAt;
+    const foot=PULPIT_HOIST.landing;
+    for(const id of ['mk_rw_1','rai_rw_1','rai_narrows','rai_gate']){
+      const p=SPAWN_POINTS.find(p=>p.id===id)!;
+      if(process.env.DUEL_TRACE)console.log(id,foot,p.x,p.z,validSpawn(p.x,p.z));
+      expect(validSpawn(p.x,p.z),id).toBe(true);
+      const clear=(x:number,z:number,r=0)=>{
+        expect(Math.hypot(x-foot.x,z-foot.z)-r).toBeGreaterThan(24);
+        expect(Math.hypot(x-190,z+2)-r).toBeGreaterThan(20);
+      };
+      clear(p.x,p.z,p.r);
+      if(id.startsWith('mk_'))continue;
+      const e=d.spawn({id:'raider',x:p.x,z:p.z,pointId:id});
+      expect(e.bs.patrol).toBe(true);
+      const {ax,az,bx,bz}=e.bs;
+      for(let k=0;k<=20;k++)clear(ax+(bx-ax)*k/20,az+(bz-az)*k/20);
+    }
+  }finally{G.terrain=t;}
+});

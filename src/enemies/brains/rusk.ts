@@ -54,6 +54,9 @@ interface Captain {
   returning: boolean;
   dust: number;
   committed: boolean;
+  outsideT: number;
+  warnCd: number;
+  edging: boolean;
 }
 const state = (e: Enemy): Captain => e.bs;
 const memory = (e: Enemy) => e.tag === 'memory_rusk';
@@ -67,6 +70,8 @@ function mount(e: Enemy) {
   s.body = new RuskPose();
   s.tip = new Vector3();
   s.outside = 1;
+  s.outsideT = s.warnCd = 0;
+  s.edging = false;
   s.stray = null;
   s.side = 1;
   s.steps = s.fall = s.rise = s.pass = s.heel = s.openGrace = s.dust = 0;
@@ -173,7 +178,28 @@ function pass(e: Enemy, dt: number) {
   }
 }
 
+// A missed lunge, recoil or dismount is never a retreat. The player has
+// to leave the Red Gate deliberately. Keep an inward arc clear for re-entry.
+function leftArena(e:Enemy,dt:number) {
+  const s=state(e);
+  const x=e.home.x-ctx.px,z=e.home.z-ctx.pz;
+  const d=Math.hypot(x,z);
+  s.warnCd=Math.max(0,s.warnCd-dt);
+  if(d<20){s.edging=false;s.warnCd=0;}
+  const outside=d>27;
+  if((outside && s.outsideT===0 && s.warnCd<=0) || (!s.edging && d>22)) {
+    const way=Math.abs(x)>Math.abs(z)?x<0?'west':'east':z<0?'north':'south';
+    const text=outside?'Rusk leaves in 4s. Turn '+way+' for the Gate.':'Red Gate edge · turn '+way+' to stay in the duel.';
+    G.events?.emit('ui:toast',{kind:'warn',text});
+    s.edging=true;
+    if(outside)s.warnCd=3.45;
+  }
+  s.outsideT=outside?s.outsideT+dt:0;
+  return s.outsideT>=4.4;
+}
+
 export const ruskBrain: Brain = {
+  leftArena,
   init: mount,
   idle(e) {
     if (state(e).returning || state(e).pass || !e.mounted) reset(e);
@@ -183,6 +209,8 @@ export const ruskBrain: Brain = {
   onAggro(e) {
     const s = state(e);
     if (s.returning) reset(e);
+    state(e).edging=false;
+    state(e).outsideT=state(e).warnCd=0;
     return true;
   },
   fight(e) {
@@ -195,6 +223,10 @@ export const ruskBrain: Brain = {
       return;
     }
     e.facePlayer(5);
+    if(Math.hypot(e.pos.x-e.home.x,e.pos.z-e.home.z)>19.2){
+      e.moveTo(e.home.x,e.home.z,5.3,16);
+      return;
+    }
     if (e.canAttack() && e.tdist < 8 && Math.cos(e.tyaw - e.yaw) > 0.66) {
       const close = s.steps % 2 ? HEEL : FEINT;
       if (e.startAttack(e.tdist < 4.1 ? close : PRESS)) return;
