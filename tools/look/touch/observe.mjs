@@ -14,7 +14,7 @@ export function observe() {
   const pin = g.quests.getWaypoints().find((way) => way.kind === 'main');
   const step = main && g.quests.currentStep(main.questId)?.id;
   const route = pin ? g.routes?.routeTo({ ...pin, name: pin.label }) : null;
-  const enemy = g.actors.list.filter((a) => a.faction === 'hostile' && a.alive && a.targetable !== false
+  const enemy = g.actors.list.filter((a) => a.kind !== 'target' && a.faction === 'hostile' && a.alive && a.targetable !== false
     && Math.abs(a.pos.y - player.y) < 9 && distance(a.pos) <= 90).map((a) => ({
     ...point(a.pos), d: distance(a.pos), id: a.id, hp: a.hp, name: a.name, tag: a.tag, rank: a.rank,
     phase: a.atkPh, beat: a.atk?.id, draw: screen(a.pos, (a.height || 1) * .59),
@@ -28,6 +28,12 @@ export function observe() {
   }));
   const choices = Array.from(document.querySelectorAll('.scr.on [data-act="dlg-choice"]')).map((n) => ({ arg: Number(n.dataset.arg), label: n.textContent.trim() }));
   const target = g.combat.grappleCandidate;
+  const rig = g.combat.lash;
+  const grips = (g.grapplePoints?.list ?? []).filter((lip) => lip.enabled && distance(lip.pos) < 32)
+    .map(({ index, pos, src, kind }) => ({ ...point(pos), index, src, kind, d: distance(pos) })).sort((a, b) => a.d - b.d);
+  const targets = (g.targets?.list ?? []).filter((a) => a.up && a.targetable).map((a) => ({
+    ...point(a.aimPoint(player.clone())), id: a.def.id, flying: Boolean(a.def.fly), d: distance(a.pos),
+  })).sort((a, b) => a.d - b.d);
   const warnings = (g.threats?.warnings ?? []).map((w) => ({ kind: w.kind, source: w.source, remaining: w.remaining, d: distance(w) }));
   return {
     x: player.x, y: player.y, z: player.z, cam: g.cam.yaw, pitch: g.cam.pitch,
@@ -40,7 +46,10 @@ export function observe() {
     pin, route: route ? { next: route.next, final: route.final, distance: route.distance, blocked: route.blocked } : null,
     nearby, prompt: g.interact?.nearest ? { id: g.interact.nearest.id, text: g.interact.nearest.prompt } : null,
     enemy, lock: g.combat.lockTarget?.id, inCombat: g.combat.inCombat, action: g.combat.action?.anim,
-    stance: g.combat.stance, lash: target ? screen(target) : null, lashHint: g.combat.lashHint, warnings,
+    stance: g.combat.stance, ads: g.combat.adsOn, lash: target ? screen(target) : null, lashHint: g.combat.lashHint,
+    grip: target ? { ...point(target), id: rig?.choice?.anchor?.id, kind: rig?.choice?.kind } : null,
+    grips, targets, aimOrigin: point(g.cam.aimOrigin), aimDir: point(g.cam.aimDir),
+    load: g.worldState?.lesson.load.active ? point(g.worldState.lesson.load.pos) : null, warnings,
     rider: g.camels.mounted?.id || g.singer?.hasPlayer || false, singer: g.singer?.mode,
     boss: g.boss?.active ? { id: g.boss.id, phase: g.boss.phase, name: g.boss.name, hp: g.boss.hpFrac } : null,
   };

@@ -22,6 +22,7 @@ const read = () => phone.page.eval(observeScript, 5000);
 const vehicle = (s) => s.rider || s.mode === 'external';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const direction = (a, b) => Math.atan2(a.x - b.x, a.z - b.z);
+const TALK = { imra: 'npc_imra', warden: 'npc_rahe', nettle: 'npc_nettle', brask: 'npc_brask', practice: 'npc_brask', archivist: 'npc_onnoway', camel: 'npc_hask' };
 let lastRecovery = 0;
 let lastStrike = 0;
 let lastDodge = 0;
@@ -117,9 +118,11 @@ async function menus() {
   await phone.waitFor('G.ui.panel === "pause"');
   if (!await phone.act('tab', 'Chart')) throw new Error('The Chart is unavailable from touch pause.');
   await phone.waitFor('G.ui.panel === "map"');
-  await phone.screenshot('chart-portrait');
+  await delay(450);
+  await phone.screenshot(`chart-${phone.orientation}`);
   await phone.rotate(options.orientation === 'portrait' ? 'landscape' : 'portrait');
   await phone.waitFor(`G.ui.root.dataset.layout === ${JSON.stringify(phone.orientation)}`);
+  await delay(250);
   await phone.screenshot(`chart-${phone.orientation}`);
   if (!await phone.act('map-zoom', '+')) throw new Error('Chart zoom cannot be touched.');
   if (!await phone.act('map-center')) throw new Error('Chart center cannot be touched.');
@@ -140,7 +143,7 @@ async function menus() {
 async function modal(s) {
   if (s.panel === 'dialog') {
     if (s.choices.length) {
-      const initial = s.choices.find(({ label }) => /lastwater|waterskin|^Yes|accept|key|watch-post/i.test(label) && !/leave|farewell/i.test(label));
+      const initial = s.choices.find(({ label }) => /lastwater|waterskin|\byes\b|accept|watch-post|I will|I’m ready|I'll|I’ll/i.test(label) && !/leave|farewell/i.test(label));
       const exit = s.choices.find(({ label }) => /farewell|goodbye|\bleave\b|ride well/i.test(label));
       const answer = initial ?? exit ?? s.choices[0];
       if (await phone.tap(`.scr.on [data-act="dlg-choice"][data-arg="${answer.arg}"]`)) { await delay(200); return; }
@@ -170,8 +173,11 @@ async function step(s) {
   }
   const fighting = s.enemy.find((e) => s.step === 'wreck' ? e.tag === 'ms01_skitters' : e.d < 8 && s.inCombat);
   if (fighting) { await fight(s, fighting); return; }
+  if (s.step === 'load' && s.load) { await catchLoad(s); return; }
+  if (s.step === 'rock') { await climbWatch(s); return; }
+  if (s.step === 'practice' && s.targets.length && /^(hit|shoot)/i.test(s.objective)) { await practice(s); return; }
   const objective = s.pin?.label || s.objective || '';
-  const expectedTalk = /^(speak|talk)/i.test(objective) ? ({ imra: 'npc_imra', warden: 'npc_rahe', nettle: 'npc_nettle' }[s.step] ?? '') : '';
+  const expectedTalk = /^(speak|talk)/i.test(objective) ? TALK[s.step] ?? '' : '';
   const prompt = s.prompt;
   const needPress = objective && (/^(talk|speak|take|interact|fit|use|place|read|play|strike|open|climb down|approach|hand|set|touch)/i.test(objective) || expectedTalk);
   if (needPress && prompt && (prompt.id === expectedTalk || objective.includes('skin') && prompt.id === 'wreck_watercart' || s.pin && dist(s.pin, s) < 3.25)) {
@@ -179,10 +185,73 @@ async function step(s) {
   }
   const next = s.route?.next ?? s.pin;
   if (next && dist(next, s) > .77) {
-    await drive(s, next);
+    await drive(s, next, 455, /^Take the sand chute|^Follow the chute/.test(next.name) && s.y < 13.8 ? 'slide' : '');
   } else {
     await delay(290);
   }
+}
+
+async function aim(s, target, tolerance) {
+  if (!s.aimOrigin || !s.aimDir) return false;
+  const origin = s.aimOrigin;
+  const ray = s.aimDir;
+  const yaw = wrapped(direction(origin, target) - Math.atan2(-ray.x, -ray.z));
+  const pitch = Math.atan2(target.y - origin.y, dist(origin, target)) - Math.asin(ray.y);
+  if (Math.hypot(yaw, pitch) <= tolerance) return true;
+  await phone.look(yaw, pitch, s.touch);
+  return false;
+}
+
+async function castLash(s) {
+  if (Date.now() - lastUse < 790 || /grapple|whip/i.test(s.action ?? '')) { await delay(180); return; }
+  if (!await phone.pad('alt', 100)) throw new Error('The Lash pad is unavailable at a lash lesson.');
+  lastUse = Date.now();
+  phone.log('lash', { step: s.step, grip: s.grip, label: s.lashHint, position: [s.x, s.y, s.z] });
+  await delay(390);
+}
+
+async function catchLoad(s) {
+  if (s.grip?.id === 'nettle_load') { await castLash(s); return; }
+  if (dist(s, s.load) > 5) { await drive(s, s.route?.next ?? s.load); return; }
+  if (await aim(s, s.load, .07)) await delay(170);
+}
+
+async function climbWatch(s) {
+  const rim = { x: -36, z: -14 };
+  if (s.y >= 13 && s.grounded) { await drive(s, rim, 270); return; }
+  if (s.mode === 'grapple' || /grapple/i.test(s.action ?? '')) { await delay(280); return; }
+  if (s.grip?.kind === 'lip' && dist(s.grip, rim) < 15) { await castLash(s); return; }
+  const lip = s.grips.find((p) => p.src === 'lastwater_rock');
+  if (lip && lip.d < 12.8) {
+    if (await aim(s, lip, .12)) await drive(s, lip, 210);
+    return;
+  }
+  await drive(s, lip ?? s.route?.next ?? { x: -34, z: 4 });
+}
+
+async function practice(s) {
+  const flying = /^shoot/i.test(s.objective);
+  const target = s.targets.find((t) => t.flying === flying);
+  if (!target) { await delay(190); return; }
+  if (target.d > (flying ? 18 : 2.4)) {
+    const next = s.route?.next;
+    await drive(s, next && dist(next, s) > 3.6 ? next : target, 385);
+    return;
+  }
+  if (flying && s.stance !== 'ranged' || !flying && s.stance === 'ranged') {
+    if (!await phone.pad('swap')) throw new Error('Swap is unavailable at the practice yard.');
+    await delay(410);
+    return;
+  }
+  if (flying && !s.ads) {
+    if (!await phone.pad('alt')) throw new Error('The ranged Aim pad is unavailable.');
+    await delay(300);
+    return;
+  }
+  if (!await aim(s, target, flying ? .055 : .3)) return;
+  if (!await phone.pad('attack', flying ? 1050 : 90)) throw new Error('Strike or Draw is unavailable at the practice yard.');
+  phone.log('practice-shot', { target: target.id, flying, distance: target.d, layout: s.layout });
+  await delay(flying ? 475 : 260);
 }
 
 async function fight(s, enemy) {
@@ -211,7 +280,7 @@ async function fight(s, enemy) {
   } else await delay(110);
 }
 
-async function drive(s, next, budget = 455) {
+async function drive(s, next, budget = 455, pad = '') {
   const d = dist(next, s);
   const turn = wrapped(direction(s, next) - s.cam);
   const moved = prevMotion ? dist(s, prevMotion) : 2;
@@ -225,7 +294,7 @@ async function drive(s, next, budget = 455) {
   }
   if (Math.abs(turn) > .42 && await phone.look(turn * .9, -.14 - s.pitch, s.touch)) return;
   const pressure = d < 2.6 ? .64 : 1;
-  await phone.walk(-Math.sin(turn) * pressure, Math.cos(turn) * pressure, Math.max(135, Math.min(budget, d * 185)));
+  await phone.walk(-Math.sin(turn) * pressure, Math.cos(turn) * pressure, Math.max(135, Math.min(budget, d * 185)), pad);
 }
 
 async function restAt(id) {
@@ -249,7 +318,7 @@ async function restAt(id) {
       if (!direct && !await phone.act('context-use', at.prompt)) throw new Error('The Nearby choices did not expose the rest point.');
       await delay(350);
       const saved = await read();
-      if (saved.checkpoint && dist(saved.checkpoint, rest.pin) < 1.8) {
+      if (saved.checkpoint && dist(saved.checkpoint, rest.pin) < 2.7) {
         phone.log('checkpoint', { id, position: saved.checkpoint, quest: saved.quest, step: saved.step });
         await phone.screenshot(`rest-${id}`);
         console.log('Rested at', at.prompt);
