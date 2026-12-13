@@ -120,7 +120,7 @@ export class WorldScript {
       } else this.site(s);
     }
     for (const s of FOUND_SITES) this.site(s);
-    for (const s of REST_SITES) this.site(s, { onUse: () => this.rest(s) });
+    for (const s of REST_SITES) this.site(s);
     for (const s of DUNGEON_SITES) {
       if (s.kind === 'dungeon_enter') {
         this.site(s, {
@@ -179,6 +179,7 @@ export class WorldScript {
     const y = s.y ?? groundY(x, z);
     const fx = (kind: string, scale = 1, dy = 1) => G.events?.emit('fx:spawn', { kind, x, y: y + dy, z, scale });
     switch (s.kind) {
+      case 'bed': case 'campfire': return this.rest(x, z);
       case 'spire':
         if (s.id === 'spire_glass') {
           G.story?.set('glass_key_placed');
@@ -314,17 +315,22 @@ export class WorldScript {
   }
 
   /** Rest: full health and waterskin, save, and (via world:interact kind) the respawn point. */
-  rest(s: SiteDef): boolean {
+  rest(x: number, z: number): boolean {
     const r = G.rpg;
     if (r) {
       if (typeof r.setHp === 'function') r.setHp(r.maxHp);
       r.refillWaterskin?.();
       G.events?.emit('rpg:stats', {});
     }
-    G.events?.emit('ui:toast', { text: 'You rest a while. Water and wounds seen to. The game is saved.', kind: 'info' });
-    G.events?.emit('fx:spawn', { kind: 'heal', x: s.x, y: groundY(s.x, s.z) + 1, z: s.z });
+    G.events?.emit('fx:spawn', { kind: 'heal', x, y: groundY(x, z) + 1, z });
     // Save after the respawn point moves (world:interact is emitted after onUse returns).
-    queueMicrotask(() => { try { saveGame(); } catch { /* storage may be missing */ } });
+    queueMicrotask(() => {
+      const saved = saveGame();
+      G.events?.emit('ui:toast', {
+        text: saved ? 'Water and wounds seen to. Game saved.' : 'Water and wounds seen to. This rest is available for this session.',
+        kind: saved ? 'info' : 'warn',
+      });
+    });
     return true;
   }
 

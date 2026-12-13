@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
 import { catmullRom2, noise2 } from '../../core/math';
-import { MASSIFS, POOL, ROADS, TOWN } from '../zone';
+import { LASTWATER_REST, MASSIFS, POOL, ROADS, TOWN } from '../zone';
 import { massifD } from '../height';
 import { Area, M, S, DUST, boxGeo, curve, cylGeo, latheGeo, sheetGeo, tubeGeo } from './kit';
 import {
@@ -99,7 +99,7 @@ export function buildTown(parent: THREE.Object3D): Area {
 
   // Inn / tea house, and the drover's hut by the pen
   const iy = house(A, 8.5, -9.5, 6, 5, 3.8, SO, { color: 0xd2ae84, awning: [PAL.saffron, PAL.cream], upper: 0.55 });
-  A.interact('rest_lastwater', 'rest', 8.5, -5.6, 'Rest at the Kettle House', { y: iy });
+  A.interact('rest_lastwater', 'rest', LASTWATER_REST.x, LASTWATER_REST.z, LASTWATER_REST.prompt, { y: iy });
   rug(A, 6.2, -5.0, 1.6, 2.4, 0.2, [PAL.madder, PAL.indigo]);
   b.frame(10.4, iy, -5.3, 0, () => {
     b.cyl(0, 0, 0, 0.5, 0.12, 0.42, { color: PAL.woodPale, surf: S.WOOD, seg: 9 });

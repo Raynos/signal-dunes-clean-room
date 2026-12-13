@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { G } from '../src/core/g';
 import { Routes } from '../src/worldlogic/routes';
 import { NPC } from '../src/world/cast';
-import { POI } from '../src/world/zone';
+import { LASTWATER_REST, POI } from '../src/world/zone';
 import { RAZOR_TRAIL } from '../src/world/razorTrail';
 import { buildWorld } from './world';
 import { Undercroft } from '../src/dungeon/dungeon';
@@ -25,6 +25,19 @@ describe('route service', () => {
     expect(view.blocked).toBe(false);
     expect(view.path.length).toBeGreaterThan(1);
     expect(view.next.z).toBeGreaterThan(33);
+  });
+
+  test('routes from the Lastwater checkpoint to the Kettle House threshold', async () => {
+    const { REST_SITES } = await import('../src/worldlogic/sites');
+    const { findOpenGround } = await import('../src/core/openGround');
+    const bed = REST_SITES.find((p) => p.id === 'rest_lastwater')!;
+    expect(bed).toMatchObject(LASTWATER_REST);
+    place(-8, 14);
+    const view = new Routes().routeTo({ x: bed.x, z: bed.z, near: bed.r, name: bed.prompt })!;
+    const arrival = view.path.at(-1)!;
+    expect(view.blocked).toBe(false);
+    expect(Math.hypot(arrival.x - bed.x, arrival.z - bed.z)).toBeLessThan(bed.r!);
+    expect(findOpenGround(bed.x, G.terrain.heightAt(bed.x, bed.z) + 0.25, bed.z, 0.4)).not.toBeNull();
   });
 
   test('windward rider route avoids the wall and deep pool', () => {
@@ -92,6 +105,15 @@ describe('route service', () => {
     expect(Math.hypot(arrival.x - spire.x, arrival.z - spire.z)).toBeGreaterThan(6);
   });
 
+  test('a return from the south gate toward Erg does not pin the gate underfoot', () => {
+    const routes = new Routes();
+    const x = -0.63, z = 62.07, spire = POI.spire_erg;
+    place(x, z);
+    const view = routes.routeTo({ x: spire.x, z: spire.z, name: 'Erg guards', near: 18 })!;
+    expect(Math.hypot(view.next.x - x, view.next.z - z)).toBeGreaterThan(5);
+    expect(Math.hypot(view.next.x - spire.x, view.next.z - spire.z)).toBeLessThan(Math.hypot(x - spire.x, z - spire.z));
+  });
+
   test('a toll diverts the Red Road until the acting crew leaves', () => {
     const routes = new Routes();
     const p = { x: 62, y: G.terrain.heightAt(62, 14), z: 14 }, goal = { x: 103, z: 15 };
@@ -103,6 +125,18 @@ describe('route service', () => {
     expect(during.some((q) => Math.abs(q.z - site.z) > 8.4)).toBe(true);
     G.happenings = null;
     expect(routes.walk(p, goal)).toEqual(before);
+  });
+
+  test('the chamber route turns around a metronome pillar on the same floor', () => {
+    const routes = new Routes();
+    const floor = -86;
+    G.dungeon = { inside: true };
+    place(46, 156, floor);
+    const view = routes.routeTo({ x: 55, y: floor, z: 156, name: 'Far side of the pillar' })!;
+    expect(view.blocked).toBe(false);
+    expect(view.path.length).toBeGreaterThan(1);
+    expect(view.path.slice(0, -1).some((v) => Math.abs(v.z - 156) > 1.3)).toBe(true);
+    expect(view.path.every((v) => v.floor === 'cantor')).toBe(true);
   });
 });
 

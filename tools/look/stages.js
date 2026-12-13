@@ -237,3 +237,63 @@ MEDIA_SHOTS.push({
     return {...boots(g),triangles:g.playerRig.body.mesh.geometry.index.count/3};
   }
 });
+
+// Isolate the real wagon, actor transforms and event reactions without
+// setting the boss awake. The crossing uses its saved approach coordinates.
+MEDIA_SHOTS.push({
+  id:'proof/string', hour:'dawn',
+  sequence:['team','axle','lead','release','shelter','road','wreck'],
+  async setup(M,A) {
+    const g=A.g;
+    A.story('main_04_bones');
+    A.place(24,141);
+    g.happenings.enabled=true;
+    if(!g.happenings.trigger('caravan_attack',{x:19,z:133}))throw Error('missing wagon event');
+    await M.step(40);
+    this.look=(px,py,pz,tx=0,ty=1,tz=0,fov=41)=>{
+      const {x,z,tx:dx,tz:dz}=g.caravans.wagon.wheel;
+      const y=g.terrain.heightAt(x,z);
+      const at=(u,y,v)=>[x-dz*u+dx*v,y,z+dx*u+dz*v];
+      M.cam({pos:at(px,y+py,pz),at:at(tx,y+ty,tz),fov});
+    };
+    this.look(6.5,2.7,6.6,0,1.17,1.73,39);
+    await M.step(2);
+  },
+  async take(key,M,A) {
+    const g=A.g, h=g.happenings;
+    if(key==='team') this.look(-8,6,7,0,1,1,51);
+    if(key==='axle')this.look(-3.95,1,.65,-1,.93,-.32,46);
+    if(key==='lead')this.look(4.5,1.9,4,.86,1.2,4.38,47);
+    if(key==='release'){
+      h.caravan.stage='defend';
+      h.caravan.cutTrace();
+      this.look(4.5,1.9,4,.86,1.2,4.38,47);
+    }
+    if(key==='shelter') {
+      g.quests.fail(h.active.questId);
+      A.place(-15,-79);
+      h.intercept={position:{x:-22,z:-86},site:{x:-22,z:-86},seconds:33,status:'moving',heading:Math.atan2(9,17),sheltered:false};
+      await M.step(20);
+      h.intercept.status='saved';h.intercept.sheltered=true;
+      g.events.emit('story:cue',{id:'caravan_intercept_saved'});
+      await M.step(85);
+      this.look(6,2.4,7,0,1,2,48);
+    }
+    if(key==='road') {
+      await M.step(240);
+      this.look(-9,4,8,0,1,1,47);
+    }
+    if(key==='wreck') {
+      h.intercept=null;
+      A.place(24,141);
+      const y=g.terrain.heightAt(19,133);
+      M.cam({pos:[25,y+3,137],at:[19,y+.9,133],fov:44});
+      await M.step(35);
+    }
+    await M.step(2);
+    const c=g.caravans.list.find(c=>!!c.escort);
+    const w=c?.escort;
+    return {wheel:w?.wheel,roll:w?.distance,tucked:w?.shelter,lead:c?.members[0].actor?.pos,
+      taken:c?.members.filter(m=>m.actor?.sitting).length,marks:h.aftermath.map(m=>m.outcome)};
+  }
+});

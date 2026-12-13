@@ -17,6 +17,7 @@ beforeEach(() => {
   G.events = new Events();
   G.story = new Story();
   G.dialog = null;
+  G.uzur = null;
   G.motor = { pos: { x: -4, y: 0, z: 58 } } as typeof G.motor;
   G.interact = interact = new Interactables();
   quests = G.quests = new QuestSystem();
@@ -133,4 +134,17 @@ test('the final wagon needs a Singer trough at the wheel line', () => {
   expect(G.story.has('intercept_saved')).toBe(true);
   expect(quests.getWaypoints().some((w) => w.questId === 'hap_caravan_intercept')).toBe(false);
   G.wakes = null;
+});
+
+test('grounding Uzur early lets the final wagon cross on its own', () => {
+  G.story.set('sleeper_awake');
+  G.uzur = { phase: 2 };
+  events.update(16.5);
+  const wagon = events.intercept!;
+  expect(wagon.status).toBe('moving');
+  events.update(0.5);
+  expect(wagon.position).toEqual(wagon.site);
+  expect(wagon.status).toBe('saved');
+  expect(wagon.sheltered).toBe(false);
+  expect(G.story.has('intercept_saved')).toBe(true);
 });
