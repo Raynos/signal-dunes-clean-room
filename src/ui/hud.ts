@@ -819,12 +819,12 @@ export class Hud {
       this.bossBar.style.setProperty('--v', String(f));
       this.bossBar.style.setProperty('--g', String(f));
     }
-    const cores: { id: string; broken: boolean }[] = b.cores ?? [];
+    const cores: { id: string; broken: boolean; exposed?: boolean }[] = b.cores ?? [];
     let key = '';
-    for (const k of cores) key += k.broken ? 'x' : 'o';
+    for (const k of cores) key += k.broken ? 'x' : k.exposed ? 'e' : 'o';
     if (key !== this.coreKey) {
       this.coreKey = key;
-      this.bossCores.innerHTML = cores.map((k) => (k.broken ? '<i class="x"></i>' : '<i></i>')).join('');
+      this.bossCores.innerHTML = cores.map((k) => (k.broken ? '<i class="x"></i>' : k.exposed ? '<i class="exposed"></i>' : '<i></i>')).join('');
     }
     const ph = typeof b.phase === 'number' ? b.phase : 0;
     this.cBph.set(b.phaseName ? String(b.phaseName) : ph > 0 ? `Phase ${ROMAN[ph] ?? ph}` : '');

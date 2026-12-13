@@ -821,9 +821,6 @@
 /* boss fights: the target frame clears the boss block (name, title, bar, cores, phase) */
 .sd-ui[data-layout="portrait"][data-boss="1"] .w-target { top: calc(26.4rem + var(--sat)); }
 .sd-ui[data-layout="landscape"][data-boss="1"] .w-target { top: 11.4rem; }
-.sd-ui[data-layout="landscape"][data-boss="1"] .w-boss .bn { font-size: 1.7rem; }
-.sd-ui[data-layout="landscape"][data-boss="1"] .w-boss .cores { margin-top: 0.5rem; }
-.sd-ui[data-layout="landscape"][data-boss="1"] .w-boss .ph { margin-top: 0.3rem; }
 .sd-ui[data-layout="desktop"][data-boss="1"] .w-target { top: 13.6rem; }
 .w-boss::before { content: ""; position: absolute; left: -8%; right: -8%; top: -1rem; bottom: -1rem; z-index: -1; background: radial-gradient(ellipse 50% 60% at 50% 45%, rgba(8, 10, 16, 0.5), transparent 75%); }
 .sd-ui[data-layout="portrait"][data-boss="1"] .w-toasts { top: 51%; }
