@@ -2,9 +2,9 @@
 // Everything goes into an Area's prop batch; solid pieces add their own colliders.
 
 import * as THREE from 'three';
-import { carpet, pitch } from './shelter';
+import { carpet, loomPanel, pitch } from './shelter';
 import { Area, Batch, M, S, boxGeo, curve, cylGeo, latheGeo, panelGrid, sheetGeo, tubeGeo, rnd } from './kit';
-import type { Rng } from '../../core/math';
+import { mulberry32, type Rng } from '../../core/math';
 import { closedDoor, houseTrim, portal, stonestairs, windowJamb, type HouseStyle } from './lastwaterArchitecture';
 
 export const PAL = {
@@ -290,24 +290,53 @@ export function stall(A: Area, x: number, z: number, yaw: number, cols: [number,
   b.frame(x, y, z, yaw, () => {
     const h = 2.35;
     for (const [sx, sz, hh] of [[-1, -1, h + 0.35], [1, -1, h + 0.35], [-1, 1, h], [1, 1, h]]) {
-      b.cyl(sx * w / 2, -0.2, sz * d / 2, 0.04, 0.055, hh + 0.2, { color: PAL.woodPale, surf: S.WOOD, seg: 5, rz: sx * 0.03 });
+      b.cyl(sx * w / 2, -0.2, sz * d / 2, .047, .069, hh + .224,
+        { color: PAL.wood, color2: PAL.woodPale, surf: S.WOOD, seg: 7, rz: sx * .017 });
+      for (let i = 0; i < 3; i++) b.cyl(sx * w / 2 - sx * .037, hh - .13 + i * .031, sz * d / 2,
+        .067, .064, .024, { color: i % 2 ? 0xa4794e : 0xc5a06a, surf: S.WOOD, seg: 6, ground: null, close: true });
     }
-    _a.set(-w / 2 - 0.25, h + 0.37, -d / 2 - 0.2); _b.set(w / 2 + 0.25, h + 0.37, -d / 2 - 0.2);
-    _c.set(w / 2 + 0.25, h - 0.08, d / 2 + 0.55); _d.set(-w / 2 - 0.25, h - 0.08, d / 2 + 0.55);
-    b.add(sheetGeo(_a, _b, _c, _d, 8, 6, { sag: 0.22, stripes: [cols[0], cols[1], 7], scallop: 0.14 }), null, {
-      surf: S.CLOTH, double: true, ground: null, sway: (_lx, _ly, lz) => Math.max(0, (lz + d / 2) / d - 0.5) * 0.3,
+    const cover = (u: number, v: number): [number, number, number] => [
+      (w + .46) * (u - .5),
+      h + .36 - v * .495 - .196 * Math.sin(Math.PI * v) * (.69 + .31 * Math.sin(Math.PI * u)) +
+        .038 * Math.sin(u * Math.PI * 7) * Math.sin(Math.PI * v),
+      -d / 2 - .231 + (d + .75) * v,
+    ];
+    b.add(loomPanel(8, 8, cover), null, {
+      color: cols[0], dye: cols[1], surf: S.FLY, double: true, ground: null,
+      sway: (_lx, _ly, lz) => Math.max(0, (lz + d / 2) / d - .5) * .18,
     });
-    // counter
-    b.box(0, 0, d / 2 - 0.35, w - 0.3, 0.85, 0.7, { color: PAL.wood, surf: S.WOOD, ao: 0.35, tint: 0.1 });
-    b.box(0, 0.85, d / 2 - 0.35, w - 0.1, 0.06, 0.86, { color: PAL.woodPale, surf: S.WOOD });
-    b.box(0, 0.3, d / 2 + 0.02, w - 0.34, 0.5, 0.03, { color: cols[0], surf: S.CLOTH, ground: null });
+    for (const sz of [-1, 1]) b.beam(-w / 2 - .19, h + (sz < 0 ? .316 : -.039), sz * d / 2,
+      w / 2 + .19, h + (sz < 0 ? .35 : -.043), sz * d / 2, .055,
+      { color: PAL.woodDark, color2: PAL.woodPale, surf: S.WOOD, round: true, ground: null });
+
+    // The solid counter still supports the same shelves and front working edge.
+    b.box(0, 0, d / 2 - .35, w - .3, .847, .7, { color: PAL.wood, surf: S.WOOD, ao: .29, tint: .1 });
+    for (let j = 0; j < 3; j++) b.box(0, .847 + .003 * Math.cos(j), d / 2 - .620 + j * .272,
+      w - .11 - j * .012, .064, .259, { color: [PAL.woodPale, 0xb19471, 0x987850][j], surf: S.WOOD });
+    b.add(loomPanel(8, 6, (u, v) => [
+      (u - .5) * (w - .346), .829 - .57 * v, d / 2 + .021 + Math.sin(u * Math.PI * 9) * .026 * v,
+    ]), null, { surf: S.RUG, color: cols[0], dye: cols[1], double: true, ground: null });
     const top = 0.91;
     for (let i = 0; i < 6; i++) {
       const gx = -w / 2 + 0.45 + ((w - 0.9) / 5) * i + (r() - 0.5) * 0.1, gz = d / 2 - 0.35 + (r() - 0.5) * 0.3;
       if (ware === 'pots' || ware === 'water') pot(b, gx, top, gz, Math.floor(r() * 3), 0.35 + r() * 0.2, ware === 'water' ? PAL.clayPale : [PAL.clay, PAL.clayDark, PAL.teal][Math.floor(r() * 3)], 0, r);
       else if (ware === 'fruit') {
-        b.add(latheGeo([[0, 0], [0.2, 0], [0.26, 0.12], [0.24, 0.13]], 8), M(gx, top, gz), { color: PAL.straw, surf: S.WOOD, ground: null });
-        b.add(new THREE.SphereGeometry(0.19, 7, 5, 0, Math.PI * 2, 0, Math.PI / 2), M(gx, top + 0.09, gz, 0, 0, 0, [1, 0.6, 1]), { color: [0xc7641e, 0x8a2a1e, 0xd9a02a, 0x6a7a2a][Math.floor(r() * 4)], surf: S.PLASTER, ground: null, tint: 0.2 });
+        const fruit = [0xbf6732, 0x933d27, 0xcfa13f, 0x777d44][Math.floor(r() * 4)];
+        const hue = 0.89 + b.rng() * .21;
+        const random = mulberry32(Math.round(x * 700 + z * 761 + i * 43));
+        b.add(latheGeo([[0, 0], [.151, 0], [.204, .031], [.224, .114], [.229, .128],
+          [.209, .141], [.19, .12], [.163, .052], [0, .031]], 8), M(gx, top, gz),
+          { color: 0xb58b4e, color2: 0xd8ae72, surf: S.WOOD, ground: null });
+        const shape = new THREE.IcosahedronGeometry(.058);
+        for (let f = 0; f < 11; f++) {
+          const u = random(), a = random() * Math.PI * 2;
+          const d = Math.sqrt(u) * .159;
+          const color = new THREE.Color(fruit).multiplyScalar(hue * (.80 + .38 * random())).getHex();
+          b.add(shape, M(gx + d * Math.sin(a), top + .128 + (1 - u) * .087, gz + d * Math.cos(a),
+            a * .21, random() * 2.25, random() * .7, [.95, 1.1 + .2 * random(), .9]),
+            { color, surf: S.PLASTER, ground: null });
+        }
+        shape.dispose();
       } else if (ware === 'cloth') {
         b.box(gx, top, gz, 0.34, 0.07 + r() * 0.16, 0.5, { color: CLOTHS[Math.floor(r() * CLOTHS.length)], surf: S.CLOTH, ground: null, ry: (r() - 0.5) * 0.3 });
       } else {

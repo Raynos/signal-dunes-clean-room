@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/math';
-import { type Area, type Batch, curve, M, S, tubeGeo } from './kit';
+import { type Area, type Batch, curve, latheGeo, M, S, tubeGeo } from './kit';
 import { barrel } from './furniture';
 import { BRASK_ANVIL, BRASK_FURNACE } from '../townTrades';
 
@@ -161,4 +161,66 @@ export function nettleBench(A: Area, detail: Batch) {
     detail.beam(.804, .909, -.031, .873, .91, .081, .009, { ...metal, color: burnished, round: true });
   });
   A.solid(x, y + .4, z, .35, .4, .95);
+}
+
+export function wellHead(A: Area, detail: Batch) {
+  const x = -11.2, z = 13.4, y = A.h(x, z);
+  A.props.frame(x, y, z, .4, () => {
+    const b = A.props;
+    const coping: [number, number][] = [[1.224,-.282],[1.259,-.13],[1.218,.14],
+      [1.166,.37],[1.135,.704],[1.17,.788],[1.24,.809],[1.244,.887],
+      [1.204,.939],[.858,.939],[.826,.904],[.833,.788],[.872,.749],[.915,.254]];
+    b.add(latheGeo(coping, 14), null, {
+      ...firedStone, color: 0xa58765, color2: 0xb79c77, ground: y, ao: .18,
+    });
+    b.cyl(0, .3, 0, 1, 1, .05, { color: 0x10343c, surf: S.GLASS, seg: 12, ground: null });
+    for (const s of [-1, 1]) {
+      for (const t of [-1, 1]) {
+        b.beam(s * 1.456, -.176, t * .543, s * 1.211, 3.005, t * .075, .086,
+          { ...timber, color: 0x6b4e35, color2: 0x967047, t2: .058, round: true });
+      }
+      b.beam(s * 1.392, .52, -.446, s * 1.418, .414, .498, .075, {
+        ...timber, color: 0x6b4a30, color2: 0x89603d, round: true,
+      });
+    }
+    b.beam(-1.401, 2.876, 0, 1.386, 2.876, 0, .073, {
+      ...timber, color: 0x694730, color2: 0xa67b51, round: true,
+    });
+    b.add(new THREE.TorusGeometry(.407, .065, 6, 16), M(-.796, 2.876, 0, Math.PI / 2),
+      { ...timber, color: 0x8c663f, color2: 0xaa8154 });
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      b.beam(-.796, 2.876, 0, -.795, 2.876 + .381 * Math.sin(a), .381 * Math.cos(a), .052,
+        { ...timber, color: 0x7a5539, color2: 0xa0744a, round: true });
+    }
+    b.beam(-.796, 3.004, .38, -1.07, 3.004, .383, .051,
+      { ...timber, color: 0xa17142, round: true });
+    b.beam(.112, 2.866, .058, .112, 1.082, .073, .014,
+      { ...timber, color: 0xb39160, round: true });
+    barrel(b, .112, .741, .073, .42);
+    b.add(new THREE.TorusGeometry(.126, .011, 5, 13, Math.PI), M(.112, 1.042, .073),
+      { ...metal, color: burnished });
+  });
+  detail.frame(x, y, z, .4, () => {
+    for (let j = 0; j < 3; j++) {
+      const y0 = .004 + j * .252, r = 1.236 - .047 * j;
+      for (let i = 0; i < 14; i++) {
+        const a = i * Math.PI / 7 + j * .219;
+        detail.frame(Math.sin(a) * r, y0, Math.cos(a) * r, a, () => {
+          const w = .498 + .036 * Math.cos(i * 21.3 + j * 6);
+          detail.box(0, 0, -.026, w, .231, .119, { ...firedStone,
+            color: [0xa58662,0xaf906b,0x9d8060,0xb59a75][(i + 2 * j) % 4], taper: .07,
+            rz: .033 * Math.sin(i * 7 + j), ry: .019 * Math.cos(j - i),
+          });
+        });
+      }
+    }
+    for (let i = 0; i < 7; i++) {
+      const ax = .061 + .014 * i;
+      detail.add(new THREE.TorusGeometry(.089, .008, 4, 9), M(ax, 2.876, 0, Math.PI / 2),
+        { ...timber, color: i === 2 ? 0x8b6042 : 0xbe9a68, close: true });
+    }
+  });
+  A.post(x, y, z, 1, 1.3);
+  A.interact('well_lastwater', 'well', x, z, 'Drink from the last well', { radius: 2.8 });
 }

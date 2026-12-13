@@ -20,7 +20,8 @@ import {
 import { makeWater } from './water';
 import { fennMarket } from './lastwaterMarket';
 import { approachBands, finishTownDetail, gatePier, gateTextile, tradeCanopy, type HouseStyle } from './lastwaterArchitecture';
-import { braskForge, nettleBench } from './lastwaterTrades';
+import { braskForge, nettleBench, wellHead } from './lastwaterTrades';
+import { loomPanel } from './shelter';
 
 const WALL_R = 46.5;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
@@ -76,8 +77,15 @@ export function buildTown(parent: THREE.Object3D): Area {
   {
     const y0 = A.h(4.6, 28);
     for (const [px, pz, ph] of [[2.6, 26.2, 3.3], [7.4, 26.2, 3.3], [2.6, 29.9, 2.8], [7.4, 29.9, 2.8]]) b.cyl(px, y0 - 0.2, pz, 0.06, 0.07, ph + 0.2, { color: PAL.woodDark, surf: S.WOOD, seg: 6, ground: y0 });
-    _a.set(2.3, y0 + 3.35, 25.9); _b.set(7.7, y0 + 3.35, 25.9); _c.set(7.7, y0 + 2.8, 30.3); _d.set(2.3, y0 + 2.8, 30.3);
-    b.add(sheetGeo(_a, _b, _c, _d, 6, 5, { sag: 0.12, stripes: [0x8a7654, 0x7a6648, 9] }), null, { surf: S.WOOD, double: true, ground: null });
+    b.add(loomPanel(8, 8, (u, v) => [
+      2.3 + 5.4 * u,
+      y0 + 3.35 - .55 * v - .137 * Math.sin(Math.PI * u) * Math.sin(Math.PI * v),
+      25.9 + 4.4 * v,
+    ]), null, { color: 0x554438, dye: 0x9e7857, surf: S.FLY, double: true, ground: null });
+    for (const [y, pz] of [[y0 + 3.3, 26.14], [y0 + 2.778, 29.96]]) {
+      b.beam(2.418, y, pz, 7.62, y + .031, pz, .065,
+        { color: PAL.woodDark, color2: PAL.woodPale, surf: S.WOOD, ground: null, round: true });
+    }
   }
 
   // Inn / tea house, and the drover's hut by the pen
@@ -146,9 +154,8 @@ export function buildTown(parent: THREE.Object3D): Area {
       A.post(mx, y0, mz, mh, 0.14);
       return new THREE.Vector3(mx, y0 + mh, mz);
     });
-    const sway = (cx: number, cz: number) => (lx: number, _ly: number, lz: number) => Math.max(0, 1 - Math.hypot(lx - cx, lz - cz) / 7) * 0.5;
-    b.add(sheetGeo(P[0], P[1], P[2], P[2], 10, 10, { sag: 1.1, stripes: [PAL.indigo, PAL.cream, 9] }), null, { surf: S.CLOTH, double: true, ground: null, sway: sway(-1, 16.5) });
-    b.add(sheetGeo(P[2].clone().setY(P[2].y - 0.5), P[3], P[0].clone().setY(P[0].y - 0.7), P[0].clone().setY(P[0].y - 0.7), 10, 10, { sag: 0.9, stripes: [PAL.saffron, PAL.madder, 11] }), null, { surf: S.CLOTH, double: true, ground: null, sway: sway(-5, 11) });
+    sail(b, P[0], P[1], P[2], 1.07, PAL.indigo, 0xb69e6e);
+    sail(b, P[2].clone().setY(P[2].y - .5), P[3], P[0].clone().setY(P[0].y - .7), .92, 0x9c4c38, PAL.saffron);
     // lantern lines under the sails
     bunting(b, P[0].x, P[0].y - 2.2, P[0].z, P[2].x, P[2].y - 1.6, P[2].z, r, true);
     bunting(b, P[1].x, P[1].y - 1.2, P[1].z, P[3].x, P[3].y - 1.0, P[3].z, r, true);
@@ -168,25 +175,7 @@ export function buildTown(parent: THREE.Object3D): Area {
     });
     A.solid(2, y0 + 1.1, 12, 1.2, 1.1, 0.1);
   }
-  // the well-head on the pool's plaza bank: stone ring, A-frame, wheel and bucket
-  {
-    const wx = -11.2, wz = 13.4, y0 = A.h(wx, wz);
-    b.frame(wx, y0, wz, 0.4, () => {
-      b.cyl(0, -0.3, 0, 1.15, 1.25, 1.2, { color: PAL.stone, surf: S.STONE, seg: 12, ao: 0.3, ground: y0, open: true });
-      b.cyl(0, 0.86, 0, 1.25, 1.25, 0.1, { color: PAL.stoneDark, surf: S.STONE, seg: 12, ground: null });
-      b.cyl(0, 0.3, 0, 1.0, 1.0, 0.05, { color: 0x10343c, surf: S.GLASS, seg: 12, ground: null });
-      for (const sx of [-1, 1]) {
-        b.beam(sx * 1.5, 0, -0.5, sx * 1.2, 3.0, 0, 0.06, { color: PAL.woodDark, surf: S.WOOD, round: true });
-        b.beam(sx * 1.5, 0, 0.5, sx * 1.2, 3.0, 0, 0.06, { color: PAL.woodDark, surf: S.WOOD, round: true });
-      }
-      b.beam(-1.35, 2.9, 0, 1.35, 2.9, 0, 0.07, { color: PAL.wood, surf: S.WOOD, round: true, ground: null });
-      b.add(new THREE.TorusGeometry(0.42, 0.05, 5, 12), M(0, 2.9, 0, Math.PI / 2), { color: PAL.woodPale, surf: S.WOOD, ground: null });
-      b.beam(0, 2.5, 0, 0, 1.25, 0, 0.012, { color: PAL.rope, surf: S.WOOD, ground: null });
-      barrel(b, 0, 0.95, 0, 0.42);
-    });
-    A.post(wx, y0, wz, 1.0, 1.3);
-    A.interact('well_lastwater', 'well', wx, wz, 'Drink from the last well', { radius: 2.8 });
-  }
+  wellHead(A, masonry);
   // town signpost and notice cairn at the plaza crossing
   signpost(A, -1.2, 9.2, [0.1, 1.7, -1.5, 3.1]);
 
@@ -374,6 +363,26 @@ export function buildTown(parent: THREE.Object3D): Area {
   finishTownDetail(A, smithy, parent, 'smithy', { x: 4.4, y: A.h(4.4, 27.6), z: 27.6 }, 30);
   void curve; void tubeGeo; void latheGeo; void G;
   return A;
+}
+
+function sail(b: Batch, a: THREE.Vector3, c: THREE.Vector3, tip: THREE.Vector3, bow: number, ground: number, braid: number) {
+  const at = (u: number, v: number): [number, number, number] => {
+    const t = v * .997;
+    const seam = Math.sin(Math.PI * u), fold = .064 * Math.sin(u * Math.PI * 9 + v * 2);
+    const x = a.x + (c.x - a.x) * u, z = a.z + (c.z - a.z) * u;
+    const y = a.y + (c.y - a.y) * u - .135 * seam;
+    return [x + (tip.x - x) * t, y + (tip.y - y) * t - Math.sin(v * Math.PI) * (bow * seam - fold),
+      z + (tip.z - z) * t];
+  };
+  const middle = at(.5, .42);
+  b.add(loomPanel(12, 10, at), null, {
+    color: ground, dye: braid, surf: S.FLY, double: true, ground: null,
+    sway: (x, _y, z) => Math.max(0, 1 - Math.hypot(x - middle[0], z - middle[2]) / 7.0) * .27,
+  });
+  for (const [p, q] of [[a, c], [a, tip], [c, tip]]) {
+    b.beam(p.x, p.y + .036, p.z, q.x, q.y + .039, q.z, .029,
+      { surf: S.WOOD, color: 0xb08d61, round: true, ground: null });
+  }
 }
 
 /** A gate in the town wall: two battered towers, a timber lintel hung with banners and lanterns. */
