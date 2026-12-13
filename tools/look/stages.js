@@ -2147,3 +2147,64 @@ MEDIA_SHOTS.push({
     return {n,trail:this.trail.splice(0),pos:g.motor.pos,eye:g.camera.position};
   }
 });
+
+// West of Lastwater. Start the Kettle String on its outbound leg, put
+// the courier in that lane and let a drover and two pack animals pass.
+MEDIA_SHOTS.push({
+  id:'proof/passing',hour:'night',story:'main_03_first_voice:razor',keep:true,
+  sequence:['drover','first','eye','pack','head','past','crossing','aside'],
+  async setup(M,A){
+    const g=A.g;
+    A.story('main_03_first_voice:razor');
+    const train=this.train=g.caravans.list.find(c=>c.id==='kettle');
+    train.ambush({x:-53,z:9.92});
+    train.resume();
+    train.v=1.5;
+    const q=train.sample(train.s+7,{});
+    const yaw=this.yaw=Math.atan2(-q.tx,-q.tz);
+    A.place(q.x,q.z,yaw,g.terrain.heightAt(q.x,q.z)+.04);
+    M.cam({yaw,pitch:-.094});
+    await M.step(16);
+    if(!train.members[0].actor)throw Error('No lead on the west road');
+  },
+  async take(key,M,A){
+    const g=A.g,train=this.train;
+    const d={drover:60,first:29,eye:37,pack:34,head:35,past:29,crossing:37,aside:24}[key];
+    if(key==='drover') M.cam({yaw:this.yaw,pitch:-.094});
+    if(key==='crossing') M.cam({yaw:this.yaw+.89,pitch:-.15});
+    if(key==='aside') M.cam({yaw:this.yaw+1.93,pitch:-.13});
+    await M.step(d);
+    const p=g.motor.pos;
+    const markers=train.members.map(m=>({id:m.index,kind:m.kind,
+      position:[m.x,m.y,m.z],speed:m.speed,
+      relative:p.clone().set(m.x,m.y+1.26,m.z).project(g.camera).toArray()}));
+    return {p:p.toArray(),yaw:this.yaw,markers};
+  }
+});
+
+// A reverse view from the same road puts the full pack train, palms,
+// near guards and a second string behind the crowded arch in one frame.
+MEDIA_SHOTS.push({
+  id:'proof/west-arch',hour:'night',story:'main_03_first_voice:razor',keep:true,
+  sequence:['arch','right','left','town','day'],
+  async setup(M,A){
+    const g=A.g;
+    A.story('main_03_first_voice:razor');
+    const train=g.caravans.list.find(c=>c.id==='kettle');
+    train.ambush({x:-53,z:9.92});
+    train.resume();
+    train.v=1.5;
+    const q=train.sample(train.s+2.1,{});
+    const yaw=this.yaw=Math.atan2(-q.tx,-q.tz);
+    A.place(q.x,q.z,yaw,g.terrain.heightAt(q.x,q.z)+.04);
+    M.cam({yaw,pitch:-.094});
+    await M.step(16);
+  },
+  async take(key,M,A){
+    if(key==='day') await A.hour('golden');
+    const angle={arch:0,right:-.37,left:.23,town:-.08,day:-.08}[key];
+    M.cam({yaw:this.yaw+Math.PI+angle,pitch:-.125});
+    await M.step(key==='arch'?4:20);
+    return {p:A.g.motor.pos.toArray()};
+  },
+});
