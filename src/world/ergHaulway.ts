@@ -6,7 +6,7 @@ export const ERG_HAULWAY = {
   deck: { x: -184.27, z: 202.10, lift: 3.82, halfSpan: 1.52, halfDepth: 2.38 },
   transfer: { id: 'erg_haul_sling', back: 1.16, lift: .78, pop: .58 },
   crest: { id: 'erg_haul_crown', x: -171.45, z: 204.08, lift: 2.8, pop: 2.15 },
-  tally: { id: 'erg_haulers_tally', x: -169.4, z: 200.5 },
+  tally: { id: 'erg_haulers_tally', x: -164.65, z: 201.15 },
   // Each turn is on the open side of the survey rope, away from its spars.
   slide: [{ x: -170.5, z: 203.1 }, { x: -176.6, z: 212.8 }, { x: -186, z: 222.8 }],
 } as const;

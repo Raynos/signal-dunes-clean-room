@@ -209,7 +209,8 @@ export function wreckShelter(A: Area, x: number, z: number, yaw: number, w: numb
 }
 
 /** Flattened beds and chamfered rim, with each piece retaining its own irregular strata. */
-export function wreckStone(b: Batch, x: number, y: number, z: number, radius: number, high: number, scaleZ: number, seed: number) {
+export function wreckStone(b: Batch, x: number, y: number, z: number, radius: number, high: number, scaleZ: number, seed: number,
+  finish?: { color: number; ground: number }) {
   const r = mulberry32(seed), n = 9;
   const rings = [[.69, 0], [.94, .14], [1, .44], [.91, .71], [.64, 1]];
   const points: number[] = [], index: number[] = [], colors: number[] = [];
@@ -219,7 +220,7 @@ export function wreckStone(b: Batch, x: number, y: number, z: number, radius: nu
     const a = i * 2 * pi / n;
     const reach = scale * radial[i] * (.95 + .10 * r()) * radius;
     points.push(reach * Math.cos(a) + t * radius * .09, (t + t * lifts[i]) * high, reach * Math.sin(a) * scaleZ);
-    const color = new THREE.Color(0xbda184).multiplyScalar(.78 + .24 * t + .12 * r());
+    const color = new THREE.Color(finish?.color ?? 0xbda184).multiplyScalar(.78 + .24 * t + .12 * r());
     colors.push(color.r, color.g, color.b);
   }
   for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < n; i++) {
@@ -243,7 +244,7 @@ export function wreckStone(b: Batch, x: number, y: number, z: number, radius: nu
     dir.lerp(soft, Math.abs(dir.y) > .66 ? .57 : .34).normalize();
     edges.setXYZ(i, dir.x, dir.y, dir.z);
   }
-  b.add(f, M(x, y, z, r() * 6, .135 * (r() - .5), .14 * (r() - .5)), stone);
+  b.add(f, M(x, y, z, r() * 6, .135 * (r() - .5), .14 * (r() - .5)), finish ? { ...stone, ground:finish.ground, ao:.25 } : stone);
   f.dispose();
   g.dispose();
 }

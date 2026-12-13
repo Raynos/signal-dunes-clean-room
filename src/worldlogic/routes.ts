@@ -78,6 +78,7 @@ const RAZOR_APPROACH = RAZOR_TRAIL.flatMap(([x, z], i) => {
   });
 });
 const RAZOR_FOOT_RECOVERY = [{ x: -149, z: 70 }, { x: -157.08, z: 75.1 }];
+const inErgHaulway = ({ x, y, z }: Place) => x >= -210 && x <= -175.5 && z >= 196 && z <= 238 && y <= 30;
 const surfaceY = (x: number, z: number) => G.terrain?.heightAt?.(x, z) ?? 0;
 const dist2 = (a: Pick<Place, 'x' | 'z'>, b: Pick<Place, 'x' | 'z'>) => Math.hypot(a.x - b.x, a.z - b.z);
 const dist3 = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -221,11 +222,14 @@ export class Routes {
     const from = locate({ x: origin.x, y: mounted ? surfaceY(origin.x, origin.z) : origin.y, z: origin.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
     const final = locate(pin);
     const returnFloor = from.floor === 'surface' && final.floor !== 'surface' ? G.dungeon?.resumePoint?.()?.y : undefined;
+    // A chart sampled during a Lash pop can still be outside the next ring's reach.
+    const haulLanding = inErgHaulway(from) && G.motor?.state === 'ground' && G.motor?.grounded;
     const revision = ['door1', 'door2', 'door3', 'secret'].map((door) => Number(doorOpen(door))).join('') +
       Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('spire_lit:spire_redwall')) + Number(!!G.story?.has?.('sink_open')) + Number(mounted) +
       (returnFloor === undefined ? '' : `/${returnFloor}`) +
       (!mounted && looseRazorToe(from) ? '/razor-toe' : '') +
       (onRazorFace(from,mounted) ? '/razor-face' : '') +
+      (haulLanding ? '/haulway-ground' : '') +
       (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
     const direct = c?.route.next;
@@ -490,7 +494,7 @@ export class Routes {
 
   private ergHaulway(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; action?: RoutePoint } | null {
     const { foot, shelf, deck, transfer, crest } = ERG_HAULWAY;
-    if (from.x < -210 || from.x > -175.5 || from.z < 196 || from.z > 233 || from.y > 30 ||
+    if (!inErgHaulway(from) ||
       (dist2(final, POI.spire_erg) > 19 && dist2(final, ERG_REST) > 3)) return null;
     if (final.y < 17) return null;
     const range = G.rpg?.getWeapon?.('whip')?.grappleRange;
