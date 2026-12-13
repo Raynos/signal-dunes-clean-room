@@ -401,3 +401,56 @@ describe('Ending',()=>{
     }finally{G.trials=G.quests=undefined;}
   },30000);
 });
+
+describe('Loose plates',()=>{
+  it.each([[-1,.46],[1,1.6]])('frames both ends of the fall side %i at aspect %s',(side,aspect)=>{
+    const x=-25*side,z=-137,yaw=Math.PI/2*side;
+    start(ids,{x,z,yaw});
+    const eye={active:false,look:new Vector3(),pos:new Vector3(),fov:50};
+    (G.cam as any).cine=eye;
+    G.camera={aspect} as any;
+    G.events.on('boss:cine',e=>{
+      eye.active=true;
+      eye.pos.set(e.x,e.y,e.z);
+      eye.look.set(e.tx,e.ty,e.tz);
+      eye.fov=e.fov??50;
+    });
+    const front=new Vector3(),right=new Vector3(),up=new Vector3(),v=new Vector3();
+    let extent=0,reach=0,shot=0,stones=0;
+    try{
+      u.restore({state:'dead',finish:{beat:'collapse',t:0},broken:ids,x,z,yaw});
+      for(let i=0;i<215;i++){
+        d.frame();
+        if(!eye.active || u.state!=='collapse' || u.stateT<.5)continue;
+        front.subVectors(eye.look,eye.pos).normalize();
+        right.set(-front.z,0,front.x).normalize();
+        up.crossVectors(right,front);
+        const tangent=Math.tan(Math.PI*eye.fov/360);
+        for(const c of u.settling.corners){
+          const p=c.world;
+          extent=Math.max(extent,Math.abs(p.x),Math.abs(p.z),Math.abs(p.y));
+          v.subVectors(p,eye.pos);
+          const dx=v.dot(right),dy=v.dot(up),dz=v.dot(front);
+          if(dz<=.1)throw new Error('Lens behind the mountain');
+          shot=Math.max(shot,Math.abs(dx)/(aspect*dz*tangent),Math.abs(dy)/(dz*tangent));
+        }
+        for(const f of u.settling.fragments){
+          if(!f.live)continue;
+          const p=f.pos;
+          reach=Math.max(reach,p.distanceTo(f.release));
+          stones=Math.max(stones,Math.abs(p.x)+f.size,Math.abs(p.z)+f.size,Math.abs(p.y)+f.size);
+        }
+      }
+      const count=u.settling.fragments.filter(f=>f.landed).length;
+      trace('fallen',{side,aspect,pose:u.settling.choice,extent,shot,reach,count,stones,sites:u.contacts.map(point)});
+      expect(count).toBe(42);
+      expect(reach).toBeGreaterThan(40);
+      expect(shot).toBeLessThan(.99);
+      expect(extent).toBeLessThan(250);
+      expect(stones).toBeLessThan(250);
+      expect(u.root.y).toBeCloseTo(G.terrain.heightAt(x,z)-6.4,0);
+      d.frame(125);
+      expect(u.settling.active).toBe(false);
+    }finally{G.camera=undefined as any;}
+  },20000);
+});
