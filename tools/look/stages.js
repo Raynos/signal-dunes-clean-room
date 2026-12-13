@@ -1751,7 +1751,7 @@ MEDIA_SHOTS.push({
 // play/gate keeps the chase camera and the actual time between these poses.
 MEDIA_SHOTS.push({
   id:'proof/rusk',hour:'noon',
-  sequence:['wait','profile','crown','tack','bridle','chest','fly','before','turn','straight','catch','stand','stare','guard','feint','heel','return','open','hit','back','eyes','shoulder','visor'],
+  sequence:['wait','profile','crown','tack','bridle','chest','fly','before','turn','straight','catch','stand','stare','guard','feint','heel','return','open','hit','back','eyes','shoulder','visor','belt','seat-key','down','taken'],
   async setup(M,A){
     A.clear(); A.god(true);
     const g=A.g;
@@ -1777,7 +1777,7 @@ MEDIA_SHOTS.push({
   },
   async take(key,M,A){
     const e=this.e,c=this.c,vis=e.visual;
-    const foot=['stand','stare','guard','feint','heel','return','open','hit','back','eyes','shoulder','visor'].includes(key);
+    const foot=['stand','stare','guard','feint','heel','return','open','hit','back','eyes','shoulder','visor','belt','down','taken'].includes(key);
     c.root.visible=!foot;
     e.root.position.copy(foot?this.base:this.seat);
     const [beat,gesture,t,open=0]=({
@@ -1785,9 +1785,9 @@ MEDIA_SHOTS.push({
       stand:['return',null,0],stare:['return',null,0],guard:['return','windup',.86],feint:['feint','windup',.41],
       heel:['heel','active',.32],return:['return','active',.58],open:['return','recover',.54,1],hit:['return','recover',.48,1]
     })[key]??[null,null,0];
-    const action=!foot?'ride':gesture==='windup'?'windup':gesture==='active'?'attack2':'idle';
+    const action=key==='down'?'down':!foot?'ride':gesture==='windup'?'windup':gesture==='active'?'attack2':'idle';
     Object.assign(vis.pose,{action,actionT:t,gesture,progress:t,beat:beat?'rusk_'+beat:undefined,side:1,opening:open,
-      aimPitch:-.1,aimYaw:0,flash:0,dead:-1,mounted:!foot,speed:0,telegraph:gesture==='windup'?t:0,power:1});
+      aimPitch:-.1,aimYaw:0,flash:0,dead:key==='taken'?.84:-1,mounted:!foot,speed:0,telegraph:gesture==='windup'?t:0,power:1});
     for(let n=0;n<36;n++)vis.update(1/60);
     if(key==='hit'){vis.pose.flash=1;vis.update(1/60);}
     e.root.updateMatrixWorld(true);
@@ -1808,11 +1808,18 @@ MEDIA_SHOTS.push({
     if(key==='stand'||key==='guard'||key==='hit')this.look(.951,1.31,-3.52,1.27,.02,[43,77]);
     if(key==='return')this.look(5.78,1.563,-1.79,1.151,-1.47,[38,81]);
     await M.step(3);
+    const casting=vis.root.getObjectByName('Pulpit Key');
+    if(!casting||casting.visible===(key==='taken'))throw Error('Missing or duplicate key at '+key);
+    if(['belt','seat-key','down','taken'].includes(key)){
+      const pt=(x,y,z)=>casting.localToWorld(e.pos.clone().set(x,y,z)).toArray();
+      M.cam({pos:pt(-.119,-.021,-.68),at:pt(0,-.051,0),fov:A.g.camera.aspect<.8?68:32});
+      await M.step(2);
+    }
     const rig=this.rig.solve(vis.pose);
     const joint=k=>e.root.worldToLocal(vis.body.bones[k].getWorldPosition(e.pos.clone()));
     const grip=e.root.worldToLocal(vis.weapon.getWorldPosition(e.pos.clone()));
     const tip=e.root.worldToLocal(vis.weapon.localToWorld(e.pos.clone().set(0,0,-(vis.weapon.userData.reach??2.24))));
-    return {mounted:!foot,phase:gesture,t:t,height:joint('hips').y,shoulder:joint('armR').distanceTo(rig.shoulderR),
+    return {mounted:!foot,keyOnBelt:casting.visible,phase:gesture,t:t,height:joint('hips').y,shoulder:joint('armR').distanceTo(rig.shoulderR),
       face:joint('head').distanceTo(rig.weak),grip:grip.distanceTo(rig.grip),tip:tip.distanceTo(rig.tip),
       shown:tip.toArray(),sim:rig.tip.toArray(),eye:A.g.camera.position.toArray()};
   }
