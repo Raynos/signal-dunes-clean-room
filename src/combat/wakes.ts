@@ -55,7 +55,7 @@ function soft(x: number, z: number, cut: Cut) {
 }
 
 /** Leading face is short and dark. The other side is a long concave runout. */
-function shoulder(side: number, kind: WakeKind) {
+function shoulder(side: number, kind: WakeKind, along: number) {
   if (kind === 'echo') {
     // A hollow, paired ripple of windblown dust. No cutting tooth or rideable back.
     return 1 - smoothstep(0, 0.34, Math.abs(Math.abs(side) - 0.49));
@@ -65,8 +65,17 @@ function shoulder(side: number, kind: WakeKind) {
     const a = Math.abs(side);
     return smoothstep(0.2, 0.69, a) * (1 - smoothstep(0.69, 1, a));
   }
-  const k = side + 0.23;
-  return k < 0 ? smoothstep(-0.77, 0, k) : 1 - smoothstep(0, 1.23, k);
+  // A wind-cut slip face, broken along the crest. The tail spreads into
+  // scallops. Both the motor and the normals see precisely this profile.
+  const bow = Math.sin(along*0.87) + 0.41*Math.sin(along*2.13+0.71);
+  const peak = -0.103 + bow*0.073;
+  const d = side-peak;
+  const scallop = Math.sin(along*1.83-side*3.7);
+  const run = d<0 ? (1+peak)*(0.8+0.14*scallop) : (1-peak)*(0.91+0.08*scallop);
+  const t = clamp01(Math.abs(d)/run);
+  const crown = (1-t)*(1-t*(d<0 ? 0.31 : 0.82));
+  const toe = 0.08 * smoothstep(0.23,0.71,t)*(1-smoothstep(0.67,1,t))*(0.5+0.5*scallop);
+  return clamp01(crown + toe) * (0.956 + 0.033*Math.sin(along*2.9 + side*6.3) + 0.011*Math.sin(along*7.6));
 }
 
 export class Wake {
@@ -94,6 +103,7 @@ export class Wake {
   contacted = false;
   revealed = false;
   private grain = 0;
+  private spill = 0;
   private opposite = false;
 
   constructor(readonly cut: Cut) {
@@ -101,7 +111,8 @@ export class Wake {
     this.dz = -Math.cos(cut.yaw);
     this.speed = Math.max(1, cut.speed ?? 15);
     this.linger = cut.linger ?? 3;
-    this.width = cut.width ?? 3;
+    // A fan of harmless displaced sand extends beyond the line of contact.
+    this.width = (cut.width ?? 3) * (cut.kind === 'shell' ? 1.54 : cut.kind === 'fin' ? 1.27 : 1);
     this.height = cut.height ?? 0.95;
     const planned = Math.ceil(Math.min(cut.length, 90) / 0.34);
     const count = (planned + 1) * (COLS + 1);
@@ -133,7 +144,7 @@ export class Wake {
         this.base[i * 3 + 1] = cut.kind === 'echo' && obstacle > 0.1 ? Math.max(floor, obstacle + ground) : floor;
         this.base[i * 3 + 2] = pz;
         const mask = c !== 0 && c !== COLS && soft(px, pz, cut);
-        this.profile[i] = mask ? shoulder(f, cut.kind) * this.height : 0;
+        this.profile[i] = mask ? shoulder(f, cut.kind, r*this.step) * this.height : 0;
       }
     }
     this.rows = rows;
@@ -166,8 +177,12 @@ export class Wake {
     for (let r = 0; r <= this.rows; r++) {
       const s = this.step * r;
       const since = this.age - s / this.speed;
-      const face = smoothstep(0, 0.72, travelled - s);
-      const ends = smoothstep(0, 0.95, Math.min(s, this.length - s));
+      const shell = this.cut.kind === 'shell';
+      const face = shell ? smoothstep(0.42, 2.12, travelled - s) : smoothstep(0, 0.72, travelled - s);
+      // Feather the lee side all the way to the footprint. A full-height
+      // last row rises through the animal as it comes to a halt on a slope.
+      const ends = shell ? smoothstep(0,1.62,s)*smoothstep(0.48,3.12,this.length-s)
+        : smoothstep(0, 0.95, Math.min(s, this.length - s));
       const decay = 1 - smoothstep(this.linger * 0.53, this.linger, since);
       const h = face * ends * decay;
       const start = r * count;
@@ -183,7 +198,26 @@ export class Wake {
     if (dt > 0 && !this.contacted && this.cut.onContact) this.sweep();
     if (!this.contacted && this.tip >= this.length) this.finishContact();
     if (this.tip < this.length && (this.grain -= dt) <= 0) this.throwSand();
+    if (this.height >= 0.6 && this.tip > 1.8 && dt>0 && (this.spill -= dt) <= 0) this.shed();
     return this.age < this.length / this.speed + this.linger;
+  }
+
+  private shed() {
+    // One little stream off the crest, advected downslope, alternates between
+    // the blade's back and the disturbed length. Do not re-roll the profile.
+    const moving = this.tip < this.length;
+    this.spill = moving ? 0.055 : 0.102;
+    const where = moving ? this.tip - 1.8 : this.tip * (0.1 + 0.8 * ((this.age*3.81) % 1));
+    const r = clamp(Math.round(where / this.step), 0, this.rows);
+    const v = r * (COLS + 1);
+    let peak = v;
+    for (let c = 1; c < COLS; c++) if (this.rise[v+c]>this.rise[peak]) peak = v+c;
+    const scale = this.rise[peak];
+    if (scale < 0.34) return;
+    G.events?.emit('fx:spawn', {
+      kind:'wake_spray', x:this.base[peak*3], y:this.base[peak*3+1]+scale, z:this.base[peak*3+2],
+      dx:-this.dz,dz:this.dx,scale:scale*(moving?1.28:0.73),
+    });
   }
 
   private throwSand() {
@@ -209,7 +243,7 @@ export class Wake {
     if (s < this.previous - 0.42 || s > this.tip + 0.42) return;
     const offset = this.shift[clamp(Math.round(s / this.step), 0, this.rows)];
     const across = -this.dz * dx + this.dx * dz - offset;
-    if (Math.abs(across) > this.width * 0.5 + 0.28) return;
+    if (Math.abs(across) > (this.cut.width ?? 3) * 0.5 + 0.28) return;
     // One decision at the cutting edge. A jump/dodge cannot be punished as it ends behind it.
     const y = p.y - G.terrain.heightAt(p.x, p.z);
     if (!m.invulnerable && y > -0.45 && y < Math.min(1.05, this.height * 0.73) && soft(p.x, p.z, this.cut)) {

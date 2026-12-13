@@ -1,6 +1,7 @@
 // Opaque, two-sided sand lips. World positions (including the lee side) come from the
 // simulation. A single batched shadow caster survives recentering of the track texture.
 import * as THREE from 'three';
+import { G } from '../core/g';
 import { atmo } from './atmosphere';
 import type { WakeField } from '../combat/wakes';
 
@@ -8,13 +9,65 @@ const CAPACITY = 22500;
 const sand = new THREE.Color(0xd4a872);
 const ash = new THREE.Color(0x928578);
 
+// Same terrain pigment, ambient, noise, wind, depth shadows, skimming grains,
+// wetness, heel contact and tracks as the dune underneath. Only the displaced
+// geometry and the crest normal differ. No per-wake copies of the world maps.
+function sandMaterial() {
+  const source: THREE.ShaderMaterial | undefined = G.terrainMesh?.material;
+  if (!source) return atmo(new THREE.MeshLambertMaterial({ vertexColors:true, side:THREE.DoubleSide }), { rim:0 });
+  const vertexShader = /* glsl */ `
+    #include <common>
+    #include <shadowmap_pars_vertex>
+    attribute vec3 crestData;
+    varying vec3 vWorld;
+    varying vec3 vFarN;
+    varying float vOutside;
+    varying vec3 vCrest;
+    void main() {
+      vec4 worldPosition = vec4(position,1.);
+      vWorld = position;
+      vFarN = normal;
+      vOutside = 0.;
+      vCrest = crestData;
+      vec4 mvPosition = viewMatrix * worldPosition;
+      gl_Position = projectionMatrix * mvPosition;
+      vec3 transformedNormal = normalMatrix * normal;
+      #include <shadowmap_vertex>
+    }
+  `;
+  const normal = 'N = normalize(mix(N, vFarN, vOutside));';
+  if (!source.fragmentShader.includes(normal)) throw new Error('Missing dune normal, check displaced sand integration');
+  const fragmentShader = source.fragmentShader
+    .replace('varying float vOutside;', 'varying float vOutside; varying vec3 vCrest;')
+    .replace(normal, /* glsl */ `
+      float raised = smoothstep(0.0, 0.34, vCrest.x);
+      N = normalize(mix(N, normalize(vFarN), raised * 0.94));`)
+    .replace('col *= footsteps(wp);', /* glsl */ `
+      // A crest sheds pale loose sand, the slumped face below it is
+      // compressed. Keep the two values distinct even out of direct sun.
+      vec4 grit = texture2D(uNoiseTex, wp.xz * 1.75 + wp.y * .19);
+      float h = vCrest.x + (grit.r - .5) * .21;
+      float ridge = smoothstep(.54,.89,h);
+      float slip = smoothstep(.08,.46,h) * (1. - smoothstep(.53,.84,h));
+      float steep = 1. - smoothstep(.38,.56,vCrest.z);
+      float fleck = smoothstep(.59,.72,grit.r * .46 + grit.a * .54);
+      col *= 1. + raised * (grit.r - .5) * .33 - slip * (.06 + steep*.36);
+      col *= 1. + vCrest.y * .31;
+      col += (col + uColSandLight * atmoAmbient(vec3(0.,1.,0.))) * ridge * (.19+fleck*.65);
+      if(vCrest.z < -.5) col *= vec3(.68,.82,1.06);
+      col *= footsteps(wp);`);
+  return new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms:source.uniforms,
+    lights:true, fog:false, side:THREE.DoubleSide });
+}
+
 export class WakeMesh {
   private readonly position = new THREE.BufferAttribute(new Float32Array(CAPACITY * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  private readonly crestData = new THREE.BufferAttribute(new Float32Array(CAPACITY * 3), 3).setUsage(THREE.DynamicDrawUsage);
   private readonly color = new THREE.BufferAttribute(new Float32Array(CAPACITY * 3), 3).setUsage(THREE.DynamicDrawUsage);
   private readonly normal = new THREE.BufferAttribute(new Float32Array(CAPACITY * 3), 3).setUsage(THREE.DynamicDrawUsage);
   private readonly indices = new THREE.BufferAttribute(new Uint16Array(CAPACITY * 6), 1).setUsage(THREE.DynamicDrawUsage);
   private readonly geometry = new THREE.BufferGeometry();
-  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial | THREE.ShaderMaterial>;
 
   constructor(scene: THREE.Scene) {
     const g = this.geometry;
@@ -22,7 +75,12 @@ export class WakeMesh {
     g.setAttribute('normal', this.normal);
     g.setAttribute('color', this.color);
     g.setIndex(this.indices);
-    this.mesh = new THREE.Mesh(g, atmo(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { rim: 0 }));
+    const material = sandMaterial();
+    if (material instanceof THREE.ShaderMaterial) {
+      g.deleteAttribute('color');
+      g.setAttribute('crestData',this.crestData);
+    }
+    this.mesh = new THREE.Mesh(g, material);
     this.mesh.name = 'Wake shoulders';
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.visible = false;
@@ -34,6 +92,7 @@ export class WakeMesh {
     let base = 0, n = 0;
     this.mesh.visible = false;
     if (!wakes?.list.length) return;
+    const fallback = this.mesh.material instanceof THREE.MeshLambertMaterial;
     const idx = this.indices.array;
     const pos = this.position.array;
     for (const w of wakes.list) {
@@ -53,10 +112,8 @@ export class WakeMesh {
           // Sink the two feet just under the field. No floating sheet where the ridge has settled.
           this.position.setXYZ(i, x, y + rise - Math.max(0, 0.046 - rise * 0.7), z);
           const crest = rise / w.height;
-          const streak = Math.sin(x * 2.73 + z * 5.1 + Math.sin(5 * z) * 0.77);
-          const tooth = 0.04 * Math.sin(x * 26 + z * 12.1 + 3 * streak);
-          const value = 0.86 + crest * (0.19 + 0.09 * streak) + tooth + curl * 0.22 - edge * 0.55;
-          this.color.setXYZ(i, tone.r * value, tone.g * value, tone.b * value);
+          if (!fallback) this.crestData.setXYZ(i, crest, (curl-edge)*crest, tone===ash ? -1 : c/(cols-1));
+          else this.color.setXYZ(i, tone.r, tone.g, tone.b);
           if (c + 1 === cols || r === rows) continue;
           if (rise + w.rise[v + 1] + w.rise[v + cols] + w.rise[v + cols + 1] < 0.02) continue;
           idx[n++] = i; idx[n++] = i + 1; idx[n++] = j;
@@ -77,7 +134,7 @@ export class WakeMesh {
     }
     if (!n) return;
     this.geometry.setDrawRange(0, n);
-    for (const attr of [this.position, this.color, this.normal, this.indices]) {
+    for (const attr of [this.position, fallback ? this.color : this.crestData, this.normal, this.indices]) {
       attr.clearUpdateRanges();
       attr.addUpdateRange(0, attr === this.indices ? n : base * 3);
       attr.needsUpdate = true;
