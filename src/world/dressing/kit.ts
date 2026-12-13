@@ -85,6 +85,8 @@ export class Batch {
   ground: number | null = null;
   /** Current local frame: everything added is placed inside it. */
   xf: THREE.Matrix4 | null = null;
+  /** Registered in the same frame as each caged lamp (xyz and power). */
+  oilWicks?: THREE.Vector4[];
   rng: Rng;
 
   constructor(seed = 1) {
@@ -230,6 +232,7 @@ export class Batch {
     g.computeBoundingSphere();
     g.computeBoundingBox();
     const mesh = new THREE.Mesh(g, material);
+    if (this.oilWicks) mesh.userData.oilWicks = this.oilWicks;
     mesh.name = name;
     mesh.castShadow = true;
     mesh.receiveShadow = true;

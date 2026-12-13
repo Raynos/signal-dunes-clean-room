@@ -10,6 +10,10 @@ const tau = 2 * Math.PI;
 export function oilLantern(b: Batch, x: number, y: number, z: number, s: number, detail: boolean) {
   const nodes = 6;
   const cage = { ...bronze, cutaway: true };
+  const wick = new THREE.Vector4(x, y + .127 * s, z, 1);
+  if (b.xf) wick.applyMatrix4(b.xf);
+  wick.w = s;
+  (b.oilWicks ??= []).push(wick);
   b.cyl(x, y - .015 * s, z, .105 * s, .064 * s, .058 * s, { ...cage, seg: nodes });
   b.cyl(x, y + .040 * s, z, .089 * s, .086 * s, .174 * s, {
     surf: S.GLASS, ground: null, color: 0xefa34d, glow: 1.68, seg: nodes, cutaway: true,
