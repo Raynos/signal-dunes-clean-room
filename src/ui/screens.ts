@@ -317,8 +317,7 @@ export class Screens {
         this.sync();
       }
     }
-    if (inp) {
-      this.padMenu(inp as Input);
+    if (inp && !this.padMenu(inp as Input)) {
       if (inp.pressed('pause')) {
         inp.consume('pause');
         if (this.cur === null) this.open('pause');
@@ -637,11 +636,11 @@ export class Screens {
   }
 
   private padMenu(input: Input) {
-    if (!this.cur || input.device !== 'gamepad') return;
+    if (!this.cur || input.device !== 'gamepad') return false;
     const pad = input.gamepad;
-    if (!pad) return;
-    if (this.bindPending?.kind === 'pad' && pad.pressedButton >= 0) { this.assignPad(pad.pressedButton); return; }
-    if (pad.pressed(1)) { this.close(); return; }
+    if (!pad) return false;
+    if (this.bindPending?.kind === 'pad' && pad.pressedButton >= 0) { this.assignPad(pad.pressedButton); return true; }
+    if (pad.pressed(1)) { this.close(); return true; }
     const focus = this.focusables();
     const index = focus.indexOf(document.activeElement as HTMLElement);
     if (pad.pressed(12) || pad.pressed(14)) focus[(index - 1 + focus.length) % focus.length]?.focus();
@@ -649,7 +648,8 @@ export class Screens {
     else if (pad.pressed(0)) {
       if (this.cur === 'dialog' && index < 0) this.dlgNext();
       else (focus[index] ?? focus[0])?.click();
-    }
+    } else return false;
+    return true;
   }
 
   // ---- pause ----------------------------------------------------------------------------------
@@ -829,7 +829,8 @@ export class Screens {
 
   private renderTitle() {
     const info = saveInfo();
-    const when = info && info.savedAt > 0 ? new Date(info.savedAt) : null;
+    const saved = info && info.savedAt > 0 ? new Date(info.savedAt) : null;
+    const when = saved && Number.isFinite(saved.getTime()) ? saved : null;
     const saveDate = when ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(when) : '';
     const dated = when ? `<small><time datetime="${when.toISOString()}">${esc(saveDate)}</time></small>` : '';
     const ready = (action: string, label: string, primary = false, detail = '') =>

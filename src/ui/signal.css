@@ -275,7 +275,7 @@
 .sd-ui[data-layout="desktop"][data-combat="1"] .w-event { top: 32rem; }
 
 .sd-ui .w-banner {
-  top: auto; bottom: calc(62px + var(--sab)); left: calc(16px + var(--sal)); right: auto; z-index: 1;
+  position: absolute; opacity: 0; pointer-events: none; top: auto; bottom: calc(62px + var(--sab)); left: calc(16px + var(--sal)); right: auto; z-index: 1;
   max-width: min(31vw, 405px); padding: 6px 9px 6px 12px; text-align: left; border-left: 2px solid #e9c388;
   background: linear-gradient(90deg, #172332e8, #172332a8 76%, transparent); color: var(--signal-ivory);
 }
@@ -654,3 +654,12 @@
 .sd-ui .board .poster .mastery-clause { border-left: 2px solid #916641; padding-left: 7px; color: #4a3829; }
 .sd-ui .board .poster .hunt-best { color: #30465b; font-weight: 730; }
 .sd-ui[data-layout="landscape"] .board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sd-ui[data-motion="reduced"] .scr, .sd-ui[data-motion="reduced"] .win,
+.sd-ui[data-motion="reduced"] .scr .bt, .sd-ui[data-motion="reduced"] .np,
+.sd-ui[data-motion="reduced"] .btn, .sd-ui[data-motion="reduced"] .btn .face {
+  transition: none;
+  animation-duration: .001s;
+}
+.sd-ui[data-flash="none"] .vig.beat, .sd-ui[data-flash="none"] .b-skill3.ready .face { animation: none; }
+.sd-ui .scr .bt.report-reply { min-height: 48px; }
+.sd-ui[data-combat="1"] .w-prompt:not(.actionable) { opacity: 0; visibility: hidden; pointer-events: none; }

@@ -51,8 +51,11 @@ export class GamepadReader {
   private rt = false;
   private stickWasActive = false;
   private fullTime = 0;
+  private scanIn = 0;
 
-  constructor(private host: PadHost) {}
+  constructor(private host: PadHost) {
+    addEventListener('gamepadconnected', () => { this.scanIn = 0; });
+  }
 
   pressed(button: number): boolean { return !!(this.downMask & (1 << button)); }
   held(button: number): boolean { return !!(this.prevMask & (1 << button)); }
@@ -70,6 +73,9 @@ export class GamepadReader {
       if (this.index >= 0) this.drop();
       return;
     }
+    this.scanIn -= dt;
+    if (this.index < 0 && this.scanIn > 0) return;
+    this.scanIn = 0.5;
     const pads = navigator.getGamepads();
     let pad: Gamepad | null = null;
     // Most recently touched pad wins (a second controller lying around must not override).
