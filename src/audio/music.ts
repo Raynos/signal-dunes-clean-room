@@ -12,11 +12,11 @@ import type { Rng } from '../core/math';
 import { PRIO, instKey, sfxKey } from './bank';
 import type { BufferBank } from './bank';
 import { mtof } from './synth';
+import { BIOME_VOICE, ROAD_PHRASES, ROAD_VOICES, VOICE_PITCH, voiceInstrument, type RoadVoice } from './voices';
 
 const LOOKAHEAD = 0.6;
 
 const HIJAZ = [0, 1, 4, 5, 7, 8, 10];
-const PHRYG = [0, 1, 3, 5, 7, 8, 10];
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 
 /** Scale degree (any integer, octaves wrap) -> MIDI. */
@@ -46,6 +46,10 @@ interface InstInfo {
 }
 
 const INSTS: Record<string, InstInfo> = {
+  voice_erg: { gain: .29, att: .02, rel: .44, wet: true },
+  voice_marrow: { gain: .27, att: 0, rel: 0, wet: true, oneShot: true },
+  voice_glass: { gain: .31, att: .016, rel: .82, wet: true },
+  voice_high: { gain: .24, att: .025, rel: .41, wet: true },
   pluck: { gain: 0.5, att: 0.002, rel: 0.35, wet: true },
   lead: { gain: 0.3, att: 0.08, rel: 0.4, wet: true },
   choir: { gain: 0.2, att: 1.8, rel: 2.5, wet: true },
@@ -83,6 +87,26 @@ interface Arr {
   sub?: [number, number];
   warm: [string, number[]][];
   bar(b: Bar): void;
+}
+
+export interface ScoreScene {
+  biome: string;
+  voices: number;
+  room: string;
+  cantor: boolean;
+  encounter: string;
+  cores: number;
+}
+
+export const FIRST_SCORE_SCENE: Readonly<ScoreScene> = { biome: 'road', voices: 0, room: '', cantor: false, encounter: '', cores: 0 };
+
+const VOICE_WARM: Arr['warm'] = ROAD_VOICES.map((name) => [voiceInstrument(name), [...new Set([VOICE_PITCH[name], ...ROAD_PHRASES[name].map((n) => n[1])])]]);
+
+export function roadVoiceAt(scene: ScoreScene, bar: number): RoadVoice | undefined {
+  const local = BIOME_VOICE[scene.biome];
+  if (local && (scene.voices & (1 << ROAD_VOICES.indexOf(local)))) return local;
+  const restored = ROAD_VOICES.filter((_, i) => scene.voices & (1 << i));
+  return restored.length ? restored[Math.floor(bar / 8) % restored.length] : undefined;
 }
 
 class Perf {
@@ -128,6 +152,7 @@ class Bar {
   rnd() {
     return this.p.r();
   }
+  get scene() { return this.m.scene; }
   n(inst: string, beat: number, midi: number, beats: number, vel = 1, o?: NoteOpts) {
     this.m.note(this.p, inst, this.t + beat * this.spb, midi, beats * this.spb, vel, o);
   }
@@ -138,6 +163,12 @@ class Bar {
   }
   chord(inst: string, beat: number, ms: number[], beats: number, vel = 1) {
     for (const m of ms) this.n(inst, beat, m, beats, vel * (0.85 + 0.3 * this.p.r()) / Math.sqrt(ms.length / 2));
+  }
+}
+
+function roadPhrase(b: Bar, voice: RoadVoice, strength: number, pan = 0, offset = 0) {
+  for (const [beat, midi, duration, weight] of ROAD_PHRASES[voice]) {
+    b.n(voiceInstrument(voice), offset + beat, midi, duration, strength * weight, { pan });
   }
 }
 
@@ -221,72 +252,68 @@ const OST_ACC = [1, 0.55, 0.75, 0.55, 0.9, 0.55, 0.75, 0.55];
 
 function combatBar(b: Bar, brass: boolean, intensity: number) {
   const i = b.i;
-  const r = () => b.rnd();
-  const s = 0.25; // one 16th, in beats
-  for (const st of [0, 6, 8, 11]) b.hit('doum', st * s, st === 0 ? 0.95 : 0.7);
-  if (r() < 0.3) b.hit('doum', 14 * s, 0.5);
-  for (const st of [4, 12]) b.hit('tek', st * s, 0.8);
-  for (let st = 1; st < 16; st += 2) if (r() < 0.22 * intensity) b.hit('tek', st * s, 0.3);
-  b.hit('taiko', 0, 0.9);
-  if (i % 2 === 1) b.hit('taiko', 2, 0.7);
-  if (i % 4 === 3) for (let st = 12; st < 16; st++) b.hit('taiko', st * s, 0.45 + (st - 12) * 0.15);
-  for (let st = 0; st < 16; st++) b.hit('shaker', st * s, st % 2 ? 0.25 : 0.5);
-  const line = i % 2 === 0 ? [38, 38, 38, 38, 39, 39, 38, 38] : [38, 38, 36, 36, 39, 39, 38, r() < 0.5 ? 38 : 41];
-  line.forEach((m, k) => {
-    b.n('str', k * 0.5, m, 0.5, k % 2 ? 0.6 : 0.9);
-    if (k % 2) b.n('str', k * 0.5, m + 12, 0.5, 0.45);
-  });
-  if (i % 4 === 3 && r() < 0.6) {
-    [69, 70, 69, 67, 66].forEach((m, k) => b.n('lead', k * 0.5, m, 0.4, 0.6, { att: 0.02, rel: 0.12 }));
-  }
-  if (i % 8 === 0) b.chord('choir_u', 0, [50, 57], 8, 0.5);
-  if (brass) {
-    b.chord('brass', 0, [38, 45, 50], 0.6, 0.9);
-    b.chord('brass', 6 * s, [38, 45], 0.4, 0.6);
-    if (i % 2 === 1) b.chord('brass', 10 * s, [39, 46], 0.5, 0.75);
-    if (i % 4 === 3) [51, 50, 48, 50].forEach((m, k) => b.n('brass', k, m, 0.9, 0.7));
-  }
+  const rusk = b.scene.encounter === 'captain_rusk';
+  // Heel–toe–heel for the rider. The last beat stays open for the attack tell.
+  const rhythm = rusk ? [0, .72, 1.03, 2.34] : i % 2 ? [0, 1.5, 2.75] : [0, 1.78, 2.48];
+  rhythm.forEach((beat, k) => b.hit('doum', beat, (k === 0 ? .56 : .32) * intensity));
+  if (i % 4 !== 3) b.hit('tek', 2.96, .31 * intensity);
+  if (i % 4 === 0 && brass) b.hit('taiko', 0, .52);
+  const line = i % 2 === 0 ? [50, 50, 51] : [48, 50, 45];
+  rhythm.slice(0, 3).forEach((beat, k) => b.n('str', beat, line[k], .42, k === 0 ? .66 : .43));
+  if (i % 8 === 1) b.chord('choir_u', 0, [50, 57], 5.7, .33);
+  const voice = roadVoiceAt(b.scene, i);
+  if (i % 8 === 5 && voice) roadPhrase(b, voice, .55, .16);
+  if (i % 4 === 2 && brass) b.n('brass', 1.25, rusk ? 51 : 45, .65, .52);
 }
 
 function bossBar(b: Bar, final: boolean) {
+  const { cores } = b.scene;
   const i = b.i;
-  const r = () => b.rnd();
-  for (const [bt, v] of [[0, 1], [1.5, 0.7], [2, 0.85], [3, 0.6], [3.5, 0.7]] as [number, number][]) b.hit('taiko', bt, v);
-  if (i % 4 === 3 || (final && i % 2 === 1)) for (let st = 12; st < 16; st++) b.hit('taiko', st * 0.25, 0.5 + (st - 12) * 0.12);
-  for (const st of [2, 6, 10, 14]) b.hit('tek', st * 0.25, 0.5);
-  b.hit('doum', 0, 0.75);
-  b.hit('doum', 2, 0.65);
-  for (let st = 0; st < 16; st++) if (final || st % 2 === 0) b.hit('shaker', st * 0.25, st % 4 === 0 ? 0.45 : 0.25);
-  const line = i % 2 === 0 ? [38, 38, 38, 39, 38, 38, 36, 38] : [38, 38, 38, 39, 41, 39, 38, 36];
-  line.forEach((m, k) => {
-    b.n('brass', k * 0.5, m, 0.35, k === 0 || k === 4 ? 0.85 : 0.6);
-    b.n('str', k * 0.5, m + 12, 0.5, 0.45);
-  });
-  if (i % 2 === 0) {
-    const ch = (final ? CH_BOSS_HI : CH_BOSS)[(i / 2) % 4];
-    b.chord('choir', 0, ch, 8, 0.85);
-    if (final) b.chord('choir_u', 0, CH_BOSS[(i / 2) % 4], 8, 0.6);
+  const phrase = i % 4;
+  // As legs fall away the percussion loses the corresponding foot and exposes its empty space.
+  const stride = [0, .93, 1.86, 2.83].slice(0, Math.max(1, 4 - cores));
+  for (const beat of stride) b.hit('taiko', beat, beat === 0 ? .74 : .36);
+  if (cores > 0 && phrase % 2 === 1) b.hit('doum', 3.1, .42);
+  if (cores < 3 && phrase === 1) b.hit('tek', 2.56, .42);
+  const low = phrase % 2 ? 39 : 38;
+  b.n('brass', 0, low, 1.15, .53);
+  if (phrase !== 3) {
+    b.n('str', 1.22, low + 12, .5, .54);
+    b.n('str', 2.45, phrase === 2 ? 48 : 53, .5, .53);
   }
-  if (final) {
-    const sec = i % 16;
-    if (sec === 0) playTheme(b, THEME_A, 12, 'lead', 1, 'brass');
-    if (sec === 4) playTheme(b, THEME_B, 12, 'lead', 1, 'brass');
-    if (sec === 8) playTheme(b, THEME_A, 0, 'lead', 1, 'brass');
-    if (sec === 12 && r() < 0.7) playPhrase(b, 'lead', phrase(b.r, 3, 7, 4, 11), 62, HIJAZ, 0.9);
-  }
+  if (phrase === 0) b.chord('choir', 0, (final ? CH_BOSS_HI : CH_BOSS)[Math.floor(i / 4) % 4], 6, final ? .51 : .42);
+  if (final && i % 12 === 5) roadPhrase(b, 'high', .78, -.15);
 }
+
+const ARR_CANTOR: Arr = {
+  bpm: 78, beats: 5, gain: .72, fadeIn: .45,
+  warm: [...VOICE_WARM, ['choir_u', [51, 57, 63]], ['ping', [63, 69]], ['tek', [0, 1, 2]]],
+  bar(b) {
+    const phase = b.i % 4;
+    if (phase === 2) return;
+    const reverse = b.i % 8 >= 4;
+    ROAD_VOICES.forEach((v, i) => {
+      const voice = reverse ? ROAD_VOICES[3 - i] : v;
+      b.n(voiceInstrument(voice), i, VOICE_PITCH[voice], .38, phase === 0 ? .63 : .43, { pan: (i - 1.5) * .18 });
+    });
+    if (phase === 0) b.chord('choir_u', 0, [51, 57, 63], 2.75, .49);
+    else if (phase === 3) b.n('ping', 2.24, 63, .65, .29);
+    // The fifth beat is bare even as the arms move faster.
+  },
+};
 
 const ARR: Record<Exclude<MusicState, 'none'>, Arr> = {
   title: {
-    bpm: 60, beats: 4, gain: 0.9, drone: ['drone', 0.45], sub: [26, 0.12],
-    warm: [['choir', [48, 50, 51, 55, 57, 58, 60, 62, 63, 66, 67]], ['lead', notes(62, 86)], ['doum', [0, 1, 2]], ['taiko', [0, 1, 2]], ['bell', notes(74, 93)], ['pluck', notes(45, 74)]],
+    bpm: 59, beats: 4, gain: .82, drone: ['drone', .14],
+    warm: [['choir_u', [48, 50, 51, 55, 57, 58, 60, 62, 63, 66, 67]], ['lead', notes(62, 86)], ['doum', [0, 1, 2]], ['taiko', [0, 1, 2]], ['bell', notes(74, 93)], ['pluck', notes(45, 74)], ...VOICE_WARM],
     bar(b) {
       const i = b.i;
       const sec = i % 16;
-      if (i % 2 === 0) b.chord('choir', 0, CH_TITLE[(i / 2) % 4], 8, 0.8);
-      if (sec === 0) playTheme(b, THEME_A, 0);
-      if (sec === 4) playTheme(b, THEME_B, 0);
-      if (sec === 8) playTheme(b, THEME_A, b.rnd() < 0.5 ? 12 : 0, 'lead', 0.8);
+      if (i % 2 === 0) b.chord('choir_u', 0, CH_TITLE[(i / 2) % 4], 6.2, .41);
+      if (sec === 0) roadPhrase(b, 'erg', .77, -.14);
+      if (sec === 2) playTheme(b, THEME_A, 0, 'lead', .82);
+      if (sec === 6) roadPhrase(b, 'glass', .67, .21);
+      if (sec === 8) playTheme(b, THEME_B, 0, 'lead', .68);
       if (sec === 12) playPhrase(b, 'pluck', phrase(b.r, 3, 4, -3, 9), 50, HIJAZ, 0.7, (b.rnd() - 0.5) * 0.6);
       if (i % 2 === 0) b.hit('doum', 0, 0.5);
       if (sec === 7 || sec === 15) {
@@ -297,36 +324,32 @@ const ARR: Record<Exclude<MusicState, 'none'>, Arr> = {
     },
   },
   explore: {
-    bpm: 72, beats: 4, gain: 0.75, drone: ['drone', 0.32], sub: [26, 0.08],
-    warm: [['pluck', notes(45, 77)], ['lead', notes(62, 81)], ['doum', [0, 1, 2]], ['choir_u', [50, 57]], ['bell', notes(74, 93)]],
+    bpm: 65, beats: 4, gain: .79, drone: ['drone', .08],
+    warm: [['pluck', [48, 50, 51, 55, 57, 62, 63, 66, 67, 69]], ['choir_u', [51, 57, 62, 69]], ...VOICE_WARM],
     bar(b) {
-      const p = b.p;
-      const busy = (p.mem.busy ?? -1) >= b.i;
-      const x = b.rnd();
-      if (!busy && x < 0.35) {
-        const bars = b.rnd() < 0.5 ? 1 : 2;
-        playPhrase(b, 'pluck', phrase(b.r, bars, Math.floor(b.rnd() * 8) - 1, -3, 10), 50, HIJAZ, 0.65, (b.rnd() - 0.5) * 0.7);
-        p.mem.busy = b.i + bars;
-      } else if (!busy && x < 0.47) {
-        let d = Math.floor(b.rnd() * 5);
-        let beat = b.rnd() < 0.5 ? 0 : 1;
-        for (let k = 0; k < 2 + Math.floor(b.rnd() * 2); k++) {
-          const dur = 2 + Math.floor(b.rnd() * 2);
-          const m = deg(d, 62);
-          b.n('lead', beat, m, dur * 0.95, 0.55, { glide: b.rnd() < 0.5 ? deg(d + 1, 62) - m : 0 });
-          beat += dur;
-          d += b.rnd() < 0.5 ? -1 : 1;
-          if (d < 0) d = 0;
+      const section = b.i % 8;
+      const local = BIOME_VOICE[b.scene.biome];
+      const restored = roadVoiceAt(b.scene, b.i);
+      if (!section) {
+        if (restored) roadPhrase(b, restored, .61, -.14);
+        else if (local) b.n(voiceInstrument(local), .8, VOICE_PITCH[local], 1.17, .31, { pan: -.24 });
+        else {
+          b.n('pluck', .27, 57, .98, .52);
+          b.n('pluck', 1.62, 62, .74, .42, { pan: .2 });
+          b.n('pluck', 2.96, 63, .86, .28);
         }
-        p.mem.busy = b.i + 2;
       }
-      if (b.rnd() < 0.18) b.hit('doum', 0, 0.35);
-      if (b.i % 8 === 0 && b.rnd() < 0.5) b.chord('choir_u', 0, [50, 57], 8, 0.5);
-      if (b.rnd() < 0.1) b.n('bell', Math.floor(b.rnd() * 4), deg(7 + Math.floor(b.rnd() * 7), 62), 1, 0.3);
+      if (section === 2 || section === 6) {
+        const walk = section === 2 ? [55, 57, 63] : [57, 66, 69];
+        walk.forEach((m, k) => b.n('pluck', [.29, 1.71, 2.94][k], m, .85, (.43 - .07 * k) * (.9 + b.rnd() * .2), { pan: .18 }));
+      }
+      if (section === 3 && restored && local !== restored) b.n(voiceInstrument(restored), 1.26, VOICE_PITCH[restored], 1.6, .26);
+      if (section === 4) b.chord('choir_u', 0, [51, 57, 69], 4, .28);
+      // Room for the other side of a dune, and for a creature before it comes into view.
     },
   },
   town: {
-    bpm: 96, beats: 4, gain: 0.8, drone: ['drone', 0.18],
+    bpm: 86, beats: 4, gain: .72, drone: ['drone', .1],
     warm: [['pluck', notes(38, 77)], ['lead', notes(62, 81)], ['doum', [0, 1, 2]], ['tek', [0, 1, 2]], ['shaker', [0, 1, 2]]],
     bar(b) {
       const p = b.p;
@@ -336,38 +359,46 @@ const ARR: Record<Exclude<MusicState, 'none'>, Arr> = {
         if (d === null) return;
         b.n('pluck', k * 0.5, deg(d, 50), 0.5, OST_ACC[k] * 0.62, { pan: 0.2 });
       });
-      b.n('pluck', 0, 38, 2, 0.75, { pan: -0.15 });
+      b.n('pluck', 0, 45, 2, .55, { pan: -.15 });
       if (b.rnd() < 0.5) b.n('pluck', 2.5, 45, 1.5, 0.55, { pan: -0.15 });
       for (const [bt, inst, v] of [[0, 'doum', 0.8], [0.5, 'tek', 0.6], [1.5, 'tek', 0.7], [2, 'doum', 0.75], [3, 'tek', 0.7]] as [number, string, number][]) b.hit(inst, bt, v);
       for (let st = 1; st < 16; st += 2) if (b.rnd() < 0.18) b.hit('tek', st * 0.25, 0.25);
-      for (let k = 0; k < 8; k++) b.hit('shaker', k * 0.5, k % 2 ? 0.75 : 0.45);
+      for (const beat of [.5, 1.5, 3]) b.hit('shaker', beat, .38);
       if (b.i % 4 === 2 && b.rnd() < 0.5) playPhrase(b, 'lead', phrase(b.r, 2, 4, 0, 9), 62, HIJAZ, 0.5, 0.15);
     },
   },
   combat: {
-    bpm: 128, beats: 4, gain: 0.9, fadeIn: 0.4, sub: [26, 0.2],
-    warm: [['doum', [0, 1, 2]], ['tek', [0, 1, 2]], ['taiko', [0, 1, 2]], ['shaker', [0, 1, 2]], ['str', [36, 38, 39, 41, 48, 50, 51, 53]], ['lead', [66, 67, 69, 70]], ['choir_u', [50, 57]]],
+    bpm: 118, beats: 4, gain: .84, fadeIn: .34,
+    warm: [['doum', [0, 1, 2]], ['tek', [0, 1, 2]], ['taiko', [0, 1, 2]], ['shaker', [0, 1, 2]], ['str', [36, 38, 39, 41, 48, 50, 51, 53]], ['lead', [66, 67, 69, 70]], ['choir_u', [50, 57]], ...VOICE_WARM],
     bar: (b) => combatBar(b, false, 1),
   },
   elite: {
-    bpm: 132, beats: 4, gain: 0.95, fadeIn: 0.4, sub: [26, 0.25],
-    warm: [['doum', [0, 1, 2]], ['tek', [0, 1, 2]], ['taiko', [0, 1, 2]], ['shaker', [0, 1, 2]], ['str', [36, 38, 39, 41, 48, 50, 51, 53]], ['lead', [66, 67, 69, 70]], ['choir_u', [50, 57]], ['brass', [38, 39, 45, 46, 48, 50, 51]]],
+    bpm: 122, beats: 4, gain: .9, fadeIn: .32,
+    warm: [['doum', [0, 1, 2]], ['tek', [0, 1, 2]], ['taiko', [0, 1, 2]], ['shaker', [0, 1, 2]], ['str', [36, 38, 39, 41, 48, 50, 51, 53]], ['lead', [66, 67, 69, 70]], ['choir_u', [50, 57]], ['brass', [38, 39, 45, 46, 48, 50, 51]], ...VOICE_WARM],
     bar: (b) => combatBar(b, true, 1.4),
   },
   dungeon: {
-    bpm: 52, beats: 4, gain: 0.85, drone: ['drone_low', 0.22], sub: [26, 0.15],
-    warm: [['choir_u', [48, 50, 51, 55, 57]], ['ping', notes(62, 86, PHRYG)], ['taiko', [0, 1, 2]]],
+    bpm: 56, beats: 5, gain: .78,
+    warm: [['choir_u', [51, 57, 63, 69]], ['ping', [63, 69, 75]], ...VOICE_WARM],
     bar(b) {
-      if (b.i % 2 === 0) b.chord('choir_u', 0, b.i % 4 === 0 ? [50, 51, 57] : [48, 50, 55], 8, 0.55);
-      for (const bt of [0, 2]) {
-        if (b.rnd() < 0.6) b.n('ping', bt + (b.rnd() < 0.3 ? 0.5 : 0), deg(Math.floor(b.rnd() * 14), 62, PHRYG), 1, 0.5 + 0.3 * b.rnd(), { pan: (b.rnd() - 0.5) * 1.2 });
+      const loft = b.scene.room === 'loft' || b.scene.room === 'chamber';
+      const reverse = b.scene.room === 'stair';
+      if (loft || reverse) {
+        if (b.i % (loft ? 3 : 4) !== 0) return;
+        ROAD_VOICES.forEach((_, i) => {
+          const voice = ROAD_VOICES[3 - i];
+          b.n(voiceInstrument(voice), i, VOICE_PITCH[voice], loft ? .48 : .74, .44, { pan: (i - 1.5) * .16 });
+        });
+        if (loft) b.chord('choir_u', 0, [63, 69], 3.18, .28);
+        return; // No fifth strike, chord root or low drone.
       }
-      if (b.i % 4 === 0) b.hit('taiko', 0, 0.45);
+      if (b.i % 4 === 0) b.chord('choir_u', 0, [51, 57, 63], 3.5, .32);
+      if (b.i % 2 === 1) b.n('ping', .27, b.i % 4 === 1 ? 69 : 75, 1, .35, { pan: b.i % 4 === 1 ? -.28 : .33 });
     },
   },
   singer: {
-    bpm: 50, beats: 4, gain: 1, drone: ['drone', 0.25], sub: [26, 0.3],
-    warm: [['choir', [50, 51, 48, 55, 57, 58, 60, 62, 63, 66, 67, 69]], ['choir_u', [38]], ['taiko', [0, 1, 2]], ['doum', [0, 1, 2]], ['lead', [69, 74]]],
+    bpm: 54, beats: 4, gain: .91, drone: ['drone', .12],
+    warm: [['choir', [50, 51, 48, 55, 57, 58, 60, 62, 63, 66, 67, 69]], ['choir_u', [38]], ['taiko', [0, 1, 2]], ['doum', [0, 1, 2]], ['lead', [69, 74]], ...VOICE_WARM],
     bar(b) {
       const CH = [[50, 57, 62, 66], [51, 58, 63, 67], [48, 55, 60, 63], [50, 57, 62, 69]];
       if (b.i % 2 === 0) {
@@ -380,7 +411,8 @@ const ARR: Record<Exclude<MusicState, 'none'>, Arr> = {
         b.hit('taiko', 0, 0.5);
         b.hit('doum', 2, 0.4);
       }
-      if (b.i % 4 === 3 && b.rnd() < 0.6) {
+      if (b.i % 8 === 3) roadPhrase(b, 'erg', .58, -.17);
+      if (b.i % 8 === 7) {
         const m = b.rnd() < 0.5 ? 74 : 69;
         b.n('lead', 0, m, 6, 0.5, { glide: 1 });
       }
@@ -400,51 +432,33 @@ const ARR: Record<Exclude<MusicState, 'none'>, Arr> = {
     },
   },
   boss_wake: {
-    bpm: 60, beats: 4, gain: 1,
-    warm: [['swell_wake', [0]]],
-    bar(b) {
-      if (b.i === 0) b.n('swell_wake', 0, 0, 0, 1);
-    },
+    bpm: 60, beats: 4, gain: 0, warm: [], bar() {},
   },
   boss: {
-    bpm: 96, beats: 4, gain: 1, fadeIn: 0.5, sub: [26, 0.28],
-    warm: [['taiko', [0, 1, 2]], ['tek', [0, 1, 2]], ['doum', [0, 1, 2]], ['shaker', [0, 1, 2]], ['brass', [36, 38, 39, 41]], ['str', [48, 50, 51, 53]], ['choir', [46, 48, 50, 53, 55, 57, 58, 60, 62, 66]]],
+    bpm: 82, beats: 4, gain: .86, fadeIn: .5,
+    warm: [['taiko', [0, 1, 2]], ['tek', [0, 1, 2]], ['doum', [0, 1, 2]], ['brass', [38, 39]], ['str', [48, 50, 51, 53]], ['choir', [46, 48, 50, 53, 55, 57, 58, 60, 62, 66]]],
     bar: (b) => bossBar(b, false),
   },
   boss_final: {
-    bpm: 100, beats: 4, gain: 1, fadeIn: 0.5, sub: [26, 0.3],
-    warm: [['taiko', [0, 1, 2]], ['tek', [0, 1, 2]], ['doum', [0, 1, 2]], ['shaker', [0, 1, 2]], ['brass', [36, 38, 39, 41, 42, 43, 45, 46, 48, 50]], ['str', [48, 50, 51, 53]], ['choir', [58, 60, 62, 65, 66, 67, 69, 70, 72, 74]], ['choir_u', [46, 48, 50, 53, 55, 57, 58, 60, 62, 66]], ['lead', notes(62, 86)]],
+    bpm: 89, beats: 4, gain: .88, fadeIn: .43,
+    warm: [['taiko', [0, 1, 2]], ['tek', [0, 1, 2]], ['doum', [0, 1, 2]], ['brass', [38, 39]], ['str', [48, 50, 51, 53]], ['choir', [58, 60, 62, 65, 66, 67, 69, 70, 72, 74]], ...VOICE_WARM],
     bar: (b) => bossBar(b, true),
   },
   victory: {
-    bpm: 72, beats: 4, gain: 0.9, drone: ['drone', 0.22],
-    warm: [['brass', [46, 48, 50, 53, 55, 57, 58, 60, 62, 64, 66, 69]], ['choir', [46, 48, 50, 53, 55, 57, 58, 60, 62, 64, 66, 69]], ['taiko', [0, 1, 2]], ['bell', [74, 78, 81, 86]], ['swell_soft', [0]], ['pluck', notes(50, 81, MAJOR)], ['lead', notes(62, 81, MAJOR)], ['choir_u', [50, 57, 62]]],
+    bpm: 62, beats: 4, gain: .86,
+    warm: [['pluck', [45, 50, 54, 57, 62, 66, 69, 71, 74]], ['choir_u', [50, 57, 62, 66, 69]], ['lead', notes(62, 81, MAJOR)], ...VOICE_WARM],
     bar(b) {
-      const i = b.i;
-      if (i === 0) {
-        b.chord('brass', 0, [46, 53, 58, 62], 2, 0.7);
-        b.chord('choir', 0, [46, 53, 58, 62], 2, 0.6, );
-        b.chord('brass', 2, [48, 55, 60, 64], 2, 0.75);
-        b.chord('choir', 2, [48, 55, 60, 64], 2, 0.6);
-        b.hit('taiko', 0, 0.8);
-        b.hit('taiko', 2, 0.8);
-        return;
+      const phrase = b.i % 8;
+      if (phrase === 0) {
+        b.chord('choir_u', .4, [50, 57, 62], 6.5, .6);
+        b.n('pluck', 1.12, 57, .78, .53);
+        b.n('pluck', 2.42, 62, 1.12, .58);
       }
-      if (i === 1) {
-        b.chord('brass', 0, [50, 57, 62, 66, 69], 3, 0.85);
-        b.chord('choir', 0, [50, 57, 62, 66], 10, 0.8);
-        [74, 78, 81, 86].forEach((m, k) => b.n('bell', k * 0.25, m, 1, 0.7));
-        b.hit('taiko', 0, 1);
-        b.n('swell_soft', 0, 0, 0, 0.6);
-        return;
+      if (phrase === 2) {
+        [69, 71, 69, 66, 62].forEach((m, i) => b.n('lead', [.17, .98, 1.4, 2.39, 3.2][i], m, [.6, .28, .77, .71, 1.6][i], .57));
       }
-      if (i < 4) return; // let the arrival breathe
-      for (let k = 0; k < 8; k++) if (b.rnd() > 0.4) b.n('pluck', k * 0.5, deg(Math.floor(b.rnd() * 8), 50, MAJOR), 0.6, 0.42, { pan: (b.rnd() - 0.5) * 0.6 });
-      if (b.rnd() < 0.25) {
-        const d = Math.floor(b.rnd() * 5);
-        b.n('lead', 0, deg(d, 62, MAJOR), 3, 0.45, { glide: deg(d + 1, 62, MAJOR) - deg(d, 62, MAJOR) });
-      }
-      if (i % 4 === 0) b.chord('choir_u', 0, [50, 57, 62], 8, 0.4);
+      if (phrase === 4) roadPhrase(b, 'glass', .48, .15);
+      if (phrase === 6) b.chord('pluck', .18, [50, 54, 57, 62], 2.22, .52);
     },
   },
 };
@@ -458,6 +472,8 @@ export class Music {
   private bank: BufferBank;
   private perfs: Perf[] = [];
   private cur: MusicState = 'none';
+  private arrangement: Arr | null = null;
+  private context: Readonly<ScoreScene> = FIRST_SCORE_SCENE;
   private hasPanner: boolean;
 
   constructor(ctx: AudioContext, out: AudioNode, verb: AudioNode, bank: BufferBank) {
@@ -472,40 +488,57 @@ export class Music {
     return this.cur;
   }
 
+  get scene(): Readonly<ScoreScene> { return this.context; }
+
+  setScene(scene: Readonly<ScoreScene>): void {
+    const changedBoss = scene.cantor !== this.context.cantor;
+    this.context = scene;
+    if (changedBoss && (this.cur === 'boss' || this.cur === 'boss_final')) this.set(this.cur, .55);
+  }
+
+  private arrangementFor(state: Exclude<MusicState, 'none'>): Arr {
+    return this.scene.cantor && (state === 'boss' || state === 'boss_final') ? ARR_CANTOR : ARR[state];
+  }
+
   /** Queue renders for a state's instruments (so its first bars are not missing notes). */
   prewarm(state: MusicState, prio: number = PRIO.music): void {
     if (state === 'none') return;
-    const a = ARR[state];
+    const a = this.arrangementFor(state);
     if (a.drone) this.bank.request('inst', a.drone[0], 0, prio);
+    if (state === 'title' && prio <= PRIO.music) {
+      for (const midi of [62, 63, 66, 69]) this.bank.request('inst', 'voice_erg', midi, PRIO.now);
+    }
     for (const [inst, ms] of a.warm) for (const m of ms) this.bank.request('inst', inst, m, prio);
     if (state === 'singer') for (let v = 0; v < 3; v++) this.bank.request('sfx', 'singer_song', v, prio);
   }
 
   set(state: MusicState, fade = 2): void {
-    if (state === this.cur) return;
+    const arr = state === 'none' ? null : this.arrangementFor(state);
+    if (state === this.cur && arr === this.arrangement) return;
     this.cur = state;
+    this.arrangement = arr;
     const ctx = this.ctx;
     const now = ctx.currentTime;
     if (!Number.isFinite(fade) || fade < 0) fade = 2;
-    let T = now + 0.06;
+    let T = now + (state === 'title' ? .22 : .07);
     for (const p of this.perfs) {
       if (p.stopAt !== Infinity) continue;
       // Land the change on the outgoing bar line if it is close.
-      if (p.next > now && p.next - now < 1.5) T = Math.max(T, p.next);
+      if (fade >= .5 && p.next > now && p.next - now < 1.5) T = Math.max(T, p.next);
     }
     for (const p of this.perfs) if (p.stopAt === Infinity) this.stopPerf(p, T, fade);
-    if (state === 'none') return;
+    if (!arr) return;
     this.prewarm(state);
-    const arr = ARR[state];
     const out = ctx.createGain();
     const wet = ctx.createGain();
-    wet.gain.value = 0.5;
     out.connect(this.out);
     wet.connect(this.verb);
     const fin = Math.max(0.05, Math.min(fade, arr.fadeIn ?? fade));
-    out.gain.setValueAtTime(0.0001, now);
-    out.gain.setValueAtTime(0.0001, T);
-    out.gain.linearRampToValueAtTime(arr.gain, T + fin);
+    for (const [node, level] of [[out, arr.gain], [wet, arr.gain * .36]] as const) {
+      node.gain.setValueAtTime(0, now);
+      node.gain.setValueAtTime(0, T);
+      node.gain.linearRampToValueAtTime(level, T + fin);
+    }
     const p = new Perf(state, arr, out, wet, T);
     this.perfs.push(p);
     if (arr.sub) this.startSub(p, arr.sub[0], arr.sub[1], T, fin);
@@ -516,13 +549,13 @@ export class Music {
     const now = this.ctx.currentTime;
     p.stopAt = T;
     p.endAt = T + fade + 6;
-    const g = p.out.gain;
-    try {
-      g.cancelScheduledValues(now);
-      g.setValueAtTime(g.value, now);
-      g.setTargetAtTime(0, T, Math.max(0.03, fade / 3));
-    } catch {
-      /* ignore */
+    for (const g of [p.out.gain, p.wet.gain]) {
+      if (typeof g.cancelAndHoldAtTime === 'function') g.cancelAndHoldAtTime(now);
+      else {
+        g.cancelScheduledValues(now);
+        g.setValueAtTime(g.value, now);
+      }
+      g.setTargetAtTime(0, T, Math.max(.021, fade / 3));
     }
     for (const s of p.persist) {
       try {
@@ -572,14 +605,16 @@ export class Music {
     else this.bank.request('inst', name, 0, PRIO.now, go);
   }
 
-  /** Schedule one note. Missing buffers are requested and the note is skipped. */
+  /** A pending buffer can still join if it finishes before its scheduled attack. */
   note(p: Perf, inst: string, time: number, midi: number, dur: number, vel: number, o?: NoteOpts): void {
     const info = INSTS[inst];
     if (!info || !(vel > 0) || !Number.isFinite(time)) return;
     if (time >= p.stopAt + 0.01) return;
     const e = this.bank.get(instKey(inst, midi));
     if (!e) {
-      this.bank.request('inst', inst, midi, PRIO.music);
+      this.bank.request('inst', inst, midi, PRIO.music, () => {
+        if (time > this.ctx.currentTime + .006 && this.bank.has(instKey(inst, midi))) this.note(p, inst, time, midi, dur, vel, o);
+      });
       return;
     }
     const ctx = this.ctx;
