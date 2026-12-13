@@ -131,6 +131,8 @@ export interface PoiDef {
   blurb?: string;
 }
 
+export const SPIRE_IDS = ['spire_erg', 'spire_wormgrave', 'spire_glass', 'spire_redwall'] as const;
+
 export const POIS: PoiDef[] = [
   // Gates
   { id: 'gate_south', name: 'Salt Road Gate', kind: 'gate', x: 0, z: 246, r: 14, biome: 'road', known: true },

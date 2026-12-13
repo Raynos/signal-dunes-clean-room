@@ -3,6 +3,8 @@
 // spire, open the Sink) without knowing about quests.
 
 import { G } from '../core/g';
+import { SIGNAL_BURST } from '../rpg/moves';
+import { SPIRE_IDS } from '../world/zone';
 
 export type FlagValue = number | boolean | string;
 
@@ -42,6 +44,10 @@ export class Story {
     return Object.fromEntries(this.flags);
   }
 
+  spireLit(id: string): boolean {
+    return this.flags.get(`spire_lit:${id}`) === true || this.flags.get(`${id}_lit`) === true;
+  }
+
   serialize(): unknown {
     return { v: 1, flags: Object.fromEntries(this.flags) };
   }
@@ -54,6 +60,7 @@ export class Story {
     for (const [k, v] of Object.entries(d.flags)) {
       if (typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') this.flags.set(k, v);
     }
+    if (SPIRE_IDS.some(id => this.spireLit(id))) this.flags.set(SIGNAL_BURST.unlockFlag, true);
   }
 
   reset(): void {

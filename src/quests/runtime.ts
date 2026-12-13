@@ -4,7 +4,8 @@
 
 import { G } from '../core/g';
 import { NPC, enemyBase, ENEMY, ELITES, BOSSES } from '../world/cast';
-import { POI, BIOMES, DUNGEON, MASSIFS } from '../world/zone';
+import { POI, BIOMES, DUNGEON, MASSIFS, SPIRE_IDS } from '../world/zone';
+import { SIGNAL_BURST } from '../rpg/moves';
 import type { Action, Area, Cond, FieldMatch, ItemGrant, Rewards, SpawnAction, Spot } from './types';
 
 // ---------------------------------------------------------------------------------------------
@@ -356,6 +357,10 @@ export function runAction(a: Action, ctx: ActionCtx): void {
       // Short alias the shops read (e.g. 'spire_glass_lit').
       s?.set(`${a.id}_lit`, true);
       s?.inc('voices_lit', 1);
+      if (s && SPIRE_IDS.some(id => id === a.id) && !s.has(SIGNAL_BURST.unlockFlag)) {
+        s.set(SIGNAL_BURST.unlockFlag, true);
+        emit('story:cue', { id: 'signal_burst_learned' });
+      }
       emit('world:spire', { id: a.id, lit: true });
       emit('story:cue', { id: `spire_ignite:${a.id}`, arg: a.id });
       break;
