@@ -128,7 +128,7 @@ export class GrapplePoints {
    */
   nearestInCone(
     origin: THREE.Vector3, dir: THREE.Vector3, maxRange: number, maxAngle: number,
-    opts?: { pitchWeight?: number; minUp?: number; maxRise?: number; los?: boolean },
+    opts?: { pitchWeight?: number; minUp?: number; maxRise?: number; los?: boolean; previous?: GrapplePoint; lens?: THREE.Vector3 },
   ): GrappleQuery | null {
     const pw = opts?.pitchWeight ?? 1;
     const minUp = opts?.minUp ?? -Infinity;
@@ -150,17 +150,19 @@ export class GrapplePoints {
         if (dx * dx + dz * dz > mr2 || dy > maxRise) continue;
       } else if (d2 > mr2) continue;
       const h = Math.hypot(dx, dz);
-      let dyaw = Math.atan2(-dx, -dz) - aimYaw;
+      const eye = opts?.lens ?? origin;
+      const lx = p.pos.x - eye.x, ly = p.pos.y - eye.y, lz = p.pos.z - eye.z;
+      let dyaw = Math.atan2(-lx, -lz) - aimYaw;
       dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       // True angle between the aim and the point, after the aim's pitch is eased toward the point
       // (pw = how much pitch error is kept). A lip high overhead is then as easy to pick as one
       // straight ahead: its yaw error shrinks with elevation, as it does on screen.
-      const pp = Math.atan2(dy, h);
+      const pp = Math.atan2(ly, Math.hypot(lx, lz));
       const ap = aimPitch + (pp - aimPitch) * (1 - pw);
       const ang = Math.acos(Math.max(-1, Math.min(1, Math.sin(ap) * Math.sin(pp) + Math.cos(ap) * Math.cos(pp) * Math.cos(dyaw))));
       if (ang > maxAngle) continue;
       const d = Math.sqrt(d2);
-      const score = ang / maxAngle + (h / maxRange) * 0.25;
+      const score = ang / maxAngle + (h / maxRange) * 0.18 - (opts?.previous === p ? 0.09 : 0);
       if (score >= bestScore) continue;
       if (opts?.los && !this.clear(origin, p, d)) continue;
       bestScore = score;

@@ -1,0 +1,128 @@
+// The shown choice *is* the cast. An enemy changing sides while the rope is travelling
+// cannot substitute a different rider/ledge, and losing a hold visibly recoils the lash.
+import * as THREE from 'three';
+import { G } from '../core/g';
+import { raycastWorld } from '../core/physics';
+import type { Actor } from '../entities/actor';
+import type { GrapplePoint, GrapplePoints } from './grapplePoints';
+import { isMountedRider, isPlayerTarget } from './util';
+import { COMBAT_TUNING as T } from './tuning';
+
+export interface LashAnchor {
+  id: string;
+  pos: THREE.Vector3;
+  label: string;
+  /** A load can be pulled to the player instead of the player going up. */
+  catch?(): boolean;
+  available?(): boolean;
+  /** Optional safe standing point distinct from the grip in the player's hand. */
+  landing?: THREE.Vector3;
+  popUp?: number;
+  radius?: number;
+  range?: number;
+  /** The owning moving surface supplies its own visibility test. */
+  visible?(): boolean;
+}
+
+export type LashChoice = {
+  kind: 'lip' | 'custom' | 'pull' | 'strike';
+  label: string;
+  pos: THREE.Vector3;
+  anchor?: LashAnchor;
+  lip?: GrapplePoint;
+  actor?: Actor;
+};
+
+const DEG = Math.PI / 180;
+const v = new THREE.Vector3();
+const end = new THREE.Vector3();
+
+function angle(origin: THREE.Vector3, dir: THREE.Vector3, point: THREE.Vector3) {
+  v.copy(point).sub(origin).normalize();
+  return Math.acos(Math.max(-1, Math.min(1, dir.dot(v))));
+}
+
+function unobstructed(hand: THREE.Vector3, target: THREE.Vector3, slack: number) {
+  if (!G.physics) return true;
+  const d = hand.distanceTo(target);
+  if (d <= slack) return true;
+  v.copy(target).sub(hand).normalize();
+  return !raycastWorld(hand.x, hand.y, hand.z, v.x, v.y, v.z, d - slack).hit;
+}
+
+export class LashAim {
+  readonly anchors = new Map<string, LashAnchor>();
+  choice: LashChoice | null = null;
+  private readonly actorGrip = new THREE.Vector3();
+
+  add(a: LashAnchor) {
+    this.anchors.set(a.id, a);
+    return () => { if (this.anchors.get(a.id) === a) this.anchors.delete(a.id); };
+  }
+
+  valid(c: LashChoice) {
+    if (c.anchor) return this.anchors.get(c.anchor.id) === c.anchor && (c.anchor.available?.() ?? true);
+    if (c.actor) return isPlayerTarget(c.actor, false);
+    return !!c.lip?.enabled;
+  }
+
+  select(hand: THREE.Vector3, origin: THREE.Vector3, aim: THREE.Vector3, lock: Actor | null,
+    reach: number, pullRange: number, grappleRange: number): LashChoice | null {
+    const previous = this.choice;
+    let score = Infinity;
+    let selected: LashChoice | null = null;
+
+    // Share the same reticle between a cart load, a moving plate and a cliff. Horizontal
+    // reach is the hand's, but the angular comparison always starts at the lens.
+    const points: GrapplePoints | undefined = G.grapplePoints;
+    if (points && grappleRange > 0) {
+      const q = points.nearestInCone(hand, aim, grappleRange, T.grappleConeDeg * DEG, {
+        pitchWeight: T.grapplePitchWeight, minUp: T.grappleMinUp - T.whipHandHeight,
+        maxRise: T.grappleMaxRise, los: true, previous: previous?.lip, lens: origin,
+      });
+      if (q) {
+        const lip = q.point;
+        score = angle(origin, aim, lip.pos) - (lip === previous?.lip ? 0.04 : 0);
+        selected = previous?.lip === lip ? previous : {
+          kind: 'lip', label: lip.kind === 'arch' ? 'Arch' : 'Ledge', pos: lip.pos, lip,
+        };
+      }
+    }
+
+    for (const actor of G.actors?.list ?? []) {
+      if (!isPlayerTarget(actor, false)) continue;
+      actor.aimPoint(end);
+      const rider = isMountedRider(actor);
+      if (rider) end.y = actor.pos.y + actor.height * 0.76;
+      const d = hand.distanceTo(end);
+      const pull = d <= pullRange + actor.radius && (rider || d > reach + actor.radius);
+      if (!pull && d > reach + actor.radius) continue;
+      const ang = angle(origin, aim, end);
+      if (actor !== lock && ang > 23 * DEG) continue;
+      if (actor === lock && ang > 50 * DEG) continue;
+      const cost = ang - (rider ? 0.035 : 0) - (actor === lock ? 0.08 : 0) - (previous?.actor === actor ? 0.035 : 0);
+      if (cost >= score || !unobstructed(hand, end, actor.radius)) continue;
+      this.actorGrip.copy(end);
+      selected = {
+        kind: pull ? 'pull' : 'strike', label: rider && pull ? 'Unseat' : pull ? 'Pull' : 'Crack',
+        actor, pos: this.actorGrip,
+      };
+      score = cost;
+    }
+
+    if (grappleRange > 0) for (const a of this.anchors.values()) {
+      const p = a.pos;
+      if (a.available && !a.available()) continue;
+      if (Math.hypot(p.x - hand.x, p.z - hand.z) > (a.range ?? grappleRange) || p.y - hand.y > T.grappleMaxRise) continue;
+      const ang = angle(origin, aim, p);
+      const edge = Math.atan2(a.radius ?? 0.8, origin.distanceTo(p));
+      if (ang > 19 * DEG + edge) continue;
+      const cost = ang - edge - (previous?.anchor === a ? 0.045 : 0) - (ang < edge ? 0.15 : 0.02);
+      if (cost >= score || !(a.visible?.() ?? unobstructed(hand, p, 0.6))) continue;
+      selected = previous?.anchor === a ? previous : { kind: 'custom', label: a.label, pos: p, anchor: a };
+      score = cost;
+    }
+    this.choice = selected;
+    return selected;
+  }
+}

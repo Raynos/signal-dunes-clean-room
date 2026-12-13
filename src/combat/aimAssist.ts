@@ -113,8 +113,12 @@ export class AimAssist {
   }
 
   /** Hit-test padding for the current device (bullet magnetism). */
+  private get strength() {
+    return AIM_ASSIST.strength * clamp01((G.input as any)?.aimAssist ?? 1);
+  }
+
   get pad(): number {
-    return AIM_ASSIST.enabled ? this.profile().bulletPad * AIM_ASSIST.strength : 0;
+    return AIM_ASSIST.enabled ? this.profile().bulletPad * this.strength : 0;
   }
 
   /** Report the look input the camera consumed this frame (radians, same sign as InputApi). */
@@ -129,14 +133,14 @@ export class AimAssist {
   /** Begin an ADS snap toward the current best target (call when ADS turns on). */
   startAdsSnap() {
     const p = this.profile();
-    if (!AIM_ASSIST.enabled || p.adsSnapConeDeg <= 0) return;
+    if (!AIM_ASSIST.enabled || this.strength <= 0 || p.adsSnapConeDeg <= 0) return;
     const cam = G.cam;
     if (!cam) return;
     const t = this.findTarget(p.adsSnapConeDeg * DEG);
     if (!t) return;
     this.targetAngles(t);
-    this.snapYaw = angleDelta(cam.yaw, this.tYaw);
-    this.snapPitch = this.tPitch - cam.pitch;
+    this.snapYaw = angleDelta(cam.yaw, this.tYaw) * this.strength;
+    this.snapPitch = (this.tPitch - cam.pitch) * this.strength;
     this.snapT = 0;
     this.snapDur = Math.max(0.01, p.adsSnapTime);
     this.snapDoneYaw = this.snapDonePitch = 0;
@@ -203,7 +207,7 @@ export class AimAssist {
       return;
     }
     const p = this.profile();
-    const on = AIM_ASSIST.enabled && AIM_ASSIST.strength > 0 && p.frictionConeDeg + p.magnetConeDeg + p.adsSnapConeDeg > 0;
+    const on = AIM_ASSIST.enabled && this.strength > 0 && p.frictionConeDeg + p.magnetConeDeg + p.adsSnapConeDeg > 0;
 
     // Look rate: reported by the camera, else inferred from camera motion we did not cause.
     if (!this.lookNoted && Number.isFinite(this.prevCamYaw) && dt > 0) {
@@ -227,7 +231,7 @@ export class AimAssist {
       const cone = Math.min(AIM_ASSIST.maxConeDeg * DEG, Math.max(p.frictionConeDeg * DEG, Math.atan2(AIM_ASSIST.assistRadius, dist)));
       if (cone > 0 && this.error < cone) {
         const close = 1 - this.error / cone;
-        fr = 1 - (1 - p.friction) * AIM_ASSIST.strength * smoothstep(0, 0.6, close);
+        fr = 1 - (1 - p.friction) * this.strength * smoothstep(0, 0.6, close);
       }
 
       // Magnetism: follow the target's angular motion (relative to the eye), never against the thumb.
@@ -245,7 +249,7 @@ export class AimAssist {
           const c = Math.min(1, p.magnetCentre * dt) * moving * (1 - this.error / mcone);
           ay += ey * c;
           ap += ep * c;
-          const s = k * AIM_ASSIST.strength;
+          const s = k * this.strength;
           ay *= s;
           ap *= s;
           // Never fight the thumb: drop any component that opposes the look input this frame.
@@ -322,6 +326,6 @@ export class AimAssist {
     if (disc < 0 || x < 1) return 0;
     const need = Math.atan2(v2 - Math.sqrt(disc), gravity * x);
     const straight = Math.atan2(y, x);
-    return clamp01(p.ballistic * AIM_ASSIST.strength) * Math.max(0, need - straight);
+    return clamp01(p.ballistic * this.strength) * Math.max(0, need - straight);
   }
 }
