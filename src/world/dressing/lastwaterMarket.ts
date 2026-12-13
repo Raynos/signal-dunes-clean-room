@@ -29,33 +29,61 @@ const JARS: [number, number][][] = [
     [.165, .98], [.162, .898], [.201, .824], [.236, .701], [.102, .418], [0, .38]],
 ];
 
-const FIRES = [0xbb5731, 0xc77f46, 0x904730, 0xb36338];
+const FIRES = [0xaa542e, 0xbe7341, 0x8b452d, 0xa35532];
 const OCHRE = new THREE.Color(0xe4b075);
 const INK = new THREE.Color(0x375e58);
 
-function earthenware(b: Batch, x: number, y: number, z: number, kind: number, scale: number, base: number, tilt: number, yaw: number, glaze: boolean, detail: boolean) {
+function earthenware(b: Batch, x: number, y: number, z: number, kind: number, scale: number, base: number, tilt: number, yaw: number, glaze: boolean, detail: boolean, drystone?: Area) {
   const full = JARS[kind];
-  const profile = detail ? full : full.filter((_, i) => i % 2 === 0 || i === full.length - 1);
+  const rim = full.reduce((hi, p) => Math.max(hi, p[1]), 0);
+  const profile = detail ? full.flatMap((p, i, all) => {
+    const q = all[i + 1];
+    if (!q || !glaze || p[1] > q[1] || q[1] < rim * .57 || p[1] > rim * .86) return [p];
+    const intermediate = (t: number): [number, number] => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    return [p, intermediate(.33), intermediate(.67)];
+  }) : full.filter((_, i) => i % 2 === 0 || i === full.length - 1);
   const g = latheGeo(profile, detail ? 18 : 8);
   const positions = g.getAttribute('position');
-  const rim = profile.reduce((hi, p) => Math.max(hi, p[1]), 0);
   const colors: number[] = [];
   const clay = new THREE.Color(base), color = new THREE.Color();
   for (let i = 0; i < positions.count; i++) {
-    const u = Math.atan2(positions.getX(i), positions.getZ(i));
-    const h = positions.getY(i) / rim;
-    const band = kind === 2 ? .76 : .69;
-    const edge = band + .071 * Math.abs(Math.sin(4 * u + yaw));
-    const mineral = .96 + .065 * Math.cos(u * 2 + h * 7 + yaw) + .046 * Math.sin(u * 11 + h * 23);
-    color.copy(clay).multiplyScalar(mineral);
-    if (glaze && Math.abs(h - edge) < .067) color.lerp(INK, .69);
-    if (glaze && Math.abs(h - band - .102) < .045) color.lerp(OCHRE, .73);
-    if (h > .965) color.lerp(OCHRE, .31 + .16 * Math.sin(u * 7));
+    const vx = positions.getX(i), vy = positions.getY(i), vz = positions.getZ(i);
+    const u = Math.atan2(vx, vz), h = vy / rim;
+    const band = kind === 2 ? .74 : .671;
+    const tooth = Math.abs(Math.sin(4 * u + yaw));
+    const edge = band + .084 * tooth;
+    const mineral = .96 + .078 * Math.cos(u * 2 + h * 7 + yaw) + .06 * Math.sin(u * 11 + h * 23);
+    const blemish = Math.max(0, Math.sin(17 * u + h * 19) * Math.sin(13 * u - h * 25) - .67);
+    color.copy(clay).multiplyScalar(mineral).lerp(OCHRE, blemish * .35);
+    if (glaze && Math.abs(h - edge) < .081) color.lerp(INK, .63 + .18 * (1 - tooth));
+    if (glaze && Math.abs(h - band - .145) < .037) color.lerp(OCHRE, .78 - .12 * tooth);
+    if (glaze && kind !== 2 && Math.abs(h - band + .107) < .026) color.lerp(OCHRE, .67);
+    if (h > .95) color.lerp(OCHRE, .46 + .19 * Math.sin(u * 7));
+    if (detail && h > .095) {
+      const wheel = 1 + .0091 * Math.cos(9 * u + yaw) + .0113 * Math.cos(u * 6 + vy * 9);
+      const chipped = h > .97 ? -.009 * Math.max(0, Math.cos(u * 9 + yaw) - .56) : 0;
+      positions.setXYZ(i, vx * wheel, vy + chipped, vz * wheel);
+    }
     colors.push(color.r, color.g, color.b);
   }
+  if (detail) { g.computeVertexNormals(); g.computeBoundingBox(); }
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  b.add(g, M(x, y - .016, z, yaw, tilt, 0, scale), { ...plaster, ao: .28, tint: .12 });
-  if (kind === 1 && detail) b.frame(x, y - .016, z, yaw, () => {
+  const foot = full.reduce((min, [radius, height]) =>
+    Math.min(min, height * Math.cos(tilt) - radius * Math.abs(Math.sin(tilt))), 0);
+  let seat = y - .016 - foot * scale;
+  if (drystone && tilt) {
+    const axis = new THREE.Euler(tilt, yaw, 0, 'YXZ');
+    const sample = new THREE.Vector3();
+    for (const [radius, height] of profile) {
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        sample.set(radius * Math.sin(a), height, radius * Math.cos(a)).applyEuler(axis).multiplyScalar(scale);
+        seat = Math.max(seat, drystone.h(x + sample.x, z + sample.z) - sample.y - .026);
+      }
+    }
+  }
+  b.add(g, M(x, seat, z, yaw, tilt, 0, scale), { ...plaster, ao: .13, tint: .12 });
+  if (kind === 1 && detail) b.frame(x, seat, z, yaw, () => {
     const handle = [[.105, .802, 0], [.211, .778, 0], [.24, .664, 0], [.194, .511, 0]]
       .map(([px, py, pz]) => new THREE.Vector3(px * scale, py * scale, pz * scale));
     b.add(tubeGeo(handle, .022 * scale, 6, { caps: true }), M(0, 0, 0, 0, tilt), { ...plaster, color: base });
@@ -70,7 +98,34 @@ function vesselCluster(A: Area, b: Batch, r: Rng, x: number, z: number, count: n
     const finish = Math.floor(r() * FIRES.length);
     const kind = Math.floor(r() * JARS.length), scale = .7 + r() * .5;
     const tilt = r() < .12 ? 1.45 : 0, yaw = r() * 6;
-    earthenware(b, px, A.h(px, pz), pz, kind, scale, FIRES[finish], tilt, yaw, finish !== 2, detail);
+    const y = A.h(px, pz) + (detail ? .018 : 0);
+    earthenware(b, px, y, pz, kind, scale, FIRES[finish], tilt, yaw, finish !== 2, detail, A);
+  }
+}
+
+function spar(b: Batch, a: Point, e: Point, r: number, seed: number, detail: boolean) {
+  if (!detail) {
+    b.beam(...a, ...e, r, { ...wood, t2: r * .892 });
+    return;
+  }
+  const from = new THREE.Vector3(...a), to = new THREE.Vector3(...e);
+  const ridge = (t: number) => from.clone().lerp(to, t).add(new THREE.Vector3(
+    Math.sin(seed + t * 8.1) * .023 * Math.sin(pi * t),
+    Math.sin(seed + t * 3.3) * .012 * Math.sin(pi * t),
+    Math.cos(seed + t * 5.1) * .013 * Math.sin(pi * t),
+  ));
+  const trunk = Array.from({ length: 9 }, (_, i) => ridge(i / 8));
+  const radius = (t: number) => r * (.99 - .15 * t + .052 * Math.cos(seed + t * 19));
+  const shaft = tubeGeo(trunk, radius, 8, { caps: true });
+  b.add(shaft, null, { ...wood, color: 0x70492d, color2: 0xb18559 });
+  shaft.dispose();
+  for (const t of [.117, .382, .751]) {
+    const root = ridge(t), tip = ridge(t + .048);
+    root.x += r * .54; root.z += r * .51;
+    tip.x += r * .57; tip.z += r * .53;
+    b.beam(root.x, root.y, root.z, tip.x, tip.y, tip.z, .011 + .008 * Math.cos(seed + t) ** 2, {
+      ...wood, color: 0x392a21, color2: 0x87644c, close: true,
+    });
   }
 }
 
@@ -78,11 +133,14 @@ function wrappedSpar(b: Batch, x: number, y: number, z: number, seed: number) {
   const turns: THREE.Vector3[] = [];
   for (let i = 0; i <= 30; i++) {
     const t = i / 30, a = t * 10 * pi + seed;
-    turns.push(new THREE.Vector3(x + .092 * Math.sin(a), y + .128 * t, z + .092 * Math.cos(a)));
+    const radius = .085 + .008 * Math.sin(t * 17 + seed);
+    turns.push(new THREE.Vector3(x + radius * Math.sin(a), y + .157 * t, z + radius * Math.cos(a)));
   }
-  b.add(tubeGeo(turns, .0115, 4, { caps: false }), null, hemp);
-  b.beam(x + .087, y + .104, z, x + .129, y - .09, z + .056, .009,
+  b.add(tubeGeo(turns, .0135, 5, { caps: false }), null, hemp);
+  b.beam(x + .087, y + .104, z, x + .129, y - .09, z + .056, .011,
     { ...hemp, round: true });
+  b.beam(x + .026, y + .14, z - .089, x + .10, y + .086, z - .056, .025,
+    { ...hemp, color: 0x976a43, round: true });
 }
 
 function fennLantern(b: Batch, x: number, roof: number, z: number, length: number, detail: boolean) {
@@ -141,23 +199,32 @@ const VIEW_DISTANCE = 142;
 function marketView(A: Area, b: Batch, r: Rng, detail: boolean) {
   const y = A.h(STALL_X, STALL_Z);
   const roofY = (u: number, v: number) =>
-    2.758 - .238 * v - Math.sin(pi * v) * (.218 + .061 * Math.sin(pi * u) -
-      .021 * Math.cos(u * 23 + v * 3));
+    2.758 - .238 * v - Math.sin(pi * v) * (.256 + .087 * Math.sin(pi * u) -
+      .017 * Math.cos(u * 23 + v * 3)) - .091 * Math.sin(pi * u) * (.27 + .73 * v);
   b.frame(STALL_X, y, STALL_Z, pi, () => {
     for (const zz of [-1, 1]) {
       const top = zz < 0 ? 2.683 : 2.445;
       for (const xx of [-1, 1]) {
         const px = xx * 1.49, pz = zz * 1.19;
-        b.beam(px + xx * .05, -.22, pz, px, top + .19, pz - zz * .04, .066,
-          { ...wood, t2: .057 });
+        spar(b, [px + xx * .05, -.22, pz], [px, top + .154, pz - zz * .04], .081,
+          px * 8 + zz, detail);
         if (detail) {
           wrappedSpar(b, px, top - .051, pz - zz * .037, xx + zz * 2);
           wrappedSpar(b, px + xx * .039, .425, pz - zz * .01, -xx + zz);
         }
       }
-      b.beam(-1.83, top, zz * 1.26, 1.83, top + .004, zz * 1.26, .068, { ...wood, t2: .065 });
+      spar(b, [-1.83, top, zz * 1.245], [1.83, top + .004, zz * 1.245], .083, zz * 17, detail);
+      if (detail) for (const sign of [-1, 1]) {
+        const x = sign * 1.487, z = zz * 1.25;
+        for (let i = 0; i < 3; i++) {
+          const tie = x - .063 + .062 * i;
+          const knot = new THREE.TorusGeometry(.093, .012, 5, 12);
+          b.add(knot, M(tie, top, z, pi / 2, .034 * Math.sin(i)), hemp);
+          knot.dispose();
+        }
+        b.beam(x + .031, top - .019, z + .071, x + .105, top - .118, z + .098, .013, hemp);
+      }
     }
-    for (const xx of [-1, 1]) b.beam(xx * 1.49, 2.25, -1.188, xx * 1.49, 2.17, 1.18, .043, wood);
     const canopy = (u: number, v: number): Point => [3.68 * (u - .5), roofY(u, v), -1.31 + 2.625 * v];
     b.add(loomPanel(detail ? 24 : 8, detail ? 16 : 4, canopy), null, {
       surf: S.FLY, color: 0x315c57, dye: 0x9d9c74, double: true, ground: null,
@@ -166,15 +233,16 @@ function marketView(A: Area, b: Batch, r: Rng, detail: boolean) {
     if (detail) for (const end of [0, 1]) {
       const fringe = loomPanel(24, 2, (u, v) => {
         const [px, cy, pz] = canopy(u, end);
-        return [px, cy - (.067 + .028 * Math.cos(37 * u)) * v, pz + .011 * (end ? 1 : -1)];
+        return [px, cy - (.078 + .016 * Math.cos(37 * u)) * v, pz + .017 * (end ? 1 : -1)];
       });
-      b.add(fringe, null, { surf: S.CLOTH, color: 0x49736b, double: true, ground: null });
+      b.add(fringe, null, { surf: S.FLY, color: 0x28584e, dye: 0xbd9d62, double: true, ground: null });
     }
-    if (detail) for (let i = 0; i < 21; i++) {
-      const [px, py, pz] = canopy((i + .4) / 21, 1);
-      const ay = py - .056 - .014 * Math.cos(i * 1.7);
-      b.beam(px, ay, pz + .013, px + .018 * Math.cos(i), ay - .051 - .014 * Math.sin(i), pz + .032,
-        .008, { ...hemp, color: i % 5 === 0 ? 0xb4a37d : 0x517d6d });
+    if (detail) for (let i = 0; i < 44; i++) {
+      const [px, py, pz] = canopy((i + .4) / 44, 1);
+      const ay = py - .069 - .014 * Math.cos(i * 1.7);
+      for (const s of [-1, 1]) b.beam(px + s * .004, ay, pz + .014, px + .022 * Math.cos(i) + s * .011,
+        ay - .044 - .017 * Math.sin(i + s), pz + .033 + s * .006, .0065,
+        { surf: S.CLOTH, color: i % 6 > 3 ? 0xcaa56f : 0x315e54, ground: null, close: true });
     }
     for (const [px, pz, top, len] of [[-1.16, 1.26, 2.451, .44], [.94, 1.26, 2.45, .49]]) {
       fennLantern(b, px, top, pz, len, detail);
