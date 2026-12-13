@@ -948,3 +948,23 @@ it.each([-1,1])('reaches the outer elbow after a crowned eastern retry at side %
   expect(u.supportId).toBe(b.id);
   expect(d.motor.rescues).toBe(0);
 },30000);
+
+it.each([30,60,120])('lands as the eastern elbow rises for the first roar at %i Hz',hz=>{
+  start(ids,{x:16.759464,z:-131.916284,yaw:2.042179},hz);
+  const b=u.shoulder.find('elbow_r');
+  d.until(()=>u.move==='enter3' && u.moveT>=12.72,16);
+  d.motor.teleport(-66.75,G.terrain.heightAt(-66.75,-64)+.08,-64);
+  d.aim.copy(b.grip);
+  d.frame(Math.round(.18*hz));
+  trace('early cast',hz,point(d.motor.pos),point(b.grip),u.move,u.moveT,b.visible(),d.combat.lashHint);
+  expect(d.combat.lashHint).toBe('Elbow');
+  const startHeight=b.landing.y;
+  d.tap('alt');
+  for(let i=0;i<4*hz && !u.onBoard;i++){
+    d.aim.copy(b.grip);
+    d.frame();
+  }
+  expect(b.landing.y-startHeight).toBeGreaterThan(18);
+  expect(u.supportId).toBe('elbow_r');
+  expect(d.motor.rescues).toBe(0);
+},30000);
