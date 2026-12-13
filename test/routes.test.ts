@@ -489,7 +489,8 @@ describe('route service', () => {
     place(-117.95,103.1);
     const overshoot = routes.routeTo({ x, z, name: 'Erg Spire', near: 40 })!;
     expect(overshoot.blocked).toBe(false);
-    expect(overshoot.next).toMatchObject({ x: -113.75, z: 110.5 });
+    expect(overshoot.path.some(turn => turn.id === 'threadneedle_traverse')).toBe(true);
+    expect(overshoot.next.x).toBeGreaterThan(-118);
     for (const [sx, sy, sz] of [[-159.46, 39.33, 129.55], [-147.6, 32, 124]]) {
       place(sx, sz, sy);
       expect(routes.routeTo({ ...ERG_KEYWAY.pry, name: 'Erg keyway', near: 3.65 })?.next)

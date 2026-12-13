@@ -12,7 +12,7 @@ import {
   SLEEPER, DUNGEON, BIOMES, type BiomeId, type MassifDef,
 } from './zone';
 import { waterLevel } from './waterLevel';
-import { RAZOR_TRAIL_HALF_WIDTH, razorTrailDistance } from './razorTrail';
+import { RAZOR_TRAIL_HALF_WIDTH, razorTrailDistance, threadneedleTraverseDistance } from './razorTrail';
 import { MARROW_TRAIL_PROFILE } from './spireAccess';
 
 export type SurfaceKind = 'sand' | 'ash' | 'salt' | 'rock' | 'road' | 'soil' | 'water' | 'scree';
@@ -550,7 +550,8 @@ export class TerrainData {
         const switchback = 1 - smoothstep(79, 86, z);
         const windRock = 1 - smoothstep(1.1 + switchback * 0.32,
           RAZOR_TRAIL_HALF_WIDTH + switchback * 1.2, razorTrailDistance(x, z));
-        this.splatB[i * 4 + 1] = Math.max(bw.rock, windRock * 0.88) * 255;
+        const traverse = 1 - smoothstep(1.25, 2.65, threadneedleTraverseDistance(x,z));
+        this.splatB[i * 4 + 1] = Math.max(bw.rock, windRock * .88, traverse * .72) * 255;
         this.splatB[i * 4 + 2] = bw.scree * 255;
         this.splatB[i * 4 + 3] = 255;
       }

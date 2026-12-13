@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
-import { ERG_RUNOUT } from '../razorTrail';
+import { ERG_RUNOUT, THREADNEEDLE_TRAVERSE } from '../razorTrail';
 import { POI } from '../zone';
 import type { LastwaterLife } from '../../worldlogic/life';
 import type { WorldScript } from '../../worldlogic/world';
@@ -95,6 +95,19 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
         p(x + 0.4, y + 1.16, z - 0.14), p(x - 0.07, y + 1.19, z), 6, 3,
         { sag: 0.04, scallop: 0.045, stripes: [0xc09a76, PAL.madder, 5] });
       b.add(cloth, null, { surf: S.CLOTH, ground: null, double: true, sway: (v) => Math.max(0, (v - x) * 0.85) });
+      cloth.dispose();
+    }
+    for (const i of [0,2]) {
+      const [x, crest] = THREADNEEDLE_TRAVERSE[i];
+      const z = crest + 1.9, y = h(x,z);
+      for (let j = 0; j < 4; j++) {
+        b.box(x + .065 * j, y + .11 * j, z - .027 * j, .61 - .10 * j, .15, .47 - .075 * j,
+          { color:0xc5ab83, color2:0x887356, surf:S.STONE, ground:null, taper:.16, ry:j*.82 });
+      }
+      b.beam(x+.02,y+.19,z,x+.14,y+1.19,z+.08,.036,{ ...WOOD, round:true });
+      const cloth = sheetGeo(p(x+.13,y+1.14,z+.08),p(x-.29,y+1.10,z+.16),
+        p(x-.25,y+.92,z+.24),p(x+.10,y+.93,z+.09),5,3,{ sag:.027, scallop:.025, stripes:[0xbd9d58,0xd4bf85,3] });
+      b.add(cloth,null,{ surf:S.CLOTH, ground:null, double:true, sway:v=>Math.max(0,(x-v)*.83) });
       cloth.dispose();
     }
   });
