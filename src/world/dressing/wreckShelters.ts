@@ -14,7 +14,7 @@ const stone = { surf: S.STONE, ground: null };
 
 /** A continuous cloth sheet with colours in the weave instead of applied paint. */
 function canvas(b: Batch, at: Panel, nx: number, ny: number, reverse: boolean,
-  dye: (u: number, v: number) => number, shade: (u: number, v: number) => number, sway = 0) {
+  dye: (u: number, v: number) => number, shade: (u: number, v: number) => number, sway = 0, border = false) {
   const mesh = loomPanel(nx, ny, at, reverse), uv = mesh.getAttribute('uv');
   const colors: number[] = [], c = new THREE.Color();
   for (let i = 0; i < uv.count; i++) {
@@ -23,7 +23,7 @@ function canvas(b: Batch, at: Panel, nx: number, ny: number, reverse: boolean,
     colors.push(c.r, c.g, c.b);
   }
   mesh.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  b.add(mesh, null, { ...cloth, sway });
+  b.add(mesh,null,{ ...cloth, surf:border ? S.FLY : S.CLOTH, dye:0xb26d33, sway });
   mesh.dispose();
 }
 
@@ -210,7 +210,7 @@ export function wreckShelter(A: Area, x: number, z: number, yaw: number, w: numb
 
 /** Flattened beds and chamfered rim, with each piece retaining its own irregular strata. */
 export function wreckStone(b: Batch, x: number, y: number, z: number, radius: number, high: number, scaleZ: number, seed: number,
-  finish?: { color: number; ground: number }) {
+  finish?: { color: number; ground: number; slate?: boolean }) {
   const r = mulberry32(seed), n = 9;
   const rings = [[.69, 0], [.94, .14], [1, .44], [.91, .71], [.64, 1]];
   const points: number[] = [], index: number[] = [], colors: number[] = [];
@@ -228,7 +228,10 @@ export function wreckStone(b: Batch, x: number, y: number, z: number, radius: nu
     index.push(a, a + n, q, q, a + n, q + n);
   }
   const roof = (rings.length - 1) * n;
-  for (let i = 1; i + 1 < n; i++) index.push(roof, roof + i + 1, roof + i);
+  for (let i = 1; i + 1 < n; i++) {
+    index.push(roof, roof + i + 1, roof + i);
+    if (finish?.slate) index.push(0,i,i+1);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -244,12 +247,13 @@ export function wreckStone(b: Batch, x: number, y: number, z: number, radius: nu
     dir.lerp(soft, Math.abs(dir.y) > .66 ? .57 : .34).normalize();
     edges.setXYZ(i, dir.x, dir.y, dir.z);
   }
-  b.add(f, M(x, y, z, r() * 6, .135 * (r() - .5), .14 * (r() - .5)), finish ? { ...stone, ground:finish.ground, ao:.25 } : stone);
+  b.add(f, M(x, y, z, r() * 6, .135 * (r() - .5), .14 * (r() - .5)), finish ?
+    { surf:finish.slate ? S.CHERT : S.STONE, ground:finish.ground, ao:finish.slate ? .41 : .25 } : stone);
   f.dispose();
   g.dispose();
 }
 
-export function wreckPennant(A: Area, x: number, z: number, foot: number, top: number, width: number, drop: number, color: number, yaw: number) {
+export function wreckPennant(A: Area, x: number, z: number, foot: number, top: number, width: number, drop: number, color: number, yaw: number, border = false) {
   const b = A.props, y = A.h(x, z);
   b.frame(x, y, z, yaw, () => {
     b.beam(-.025, foot, -.020, .064, top + .13, .014, top - foot > 3 ? .055 : .022, timber);
@@ -260,8 +264,8 @@ export function wreckPennant(A: Area, x: number, z: number, foot: number, top: n
       .066 + width * u * (1 - (.047 + .14 * Math.sin(pi * 3.1 * v + .23) ** 8) * u * u),
       top - drop * v + .07 * Math.sin(u * 4.4) * (1 - .27 * v) + .067 * u * Math.sin(v * 21) - .10 * u * v,
       .012 + u * .12 * Math.sin(7.7 * u + 2 * v),
-    ], 20, 11, false, () => color, (u, v) => .77 + .18 * Math.cos(12 * v + 6 * u) ** 2
-      + .12 * Math.sin(21 * v + 9 * u) * Math.sin(35 * u + v * 3) + .07 * (1 - u), .18);
+    ], border ? 12 : 20, border ? 6 : 11, false, () => color, (u, v) => .77 + .18 * Math.cos(12 * v + 6 * u) ** 2
+      + .12 * Math.sin(21 * v + 9 * u) * Math.sin(35 * u + v * 3) + .07 * (1 - u), .18, border);
   });
 }
 

@@ -7,6 +7,7 @@ import { carpet, loomPanel, pitch } from './shelter';
 import { Area, Batch, M, S, boxGeo, curve, cylGeo, latheGeo, panelGrid, sheetGeo, tubeGeo, rnd } from './kit';
 import { mulberry32, type Rng } from '../../core/math';
 import { earthenware } from './lastwaterCeramics';
+import { wreckPennant, wreckStone } from './wreckShelters';
 import { closedDoor, houseTrim, portal, stonestairs, windowJamb, type HouseStyle } from './lastwaterArchitecture';
 
 export const PAL = {
@@ -480,18 +481,27 @@ export function cart(A: Area, x: number, z: number, yaw: number, o: { wreck?: bo
 
 /** A pile of stones marking the way; `flag` adds a rag on a stick. */
 export function cairn(A: Area, x: number, z: number, h = 1.2, flag: number | null = null) {
-  const b = A.props, r = A.rng, y = A.h(x, z);
-  let yy = y - 0.1, s = h * 0.34;
-  while (yy < y + h) {
-    b.add(new THREE.DodecahedronGeometry(s, 0), M(x + (r() - 0.5) * s * 0.4, yy + s * 0.5, z + (r() - 0.5) * s * 0.4, r() * 6, r() * 0.4, 0, [1.15, 0.62, 1]), { color: PAL.stone, surf: S.STONE, ground: y, tint: 0.2 });
-    yy += s * 0.78;
-    s *= 0.8;
-    if (s < 0.08) break;
+  const b = A.props, r = A.rng, y = A.h(x,z);
+  const seed = Math.imul(Math.round(x*200),47) ^ Math.round(z*239);
+  const shades = [0x94674d,0xae906c,0xb39268,0xc3a97c,0x8c725a,0xb58458];
+  let yy = y-.1, size = h*.34, i = 0;
+  // Use the same four layout samples and one tint per course. Other
+  // residents of this area, including their solid posts, share both streams.
+  while (yy < y+h) {
+    const dx = (r()-.5)*size*.34, dz = (r()-.5)*size*.34;
+    const wide = .91 + r()*.53, deep = .68 + r()*.24;
+    const dye = shades[Math.floor(b.rng()*shades.length)];
+    const thick = size*.78;
+    wreckStone(b,x+dx,yy,z+dz,size*wide,thick*1.15,deep,seed+i*157,
+      {color:dye,ground:y,slate:true});
+    yy += thick;
+    i++;
+    size *= .8;
+    if (size < .08) break;
   }
   if (flag !== null) {
-    b.cyl(x, yy - 0.1, z, 0.015, 0.02, 1.1, { color: PAL.woodPale, surf: S.WOOD, seg: 4, ground: null, rz: 0.08 });
-    _a.set(x, yy + 0.98, z); _b.set(x, yy + 0.62, z); _c.set(x + 0.75, yy + 0.66, z); _d.set(x + 0.75, yy + 0.92, z);
-    b.add(sheetGeo(_a, _b, _c, _d, 2, 5, { sag: 0 }), null, { color: flag, surf: S.CLOTH, double: true, ground: null, sway: (lx) => Math.min(1, (lx - x) / 0.75) * 0.7 });
+    const angle = .17*Math.sin(seed) - .16;
+    wreckPennant(A,x,z,yy-y-.22,yy-y+.945,.91,.374,flag,angle,true);
   }
 }
 

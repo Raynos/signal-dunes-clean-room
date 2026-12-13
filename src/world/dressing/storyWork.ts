@@ -3,6 +3,7 @@ import { G } from '../../core/g';
 import { ERG_RUNOUT, THREADNEEDLE_EAST_ARC, THREADNEEDLE_TRAVERSE } from '../razorTrail';
 import { buildRazorWaymarks } from './razorWaymarks';
 import { buildDroversBells } from './droversBells';
+import { wreckStone } from './wreckShelters';
 import { NettleBraid } from './nettleBraid';
 import { nettlePracticeFrame, nettlePracticeWeight } from './lastwaterNettle';
 import { POI } from '../zone';
@@ -93,9 +94,8 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
       const [px, pz] = ERG_RUNOUT[i];
       const x = px - 2.8, z = pz + 0.25, y = h(x, z);
       for (let j = 0; j < 5; j++) {
-        b.box(x + Math.sin(j * 1.66 + i) * 0.12, y - 0.11 + j * 0.125, z + Math.cos(j * 1.62 + i) * 0.17,
-          0.82 - j * 0.12, 0.17, 0.64 - j * 0.09, { color: 0xa3896e, color2: 0xc3ab87, surf: S.STONE,
-            ground: null, taper: 0.21, tint: 0.11, ry: i * 0.22 + j * 1.03, rz: Math.sin(j) * 0.22 });
+        wreckStone(b,x+.054*Math.sin(j*1.66+i),y-.11+j*.125,z+.047*Math.cos(j*1.62+i),
+          .466-j*.067,.159,.83,6127+i*974+j*31,{color:j%2?0xb79a73:0x946e57,ground:y,slate:true});
       }
       b.beam(x + 0.08, y + 0.28, z, x - 0.10, y + 1.51, z + 0.01, 0.039, { ...WOOD, round: true });
       const cloth = sheetGeo(p(x - 0.09, y + 1.43, z), p(x + 0.54, y + 1.37, z - 0.12),
@@ -112,8 +112,8 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     for (const [x,z] of outerCairns) {
       const y = h(x,z);
       for (let j = 0; j < 4; j++) {
-        b.box(x + .065 * j, y + .11 * j, z - .027 * j, .61 - .10 * j, .15, .47 - .075 * j,
-          { color:0xc5ab83, color2:0x887356, surf:S.STONE, ground:null, taper:.16, ry:j*.82 });
+        wreckStone(b,x+.034*j,y-.061+.113*j,z-.016*j,.366-.059*j,.151,.86,
+          Math.round(x*61+z*83)+j*43,{color:j%2?0x987354:0xceb88c,ground:y,slate:true});
       }
       b.beam(x+.02,y+.19,z,x+.14,y+1.19,z+.08,.036,{ ...WOOD, round:true });
       const cloth = sheetGeo(p(x+.13,y+1.14,z+.08),p(x-.29,y+1.10,z+.16),
