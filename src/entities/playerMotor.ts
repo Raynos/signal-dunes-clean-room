@@ -1596,6 +1596,9 @@ export class PlayerMotor implements PlayerMotorApi {
       this.collCount = 0;
       this.collBestNy = -1;
       this.jumped = true;
+      // The mount has committed its launch. Releasing the hold after
+      // take-off mustn't apply a leftover short-jump cut from on foot.
+      this.jumpCutDone = true;
       this.launched = false;
       this.airCap = this.speed;
       this.probe();

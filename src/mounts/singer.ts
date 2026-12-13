@@ -22,6 +22,7 @@ import { groundYBelow, raycastWorld } from '../core/physics';
 import { haptic } from '../core/input';
 import { angleDelta, clamp, clamp01, damp, lerp, mulberry32, smoothstep, type Rng } from '../core/math';
 import { PLAY_HALF, POI, BIOMES } from '../world/zone';
+import { vaultSinger } from './singerLeap';
 import { singerFooting } from './singerFrame';
 
 const DEG = Math.PI / 180;
@@ -1538,7 +1539,8 @@ export class Singer extends Actor {
       // Leap toward where the stick points (sideways), else to the left.
       let sx = lx, sz = lz;
       const inp = G.input;
-      if (inp && Math.hypot(inp.move.x, inp.move.y) > 0.3) {
+      const directed = inp && Math.hypot(inp.move.x, inp.move.y) > 0.3;
+      if (directed) {
         const camYaw = G.cam ? G.cam.yaw : this.heading;
         const s = Math.sin(camYaw), c = Math.cos(camYaw);
         const wx = c * inp.move.x - s * inp.move.y, wz = -s * inp.move.x - c * inp.move.y;
@@ -1548,6 +1550,9 @@ export class Singer extends Actor {
       }
       if (how === 'leap') {
         m.vel.set(vx * T.leapKeep + sx * T.leapSide, T.leapUp + Math.max(0, this.vy * 0.5), vz * T.leapKeep + sz * T.leapSide);
+        if(wasRiding && this.leash && G.story?.has?.('boss_active')) {
+          vaultSinger(m.vel,this.segments[T.riderSeg],T.leapUp,this.heading,sx,sz,directed,m.pos,G.uzur?.shoulder?.beds);
+        }
         G.cam?.punch(4);
       } else if (how === 'thrown') {
         m.vel.set(vx * 0.4 + lx * 9, 8, vz * 0.4 + lz * 9);
