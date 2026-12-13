@@ -839,7 +839,7 @@ describe('Break away',()=>{
 });
 
 describe('Envelope',()=>{
-  it('checks all 24 limb orders with both first chest sides',()=>{
+  it.each([10,60])('checks all 24 limb orders with both first chest sides at %i Hz',hz=>{
     start([]);
     const bounds=surveyBody(u);
     const orderings=(xs:number[]):number[][]=>xs.length?
@@ -849,12 +849,14 @@ describe('Envelope',()=>{
     const ang=Math.PI/2;
     const run=(done:()=>boolean,limit=300)=>{
       let i=0;
-      while(!done()&&i++<limit){
-        G.time.now+=.1;
+      // Same time budget, with a fine pass for the tips of the
+      // vertically accelerating knuckles on the last windup frames.
+      while(!done()&&i++<limit*hz/10){
+        G.time.now+=1/hz;
         G.time.frame++;
-        G.time.dt=.1;
-        if(i%10===0)G.physics.step();
-        u.update(.1);
+        G.time.dt=1/hz;
+        if(i%hz===0)G.physics.step();
+        u.update(1/hz);
         bounds.sample();
       }
       if(!done())throw new Error([u.state,u.move,u.moveT,point(u.root)].join(' '));
@@ -903,7 +905,7 @@ describe('Envelope',()=>{
       }
       trace('survey',bounds.samples,bounds.maxima,bounds.worst,bounds.limbs,bounds.phases);
       expect(legs.size).toBe(15);
-      expect(bounds.inside,JSON.stringify(bounds.worst)).toBe(true);
+      expect(bounds.inside,JSON.stringify([bounds.worst,bounds.maxima])).toBe(true);
       for(const frames of bounds.limbs)expect(frames).toBeGreaterThan(0);
       for(const phase of ['walk','stomp','slam','vent','beam','roar','kneel','shrug','heart','collapse'])expect(bounds.phases.has(phase),phase).toBe(true);
     }finally{G.trials=undefined;}
