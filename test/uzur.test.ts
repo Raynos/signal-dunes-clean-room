@@ -306,3 +306,83 @@ describe('Scouts at the edge',()=>{
     }finally{G.quests=undefined;}
   },30000);
 });
+describe('Ending',()=>{
+  it.each(['continuous','heart','collapse','quiet','memory','legacy'])('pays after silence with %s',from=>{
+    start(ids);
+    const log:{event:string;at:number}[]=[];
+    const note=(event:string)=>log.push({event,at:+G.time.now.toFixed(2)});
+    const events=()=>log.map(x=>x.event);
+    G.events.on('boss:defeated',()=>note('defeat'));
+    G.events.on('story:cue',c=>{if(c.id.startsWith('sleeper_'))note(c.id);});
+    G.events.on('actor:died',c=>{if(c.actor===u.body)note('paid');});
+    try {
+      if(from==='memory')G.trials={current:{fight:'uzur'}};
+      if(from==='legacy') {
+        G.quests={currentStep:()=>({id:events().includes('defeat')?'victory':'fall'})};
+        u.restore({...west,state:'dead',broken:ids});
+        d.frame();
+      }else {
+        d.until(()=>u.move==='kneel'&&u.moveT>1.38,25);
+        const gap=u.shoulder.find('gap');
+        d.motor.teleport(gap.centre.x,gap.centre.y+.1,gap.centre.z,u.yaw);
+        d.frame(5);
+        expect(u.crownReachable()).toBe(true);
+        d.tap('interact');
+        d.frame();
+        expect(u.state).toBe('heart');
+        if(from==='heart'){
+          d.frame(36);
+          const snapshot=u.serialize();
+          expect(snapshot.finish?.beat).toBe('heart');
+          d.motor.teleport(14,-12,4);
+          u.restore(snapshot);
+          d.frame(6);
+          expect(u.supportId).toBe('gap');
+        }
+        d.until(()=>u.state==='collapse',6);
+        expect(events()).toEqual(from==='memory'?[]:['sleeper_falls']);
+        if(from==='collapse'){
+          d.frame(81);
+          const snapshot=u.serialize();
+          expect(snapshot.finish?.beat).toBe('collapse');
+          d.motor.teleport(14,-12,4);
+          u.restore(snapshot);
+          d.frame(6);
+          expect(u.stateT).toBeCloseTo(2.9,1);
+        }
+        d.until(()=>u.state==='dead',8);
+        trace('landing',from,point(d.motor.pos),d.motor.rescues);
+        expect(d.motor.rescues).toBe(0);
+        expect(d.player.alive).toBe(true);
+      }
+      expect(d.rpg.countItem('trophy_sleeper')).toBe(0);
+      if(from==='memory'){
+        d.frame(270);
+        expect(events()).toEqual(['defeat']);
+        expect(d.rpg.countItem('trophy_sleeper')).toBe(0);
+        u.endMemory();
+        expect(G.spawner.suppressed).toBe(false);
+        return;
+      }
+      if(from==='quiet') {
+        d.frame(93);
+        const snapshot=u.serialize();
+        expect(snapshot.finish?.beat).toBe('quiet');
+        u.restore(snapshot);
+      }else d.frame(93);
+      d.frame(146);
+      expect(d.rpg.countItem('trophy_sleeper')).toBe(0);
+      expect(G.spawner.suppressed).toBe(true);
+      d.frame(5);
+      trace(from,log);
+      expect(events()).toEqual([...(from!=='legacy'?['sleeper_falls']:[]),'sleeper_settled','defeat','paid']);
+      expect(log.at(-1)!.at-log.at(-2)!.at).toBeGreaterThanOrEqual(7.99);
+      expect(d.rpg.countItem('trophy_sleeper')).toBe(1);
+      expect(d.rpg.countItem('scimitar_longsignal')).toBe(0);
+      u.restore(u.serialize());
+      d.frame(268);
+      expect(d.rpg.countItem('trophy_sleeper')).toBe(1);
+      expect(events().filter(s=>s==='defeat')).toHaveLength(1);
+    }finally{G.trials=G.quests=undefined;}
+  },30000);
+});
