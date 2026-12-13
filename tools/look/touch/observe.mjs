@@ -20,7 +20,7 @@ export function observe() {
     && Math.abs(a.pos.y - player.y) < 9 && distance(a.pos) <= 90).map((a) => ({
     ...point(a.pos), d: distance(a.pos), id: a.id, hp: a.hp, name: a.name, tag: a.tag, rank: a.rank,
     codes: [a.enemyId, a.eliteId, a.bossId, a.defId, a.baseId, a.kind].filter(Boolean),
-    phase: a.atkPh, beat: a.atk?.id, mounted: Boolean(a.mounted), open: Boolean(a.weakOpen),
+    phase: a.atkPh, beat: a.atk?.id, mode: a.mode, mounted: Boolean(a.mounted), open: Boolean(a.weakOpen),
     draw: screen(a.pos, (a.height || 1) * .59), aimPoint: point(a.aimPoint(player.clone())),
   })).sort((a, b) => a.d - b.d);
   const nearby = g.interact?.alternatives?.() ?? [];
@@ -55,7 +55,7 @@ export function observe() {
     requirement: def ? { kind: def.type, id: def.id, npc: def.npc, tag: def.tag, target: def.target, flag: def.flag } : null,
     pin, route: route ? { next: route.next, final: route.final, distance: route.distance, blocked: route.blocked } : null,
     nearby, prompt: g.interact?.nearest ? { id: g.interact.nearest.id, text: g.interact.nearest.prompt } : null,
-    enemy, lock: g.combat.lockTarget?.id, inCombat: g.combat.inCombat, action: g.combat.action?.anim,
+    enemy, lock: g.combat.lockTarget?.id, duel: g.threats?.duel?.id, inCombat: g.combat.inCombat, action: g.combat.action?.anim,
     stance: g.combat.stance, ads: g.combat.adsOn, lash: target ? screen(target) : null, lashHint: g.combat.lashHint,
     grip: target ? { ...point(target), id: rig?.choice?.anchor?.id, actor: rig?.choice?.actor?.id,
       kind: rig?.choice?.kind, src: rig?.choice?.lip?.src } : null,

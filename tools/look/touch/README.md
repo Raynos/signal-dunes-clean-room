@@ -10,6 +10,8 @@ node tools/look/touch/journey.mjs --url http://127.0.0.1:5474/ --reload --until 
 node tools/look/touch/journey.mjs --orientation landscape --until razor --verifyMount
 node tools/look/touch/journey.mjs --orientation landscape --until cradle --seconds 350
 node tools/look/touch/journey.mjs --orientation portrait --until jun --rest rest_saltcutters --seconds 440
+node tools/look/touch/journey.mjs --orientation portrait --until kesh --rest rest_kesh --seconds 440
+node tools/look/touch/journey.mjs --orientation portrait --until gate --seconds 440
 ```
 
 The first pass walks from the title to Lastwater and earns the town checkpoint. The second returns through the real title, chooses Continue and reports the restored position. Add `--rest` with an actual camp or bed ID to walk there and take that checkpoint through its interaction. Keep the same URL, session and output directory for a continuation. The output directory defaults to the ignored `shots/touch-journey/` path. It holds screenshots and a JSONL trace next to an isolated Chromium profile. Keep saves in that profile. A different output directory and session start a distinct run. `--fresh` refuses a browser with a save.
@@ -28,4 +30,4 @@ node tools/look/touch/gesture.mjs rotate landscape
 node tools/look/touch/gesture.mjs shot practice-kites
 ```
 
-The route has reached the Wreck, Imra, the water-cart, First Sight, Lastwater’s load, ledge and yard, Patience, the Razor and Threadneedle, the first Voice, the Roost, the Marrow hold and the Singer voyage. Finish the chapter-IV defense before using the portrait Singer command from `cradle`. `--rest` accepts the actual `rest_lastwater`, `rest_camp_bone`, `rest_roost` or `rest_saltcutters` site for a checkpoint. Follow it with `--reload` to verify that Continue returns to the expected place. Keep the same live profile through the later chapters. Record actual gameplay failures separately from pilot navigation failures.
+The route has crossed the Wreck, Lastwater, the Razor and Threadneedle, Erg, the Roost, the Marrow hold, the Singer voyage, the Glass circuits and the Red Gate duel. Finish the chapter-IV defense before using the portrait Singer command from `cradle`. `--rest` accepts live sites such as `rest_lastwater`, `rest_camp_bone`, `rest_roost`, `rest_saltcutters` and `rest_kesh`. Follow it with `--reload` to verify that Continue returns to the expected place. Keep the same profile through the later chapters. Record actual gameplay failures separately from pilot navigation failures.

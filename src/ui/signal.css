@@ -294,6 +294,7 @@
 .w-event meter { width: 100%; height: 8px; accent-color: #9eb489; }
 .sd-ui[data-layout="desktop"] .w-event { left: auto; right: 24px; top: 32rem; }
 .sd-ui[data-combat="1"] .w-event { top: calc(170px + var(--sat)); }
+.sd-ui[data-layout="portrait"][data-combat="1"] .w-event { top: calc(186px + var(--sat)); }
 .sd-ui[data-layout="desktop"][data-combat="1"] .w-event { top: 32rem; }
 
 .sd-ui .w-banner {

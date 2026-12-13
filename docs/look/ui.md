@@ -90,3 +90,9 @@ In portrait the run planted the Caller, used the actual Hook and Climb prompts, 
 At Saltcutter Camp the landscape run reproduced a missing required Talk affordance with a Strider still engaged. The touch arc now reserves space for the current quest object or required speaker. A second native Continue opened Jun’s conversation with combat active, and the same run defeated three Golems from bow range and set the three charged cores. A native jump reached the Glass socket from the south side of the dais. Walking down to the south conductor and using the lever lit the third Voice and opened Chapter VII.
 
 At the narrows the original fire registered inside the mesa’s collision. The relocated site saved from the existing open approach in landscape at full health. The next portrait Continue restored the same Chapter VII objective beside Kesh’s fire, at level 11 and full water. [Kesh checkpoint](ui-proof/touch-kesh-rest.jpg)
+
+### Red Gate on touch
+
+The same portrait profile recovered from a death at the Red Gate, used Lash during Rusk’s exposed mounted pass and fought him on foot. A first chase left the yard and reset the fight. In the successful retry, the pilot stayed inside the gate yard and struck only Rusk while the duel was active. Nearby ambient actors remained ineligible. The victory awarded the Pulpit Key and level 12. The native save retains the earned gate objective and the last visited Kesh fire.
+
+The native run exposed a missing optional objective credit after the Lash dismount. The combat fix now saves that credit through the story flag and verifies it on a real whip hit. The fight frame also exposed a duplicate name and health bar over the captain. World plates now yield to the pinned HUD for the same enemy, leaving the lock indicator on the target, and the portrait road-event card sits clear of the health bar.

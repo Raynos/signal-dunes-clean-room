@@ -230,6 +230,7 @@ export class WorldUI {
     const stamp = this.frame;
     const lvl = G.rpg?.level ?? 1;
     const bossOn = !!G.boss?.active;
+    const pinnedActor = this.ui.hud.targetActorId;
     const touch = this.ui.layout !== 'desktop';
     const cands = this.cands;
     cands.length = 0;
@@ -237,7 +238,7 @@ export class WorldUI {
       for (let i = 0; i < actors.length; i++) {
         const a = actors[i];
         if (!a.alive || a.faction !== 'hostile' || !a.targetable || a.kind === 'player') continue;
-        if (a.rank === 'boss' && bossOn) continue;
+        if (a.id === pinnedActor || a.rank === 'boss' && bossOn) continue;
         const d = Math.hypot(a.pos.x - m.pos.x, a.pos.z - m.pos.z);
         const hot = a.sinceHit < 8 || a === c?.lockTarget || a === c?.softTarget;
         if (d > (hot ? 55 : a.rank === 'normal' ? 13 : 26)) continue;
