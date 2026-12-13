@@ -6,6 +6,7 @@ import { B, BONE_NAMES, OUTFITS, buildHumanoid, heroOutfit, humanoidGeometry } f
 import { HumanoidAnimator, makeDrive } from '../src/entities/humanoidAnim';
 import { PlayerRig } from '../src/entities/playerRig';
 import { U } from '../src/render/atmosphere';
+import { TerrainMesh } from '../src/world/terrainMesh';
 
 describe('the face and clothing share the moving body', () => {
   test('all five worn tiers, the helmets, wrapped faces and hoods carry finite weights and real eye motion', () => {
@@ -171,4 +172,32 @@ describe('the fifth note',()=>{
     body.dispose();
     delete G.uzur;
   });
+});
+
+test('a turning sole carries heel and toe contact onto a moving surface',()=>{
+  const courier=buildHumanoid(OUTFITS.wanderer,{hero:true});
+  const {group,bones}=courier;
+  const rig={group,body:courier};
+  const sample=()=>TerrainMesh.prototype.contact(rig);
+  try {
+    group.position.set(-123.3,85.1,-14.3);
+    group.rotation.set(.14,.76,.05);
+    bones.footL.rotation.x=-.52;
+    group.updateMatrixWorld(true);
+    sample();
+    for(const [joint,heel,toe] of [
+      [bones.footL,U.uLeftHeel,U.uLeftToe],
+      [bones.footR,U.uRightHeel,U.uRightToe],
+    ] as const){
+      const h=joint.worldToLocal(heel.value.clone()), t=joint.worldToLocal(toe.value.clone());
+      expect(h.distanceTo(new Vector3(0,-.075,.028))).toBeLessThan(1e-6);
+      expect(t.distanceTo(new Vector3(0,-.071,-.155))).toBeLessThan(1e-6);
+    }
+    expect(Math.abs(U.uLeftHeel.value.y-U.uLeftToe.value.y)).toBeGreaterThan(.04);
+  } finally {
+    group.visible=false;
+    sample();
+    courier.dispose();
+  }
+  for(const u of [U.uLeftHeel,U.uRightHeel,U.uLeftToe,U.uRightToe])expect(u.value.y).toBeLessThan(-900);
 });

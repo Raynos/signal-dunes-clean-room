@@ -182,6 +182,7 @@ void main() {
   col += alb*uSunColor*fres*(.044+.37*back*back)*(.13+.87*sh)*occ;
   col += alb*uAmbSky*fres*.19*occ;
 
+  col *= footsteps(wp);
   // ---- signal veins (emissive) ----
   if (uVeinGlow > 0.001) {
     float v1 = abs(tri(tp, bw, 0.045).a - 0.5);

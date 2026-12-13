@@ -267,9 +267,6 @@ uniform vec4 uTrackRect;
 uniform sampler2D uSleeperScour;
 uniform vec4 uSleeperScars[4]; // centre in xz and outward unit vector divided by length
 uniform int uSleeperScarCount;
-uniform vec3 uLeftHeel;
-uniform vec3 uRightHeel;
-uniform vec2 uHeelDir;
 uniform vec3 uColSand;
 uniform vec3 uColSandLight;
 uniform vec3 uColAsh;
@@ -283,22 +280,6 @@ uniform float uSleeperAwake;
 varying vec3 vWorld;
 varying vec3 vFarN;
 varying float vOutside;
-
-// Two attached, anisotropic areas of blocked sky. The vertical separation is measured
-// from the actual displaced floor so the contact goes away as the foot steps through.
-float soleOcclusion(vec3 p) {
-  vec2 h = vec2(dot(p.xz, uHeelDir), dot(p.xz, vec2(-uHeelDir.y, uHeelDir.x)));
-  float air = max(0., abs(p.y) - 0.04);
-  vec2 q = h / (vec2(.18,.082) + air * .66);
-  return exp2(-dot(q,q) * 1.3 - air * 13.);
-}
-float footsteps(vec3 point) {
-  vec3 d = point - (uLeftHeel + uRightHeel) * .5;
-  if (dot(d,d) > 2.56) return 1.;
-  float k = exp2(-4.2*dot(d,d));
-  float foot = max(soleOcclusion(point - uLeftHeel),soleOcclusion(point - uRightHeel));
-  return (1. - .38*k) * (1. - .78*foot);
-}
 
 void main() {
   vec3 wp = vWorld;
@@ -552,19 +533,17 @@ export class TerrainMesh {
   private readonly sleeperScars = Array.from({ length: 4 }, () => new THREE.Vector4());
   readonly trackRect = new THREE.Vector4(0, 0, 64, 0);
 
-  readonly heelL = new THREE.Vector3(0, -999, 0);
-  readonly heelR = new THREE.Vector3(0, -999, 0);
-  readonly heelDir = new THREE.Vector2(0, -1);
-
   contact(rig: {group: THREE.Group, body: {bones: {footL: THREE.Bone, footR: THREE.Bone}}}) {
-    if (!rig.group.visible) {
-      this.heelL.y = this.heelR.y = -999;
+    const {uLeftHeel:l,uRightHeel:r,uLeftToe:lt,uRightToe:rt}=U;
+    if (!rig.group.visible || skipCut('heel')) {
+      l.value.y = r.value.y = lt.value.y = rt.value.y = -999;
       return;
     }
     const b = rig.body.bones;
-    this.heelDir.set(-Math.sin(rig.group.rotation.y), -Math.cos(rig.group.rotation.y));
-    this.heelL.set(0,-.075,-.035).applyMatrix4(b.footL.matrixWorld);
-    this.heelR.set(0,-.075,-.035).applyMatrix4(b.footR.matrixWorld);
+    l.value.set(0,-.075,.028).applyMatrix4(b.footL.matrixWorld);
+    r.value.set(0,-.075,.028).applyMatrix4(b.footR.matrixWorld);
+    lt.value.set(0,-.071,-.155).applyMatrix4(b.footL.matrixWorld);
+    rt.value.set(0,-.071,-.155).applyMatrix4(b.footR.matrixWorld);
   }
 
   constructor(t: TerrainData, noiseTex: THREE.Texture) {
@@ -591,9 +570,6 @@ export class TerrainMesh {
       uSleeperScarCount: { value: 0 },
       uCenter: { value: new THREE.Vector3() },
       uCell: { value: 1 },
-      uLeftHeel: {value: this.heelL},
-      uRightHeel: {value: this.heelR},
-      uHeelDir: {value: this.heelDir},
       uColSand: { value: srgb(0xc69a6a) },
       uColSandLight: { value: srgb(0xdcb888) },
       uColAsh: { value: srgb(0x574a4c) },
