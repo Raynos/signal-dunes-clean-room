@@ -675,6 +675,17 @@ async function climbMountain(s) {
   if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(270); return; }
   if (!s.grounded) { await delay(180); return; }
   const support = s.mountain.support;
+  if (support === 'gap') {
+    if (s.mountain.move === 'kneel' && dist(s, s.mountain.crown) > 1.2) await drive(s, s.mountain.crown, 185);
+    else await delay(170);
+    return;
+  }
+  if (support && s.mountain.move === 'shrug') {
+    const bed = s.mountain.ledges.find((ledge) => ledge.id === support);
+    if (bed && !s.mountain.braced) await drive(s, bed.centre, 240);
+    else await delay(160);
+    return;
+  }
   const chain = { rib: 'cleft', cleft: 'cheek', cheek: 'brow', brow: 'shoulder', elbow: 'band', band: 'shoulder', shoulder: 'saddle', saddle: 'gap' };
   const [name, side] = support?.split('_') ?? [];
   const next = chain[name];
