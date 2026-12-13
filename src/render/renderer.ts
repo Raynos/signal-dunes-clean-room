@@ -5,6 +5,7 @@ import { G, type Quality } from '../core/g';
 import { snapLight } from './sunDepth';
 import { markSightline } from '../world/dressing/kit';
 import { crowdDetail } from './crowd';
+import { skipEmptyBatches } from './facing';
 import { U, patchShaderChunks, mood } from './atmosphere';
 import { Post } from './post';
 import { Sky } from './sky';
@@ -66,6 +67,7 @@ export function initRenderer(canvas: HTMLCanvasElement): RenderSys {
   renderer.shadowMap.enabled = quality.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.autoClear = false;
+  skipEmptyBatches(renderer);
   renderer.info.autoReset = true;
   G.renderer = renderer;
 
