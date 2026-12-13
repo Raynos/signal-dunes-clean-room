@@ -52,6 +52,8 @@ Use a copy of a completed save. The tool loads it into a separate profile, choos
 
 Each sample records HUD rectangles, intersections, painted controls below 48 CSS pixels and five real hit-test points per action. The browser also holds actions with the movement stick, uses the target lock and leaves through the pause menu. The report and screenshots live under the ignored `shots/touch-hud-audit/` directory by default. Ship room for the target handset’s safe insets and check physical reach and response on that device.
 
+Use `--safe-area` to run the same HUD audit with explicit CSS insets. The portrait fixture uses 47 px above and 34 px below. Landscape uses 47 px on each side and 21 px below. Each report records those values and checks the actual painted bounds inside them. This fixture checks layout clearance in Chromium. It leaves the handset’s system bars and physical reach for device testing.
+
 To verify the three combat skills, add `--exercise-skills --fights rusk --sizes 360x740,640x360`. With `--skill-tray`, the pilot opens the named choices and taps each one. The regular mode uses tap, up and in, and up and out. The trace checks each activation against the live skill and its resulting cooldown. Add `--record-burst` to capture the output of the browser’s actual mix during the final gesture.
 
 ## Wardrobe and trader check

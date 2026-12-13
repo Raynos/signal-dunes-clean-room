@@ -22,7 +22,9 @@ function measureHud() {
       rects.push({ role, name, x: rounded(b.x), y: rounded(b.y), w: rounded(b.width), h: rounded(b.height), blocked, interactive });
     }
   }
-  const outside = rects.filter(r => r.x < -1 || r.y < -1 || r.x + r.w > innerWidth + 1 || r.y + r.h > innerHeight + 1);
+  const uiStyle = getComputedStyle(root);
+  const [left, top, right, bottom] = ['--sal','--sat','--sar','--sab'].map(name=>parseFloat(uiStyle.getPropertyValue(name)) || 0);
+  const outside = rects.filter(r => r.x < left - 1 || r.y < top - 1 || r.x + r.w > innerWidth - right + 1 || r.y + r.h > innerHeight - bottom + 1);
   const undersize = rects.filter(r => r.interactive && Math.min(r.w, r.h) < 47.9);
   const overlaps = [];
   for (const [i, a] of rects.entries()) for (const b of rects.slice(i + 1)) {
@@ -31,7 +33,7 @@ function measureHud() {
     if (x <= 1 || y <= 1) continue;
     overlaps.push({ roles: [a.role, b.role], names: [a.name, b.name], area: rounded(x * y), interactive: a.interactive && b.interactive });
   }
-  return { viewport: [innerWidth, innerHeight], layout: root.dataset.layout, stance: G.combat.stance, textScale: G.ui.settings.textScale,
+  return { viewport: [innerWidth, innerHeight], safeArea: { left, top, right, bottom }, layout: root.dataset.layout, stance: G.combat.stance, textScale: G.ui.settings.textScale,
     controlScale: G.ui.settings.controlScale, lefty: G.ui.settings.lefty, boss: G.boss?.active ? G.boss.name : null,
     phase: G.boss?.phase, memory: G.trials?.current?.id, hp: G.rpg.hp, rects, overlaps, outside, undersize };
 }
