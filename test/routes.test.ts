@@ -158,6 +158,36 @@ describe('route service', () => {
     expect(blocked.path.at(-1)?.name).toBe('Hall door');
   });
 
+  test('keeps a forward door or ramp target after walking past the previous stone turn', () => {
+    const previous = G.dungeon;
+    G.dungeon = { inside: true, doorOpen: () => true };
+    try {
+      const routes = new Routes();
+      const floor = { x: 58, y: -54, z: 134, name: 'Echoing Stair' };
+      for (const [x, z] of [[74, 119.7], [76, 122.3], [77.2, 123.7]]) {
+        place(x, z, -38);
+        const view = routes.routeTo(floor)!;
+        expect(view.blocked).toBe(false);
+        expect(view.next.name).toBe('Hall door');
+        expect(view.path.some(p => p.name === 'East side of the Hall')).toBe(false);
+      }
+      place(84, 130, -38);
+      expect(routes.routeTo(floor)?.next.name).toBe('Echoing Stair gallery');
+      place(78, 141.3, -38);
+      expect(routes.routeTo(floor)?.next.name).toBe('Head down the Echoing Stair');
+      place(64, 144, -46);
+      expect(routes.routeTo(floor)?.next.name).toBe('Echoing Stair floor');
+      place(47.04, 147.79, -54);
+      const choir = { x: 68, y: -68, z: 154, name: 'The Choir Loft' };
+      expect(routes.routeTo(choir)?.next.name).toBe('Head down to the Choir Loft');
+      place(74, 156, -68);
+      const court = { x: 64, y: -86, z: 166, name: 'The Cantor' };
+      expect(routes.routeTo(court)?.next.name).toBe('Choir balcony');
+    } finally {
+      G.dungeon = previous;
+    }
+  });
+
   test('surface guidance reaches the real Sink prompt and uses a reached Cantor landing after Continue', () => {
     const previous = { story: G.story, dungeon: G.dungeon, interact: G.interact, camels: G.camels };
     const story = G.story = new Story(), dungeon = G.dungeon = new Undercroft();
@@ -355,6 +385,20 @@ describe('route service', () => {
     expect(view.path.length).toBeGreaterThan(1);
     expect(view.path.slice(0, -1).some((v) => Math.abs(v.z - 156) > 1.3)).toBe(true);
     expect(view.path.every((v) => v.floor === 'cantor')).toBe(true);
+  });
+
+  test('next turn faces the Signal Heart once the raised pedestal is in actual interaction reach', () => {
+    const previous = G.dungeon;
+    G.dungeon = { inside: true };
+    try {
+      place(63.3, 171.8, -86);
+      const heart = { x: 64, y: -86, z: 170, near: 2.6, name: 'Take the Signal Heart' };
+      const view = new Routes().routeTo(heart)!;
+      expect(view.blocked).toBe(false);
+      expect(view.next).toMatchObject(heart);
+    } finally {
+      G.dungeon = previous;
+    }
   });
 });
 
