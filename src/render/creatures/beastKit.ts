@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import type { CreaturePose, CreatureVisual, CreatureAction } from '../../core/contracts';
+import { boundRig } from '../visibility';
 import { atmo } from '../atmosphere';
 
 export type V3 = [number, number, number];
@@ -725,6 +726,7 @@ export abstract class Beast implements CreatureVisual {
     this.mesh.add(this.rootBone);
     const skel = new THREE.Skeleton(this.bones);
     this.mesh.bind(skel);
+    boundRig(this.mesh);
     this.body.add(this.mesh);
     this.body.scale.setScalar(scale);
     this.root.add(this.body);

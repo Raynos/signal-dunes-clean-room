@@ -109,3 +109,14 @@ export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0) {
   mesh.onBeforeShadow = (_renderer, _scene, _camera, shadow) => select(shadow);
   mesh.onAfterShadow = mesh.onAfterRender = restore;
 }
+
+/** Never ask SkinnedMesh to CPU-skin all its vertices on the first frame or after each pose.
+ * The bound travels with the character root, the extra radius permits an extended hand, turn,
+ * bent neck or fall, and both camera and shadow apply their own test to the same volume. */
+export function boundRig(mesh: THREE.SkinnedMesh) {
+  if (skipCut('rigs')) { mesh.frustumCulled = false; return; }
+  if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+  mesh.boundingSphere = mesh.geometry.boundingSphere!.clone();
+  mesh.boundingSphere.radius = mesh.boundingSphere.radius * 1.5 + 1.5;
+  mesh.frustumCulled = true;
+}

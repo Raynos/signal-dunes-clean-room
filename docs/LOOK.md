@@ -4,7 +4,7 @@ A wind-carved desert kept alive by hand. Low dawn for First Sight, clear midday 
 
 ## Read receipts
 
-The remaster note, ten laws, §§1 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
+The remaster note, ten laws, §§1–3, 7 and 11 and reference notes on renderer parity and performance are read. Values below are starting points. Add a row before an area gets built.
 
 | Section | Interface | Initial values and traps |
 |---|---|---|
@@ -14,6 +14,18 @@ The remaster note, ten laws, §§1 and 11 and reference notes on renderer parity
 | §1.4–1.4c | Static and rig culling | Start 24 m cells, 75/150 m far thresholds, 0.15/0.30 m error, conservative animation bounds and caster sweep. Count triangles too. |
 | §1.5 | Warm the actual offscreen render target | Draw first frame under loading art. Budget HUD and construction separately. Record stalls above 50 ms. |
 | §1.8c–1.9 | Pinned scale and renderer accounting | Pinned res=1 for comparisons. Count renderBufferDirect by target and shadow map. Fixed clock only measures work. |
+| §2.1–2.3 | Static far map plus light-space snapped near sun | Near 68 m/2048, zone 2048–4096 cached. Combine visibility with minimum. Avoid multiplying overlapping shadows. |
+| §2.4 | Contact occlusion | Disc 0.42–1.8 m by footprint and distance from floor, use depth for creases on desktop. No soot in haze. |
+| §2.5–2.6c | Sky and ground irradiance | Start 10 visibility rays, 15 m. Ease the interior switch. Tint reflected sand and lift skin in shade. |
+| §2.7–2.8 | Baked lantern spill | 0xffb866 vs moon blue, decay 1.6, radius below twice the height. Room mask to prevent leaks. |
+| §2.9–2.10 | Sun, sky, wrap | Neutralise direct daylight 35%, put colour in ground bounce and sky. Grey the wrapped fill halfway. |
+| §3.1–3.2 | Shared sky radiance and extinction | Clear first 12 m. Azimuth-driven horizon, height scale 46 m, 0.86 cap before distant merge. |
+| §3.3–3.4 | Wind-combed deck and billow formations | 512² noise, drift 0.0022, two extinction steps, torn edges. No radial streaks or unlit cells. |
+| §3.5–3.7 | Shaft strength, storm and night | Use open sky, near-dark and far-light dust, cold gap at height. Dim additive particles instead of colouring. |
+| §7.1–7.4 | Parameterised weighted head and hands | Shared skeleton, 14+ sides on curved sleeves, 4 influences, dark irises. Inspect deformation and back. |
+| §7.5–7.9 | Skin, lid and expression material | Separate eye regions, 0.3 s attention, weighted corners. Inspect in side light and dialogue. |
+| §7.10 | Bounded skinned mesh | Bind sphere ×1.5 + 1.5 m in object space. Check every gait and projected shadow. |
+| §7.11–7.12 | Code bodies and garment construction | Model silhouettes first. Layered cloth, thick lids. Test against actual rig. |
 | §11.2, §11.5, §11.9 | Evidence and targets | All original lenses. Additional unassisted input and anonymous review separate from staged or generated work. Five gaps max per reference. |
 
 ## Baseline and directions
@@ -49,3 +61,5 @@ Run `node tools/look/lenses.mjs --probe-webgpu --views d,p golden/boss-dusk` fro
 ### Static visibility and wreck
 
 [Same ten views after tile selection](look/baseline/counts-tiles.json). World geometry is split into 10–14 m index regions with independent visibility for the shadow and eye. The Well-Pool fell from 1,177,706 to 703,126 desktop triangles and 1,162,932 to 657,419 portrait with identical JPEGs for both. First Sight fell by 406,566 desktop and 468,602 portrait triangles. Compare with `node tools/look/diff.mjs shots/before shots/after`. The Pulpit also comes under the provisional triangle budget, Boss Dusk remains over on phone. [At 120.89 s](look/baseline/idle-safe.jpg) health was still 120/120 on plain desktop, no attack reservation or deaths, checked every second. The [earlier death](look/baseline/idle-death.jpg) occurred without input.
+
+Bounded rigs saved 41–84 draws and 197,204–361,584 triangles across ten desktop/portrait views against the same revision with `--q nocull=rigs`. Each pair returned a normalized RMSE of zero. These fixed views do not certify moving limbs. Earlier shots compared across the story merge changed weather presets at the opening. Repeat with preview pins after the clock change.
