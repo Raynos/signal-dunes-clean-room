@@ -1,6 +1,8 @@
 // One score drives the projected lanes, pillar voices, free arm and hit test.
 // No metronome can commit an independent blow through a reserved opening.
 import { Vector3 } from 'three';
+import { CantorPose, toWorld } from '../combat/duelPose';
+import { VOICE_COLOR } from '../dungeon/signals';
 import { G } from '../core/g';
 import type { Enemy } from '../enemies/enemy';
 import { abortToken, tryToken } from '../enemies/tokens';
@@ -10,7 +12,6 @@ import { P, fx, hurtPlayer } from './util';
 
 // Opposite the descending Stair. Position is clockwise from the north-west.
 export const ANSWERS = ['erg', 'marrow', 'glass', 'high'] as const;
-const TINT = [0xeab772, 0xffe6b8, 0x8fd8ff, 0xc7b4ff];
 const SEAT = [0, 1, 3, 2];
 export const AISLE = 10.8;
 export const HALF_AISLE = 1.96;
@@ -23,6 +24,9 @@ export class Chorus {
   private passed = false;
   private shot = false;
   private readonly unregister: (() => void)[] = [];
+  readonly body = new CantorPose();
+  readonly wrist = [new Vector3(),new Vector3(),new Vector3(),new Vector3()];
+  readonly chest = new Vector3();
   readonly arm = new Vector3();
   readonly landing = new Vector3();
   readonly baton = new Vector3();
@@ -65,15 +69,16 @@ export class Chorus {
     const c = this.owner;
     const x=-Math.sin(c.yaw), z=-Math.cos(c.yaw);
     const p=c.pos, s=this.side;
-    if(!c.visual?.point(s>0?'hand_r':'hand_l',this.arm)) {
-      this.arm.set(p.x+x*0.48-z*2.28*s,p.y+3.2,p.z+z*0.48+x*2.28*s);
-    }
-    if(!c.visual?.point('baton',this.baton))this.baton.set(p.x+x*1.76-z*1.36,p.y+0.13,p.z+z*1.76+x*1.36);
+    const pose=this.body.solve(c.pose);
+    for(let i=0;i<4;i++)toWorld(this.wrist[i],pose.wrist[i],p,c.yaw);
+    this.arm.copy(this.wrist[pose.anchor<0?0:pose.anchor]);
+    toWorld(this.baton,pose.tip,p,c.yaw);
+    toWorld(this.chest,pose.chest,p,c.yaw);
     this.landing.set(p.x-x*1.48-z*s*1.82,p.y+1.92,p.z-z*1.48+x*s*1.82);
   }
 
   get voice() { return ANSWERS[this.index]; }
-  get tint() { return TINT[this.index]; }
+  get tint() { return VOICE_COLOR[this.voice]; }
 
   cue(kind:string,at:Vector3,scale=1) {
     G.events?.emit('fx:spawn',{kind:'cantor_'+kind,x:at.x,y:at.y,z:at.z,scale,color:this.tint});

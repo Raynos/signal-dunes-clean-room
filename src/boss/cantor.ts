@@ -20,6 +20,7 @@ import { angleDelta, clamp, clamp01 } from '../core/math';
 import { BOSSES } from '../world/cast';
 import { CANTOR, enemyStats, trashHit, type EnemyStats } from '../rpg/enemyStats';
 import { POISE_DECAY } from '../rpg/combatMath';
+import { gesture } from '../combat/duelPose';
 import { Chorus } from './chorus';
 import { abortToken, tryToken, type TokenKind } from '../enemies/tokens';
 import { HazardField } from './hazards';
@@ -683,6 +684,10 @@ export class Cantor extends Actor {
   private writePose(dt: number, speed: number, telegraphT: number): void {
     const p = this.pose;
     p.beat=this.silent?'cantor_silence':this.atk?.id;
+    const a=this.atk;
+    const duration=!a?1:this.atkPh===1?this.windup(a):this.atkPh===2?a.active:
+      this.opening||a.recover/Math.min(1.1,CANTOR_TUNING.tempo[this.phase]);
+    gesture(p,this.atkPh,this.atkT/duration);
     p.opening=+this.open;
     p.side=this.score.side;
     p.broken=this.score.chord;
@@ -706,9 +711,7 @@ export class Cantor extends Actor {
     // The aperture, not the whole body, follows the armature.
     const w = this.weak;
     w.active = this.alive && this.open;
-    if (w.active && !(this.visual && this.visual.point('weak', w.center))) {
-      w.center.set(this.pos.x - Math.sin(this.yaw) * 0.55, this.pos.y + (this.silent ? 1.56 : 2.55), this.pos.z - Math.cos(this.yaw) * 0.55);
-    }
+    if (w.active) w.center.copy(this.score.chest);
   }
 
   override dispose(): void {
