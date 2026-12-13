@@ -35,7 +35,21 @@ const reels = readdirSync(here).filter(x=>/^reel-[\w-]+\.js$/.test(x)).sort().ma
   // for each crossing and keep camera holds entirely in the existing adapter.
   return '(()=>{\n'+source.replace(marker,'const $1=')+'\nMEDIA_SHOTS.push(...'+declaration[1]+');})();';
 }).join('\n');
-const shotFile = [file('shots'),stages,reels].join('\n');
+// Fixture levelling and skipped chapters produce the ordinary notifications.
+// Discard that feed before the live encounter starts. The fight can still
+// publish captions, warnings, quest updates and earned rewards.
+function clearReelSetupNotices(g) {
+  const hud = g.ui.hud;
+  hud.bannerQ.length = 0;
+  hud.bannerT = 0;
+  hud.currentNotice = null;
+  hud.banner.classList.remove('go');
+  hud.rootF.set('has-banner', false);
+  hud.toasts.textContent = '';
+  hud.loot.textContent = '';
+  hud.log?.replaceChildren();
+}
+const shotFile = [file('shots'),stages,clearReelSetupNotices.toString(),reels].join('\n');
 const shots = Function('window', shotFile+';return MEDIA_SHOTS;')({});
 if (new Set(shots.map(s=>s.id)).size!==shots.length)throw Error('Duplicate lens id');
 const list = args.length ? args : ['golden/'];

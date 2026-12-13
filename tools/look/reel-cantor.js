@@ -1,16 +1,3 @@
-// Fixture levelling and skipped chapters produce the ordinary notifications.
-// Discard that feed before the live encounter starts. The fight can still
-// publish captions, warnings, quest updates and earned rewards.
-function clearReelSetupNotices(g) {
-  const hud = g.ui.hud;
-  hud.bannerQ.length = 0;
-  hud.bannerT = 0;
-  hud.currentNotice = null;
-  hud.banner.classList.remove('go');
-  hud.rootF.set('has-banner', false);
-  hud.toasts.textContent = '';
-}
-
 // Start from an ordinary third-movement checkpoint. Wake and advance
 // under the real fight clock, then use the normal movement and attack input.
 export const CANTOR_REEL = [{

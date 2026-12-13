@@ -12,8 +12,7 @@ export const BOSS_REEL=[
       this.raw.reel=true;
       await this.raw.setup(M,A);
       if(!A.g.bounties?.accept('old_clatter'))throw Error('Notice unavailable');
-      A.hideClutter();
-      A.g.ui.hud.log?.replaceChildren();
+      clearReelSetupNotices(A.g);
       this.start=A.g.time.frame+2;
     },
     async take(key,M,A){
@@ -50,8 +49,7 @@ export const BOSS_REEL=[
         g.input.virtualPress('dash',roll);
         g.input.virtualPress('attack',t>34 && e.atkPh!==1 && e.tdist<=3.2 && t%12===0);
       });
-      A.hideClutter();
-      A.g.ui.hud.log?.replaceChildren();
+      clearReelSetupNotices(A.g);
       this.start=g.time.frame+2;
     },
     async take(key,M,A){
@@ -85,8 +83,7 @@ export const BOSS_REEL=[
       m.yaw=look(dir);
       g.cam.snap(look(dir),Math.atan2(-dir.y-1.5,Math.hypot(dir.x,dir.z)));
       await M.frames(7);
-      A.hideClutter();
-      A.g.ui.hud.log?.replaceChildren();
+      clearReelSetupNotices(A.g);
       this.start=g.time.frame+2;
       const targets={band_l:'shoulder_l',shoulder_l:'saddle_l',saddle_l:'gap'};
       const log=this.log=[];
