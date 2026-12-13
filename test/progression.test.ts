@@ -387,9 +387,10 @@ test('the scout returns to the live boss edge only when the way is clear after p
   G.motor.pos.set(UZUR_SCOUT.x, 0, UZUR_SCOUT.z);
   G.uzur = { canResumeAtEdge: false, approachSpot: vi.fn(() => null) };
   expect(i.use('uzur_scout_line')).toBe(false);
-  expect(G.quests.getWaypoints()).toEqual([]);
+  const approach = G.quests.getWaypoints();
+  expect(approach[0]).toMatchObject({ x: UZUR_SCOUT.x, z: UZUR_SCOUT.z, label: 'Find Rahe’s scout at the south gate' });
   G.uzur.canResumeAtEdge = true;
-  expect(G.quests.getWaypoints()[0]).toMatchObject({ x: UZUR_SCOUT.x, z: UZUR_SCOUT.z, label: 'Find Rahe’s scout at the south gate' });
+  expect(G.quests.getWaypoints()).toEqual(approach);
   expect(i.use('uzur_scout_line')).toBe(true);
   script.update(0.5);
   expect(teleport).not.toHaveBeenCalled();
@@ -400,6 +401,35 @@ test('the scout returns to the live boss edge only when the way is clear after p
   expect(G.quests.currentStep(quest)?.id).toBe('chest');
   expect(G.quests.objectiveDone(quest, 0)).toBe(false);
   script.dispose();
+});
+
+test('Continue at the crown keeps the scout route through danger changes and omits the parked prompt', () => {
+  const quest = 'main_10_long_signal';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [
+    { id: 'main_01_dead_air', stepId: 'last_well', status: 'done' },
+    { id: quest, stepId: 'crown', status: 'active' },
+  ] });
+  const i = G.interact = new Interactables();
+  const script = new WorldScript(i, new QuestGate(), new Weather(), new Discovery());
+  try {
+    G.uzur = { canResumeAtEdge: false };
+    const crown = i.get('sleeper_crown')!;
+    crown.gy = -9999;
+    G.motor.pos.set(11.4, -13, 16.7);
+    const focus = G.quests.getWaypoints();
+    expect(focus).toHaveLength(1);
+    expect(focus[0]).toMatchObject({ x: UZUR_SCOUT.x, z: UZUR_SCOUT.z });
+    G.uzur.canResumeAtEdge = true;
+    expect(G.quests.getWaypoints()).toEqual(focus);
+    G.motor.pos.set(48, -2, -58);
+    G.uzur.canResumeAtEdge = false;
+    expect(G.quests.getWaypoints()).toEqual([]);
+    crown.gy = 36;
+    expect(G.quests.getWaypoints()[0]).toMatchObject({ y: 36 });
+  } finally {
+    script.dispose();
+  }
 });
 
 test('the victory journal stays on the fall until the mountain settles, then holds the silence', () => {

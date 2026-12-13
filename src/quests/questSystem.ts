@@ -938,13 +938,17 @@ export class QuestSystem {
     const out: Waypoint[] = [];
     for (const st of this.trackerOrder()) {
       const d = this.defs.get(st.id)!;
-      if (st.id === 'main_10_long_signal' && G.uzur?.canResumeAtEdge) {
-        const p = playerPos();
-        const u = G.uzur;
+      const step = d.steps[st.step]?.id;
+      if (st.id === 'main_10_long_signal' && (step === 'legs' || step === 'chest' || step === 'crown')) {
+        const p = playerPos(), u = G.uzur;
         const scout = G.interact?.get?.('uzur_scout_line');
-        if (p && scout && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < TOWN.r + 3) {
+        const crossing = step === 'legs' && G.happenings?.intercept?.status === 'moving';
+        // Safety is checked at departure. Nearby danger can change while the courier crosses town.
+        if (p && scout && !crossing && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < TOWN.r + 3) {
           out.push({ x: scout.x, z: scout.z, near: scout.radius, label: 'Find Rahe’s scout at the south gate', kind: d.kind, questId: d.id });
-        } else if (p && u.root && Math.hypot(p.x - u.root.x, p.z - u.root.z) > 150) {
+          continue;
+        }
+        if (p && !crossing && u?.canResumeAtEdge && u.root && Math.hypot(p.x - u.root.x, p.z - u.root.z) > 150) {
           const edge = u.safeEdge(p.x, p.z, 130);
           out.push({ x: edge.x, z: edge.z, near: 8, label: 'Reach Uzur-Tor’s outer slopes', kind: d.kind, questId: d.id });
         }
@@ -999,6 +1003,7 @@ export class QuestSystem {
       }
       case 'interact': {
         const live = G.interact?.get?.(o.id);
+        if (o.id === 'sleeper_crown' && live?.gy < -100) return null;
         return live ? { x: live.x, y: live.gy, z: live.z, near: live.radius } : o.at ? { x: o.at.x, y: o.at.y, z: o.at.z } : null;
       }
       case 'reach': {
