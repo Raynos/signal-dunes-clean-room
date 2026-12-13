@@ -44,6 +44,19 @@ export function routeTo(pin?: Pin): RouteView | undefined {
   return G.routes?.tracked?.();
 }
 
+/** The world diamond is on the next turn. Chart carries the remaining route. */
+export function waypointRange(from: { x: number; y: number; z: number }, target: { x: number; y: number; z: number }): number {
+  return Math.hypot(target.x - from.x, target.y - from.y, target.z - from.z);
+}
+
+export function routeInstruction(pin: Pin | undefined, route: RouteView | undefined): string | undefined {
+  if (!pin || !route || route.blocked) return;
+  const name = route.next.name;
+  if (name === 'Take the sand chute down to Lastwater') return 'Take the striped gate to the sand chute';
+  if (name === 'Follow the chute') return 'Slide down the sand chute';
+  if (pin.questId === 'main_03_first_voice' && /\b(?:Razor|windward shoulder|Threadneedle)\b/.test(name)) return name;
+}
+
 export function floorName(id: string | undefined): string {
   return ({ surface: 'Surface', hall: 'Hall of Wardens', stair: 'Echoing Stair', loft: 'Choir Loft', cantor: 'Cantor’s Chamber' } as Record<string, string>)[id ?? ''] ?? '';
 }

@@ -3,7 +3,7 @@ import { G } from '../src/core/g';
 import { Input } from '../src/core/input';
 import { skillGesture, slideGesture } from '../src/core/inputGestures';
 import { groundTravelFollow } from '../src/entities/cameraRig';
-import { distinctPins } from '../src/ui/guidance';
+import { distinctPins, routeInstruction, waypointRange } from '../src/ui/guidance';
 import { enqueueNotice, isEssentialPrompt, soundBearing, threatBand, touchPads, type Notice } from '../src/ui/hudPolicy';
 
 const ready = { danger: true, ride: null, singerFight: false, whip: true, bow: true, ranged: false, skill: true, water: true, call: true, context: false } as const;
@@ -271,6 +271,16 @@ describe('touch combat and guidance', () => {
     const main = { x: 0, z: 2, label: 'Talk to the vendor', questId: 'main', kind: 'main' };
     expect(distinctPins([side, main], 4)).toEqual([main]);
     expect(distinctPins([side, { ...main, y: -12 }], 4)).toHaveLength(2);
+  });
+
+  it('reads the distance to the visible turn and gives the descent from the watch-post a name', () => {
+    const pin = { x:8, y:-12, z:22, label:'Speak with Brask', questId:'main_02_lastwater', kind:'main' };
+    const next = { x:-29, y:12.7, z:-12, name:'Take the sand chute down to Lastwater' };
+    const route = { next, final:{ ...pin,name:pin.label,floor:'surface' }, path:[next],distance:65 };
+    expect(waypointRange({ x:-28.8,y:8,z:-12.1 }, next)).toBeCloseTo(4.7053, 3);
+    expect(routeInstruction(pin, route)).toBe('Take the striped gate to the sand chute');
+    expect(routeInstruction(pin, { ...route,blocked:true })).toBeUndefined();
+    expect(routeInstruction(pin, { ...route,next:{ ...next,name:'Follow the path' } })).toBeUndefined();
   });
 
   it('folds repeated notices and gives a warning precedence over rewards', () => {

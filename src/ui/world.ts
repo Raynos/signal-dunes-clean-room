@@ -10,6 +10,7 @@ import { Cell, Flags, clamp01, el } from './dom';
 import type { UI } from './index';
 import { raycastWorld } from '../core/physics';
 import { threatBand } from './hudPolicy';
+import { waypointRange } from './guidance';
 
 interface Plate {
   el: HTMLElement;
@@ -388,8 +389,10 @@ export class WorldUI {
         continue;
       }
       const y = q.y ?? (G.terrain?.heightAt?.(q.x, q.z) ?? m.pos.y);
-      const dist = Math.hypot(q.x - m.pos.x, q.z - m.pos.z);
-      if (dist < 5) {
+      const dist = waypointRange(m.pos, { x: q.x, y, z: q.z });
+      const route = i === 0 ? this.ui.hud.route : undefined;
+      const turning = route && waypointRange(route.next, route.final) > 1.5;
+      if (dist < (turning ? 1.5 : 5)) {
         w.f.set('on', false);
         continue;
       }
@@ -420,8 +423,7 @@ export class WorldUI {
         w.f.set('bounty', q.kind === 'bounty');
         w.f.set('happening', q.kind === 'happening');
       }
-      const routeDistance = this.ui.hud.route?.distance ?? dist;
-      w.dist.set(routeDistance >= 1000 ? (routeDistance / 1000).toFixed(1) + ' km' : Math.round(routeDistance) + ' m');
+      w.dist.set(dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m');
       const tf = `translate3d(${x.toFixed(1)}px,${sy.toFixed(1)}px,0)`;
       if (tf !== w.tf) {
         w.tf = tf;

@@ -14,7 +14,7 @@ import { POI_COLOR, drawIcon } from './zoneMap';
 import { Cell, Flags, clamp01, el, esc, replay } from './dom';
 import type { UI } from './index';
 import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, soundBearing, threatBand, touchPads, type Notice, type SoundBearing, type TouchPad } from './hudPolicy';
-import { distinctPins, floorName, primaryPin, routeTo, type Pin, type RouteView } from './guidance';
+import { distinctPins, floorName, primaryPin, routeInstruction, routeTo, type Pin, type RouteView } from './guidance';
 
 interface Btn {
   el: HTMLElement;
@@ -963,7 +963,7 @@ export class Hud {
     }
     const main = list.find((e) => e.kind === 'main') ?? list.find((e) => e.kind !== 'happening');
     const next = main?.objectives.find((o: any) => !o.done && !o.optional);
-    const line = this.ui.chartPin?.label ?? next?.text ?? main?.stepTitle ?? '';
+    const line = routeInstruction(this.waypoints[0], this.route) ?? this.ui.chartPin?.label ?? next?.text ?? main?.stepTitle ?? '';
     const count = next?.need > 1 ? `<span class="track-count">${Math.min(next.have, next.need)} / ${next.need}</span>` : '';
     const time = main?.timeLeft !== undefined ? `<span class="track-count">${this.clock(main.timeLeft)}</span>` : '';
     const floor = floorName(this.route?.final.floor);
