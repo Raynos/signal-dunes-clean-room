@@ -26,18 +26,27 @@ const RUNS: Record<string, readonly Stop[]> = {
   seref: [[-2, 55, 'wave_string', 3, 2, 72], [-5, 47, 'check_trace', 4, -14, 50], [-3, 37, 'take_count', 4], [-1, 51, 'guard_gate', 4, 3, 65]],
   reel: [[18, 35, 'reel_kite', 4, 27, 39], [15, 28, 'carry_kite', 2], [11.2, 23, 'show_glyph', 4, 8, 22], [18, 27, 'splice_kite', 3]],
 };
+const NIGHT_RUNS: Record<string, readonly Stop[]> = {
+  asha: [[-8.4, 26.1, 'fill_jug', 5, -12, 26], [-4.3, 14.4, 'offer_water', 4], [-3.2, 8.4, 'set_jug', 6]],
+  minah: [[-7.2, 13, 'trim_lamp', 5, -6.2, 0.6], [-8.4, 26.1, 'trim_lamp', 5], [-3.9, 41.2, 'trim_lamp', 6], [-2.8, 49, 'trim_lamp', 4]],
+  seref: [[-1, 51.5, 'guard_gate', 10, 1.5, 68], [-6.8, 44.8, 'take_count', 6], [-2.7, 55.2, 'guard_gate', 8, -4, 70]],
+  reel: [[16, 29.5, 'splice_kite', 12, 23.4, 34], [10.7, 22.3, 'rest', 14, 7.2, 22]],
+};
 const EVACUATE: Record<string, Stop> = {
   bayu: [-10, 50, 'load_evacuation', 3], dima: [-12, 49, 'tie_evacuation', 3], asha: [-9, 48, 'carry_water_evacuation', 3],
   minah: [-4, 49, 'signal_evacuation', 3], seref: [-2, 55, 'wave_string', 3], reel: [-7, 47, 'carry_message', 3],
 };
-const CAST: Record<string, { task: string; stop?: Stop; night?: Stop; evacuation?: Stop }> = {
+const CAST: Record<string, { task: string; stop?: Stop; night?: Stop; evacuation?: Stop; returnRoad?: Stop }> = {
   nettle: { task: 'braid_lash', night: [-24.8, 3.5, 'test_knot', 5], evacuation: [-15, 48, 'tie_evacuation', 5] },
   fenn: { task: 'pour_cups', stop: [-13, 25, 'fill_jug', 6, -22, 20], evacuation: [-11, 48, 'pour_evacuation', 4] },
   hask: { task: 'brush_camel', stop: [19.9, 5.4, 'brush_camel', 8, 22, 5], evacuation: [-14, 51, 'calm_camel', 6] },
   rahe: { task: 'check_names', evacuation: [-3, 49, 'count_evacuation', 5] },
   brask: { task: 'tend_forge', evacuation: [-5, 45, 'hold_flank', 5] },
   onnoway: { task: 'copy_wall', evacuation: [-7, 46, 'carry_ledger', 5] },
-  jun: { task: 'sort_salt' }, imra: { task: 'mend_trace', evacuation: [-16, 51, 'lead_evacuation', 5] },
+  jun: { task: 'sort_salt' }, imra: {
+    task: 'mend_trace', evacuation: [-16, 51, 'lead_evacuation', 5],
+    returnRoad: [-11.25, 51.45, 'lead_home_string', 5, -10.7, 54.5],
+  },
 };
 
 interface WorkCycle { actor: Walker; index: number; assigned: boolean; retry: number; taskAgo: number; stop: Stop | null }
@@ -47,6 +56,7 @@ export class LastwaterLife {
   /** World position of the skin, after both workers have taken hold. Named hands are exposed to presentation. */
   readonly delivery = { pos: new THREE.Vector3(), left: new THREE.Vector3(), right: new THREE.Vector3(), state: 'receiving', progress: 0, visible: false };
   readonly recoveredKite = { pos: new THREE.Vector3(), yaw: 0, visible: false };
+  readonly nightLamp = { pos: new THREE.Vector3(), yaw: 0, visible: false };
   private readonly workers: WorkCycle[];
   private readonly castIndex = new Map<string, number>();
   private readonly stops = new Map<string, THREE.Vector3>();
@@ -95,6 +105,7 @@ export class LastwaterLife {
     this.pair(step);
     for (let i = 2; i < this.workers.length; i++) this.solo(this.workers[i], step);
     this.carryRecoveredKite();
+    this.carryNightLamp();
     this.directResident();
     if (!G.actors) for (const w of this.people) w.update(step);
   }
@@ -116,6 +127,16 @@ export class LastwaterLife {
     if (runner.path.moving) { runner.task = 'carry_kite'; runner.gesture = 'carry_kite'; }
     kit.yaw = runner.yaw;
     if (!runner.body?.point('hand_r', kit.pos)) kit.pos.set(runner.pos.x + 0.3, runner.pos.y + 0.72, runner.pos.z + 0.2);
+  }
+
+  private carryNightLamp(): void {
+    const keeper = this.people[3];
+    const lamp = this.nightLamp;
+    lamp.visible = this.workShift === 'night' || this.evacuation && this.weather.night > 0.24;
+    if (!lamp.visible) return;
+    lamp.yaw = keeper.yaw;
+    if (!keeper.body?.point('hand_r', lamp.pos)) lamp.pos.set(keeper.pos.x + 0.3, keeper.pos.y + 1.06, keeper.pos.z + 0.2);
+    if (keeper.path.moving) keeper.gesture = this.evacuation ? 'signal_evacuation' : 'carry_lamp';
   }
 
   private target(stop: Stop, shift = 0): THREE.Vector3 {
@@ -192,7 +213,7 @@ export class LastwaterLife {
   private solo(w: WorkCycle, dt: number): void {
     if (w.actor.path.moving) return;
     if (w.retry > 0) { w.retry -= dt; return; }
-    const loop = RUNS[w.actor.def.id];
+    const loop = (this.workShift === 'night' && !(w.actor.def.id === 'reel' && this.elapsed < this.reelUntil) ? NIGHT_RUNS : RUNS)[w.actor.def.id];
     const stop = this.evacuation ? EVACUATE[w.actor.def.id] : loop[w.index % loop.length];
     if (!w.assigned) { this.send(w, stop); return; }
     this.perform(w, stop, dt);
@@ -205,8 +226,9 @@ export class LastwaterLife {
     const npc = this.npcs.get(id);
     if (!npc || G.dialog?.npcId === id || (id === 'imra' && !G.story?.has('imra_at_lastwater'))) return;
     const previous = this.castIndex.get(id) ?? -1;
-    const index = this.evacuation ? 3 : this.weather.shift === 'night' && job.night ? 2 : job.stop && Math.floor((this.elapsed + (id === 'fenn' ? 6 : 21)) / 19) % 2 ? 1 : 0;
-    const dest = index === 3 ? job.evacuation : index === 2 ? job.night : index === 1 ? job.stop : undefined;
+    const returning = job.returnRoad && G.story?.has('sleeper_defeated');
+    const index = this.evacuation ? 3 : returning ? 4 : this.weather.shift === 'night' && job.night ? 2 : job.stop && Math.floor((this.elapsed + (id === 'fenn' ? 6 : 21)) / 19) % 2 ? 1 : 0;
+    const dest = index === 4 ? job.returnRoad : index === 3 ? job.evacuation : index === 2 ? job.night : index === 1 ? job.stop : undefined;
     npc.task = id === 'rahe' && this.elapsed < this.countUntil ? 'scratch_name' : dest?.[2] ?? job.task;
     if (previous === index || npc.path.moving) return;
     const destination = dest ? this.target(dest) : npc.home;
@@ -223,6 +245,7 @@ export class LastwaterLife {
     this.guide = false;
     this.reelUntil = 0;
     this.recoveredKite.visible = false;
+    this.nightLamp.visible = false;
     this.countUntil = 0;
     this.evacuation = false;
     this.castIndex.clear();

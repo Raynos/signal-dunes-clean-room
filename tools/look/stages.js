@@ -123,3 +123,177 @@ MEDIA_SHOTS.push({
       zones:['claw_l','claw_r','plate_l','plate_r','head'].map(point)};
   },
 });
+
+// Compare posed vertices with the near triangles, including interpolated
+// pressure in the track map. A collision height alone misses the visual gap.
+function boots(g) {
+  const geom=g.playerRig.body.mesh, attrs=geom.geometry.attributes;
+  const v=g.motor.pos.clone();
+  const left={side:'L',min:100}, right={side:'R',min:100};
+  const tr=g.terrainMesh.trackRect;
+  const tex=g.tracks.texture.image, n=tex.width;
+  const depth=g.terrainMesh.material.uniforms.uTrackDepth?.value??.22;
+  function pressure(x,z) {
+    const u=((x-tr.x)/tr.z+.5)*n-.5, w=((z-tr.y)/tr.z+.5)*n-.5;
+    const a=Math.floor(u), b=Math.floor(w);
+    const i=a+n*b, data=tex.data;
+    if(a<0||b<0||a>=n-1||b>=n-1)return 0;
+    return ((1-w+b)*((1-u+a)*data[i]+(u-a)*data[i+1])+
+      (w-b)*((1-u+a)*data[i+n]+(u-a)*data[i+n+1]))/255;
+  }
+  function field(x,z) { return g.terrain.heightAt(x,z)-pressure(x,z)*depth; }
+  function plane(x,z) {
+    const a=Math.floor(x*2)*.5, b=Math.floor(z*2)*.5, u=2*(x-a), w=2*(z-b);
+    const p=field(a+.5,b),q=field(a,b+.5);
+    return u+w<1 ? field(a,b)*(1-u-w)+p*u+q*w :
+      field(a+.5,b+.5)*(u+w-1)+p*(1-w)+q*(1-u);
+  }
+  for(let i=0;i<attrs.position.count;i++) {
+    if(attrs.position.getY(i)>.130)continue;
+    geom.getVertexPosition(i,v).applyMatrix4(geom.matrixWorld);
+    const foot=attrs.position.getX(i)<0 ? left : right;
+    const base=g.terrain.heightAt(v.x,v.z);
+    const floor=plane(v.x,v.z);
+    if(v.y-floor<foot.min)Object.assign(foot,{min:v.y-floor,base,floor,x:v.x,y:v.y,z:v.z});
+  }
+  return {feet:[left,right],state:g.motor.state,y:g.motor.pos.y,depth};
+}
+MEDIA_SHOTS.push({
+  id:'proof/contact', hour:'dawn', story:'main_01_dead_air:imra',
+  sequence:['heel','right','walk','trail','bank','uphill','downhill'],
+  async setup(M,A) {
+    A.place(4,230,A.face(4,230,10,205));
+    M.cam({yaw:A.g.motor.yaw,pitch:-.1});
+    await M.secs(1.5);
+  },
+  async take(key,M,A) {
+    const g=A.g, p=g.motor.pos;
+    function lens(x,z,h,y=.1,fov=46) {
+      const a=p.x+x,b=p.z+z;
+      M.cam({pos:[a,Math.max(g.terrain.heightAt(a,b)+.17,p.y+h),b],at:[p.x,p.y+y,p.z],fov});
+    }
+    if(key==='heel') lens(-.29,1,.22,.17,38);
+    if(key==='right') lens(1.32,.35,.33,.2,33);
+    if(key==='walk') {
+      A.stick({x:0,y:1});
+      await M.step(56);
+      A.stick(null);
+      lens(2,3,2,.3,55);
+    }
+    if(key==='trail') { await M.step(48); lens(-.4,.3,4.3,-.14,60); }
+    if(key==='bank'||key==='uphill'||key==='downhill'){
+      const yaw=key==='bank'?0:key==='uphill'?Math.PI/2:-Math.PI/2;
+      A.place(-128,146,yaw);
+      await M.step(56);
+      lens(-.33,1.3,.38,.22);
+    }
+    await M.step(2);
+    return boots(g);
+  }
+});
+
+// Courier fittings at the actual dawn wreck. Extra close lenses show surfaces
+// that the inventory and ordinary behind-the-player camera can hide.
+MEDIA_SHOTS.push({
+  id:'proof/courier', hour:'dawn', story:'main_01_dead_air:imra',
+  sequence:['head','sun','shade','turn','hood','sleeves','hands','belt','boots','back','stride','recover'],
+  async setup(M,A) {
+    const g=A.g;
+    A.place(4,230,0);
+    A.clear();
+    this.lens=(a,d,y,f=40,tx=0,ty=y,dip=0)=>{
+      const p=g.playerRig.group.position;
+      M.cam({pos:[p.x+tx+Math.sin(a)*d,p.y+y+dip,p.z-Math.cos(a)*d],
+        at:[p.x+tx,p.y+ty,p.z],fov:f});
+    };
+    await M.step(54);
+    this.lens(.22,3.3,1.2,35,0,.95);
+    await M.step(2);
+  },
+  async take(key,M,A) {
+    const g=A.g;
+    switch (key) {
+      case 'head': this.lens(0,.86,1.698,29); break;
+      case 'sun': this.lens(.65,.81,1.69,30,0,1.68,.035); break;
+      case 'shade':this.lens(-.62,.82,1.68,34); break;
+      case 'turn': this.lens(1.48,.71,1.688,36); break;
+      case 'hood': this.lens(2.65,1,1.631,36); break;
+      case 'sleeves':this.lens(1.01,1.39,1.26,39); break;
+      case 'hands':this.lens(.72,.64,.91,32,.27,.91,.04); break;
+      case 'belt':this.lens(-.1,.94,.93,40); break;
+      case 'boots':this.lens(-1.1,1.06,.20,34,0,.23,.087); break;
+      case 'back':this.lens(2.96,2.95,1.17,40,0,1); break;
+      case 'stride':
+        A.stick({x:0,y:1});
+        await M.step(32);
+        this.lens(2.09,3.4,1.1,40,0,.9);
+        break;
+      case 'recover':
+        A.stick(null);
+        await M.step(42);
+        this.lens(3.44,3.15,1.16,41,0,.92);
+    }
+    await M.step(1);
+    return {...boots(g),triangles:g.playerRig.body.mesh.geometry.index.count/3};
+  }
+});
+
+// Isolate the real wagon, actor transforms and event reactions without
+// setting the boss awake. The crossing uses its saved approach coordinates.
+MEDIA_SHOTS.push({
+  id:'proof/string', hour:'dawn',
+  sequence:['team','axle','lead','release','shelter','road','wreck'],
+  async setup(M,A) {
+    const g=A.g;
+    A.story('main_04_bones');
+    A.place(24,141);
+    g.happenings.enabled=true;
+    if(!g.happenings.trigger('caravan_attack',{x:19,z:133}))throw Error('missing wagon event');
+    await M.step(40);
+    this.look=(px,py,pz,tx=0,ty=1,tz=0,fov=41)=>{
+      const {x,z,tx:dx,tz:dz}=g.caravans.wagon.wheel;
+      const y=g.terrain.heightAt(x,z);
+      const at=(u,y,v)=>[x-dz*u+dx*v,y,z+dx*u+dz*v];
+      M.cam({pos:at(px,y+py,pz),at:at(tx,y+ty,tz),fov});
+    };
+    this.look(6.5,2.7,6.6,0,1.17,1.73,39);
+    await M.step(2);
+  },
+  async take(key,M,A) {
+    const g=A.g, h=g.happenings;
+    if(key==='team') this.look(-8,6,7,0,1,1,51);
+    if(key==='axle')this.look(-3.95,1,.65,-1,.93,-.32,46);
+    if(key==='lead')this.look(4.5,1.9,4,.86,1.2,4.38,47);
+    if(key==='release'){
+      h.caravan.stage='defend';
+      h.caravan.cutTrace();
+      this.look(4.5,1.9,4,.86,1.2,4.38,47);
+    }
+    if(key==='shelter') {
+      g.quests.fail(h.active.questId);
+      A.place(-15,-79);
+      h.intercept={position:{x:-22,z:-86},site:{x:-22,z:-86},seconds:33,status:'moving',heading:Math.atan2(9,17),sheltered:false};
+      await M.step(20);
+      h.intercept.status='saved';h.intercept.sheltered=true;
+      g.events.emit('story:cue',{id:'caravan_intercept_saved'});
+      await M.step(85);
+      this.look(6,2.4,7,0,1,2,48);
+    }
+    if(key==='road') {
+      await M.step(240);
+      this.look(-9,4,8,0,1,1,47);
+    }
+    if(key==='wreck') {
+      h.intercept=null;
+      A.place(24,141);
+      const y=g.terrain.heightAt(19,133);
+      M.cam({pos:[25,y+3,137],at:[19,y+.9,133],fov:44});
+      await M.step(35);
+    }
+    await M.step(2);
+    const c=g.caravans.list.find(c=>!!c.escort);
+    const w=c?.escort;
+    return {wheel:w?.wheel,roll:w?.distance,tucked:w?.shelter,lead:c?.members[0].actor?.pos,
+      taken:c?.members.filter(m=>m.actor?.sitting).length,marks:h.aftermath.map(m=>m.outcome)};
+  }
+});

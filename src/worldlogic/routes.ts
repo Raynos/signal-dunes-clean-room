@@ -1,6 +1,7 @@
 import { G } from '../core/g';
 import { catmullRom2 } from '../core/math';
 import { raycastWorld } from '../core/physics';
+import { groundBelow } from '../core/openGround';
 import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
 import { CLIMBS, climbFoot, PULPIT_GATE } from '../world/climbs';
 import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
@@ -289,8 +290,16 @@ export class Routes {
     if (from.floor === 'cantor' && final.floor === 'surface' && (G.story?.has?.('truth_known') || G.dungeon?.state?.cantorDead)) {
       const rope = NODES.points.exit_shortcut;
       const arch = NODES.points.supply_door;
-      if (from.x >= arch.x) path.push(point(arch.x, arch.z, 'Keepers’ supply passage', arch.y, 'cantor'));
-      path.push(point(rope.x, rope.z, 'Use the supply passage exit rope', rope.y, 'cantor'));
+      const landing = point(rope.x, rope.z, 'Use the supply passage exit rope', rope.y, 'cantor');
+      if (from.x >= arch.x) {
+        const mouth = point(arch.x, arch.z, 'Keepers’ supply passage', arch.y, 'cantor');
+        const gallery = this.walkInside(from, mouth);
+        if (!gallery) return { path, blocked: true };
+        path.push(...gallery);
+      }
+      const cellar = this.walkInside(path.at(-1) ?? from, landing);
+      if (!cellar) return { path, blocked: true };
+      path.push(...cellar);
       path.push(...(this.surfacePath(entrance, final) ?? [entrance]));
       return { path, blocked: false };
     }
@@ -323,18 +332,31 @@ export class Routes {
       path.push(...(reaches ?? [entrance]));
       return { path, blocked: !reaches };
     }
-    path.push(final);
+    const origin = path.at(-1) ?? from;
+    if (origin.floor === final.floor && Math.abs(origin.y - final.y) < 0.9) {
+      const room = this.walkInside(origin, final);
+      if (!room) return { path, blocked: true };
+      path.push(...room);
+    } else path.push(final);
     return { path, blocked: false };
   }
 
   private partialSurface(from: Place, final: RoutePoint): RoutePoint[] {
-    // Offer an actual road choice when a route behind a wall could not be proven.
+    // Keep a usable next leg when the broader route has one more unresolved rise.
+    const original = dist2(from, final);
     const turns: RoutePoint[] = [];
     for (const road of ROAD_POINTS) {
       const gate = road.line.findLast(([x, z]) => Math.hypot(x - TOWN.x, z - TOWN.z) >= 47);
       if (!gate) continue;
       const turn = point(gate[0], gate[1], `${road.name} approach`);
-      if (dist2(turn, final) < dist2(from, final) && this.clear(from, turn)) turns.push(turn);
+      if (dist2(from, turn) > 5 && dist2(turn, final) + 4 < original && this.clear(from, turn)) turns.push(turn);
+    }
+    const heading = Math.atan2(final.z - from.z, final.x - from.x);
+    for (const turn of [0, -0.48, 0.48, -0.96, 0.96, -1.43, 1.43]) for (const length of [42, 26, 14, 8]) {
+      const a = heading + turn;
+      const x = from.x + Math.cos(a) * length, z = from.z + Math.sin(a) * length;
+      const next = point(x, z, 'Follow the open ground');
+      if (dist2(next, final) + 4 < original && this.clear(from, next)) { turns.push(next); break; }
     }
     turns.sort((a, b) => dist2(a, final) - dist2(b, final));
     return turns.length ? [turns[0]] : [];
@@ -366,6 +388,40 @@ export class Routes {
       if (path) return path;
     }
     return null;
+  }
+
+  private walkInside(from: RoutePoint, goal: RoutePoint): RoutePoint[] | null {
+    if (this.clearInside(from, goal)) return [goal];
+    const r = Math.min(8, goal.near ?? 0) * 0.65;
+    const angle = Math.atan2(from.z - goal.z, from.x - goal.x);
+    const edges: RoutePoint[] = [];
+    if (r > 0.8) for (const turns of [0, -1, 1, -2, 2, 4]) {
+      const a = angle + turns * Math.PI / 4;
+      const landing = point(goal.x + Math.cos(a) * r, goal.z + Math.sin(a) * r, 'Approach from open floor', goal.y, goal.floor);
+      if (this.clearInside(from, landing)) return [landing];
+      edges.push(landing);
+    }
+    for (const end of [goal, ...edges.slice(0, 2)]) {
+      const path = this.search(from, end, FINE, false, 1050, goal.y);
+      if (path) return path;
+    }
+    return null;
+  }
+
+  private clearInside(from: Place, to: Place): boolean {
+    const len = dist2(from, to);
+    if (len < 0.04 || !G.physics) return true;
+    const y = to.y, count = Math.ceil(len / 1.5);
+    const dx = (to.x - from.x) / len, dz = (to.z - from.z) / len;
+    for (const off of [-0.30, 0.3]) {
+      if (raycastWorld(from.x + dz * off, y + 0.91, from.z - dx * off, dx, 0, dz, len).hit) return false;
+    }
+    for (let i = 1; i <= count; i++) {
+      const t = len * i / count;
+      const hit = groundBelow(from.x + dx * t, y + 0.55, from.z + dz * t, 1.05);
+      if (!hit || hit.ny < 0.68) return false;
+    }
+    return true;
   }
 
   /** Ray samples follow the terrain. One high, straight ray would block a walkable convex dune. */
@@ -405,7 +461,7 @@ export class Routes {
     return true;
   }
 
-  private search(from: Place, goal: RoutePoint, step: number, wide: boolean, budget: number): RoutePoint[] | null {
+  private search(from: Place, goal: RoutePoint, step: number, wide: boolean, budget: number, plane?: number): RoutePoint[] | null {
     const range = step === FINE ? Math.ceil(PLAY_HALF) : GRID_LIMIT;
     const side = range * 2 + 1;
     const key = (x: number, z: number) => (x + range) * side + z + range;
@@ -414,12 +470,16 @@ export class Routes {
     const baseX = Math.round(from.x / step);
     const baseZ = Math.round(from.z / step);
     const blockade = toll();
+    const openPath = plane === undefined ? (a: Place, b: Place, end?: boolean) => this.clear(a, b, wide, end)
+      : (a: Place, b: Place) => this.clearInside(a, b);
+    const turn = (cx: number, cz: number, label: string) => plane === undefined ? point(cx * step, cz * step, label)
+      : point(cx * step, cz * step, label, plane, goal.floor);
     const heuristic = (p: Place) => dist2(p, goal) * 1.18;
     for (let xs = -1; xs <= 1; xs++) for (let zs = -1; zs <= 1; zs++) {
       const cx = baseX + xs;
       const cz = baseZ + zs;
-      const p = point(cx * step, cz * step, 'Follow the path');
-      if (!this.clear(from, p, wide)) continue;
+      const p = turn(cx, cz, 'Follow the path');
+      if (!openPath(from, p)) continue;
       const g = dist3(from, p);
       const n = { cx, cz, p, g, f: g + heuristic(p), prev: null };
       visited.set(key(cx, cz), n);
@@ -429,12 +489,12 @@ export class Routes {
       const n = open.pop()!;
       const k = key(n.cx, n.cz);
       if (visited.get(k) !== n) continue;
-      if (dist2(n.p, goal) < step * 4 && this.clear(n.p, goal, wide, true)) {
+      if (dist2(n.p, goal) < step * 4 && openPath(n.p, goal, true)) {
         const path = [goal];
         let prev: SearchCell | null = n;
         while (prev) { path.push(prev.p); prev = prev.prev; }
         path.reverse();
-        return this.simplify(from, path, wide);
+        return this.simplify(from, path, openPath);
       }
       for (const [dx, dz] of DIRECTIONS) {
         const cx = n.cx + dx;
@@ -442,15 +502,15 @@ export class Routes {
         if (Math.abs(cx) >= range || Math.abs(cz) >= range) continue;
         const nk = key(cx, cz);
         const v = visited.get(nk);
-        const p = v?.p ?? point(cx * step, cz * step, 'Round the obstruction');
+        const p = v?.p ?? turn(cx, cz, 'Round the obstruction');
         const lowerBound = n.g + dist3(n.p, p);
         if (v && lowerBound >= v.g) continue;
-        const cacheable = step === GRID && !wide && dist2(p, PULPIT_GATE) > 12 && dist2(p, SINK) > 9 &&
+        const cacheable = plane === undefined && step === GRID && !wide && dist2(p, PULPIT_GATE) > 12 && dist2(p, SINK) > 9 &&
           (!blockade || dist2(p, blockade) > 18);
         const cacheKey = k * GRID_SIDE ** 2 + nk;
         let cost = cacheable ? this.edgeCosts.get(cacheKey) : undefined;
         if (cost === undefined) {
-          cost = this.clear(n.p, p, wide) ? dist3(n.p, p) + Math.abs(n.p.y - p.y) * 0.6 : Infinity;
+          cost = openPath(n.p, p) ? dist3(n.p, p) + Math.abs(n.p.y - p.y) * 0.6 : Infinity;
           if (cacheable) this.edgeCosts.set(cacheKey, cost);
         }
         const g = n.g + cost;
@@ -463,13 +523,13 @@ export class Routes {
     return null;
   }
 
-  private simplify(from: Place, path: RoutePoint[], wide: boolean): RoutePoint[] {
+  private simplify(from: Place, path: RoutePoint[], clear: (a: Place, b: Place, end?: boolean) => boolean): RoutePoint[] {
     const out: RoutePoint[] = [];
     let origin = from;
     for (let i = 0; i < path.length;) {
       let last = i;
       for (let j = i + 1; j < path.length && dist2(origin, path[j]) < 34; j++) {
-        if (this.clear(origin, path[j], wide, j === path.length - 1)) last = j;
+        if (clear(origin, path[j], j === path.length - 1)) last = j;
       }
       origin = path[last];
       out.push(path[last]);

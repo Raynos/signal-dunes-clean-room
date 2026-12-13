@@ -30,11 +30,12 @@ import {
   type BoneName, type Pose,
 } from '../entities/sleeperRig';
 import { BOSSES } from '../world/cast';
-import { MASSIFS, PLAY_HALF, SLEEPER, TOWN } from '../world/zone';
+import { MASSIFS, PLAY_HALF, POI, SLEEPER, TOWN } from '../world/zone';
 import { UZUR_TOR } from '../rpg/enemyStats';
 import { GROUPS_STATIC, QUERY_WORLD, groundYBelow } from '../core/physics';
 import { BONE_NAMES, BossSkeleton, CONTACT, CROWN, LIMBS, type LimbId } from './skeleton';
 import { LIFTS, PoseMixer, SWING_LIMB, WALK_KEYS, addPose, copyPose, lerpPose, newPose, smooth } from './uzurPose';
+import { SignalSweep } from './signalSweep';
 import { Shoulder } from './shoulder';
 import { BrokenStride } from './brokenStride';
 import { HazardField } from './hazards';
@@ -103,7 +104,7 @@ export const UZUR = {
   beamSplash: 7,
   crownRange: 8,
   crownShelter: 10,
-  wakeTime: 21,
+  wakeTime: 10,
   heartTime: 4.5,
   collapseTime: 7,
   maxPitch: 0.5,
@@ -342,6 +343,7 @@ export class UzurTor {
   readonly skel = new BossSkeleton();
   readonly shuffle = new BrokenStride();
   readonly shoulder = new Shoulder(this);
+  readonly sweep = new SignalSweep(this);
   get onBoard() { return !!this.shoulder.support; }
   get supportBone() { return this.onBoard?'chest':null; }
   get supportNormal() { return this.shoulder.normal; }
@@ -392,15 +394,17 @@ export class UzurTor {
   private restT = 0;
   private addsT = 20;
   private rockT = 0;
-  private beamTickT = 0;
-  private beamOn = false;
-  private beamLoop: { stop(f?: number): void; setPos(x: number, y: number, z: number): void } | null = null;
   private leaveT = 0;
   private cycle = 0;
   private stompSide: 0 | 1 = 0;
   private readonly stompAt = new THREE.Vector3();
   private shellT = -1;
   private wakeCues = 0;
+  private shellYaw=0;
+  private shellHeight=0;
+  private nextVoice=0;
+  private onApproach=false;
+  private approachT=0;
   private fightQueued = false;
   private crownPrompt = false;
   private rigDormantY = NaN;
@@ -515,16 +519,19 @@ export class UzurTor {
   }
 
   /** Save data: broken cores, whether it is up or down, and where it stands. */
-  serialize(): { broken: string[]; state: 'dormant' | 'awake' | 'dead'; x: number; z: number; yaw: number } {
+  serialize(): { passage?:number;broken: string[]; state: 'dormant' | 'awake' | 'dead'; x: number; z: number; yaw: number } {
     const st = this.state === 'dormant' ? 'dormant' : this.state === 'dead' || this.state === 'collapse' || this.state === 'heart' ? 'dead' : 'awake';
-    return { broken: this.cores.filter((c) => c.broken).map((c) => c.def.id), state: st, x: this.root.x, z: this.root.z, yaw: this.yaw };
+    return { ...(this.onApproach?{passage:this.approachT}:{}), broken: this.cores.filter((c) => c.broken).map((c) => c.def.id), state: st, x: this.root.x, z: this.root.z, yaw: this.yaw };
   }
 
   /** `sameWorld` false (the world changed since the save): where it stood is dropped and it wakes
    *  on its own ledge; what is broken and whether it is up or down still load. */
-  restore(d: { broken?: string[]; state?: string; x?: number; z?: number; yaw?: number } | null, sameWorld = true): void {
+  restore(d: { passage?:number; broken?: string[]; state?: string; x?: number; z?: number; yaw?: number } | null, sameWorld = true): void {
     if (!d || typeof d !== 'object') return;
     this.shoulder?.clear();
+    this.sweep?.clear();
+    this.onApproach=d.state==='awake' && Number.isFinite(d.passage) && d.passage!<65;
+    this.approachT=this.onApproach?clamp(d.passage!,0,58.69):0;
     const broken = Array.isArray(d.broken) ? d.broken : [];
     for (const c of this.cores) {
       const b = broken.includes(c.def.id);
@@ -570,7 +577,12 @@ export class UzurTor {
     // nothing that lives here stays to watch a mesa stand up: the zone's packs clear out under the wake shot
     G.spawner?.setSuppressed?.(true);
     this.shellT = 0;
-    this.wakeCues = 0;
+    this.wakeCues = this.nextVoice = 0;
+    this.shellYaw=this.yaw;
+    this.shellHeight=this.root.y;
+    this.onApproach=true;
+    this.approachT=0;
+    fx('uzur_wake',this.root.x,this.root.y+96,this.root.z,10);
     const rig = G.sleeperRig;
     try { rig?.setShellIntact?.(false); } catch { /* ignore */ }
     G.events?.emit('ui:banner', { title: this.name, sub: this.title, kind: 'boss' });
@@ -595,6 +607,12 @@ export class UzurTor {
   private setPhase(ph: number, resume = false): void {
     if (ph === this.phase) return;
     this.phase = ph;
+    if(ph>=2){
+      this.onApproach=false;
+      this.hazards.clear();
+      this.sweep.clear();
+      G.spawner?.despawnTag?.('uzur_adds');
+    }
     this.liftW.fill(0);
     if (ph===2) {
       this.shuffle.reset();
@@ -603,12 +621,12 @@ export class UzurTor {
     this.log.phaseStart[ph] = this.fightT;
     const names = ['', 'Stride', 'Heart', 'Kneel'];
     G.events?.emit('boss:phase', { phase: ph, name: names[ph] });
-    if (ph === 1) this.startMove(resume ? 'walk' : 'walk');
+    if (ph === 1) this.startMove('walk');
     else if (ph === 2) {
       this.startMove('enter2');
       try { G.singer?.summonForBoss?.(this.root.x, this.root.z); } catch { /* optional */ }
     } else if (ph === 3) this.startMove('enter3');
-    this.cine(ph === 1 ? 'uzur_stride' : ph === 2 ? 'uzur_heart' : 'uzur_kneel', 4);
+    if(ph>=2 && !this.onBoard && !this.shoulder.transfer)this.cine(ph===2?'uzur_heart':'uzur_kneel',3.2);
   }
 
   // -------------------------------------------------------------------------------------------
@@ -628,6 +646,11 @@ export class UzurTor {
     }
     this.hazards.update(dt);
     if (this.state !== 'dormant') this.activeT += dt;
+    if(this.onApproach) {
+      const before=this.approachT;
+      this.approachT+=dt;
+      if(before<58.7 && this.approachT>=58.7)this.sweep.open(-22,-86,0,1,1.9,2.8,true);
+    }
     if (this.shotTrack > 0) {
       this.shotTrack -= dt;
       const cine = (G.cam as any)?.cine as { active: boolean; look: THREE.Vector3 } | undefined;
@@ -668,8 +691,13 @@ export class UzurTor {
     this.walkRootMotion(dt);
     this.ground(dt);
     this.place();
+    if(this.state==='dead' && this.stateT===0) {
+      fx('uzur_settle',this.root.x,this.root.y,this.root.z);
+      emitCue('sleeper_settled');
+    }
     this.syncCores();
     this.shoulder.update(dt);
+    this.sweep.update(dt);
     this.syncColliders(dt);
     this.perchCrown(dt);
     this.syncGrapple();
@@ -712,9 +740,9 @@ export class UzurTor {
     const t = this.stateT;
     const rig = G.sleeperRig;
     if (this.shellT >= 0) {
-      this.shellT += dt;
+      this.shellT += dt*1.61;
       let left = 0;
-      try { left = rig?.updateShell ? rig.updateShell(this.shellT, dt) : 0; } catch { left = 0; }
+      try { left = rig?.updateShell ? rig.updateShell(this.shellT, dt*1.61) : 0; } catch { left = 0; }
       if (left === 0 && this.shellT > 6) this.shellT = -1;
     }
     const mx = this.mixer;
@@ -722,21 +750,32 @@ export class UzurTor {
       if (this.wakeCues === n && t >= at) { this.wakeCues++; fn(); }
     };
     const rx = this.root.x, rz = this.root.z, ry = this.root.y;
-    cue(0, 0, () => {
-      shakeAt(0.5, rx, rz, 600, 3);
-      this.cineFromPlayer('wake_wide', 7, 0.35, 70, 1.0);
-      fx('sand_burst', rx, ry + 5, rz, 8);
+    // The player retains the full ten seconds. No cut hijacks the look
+    // stick, the Caller, an early mount, or a run away from the horizon.
+    cue(0,0,()=>{
+      shakeAt(.32,rx,rz,600,2);
+      fx('sand_burst',rx,ry+5,rz,8);
     });
-    cue(1, 4, () => mx.play(POSE_RISE, 5, 'rise'));
-    cue(2, 7, () => this.cineAt('wake_low', 5, -0.9, 140, 20, 80));
-    cue(3, 9, () => mx.play(POSE_STAND, 3, 'stand'));
-    cue(4, 12, () => { mx.play(POSE_REAR, 1.4, 'rear'); this.cineAt('wake_rear', 5, 0.5, 210, 30, 150); });
-    cue(5, 13.4, () => {
-      shakeAt(1, rx, rz, 800, 2.5);
-      G.audio?.play?.('boss_roar', { x: rx, y: ry + 160, z: rz });
-      fx('shock', rx, ry + 1, rz, 12);
+    cue(1,1.18,()=>{
+      fx('uzur_slab',rx-38,ry+105,rz+42,2.4);
+      mx.play(POSE_RISE,3.46,'rise');
     });
-    cue(6, 16, () => { mx.play(POSE_KNUCKLE, 4, 'knuckle'); this.cineFromPlayer('wake_end', 4, 0.2, 60, 1.0); });
+    cue(2,4.47,()=>{
+      mx.play(POSE_STAND,2.35,'stand');
+      fx('uzur_step',this.contacts[2].x,this.contacts[2].y,this.contacts[2].z,3);
+    });
+    cue(3,6.72,()=>{
+      shakeAt(.78,rx,rz,700,1.65);
+      fx('uzur_roar',rx,ry+145,rz,1.43);
+      mx.play(POSE_KNUCKLE,3.19,'knuckle');
+    });
+    if(t>3.5)this.steer(16,-145,.272,dt);
+    if(this.nextVoice<4 && t>=6.9+this.nextVoice*.68) {
+      const id=['spire_erg','spire_wormgrave','spire_glass','spire_redwall'][this.nextVoice++];
+      const site=POI[id],y=G.terrain.heightAt(site.x,site.z)+17;
+      fx('uzur_spire',site.x,y,site.z,this.nextVoice);
+      emitCue('sleeper_answer',id);
+    }
     if (rig) rig.awake = clamp01(t / 8);
     if (t >= UZUR.wakeTime) {
       if (this.fightQueued) {
@@ -811,7 +850,24 @@ export class UzurTor {
 
   // --- roam ----------------------------------------------------------------------------------
 
+  private pilgrim(dt:number):boolean {
+    if(!this.onApproach || this.phase>1)return false;
+    if(this.approachT>=65) {
+      this.onApproach=false;
+      this.walkT=0;
+      this.addsT=21;
+      return false;
+    }
+    // Ahead of the caravan the slope turns west. This same opening pass
+    // happens whether the Singer was called early, late or from the Erg.
+    if(this.move!=='walk')this.startMove('walk');
+    if(this.blockedT<=0)this.steer(-42,-148,.16,dt);
+    this.walkCycle(dt,this.root.x>56?1.1:.82);
+    return true;
+  }
+
   private updateRoam(dt: number): void {
+    if(this.pilgrim(dt))return;
     const wp = UZUR_ROUTE[this.routeIdx];
     if (Math.hypot(wp[0] - this.root.x, wp[1] - this.root.z) < 25) this.routeIdx = (this.routeIdx + 1) % UZUR_ROUTE.length;
     if (this.move !== 'walk') this.startMove('walk');
@@ -833,7 +889,7 @@ export class UzurTor {
     else if (this.phase === 2) this.updateP2(dt);
     else this.updateP3(dt);
     // Torspawn adds (phase 1-2).
-    if (this.phase <= 2 && P.alive) {
+    if (this.phase <= 2 && P.alive && !this.onApproach) {
       this.addsT -= dt;
       if (this.addsT <= 0) {
         this.addsT = UZUR.addsEvery;
@@ -843,6 +899,7 @@ export class UzurTor {
   }
 
   private updateP1(dt: number): void {
+    if(this.pilgrim(dt))return;
     const A = UZUR_ATTACKS;
     const dP = Math.hypot(P.x - this.root.x, P.z - this.root.z);
     switch (this.move) {
@@ -1060,15 +1117,12 @@ export class UzurTor {
         if (this.moveStep === 0) {
           this.moveStep = 1;
           this.beamTelegraph();
-          G.events?.emit('combat:swing', { attacker: this.body, weapon: 'signal_beam', combo: 0, heavy: true });
         }
         if (this.moveT >= B.aim) this.startMove('beam');
         break;
       case 'beam': {
         this.mixer.k = clamp01(this.moveT / B.sweep);
-        this.beamUpdate(dt);
         if (this.moveT >= B.sweep) {
-          this.beamOff();
           this.startMove('beam_end');
         }
         break;
@@ -1078,6 +1132,7 @@ export class UzurTor {
         break;
       case 'vent':
         // Keep the released stratum on the player's side while it shuffles.
+        if(this.moveT<=dt)fx('uzur_vent',this.mouth.x,this.mouth.y,this.mouth.z,UZUR.exposeTime);
         if (this.moveStep === 0 && this.moveT > 3) { this.moveStep = 1; if (P.alive) this.rockfall(5); }
         if (this.moveStep === 1 && this.moveT > 9) { this.moveStep = 2; if (P.alive) this.rockfall(5); }
         if (this.moveT >= UZUR.exposeTime) {
@@ -1102,69 +1157,15 @@ export class UzurTor {
     return this.phase === 2 && (this.move === 'vent' || this.move === 'slump' || this.move === 'beam_end');
   }
 
-  /** Mouth position and beam ground point for the current skeleton pose. */
-  private beamRay(outMouth: THREE.Vector3, outHit: THREE.Vector3): void {
-    const head = this.skel.bones.head;
-    outMouth.copy(_mouthLocal).applyMatrix4(head.matrixWorld);
-    _v3.copy(_mouthDir).transformDirection(head.matrixWorld);
-    // March to the ground.
-    let t = 0;
-    const tr = G.terrain;
-    outHit.copy(outMouth);
-    for (let i = 0; i < 120; i++) {
-      t += 3;
-      outHit.copy(outMouth).addScaledVector(_v3, t);
-      const h = tr ? tr.heightAt(outHit.x, outHit.z) : this.root.y;
-      if (outHit.y <= h) { outHit.y = h; break; }
-    }
+  private beamTelegraph() {
+    const dir=(this.cycle&1)?-1:1;
+    const x=this.playerOnBoss()?this.root.x-Math.sin(this.yaw)*90:P.x;
+    const z=this.playerOnBoss()?this.root.z-Math.cos(this.yaw)*90:P.z;
+    this.sweep.open(x,z,Math.cos(this.yaw)*dir,-Math.sin(this.yaw)*dir,
+      UZUR_ATTACKS.beam.aim,UZUR_ATTACKS.beam.sweep);
   }
 
-  private beamTelegraph(): void {
-    const A = UZUR_ATTACKS.beam;
-    const pts = [POSE_BEAM_L, POSE_HEART, POSE_BEAM_R];
-    const hx: number[] = [0, 0, 0], hz: number[] = [0, 0, 0];
-    for (let i = 0; i < 3; i++) {
-      this.skel.applyPose(pts[i]);
-      this.skel.place(this.root.x, this.root.y, this.root.z, this.yaw, this.pitch, this.roll);
-      this.beamRay(_v, _v2);
-      hx[i] = _v2.x; hz[i] = _v2.z;
-    }
-    for (let i = 0; i < 2; i++) {
-      const dx = hx[i + 1] - hx[i], dz = hz[i + 1] - hz[i];
-      const len = Math.hypot(dx, dz);
-      telegraph('line', hx[i], hz[i], len + UZUR.beamSplash, A.aim + A.sweep * 0.5 * (i + 1), yawTo(dx, dz), { w: UZUR.beamSplash * 2 });
-    }
-  }
-
-  private beamUpdate(dt: number): void {
-    this.beamRay(this.mouth, this.beamHit);
-    const m = this.mouth, h = this.beamHit;
-    G.events?.emit('boss:beam', { on: true, x: m.x, y: m.y, z: m.z, tx: h.x, ty: h.y, tz: h.z, w: UZUR.beamWidth });
-    if (!this.beamOn) {
-      this.beamOn = true;
-      try { this.beamLoop = G.audio?.loop?.('boss_beam', 'uzur_beam', { x: h.x, y: h.y, z: h.z }) ?? null; } catch { this.beamLoop = null; }
-    }
-    this.beamLoop?.setPos(h.x, h.y, h.z);
-    this.beamTickT -= dt;
-    if (this.beamTickT > 0) return;
-    this.beamTickT = UZUR.beamTick;
-    if (!P.alive) return;
-    // Player within the beam column or the scorch splash at its foot.
-    _v.set(P.x, P.y + 1, P.z);
-    const d = distToSeg(_v, m, h);
-    const splash = Math.hypot(P.x - h.x, P.z - h.z) < UZUR.beamSplash && Math.abs(P.y - h.y) < 5;
-    if (d < UZUR.beamWidth * 0.5 + P.radius || splash) {
-      hurtPlayerPercent(this.body, UZUR_ATTACKS.beam.dmg, 'shock', UZUR.level, { stagger: 0.2 });
-    }
-  }
-
-  private beamOff(): void {
-    if (!this.beamOn) return;
-    this.beamOn = false;
-    G.events?.emit('boss:beam', { on: false, x: 0, y: 0, z: 0, tx: 0, ty: 0, tz: 0, w: 0 });
-    try { this.beamLoop?.stop(0.4); } catch { /* ignore */ }
-    this.beamLoop = null;
-  }
+  private beamOff(){ this.sweep.clear(); }
 
   private singerRam(): void {
     const sg = G.singer;
@@ -1215,6 +1216,7 @@ export class UzurTor {
           this.moveStep = 1;
           shakeAt(0.4, this.root.x, this.root.z, 200, A.windup);
           fx('stone_chips', this.crown.x, this.crown.y, this.crown.z, 6);
+          fx('uzur_lift',this.crown.x,this.crown.y,this.crown.z,A.windup);
           G.events?.emit('combat:swing', { attacker: this.body, weapon: 'shrug', combo: 0, heavy: true });
         }
         if (this.moveStep === 1 && this.moveT >= A.windup) {
@@ -1258,7 +1260,11 @@ export class UzurTor {
   private shrugHit(): void {
     shakeAt(1, this.root.x, this.root.z, 250, 0.8);
     if (!this.playerOnBoss() || !P.alive) return;
-    if (P.invulnerable || this.shoulder.braced || this.shoulder.escaping) return;
+    if (this.shoulder.braced) {
+      fx('uzur_braced',P.x,P.y+.5,P.z);
+      return;
+    }
+    if (P.invulnerable || this.shoulder.escaping) return;
     G.player?.shelterLanding?.(5.5);
     const dc = Math.hypot(P.x - this.crown.x, P.y - this.crown.y, P.z - this.crown.z);
     if (dc < UZUR.crownShelter) return; // braced on the spire
@@ -1280,7 +1286,7 @@ export class UzurTor {
     }
     if (this.moveStep === 1 && this.moveT >= A.windup) {
       this.moveStep = 2;
-      G.audio?.play?.('boss_roar', { x: this.stompAt.x, y: this.root.y + 60, z: this.stompAt.z });
+      fx('uzur_roar',this.stompAt.x,this.root.y+60,this.stompAt.z);
       shakeAt(0.8, this.stompAt.x, this.stompAt.z, 300, 1.5);
       const fy = G.terrain ? G.terrain.heightAt(this.stompAt.x, this.stompAt.z) : this.root.y;
       this.hazards.add({
@@ -1344,6 +1350,7 @@ export class UzurTor {
       tx: this.crown.x, ty: this.crown.y, tz: this.crown.z, fov: 45,
     });
     fx('signal', this.crown.x, this.crown.y, this.crown.z, 8);
+    fx('uzur_heart',this.crown.x,this.crown.y,this.crown.z,UZUR.heartTime);
     G.spawner?.killTag?.('uzur_adds');
   }
 
@@ -1394,6 +1401,7 @@ export class UzurTor {
     if (this.state === 'collapse' || this.state === 'dead') return;
     if (this.phase < 4 && this.state !== 'heart') this.phase = 4;
     this.enterState('collapse');
+    fx('uzur_fall',this.root.x,this.root.y+25,this.root.z,UZUR.collapseTime);
     this.beamOff();
     this.hazards.clear();
     this.mixer.play(POSE_COLLAPSE, UZUR.collapseTime, 'collapse');
@@ -1434,6 +1442,7 @@ export class UzurTor {
   resetFight(): void {
     this.leaveT = 0;
     this.log.resets++;
+    this.onApproach=false;
     this.shoulder.clear();
     this.beamOff();
     this.hazards.clear();
@@ -1460,6 +1469,7 @@ export class UzurTor {
     if (G.singer?.mode === 'boss') G.singer.dismiss?.('drop');
     G.motor?.cancelGrapple?.();
     this.restoreRespawn();
+    this.onApproach=false;
     this.phase = this.leaveT = this.calmT = this.fightT = this.shotTrack = this.cycle = 0;
     this.addsT = 20;
     this.fightQueued = false;
@@ -1491,6 +1501,7 @@ export class UzurTor {
     G.events?.emit('ui:toast', { text: `${c.def.name} shattered`, kind: 'quest' });
     fx('signal', c.center.x, c.center.y, c.center.z, 6);
     fx('stone_chips', c.center.x, c.center.y, c.center.z, 5);
+    fx('uzur_core',c.center.x,c.center.y,c.center.z,c.index+1);
     shakeAt(0.9, c.center.x, c.center.z, 250, 1);
     const rig = G.sleeperRig;
     if (rig?.cores?.[c.index]) rig.cores[c.index].alive = false;
@@ -1748,6 +1759,7 @@ export class UzurTor {
       const h = tr ? tr.heightAt(this.contacts[i].x, this.contacts[i].z) : this.root.y;
       this.planted[i] = this.contacts[i].y - h < 3;
     }
+    sk.point('head',0,8.44,-11.25,this.mouth);
     sk.point(CROWN.bone, this.crownP[0], this.crownP[1], this.crownP[2], this.crown);
     this.body.pos.set(this.root.x, this.root.y, this.root.z);
     this.maybeReengage();
@@ -1882,6 +1894,10 @@ export class UzurTor {
     if (!rig) return;
     try {
       rig.applyPose(this.final);
+      if(this.state==='waking' && rig.shellGroup) {
+        rig.shellGroup.rotation.set(-this.pitch,this.shellYaw-this.yaw,-this.roll,'YXZ');
+        rig.shellGroup.position.y=this.shellHeight-this.root.y;
+      }
       rig.root.position.copy(this.root);
       rig.root.rotation.order = 'YXZ';
       rig.root.rotation.set(this.pitch, this.yaw, this.roll);

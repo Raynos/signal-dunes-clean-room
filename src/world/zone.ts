@@ -216,6 +216,7 @@ export const PLAYER_START = { x: 6, z: 226, yaw: 0.03 };
 
 /** Lastwater basin floor. */
 export const TOWN = { x: -8, z: 14, r: 44, y: -13 };
+export const LASTWATER_REST = { x: 8.5, z: -5.6, prompt: 'Rest at the Kettle House' };
 /** Water surface of the Lastwater well-pool. */
 export const POOL = { x: -22, z: 20, r: 10, waterY: -14.1 };
 /** Glass Flats pan level. */

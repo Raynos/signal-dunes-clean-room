@@ -4,7 +4,7 @@
 // check in the headless test asserts nothing in the content is missing from this table.
 
 import { NPC } from '../world/cast';
-import { POI, MASSIFS, ERG_KEYWAY } from '../world/zone';
+import { POI, MASSIFS, ERG_KEYWAY, LASTWATER_REST } from '../world/zone';
 import { UC_ROOMS } from '../quests/content/mainQuest';
 import { ROAD_CAMPS } from '../mounts/data';
 import { PULPIT_GATE } from '../world/climbs';
@@ -135,7 +135,7 @@ export const TARGETS: TargetDef[] = [
 
 /** Rest points: resting refills hp + waterskin, saves, and becomes the respawn point. */
 export const REST_SITES: SiteDef[] = [
-  { id: 'rest_lastwater', kind: 'bed', prompt: 'Rest at the caravanserai', x: 4, z: -4, r: 2.6, gate: 'none' },
+  { id: 'rest_lastwater', kind: 'bed', ...LASTWATER_REST, r: 2.6, gate: 'none' },
   { id: 'rest_broken_caravan', kind: 'campfire', prompt: 'Rest by the fire', x: 4, z: 216, r: 2.6, gate: 'none' },
   ...ROAD_CAMPS.map((c): SiteDef => ({ id: `rest_${c.id}`, kind: 'campfire', prompt: `Rest at the ${c.name}`, x: c.x - 3, z: c.z - 2, r: 2.6, gate: 'none', settle: 8 })), // the camp camel is tethered at +3,+2
   { id: 'rest_saltcutters', kind: 'campfire', prompt: 'Rest at the Saltcutter Camp', x: 100, z: 132, r: 2.6, gate: 'none' },

@@ -374,7 +374,8 @@ export class Combat implements CombatApi {
     if (this.fireCd > 0) this.fireCd -= dt;
     if (this.stormT > 0) this.stormT -= dt;
     this.quiet += dt;
-    if (this.inCombat && this.quiet > T.combatQuietTime) {
+    if (G.boss?.active) this.touchCombat();
+    else if (this.inCombat && this.quiet > T.combatQuietTime) {
       this.inCombat = false;
       emit('combat:state', { inCombat: false });
     }

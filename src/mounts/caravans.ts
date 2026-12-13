@@ -14,6 +14,8 @@ import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import type { CreatureAction, CreatureVisual } from '../core/contracts';
 import { Camel, massifAt } from './camel';
+import { Escort, DRAWBAR, TAIL_ROOM, yardPoint } from './escort';
+import type { CaravanIntercept } from '../quests/happenings';
 import { DROVER_BARKS, ROAD_CAMPS } from './data';
 import { catmullRom2, clamp, clamp01, damp, hashString } from '../core/math';
 import { PLAY_HALF, ROADS, TOWN, PLAYER_START, type RoadDef } from '../world/zone';
@@ -368,15 +370,19 @@ export class CaravanWalker extends Actor {
     else if ((this.action === 'hit' && this.actionT < 0.3) || (this.action === 'getup' && this.actionT < 1) || (this.action === 'talk' && this.actionT < 3)) {
       act = this.action;
       at = clamp01(this.actionT / (this.action === 'hit' ? 0.3 : this.action === 'getup' ? 1 : 3));
+    } else if(this.caravan.escort?.shelter && this.role==='drover') {
+      act='sit'; at=this.caravan.escort.shelter;
     } else if (this.caravan.underAttack) {
-      act = this.role === 'guard' ? 'alert' : 'block';
-      at = 1;
+      act = this.role === 'guard' ? 'alert' : 'work';
+      at = this.actionT%2/2;
     } else if (this.caravan.resting && this.speed < 0.1) {
       act = this.member.index % 2 === 0 ? 'sit' : 'idle';
       at = 1;
     }
     p.action = act;
     p.actionT = at;
+    p.task = this.role==='drover' && this.caravan.underAttack?
+      (this.member.index===this.caravan.def.camels?'lead_camel':'set_pin'):undefined;
     p.buried = 0;
     p.altitude = 0;
     p.bank = 0;
@@ -408,7 +414,8 @@ export class Caravan {
   readonly def: CaravanDef;
   readonly id: string;
   readonly name: string;
-  readonly loop: Loop;
+  private readonly homeLoop: Loop;
+  loop: Loop;
   /** Lead arc-length position on the loop (m) and its speed. */
   s = 0;
   v = 0;
@@ -427,6 +434,8 @@ export class Caravan {
   /** True while Actors exist for this caravan (player within range). */
   instantiated = false;
   active = true;
+  escort: Escort|null=null;
+  private stranded=false;
   private nextStop = 0;
   private lostT = 0;
   private lostFlagged = false;
@@ -437,7 +446,7 @@ export class Caravan {
     this.def = def;
     this.id = def.id;
     this.name = def.name;
-    this.loop = buildLoop(def);
+    this.loop = this.homeLoop = buildLoop(def);
     const T = CARAVAN_TUNING;
     for (let i = 0; i < def.camels; i++) {
       this.members.push(member('camel', i, def.seed * 1000 + i, i, 0, 0));
@@ -472,6 +481,45 @@ export class Caravan {
   /** Lead camel position. */
   get x() { return this.members[0].x; }
   get z() { return this.members[0].z; }
+
+  /** Attach the same actors to the rescue wagon. Align to the outgoing
+   * lane as well as position, otherwise a saved team turns through itself. */
+  private rejoin(w:Escort) {
+    const a=w.wheel, p=yardPoint();
+    let nearest=Infinity, start=0;
+    for(let i=0;i<this.loop.n;i++) {
+      const s=this.loop.len*i/this.loop.n;
+      this.sample(s,p);
+      const d=Math.hypot(p.x-a.x,p.z-a.z)+24*(1-p.tx*a.tx-p.tz*a.tz);
+      if(d<nearest){ nearest=d; start=s; }
+    }
+    this.s=(start+DRAWBAR)%this.loop.len;
+    this.nextStop=this.findNextStop(this.s+1);
+  }
+
+  takeWagon(w:Escort,route:Caravan=this) {
+    this.loop=route.homeLoop;
+    this.rejoin(w);
+    this.escort=w;
+    this.stranded=false;
+    this.v=0;
+    this.resting=false;
+    this.resumeT=-1;
+    this.underAttack=!w.run;
+    this.halted=true;
+    this.lostT=0;
+    this.lostFlagged=false;
+    this.reviveAll();
+    this.layoutFar();
+  }
+
+  retireWagon() {
+    this.escort=null;
+    this.loop=this.homeLoop;
+    this.resume();
+    this.despawn();
+    this.stranded=true;
+  }
 
   /** Stop where you are (ambush, scripts). */
   halt() {
@@ -543,8 +591,39 @@ export class Caravan {
     return (((to - from) % L) + L) % L;
   }
 
-  update(dt: number) {
+  update(dt: number, closed=false) {
     const T = CARAVAN_TUNING;
+    if(closed&&!this.escort?.run){
+      if(this.instantiated)this.despawn();
+      return;
+    }
+    if(this.stranded) {
+      if(G.happenings?.aftermath?.some((m:{id:string;outcome:string})=>m.id==='caravan_attack'&&m.outcome==='lost'))return;
+      // Come back from outside sight at a stop, not on top of the wreck.
+      const p=G.motor?.pos;
+      const stop=this.loop.stops.find(q=>{
+        this.sample(q.s,_p);
+        return !p||Math.hypot(_p.x-p.x,_p.z-p.z)>T.spawnDist;
+      });
+      if(!stop)return;
+      this.s=stop.s;
+      this.nextStop=this.findNextStop(this.s+1);
+      this.stranded=false;
+      this.reviveAll();
+      this.layoutFar();
+    }
+    const trip=this.escort,start=this.travelled;
+    if(trip){
+      if(trip.run?.status==='saved' && !closed)trip.roll(6);
+      trip.step(dt);
+      if(trip.released && this.halted) {
+        // The team can have travelled 19 m before shelter. Starting on the
+        // lane at its original call would drag it backwards after the sweep.
+        this.rejoin(trip);
+        this.layoutFar();
+        this.resume();
+      }
+    }
     if (!this.active) {
       if (this.def.requires && G.story?.has?.(this.def.requires)) {
         this.active = true;
@@ -586,9 +665,17 @@ export class Caravan {
       this.resumeT -= dt;
       if (this.resumeT < 0) this.resume();
     }
+    if(trip) {
+      this.sample(this.s-DRAWBAR,trip.wheel);
+      trip.axle(dt,this.travelled-start);
+    }
     // --- members ---
     const mp = G.motor?.pos;
     const near = !!mp && this.distTo(mp.x, mp.z) < (this.instantiated ? T.despawnDist : T.spawnDist);
+    if (!near && trip?.released && trip.formation===0) {
+      if(this.loop!==this.homeLoop) {this.retireWagon();return;}
+      this.escort=null;
+    }
     if (near && !this.instantiated) this.spawn();
     else if (!near && this.instantiated) this.despawn();
     if (this.instantiated) this.layoutNear(dt);
@@ -620,7 +707,7 @@ export class Caravan {
     const T = CARAVAN_TUNING;
     for (let i = 0; i < this.def.camels; i++) {
       const m = this.members[i];
-      m.s = this.s - i * T.spacing;
+      m.s = this.s - i * T.spacing - (i>0&&this.escort?TAIL_ROOM:0);
       m.v = this.v;
     }
     this.placeAll(1 / 60, true);
@@ -638,13 +725,14 @@ export class Caravan {
     for (let i = 1; i < this.def.camels; i++) {
       const a = this.members[i - 1], m = this.members[i];
       const gap = ((((a.s - m.s) % L) + L) % L);
-      const want = clamp((gap - gap0) * T.ropeK, 0, T.walkSpeed * T.ropeMax);
+      const extra=i===1&&this.escort?TAIL_ROOM:0;
+      const want = clamp((gap - gap0 - extra) * T.ropeK, 0, T.walkSpeed * T.ropeMax);
       m.v = damp(m.v, want, 4, dt);
       m.s += m.v * dt;
       if (m.s >= L) m.s -= L;
       // Never overrun the camel in front.
       const g2 = ((((a.s - m.s) % L) + L) % L);
-      if (g2 < T.spacing * 0.7 || g2 > L * 0.5) m.s = a.s - T.spacing * 0.7;
+      if (g2 < T.spacing * 0.7+extra || g2 > L * 0.5) m.s = a.s - T.spacing * 0.7-extra;
     }
     this.placeAll(dt, false);
   }
@@ -665,10 +753,23 @@ export class Caravan {
         // Humans drift in toward the string while resting, stand off while walking.
         if (this.resting && m.ds === 2.3) lat = 1.4;
       }
+      const trip=this.escort;
+      if(trip&&m.kind==='drover'){
+        const lead=m.index===nC;
+        const line=trip.formation;
+        let offset=this.s-DRAWBAR+(lead ? 5.32 : -.48)-s;
+        offset-=Math.round(offset/this.loop.len)*this.loop.len;
+        s+=offset*line;
+        lat+=((lead ? 1.19:-1.57)-lat)*line;
+      }
       this.sample(s, _p);
+      if(trip) {
+        const d=s-(this.s-DRAWBAR);
+        trip.align(_p,d-Math.round(d/this.loop.len)*this.loop.len);
+      }
       const x = _p.x + -_p.tz * lat;
       const z = _p.z + _p.tx * lat;
-      const y = ter ? ter.heightAt(x, z) : 0;
+      const y = (ter ? ter.heightAt(x, z) : 0)+(trip?.run?G.wakes?.heightAt?.(x,z)??0:0);
       const yaw = Math.atan2(-_p.tx, -_p.tz);
       const dx = x - m.x, dz = z - m.z;
       m.speed = far ? this.v : Math.min(6, Math.hypot(dx, dz) / Math.max(dt, 1e-3));
@@ -684,11 +785,21 @@ export class Caravan {
           const c = act as Camel;
           c.yaw = c.moveYaw = yaw;
           c.speed = m.speed;
+          const sit=!!trip&&trip.shelter>.48&&i<2;
+          if(c.sitting!==sit) {
+            c.sitting=sit;
+            c.playAction(sit?'sit':'getup',.69);
+          }
         } else {
           const w = act as CaravanWalker;
           // Face along the road when walking, toward the string when standing.
           w.yaw = this.underAttack ? yaw + (m.lat >= 0 ? -Math.PI / 2 : Math.PI / 2) : yaw;
           w.speed = m.speed;
+          if(trip && m.kind==='drover') {
+            const lead=i===nC;
+            w.name=lead?'Salek':'Nadi';
+            if(this.underAttack)w.yaw=yaw+(lead?1:-1)*Math.PI*.5;
+          }
         }
       }
     }
@@ -778,6 +889,8 @@ export class Caravans {
   readonly tuning = CARAVAN_TUNING;
   private prompt: string | null = null;
   private bark = 0;
+  private company:Caravan|null=null;
+  private evacuation:CaravanIntercept|null=null;
   private readonly offs: (() => void)[] = [];
 
   constructor() {
@@ -787,10 +900,17 @@ export class Caravans {
       this.offs.push(ev.on('story:cue', (p) => {
         if (p.id === 'caravan_attacked') this.onAmbush(p.arg);
         else if (p.id === 'caravan_saved') this.onSaved(p.arg);
+        else if(p.id==='caravan_grounded'||p.id==='caravan_intercept_missed'){
+          this.company?.retireWagon();
+          this.company=null;
+        } else if(p.id==='caravan_intercept') this.followIntercept();
       }));
       this.offs.push(ev.on('world:happening', (p) => {
         if (p.id === 'caravan_attack' && p.phase !== 'start') {
-          for (const c of this.list) if (c.underAttack) { c.underAttack = false; c.halted = true; c.resumeT = 4; }
+          for (const c of this.list) if (c.underAttack) {
+            c.underAttack=false;
+            if(c.escort)c.escort.roll(4);else {c.halted=true;c.resumeT=4;}
+          }
         }
       }));
     }
@@ -813,13 +933,40 @@ export class Caravans {
     return Number.isFinite(a) && Number.isFinite(b) ? { x: a, z: b } : null;
   }
 
+  get wagon() {return this.company?.escort??null;}
+
+  private followIntercept() {
+    const run:CaravanIntercept|null=G.happenings?.intercept??null;
+    if(this.evacuation===run)return;
+    if(this.evacuation && this.company?.escort?.run===this.evacuation)this.company.retireWagon();
+    this.evacuation=run;
+    if(!run||run.status!=='moving'||G.trials?.current)return;
+    // Transfer the pressured crew on a wake that interrupts a rescue. The
+    // Pilgrim route supplies the lead when it is an ordinary evacuation.
+    const road=this.list.find(c=>c.active&&c.def.roads.includes('north'));
+    const c=this.company?.underAttack ? this.company : road;
+    if(!c)return;
+    if(this.company&&this.company!==c)this.company.escort=null;
+    this.company=c;
+    c.takeWagon(new Escort(run.position.x,run.position.z,run.heading,run),road);
+  }
+
   /** An ambush happening started at x,z: bring the nearest caravan there and halt it. */
   onAmbush(arg?: string) {
     const p = this.parse(arg);
     if (!p) return;
-    const c = this.nearest(p.x, p.z);
-    if (!c) return;
-    c.ambush(c.distTo(p.x, p.z) > 30 ? p : undefined);
+    let c:Caravan|null=null, cost=Infinity;
+    // Choose the closest route, not a walker who happens to be crossing
+    // the player's lens on another road.
+    for(const q of this.list)if(q.active) {
+      const mark=q.sample(q.nearestS(p.x,p.z),_p);
+      const d=Math.hypot(mark.x-p.x,mark.z-p.z)+.002*q.distTo(p.x,p.z);
+      if(d<cost) {cost=d;c=q;}
+    }
+    if(!c)return;
+    if(this.company&&this.company!==c)this.company.escort=null;
+    this.company=c;
+    c.takeWagon(new Escort(p.x,p.z,Math.atan2(p.x-TOWN.x,p.z-TOWN.z)));
   }
 
   onSaved(arg?: string) {
@@ -828,13 +975,17 @@ export class Caravans {
       if (!c.underAttack) continue;
       if (p && c.distTo(p.x, p.z) > 60) continue;
       c.underAttack = false;
-      c.resumeT = 3;
+      if(c.escort)c.escort.roll(3);else c.resumeT = 3;
     }
   }
 
   update(dt: number) {
     if (!(dt > 0)) return;
-    for (let i = 0; i < this.list.length; i++) this.list[i].update(dt);
+    this.followIntercept();
+    // Traffic leaves the Pilgrim Road to the evacuation crew and the
+    // moving feet. A rescued string remains down until the passage clears.
+    const closed=!!G.uzur?.active || !!(G.story?.has?.('sleeper_awake')&&!G.story.has('sleeper_defeated'));
+    for (let i = 0; i < this.list.length; i++) this.list[i].update(dt,closed);
     this.updateTalk();
     if (!G.actors) {
       for (const c of this.list) for (const m of c.members) m.actor?.update(dt);
@@ -849,7 +1000,7 @@ export class Caravans {
     let bd = CARAVAN_TUNING.talkRange;
     if (m.state !== 'external' && m.state !== 'dead') {
       for (const c of this.list) {
-        if (!c.instantiated) continue;
+        if (!c.instantiated || c.underAttack || (c.escort?.run&&!c.escort.released)) continue;
         for (const mm of c.members) {
           const a = mm.actor;
           if (!a || mm.kind === 'camel' || !a.alive) continue;

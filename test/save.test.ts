@@ -230,3 +230,20 @@ describe('the Sleeper', () => {
     expect([c.root.x, c.entered]).toEqual([138, '']);
   });
 });
+
+test.each([true, false])('v2 migration carries forward only provable Lastwater discovery (%s)', async town => {
+  const s = await freshSave();
+  const sections = {
+    worldlogic: { discovery: { found: town ? ['lastwater', 'wreck'] : ['wreck'] } },
+    quests: { step: 'warden' }, rpg: { level: 3 },
+  };
+  const old = JSON.stringify({ v: 2, world: stamp, savedAt: 42, sections });
+  ls.setItem(s.SAVE_KEY, old);
+  let rest: unknown;
+  s.registerSave('rest', { save: () => rest, load: value => { rest = value; } });
+  expect(s.loadGame()).toBe(true);
+  expect(rest).toEqual({ stop: town ? 'lastwater' : null, town });
+  expect(ls.getItem(s.SAVE_KEY)).toBe(old);
+  expect(s.saveGame()).toBe(true);
+  expect(JSON.parse(ls.getItem(s.SAVE_KEY)!)).toMatchObject({ v: 3, sections: { ...sections, rest } });
+});

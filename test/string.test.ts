@@ -1,0 +1,108 @@
+import { Vector3 } from 'three';
+import { beforeAll, beforeEach, expect, test } from 'vitest';
+import { buildWorld } from './world';
+import { G } from '../src/core/g';
+import { hashString } from '../src/core/math';
+import { Events } from '../src/core/events';
+import { Story } from '../src/quests/story';
+import { ActorManager } from '../src/entities/actor';
+import { Caravans } from '../src/mounts/caravans';
+import { Camels } from '../src/mounts/camels';
+import { isOpenGround } from '../src/core/openGround';
+
+beforeAll(buildWorld,120000);
+beforeEach(()=>{
+  G.events=new Events();
+  G.story=new Story();
+  G.motor=null as any;
+  G.actors=new ActorManager();
+  G.happenings=null;
+});
+
+test('the last rope follows a loan, its return and the rescued camel on reload',()=>{
+  const m=new Camels(), p=new Vector3();
+  G.story.set('sleeper_defeated');
+  G.events.emit('story:cue',{id:'epilogue_borrowed_camel'});
+  const loan=m.storyLead!;
+  expect(m.canRide(loan)).toBe(false);
+  expect(m.getLeadHalter(p)).toBe(true);
+  expect(Math.hypot(p.x+11.25,p.z-51.45)).toBeLessThan(1.7);
+  for(let i=-3;i<=3;i++)for(let j=-5;j<=5;j++) {
+    const x=loan.pos.x+i*.4,z=loan.pos.z+j*.4;
+    expect(isOpenGround(x,G.terrain.heightAt(x,z),z)).toBe(true);
+  }
+  const stray=m.spawn({x:-68,z:121,role:'stray',seed:hashString('lost_camel_oldsalt')});
+  stray.playerRiding=true;
+  G.story.set('caravans_return');
+  G.events.emit('story:cue',{id:'old_salt_reunion'});
+  expect(stray.remove).toBeFalsy();
+  expect(m.storyLead).toBe(loan);
+  stray.playerRiding=false;
+  m.update(.51);
+  expect(loan.remove&&stray.remove).toBe(true);
+  const salt=m.storyLead!;
+  expect(salt.displayName).toBe('Old Salt');
+  G.events.emit('story:cue',{id:'epilogue_old_salt'});
+  expect(m.storyLead).toBe(salt);
+  const save=m.saveState();
+  expect(save?.x).toBeCloseTo(m.owned!.pos.x,2);
+  m.dispose();
+  const fresh=new Camels();
+  fresh.loadState(save);
+  fresh.update(.51);
+  expect(fresh.storyLead?.seed).toBe(salt.seed);
+  expect(fresh.list.filter(c=>c.seed===salt.seed)).toHaveLength(1);
+  fresh.resetState();
+  expect(fresh.getLeadHalter(p)).toBe(false);
+  fresh.dispose();
+});
+
+test('the actual string carries the wagon, shelters and waits for a clear road',()=>{
+  const strings=new Caravans();
+  G.motor={pos:new Vector3(-13,0,-69)} as any;
+  G.events.emit('story:cue',{id:'caravan_attacked',arg:'19,133'});
+  const c=strings.list.find(q=>q.underAttack)!;
+  expect(c.escort?.wheel.x).toBeCloseTo(19);
+  const run={position:{x:-13,z:-69},site:{x:-22,z:-86},heading:Math.atan2(9,17),seconds:62,
+    status:'moving',sheltered:false};
+  G.happenings={intercept:run,aftermath:[]};
+  G.story.set('sleeper_awake');
+  G.events.emit('story:cue',{id:'caravan_intercept'});
+  for(let i=0;i<=170;i++){
+    run.position.x=-13-9*i/170;run.position.z=-69-17*i/170;
+    strings.update(.1);
+    expect(c.escort?.wheel.x).toBeCloseTo(run.position.x,4);
+    expect(c.escort?.wheel.z).toBeCloseTo(run.position.z,4);
+    expect(Math.hypot(c.x-run.position.x,c.z-run.position.z)).toBeCloseTo(3.45,3);
+  }
+  expect(c.escort!.distance).toBeCloseTo(Math.hypot(9,17),3);
+  expect(strings.list.filter(q=>q.instantiated)).toEqual([c]);
+  run.sheltered=true;
+  run.status='saved';
+  G.events.emit('story:cue',{id:'caravan_intercept_saved'});
+  for(let i=0;i<90;i++)strings.update(.1);
+  expect(c.members.filter(m=>(m.actor as any)?.sitting)).toHaveLength(2);
+  expect(c.escort?.released).toBe(false);
+  G.story.set('sleeper_defeated');
+  for(let i=0;i<100;i++)strings.update(.1);
+  expect(c.escort?.released).toBe(true);
+  expect(c.members.filter(m=>(m.actor as any)?.sitting)).toHaveLength(0);
+  expect(c.escort!.distance).toBeGreaterThan(20);
+  strings.dispose();
+});
+
+test('a broken axle cannot walk away on the next caravan tick',()=>{
+  const strings=new Caravans();
+  G.motor={pos:new Vector3(19,0,133)} as any;
+  G.events.emit('story:cue',{id:'caravan_attacked',arg:'19,133'});
+  const c=strings.list.find(q=>q.underAttack)!;
+  strings.update(.2);
+  expect(c.instantiated).toBe(true);
+  G.events.emit('story:cue',{id:'caravan_grounded',arg:'19,133'});
+  G.happenings={aftermath:[{id:'caravan_attack',outcome:'lost'}]};
+  for(let i=0;i<80;i++)strings.update(.1);
+  expect(c.instantiated).toBe(false);
+  expect(strings.wagon).toBeNull();
+  expect(c.members.every(m=>m.actor===null)).toBe(true);
+  strings.dispose();
+});

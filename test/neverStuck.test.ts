@@ -487,3 +487,48 @@ describe('camels: mount, ride and step off', () => {
     } finally { camels.dispose(); }
   });
 });
+
+describe('Continue from a known stop', () => {
+  test('arrival at town and every actual bed and fire return to open ground, including after a temporary retry', () => {
+    const player = new Player(), h = player.restSave();
+    G.events.emit('world:discover', { poi: 'lastwater', name: 'Lastwater', kind: 'town', xp: 0 });
+    const town = h.save();
+    expect(town).toEqual({ stop: 'lastwater', town: true });
+    h.reset!();
+    h.load(town, { sameWorld: true });
+    expect(atOpen()).toBe(true);
+    expect(motor.pos.x).toBeCloseTo(-8, 1);
+    expect(motor.pos.z).toBeCloseTo(14, 1);
+    for (const site of REST_SITES) {
+      G.events.emit('world:interact', { id: site.id, kind: site.kind });
+      player.setRespawn(138, -178, 1);
+      const data = h.save();
+      expect(data).toEqual({ stop: site.id, town: true });
+      h.reset!();
+      motor.teleport(X, y0 + 0.02, Z);
+      h.load(data, { sameWorld: true });
+      const distance = Math.hypot(motor.pos.x - site.x, motor.pos.z - site.z);
+      expect(distance, site.id).toBeLessThanOrEqual(6.01);
+      if (site.kind === 'campfire') expect(distance).toBeGreaterThan(1.45);
+      expect(atOpen(), site.id).toBe(true);
+      expect(player.respawnPoint.x).toBeCloseTo(motor.pos.x);
+      run(0.5);
+      expect(motor.grounded, site.id).toBe(true);
+      expect(motor.rescues, site.id).toBe(0);
+      G.events.emit('world:discover', { poi: 'lastwater', name: 'Lastwater', kind: 'town', xp: 0 });
+      expect(h.save()).toEqual(data);
+    }
+  });
+
+  test('unknown stops, tampered coordinates and changed worlds leave the safe start in place', () => {
+    const player = new Player(), h = player.restSave();
+    const start = startSpot();
+    motor.teleport(start.x, start.y, start.z);
+    for (const [stop, sameWorld] of [['sleeper_crown', true], ['rest_kesh', false], [null, true]] as const) {
+      h.load({ stop, town: true, x: 138, y: 70, z: -178 }, { sameWorld });
+      expect(h.save()).toEqual({ stop: null, town: false });
+      expect(motor.pos.x).toBeCloseTo(start.x);
+      expect(motor.pos.z).toBeCloseTo(start.z);
+    }
+  });
+});
