@@ -35,6 +35,13 @@ export class Player extends Actor {
   private perfectCd = 0;
   private townKnown = false;
 
+  private protectedUntil = -1;
+
+  /** One authored landing, invalidated by the next contact even if it was a safe step. */
+  shelterLanding(seconds = 3.6) {
+    this.protectedUntil = (G.time?.now ?? 0) + seconds;
+  }
+
   constructor() {
     super();
     this.name = 'You';
@@ -42,6 +49,21 @@ export class Player extends Actor {
     this.radius = 0.4;
     this.height = 1.78;
     this.syncFromSystems();
+    G.events?.on('mount:off', () => this.shelterLanding());
+    G.events?.on('player:land', ({ impact }) => {
+      const safe = this.protectedUntil >= (G.time?.now ?? 0);
+      this.protectedUntil = -1;
+      if (safe || impact <= 28 || !this.alive || !G.rpg?.maxHp || this !== G.player) return;
+      // Impact is speed along the ground normal. A matched slide keeps the tangent and
+      // pays only for speed into the slope. A flat landing gets no free slide reduction.
+      const m = G.motor;
+      const slide = m.state === 'slide' && G.input?.held('slide');
+      const soften = slide ? Math.min(9, m.speed * 0.38) : 0;
+      const excess = impact - soften - 28;
+      if (excess <= 0) return;
+      const amount = Math.ceil(this.maxHp * Math.min(1.05, excess * excess * 0.00175));
+      this.takeDamage({ attacker: null, kind: 'fall', amount, premitigated: true } as HitInfo);
+    });
     G.events?.on('world:discover', (p) => {
       if (p.poi === 'lastwater' || p.kind === 'town') this.reachTown();
     });
