@@ -16,7 +16,7 @@ function access(id: string, face: number, steps: number, stairRise: number) {
 }
 
 /** The live prompt, steps and compass share each stair and its visible bronze socket. */
-export const MARROW_ACCESS = access('spire_wormgrave', 2.6, 15, 0.27);
+export const MARROW_ACCESS = access('spire_wormgrave', 2.6, 17, 0.27);
 export const GLASS_ACCESS = access('spire_glass', 3.9, 5, 0.21);
 export const HIGH_ACCESS = access('spire_redwall', 5.2, 6, 0.185);
 export const SPIRE_ACCESSES: readonly SpireAccess[] = [MARROW_ACCESS, GLASS_ACCESS, HIGH_ACCESS];
@@ -26,7 +26,12 @@ export function spireBase(approach: SpireAccess, height: number): number {
   return approach === HIGH_ACCESS && Math.abs(height - PULPIT_TOP) > 3 ? PULPIT_TOP : height;
 }
 
+/** Only the short low join is graded. The route then returns to the existing ash shoulder. */
+export const MARROW_TRAIL_PROFILE = [
+  [-127.16, -190.58, -3.79], [-129, -186, -3.85], [-132, -181, -4.05], [-134, -178, -5.57], [-136, -175, -6.66],
+] as const;
+
 export const MARROW_BONE_LINE = [
-  [-129, -186], [-132, -181], [-134, -178], [-136, -175], [-139, -166], [-141, -157],
+  ...MARROW_TRAIL_PROFILE.slice(1).map(([x, z]) => [x, z] as const), [-139, -166], [-141, -157],
   [-136.5, -152.75], [-136.5, -146.25], [-132, -139], [-128, -134],
 ] as const;

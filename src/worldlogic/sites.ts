@@ -142,6 +142,8 @@ export const TARGETS: TargetDef[] = [
 /** Rest points: resting refills hp + waterskin, saves, and becomes the respawn point. */
 export const ERG_REST: SiteDef = { id: 'rest_erg_runout', kind: 'campfire', prompt: 'Rest at the Erg wayfarer’s fire',
   x: -150.4, z: 159.3, r: 2.6, gate: 'none' };
+export const KESH_REST: SiteDef = { id: 'rest_kesh', kind: 'campfire', prompt: 'Rest at Kesh’s fire',
+  x: 171.6, z: 86.7, r: 2.6, gate: 'none' };
 
 export const REST_SITES: SiteDef[] = [
   { id: 'rest_lastwater', kind: 'bed', ...LASTWATER_REST, r: 2.6, gate: 'none' },
@@ -152,8 +154,8 @@ export const REST_SITES: SiteDef[] = [
   { id: 'rest_roost', kind: 'campfire', prompt: 'Rest at the Roost', x: -89, z: -195, r: 2.6, gate: 'none' },
   { id: PULPIT_HOIST.upperStop, kind: 'rest', prompt: 'Banner windlass', ...PULPIT_HOIST.board, r: 2.65, gate: 'none' },
   { id: PULPIT_HOIST.lowerStop, kind: 'rest', prompt: 'Windlass landing', ...PULPIT_HOIST.landing, r: 2.65, gate: 'none' },
-  { id: 'rest_kesh', kind: 'campfire', prompt: 'Rest at Kesh\'s fire', x: 164, z: 74, r: 2.6, gate: 'none', settle: 14 },
-  { id: 'rest_listeners', kind: 'campfire', prompt: 'Rest with the Pilgrim', x: 55, z: -140, r: 2.6, gate: 'none', settle: 8 },
+  KESH_REST,
+  { id: 'rest_listeners', kind: 'campfire', prompt: 'Rest with the Pilgrim', x: 62.8, z: -139, r: 2.6, gate: 'none' },
   { id: 'rest_hidden_pool', kind: 'campfire', prompt: 'Rest at the Hidden Pool', x: 204, z: -49, r: 2.6, gate: 'none' },
 ];
 

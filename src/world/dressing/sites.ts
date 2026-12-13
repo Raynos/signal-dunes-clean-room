@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
 import { addStaticGeometry } from '../../core/physics';
-import { ERG_REST } from '../../worldlogic/sites';
+import { ERG_REST, KESH_REST } from '../../worldlogic/sites';
 import { SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
 import { POI, ROADS } from '../zone';
 import { Area, M, S, DUST, cylGeo, sheetGeo } from './kit';
@@ -140,6 +140,16 @@ function camp(A: Area, x: number, z: number, seed: number, cols: [number, number
   banner(A, x + Math.sin(a0 + 3.4) * 5, z + Math.cos(a0 + 3.4) * 5, 5.5, cols[1], { accent: cols[0], yaw: a0, len: 2.4 });
 }
 
+function keshCamp(A: Area, x: number, z: number): void {
+  const cloth: [number, number] = [0x493730, PAL.madder];
+  campfire(A, x, z, true);
+  tent(A, x + 2.25, z + 3.35, 3.72, 2.65, 2.65, 1.7, cloth);
+  rug(A, x + 0.75, z + 1.35, 1.25, 1.85, -0.3, cloth);
+  const y = A.h(x + 2.7, z + 2.1);
+  lanternBody(A.props, x + 2.7, y + 0.19, z + 2.1, 0.8);
+  sack(A.props, x + 2.96, y, z + 2.65, 0.68, 16);
+}
+
 function standingStones(A: Area, x: number, z: number, n: number, r: number, h: number, seed: number) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + seed;
@@ -237,7 +247,10 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
   let ci = 0;
   for (const it of ((G.interact as any)?.list ?? []) as { id: string; kind: string; x: number; y: number; z: number }[]) {
     if (it.kind === 'campfire') {
-      if (it.id !== ERG_REST.id) camp(A, it.x, it.z, ++ci, it.id === 'rest_kesh' ? [0x3a2c26, 0x8f1f1a] : palettes[ci % 4], it.id === 'rest_broken_caravan' ? -1.9 : undefined);
+      if (it.id === ERG_REST.id) continue;
+      ci++;
+      if (it.id === KESH_REST.id) keshCamp(A, it.x, it.z);
+      else camp(A, it.x, it.z, ci, palettes[ci % 4], it.id === 'rest_broken_caravan' ? -1.9 : undefined);
       continue;
     }
     if (it.kind === 'caller') {

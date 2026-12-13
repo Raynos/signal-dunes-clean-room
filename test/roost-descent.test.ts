@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from 'vitest';
 import { G } from '../src/core/g';
-import { groundBelow, isOpenGround } from '../src/core/openGround';
+import { findOpenGround, groundBelow, isOpenGround } from '../src/core/openGround';
 import { HAPPENINGS } from '../src/quests/content/happenings';
 import { Story } from '../src/quests/story';
 import { PULPIT_HOIST } from '../src/world/pulpitHoist';
@@ -9,7 +9,8 @@ import { ROOST_LEE_AZIMUTH, ROOST_LEE_DECKS, ROOST_LEE_LIP, ROOST_LEE_TOE } from
 import { POI } from '../src/world/zone';
 import { Interactables } from '../src/worldlogic/interact';
 import { PulpitHoist } from '../src/worldlogic/pulpitHoist';
-import { REST_SITES } from '../src/worldlogic/sites';
+import { KESH_REST, REST_SITES } from '../src/worldlogic/sites';
+import { settle } from '../src/worldlogic/util';
 import { Routes } from '../src/worldlogic/routes';
 import { Duel } from './duel';
 import { buildWorld } from './world';
@@ -79,7 +80,8 @@ it('keeps the dry route from the hoist and climbs the real lantern stair to the 
     expect(stair.next).toMatchObject({ ...MARROW_ACCESS.top, name: 'Climb the lantern stair to the socket' });
     duel.aim.set(marker.x, stair.next.y + 1, marker.z);
     duel.walk(0, 1);
-    duel.until(() => Math.hypot(duel.motor.pos.x - marker.x, duel.motor.pos.z - marker.z) < marker.radius, 8);
+    for (let i = 0; i < 240 && Math.hypot(duel.motor.pos.x - marker.x, duel.motor.pos.z - marker.z) >= marker.radius; i++) duel.frame();
+    expect(Math.hypot(duel.motor.pos.x - marker.x, duel.motor.pos.z - marker.z), JSON.stringify(duel.motor.pos)).toBeLessThan(marker.radius);
     expect(duel.motor.pos.y).toBeCloseTo(stair.next.y, 1);
     expect(duel.motor.grounded && isOpenGround(duel.motor.pos.x, duel.motor.pos.y, duel.motor.pos.z)).toBe(true);
     expect(duel.rpg.hp).toBe(duel.rpg.maxHp);
@@ -134,7 +136,13 @@ it('takes the High Spire windlass down its checked arc and keeps an interrupted 
     duel.frame(5);
     expect(interact.useNearby(useId)).toBe(false);
     G.story.set('spire_lit:spire_redwall');
-    const route = new Routes().routeTo({ x: -8, z: 14, name: 'Return to Onnoway' })!;
+    const routes = new Routes(), onnoway = { x: -8, z: 14, name: 'Return to Onnoway' };
+    const high = HIGH_ACCESS.centre, step = HIGH_ACCESS.keyLanding;
+    duel.motor.teleport(step.x, spireBase(HIGH_ACCESS, G.terrain.heightAt(high.x, high.z)) + SPIRE_PLATFORM_RISE, step.z);
+    expect(routes.routeTo(onnoway)?.path.map(node => node.name)).toContain('Ride the Banner windlass down');
+    duel.motor.teleport(board.x, y, board.z);
+    duel.frame(2);
+    const route = routes.routeTo(onnoway)!;
     expect(route.next).toMatchObject({ name: 'Ride the Banner windlass down' });
     expect(interact.useNearby(useId)).toBe(true);
     duel.frame(113);
@@ -143,6 +151,10 @@ it('takes the High Spire windlass down its checked arc and keeps an interrupted 
     expect(duel.motor.pos.y).toBeLessThan(y - 4);
     const interrupted = save.save();
     expect(interrupted).toMatchObject({ stop: upperStop });
+    // Boot has a fresh motor and no in-flight carriage before applying the saved stop.
+    duel.motor.setExternal(false);
+    duel.motor.teleport(6, G.terrain.heightAt(6, 226), 226);
+    duel.frame();
     save.load(interrupted, { sameWorld: false });
     duel.frame(4);
     expect(duel.motor.grounded && isOpenGround(duel.motor.pos.x, duel.motor.pos.y, duel.motor.pos.z)).toBe(true);
@@ -160,4 +172,24 @@ it('takes the High Spire windlass down its checked arc and keeps an interrupted 
     duel.close();
     Object.assign(G, before);
   }
+}, 30_000);
+
+it('keeps every campfire outside the rock shells and reaches Kesh from the open south lane', () => {
+  for (const fire of REST_SITES.filter(site => site.kind === 'campfire')) {
+    const { x, z } = G.interact?.get?.(fire.id) ?? settle(fire.x, fire.z, fire.settle ?? 0);
+    const surface = G.terrain.heightAt(x, z);
+    const top = groundBelow(x, surface + 75, z, 80)!;
+    expect(top.y - surface, fire.id).toBeLessThan(2.8);
+    expect(findOpenGround(x, surface, z, fire.r, 1.5), fire.id).not.toBeNull();
+  }
+  const approach = { x: 171.8, z: 94 };
+  const duel = new Duel(approach.x, approach.z, 11, []);
+  try {
+    const fire = { ...KESH_REST, name: KESH_REST.prompt, near: KESH_REST.r };
+    expect(new Routes().routeTo(fire)?.blocked).toBe(false);
+    duel.aim.set(fire.x, G.terrain.heightAt(fire.x, fire.z) + 1.2, fire.z);
+    duel.walk(0, 1);
+    duel.until(() => Math.hypot(duel.motor.pos.x - fire.x, duel.motor.pos.z - fire.z) < fire.r! - 0.3, 5);
+    expect(duel.motor.grounded && duel.rpg.hp === duel.rpg.maxHp).toBe(true);
+  } finally { duel.close(); }
 }, 30_000);

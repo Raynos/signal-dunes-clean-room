@@ -293,6 +293,10 @@ export class Singer extends Actor {
     return this.mode === 'riding';
   }
 
+  get callerSpot(): Readonly<{ x: number; z: number }> | null {
+    return this.mode === 'called' || this.mode === 'boss' ? this.callPt : null;
+  }
+
   /** Call it to a point in loose sand (the Caller). It arrives in ~12-20 s and passes alongside. */
   callTo(x: number, z: number, opts?: { boss?: boolean }): boolean {
     if (this.hasPlayer) return false;

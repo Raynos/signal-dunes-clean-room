@@ -129,6 +129,7 @@ function doorOpen(id: string): boolean {
 export class Routes {
   private readonly edgeCosts = new Map<number, number>();
   private cache: { origin: RoutePoint; final: RoutePoint; route: RouteView; revision: string } | null = null;
+  private callerCache: { origin: Place; spot: RoutePin | null } | null = null;
 
   readonly floors = ROUTE_FLOORS;
   readonly roads = ROAD_POINTS;
@@ -184,6 +185,30 @@ export class Routes {
   walk(from: Place, to: Pick<Place, 'x' | 'z'>, wide = false): RoutePoint[] {
     const goal = point(to.x, to.z, 'Destination');
     return this.surfacePath(from, goal, wide) ?? [];
+  }
+
+  /** Find sand broad enough for the Singer's pass and reachable from the Sink rim. */
+  callerGround(): RoutePin | null {
+    const m = G.motor?.pos, nav = G.singer?.nav;
+    if (!m || !nav?.built || G.dungeon?.inside) return null;
+    const cached = this.callerCache;
+    if (cached && dist3(m, cached.origin) < 1.8) return cached.spot;
+    const origin = { x: m.x, y: m.y, z: m.z };
+    const save = (spot: RoutePin | null) => { this.callerCache = { origin, spot }; return spot; };
+    const sand = (x: number, z: number) => !!G.terrain?.isLooseSand(x, z) && nav.sandClear(x, z) >= 7;
+    const name = 'Find open sand to plant the Caller';
+    if (sand(m.x, m.z)) return save({ ...origin, name, near: 2.2 });
+    const bearing = Math.atan2(m.z - SINK.z, m.x - SINK.x);
+    const known: RoutePoint[] = [];
+    for (const radius of [7, 12, 19, 27, 36, 46]) for (const turn of [0, -1, 1, -2, 2, -3, 3, 4]) {
+      const a = bearing + turn * Math.PI / 4;
+      const x = m.x + Math.cos(a) * radius, z = m.z + Math.sin(a) * radius;
+      if (!sand(x, z)) continue;
+      const patch = { ...point(x, z, name), near: 2.2 };
+      if (this.clear(origin, patch)) return save(patch);
+      if (known.length < 4) known.push(patch);
+    }
+    return save(known.find(p => this.surfacePath(origin, p)) ?? null);
   }
 
   private build(from: RoutePoint, final: RoutePoint, mounted: boolean): RouteView {
@@ -292,7 +317,9 @@ export class Routes {
     if (!G.story?.has?.('spire_lit:spire_redwall') || from.y < mesa.top - 4 || dist2(from, mesa) > mesa.rx + 7 ||
       (final.y > mesa.top - 8 && dist2(final, mesa) < mesa.rx + 4)) return null;
     const board = point(lift.board.x, lift.board.z, 'Ride the Banner windlass down', lift.board.y);
-    const stairs = this.surfacePath(from, board);
+    // The rim is mesh stone above the underlying heightfield. Use the summit's
+    // actual walking plane when the ordinary ground samples drop below it.
+    const stairs = this.surfacePath(from, board) ?? this.walkInside(from, board);
     if (!stairs) return null;
     return { path: [...stairs, point(lift.landing.x, lift.landing.z, 'Leave the windlass landing')], board };
   }

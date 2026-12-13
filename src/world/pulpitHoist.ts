@@ -21,3 +21,7 @@ export const PULPIT_HOIST = {
 export function isPulpitHoistStop(id: string): boolean {
   return id === PULPIT_HOIST.upperStop || id === PULPIT_HOIST.lowerStop;
 }
+
+export function onPulpitDock(point: { y: number }): boolean {
+  return Math.abs(point.y - PULPIT_HOIST.board.y) < 0.9;
+}

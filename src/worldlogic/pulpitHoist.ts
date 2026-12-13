@@ -4,7 +4,7 @@ import { smoothstep } from '../core/math';
 import { findOpenGround, onTerrain, type Spot } from '../core/openGround';
 import { raycastWorld } from '../core/physics';
 import { saveGame } from '../rpg/save';
-import { PULPIT_HOIST } from '../world/pulpitHoist';
+import { onPulpitDock, PULPIT_HOIST } from '../world/pulpitHoist';
 import type { Interactables } from './interact';
 
 const { board, overhang, landing, upperStop, lowerStop, useId, yaw } = PULPIT_HOIST;
@@ -36,6 +36,8 @@ export class PulpitHoist {
         Math.hypot(a.pos.x - board.x, a.pos.z - board.z) < 8) && !G.trials?.current && !G.dungeon?.inside;
   }
 
+  get inTransit(): boolean { return !!this.motion && !this.motion.returning; }
+
   private checkpoint(id: string): void {
     G.events?.emit('world:interact', { id, kind: 'rest' });
     saveGame();
@@ -66,7 +68,7 @@ export class PulpitHoist {
       this.occupied();
       return false;
     }
-    const upper = findOpenGround(board.x, board.y, board.z, 1.65, 0, onTerrain);
+    const upper = findOpenGround(board.x, board.y, board.z, 1.65, 0, onPulpitDock);
     if (!upper) return false;
     const start = m.pos.clone(), dock = vector(upper), to = vector(foot);
     const edge = new Vector3(overhang.x, dock.y + 0.12, overhang.z);
@@ -131,8 +133,8 @@ export class PulpitHoist {
 
   private reset(): void {
     if (this.motion && !this.motion.visible) G.events?.emit('ui:fade', { to: 0, dur: 0.45 });
+    this.carriage.copy(this.motion?.dock ?? board);
     this.motion = null;
-    this.carriage.copy(board);
     this.moveVisual?.(this.carriage);
   }
 }

@@ -767,7 +767,7 @@ const ch9: QuestDef = {
     },
     {
       id: 'call', title: 'Call the Singer', setPiece: true,
-      journal: 'It is walking toward Lastwater. Nothing on legs can catch it. The Singers have been fighting it forever.',
+      journal: 'It is walking toward Lastwater. Find open sand away from the Sink’s stone rim and hold Interact to plant the Caller. Give the Singer room to surface beside you.',
       objectives: [
         { type: 'flag', flag: 'singer_finale_called', text: 'Plant the Caller in open sand' },
         { type: 'ride', mount: 'singer', text: 'Climb onto the Singer' },
