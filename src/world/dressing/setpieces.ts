@@ -12,6 +12,7 @@ import { Area, M, S, DUST, curve, cylGeo, sheetGeo, tubeGeo } from './kit';
 import { PAL, banner, cairn, campfire, fence, goods, lanternBody, palm, rack, reeds, signpost, tent } from './furniture';
 import { buildRoostDescent } from './roostDescent';
 import { buildPulpitHoist } from './pulpitHoist';
+import { buildErgHaulway } from './ergHaulway';
 import { makeWater } from './water';
 import { crown, outcrop } from './fulgurite';
 
@@ -298,6 +299,7 @@ function climbStages(A: Area, id: string) {
 }
 
 export function buildSetPieces(parent: THREE.Object3D): void {
+  buildErgHaulway(parent);
   const r = rng(909);
   const grave = new Area('wormgrave', 303, DUST.ash, 'tan');
   wormgrave(grave);

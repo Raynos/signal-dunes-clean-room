@@ -1,4 +1,5 @@
 import type { GrapplePoint } from '../combat/grapplePoints';
+import { COMBAT_TUNING } from '../combat/tuning';
 import { G } from '../core/g';
 import { catmullRom2 } from '../core/math';
 import { raycastWorld } from '../core/physics';
@@ -8,7 +9,7 @@ import { CLIMBS, climbFoot, PULPIT_GATE } from '../world/climbs';
 import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
 import type { Waypoint } from '../quests/questSystem';
 import type { CaravanIntercept } from '../quests/happenings';
-import { DUNGEON_SITES } from './sites';
+import { DUNGEON_SITES, ERG_REST } from './sites';
 import { watchChuteSpine } from '../world/dressing/watchChute';
 import { ERG_RUNOUT, RAZOR_RIDE_STOP, RAZOR_TRAIL, RAZOR_WAYMARKS, THREADNEEDLE_TRAVERSE, razorTrailDistance, threadneedleTraverseDistance } from '../world/razorTrail';
 import { PULPIT_HOIST } from '../world/pulpitHoist';
@@ -20,6 +21,7 @@ import { MIRROR_RADIUS, WELL_RADIUS, waterLevel } from '../world/waterLevel';
 import { PEN } from '../mounts/data';
 import { CRADLE_DRAW } from '../world/cradleDraw';
 import { UNDERTOW_MARKS, UNDERTOW_TURNS } from '../world/undertow';
+import { ERG_HAULWAY } from '../world/ergHaulway';
 
 export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
 export interface RoutePin { x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
@@ -227,7 +229,8 @@ export class Routes {
       (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
     const direct = c?.route.next;
-    const preciseTurn = direct?.id === 'cradle_draw' || direct?.id === 'razor_downhill' || direct?.name === 'Dismount and climb the windward shoulder';
+    const preciseTurn = direct?.id === 'cradle_draw' || direct?.id === 'razor_downhill' || direct?.id?.startsWith('erg_haul_') ||
+      direct?.name === 'Dismount and climb the windward shoulder';
     const cacheRange = preciseTurn ? .55 : from.floor === 'surface' ? 4 : 1.75;
     if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && final.near === c.final.near && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < cacheRange && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
       return c.route;
@@ -447,6 +450,8 @@ export class Routes {
   }
 
   private ergApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; action?: RoutePoint } | null {
+    const haulway = this.ergHaulway(from, final, mounted);
+    if (haulway) return haulway;
     if (dist2(final, POI.spire_erg) > 32) return null;
     const lowerBank = from.x > -124 && from.z < 124.5 && from.z > 114 && from.y < 26;
     const runout = lowerBank ? null : this.ergRunout(from, final, mounted, !mounted && this.onThreadneedleFace(from));
@@ -481,6 +486,37 @@ export class Routes {
     path.push(...ridge.path);
     const arrival = this.ergRunout(path.at(-1)!, final, false, true);
     return arrival ? { path: [...path, ...arrival], action: ridge.action } : null;
+  }
+
+  private ergHaulway(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; action?: RoutePoint } | null {
+    const { foot, shelf, deck, transfer, crest } = ERG_HAULWAY;
+    if (from.x < -210 || from.x > -175.5 || from.z < 196 || from.z > 233 || from.y > 30 ||
+      (dist2(final, POI.spire_erg) > 19 && dist2(final, ERG_REST) > 3)) return null;
+    if (final.y < 17) return null;
+    const range = G.rpg?.getWeapon?.('whip')?.grappleRange;
+    if (!range) return null;
+    const points = G.grapplePoints;
+    const grips = [shelf, transfer, crest].map(({ id }) => points?.list.find((p: GrapplePoint) => p.src === id && p.enabled));
+    if (!points || !grips.every((p): p is GrapplePoint => !!p)) return null;
+    const names = ['Lash to the survey ring', 'Lash to the haulers’ deck', 'Lash to the upper bank'];
+    const turns = grips.map((p, i) => ({ ...point(p.pos.x, p.pos.z, names[i], p.pos.y, 'surface'), id: p.src }));
+    const boardY = surfaceY(deck.x, deck.z) + deck.lift;
+    const high = dist2(from,deck) < 6 && from.y > boardY - 1.3;
+    const middle = dist2(from,shelf) < 7.6 && from.z < 213 && from.y > surfaceY(shelf.x,shelf.z) - 1;
+    const rung = high ? 2 : middle ? 1 : 0;
+    const action = turns[rung];
+    const path = [...turns.slice(rung), final];
+    if (!mounted && dist2(from,action) < range - .5) {
+      const hand = grips[rung].pos.clone().set(from.x, from.y + COMBAT_TUNING.whipHandHeight, from.z);
+      if (points.clear(hand, grips[rung])) return { path, action };
+    }
+    const toe = { ...point(foot.x, foot.z, 'Reach the striped posts in the wash'), id: 'erg_haul_foot' };
+    if (mounted && dist2(from,toe) < 2.6 && (G.terrain?.slopeAt(from.x,from.z) ?? Infinity) < .52) {
+      return { path:[toe,...path], action:{ ...from, name:'Dismount at the striped posts', id:toe.id } };
+    }
+    if (rung !== 0 || from.y > 7) return null;
+    const walk = this.surfacePath(from, toe, mounted);
+    return walk ? { path: [...walk, ...path] } : null;
   }
 
   private cradleApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[] } | null {
