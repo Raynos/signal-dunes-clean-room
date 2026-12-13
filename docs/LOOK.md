@@ -481,3 +481,7 @@ The [left turn and returning sun](look/critic/r21/README.md#looking-back-through
 ## The water carrier’s way
 
 [Ten treads, six patches of runners, the wet bank and the cost of the crowd](look/critic/r22/README.md). §§4.2–4.6, 6.1–6.8. Compare the first attempt at the landing under a low camera with a walk in both directions. The first collision solution stopped the capsule despite the apparent low rise. Drive the Rapier character through the finished version at three update rates. Walk back through the gate to see the shadow cost of the new shoots. The clothing index in `e8699ad` belongs with §§1.4 and 7.10–7.12. Its commit subject cites the dust section in error.
+
+## Setting down and pouring
+
+[The water seller and the market floor](look/critic/r23/README.md) · §§2.4, 4.3–4.5, 4.9, 6.7 and 8.2. Check both static and moving contact at the well. A vessel can reach its correct position and point the wrong way. Track the foot as well as the outlet of the serving jug. Both camera sizes found a minimum clearance of 41.5 mm after the wrist change.
