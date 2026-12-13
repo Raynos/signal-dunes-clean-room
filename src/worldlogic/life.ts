@@ -294,6 +294,11 @@ export class LastwaterLife {
       const atBank = index === 1 && !npc.path.moving && Math.hypot(npc.pos.x - FENN_BANK.x, npc.pos.z - FENN_BANK.z) < 1.05;
       npc.workTarget = atCounter ? FENN_ATTENTION : atBank ? { x: -22, z: 20 } : null;
     }
+    if (id === 'nettle') {
+      const atBench = index === 0 && npc.pos.distanceToSquared(npc.home) < .68 ** 2;
+      const atRack = index === 2 && Math.hypot(npc.pos.x + 24.8, npc.pos.z - 3.5) < 1;
+      npc.workTarget = npc.path.moving ? null : atBench ? { x: -22.6, z: .2 } : atRack ? { x: -23.6, z: 4.9 } : null;
+    }
     const waitingForAnvil = id === 'brask' && index === 1 && !atForge;
     npc.task = id === 'rahe' && this.elapsed < this.countUntil ? 'scratch_name'
       : waitingForAnvil ? job.task : dest?.[2] ?? job.task;
