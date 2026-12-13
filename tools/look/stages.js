@@ -1991,7 +1991,7 @@ MEDIA_SHOTS.push({
 // The same last steps before Rahe, then both sides of the public front.
 MEDIA_SHOTS.push({
   id:'proof/warden-hall', hour:'golden', keep:true,
-  sequence:['arrival','tally','porch','east','west','return','night'],
+  sequence:['arrival','tally','porch','east','west','return','night','ledger'],
   async setup(M,A) {
     A.story('main_02_lastwater:warden');
     A.place(-8,14,A.face(-8,14,-4,4));
@@ -2006,8 +2006,10 @@ MEDIA_SHOTS.push({
       west:[[-10.09,-11.27,3.82],[-3.44,-10.75,-.12],55],
       return:[[-3.08,-11.19,.01],[-7.19,-12.15,9.27],57],
       night:[[-5.52,-11.22,8.72],[-2.8,-11.48,1.33],58],
+      ledger:[[-4.21,-11.51,1.47],[-3.48,-11.83,-.75],54],
     };
     if(key==='night') await A.hour('night');
+    if(key==='ledger') await A.hour('golden');
     if(key==='tally'){
       A.place(-4.98,7.51,A.face(-4.98,7.51,-4,4));
       A.g.events.emit('story:cue',{id:'rahe_counts'});
