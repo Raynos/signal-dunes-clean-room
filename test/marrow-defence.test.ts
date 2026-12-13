@@ -38,8 +38,15 @@ it('protects a spent shot and an injured guard during a change of watch',()=>{
   expect(defenders[2].mode).toBe('return');
 });
 
-it.each([false,true])('keeps each new wave in play, reversing at the warning %s',(react)=>{
+it.each([[false,false],[true,false],[true,true]])('keeps each wave in play, reverse %s, first Voice %s',(react,burst)=>{
   const d=duel=new Duel(-125,-123,6);
+  let firstHits=0,casts=0;
+  if(burst) {
+    G.events.emit('story:flag',{flag:'ult_signal_burst',value:true});
+    G.events.emit('world:spire',{id:'spire_erg',lit:true});
+    G.events.on('combat:hit',e=>{if(e.attacker===d.player)firstHits++;});
+    G.events.on('fx:spawn',e=>{if(e.kind==='signal_burst')casts++;});
+  }
   const step=MAIN_QUEST.find(q=>q.id==='main_04_bones')!.steps.find(s=>s.id==='hold')!;
   const obj=step.objectives[0];
   if(obj.type!=='defend')throw Error('No defence');
@@ -57,6 +64,7 @@ it.each([false,true])('keeps each new wave in play, reversing at the warning %s'
       const actors=d.spawner.spawnGroup(w.enemy,w.count,w.origin!.x,w.origin!.z,w.r,{level:6,rank:w.rank,tag:MARROW_HOLD,aggro:true});
       for(const a of actors)alive.set(a.id,w.at);
     }
+    if(burst&&i%15===0&&(casts>0||enemies.some(e=>e.alive&&e.pos.distanceTo(p)<5)))d.tap('skill3');
     const danger=G.threats.warnings.find((w:{kind:string,remaining:number})=>
       ['dive','charge','javelin','leap'].includes(w.kind)&&w.remaining<.28);
     if(react&&danger&&i>=nextTurn){
@@ -79,6 +87,12 @@ it.each([false,true])('keeps each new wave in play, reversing at the warning %s'
     if(!d.player.alive)break;
   }
   if(process.env.DUEL_TRACE)console.log('Pressure',peak,d.received,d.rpg.hp,entered,attacked,G.time.now,turns,far);
+  if(burst) {
+    expect(casts).toBe(1);
+    expect(firstHits).toBeGreaterThan(0);
+    expect(d.rpg.skillReady('signal_burst')).toBe(false);
+    if(process.env.DUEL_TRACE)console.log('First Voice',firstHits,d.rpg.cooldownLeft('signal_burst'),d.rpg.counters.kills);
+  }
   expect(peak).toBe(5);
   expect(tokenPeak.total).toBe(2);
   expect(entered).toEqual(new Set(waves.map(w=>w.at)));

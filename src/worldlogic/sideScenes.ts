@@ -23,7 +23,7 @@ const SCENES: readonly Omit<SideScene, 'active'>[] = [
   { id: 'imra_lead_rope', quest: 'side_lost_string', x: -14, z: 51, model: 'old_salt_trace', description: 'The repaired trace is hanging at the gate.' },
   { id: 'onnoway_rubbing_board', quest: 'side_rubbings', x: -15.8, z: -7.4, model: 'rubbing_wall', description: 'A long rubbing joins the marks from the twelve tablets.' },
   { id: 'jun_tally', quest: 'side_cutters', x: 103.8, z: 129.1, model: 'cutter_spear_rack', description: 'Two tools are at work. Ilo’s place is laid out by the lamp.' },
-  { id: 'kesh_changed_flag', quest: 'side_hole_in_flag', x: 170.3, z: 75.8, model: 'plain_flag', description: 'Kesh has raised an undyed flag above his fire.' },
+  { id: 'kesh_changed_flag', quest: 'side_hole_in_flag', x: 170.4, z: 83.8, model: 'plain_flag', description: 'Kesh has raised an undyed flag above his fire.' },
   { id: 'ysolde_restored_nests', quest: 'side_kite_eggs', x: -91.3, z: -197, model: 'aerie_nest', description: 'Ysolde has lined a place for the returned eggs.' },
   { id: 'pilgrim_bell', quest: 'side_vigil', x: 60, z: -143, model: 'vigil_bell', description: 'The bell’s echo can be heard among the standing stones.' },
   { id: 'rahe_courier_name', quest: 'found_sealed_letter', x: -1, z: 3, model: 'courier_ledger', description: 'Rahe wrote Mardin’s name in the ledger with a full line to himself.' },
