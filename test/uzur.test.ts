@@ -228,6 +228,32 @@ describe('stride',()=>{
   },30000);
 });
 describe('stride reactions',()=>{
+  it('turns a stranded final wrist off the plateau onto reachable sand',()=>{
+    // Interrupted westward pursuit, turned back along the side of the
+    // plateau. The old stance kept the only surviving arm on its rim.
+    start(ids.slice(1,4),{x:16.730762,z:-128.599266,yaw:-1.957});
+    d.motor.teleport(39.79,G.terrain.heightAt(39.79,-117.59)+.1,-117.59);
+    const wrist=u.contacts[0];
+    let seconds=0,low=0,high=0,change=0;
+    for(let i=0;i<30*29 && d.player.alive;i++){
+      const yaw=u.yaw;
+      d.frame();
+      change=Math.max(change,Math.abs(angleDelta(yaw,u.yaw))/d.dt);
+      if(wrist.y>9)high++;
+      if(u.move==='walk' || wrist.y>G.terrain.heightAt(wrist.x,wrist.z)+5.2 ||
+         !G.terrain.isLooseSand(wrist.x,wrist.z))continue;
+      if(!seconds)seconds=G.time.now;
+      if(++low>=45)break;
+    }
+    trace('replant',seconds,change,point(wrist),low);
+    expect(high).toBeGreaterThan(40);
+    expect(change).toBeLessThan(.16);
+    expect(low).toBeGreaterThanOrEqual(45);
+    expect(seconds).toBeLessThan(25);
+    expect(G.terrain.slopeAt(wrist.x,wrist.z)).toBeLessThan(.55);
+    expect(d.motor.rescues).toBe(0);
+  },30000);
+
   it.each([true,false])('the fall waits at the old footprint, archer moved %s',moving=>{
     start([]);
     d.motor.teleport(-4,G.terrain.heightAt(-4,-64)+.15,-64);
