@@ -16,7 +16,7 @@ import type { AudioApi, LoopHandle, MusicState, PlayOpts } from '../core/contrac
 import { BufferBank, PRIO, sfxKey } from './bank';
 import { SFX, SFX_IDS, varCount } from './sfx';
 import type { Recipe } from './sfx';
-import { Music } from './music';
+import { FIRST_SCORE_SCENE, Music, type ScoreScene } from './music';
 import { Ambience } from './ambience';
 import type { AmbLayer } from './ambience';
 
@@ -120,6 +120,10 @@ export class AudioEngine implements AudioApi {
   private ambBus!: GainNode;
   private musicBus!: GainNode;
   private musicDuck!: GainNode;
+  private musicWetBus!: GainNode;
+  private musicWetDuck!: GainNode;
+  private sfxWetBus!: GainNode;
+  private ambWetBus!: GainNode;
   private verbSend!: GainNode;
   private smallIn!: GainNode;
   private largeIn!: GainNode;
@@ -144,6 +148,7 @@ export class AudioEngine implements AudioApi {
   private autoMusic: MusicState | null = null;
   private pin: MusicState | null = null;
   private lastFade = 2;
+  private scoreScene: Readonly<ScoreScene> = FIRST_SCORE_SCENE;
 
   // Scratch spatial result (no per-play allocation for the math).
   private _g = 0;
@@ -248,6 +253,14 @@ export class AudioEngine implements AudioApi {
 
     // Reverb: two generated impulses, crossfaded by space.
     this.verbSend = ctx.createGain();
+    this.sfxWetBus = ctx.createGain();
+    this.ambWetBus = ctx.createGain();
+    this.musicWetBus = ctx.createGain();
+    this.musicWetDuck = ctx.createGain();
+    this.sfxWetBus.connect(this.verbSend);
+    this.ambWetBus.connect(this.verbSend);
+    this.musicWetDuck.connect(this.musicWetBus);
+    this.musicWetBus.connect(this.verbSend);
     this.smallIn = ctx.createGain();
     this.largeIn = ctx.createGain();
     const ret = ctx.createGain();
@@ -271,7 +284,8 @@ export class AudioEngine implements AudioApi {
     this.applyVolumes();
 
     this.bank = new BufferBank(ctx);
-    this.score = new Music(ctx, this.musicDuck, this.verbSend, this.bank);
+    this.score = new Music(ctx, this.musicDuck, this.musicWetDuck, this.bank);
+    this.score.setScene(this.scoreScene);
     this.amb = new Ambience(ctx, this.ambBus, this.bank, (id, vol, pan, dist) => this.playAmbient(id, vol, pan, dist));
     this.amb.set(this.ambTarget);
 
@@ -330,10 +344,10 @@ export class AudioEngine implements AudioApi {
       const v = this.volumes;
       const c = (x: number) => (Number.isFinite(x) ? Math.max(0, Math.min(1.5, x)) : 1);
       this.master.gain.setTargetAtTime(c(v.master), now, 0.03);
-      this.musicBus.gain.setTargetAtTime(c(v.music), now, 0.03);
-      this.sfxBus.gain.setTargetAtTime(c(v.sfx), now, 0.03);
+      for (const bus of [this.musicBus, this.musicWetBus]) bus.gain.setTargetAtTime(c(v.music), now, .03);
+      for (const bus of [this.sfxBus, this.sfxWetBus]) bus.gain.setTargetAtTime(c(v.sfx), now, .03);
       this.uiBus.gain.setTargetAtTime(c(v.sfx), now, 0.03);
-      this.ambBus.gain.setTargetAtTime(c(v.sfx) * AUDIO_TUNE.ambience, now, 0.03);
+      for (const bus of [this.ambBus, this.ambWetBus]) bus.gain.setTargetAtTime(c(v.sfx) * AUDIO_TUNE.ambience, now, .03);
     } catch (err) {
       this.warnOnce('vol', err);
     }
@@ -389,15 +403,12 @@ export class AudioEngine implements AudioApi {
   duckMusic(amount: number, hold = 0.15): void {
     if (!this.ctx || !(amount > 0)) return;
     const now = this.ctx.currentTime;
-    const g = this.musicDuck.gain;
     const target = 1 - 0.5 * Math.min(1, amount);
-    try {
-      g.cancelScheduledValues(now);
-      g.setValueAtTime(Math.min(g.value, 1), now);
-      g.setTargetAtTime(target, now, 0.015);
-      g.setTargetAtTime(1, now + hold + amount * 0.35, 0.45);
-    } catch {
-      /* ignore */
+    for (const { gain } of [this.musicDuck, this.musicWetDuck]) {
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(Math.min(gain.value, 1), now);
+      gain.setTargetAtTime(target, now, .015);
+      gain.setTargetAtTime(1, now + hold + amount * .35, .45);
     }
   }
 
@@ -443,6 +454,11 @@ export class AudioEngine implements AudioApi {
     this.autoMusic = state;
     this.lastFade = fade;
     this.applyMusic(fade);
+  }
+
+  setScoreScene(scene: Readonly<ScoreScene>): void {
+    this.scoreScene = scene;
+    this.score?.setScene(scene);
   }
 
   private applyMusic(fade: number): void {
@@ -569,7 +585,7 @@ export class AudioEngine implements AudioApi {
       const s = ctx.createGain();
       s.gain.value = send;
       tail.connect(s);
-      s.connect(this.verbSend);
+      s.connect(bus === this.ambBus ? this.ambWetBus : this.sfxWetBus);
       nodes.push(s);
     }
     const t = now + delay;
@@ -747,7 +763,7 @@ export class AudioEngine implements AudioApi {
       const s = ctx.createGain();
       s.gain.value = R.send ?? 0.12;
       tail.connect(s);
-      s.connect(this.verbSend);
+      s.connect(this.sfxWetBus);
       l.send = s;
     }
     const nodes: AudioNode[] = [g, f];

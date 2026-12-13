@@ -14,6 +14,7 @@ import { BOSSES, ELITES, ENEMY, ENEMIES, WEAPON, enemyBase } from '../world/cast
 import type { EnemyDef, WeaponClass } from '../world/cast';
 import { AudioEngine } from './audio';
 import type { ReverbSpace } from './audio';
+import { ROAD_VOICES, VOICE_SPIRE, spireVoice } from './voices';
 
 // ---------------------------------------------------------------------------------------------
 // State
@@ -35,7 +36,7 @@ const S = {
   weatherI: 0,
   mood: 'day',
   grappleRelease: -99,
-  spireIgnited: -99,
+  spireIgnited: new Map<string, number>(),
   weaponCls: '' as WeaponClass | '',
   holstered: true,
   ambTimer: 0,
@@ -233,11 +234,19 @@ function around(dist: number): Vec3Like {
   return { x: L.x + Math.cos(a) * dist, y: L.y + 30, z: L.z + Math.sin(a) * dist };
 }
 
-function spireIgnite(pos: Vec3Like | null) {
-  if (S.t - S.spireIgnited < 5) return;
-  S.spireIgnited = S.t;
-  play('spire_ignite', pos ?? undefined, 1);
-  engine()?.duckMusic(1, 4);
+function spireIgnite(id: string, pos: Vec3Like | null) {
+  if (S.t - (S.spireIgnited.get(id) ?? -99) < 5) return;
+  S.spireIgnited.set(id, S.t);
+  const voice = spireVoice(id);
+  play('spire_ignite', pos, voice ? .61 : .9);
+  if (voice) play(`voice_call_${voice}`, pos, 1.12, 1, .24);
+  engine()?.duckMusic(1, 4.9);
+}
+
+function spirePosition(id: string): Vec3Like | null {
+  const p = POI[id];
+  if (!p) return null;
+  return { x: p.x, y: (G.terrain?.heightAt(p.x, p.z) ?? playerPos()?.y ?? 0) + 8, z: p.z };
 }
 
 function stopLoop(h: LoopHandle | null, fade = 0.4): null {
@@ -470,9 +479,8 @@ export function installAudioDirector(): void {
       S.bossWakeUntil = S.t + 45; // swell, then held silence until the fight starts
       resolveMusic(true);
     } else if (e.id.startsWith('spire_ignite')) {
-      const sid = e.arg ?? e.id.split(':')[1];
-      const poi = sid ? POI[sid] : undefined;
-      spireIgnite(poi ? { x: poi.x, y: (playerPos()?.y ?? 0) + 25, z: poi.z } : null);
+      const id = e.arg ?? e.id.split(':')[1] ?? '';
+      spireIgnite(id, spirePosition(id));
     } else if (e.id.startsWith('spire_charge')) play('spire_charge');
   });
 
@@ -498,8 +506,7 @@ export function installAudioDirector(): void {
   });
   on('world:spire', (e) => {
     if (!e.lit) return;
-    const poi = POI[e.id];
-    spireIgnite(poi ? { x: poi.x, y: (playerPos()?.y ?? 0) + 25, z: poi.z } : null);
+    spireIgnite(e.id, spirePosition(e.id));
   });
   on('world:happening', (e) => {
     if (e.phase === 'start') {
@@ -663,7 +670,9 @@ function wantedMusic(): [MusicState, number] {
   const t = S.t;
   if (t < S.victoryUntil) return ['victory', 3];
   if (t < S.bossWakeUntil) return ['boss_wake', 0.8];
-  if (S.bossPhase >= 1) return [S.bossFinal ? 'boss_final' : 'boss', 1.2];
+  const cantor = G.dungeon?.cantor;
+  if (cantor?.engaged) return [cantor.phase >= 3 ? 'boss_final' : 'boss', .75];
+  if (G.boss?.active) return [S.bossFinal ? 'boss_final' : 'boss', 1.2];
   if (S.riding === 'singer') return ['singer', 4];
   if (S.inCombat || t - S.combatEnded < 4) {
     const elite = S.elites.size > 0 || (!!S.happening && S.inCombat);
@@ -680,9 +689,21 @@ function wantedMusic(): [MusicState, number] {
 function resolveMusic(force = false) {
   try {
     const [state, fade] = wantedMusic();
+    const e = engine();
+    if (e) {
+      const p = playerPos();
+      let voices = 0;
+      ROAD_VOICES.forEach((voice, i) => {
+        if (G.story?.has?.(`spire_lit:${VOICE_SPIRE[voice]}`)) voices |= 1 << i;
+      });
+      e.setScoreScene({
+        biome: p ? biomeAt(p.x, p.z) : 'road', voices,
+        room: G.dungeon?.room?.id ?? '', cantor: !!G.dungeon?.cantor?.engaged,
+        encounter: G.threats?.duel?.eliteId ?? '', cores: G.boss?.brokenLegs ?? 0,
+      });
+    }
     if (!force && state === S.lastMusic) return;
     S.lastMusic = state;
-    const e = engine();
     if (e) e.setAutoMusic(state, fade);
     else if (G.audio && G.audio.music !== state) G.audio.setMusic(state, fade);
   } catch (err) {
