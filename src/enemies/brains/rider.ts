@@ -121,6 +121,20 @@ function setupPatrol(e: Enemy, s: S): void {
     s.ax = e.home.x + Math.sin(a) * 20; s.az = e.home.z + Math.cos(a) * 20;
     s.bx = e.home.x - Math.sin(a) * 20; s.bz = e.home.z - Math.cos(a) * 20;
   }
+  // The two western lances patrol adjacent bends with their turn on
+  // paved ground. Extending a 28 m tangent toward the windlass put both
+  // within a charge of someone arriving from the mountain. Keep the
+  // eastern riders beyond the captain's turning circle as well.
+  if(e.pointId==='rdr_rw_3'){
+    s.ax=108;s.az=13.64;
+    s.bx=78;s.bz=14.76;
+  } else if(e.pointId==='rdr_rd_1'){
+    s.ax=125;s.az=3.59;
+    s.bx=103;s.bz=15.95;
+  } else if(e.pointId==='rdr_rw_2'){
+    s.ax=244;s.az=-.64;
+    s.bx=222;s.bz=-3;
+  }
   s.patrol = true;
 }
 

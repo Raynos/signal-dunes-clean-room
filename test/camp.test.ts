@@ -3,6 +3,7 @@ import { afterEach,beforeAll,expect,it } from 'vitest';
 import { G } from '../src/core/g';
 import { addStaticBox,initPhysics } from '../src/core/physics';
 import { PULPIT_HOIST } from '../src/world/pulpitHoist';
+import { Story } from '../src/quests/story';
 import { SPAWN_POINTS } from '../src/enemies/spawnTable';
 import { validSpawn } from '../src/enemies/util';
 import { surveyHeightAt, TerrainData } from '../src/world/height';
@@ -15,11 +16,12 @@ beforeAll(async()=>{
   G.scene=new Scene();
   G.terrain=new TerrainData();
   await initPhysics();
+  addStaticBox(190,-1,-2,57,1,42);
   addStaticBox(100,-1,132,44,1,44);
   addStaticBox(-64,-1,-184,60,1,54);
   G.physics.step();
 },30000);
-afterEach(()=>{d?.close();d=undefined;G.interact=G.happenings=undefined;});
+afterEach(()=>{d?.close();d=undefined;G.interact=G.happenings=G.story=undefined;});
 
 it.each([[98.75,132.84],[104,129]])('a grazing Strider leaves the fire at %s, %s alone',(x,z)=>{
   d=new Duel(x,z,8);
@@ -119,20 +121,43 @@ it('keeps the windlass and Red Gate turns clear of the static Banner patrols',()
     G.terrain=Object.create(t);
     G.terrain.heightAt=surveyHeightAt;
     const foot=PULPIT_HOIST.landing;
-    for(const id of ['mk_rw_1','rai_rw_1','rai_narrows','rai_gate']){
+    for(const id of ['mk_rw_1','rai_rw_1','rai_narrows','rai_gate','rdr_rd_1','rdr_rw_2','rdr_rw_3']){
       const p=SPAWN_POINTS.find(p=>p.id===id)!;
       if(process.env.DUEL_TRACE)console.log(id,foot,p.x,p.z,validSpawn(p.x,p.z));
       expect(validSpawn(p.x,p.z),id).toBe(true);
+      const away=p.enemy==='rider'?36:p.enemy==='marksman'?44:24;
       const clear=(x:number,z:number,r=0)=>{
-        expect(Math.hypot(x-foot.x,z-foot.z)-r).toBeGreaterThan(24);
+        expect(Math.hypot(x-foot.x,z-foot.z)-r).toBeGreaterThan(away);
         expect(Math.hypot(x-190,z+2)-r).toBeGreaterThan(20);
       };
       clear(p.x,p.z,p.r);
       if(id.startsWith('mk_'))continue;
-      const e=d.spawn({id:'raider',x:p.x,z:p.z,pointId:id});
+      const e=d.spawn({id:p.enemy,x:p.x,z:p.z,pointId:id});
       expect(e.bs.patrol).toBe(true);
       const {ax,az,bx,bz}=e.bs;
       for(let k=0;k<=20;k++)clear(ax+(bx-ax)*k/20,az+(bz-az)*k/20);
     }
   }finally{G.terrain=t;}
+});
+
+it('keeps Rusk out of the restored gate without closing his memory or an earlier hunt',()=>{
+  G.story=new Story();
+  d=new Duel(180,-2,10);
+  const point=d.spawner.points.find(o=>o.def.id==='elite:captain_rusk')!;
+  for(const p of d.spawner.points)if(p!==point)p.blockUntil=900;
+  G.story.set('rusk_defeated');
+  d.spawner.suppressed=false;
+  d.frame(16);
+  expect(point.live).toBe(false);
+  expect(d.spawner.spawnElite('captain_rusk')).toBeNull();
+  const [memory]=d.spawner.spawnGroup('captain_rusk',1,190,-2,0,{tag:'memory_rusk',rank:'elite',aggro:true});
+  d.frame(14);
+  expect(memory.alive && memory.inCombat).toBe(true);
+  expect(point.members).toHaveLength(0);
+  d.spawner.despawnTag('memory_rusk');
+  G.story.reset();
+  G.story.set('rusk_unseated');
+  d.frame(36);
+  expect(point.members).toHaveLength(1);
+  expect(point.members[0].mounted).toBe(true);
 });

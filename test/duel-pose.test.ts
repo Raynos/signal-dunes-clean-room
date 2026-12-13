@@ -268,3 +268,72 @@ describe.each([30,60,120])('the committed heel at %d Hz',hz=>{
     }
   },30000);
 });
+
+describe.each([30,60,120])('the Cantor’s crossing at %d Hz',hz=>{
+  it.each(['baton','far','late'])('extends the opening on the actual landing · %s',path=>{
+    const boss=choir(1,a.x+(path==='far'?5:2),a.z-3,hz);
+    const tone:string[]=[];
+    G.events.on('fx:spawn',p=>{if(p.kind==='cantor_counter')tone.push(p.kind);});
+    d.until(()=>path==='far'?boss.stage===2:boss.progress>1.52);
+    if(path!=='late')d.hold('jump',true);
+    if(path==='baton')d.walk(.25,.78);
+    d.until(()=>boss.stage===3);
+    d.walk(0,0);
+    if(path==='late')d.hold('jump',true);
+    const start=G.time.now;
+    d.until(()=>boss.progress>1.02);
+    d.hold('jump',false);
+    trace('beat',hz,path,d.received,boss.counter,d.motor.pos.distanceTo(boss.score.baton),tone.length);
+    expect(d.received>0).toBe(path==='late');
+    expect(boss.counter).toBe(path==='baton'?'baton':null);
+    expect(tone.length).toBe(path==='baton'?1:0);
+    d.until(()=>!boss.stage);
+    expect(G.time.now-start).toBeCloseTo(path==='baton'?3.72:2.84,1);
+    expect(boss.counter).toBeNull();
+  },30000);
+
+  it('winds the beam continuously and rewards the completed transfer',()=>{
+    const boss=choir(2,a.x+2,a.z-3,hz);
+    let largest=0,cast=false;
+    const start=d.motor.pos.clone().sub(boss.pos);
+    const tick=()=>{
+      const old=boss.yaw;
+      d.aim.copy(boss.score.arm);
+      if(!cast && boss.progress>1.82 && d.combat.lashHint==='Free arm'){
+        d.tap('alt');cast=true;
+      }
+      d.frame();
+      const change=boss.yaw-old;
+      largest=Math.max(largest,Math.abs(Math.atan2(Math.sin(change),Math.cos(change))));
+    };
+    for(let i=0;i<hz*6 && boss.stage!==3;i++)tick();
+    trace('arm',hz,d.received,boss.counter,d.latches,largest,start.dot(d.motor.pos.clone().sub(boss.pos)));
+    expect(boss.stage).toBe(3);
+    expect(d.latches).toBe(1);
+    expect(largest).toBeLessThan(4.6/hz);
+    expect(d.received).toBe(0);
+    expect(boss.counter).toBe('arm');
+    expect(start.dot(d.motor.pos.clone().sub(boss.pos))).toBeLessThan(-1);
+    const began=G.time.now;
+    expect(boss.takeDamage({attacker:d.player,amount:100,kind:'slash'}).dealt).toBe(128);
+    d.until(()=>!boss.stage);
+    expect(G.time.now-began).toBeCloseTo(2.38/1.1+.88,1);
+  },30000);
+
+  it('plays four live hands into the chest and leaves it silent',()=>{
+    const boss=choir(3,a.x+1,a.z-4,hz),q=boss.score;
+    const cues:string[]=[];
+    expect(q.origin.distanceTo(q.wrist[0])).toBeLessThan(1e-6);
+    G.events.on('fx:spawn',p=>{
+      if(!p.kind.startsWith('cantor_'))return;
+      cues.push(p.kind);
+      const w=p.kind==='cantor_silence'?q.chest:q.wrist[q.chord-1];
+      expect(Math.hypot(w.x-p.x,w.y-p.y,w.z-p.z)).toBeLessThan(1e-6);
+    });
+    d.until(()=>boss.silent);
+    expect(cues).toEqual(['cantor_marrow','cantor_glass','cantor_high','cantor_silence']);
+    expect(q.origin.distanceTo(boss.weak.center)).toBeLessThan(1e-6);
+    expect(boss.weak.center.y-a.y).toBeCloseTo(1.56,2);
+    expect(d.received).toBe(0);
+  },30000);
+});

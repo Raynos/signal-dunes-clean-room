@@ -5,6 +5,9 @@ import { POOL, POI } from '../src/world/zone';
 import { inWater, validSpawn } from '../src/enemies/util';
 import { MAIN_QUEST } from '../src/quests/content/mainQuest';
 import { ERG_REST } from '../src/worldlogic/sites';
+import { Camels } from '../src/mounts/camels';
+import { Story } from '../src/quests/story';
+import { PULPIT_HOIST } from '../src/world/pulpitHoist';
 import { Duel } from './duel';
 import { buildWorld } from './world';
 
@@ -115,3 +118,40 @@ it.each([5, 55, 817])('the fire stays outside actual guard and roaming aggro, se
     expect(duel.motor.grounded).toBe(true);
   } finally { duel.close(); }
 }, 30000);
+
+it('the earned windlass stop survives both patrol turns after Continue',()=>{
+  const {landing:p,lowerStop}=PULPIT_HOIST;
+  const d=new Duel(p.x,p.z,13,[],30,498);
+  const story=G.story;
+  try{
+    G.camels=new Camels();
+    G.story=new Story();
+    G.story.set('rusk_defeated');
+    G.story.set('spire_lit:spire_redwall');
+    const aggro:string[]=[];
+    G.events.on('actor:aggro',e=>aggro.push((e.actor as any).packId));
+    d.player.restSave().load({stop:lowerStop,town:true},{sameWorld:true} as any);
+    expect(d.player.restSave().save()).toMatchObject({stop:lowerStop});
+    d.spawner.suppressed=false;
+    let closest=Infinity,who='';
+    const active=new Set<string>();
+    for(let i=0;i<90;i++){
+      d.frame(30);
+      for(const actor of G.actors.list) {
+        if(!actor.alive || actor.faction!=='hostile')continue;
+        const dist=actor.pos.distanceTo(d.player.pos);
+        const pack=(actor as any).packId;
+        active.add(pack);
+        if(dist<closest){closest=dist;who=pack;}
+      }
+    }
+    if(process.env.DUEL_TRACE)console.log('windlass',d.motor.pos,who,closest,aggro,[...active]);
+    expect(active.has('rdr_rd_1')||active.has('rdr_rw_3')).toBe(true);
+    expect(active.has('elite:captain_rusk')).toBe(false);
+    expect(closest,who).toBeGreaterThan(14);
+    expect(aggro).toEqual([]);
+    expect(d.received).toBe(0);
+  }finally{
+    d.close();G.camels=undefined;G.story=story;
+  }
+},30_000);

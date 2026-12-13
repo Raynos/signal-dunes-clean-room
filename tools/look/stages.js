@@ -159,6 +159,139 @@ function boots(g) {
   return {feet:[left,right],state:g.motor.state,y:g.motor.pos.y,depth};
 }
 
+// The two fights keep the chase camera, collision and live lock tracking.
+// Only starting gear, encounter state and the logical input script are staged.
+function duelKit(A,level) {
+  A.level(level,false);
+  const r=A.g.rpg;
+  for(const id of ['scimitar_saltsteel','bow_horn','whip_drover','garb_saltcutter']){
+    r.addItem(id);r.equip(id);
+  }
+  r.heal(r.maxHp);
+}
+MEDIA_SHOTS.push({
+  id:'play/gate',hour:'golden',shake:true,keep:true,
+  sequence:[18,36,52,94,145,194,242,315,372,412,444,464,477,488,501,516,530,573,614,677,721],
+  async setup(M,A) {
+    const g=A.g,m=g.motor,i=g.input,c=g.combat;
+    duelKit(A,10);
+    const x=176.9,z=-1.1;
+    const high=g.grapplePoints.list.find(p=>p.src==='pass' && p.pos.z<0);
+    if(!high)throw Error('Missing west gate shelf');
+    const yaw=A.face(x,z,high.pos.x,high.pos.z);
+    A.place(x,z,yaw,g.terrain.heightAt(x,z)+.08);
+    g.cam.snap(yaw,.32);
+    const e=this.rider=A.spawn('captain_rusk',190,-2,{yaw:Math.PI/2,level:10,aggro:true,rank:'elite'});
+    this.start=g.time.frame;
+    this.calls=[];
+    let hooked=false,roof=false,cast=false;
+    g.events.on('player:grapple',ev=>this.calls.push([g.time.frame-this.start,ev.phase]));
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const n=g.time.frame-this.start;
+      const up=!hooked && n>6 && c.lashHint==='Ledge' && c.grappleCandidate?.distanceTo(high.pos)<.2;
+      if(up){this.calls.push([n,c.lashHint]);hooked=true;}
+      if(!roof && hooked && m.grounded && Math.abs(m.pos.y-(high.pos.y-.16))<.2){
+        roof=true;
+        this.calls.push([n,'roof',c.lockOn(e)]);
+      }
+      const jump=roof && e.mounted && e.atk?.id==='rusk_hook' && e.atkPh===2 && e.tdist<7.4;
+      const pull=jump && !m.grounded && !cast && c.lashHint==='Unseat';
+      if(pull){this.calls.push([n,c.lashHint]);cast=true;}
+      i.virtualPress('alt',!!(up||pull));
+      i.virtualPress('jump',!!jump);
+      i.virtualMove(jump?-.92:0,jump?.6:!e.mounted&&e.tdist>2.75?1:0);
+      i.virtualPress('attack',!e.mounted && e.tdist<=3 && n%12===0);
+    });
+    await M.frames(4);
+  },
+  async take(f,M,A) {
+    const g=A.g,e=this.rider,n=f-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    return {clock:g.time.now,action:e.atk?.id,stage:e.atkPh,t:e.atkT,rider:e.pos,
+      mounted:e.mounted,tip:e.bs.tip,cross:e.bs.crossing,hp:e.hp,player:g.motor.pos,
+      life:g.rpg.hp,state:g.motor.state,grip:g.combat.lashHint,casts:this.calls,
+      flag:g.story.has('rusk_unseated')};
+  }
+});
+
+for(const [phase,id] of [[1,'play/choir'],[2,'play/echo'],[3,'play/silence']]) MEDIA_SHOTS.push({
+  id,hour:'night',shake:true,keep:true,
+  sequence:[43,126,189,221,252,280,296,309,322,336,352,367,390,412,448,485,512,558],
+  async setup(M,A){
+    const g=A.g,d=g.dungeon,i=g.input,c=g.combat;
+    duelKit(A,12);
+    if(!d.beginCantorMemory())throw Error('Chamber unavailable');
+    const a=d.layout.arena,e=this.cantor=d.cantor;
+    const x=a.x+2,z=a.z-3;
+    A.place(x,z,A.face(x,z,e.pos.x,e.pos.z),a.y+.06);
+    this.start=g.time.frame;
+    e.checkpointPhase=phase;
+    e.awaken();
+    this.tells=[];
+    g.events.on('fx:spawn',ev=>{
+      if(ev.kind.startsWith('cantor_'))this.tells.push([g.time.frame-this.start,ev.kind]);
+    });
+    let cast=false;
+    g.stage.update.push(dt=>{
+      if(dt<=0 || !e.engaged)return;
+      const n=g.time.frame-this.start;
+      if(e.state==='fight' && c.lockTarget!==e)c.lockOn(e);
+      const jump=e.attack==='hymn_ring' && (e.stage===1&&e.progress>1.5 || e.stage===2);
+      const pull=e.attack==='choir_beam'&& e.stage===1 && e.progress>1.8 && !cast && c.lashHint==='Free arm';
+      if(pull){this.tells.push([n,'cast']);cast=true;}
+      i.virtualPress('jump',!!jump);
+      i.virtualMove(jump?.25:0,jump?.78:0);
+      i.virtualPress('alt',!!pull);
+    });
+    await M.frames(4);
+  },
+  async take(f,M,A) {
+    const g=A.g,e=this.cantor,n=f-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    return {clock:g.time.now,state:g.motor.state,hero:g.motor.pos,hp:g.rpg.hp,actor:e.pos,
+      phase:e.phase,action:e.attack,stage:e.stage,t:e.progress,counter:e.counter,chord:e.score.chord,
+      baton:e.score.baton,arm:e.score.arm,chest:e.score.chest,open:e.open,hint:g.combat.lashHint,tells:this.tells};
+  }
+});
+
+// The advancing edge and both grips are live. The fixed review lens is
+// offset toward the courier's right so a thrust has depth in the frame.
+MEDIA_SHOTS.push({
+  id:'proof/blade',hour:'dawn',hud:false,
+  sequence:['scimitar-7','scimitar-11','scimitar-15','scimitar-24','daggers-4','daggers-6','daggers-9','daggers-15',
+    'spear-8','spear-11','spear-15','spear-22','maul-21','maul-26','maul-30','maul-35','maul-52'],
+  async setup(M,A) {
+    A.level(15,false);
+    A.place(4,230,0);
+    await M.frames(6);
+  },
+  async take(key,M,A) {
+    const [kit,beat]=key.split('-'),g=A.g,i=g.input,r=g.rpg;
+    if(kit!==this.kit) {
+      if(this.kit)await M.step(46);
+      this.kit=kit;
+      const id={scimitar:'scimitar_saltsteel',daggers:'daggers_sister',spear:'spear_reed',maul:'maul_dunebreaker'}[kit];
+      r.addItem(id);r.equip(id);
+      A.place(4,230,0);
+      const p=g.motor.pos;
+      M.cam({pos:[p.x+3.85,p.y+1.73,p.z-2.35],at:[p.x,p.y+.94,p.z-1.15],fov:46});
+      await M.step(27);
+      this.start=g.time.frame;
+      i.virtualPress('attack',true);
+      await M.step(1);
+      i.virtualPress('attack',false);
+    }
+    const n=Number(beat)-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    const a=g.combat.action,m=g.scene.getObjectByName('Stroke • held edges');
+    const v=g.motor.pos.clone();
+    return {actor:g.motor.pos,id:a?.id,kit:g.combat.weaponClass,clock:a?.t,live:m?.visible,
+      drawn:m?.visible?m.geometry.drawRange.count/3:0,
+      tips:[g.playerRig.tipR,g.playerRig.tipL].map(p=>p.getWorldPosition(v).toArray())};
+  }
+});
+
 // Free look from the road. At 60 Hz the exposed upper fault comes into
 // profile just left of the summit on frame 200, before the first piece sinks.
 for(const [id,x,z,pitch] of [
