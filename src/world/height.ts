@@ -11,6 +11,7 @@ import {
   ZONE_HALF, WIND_DIR, ROADS, ROAD_HALF_WIDTH, RIDGES, MASSIFS, TOWN, POOL, GLASS_Y, BASE_Y,
   SLEEPER, DUNGEON, BIOMES, type BiomeId, type MassifDef,
 } from './zone';
+import { RAZOR_TRAIL_HALF_WIDTH, razorTrailDistance } from './razorTrail';
 
 export type SurfaceKind = 'sand' | 'ash' | 'salt' | 'rock' | 'road' | 'soil' | 'water' | 'scree';
 
@@ -513,7 +514,8 @@ export class TerrainData {
         this.splatA[i * 4 + 2] = bw.red * 255;
         this.splatA[i * 4 + 3] = bw.soil * 255;
         this.splatB[i * 4] = road * 255;
-        this.splatB[i * 4 + 1] = bw.rock * 255;
+        const windRock = 1 - smoothstep(1.1, RAZOR_TRAIL_HALF_WIDTH, razorTrailDistance(x, z));
+        this.splatB[i * 4 + 1] = Math.max(bw.rock, windRock * 0.88) * 255;
         this.splatB[i * 4 + 2] = bw.scree * 255;
         this.splatB[i * 4 + 3] = 255;
       }

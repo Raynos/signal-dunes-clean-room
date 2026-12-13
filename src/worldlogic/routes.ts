@@ -3,9 +3,10 @@ import { catmullRom2 } from '../core/math';
 import { raycastWorld } from '../core/physics';
 import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
 import { CLIMBS, climbFoot, PULPIT_GATE } from '../world/climbs';
-import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
+import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
 import type { Waypoint } from '../quests/questSystem';
 import { watchChuteSpine } from '../world/dressing/watchChute';
+import { RAZOR_TRAIL, razorTrailDistance } from '../world/razorTrail';
 
 export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
 export interface RoutePin { x: number; z: number; y?: number; name: string; id?: string; floor?: RouteFloor }
@@ -32,6 +33,15 @@ const DIRECTIONS = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], 
 const NODES = UNDERCROFT_LAYOUT;
 const SINK = NODES.surface;
 const FINE = 1;
+const RAZOR_APPROACH = RAZOR_TRAIL.flatMap(([x, z], i) => {
+  if (!i) return [{ x, z }];
+  const [ax, az] = RAZOR_TRAIL[i - 1];
+  const count = Math.ceil(Math.hypot(x - ax, z - az) / 4);
+  return Array.from({ length: count }, (_, j) => {
+    const t = (j + 1) / count;
+    return { x: ax + (x - ax) * t, z: az + (z - az) * t };
+  });
+});
 const surfaceY = (x: number, z: number) => G.terrain?.heightAt?.(x, z) ?? 0;
 const dist2 = (a: Pick<Place, 'x' | 'z'>, b: Pick<Place, 'x' | 'z'>) => Math.hypot(a.x - b.x, a.z - b.z);
 const dist3 = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -135,14 +145,16 @@ export class Routes {
   routeTo(pin: RoutePin): RouteView | null {
     const m = G.motor?.pos;
     if (!m || !Number.isFinite(pin.x) || !Number.isFinite(pin.z) || (pin.y !== undefined && !Number.isFinite(pin.y))) return null;
-    const from = locate({ x: m.x, y: m.y, z: m.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
+    const mounted = !!G.camels?.riding;
+    const from = locate({ x: m.x, y: mounted ? surfaceY(m.x, m.z) : m.y, z: m.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
     const final = locate(pin);
-    const revision = ['door1', 'door2', 'door3', 'secret'].map((door) => Number(doorOpen(door))).join('') + Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('sink_open'));
+    const revision = ['door1', 'door2', 'door3', 'secret'].map((door) => Number(doorOpen(door))).join('') +
+      Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('sink_open')) + Number(mounted);
     const c = this.cache;
     if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < (from.floor === 'surface' ? 4 : 1.75) && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
       return c.route;
     }
-    const route = this.build(from, final);
+    const route = this.build(from, final, mounted);
     this.cache = { origin: from, final, route, revision };
     return route;
   }
@@ -160,22 +172,26 @@ export class Routes {
     return this.surfacePath(from, goal, wide) ?? [];
   }
 
-  private build(from: RoutePoint, final: RoutePoint): RouteView {
+  private build(from: RoutePoint, final: RoutePoint, mounted: boolean): RouteView {
     let path: RoutePoint[];
     let blocked = false;
+    let action: RoutePoint | undefined;
     if (from.floor !== 'surface' || final.floor !== 'surface') {
       ({ path, blocked } = this.dungeonPath(from, final));
+    } else if (dist2(final, POI.razor_crest) < 2) {
+      ({ path, blocked, action } = this.razorRoute(from, final, mounted));
     } else {
       const climb = this.climbApproach(from, final);
       const surfaceTarget = climb?.[0] ?? final;
       const descent = this.watchDescent(from, surfaceTarget);
       const entry = descent.at(-1) ?? from;
-      const turns = this.surfacePath(entry, surfaceTarget);
+      const turns = this.surfacePath(entry, surfaceTarget, mounted && !descent.length);
       path = [...descent, ...(turns ?? this.partialSurface(entry, surfaceTarget))];
       blocked = !turns;
       if (turns && climb) path.push(...climb.slice(1));
     }
-    let next = path.find((p) => !within(from, p, p.floor === 'surface' ? 3 : 1.7)) ?? path.at(-1) ?? final;
+    const close = (p: RoutePoint) => within(from, p, p.floor === 'surface' ? (p.name.includes('chute') ? 3 : 1.5) : 1.7);
+    let next = action ?? path.find((p) => !close(p)) ?? path.at(-1) ?? final;
     if (blocked && path.length === 0) next = { ...from, name: 'Find another approach' };
     let distance = 0;
     let previous = from;
@@ -184,6 +200,40 @@ export class Routes {
       previous = p;
     }
     return { next, final, path, distance, blocked };
+  }
+
+  private razorRoute(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; blocked: boolean; action?: RoutePoint } {
+    const stages = RAZOR_APPROACH.map(({ x, z }, i) =>
+      point(x, z, i === 0 ? 'Ride to the windward shoulder' : 'Climb the windward shoulder', surfaceY(x, z), 'surface'));
+    const foot = stages[0];
+    const path: RoutePoint[] = [];
+    let start = 1;
+    let action: RoutePoint | undefined;
+    if (mounted || razorTrailDistance(from.x, from.z) > 6 && from.y < 12) {
+      const arrival = this.surfacePath(from, foot, mounted);
+      if (!arrival) return { path: this.partialSurface(from, foot), blocked: true };
+      path.push(...arrival);
+      if (mounted && dist2(from, foot) < 3.5) action = { ...foot, name: 'Dismount and climb the windward shoulder' };
+    } else {
+      let best = Infinity;
+      for (let i = 1; i < stages.length; i++) {
+        const a = stages[i - 1], b = stages[i];
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const progress = Math.max(0, Math.min(1, ((from.x - a.x) * dx + (from.z - a.z) * dz) / (dx * dx + dz * dz)));
+        const d = Math.hypot(from.x - a.x - progress * dx, from.z - a.z - progress * dz);
+        if (d >= best) continue;
+        best = d;
+        start = progress > 0.97 ? i + 1 : i;
+      }
+      if (best > 4) {
+        const leg = this.surfacePath(from, stages[start - 1]);
+        if (!leg) return { path: this.partialSurface(from, stages[start - 1]), blocked: true };
+        path.push(...leg);
+      }
+    }
+    path.push(...stages.slice(start));
+    if (!path.length) path.push(stages[stages.length - 1]);
+    return { path, blocked: false, action };
   }
 
   private watchDescent(from: RoutePoint, final: RoutePoint): RoutePoint[] {

@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { G } from '../src/core/g';
 import { Routes } from '../src/worldlogic/routes';
 import { NPC } from '../src/world/cast';
+import { POI } from '../src/world/zone';
+import { RAZOR_TRAIL } from '../src/world/razorTrail';
 import { buildWorld } from './world';
 
 beforeAll(async () => {
@@ -43,6 +45,37 @@ describe('route service', () => {
     const blocked = routes.routeTo({ x: 58, z: 134, y: -54, name: 'Echoing Stair' })!;
     expect(blocked.blocked).toBe(true);
     expect(blocked.path.at(-1)?.name).toBe('Hall door');
+  });
+
+  test('Patience can use the west gate both ways and leaves on the walkable side of the Razor', () => {
+    const routes = new Routes();
+    const ground = (x: number, z: number) => ({ x, y: G.terrain.heightAt(x, z), z });
+    const yard = ground(21.4, 4), plaza = ground(17.2, 4);
+    expect(routes.walk(yard, plaza, true)).toHaveLength(1);
+    expect(routes.walk(plaza, yard, true)).toHaveLength(1);
+    G.camels = { riding: true };
+    place(24.86, 7.45, G.terrain.heightAt(24.86, 7.45) + 2.0);
+    const crest = { ...POI.razor_crest, name: 'The Razor’s Edge' };
+    const route = routes.routeTo(crest)!;
+    expect(route.blocked).toBe(false);
+    expect(route.path.map((p) => p.name)).toContain('Ride to the windward shoulder');
+    expect(route.path.map((p) => p.name)).toContain('Climb the windward shoulder');
+    expect(route.final).toMatchObject({ floor: 'surface', name: crest.name });
+    place(...RAZOR_TRAIL[0]);
+    expect(routes.routeTo(crest)?.next.name).toBe('Dismount and climb the windward shoulder');
+    G.camels = { riding: false };
+    expect(routes.routeTo(crest)?.next.name).not.toMatch(/Dismount/);
+    for (let i = 1; i < RAZOR_TRAIL.length; i++) {
+      const [ax, az] = RAZOR_TRAIL[i - 1], [bx, bz] = RAZOR_TRAIL[i];
+      const n = Math.ceil(Math.hypot(ax - bx, az - bz));
+      for (let j = 0; j <= n; j++) {
+        const x = ax + (bx - ax) * j / n, z = az + (bz - az) * j / n;
+        expect([x, z, G.terrain.isLooseSand(x, z)]).toEqual([x, z, false]);
+        expect(G.terrain.slopeAt(x, z)).toBeLessThan(50 * Math.PI / 180);
+      }
+    }
+    expect(G.terrain.isLooseSand(-168, 134)).toBe(true);
+    G.camels = null;
   });
 });
 
