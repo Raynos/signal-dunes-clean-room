@@ -169,13 +169,22 @@ export const FIELD_SOUNDS: Record<string, Recipe> = {
     brush(s, .036, .63, 480, 230, .72, 2.6);
     knock(s, .18, 325, .09, .51);
   }), focus: .49 },
-  rusk_fall: { ...cue(.76, 11, (s) => {
-    knock(s, 0, 763, .043, .55);
-    knock(s, .042, 218, .106, .87);
-    knock(s, .16, 158, .08, .69);
-    tail(s, .08, .56, 9, 680, 2060, .65);
-    brush(s, .02, .45, 1140, 390, .8);
-  }), focus: 1.35 },
+  // Buckle and stirrup part at the saddle. The thump comes from the
+  // separate ground contact, even if a hit pauses the fall in between.
+  rusk_fall: { ...cue(.42, 11, (s) => {
+    knock(s, 0, 763, .043, .72);
+    knock(s, .042, 518, .057, .82);
+    scrape(s, .055, .116, 1520, .46);
+    brush(s, .02, .38, 1140, 390, .81);
+  }), focus: .5, vol: .56 },
+  rusk_land: { ...cue(.76, 11, (s) => {
+    knock(s, 0, 124, .081, .98);
+    grit(s, .005, 830, .043, .45);
+    knock(s, .032, 218, .071, .55);
+    brush(s, .014, .23, 630, 178, .65);
+    knock(s, .113, 363, .038, .29);
+    tail(s, .042, .55, 9, 680, 2060, .51);
+  }), focus: 1.25 },
   armor_sheds: { ...cue(.79, 9, (s) => {
     knock(s, 0, 285, .086, .97);
     scrape(s, .036, .19, 1030, .65);
