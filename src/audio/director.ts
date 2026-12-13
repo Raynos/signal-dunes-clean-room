@@ -19,6 +19,7 @@ import { FieldAudio } from './fieldAudio';
 import { LIFE_WARM, LifeAudio } from './lifeAudio';
 import type { Camel, HoofListener } from '../mounts/camel';
 import { MOUNTAIN_WARM, mountainCue } from './mountainAudio';
+import { signalBurstSound } from './signalSounds';
 
 // ---------------------------------------------------------------------------------------------
 // State
@@ -213,6 +214,12 @@ function caption(text: string, pos?: Vec3Like) {
   G.ui?.hud?.caption?.(text, pos);
 }
 
+function warmSignalBurst() {
+  const burst = G.rpg?.signalBurst;
+  if (!burst?.unlocked) return;
+  engine()?.prewarmSounds([signalBurstSound('gather', burst.radius), signalBurstSound('burst', burst.radius)]);
+}
+
 function inDungeon(): boolean {
   if (typeof G.inDungeon === 'boolean') return G.inDungeon;
   if (typeof G.inDungeon === 'function') {
@@ -398,6 +405,7 @@ export function installAudioDirector(): void {
   on('combat:swing', (e) => {
     const p = e.attacker.pos;
     if (isPlayer(e.attacker)) {
+      if (e.weapon === 'signal_burst') return;
       const cls = weaponClass(e.weapon);
       if (cls === 'whip') {
         play('whip_throw', p);
@@ -600,6 +608,7 @@ export function installAudioDirector(): void {
   on('world:spire', (e) => {
     if (!e.lit) return;
     spireIgnite(e.id, spirePosition(e.id));
+    warmSignalBurst();
   });
   on('world:happening', (e) => {
     if (e.phase === 'start') {
@@ -635,6 +644,7 @@ export function installAudioDirector(): void {
   on('shop:close', () => play('ui_close'));
   on('ui:open', (e) => {
     play(e.panel ? 'ui_open' : 'ui_close');
+    if (!e.panel && !G.titleActive) warmSignalBurst();
     const muffle = !!e.panel && e.panel !== 'dialog' && e.panel !== 'shop';
     engine()?.setPaused(muffle && !G.titleActive);
   });
@@ -655,6 +665,14 @@ export function installAudioDirector(): void {
       case 'rusk_fall':
         play('rusk_fall', e);
         caption('Rusk hits the ground', e);
+        break;
+      case 'signal_gather':
+        play(signalBurstSound('gather', e.scale ?? 8), e);
+        caption(e.scale === 8 ? 'A Voice gathers' : 'The Voices gather');
+        break;
+      case 'signal_burst':
+        play(signalBurstSound('burst', e.scale ?? 8), e);
+        caption('The Signal rings out');
         break;
       case 'cantor_erg': case 'cantor_marrow': case 'cantor_glass': case 'cantor_high':
         play(`voice_${e.kind.slice(7)}`, e, .91);

@@ -9,6 +9,7 @@ import { ROAD_PHRASES, ROAD_VOICES, VOICE_DUR, VOICE_PITCH, voiceInstrument, wri
 import { FIELD_SOUNDS } from './fieldSounds';
 import { LIFE_SOUNDS } from './lifeSounds';
 import { MOUNTAIN_SOUNDS } from './mountainSounds';
+import { SIGNAL_SOUNDS } from './signalSounds';
 
 export interface Recipe {
   /** Rendered length in seconds (for loops: the final loop length). */
@@ -178,6 +179,7 @@ export const SFX: Record<string, Recipe> = {
   ...FIELD_SOUNDS,
   ...LIFE_SOUNDS,
   ...MOUNTAIN_SOUNDS,
+  ...SIGNAL_SOUNDS,
   ...Object.fromEntries(ROAD_VOICES.map((voice) => [voiceInstrument(voice), voiceStrike(voice)])),
   voice_heart: voiceStrike('heart'),
   ...Object.fromEntries(ROAD_VOICES.map((voice) => [`voice_call_${voice}`, {
