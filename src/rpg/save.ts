@@ -52,6 +52,7 @@ let hooked = false;
 let dirty = false;
 let worldStampNow = '';
 let nuked = false;
+let memory = false;
 
 /** Boot: the stamp of the world just built. Call before loadGame(). */
 export function setWorldStamp(stamp: string): void {
@@ -111,6 +112,7 @@ function safeLoad(key: string, h: SaveHandler, data: unknown, ctx: LoadContext) 
 
 /** Write every section now. Returns false if storage is unavailable or full. */
 export function saveGame(): boolean {
+  if (memory) return false;
   const st = storage();
   if (!st) return false;
   // Never write over a newer build's save.
@@ -197,6 +199,7 @@ function migrate(f: any): SaveFile | null {
 
 /** Load the save into every registered section. Returns false if there is no usable save. */
 export function loadGame(): boolean {
+  if (memory) return false;
   const f = readFile();
   if (!f) return false;
   const ctx: LoadContext = { sameWorld: worldStampNow !== '' && f.world === worldStampNow };
@@ -208,7 +211,7 @@ export function loadGame(): boolean {
       const data = pending[key];
       delete pending[key];
       safeLoad(key, h, data, ctx);
-    }
+    } else if (key === 'journey') safeLoad(key, h, null, ctx);
   }
   return true;
 }
@@ -225,6 +228,7 @@ export function saveInfo(): { savedAt: number; sections: string[] } | null {
 
 /** Delete the save from storage (does not touch live state; see newGame). */
 export function wipeSave(): void {
+  if (memory) return;
   pending = null;
   dirty = false;
   if (timer) { clearTimeout(timer); timer = null; }
@@ -234,6 +238,8 @@ export function wipeSave(): void {
 
 /** Reset every registered section to a fresh game and wipe storage. */
 export function newGame(): void {
+  if (memory) G.trials?.exit?.();
+  if (memory) return;
   wipeSave();
   for (const [key, h] of handlers) {
     try { h.reset?.(); } catch (err) { console.warn(`[save] reset "${key}" failed`, err); }
@@ -242,6 +248,7 @@ export function newGame(): void {
 
 /** Debounced autosave: saves now if the last save was >= 5 s ago, else once when 5 s have passed. */
 export function requestSave(): void {
+  if (memory) return;
   dirty = true;
   if (timer) return;
   const wait = Math.max(0, AUTOSAVE_INTERVAL - (nowSec() - lastSave));
@@ -257,6 +264,19 @@ function flush() {
   timer = null;
   saveGame();
 }
+
+/** Bank the expedition at the rubbing before allowing any transient fight state to exist. */
+export function beginMemorySave(): boolean {
+  if (memory || newerSaveStored()) return false;
+  saveGame();
+  if (timer) { clearTimeout(timer); timer = null; }
+  dirty = false;
+  memory = true;
+  return true;
+}
+
+/** The caller first restores its live world. Its new personal record can then be saved. */
+export function endMemorySave(): void { memory = false; }
 
 function hookPageEvents() {
   if (hooked || typeof document === 'undefined' || typeof window === 'undefined') return;

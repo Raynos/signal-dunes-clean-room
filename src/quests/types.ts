@@ -239,6 +239,8 @@ export interface DefendObj extends ObjBase {
 export interface RideObj extends ObjBase {
   type: 'ride';
   mount: MountKind | 'any';
+  /** Optional start circle for a mount objective. */
+  at?: Spot;
   /** Waypoints to pass in order while mounted. None = just mount up. */
   via?: Spot[];
 }
@@ -272,6 +274,8 @@ export interface Step {
   wrongCue?: string;
   /** Seconds; when exceeded the step fails. */
   timeLimit?: number;
+  /** Wait until the first movement before starting the time limit. */
+  timeStartsMoving?: boolean;
   /** 'restart' (default for main/side) re-runs the step; 'fail' fails the quest. */
   onFail?: 'restart' | 'fail';
   /** Player death fails the step (defend steps always do). */

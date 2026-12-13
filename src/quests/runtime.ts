@@ -336,7 +336,14 @@ export function runAction(a: Action, ctx: ActionCtx): void {
       s?.set(`unlock:${a.id}`, true);
       if (a.text) toast(a.text, 'loot');
       break;
-    case 'weather': emit('world:weather', { kind: a.kind, intensity: a.intensity }); s?.set('weather', a.kind); break;
+    case 'weather':
+      if (G.weather && (ctx.source?.startsWith('quest:hap_') || ctx.source?.startsWith('happening:'))) {
+        G.weather.setEvent(a.kind, a.intensity);
+      } else {
+        emit('world:weather', { kind: a.kind, intensity: a.intensity });
+        s?.set('weather', a.kind);
+      }
+      break;
     case 'mood': emit('world:timeOfDay', { mood: a.mood }); s?.set('mood', a.mood); break;
     case 'music': G.audio?.setMusic?.(a.state, 2); break;
     case 'start': G.quests?.start(a.quest); break;

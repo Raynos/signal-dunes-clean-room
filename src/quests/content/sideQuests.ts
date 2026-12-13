@@ -30,13 +30,13 @@ const dryRun: QuestDef = {
     {
       id: 'mount', title: 'The Start Line',
       journal: 'Hask\'s pen, on the east side of the well. Mount a camel and the run begins.',
-      objectives: [{ type: 'ride', mount: 'camel', text: 'Mount a camel at Hask\'s pen', marker: { x: 20, z: 4 } }],
+      objectives: [{ type: 'ride', mount: 'camel', text: 'Mount a camel at Hask\'s pen', at: { x: 20, z: 4, r: 12 }, marker: { x: 20, z: 4 } }],
     },
     {
-      id: 'run', title: 'The Dry Run', timeLimit: 100, setPiece: true, failOnDeath: true,
+      id: 'run', title: 'The Dry Run', timeLimit: 100, timeStartsMoving: true, setPiece: true, failOnDeath: true,
       journal: 'Dry Sister, Threadneedle, back to the pen. Dune Rays like to swoop the runners off the Younger Sister.',
       onStart: [
-        { do: 'toast', text: 'Go!', kind: 'info' },
+        { do: 'toast', text: 'Your run starts as you set off.', kind: 'info' },
         { do: 'spawn', enemy: 'duneray', count: 2, x: -96, z: 88, r: 12, level: 4, tag: 'side_dry_run_rays', near: 70 },
       ],
       objectives: [{

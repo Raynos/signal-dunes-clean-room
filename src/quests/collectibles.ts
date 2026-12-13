@@ -70,6 +70,7 @@ export class Collectibles {
   }
 
   collect(id: string): boolean {
+    if (G.trials?.current) return false;
     const d = this.defs.get(id);
     if (!d || this.found.has(id)) return false;
     this.found.add(id);

@@ -9,6 +9,9 @@ An inhabited desert seen at walking height. At first sight the white road and th
 | §7.10 Bone-sphere culling | `SkinnedMesh.boundingSphere` via bones | 30-frame rescan, grow by max(1 m, 35%) plus 0.5 m. Avoid full CPU skinning. Character rigs and draw budgets are owned by integration. |
 | §8.1 Gaze | Body yaw and `CreaturePose.aimYaw` | Head takes 86% within ±0.8 rad, deadband for casual look, facing blend around 0.3 s. Evaluate current pose. |
 | §8.2 Planted feet | `CreaturePose.speed` and terrain height | Work routes report actual metres per second after starts and stops. Flat-plane gait requires separate slope handling. |
+| §2.6 Underground blend | Existing dungeon shelter uniform | Ease toward underground at rate 4 per simulation second. Keep shared light state across authored camera paths. |
+| §5.11 Interiors | `UndercroftLayout.shapes` with fixed collision and one-sided masonry | The supply passage mouth is 5 m wide, with a 6.8 m high service pocket. Dress the visible chamber and pocket. |
+| §9.1b Effect proof | Existing `fx:spawn` and authored sockets | One low-level pulse per struck chime, one dust sigh for the fifth. Compare muted and live. |
 | §11.2 First-play evidence | Existing play harness and fixed gameplay cameras | Keep scripted fixtures distinct from input runs. |
 
 ## Reference and proof cameras
@@ -16,3 +19,20 @@ An inhabited desert seen at walking height. At first sight the white road and th
 - Market entrance through shade into the Well-Pool at normal gameplay height. Compare the depth changes in the market clip at 0–14 s in V2 Research. The route should trace the carried water to the pool and to Fenn.
 - Sink descent from the entrance through the grille, then the same weight at each of the lower floors. Compare the shaft reveal at 0–22 s in V2 Research.
 - Caravan on the windward approach, defense at wheel height and return into Lastwater. The event must be possible to read with the HUD and sound individually disabled.
+
+
+## Presentation handoffs
+
+| Moment | Live input |
+|---|---|
+| Broken trace and First Sight | `story:cue` `dead_air`, `first_sight`; first direct exposure owns `G.weather.base === 'dawn'`. The note ends at the crest and the curtain stays clear. |
+| Warden’s tally and the way to Nettle | `rahe_counts`, `warden_met`, Bayu’s `show_workshop` task. Main side does not wait on Bayu reaching his next stop. |
+| Work at the well | `G.life.people` has `def`, `body`, `pos`, `task`, `gesture`, and `progress`. `G.life.delivery` has a common position, two named hand positions, a stage, progress and visibility. The cast reports work on its `CreaturePose` and a `receive_<quest id>` gesture at hand-ins. |
+| Nettle’s catch and Brask’s kite | `G.worldState.lesson.load` carries position, active, caught and age. On success `nettle_load_caught`; for the paper kite `brask_kite_glyph` and `kite_glyph_seen`. Nim is the `reel` walker. |
+| Buried Erg keyway and high nests | `G.worldState.lesson.foundationExposed` toggles the footing at (−172,193). `worldState.barbNests` identifies three usable nests with a persistent `picked:<id>` flag. |
+| Glass conduction | `G.worldState.conduction` exposes charge age and endpoint positions. `set:glass_conductor_1` through `3` mark seated cores; `glass_conduction` signals the grounding strike. |
+| Underground chamber and its clues | `G.dungeon.signals.counterweight` gives the y coordinate and solved level. `signals.note` reports the active stroke. `G.dungeon.silence` marks the silent fifth. Layout points `clue_hall`, `clue_stair`, `clue_loft`, `supply_door`, `supply_bed`, `exit_shortcut` give entry and look targets. |
+| Caravan Under Attack | `G.happenings.caravan` has condition, stage, trace, flank point and compass bearing, wave ETA and participants. `caravan_signal`, `caravan_flank`, `caravan_cut_trace`, `caravan_wheel_braced`. |
+| Aftermath | `G.happenings.aftermath` exposes outcome and markers. A lost string has broken jars, a blocked trace and survivors. Repaired shade uses Lastwater (−11,46). |
+| Evacuation | `caravan_evacuation`, `caravan_intercept`, `caravan_intercept_saved`, `caravan_intercept_missed`. `G.happenings.intercept` describes the still-live road choice. |
+| Return and replay | `epilogue_old_salt`, `epilogue_borrowed_camel`, `old_salt_reunion`, `journey_completed`, `memory_started`, `memory_round_cleared`, `memory_ended`. `G.journey.completed` is the ending card’s fixed summary. |
