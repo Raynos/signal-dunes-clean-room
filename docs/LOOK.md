@@ -393,3 +393,11 @@ On desktop touch emulation, two continuations from the same earned level-four sa
 ### The shoulder after changing the ground
 
 The extra collision in `0beb05f` changed the live start of the mountain survey. A double slam in one ordering put vertices of the right hand at −256.21 m 2.2 s into the sequence. `a55042d` anticipates the lean in the elbow fit at windup. With the original 250 m limit, 48 orderings and both sides, peak absolute horizontal solid coordinates were 240.634 m in 56,820 steps at 10 Hz and 241.339 m in 339,036 steps at 60 Hz. The attack times stayed fixed. The result covers this sweep, with a margin of 8.66 m at the finer step. It does not establish safety for every initial course or a player’s route along a moving surface.
+
+## Both sides of the saddle
+
+[Patience, Captain Rusk and the road home](look/critic/r14/README.md). At `c74f23c` the three layout passes through `proof/seat`, `proof/vault` and `play/post` produced nine takes without browser errors. The last two start beside the animal. They run the game's actual mount actions, with the opening position, equipment and sky supplied. The first follows an already mounted courier. The pose held the hips 122 mm above the moving cushion through 230 sampled frames up to 10.73 m/s. The close inspection uses an external camera. The draw and chase keep the normal camera. The before-and-after chase board restores the HUD on the second row.
+
+The posed hem crossed the cantle between Verlet particles by up to 24 mm. Apply the measured surface to the smoothed panel as well. The moving-seat tests include a bare back, banking and pitch, reins at both palms and releases at 30, 60 and 120 Hz. The largest remaining discrepancy against that support model was below 0.005 mm. This test measures the mathematical support profile. Actual geometry still needs motion review when the tack changes.
+
+The journal uses `journal/dawn`, `journal/golden` and `journal/dusk`, with the same view over Threadneedle under three skies. The 25 desktop `golden/` views on `791429f` also completed without capture errors. The live campaign and fixed views stay labelled separately.
