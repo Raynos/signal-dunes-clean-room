@@ -24,6 +24,8 @@ export interface AddOpts {
   dye?: number;
   /** Cords and ties that fall below a pixel at the first detail change. */
   close?: boolean;
+  /** Index in the authored panel levels to cast in the sun. */
+  shadowLevel?: number;
   /** Small hanging fixtures can pass between the playing lens and the courier. */
   cutaway?: boolean;
   surf?: number;
@@ -132,7 +134,7 @@ export class Batch {
     const ao = o.ao ?? 0;
     const base = this.count;
     const levels = o.close ? [[]] : geo.userData.panelLevels;
-    if (levels) this.panels.set(base,{vertices:nv,back:dbl,levels});
+    if (levels) this.panels.set(base,{vertices:nv,back:dbl,levels,shadowLevel:o.close?0:o.shadowLevel});
     for (let pass = 0; pass < (dbl ? 2 : 1); pass++) {
       const sgn = pass ? -1 : 1;
       for (let i = 0; i < nv; i++) {

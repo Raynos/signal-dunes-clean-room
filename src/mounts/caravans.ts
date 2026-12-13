@@ -15,6 +15,7 @@ import { EVACUATION_WRECK } from '../quests/aftermath';
 import { requestSave } from '../rpg/save';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import type { CreatureAction, CreatureVisual } from '../core/contracts';
+import { RightOfWay } from './rightOfWay';
 import { Camel, massifAt } from './camel';
 import { Escort, DRAWBAR, TAIL_ROOM, yardPoint } from './escort';
 import type { CaravanIntercept } from '../quests/happenings';
@@ -77,6 +78,7 @@ export interface CaravanMember {
   anchor: number;
   ds: number;
   lat: number;
+  passing: RightOfWay;
 }
 
 interface Stop {
@@ -565,7 +567,7 @@ export class Caravan {
   }
 
   /** Path point + tangent at arc length s (wraps). */
-  sample(s: number, out: { x: number; z: number; tx: number; tz: number }) {
+  sample(s: number, out: { x: number; z: number; tx: number; tz: number }, smooth=false) {
     const L = this.loop;
     s = ((s % L.len) + L.len) % L.len;
     const f = (s / L.len) * L.n;
@@ -574,7 +576,14 @@ export class Caravan {
     const t = f - Math.floor(f);
     out.x = L.x[i] + (L.x[j] - L.x[i]) * t;
     out.z = L.z[i] + (L.z[j] - L.z[i]) * t;
-    const tx = L.x[j] - L.x[i], tz = L.z[j] - L.z[i];
+    let tx = L.x[j] - L.x[i], tz = L.z[j] - L.z[i];
+    // A lateral gap magnifies a discontinuous unit tangent. Interpolate
+    // directions at the path knots so a bag cannot hop at a metre mark.
+    if(smooth) {
+      const a=(i+L.n-1)%L.n, b=(j+1)%L.n;
+      tx=(1-t)*(L.x[j]-L.x[a])+t*(L.x[b]-L.x[i]);
+      tz=(1-t)*(L.z[j]-L.z[a])+t*(L.z[b]-L.z[i]);
+    }
     const l = Math.hypot(tx, tz) || 1;
     out.tx = tx / l;
     out.tz = tz / l;
@@ -777,15 +786,17 @@ export class Caravan {
         s+=offset*line;
         lat+=((lead ? 1.19:-1.57)-lat)*line;
       }
-      this.sample(s, _p);
+      this.sample(s, _p, !trip);
       if(trip) {
         const d=s-(this.s-DRAWBAR);
         trip.align(_p,d-Math.round(d/this.loop.len)*this.loop.len);
       }
+      if(far || trip || this.underAttack || !m.alive)m.passing.reset();
+      else lat+=m.passing.step(_p,lat,m.kind==='camel',this.members[m.anchor].v,dt);
       const x = _p.x + -_p.tz * lat;
       const z = _p.z + _p.tx * lat;
       const y = (ter ? ter.heightAt(x, z) : 0)+(trip?.run?G.wakes?.heightAt?.(x,z)??0:0);
-      const yaw = Math.atan2(-_p.tx, -_p.tz);
+      const yaw = Math.atan2(-_p.tx, -_p.tz)+m.passing.turn;
       const dx = x - m.x, dz = z - m.z;
       m.speed = far ? this.v : Math.min(6, Math.hypot(dx, dz) / Math.max(dt, 1e-3));
       m.x = x;
@@ -890,7 +901,7 @@ export class Caravan {
 }
 
 function member(kind: CaravanMemberKind, index: number, seed: number, anchor: number, ds: number, lat: number): CaravanMember {
-  return { kind, index, x: 0, y: 0, z: 0, yaw: 0, speed: 0, alive: true, actor: null, seed, s: 0, v: 0, anchor, ds, lat };
+  return { kind, index, x: 0, y: 0, z: 0, yaw: 0, speed: 0, alive: true, actor: null, seed, s: 0, v: 0, anchor, ds, lat, passing:new RightOfWay() };
 }
 
 const _p = { x: 0, z: 0, tx: 0, tz: -1 };

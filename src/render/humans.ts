@@ -9,6 +9,7 @@ import { buildHumanoid, OUTFITS, type HumanoidBody, type Outfit } from '../entit
 import { HumanoidAnimator, makeDrive, type HumanoidMode } from '../entities/humanoidAnim';
 import { NPCS } from '../world/cast';
 import { ITEMS, RARITY_RANK } from '../rpg/items';
+import { registerPasser } from './passing';
 import { atmo } from './atmosphere';
 import { replaceChunk } from './air';
 import { makePose } from './creatures/beastKit';
@@ -170,7 +171,7 @@ const ACT_CLIP: Partial<Record<CreatureAction, [string, 'unit' | 'phase' | 'loop
   talk: ['n_talk', 'loop'],
 };
 
-export interface HumanOpts { captain?: boolean; weapon?: string | null; scale?: number; idle?: string | null; offhand?: boolean; aura?: number; traveler?: WalkerAppearance; resident?: string }
+export interface HumanOpts { passer?: boolean; captain?: boolean; weapon?: string | null; scale?: number; idle?: string | null; offhand?: boolean; aura?: number; traveler?: WalkerAppearance; resident?: string }
 
 export class HumanVisual implements CreatureVisual {
   readonly root = new THREE.Group();
@@ -255,6 +256,7 @@ export class HumanVisual implements CreatureVisual {
       (this.cls==='bow'?this.body.bones.handL:this.body.bones.handR).add(this.weapon);
       if (o.offhand) { const w2 = makeWeapon(this.cls); w2.position.set(0, -0.075, -0.02); this.body.bones.handL.add(w2); }
     }
+    if(o.passer)registerPasser(this.body.mesh);
     this.radius = 0.4 * this.scale;
     this.height = 1.82 * this.scale;
   }
@@ -401,7 +403,7 @@ export function makeNpc(id: string): CreatureVisual | null {
   const costume = look.o();
   const person = residentLook(id, costume);
   return new HumanVisual(person?.outfit ?? costume, {
-    weapon: id === 'rahe' ? null : look.w ?? null, idle: person?.idle ?? look.idle,
+    passer:true, weapon: id === 'rahe' ? null : look.w ?? null, idle: person?.idle ?? look.idle,
     resident: person ? id : undefined, traveler: person?.tools,
   });
 }
@@ -410,9 +412,9 @@ export function makeHumanKind(kind: string, seed: number, appearance?: WalkerApp
   const base = O[kind] ?? O.villager;
   const idle = KIND_IDLE[((seed | 0) % 4 + 4) % 4];
   if (appearance) {
-    return new HumanVisual(travelerOutfit(base, seed, appearance), { idle, traveler: appearance });
+    return new HumanVisual(travelerOutfit(base, seed, appearance), { idle, traveler: appearance, passer:true });
   }
-  return new HumanVisual(vary(base, seed | 0), { weapon: KIND_WEAPON[kind] ?? null, idle });
+  return new HumanVisual(vary(base, seed | 0), { passer:kind!=='raider', weapon: KIND_WEAPON[kind] ?? null, idle });
 }
 
 // ---------------------------------------------------------------------------------------------

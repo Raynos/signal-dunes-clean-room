@@ -10,6 +10,7 @@ import { MAIN_QUEST } from '../src/quests/content/mainQuest';
 import { Happenings } from '../src/quests/happenings';
 import { EVACUATION_WRECK } from '../src/quests/aftermath';
 import { ActorManager } from '../src/entities/actor';
+import { RightOfWay } from '../src/mounts/rightOfWay';
 import { Caravans } from '../src/mounts/caravans';
 import { Camels } from '../src/mounts/camels';
 import { isOpenGround } from '../src/core/openGround';
@@ -23,6 +24,7 @@ beforeEach(()=>{
   G.events=new Events();
   G.story=new Story();
   G.motor=null as any;
+  G.camels=null;
   G.actors=new ActorManager();
   G.happenings=null;
   G.trials=null;
@@ -294,4 +296,60 @@ test('the prompt and the same interact press agree between Hask and Patience at 
   } finally {
     camels.dispose();
   }
+});
+
+test.each([30,60,120])('the moving Kettle String parts around the courier at the west gate (%i Hz)',hz=>{
+  const fleet=new Caravans(), convoy=fleet.list.find(c=>c.id==='kettle')!;
+  convoy.ambush({x:-53,z:9.92});
+  convoy.resume();
+  convoy.v=1.5;
+  const {x,z}=convoy.sample(convoy.s+7,{x:0,z:0,tx:0,tz:0});
+  const p=new Vector3(x,G.terrain.heightAt(x,z),z);
+  G.motor={pos:p} as typeof G.motor;
+  const before=p.clone();
+  const near=convoy.members.map(()=>Infinity);
+  let speed=0,maxOffset=0;
+  try{
+    for(let i=0;i<24*hz;i++){
+      convoy.update(1/hz);
+      for(const [j,m] of convoy.members.entries()){
+        const d=Math.hypot(m.x-x,m.z-z);
+        near[j]=Math.min(near[j],d);
+        if(d<5){
+          speed=Math.max(speed,m.speed);
+          maxOffset=Math.max(maxOffset,Math.abs(m.passing.offset));
+          if(!m.actor || m.actor.pos.x!==m.x || m.actor.pos.z!==m.z)throw Error('body left route');
+        }
+      }
+    }
+    expect(p).toEqual(before);
+    expect(maxOffset).toBeCloseTo(1.51,1);
+    expect(speed).toBeLessThan(2.6);
+    for(const [j,m] of convoy.members.entries()){
+      expect(near[j],m.kind+j).toBeGreaterThan(m.kind==='camel'?1.32:.90);
+      expect(near[j],m.kind+j).toBeLessThan(3);
+      expect(Math.abs(m.passing.offset)).toBeLessThan(.005);
+    }
+  }finally{fleet.dispose();}
+});
+
+test('a low gate pier disqualifies the chosen shoulder, and a person on the roof needs no detour',()=>{
+  const x=-65,z=8.9,y=G.terrain.heightAt(x,z);
+  G.motor={pos:new Vector3(x,y,z)} as typeof G.motor;
+  const lane={x,z,tx:0,tz:-1};
+  const side=new RightOfWay();
+  const wall=addStaticBox(x-1.39,y+.5,z,.11,.5,1);
+  try{
+    G.physics.step();
+    for(let i=0;i<120;i++)side.step(lane,0,true,1.5,1/60);
+    expect(side.offset).toBeGreaterThan(1.4);
+    G.motor.pos.y+=5;
+    for(let i=0;i<180;i++)side.step(lane,0,true,1.5,1/60);
+    expect(side.offset).toBe(0);
+    G.motor.pos.y-=5;
+    wall.setEnabled(false);
+    G.physics.step();
+    for(let i=0;i<120;i++)side.step(lane,0,true,1.5,1/60);
+    expect(side.offset).toBeLessThan(-1.4);
+  }finally{G.physics.removeCollider(wall,true);}
 });

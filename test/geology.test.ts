@@ -41,6 +41,24 @@ test('a distant panel keeps its corners, wind samples, both sides and the peg be
     expect([...cut.slice(3,9)]).toEqual(far.map(k=>base+k));
     expect([...cut.slice(9)]).toEqual([0,2,1,3,5,4].map(k=>base+n+far[k]));
   }
+  // A thread can leave no shadow while a beveled panel retains its
+  // intermediate outline. The pegs must survive on both light and eye.
+  const first=0, second=n*2+3;
+  panels.set(first,{...panels.get(first),shadowLevel:0,levels:[[]]});
+  panels.set(second,{...panels.get(second),shadowLevel:0});
+  const shadowTable=propTable(g,10,1,ends,panels)!;
+  const source=new VisibleTiles(shadowTable);
+  const shadow=new VisibleTiles(shadowTable,true);
+  const eye=new THREE.PerspectiveCamera(55,1,.1,320), world=new THREE.Matrix4();
+  eye.updateMatrixWorld();
+  source.select(eye,world);
+  shadow.select(eye,world);
+  expect(source.count).toBe(ids.length);
+  expect(shadow.count).toBe(4*3+middle.length*2+face.length*4);
+  expect(Array.from(shadow.attribute.array.slice(0,3))).toEqual([2*n,2*n+1,2*n+2]);
+  expect(Array.from(shadow.attribute.array.slice(3,3+middle.length))).toEqual(middle.map(j=>j+second));
+  expect(Array.from(shadow.attribute.array.slice(3+middle.length,6+middle.length)))
+    .toEqual([middle[0],middle[2],middle[1]].map(j=>j+second+n));
   expect([...g.index!.array]).toEqual(ids);
 });
 
