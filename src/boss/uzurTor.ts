@@ -229,6 +229,7 @@ export class UzurCore extends Actor {
 
   protected override onDamaged(_hit: HitInfo, res: HitResult): void {
     this.taken += res.dealt;
+    if(res.dealt>0)G.sleeperRig?.cores?.[this.index]?.impact?.(this.hp<=1?0:this.frac);
     if (!this.broken && this.hp <= 1) {
       this.broken = true;
       this.hp = 0;
@@ -629,7 +630,11 @@ export class UzurTor {
       c.alive = !b;
       c.hp = b ? 0 : c.maxHp;
       const rig = G.sleeperRig;
-      if (rig?.cores?.[c.index]) rig.cores[c.index].alive = !b;
+      const socket=rig?.cores?.[c.index];
+      if(socket){
+        socket.alive=!b;
+        socket.reset?.(!b);
+      }
     }
     for (let i = 0; i < 4; i++) this.limbWeak[i] = this.cores[i].broken;
     if (d.state !== 'awake' && d.state !== 'dead') return; // 'dormant', missing or unknown
@@ -1774,7 +1779,10 @@ export class UzurTor {
     G.wakes?.clear?.(this.body.id);
     this.beamOff();
     this.hazards.clear();
-    for (const c of this.cores) if (!c.broken) c.hp = c.maxHp;
+    for (const c of this.cores) if (!c.broken) {
+      c.hp=c.maxHp;
+      G.sleeperRig?.cores?.[c.index]?.reset?.(true);
+    }
     G.spawner?.despawnTag?.('uzur_adds');
     G.spawner?.setSuppressed?.(false);
     this.restoreRespawn();
@@ -1848,8 +1856,7 @@ export class UzurTor {
     this.log.coreBreaks.push(`${c.def.id}@${this.fightT.toFixed(0)}`);
     G.events?.emit('boss:core', { id: c.def.id, broken: true, remaining });
     G.events?.emit('ui:toast', { text: `${c.def.name} shattered`, kind: 'quest' });
-    fx('signal', c.center.x, c.center.y, c.center.z, 6);
-    fx('stone_chips', c.center.x, c.center.y, c.center.z, 5);
+    fx('stone_chips', c.center.x, c.center.y, c.center.z, 2);
     fx('uzur_core',c.center.x,c.center.y,c.center.z,c.index+1);
     shakeAt(0.9, c.center.x, c.center.z, 250, 1);
     const rig = G.sleeperRig;
