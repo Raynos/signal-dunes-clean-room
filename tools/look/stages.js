@@ -52,6 +52,19 @@ MEDIA_SHOTS.push({
   },
 });
 
+function seedCombatRolls(r){
+  // Rpg normally seeds its combat roll with Date.now. Give it the same
+  // independent mulberry32 stream on all lenses, separate from visual RNG.
+  let seed=0x51c1a7;
+  r.rng=()=>{
+    seed=(seed+0x6d2b79f5)>>>0;
+    let x=seed;
+    x=Math.imul(x^(x>>>15),x|1);
+    x^=x+Math.imul(x^(x>>>7),x|61);
+    return ((x^(x>>>14))>>>0)/4294967296;
+  };
+}
+
 // Play from eight metres out. No operator camera, pose setters or immunity. Only the loadout,
 // initial placement, selected actor, weather and isolation from roaming packs are fixtures.
 // Step in the fight with the same button edges sent by the onscreen controls.
@@ -60,16 +73,7 @@ MEDIA_SHOTS.push({
   sequence:[22,57,80,96,107,116,124,137,156,175,192,228,268,313,351,384,410,433,481,531,572],
   async setup(M,A) {
     const {rpg:r,input:i,cam,combat:c,player,stage,time,events}=A.g;
-    // Rpg normally seeds its combat roll with Date.now. Give it the same
-    // independent mulberry32 stream on all lenses, separate from visual RNG.
-    let seed=0x51c1a7;
-    r.rng=()=>{
-      seed=(seed+0x6d2b79f5)>>>0;
-      let x=seed;
-      x=Math.imul(x^(x>>>15),x|1);
-      x^=x+Math.imul(x^(x>>>7),x|61);
-      return ((x^(x>>>14))>>>0)/4294967296;
-    };
+    seedCombatRolls(r);
     if(this.reel)A.level(5,false);else r.grantXp(4150);
     for(const id of ['scimitar_saltsteel','bow_horn','whip_drover','garb_saltcutter']) {
       r.addItem(id);
@@ -182,6 +186,7 @@ MEDIA_SHOTS.push({
       g.rpg.addItem(id);g.rpg.equip(id);
     }
     g.rpg.heal(g.rpg.maxHp);
+    if(this.reel)seedCombatRolls(g.rpg);
     const x=175,z=-3.7,yaw=-Math.PI/2;
     A.place(x,z,yaw,g.terrain.heightAt(x,z)+.08);
     g.cam.snap(yaw,-.04);
@@ -196,7 +201,7 @@ MEDIA_SHOTS.push({
       if(dt<=0)return;
       const frame=g.time.frame-this.start;
       if(!lock)lock=c.lockOn(r);
-      const dx=181.04-m.pos.x,dz=-6.43-m.pos.z;
+      const dx=(this.reel?185.5:181.04)-m.pos.x,dz=(this.reel?-5.6:-6.43)-m.pos.z;
       const len=Math.hypot(dx,dz),yaw=g.cam.yaw;
       if(len<.17&&!braced){braced=true;calls.push([frame,'brace']);}
       const scale=braced||frame<24?0:Math.min(1,len/.64)/Math.max(.01,len);

@@ -1,10 +1,18 @@
 // Ten seconds of play. Only the opening kit, weather, encounter and start
 // position are staged. The same frame clock drives HUD and clean captures.
+function reelEvents(row,sample,keys){
+  // The parent scenarios log their own 4-frame settle and 2-frame exposure.
+  // Use the same origin as the controls when reporting the actual take.
+  const offset=row.raw.start-row.start;
+  for(const key of keys)sample[key]=sample[key].map(([f,...rest])=>[f+offset,...rest]);
+  return sample;
+}
+
 export const BOSS_REEL=[
   {
     id:'reel/clatter',hour:'golden',keep:true,shake:true,
     frames:{rush:0,track:68,crest:114,lunge:132,jump:150,lip:168,seam:184,catch:202,
-      break:224,plate:246,belly:284,flank:355,recover:430,rake:535,end:600},
+      break:214,plate:232,fall:253,sand:282,belly:315,rake:535,end:600},
     async setup(M,A){
       A.story('main_03_first_voice:report');
       A.g.quests.track('main_03_first_voice',false);
@@ -17,16 +25,18 @@ export const BOSS_REEL=[
     },
     async take(key,M,A){
       const n=this.frames[key]+this.start-this.raw.start;
-      const sample=await this.raw.take(n,M,A);
+      const sample=reelEvents(this,await this.raw.take(n,M,A),['hits','latches','casts','hints']);
       const e=this.raw.enemy,g=A.g;
-      return {...sample,frame:g.time.frame-this.start,wake:g.wakes.heightAt(g.motor.pos.x,g.motor.pos.z),
+      const plate=e.visual.root.getObjectByName('Detached nacre · shield_r');
+      const at=plate?.visible?g.motor.pos.clone().set(1.266,1.641,.282).applyMatrix4(plate.matrixWorld):null;
+      return {...sample,frame:g.time.frame-this.start,plate:at,screen:at?.clone().project(g.camera),wake:g.wakes.heightAt(g.motor.pos.x,g.motor.pos.z),
         grip:g.combat.lashHint,pieces:e.bs.broken,air:g.motor.pos.y-g.terrain.heightAt(g.motor.pos.x,g.motor.pos.z)};
     }
   },
   {
     id:'reel/gate',hour:'noon',keep:true,shake:true,
-    frames:{road:0,mark:54,post:101,pass:151,commit:176,draw:200,pull:220,
-      cast:232,flight:246,land:262,sand:276,duel:357,heel:443,counter:529,end:600},
+    frames:{road:0,mark:54,post:101,pass:151,commit:176,draw:192,cast:203,
+      pull:215,flight:228,land:241,sand:251,duel:357,heel:443,counter:529,end:600},
     async setup(M,A){
       const g=A.g;
       A.story('main_07_hollow_banner:rusk');
@@ -54,7 +64,7 @@ export const BOSS_REEL=[
     },
     async take(key,M,A){
       const n=this.frames[key]+this.start-this.raw.start;
-      const {beat:actorBeat,...sample}=await this.raw.take(n,M,A);
+      const {beat:actorBeat,...sample}=reelEvents(this,await this.raw.take(n,M,A),['calls']);
       const e=this.raw.rider,g=A.g;
       return {...sample,actorBeat,frame:g.time.frame-this.start,hp:g.rpg.hp,hpBoss:e.hp,mode:e.mode,
         threat:g.threats.eligible(e),safe:g.threats.safe,singer:g.singer.mode,optional:g.story.has('rusk_unseated')};
