@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { threatTell, wakePoint } from '../src/audio/fieldAudio';
 import { FIELD_SOUNDS } from '../src/audio/fieldSounds';
+import { crossedBeat } from '../src/audio/lifeAudio';
 import { SFX, renderRecipe } from '../src/audio/sfx';
 
 function activity(data: Float32Array, sampleRate: number) {
@@ -46,5 +47,15 @@ describe('positional battle audio', () => {
       expect(data.some((v) => !Number.isFinite(v))).toBe(false);
       expect(data.some((v) => Math.abs(v) >= .85)).toBe(true);
     }
+  });
+});
+
+describe('anchored work', () => {
+  it('cues a working pose once on its accented beat, including a phase wrap', () => {
+    expect(crossedBeat(.33, .52, .45)).toBe(true);
+    expect(crossedBeat(.52, .68, .45)).toBe(false);
+    expect(crossedBeat(.45, .45, .45)).toBe(false);
+    expect(crossedBeat(.81, .13, .92)).toBe(true);
+    expect(crossedBeat(.81, .13, .45)).toBe(false);
   });
 });
