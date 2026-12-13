@@ -87,6 +87,30 @@ export class Settling {
     }
     return options[this.choice];
   }
+  /** Horizontal support planes for the whole descent. A point outside
+   * both initial and final poses can still be swept by a moving knuckle.
+   * Sample in blend space, with extra space for terrain correction. */
+  fallClearance(root:V,yaw:number) {
+    const pose=this.choose(root,yaw);
+    const sides=Array.from({length:12},(_,i)=>({
+      x:Math.sin(i*Math.PI/6),z:Math.cos(i*Math.PI/6),limit:0,
+    }));
+    for(let step=0;step<=12;step++){
+      lerpPose(this.sketch,POSE_KNEEL,pose,step/12);
+      this.trial.applyPose(this.sketch);
+      this.trial.place(0,0,0,yaw);
+      for(const c of this.corners) {
+        point.copy(c.local).applyMatrix4(this.trial.bones[c.bone].matrixWorld);
+        for(const n of sides)n.limit=Math.max(n.limit,n.x*point.x+n.z*point.z);
+      }
+    }
+    // The entire straight segment must be on the safe side of one
+    // plane. Test the route to the town wall as well as the landing.
+    return (x:number,z:number,tx=x,tz=z,space=17)=>sides.some(n=>
+      n.x*(x-root.x)+n.z*(z-root.z)>n.limit+space &&
+      n.x*(tx-root.x)+n.z*(tz-root.z)>n.limit+space);
+  }
+
   readonly fragments=Array.from({length:42},(_,i)=>chip(i));
   readonly aim=new V();
   readonly crown=new V();

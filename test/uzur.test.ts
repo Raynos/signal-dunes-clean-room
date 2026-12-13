@@ -6,6 +6,7 @@ import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { G } from '../src/core/g';
 import { angleDelta } from '../src/core/math';
 import { raycastWorld } from '../src/core/physics';
+import { TOWN } from '../src/world/zone';
 import { isOpenGround } from "../src/core/openGround";
 import { HazardField } from '../src/boss/hazards';
 import { Singer } from '../src/mounts/singer';
@@ -620,6 +621,33 @@ describe('Scouts at the edge',()=>{
 });
 
 describe('Ending',()=>{
+  // Desk run 1797182051491. At +5 s the rising mass of the forearm
+  // shoved the courier eight metres off an initially clear spot into
+  // the rock wall of Wormgrave. Verify the whole route back to control.
+  it.each([[30,'heart'],[60,'heart'],[60,'collapse']] as const)('can set out for Lastwater unaided after the fall at Wormgrave at %i Hz from %s',(hz,beat)=>{
+    const site={x:-32.04536116527244,z:-127.26648348015785,yaw:2.2659626552096412};
+    start(ids,site,hz);
+    u.restore({state:'dead',finish:{beat,t:beat==='heart'?.1:3.73},broken:ids,...site});
+    d.frame();
+    d.until(()=>u.state==='collapse',5);
+    const p=d.motor.pos;
+    const first=p.clone();
+    d.until(()=>u.state==='dead',8);
+    d.frame(8*hz);
+    trace('after fall',point(first),point(p),u.settling.choice,d.motor.state,d.motor.rescues);
+    expect(p.distanceTo(first)).toBeLessThan(.25);
+    expect(d.motor.state).toBe('ground');
+    expect(isOpenGround(p.x,p.y,p.z)).toBe(true);
+    const distance=()=>Math.hypot(p.x-TOWN.x,p.z-TOWN.z);
+    const before=distance();
+    d.aim.set(TOWN.x,p.y+1,TOWN.z);
+    d.walk(0,1);
+    d.frame(2*hz);
+    trace('two seconds toward town',point(p),before-distance(),d.motor.rescues);
+    expect(before-distance()).toBeGreaterThan(8);
+    expect(d.motor.rescues).toBe(0);
+    expect(d.player.hp).toBe(d.player.maxHp);
+  },30000);
   it.each(['continuous','heart','collapse','quiet','memory','legacy'])('pays after silence with %s',from=>{
     start(ids);
     const log:{event:string;at:number}[]=[];
@@ -963,6 +991,12 @@ describe('Envelope',()=>{
         expect(u.serialize().broken).toEqual(ids);
         u.driveHeart();
         run(()=>u.state==='dead'&&u.stateT>=.5);
+        // The fall can cover ground that was clear when the courier
+        // placed the Heart. Verify the exit against every final pose.
+        const seat=d.motor.pos,where=[...order,first,point(u.root),point(seat)].join(' ');
+        G.physics.step();
+        expect(isOpenGround(seat.x,seat.y,seat.z),where).toBe(true);
+        expect(Math.hypot(seat.x-u.root.x,seat.z-u.root.z),where).toBeGreaterThan(100);
         trace('sequence',...order,first,bounds.maxima.rock.toFixed(2),bounds.worst.rock,point(u.root));
       }
       trace('survey',bounds.samples,bounds.maxima,bounds.worst,bounds.limbs,bounds.phases);
