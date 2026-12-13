@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { B, buildHumanoid, type BoneId, type HumanoidBody } from '../entities/humanoidBody';
 import { HumanoidAnimator } from '../entities/humanoidAnim';
+import { CourierCuff } from './courierCuff';
 import { BOW_POSE, type Grip } from './viewmodel';
 
 const fingers = [
@@ -43,6 +44,7 @@ export function courierSleeves(source: THREE.BufferGeometry) {
 
 export class CourierEye {
   readonly body: HumanoidBody;
+  readonly cuff: CourierCuff;
   private readonly animator: HumanoidAnimator;
   private current?: THREE.BufferGeometry;
   private readonly along = new THREE.Vector3();
@@ -68,6 +70,7 @@ export class CourierEye {
     mesh.material = this.body.material = material;
     bones.root.position.set(0, -1.721, 0.044);
     bones.chest.rotation.y = -0.15;
+    this.cuff = new CourierCuff(bones.foreL, material);
     this.fit();
   }
 

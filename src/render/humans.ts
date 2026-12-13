@@ -19,6 +19,7 @@ import { poseResident, residentLook } from './residents';
 import { FieldHandProp } from './fieldPerformances';
 import { makeHeldWeapon, makeViewWeapon, viewArm, viewArrow, viewForeHand, viewTrigHand, VIEW_ARMS, BOW_STRING } from './viewmodel';
 import { CourierEye } from './courierView';
+import { CourierCuff } from './courierCuff';
 
 // ---------------------------------------------------------------------------------------------
 // Weapons
@@ -443,6 +444,7 @@ export class PlayerWeapons {
   private view = new THREE.Group();
   private viewHold = new THREE.Group();
   private courierEye?: CourierEye;
+  private readonly worldCuff: CourierCuff;
   private alternateArms?: { r: THREE.Mesh; l: THREE.Mesh };
   private viewBow?: THREE.Mesh;
   private adsK = 0;
@@ -462,6 +464,7 @@ export class PlayerWeapons {
   constructor(private rig: Sockets) {
     rig.hip.add(this.coil);
     this.coil.rotation.set(0, 0, 0.2);
+    this.worldCuff = new CourierCuff(rig.body.bones.foreL, rig.body.material);
     this.view.name = 'courier-eye';
     this.view.add(this.viewHold);
     this.viewHold.rotation.order = 'ZYX';
@@ -516,6 +519,8 @@ export class PlayerWeapons {
     this.rig.tipL.position.set(0, pair?r![0]:0, pair?r![1]:0);
     for (const m of this.meshes.values()) m.visible = false;
     const firstPerson = fp > 0.6 && !!inHand && !!VIEW[inHand];
+    this.worldCuff.mesh.visible = !(firstPerson && drawnLeft);
+    this.worldCuff.update(dt);
     if (melee) { const m = this.get(melee, eq.melee); if (inHand === melee) this.put(m, this.rig.handR); else this.sling(m, melee); }
     if (this.viewBow) this.viewBow.visible = false;
     if (ranged) {
@@ -534,7 +539,10 @@ export class PlayerWeapons {
     if (fp >= 0.82 && !firstPerson) for (const m of this.meshes.values()) m.visible = false;
 
     this.view.visible = firstPerson;
-    if (!firstPerson) return;
+    if (!firstPerson) {
+      this.courierEye?.cuff.reset();
+      return;
+    }
     const bow = inHand === 'bow';
     const V = VIEW[inHand!], cam = G.camera as THREE.PerspectiveCamera, camRig = G.cam;
     const portrait = cam.aspect < 1;
@@ -593,10 +601,14 @@ export class PlayerWeapons {
       if (this.alternateArms) this.alternateArms.r.visible = this.alternateArms.l.visible = false;
       for (const t of this.trigHands.values()) if (t) t.visible = false;
     } else {
-      if (this.courierEye) this.courierEye.body.group.visible = false;
+      if (this.courierEye) {
+        this.courierEye.body.group.visible = false;
+        this.courierEye.cuff.reset();
+      }
       this.placeAlternateArms(inHand!, h, e);
     }
     this.view.updateMatrixWorld(true);
+    if (bow) this.courierEye?.cuff.update(dt);
   }
 
   private placeAlternateArms(cls: string, h: THREE.Group, e: number) {
