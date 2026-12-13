@@ -125,17 +125,17 @@ export class CameraArm {
     if (up > 0 && reach > 1) {
       // Looking up, the sand cuts a straight boom to less than a metre.
       // Swing the camera out behind the casting arm. Construct the offset
-      // in the lens plane so a shorter sweep still puts the courier in the
-      // lower left, with the player's aim ray parallel to the original one.
+      // in the lens plane so a shorter sweep still clears the lower centre,
+      // with the player's aim ray parallel to the original one.
       const present = init ? best : Math.min(best, this.length + 3.8*dt);
       const short = up*(1-smoothstep(1.55,3.7,present));
-      if(short>0 && shoulder>0) {
+      if(short>0 && shoulder!==0) {
         const halfH=Math.tan(c.fov*Math.PI/360);
-        const left=clamp(halfH*c.aspect*.72,.205,.72);
+        const side=clamp(halfH*c.aspect*.72,.205,.72)*clamp(shoulder/.32,-1,1);
         const low=halfH*(.33+.23*smoothstep(.34,.92,forward.y));
         vec.crossVectors(this.right,forward);
         candidate.copy(start).addScaledVector(forward,-reach)
-          .addScaledVector(this.right,left*reach).addScaledVector(vec,low*reach);
+          .addScaledVector(this.right,side*reach).addScaledVector(vec,low*reach);
         out.lerp(candidate,short);
       }
     }
