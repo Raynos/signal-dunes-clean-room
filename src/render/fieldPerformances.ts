@@ -51,8 +51,8 @@ const FOLD = defineClip('field:fold-banner', [
 ]);
 const CAUTION = defineClip('field:caution', [
   [0, { hR:[.21,-.33,-.12], dR:[-.58,-.53,-.62], chestY:-.12 }],
-  [.26, { hR:[.24,-.085,-.42], dR:[-.18,.89,-.43], uR:[.19,.41,.89], headX:.034, chestY:-.02 }],
-  [.58, { hR:[.26,-.12,-.39], dR:[-.18,.75,-.64], uR:[.15,.58,.80], headX:.044 }],
+  [.26, { hR:[.24,-.063,-.42], dR:[-.18,.89,-.43], uR:[.19,.41,.89], headX:.034, chestY:-.02 }],
+  [.58, { hR:[.26,-.098,-.39], dR:[-.18,.75,-.64], uR:[.15,.58,.80], headX:.044 }],
   [1, { hR:[.20,-.37,-.16], dR:[-.51,-.57,-.64], chestY:-.04 }],
 ]);
 const HAND_OVER = defineClip('field:hand-over', [
