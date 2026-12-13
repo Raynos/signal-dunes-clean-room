@@ -49,12 +49,17 @@ const NO_SURFACE = wakeSample();
 function soft(x: number, z: number, cut: Cut) {
   if (Math.abs(x) > PLAY_HALF || Math.abs(z) > PLAY_HALF) return false;
   if (Math.hypot(x - TOWN.x, z - TOWN.z) < TOWN.r + 1) return false;
+  if (cut.kind === 'echo') return true;
   const s = G.terrain.surfaceAt(x, z);
   return s === 'sand' || s === 'ash' || (s === 'road' && (cut.crossRoad || cut.kind === 'shallow'));
 }
 
 /** Leading face is short and dark. The other side is a long concave runout. */
 function shoulder(side: number, kind: WakeKind) {
+  if (kind === 'echo') {
+    // A hollow, paired ripple of windblown dust. No cutting tooth or rideable back.
+    return 1 - smoothstep(0, 0.34, Math.abs(Math.abs(side) - 0.49));
+  }
   if (kind === 'singer') {
     // Two lips and a protected trough, not a hole below the world's collision surface.
     const a = Math.abs(side);
@@ -112,7 +117,8 @@ export class Wake {
       const x = cut.x + this.dx * r * this.step - this.dz * shift;
       const z = cut.z + this.dz * r * this.step + this.dx * shift;
       const ground = G.terrain.heightAt(x, z);
-      if (!soft(x, z, cut) || this.blocked(x, ground, z)) {
+      const obstacle = this.obstacle(x, ground, z);
+      if (!soft(x, z, cut) || (obstacle > 0.36 && cut.kind !== 'echo')) {
         this.clipped = true;
         break;
       }
@@ -123,7 +129,8 @@ export class Wake {
         const pz = z + this.dx * f * this.width * 0.5;
         const i = r * (COLS + 1) + c;
         this.base[i * 3] = px;
-        this.base[i * 3 + 1] = G.terrain.heightAt(px, pz);
+        const floor = G.terrain.heightAt(px, pz);
+        this.base[i * 3 + 1] = cut.kind === 'echo' && obstacle > 0.1 ? Math.max(floor, obstacle + ground) : floor;
         this.base[i * 3 + 2] = pz;
         const mask = c !== 0 && c !== COLS && soft(px, pz, cut);
         this.profile[i] = mask ? shoulder(f, cut.kind) * this.height : 0;
@@ -135,10 +142,10 @@ export class Wake {
     this.update(0);
   }
 
-  private blocked(x: number, y: number, z: number) {
-    if (!G.physics || this.cut.kind === 'shallow') return false;
+  private obstacle(x: number, y: number, z: number) {
+    if (!G.physics || this.cut.kind === 'shallow') return 0;
     const h = raycastWorld(x, y + this.height + 2.25, z, 0, -1, 0, this.height + 2.5);
-    return h.hit && h.y - y > 0.36;
+    return h.hit ? h.y - y : 0;
   }
 
   private finishContact() {
@@ -213,6 +220,7 @@ export class Wake {
 
   /** Same diagonal as the rendered triangles. Overlaps take the upper strip, never the sum. */
   sample(x: number, z: number, out: WakeSurface) {
+    if (this.cut.kind === 'echo') return;
     const dx = x - this.cut.x, dz = z - this.cut.z;
     const s = dx * this.dx + dz * this.dz;
     if (s < 0 || s >= this.length || s > this.tip) return;
@@ -237,7 +245,7 @@ export class Wake {
     out.dz = (this.dz + this.dx * bend) * scale;
     out.speed = this.speed;
     out.crest = y / this.height;
-    out.rideable = kind !== 'echo' && kind !== 'shallow' && this.tip - s > 0.6 && y > 0.075;
+    out.rideable = kind !== 'shallow' && this.tip - s > 0.6 && y > 0.075;
   }
 }
 

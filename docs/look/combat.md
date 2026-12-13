@@ -59,3 +59,18 @@ The gameplay lens should include a locked actor through a crossing. While draggi
 Read §5, especially 5.2, 5.5, 5.7 and 5.9. Keep the existing Area vertex-colour material, bone tube and weathered boulder geometry. Give hard ground a visibly fractured edge above loose sand. Give the salt a grouped crystal silhouette rather than a row of equal cones. Repeat the shell's ivory high in the socket, with a warm binding just where the cord lands. Use distinct local random streams. Surface and shadow from the same batched geometry, exact collider meshes at the bent ribs and rock, simple solid boxes at walkable wooden shelves. Preserve the approach, an exit on both sides and the existing Spire routes. Check the real game at ground level, then compare the profiles from above.
 
 First readings on the shipped geometry near the nine elite positions used vertical world rays at offsets ±10, ±7, ±4 and 0 on both axes. Greyfin's south ridge rose from 7 m to 19.9 m in twenty metres. An idle level-seven player could slide 35 m inside one tell, far enough to leave the fight. The chief concern at Rusk is the overhead arch at +49 m, on Deadeye's mesa the palisade, and at the Erg keyway a stone over the southern approach. The wake must come across that keyway from open sand.
+
+## Greyfin and hunt locations
+
+The same cut now drives the sliding Finback in the Erg, the Gilt return and Greyfin. The echo has a hollow double crest, no support, no damage and goes on over the shelf. The solid fin surges a beat behind, carves a real bank, stops at the same rock as the collision surface and rolls on its side for a 4.25 s opening. In the staged q=1 view from the shelf at (−64, 203), Greyfin's first pass stopped at (−64.03, 200.86) with 290 of 290 HP left on the level-seven player. A shallow pitch of −0.25 hid much of the descending flank. The down-angle view showed the mouth alongside the lip. The new locked lens is the next check. A counterexample runs on open sand at (−56, 196) where the player standing still takes the hit. Test the actual footing from the open east at (−164, 193), facing west.
+
+Static dressing builds at enemy boot through `buildHuntSites`. One group per area uses the existing merged kit and local seeds. The exact collision surface is used for the shelf and ivory tubes. The eye, shade structures and gate shelves have solid climbable treads with hooks. The central crystal in each cluster has a cylinder collider.
+
+| Feature | World x, z in metres |
+|---|---|
+| Greyfin shelf | −64, 203 |
+| Marrowjaw ribs | −206, −199.5 and −210, −212 and −198.5, −208.5 |
+| Skull eye | −182, −166.5 with shelf 5.6 m above the sand |
+| Salt pillars | 118, 91 and 127, 79 and 109, 80 |
+| Kestrel shade roofs | 208, 68 and 222, 65 |
+| Red Gate shelters | 187, 3.4 and 193, −7.3 |

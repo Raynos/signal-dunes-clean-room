@@ -51,7 +51,7 @@ export function inView(e: Enemy) {
 const warningSounds: Record<string, string> = {
   crawler: 'skitter_chitter', hound: 'jackal_growl', flyer: 'kite_screech', humanoid: 'human_shout',
   shooter: 'human_shout', rider: 'human_shout', brute: 'torspawn_grind', charger: 'torspawn_grind',
-  burrower: 'skitter_chitter', caster: 'glass_tinkle',
+  burrower: 'burrower_rumble', caster: 'glass_tinkle',
 };
 
 export class ThreatDirector {

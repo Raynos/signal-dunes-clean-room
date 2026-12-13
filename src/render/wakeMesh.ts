@@ -1,6 +1,7 @@
 // Opaque, two-sided sand lips. World positions (including the lee side) come from the
 // simulation. A single batched shadow caster survives recentering of the track texture.
 import * as THREE from 'three';
+import { atmo } from './atmosphere';
 import type { WakeField } from '../combat/wakes';
 
 const CAPACITY = 22500;
@@ -21,7 +22,7 @@ export class WakeMesh {
     g.setAttribute('normal', this.normal);
     g.setAttribute('color', this.color);
     g.setIndex(this.indices);
-    this.mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    this.mesh = new THREE.Mesh(g, atmo(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { rim: 0 }));
     this.mesh.name = 'Wake shoulders';
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.visible = false;

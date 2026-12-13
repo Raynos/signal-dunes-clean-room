@@ -2060,8 +2060,13 @@ export class Combat implements CombatApi {
   // Lock-on / soft target
   // =============================================================================================
 
+  private canTrack(actor: Actor) {
+    return isPlayerTarget(actor, T.hitNeutral) || (actor.alive && actor.faction === 'hostile'
+      && !!(actor as Actor & { trackable?: boolean }).trackable);
+  }
+
   lockOn(actor: Actor | null) {
-    if (actor && (this._stance === 'ranged' || !isPlayerTarget(actor, T.hitNeutral)
+    if (actor && (this._stance === 'ranged' || !this.canTrack(actor)
       || actor.pos.distanceTo(G.motor.pos) > T.lockRange)) return false;
     this.lockTarget = actor;
     this.lockLos = 0;
@@ -2090,6 +2095,8 @@ export class Combat implements CombatApi {
     const actors = G.actors;
     if (!actors) return null;
     this.getAim(_aimO, _aimD);
+    const duel = G.threats?.duel;
+    if (duel?.trackable && this.canTrack(duel) && duel.pos.distanceTo(G.motor.pos) < T.lockRange) return duel;
     const filt = (a: Actor) => isPlayerTarget(a, T.hitNeutral);
     const r = actors.inCone(_aimO, _aimD, T.lockRange, T.lockConeDeg * DEG, filt);
     if (r) return r.actor;
@@ -2107,7 +2114,7 @@ export class Combat implements CombatApi {
     const lt = this.lockTarget;
     if (!lt) return;
     const m = G.motor;
-    if (!lt.alive || !lt.targetable || lt.remove) { this.lockTarget = null; return; }
+    if (!this.canTrack(lt) || lt.remove) { this.lockTarget = null; return; }
     const d = Math.hypot(lt.pos.x - m.pos.x, lt.pos.z - m.pos.z);
     if (d > T.lockBreakRange) { this.lockTarget = null; return; }
     // Line of sight (every few frames).
