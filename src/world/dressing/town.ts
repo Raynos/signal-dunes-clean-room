@@ -18,6 +18,7 @@ import {
   PAL, awning, banner, barrel, bunting, campfire, cart, crate, fence, goods, house, ladder, lampPost, lanternBody,
   palm, pot, potCluster, rack, rug, sack, signpost, stall, trough,
 } from './furniture';
+import { wellSteps } from './wellSteps';
 import { sowBank } from './reedBed';
 import { makeWater } from './water';
 import { fennMarket } from './lastwaterMarket';
@@ -219,11 +220,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   ];
   for (const [px, pz, ph, pyaw] of palms) palm(A, px, pz, ph, pyaw, 0.1 + r() * 0.12);
   sowBank(A);
-  // stone steps down the plaza bank into the water
-  for (let i = 0; i < 5; i++) {
-    const sx = -12.2 - i * 0.75, sz = 18.6 + i * 0.25;
-    b.box(sx, A.h(sx, sz) - 0.5, sz, 0.85, 0.62, 3.2 - i * 0.2, { color: PAL.stone, surf: S.STONE, ry: 0.2, tint: 0.1, ground: null });
-  }
+  wellSteps(A);
   // the old well-house ruin on the south-west bank (Echo Tablet 1 inside)
   {
     const cx = -30.4, cz = 26.2, y0 = A.h(cx, cz);

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { avoid, openSight } from './sightline';
 export { markSightline } from './sightline';
 import { finishGrove } from './dateGrove';
+import { pavingSurface } from './pavingSurface';
 import { ceramicSurface } from './ceramicSurface';
 import { rammedEarthSurface } from './rammedEarthSurface';
 import { G } from '../../core/g';
@@ -516,6 +517,8 @@ uniform vec4 uSightline;`)
     c *= 0.6 + 0.55 * gr + 0.25 * gr2;
     c = mix(c, vec3(dot(c, vec3(0.4))) * vec3(1.1, 1.02, 0.9), 0.25 * max(wN.y, 0.0));
     dustK = 0.7;
+  } else if (st < 2.5 && vPUv.x>=1023.) {
+    ${pavingSurface}
   } else if (st < 2.5) {
     // dressed stone
     c *= 0.72 + 0.5 * nA.r;
