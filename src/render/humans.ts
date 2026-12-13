@@ -14,6 +14,7 @@ import { replaceChunk } from './air';
 import { makePose } from './creatures/beastKit';
 import { TravelerGear, travelerOutfit } from './travelers';
 import { poseTraveler } from './travelerGestures';
+import { BannerPose } from './bannerPose';
 import { poseResident, residentLook } from './residents';
 import { makeHeldWeapon, makeViewWeapon, viewArm, viewArrow, viewDrawHand, viewForeHand, viewTrigHand, VIEW_ARMS, BOW_STRING } from './viewmodel';
 
@@ -166,7 +167,7 @@ const ACT_CLIP: Partial<Record<CreatureAction, [string, 'unit' | 'phase' | 'loop
   talk: ['n_talk', 'loop'],
 };
 
-export interface HumanOpts { weapon?: string | null; scale?: number; idle?: string | null; offhand?: boolean; aura?: number; traveler?: WalkerAppearance; resident?: string }
+export interface HumanOpts { captain?: boolean; weapon?: string | null; scale?: number; idle?: string | null; offhand?: boolean; aura?: number; traveler?: WalkerAppearance; resident?: string }
 
 export class HumanVisual implements CreatureVisual {
   readonly root = new THREE.Group();
@@ -190,6 +191,7 @@ export class HumanVisual implements CreatureVisual {
   private readonly traveler?: TravelerGear;
   private readonly resident?: string;
   private readonly leftPorter: boolean;
+  private readonly banner?:BannerPose;
 
   constructor(outfit: Outfit, o: HumanOpts = {}) {
     this.scale = o.scale ?? 1;
@@ -239,6 +241,11 @@ export class HumanVisual implements CreatureVisual {
     this.idle = o.idle ?? null;
     if (this.cls) {
       this.weapon = makeWeapon(this.cls);
+      if(o.captain){
+        this.banner=new BannerPose();
+        this.weapon.name='captain · pennant';
+        this.weapon.userData.reach=2.24;
+      }
       this.weapon.position.set(0, -0.075, -0.02);
       (this.cls==='bow'?this.body.bones.handL:this.body.bones.handR).add(this.weapon);
       if (o.offhand) { const w2 = makeWeapon(this.cls); w2.position.set(0, -0.075, -0.02); this.body.bones.handL.add(w2); }
@@ -272,6 +279,7 @@ export class HumanVisual implements CreatureVisual {
     if (this.resident) poseResident(this.resident, d, p, this.body.outfit.seed);
     else if (this.traveler) poseTraveler(d, p, this.body.outfit.seed, this.leftPorter);
     this.anim.update(dt, d);
+    this.banner?.update(p,this.body,this.anim,this.weapon!,this.root,this.scale);
     this.traveler?.update(p, dt);
     // the sand takes the body
     const k = p.dead > 2.3 ? Math.min(1, (p.dead - 2.3) / 1.6) : 0;
@@ -373,7 +381,7 @@ export function makeHumanEnemy(id: string, opts: { rare?: boolean; elite?: boole
     const r = id === 'raider' ? 'raider_duelist' : id === 'marksman' ? 'marksman_deadeye' : id === 'rider' ? 'rider_gilded' : id === 'bonepicker' ? 'bonepicker_elder' : id;
     e = ENEMY[r] ?? e;
   }
-  return new HumanVisual(e.o(), { weapon: e.w, scale: (e.scale ?? 1) * (opts.scale ?? 1), offhand: e.offhand, aura: e.aura });
+  return new HumanVisual(e.o(), { captain:id==='captain_rusk', weapon: e.w, scale: (e.scale ?? 1) * (opts.scale ?? 1), offhand: e.offhand, aura: e.aura });
 }
 
 export function makeNpc(id: string): CreatureVisual | null {

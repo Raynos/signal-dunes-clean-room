@@ -1341,3 +1341,114 @@ MEDIA_SHOTS.push({
     return data;
   }
 });
+
+// Fitting at real scale in Redwall. Hold each sample and compare the
+// visible crest, grip and reaching shoulder to the encounter's local rig.
+// play/gate keeps the chase camera and the actual time between these poses.
+MEDIA_SHOTS.push({
+  id:'proof/rusk',hour:'noon',
+  sequence:['wait','profile','crown','tack','before','turn','straight','catch','stand','stare','guard','feint','heel','return','open','hit'],
+  async setup(M,A){
+    A.clear(); A.god(true);
+    const g=A.g;
+    const { RuskPose }=await import('/src/combat/duelPose.ts');
+    this.rig=new RuskPose();
+    A.place(173,1.61,-Math.PI/2);
+    const e=this.e=A.spawn('captain_rusk',190,-2,{level:10,aggro:false,yaw:Math.PI/2,rank:'elite'});
+    await M.frames(32);
+    if(!e.visual?.body||!e.bs.camel?.body)throw Error('Missing rider or camel');
+    const c=this.c=e.bs.camel;
+    this.base=c.pos.clone();
+    g.paused=true;
+    c.root.position.copy(c.pos);
+    c.root.rotation.set(0,Math.PI/2,0);
+    c.root.updateMatrixWorld(true);
+    e.root.rotation.set(0,Math.PI/2,0);
+    const at=(x,y,z)=>[this.base.x+z,this.base.y+y,this.base.z-x];
+    this.look=(u,y,r,h,w,v,side=0)=>{
+      const portrait=g.camera.aspect<.8;
+      M.cam({pos:at(u,y,r),at:at(side,h,w),fov:portrait?v[1]:v[0]});
+    };
+    this.seat=c.saddlePoint(e.pos.clone());
+  },
+  async take(key,M,A){
+    const e=this.e,c=this.c,vis=e.visual;
+    const foot=['stand','stare','guard','feint','heel','return','open','hit'].includes(key);
+    c.root.visible=!foot;
+    e.root.position.copy(foot?this.base:this.seat);
+    const [beat,gesture,t,open=0]=({
+      before:['hook','windup',.49],turn:['hook','windup',.78],straight:['pass','active',.5],catch:['hook','recover',.17,1],
+      stand:['return',null,0],stare:['return',null,0],guard:['return','windup',.86],feint:['feint','windup',.41],
+      heel:['heel','active',.32],return:['return','active',.58],open:['return','recover',.54,1],hit:['return','recover',.48,1]
+    })[key]??[null,null,0];
+    const action=!foot?'ride':gesture==='windup'?'windup':gesture==='active'?'attack2':'idle';
+    Object.assign(vis.pose,{action,actionT:t,gesture,progress:t,beat:beat?'rusk_'+beat:undefined,side:1,opening:open,
+      aimPitch:-.1,aimYaw:0,flash:0,dead:-1,mounted:!foot,speed:0,telegraph:gesture==='windup'?t:0,power:1});
+    for(let n=0;n<36;n++)vis.update(1/60);
+    if(key==='hit'){vis.pose.flash=1;vis.update(1/60);}
+    e.root.updateMatrixWorld(true);
+    if(key==='wait')this.look(2.41,1.83,-6.56,2.36,-.09,[49,67]);
+    if(key==='profile')this.look(6.28,2.14,-.85,2.28,-.58,[54,92]);
+    if(key==='crown')this.look(.69,2.994,-1.42,2.928,-.13,[39,72]);
+    if(key==='tack')this.look(-2.17,2.14,-2.93,1.8,-.62,[47,81]);
+    if(['before','turn','straight','catch'].includes(key))this.look(4.63,1.55,-4.1,1.974,-.89,[47,79]);
+    if(foot)this.look(3.837,1.24,-4.83,1.26,-.834,[39,67]);
+    if(key==='stare')this.look(.53,1.994,-1.26,1.942,-.13,[36,73]);
+    if(key==='stand'||key==='guard'||key==='hit')this.look(.951,1.31,-3.52,1.27,.02,[43,77]);
+    if(key==='return')this.look(5.78,1.563,-1.79,1.151,-1.47,[38,81]);
+    await M.step(3);
+    const rig=this.rig.solve(vis.pose);
+    const joint=k=>e.root.worldToLocal(vis.body.bones[k].getWorldPosition(e.pos.clone()));
+    const grip=e.root.worldToLocal(vis.weapon.getWorldPosition(e.pos.clone()));
+    const tip=e.root.worldToLocal(vis.weapon.localToWorld(e.pos.clone().set(0,0,-(vis.weapon.userData.reach??2.24))));
+    return {mounted:!foot,phase:gesture,t:t,height:joint('hips').y,shoulder:joint('armR').distanceTo(rig.shoulderR),
+      face:joint('head').distanceTo(rig.weak),grip:grip.distanceTo(rig.grip),tip:tip.distanceTo(rig.tip),
+      shown:tip.toArray(),sim:rig.tip.toArray(),eye:A.g.camera.position.toArray()};
+  }
+});
+
+// Check the player's own seat. The turn and hop use the regular mount
+// action. Compare the pelvis to the top of the moving cushion all the way.
+MEDIA_SHOTS.push({
+  id:'proof/seat',hour:'noon',story:'main_04_bones',
+  sequence:['side','back','belt','lift','step','trot','lope','reach','far','sun','stop'],
+  async setup(M,A){
+    const g=A.g,a=A.face(-60,14,-120,20);
+    this.c=await MS.camel(M,A,-60,14,a);
+    this.n=0;
+    this.drive=false;
+    this.h=[];
+    const v=g.motor.pos.clone(),h=v.clone();
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const c=this.c;
+      if(this.drive)A.stick(this.n<148?{x:0,y:1}:null);
+      if(this.drive&&this.n===31)g.input.virtualPress('dash',true);
+      if(this.drive&&this.n===141)g.input.virtualPress('dash',false);
+      if(this.drive)this.n++;
+      if(c.body?.point('saddle',v)&&this.drive) {
+        g.playerRig.body.bones.hips.getWorldPosition(h);
+        this.h.push([this.n,h.y-v.y,h.x-v.x,h.z-v.z,c.speed]);
+      }
+    });
+    M.cam({yaw:a,pitch:-.11}); await M.frames(8);
+  },
+  async take(key,M,A){
+    const g=A.g,c=this.c;
+    const a=c.yaw,f=c.pos;
+    const at=(x,y,z)=>[f.x+Math.sin(a)*z+Math.cos(a)*x,f.y+y,f.z+Math.cos(a)*z-Math.sin(a)*x];
+    const lens=(x,y,z,h,v,w)=>M.cam({pos:at(x,y,z),at:at(0,h,v),fov:g.camera.aspect<.8?w*1.65:w});
+    if(key==='side')lens(5.2,1.79,-.63,1.94,-.2,51);
+    if(key==='back')lens(-3.96,2.5,4.1,1.91,.05,51);
+    if(key==='belt')lens(-2.5,2,.21,2,.08,37);
+    if(key==='lift'){this.drive=true;this.h=[];}
+    if(this.drive)M.cam({yaw:a,pitch:-.15});
+    await M.step(this.drive?key==='stop'?62:24:6);
+    const top=g.motor.pos.clone(),hips=g.playerRig.body.bones.hips.getWorldPosition(top.clone());
+    c.body.point('saddle',top);
+    const info={hero:g.motor.pos.toArray(),mounted:g.camels.riding,eye:g.camera.position.toArray(),
+      cushion:top.toArray(),hip:hips.toArray(),gap:hips.y-top.y,delta:this.h.slice()};
+    this.h=[];
+    return info;
+  }
+});

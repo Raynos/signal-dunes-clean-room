@@ -1,0 +1,50 @@
+import { expect, it } from 'vitest';
+import { Vector3, Mesh } from 'three';
+import { makeHumanEnemy, HumanVisual } from '../src/render/humans';
+import { gesture, RuskPose } from '../src/combat/duelPose';
+
+it.each(['pass','hook','return','feint','heel'])('shows the actual captain contact throughout %s',attack=>{
+  const v=makeHumanEnemy('captain_rusk',{elite:true}) as HumanVisual;
+  const mounted=attack==='pass'||attack==='hook';
+  const rig=new RuskPose();
+  const staff=v.root.getObjectByName('captain · pennant') as Mesh;
+  const p=v.pose, b=v.body.bones;
+  const max={shoulder:0,face:0,hand:0,tip:0,tack:0,sole:0,corner:0};
+  let n=0;
+  try {
+    for(const side of [-1,1])for(const phase of [1,2,3]) {
+      Object.assign(p,{beat:'rusk_'+attack,mounted,side,action:mounted?'ride':phase===2?'attack2':phase===1?'windup':'stagger'});
+      for(let i=0;i<=60;i++) {
+        p.actionT=i/60;
+        gesture(p,phase,p.actionT);
+        v.update(1/60);
+        v.root.updateMatrixWorld(true);
+        rig.solve(p);
+        const hand=b.handR.localToWorld(new Vector3(0,-.075,-.02));
+        const along=new Vector3().subVectors(rig.tip,rig.grip).normalize();
+        const local=hand.sub(rig.grip);
+        const slide=local.dot(along);
+        max.hand=Math.max(max.hand,local.addScaledVector(along,-slide).length());
+        max.shoulder=Math.max(max.shoulder,b.armR.getWorldPosition(new Vector3()).distanceTo(rig.shoulderR));
+        max.face=Math.max(max.face,b.head.localToWorld(new Vector3(0,.082,-.089)).distanceTo(rig.weak));
+        max.tip=Math.max(max.tip,staff.localToWorld(new Vector3(0,0,-staff.userData.reach)).distanceTo(rig.tip));
+        if(mounted)max.tack=Math.max(max.tack,Math.abs(.145-b.hips.getWorldPosition(new Vector3()).y));
+        else {
+          const l=b.footL.localToWorld(new Vector3(0,-.075,0));
+          const r=b.footR.localToWorld(new Vector3(0,-.075,0));
+          max.sole=Math.max(max.sole,Math.abs(Math.min(l.y,r.y)));
+          max.corner=Math.max(max.corner,Math.max(l.y,r.y));
+        }
+        n++;
+      }
+    }
+    if(process.env.POSE_TRACE)console.log(attack,n,max);
+    expect(max.shoulder).toBeLessThan(mounted?.046:.126);
+    expect(max.tip).toBeLessThan(.001);
+    expect(max.hand).toBeLessThan(.001);
+    expect(max.face).toBeLessThan(mounted?.075:.134);
+    expect(max.tack).toBeLessThan(.04);
+    expect(max.sole).toBeLessThan(.018);
+    expect(max.corner).toBeLessThan(.077);
+  }finally{v.dispose();}
+});
