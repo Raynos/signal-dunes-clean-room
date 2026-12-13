@@ -21,7 +21,7 @@ const tiers={
   garb:[['garb_saltcutter',3],['garb_bonepicker',6],['garb_bannerbreaker',9]],
 };
 const circle=Array.from({length:10},(_,i)=>({x:-128+17*Math.sin(i*Math.PI/5),z:-118+17*Math.cos(i*Math.PI/5)}));
-let circling=-1, shore=0;
+let circling=-1,ringSide=1,shore=0;
 let track,saving=false,bend=0,label='',progress=0,last,blocked=0,station=0;
 try{
   while(!stopping&&d.wall<Number(o.seconds)){
@@ -225,7 +225,7 @@ async function hit(s,foe){
     return;
   }
   const flying=/kite|ray/i.test(foe.name);
-  const shoot=flying||r>(s.stance==='ranged'?6:12)&&r<35||Math.abs(foe.y-s.y)>4;
+  const shoot=flying||foe.codes?.includes('golem')&&r>3.2||r>(s.stance==='ranged'?6:12)&&r<35||Math.abs(foe.y-s.y)>4;
   if((s.stance==='ranged')!==shoot&&s.grounded){
     await d.release();
     if(d.ready('Tab',1.18))await d.tap('Tab');
@@ -298,12 +298,20 @@ async function marrow(s){
   }
   if(!s.pin)return d.release();
   if(distance(s,s.pin)>21.8)return steer(s,s.pin,2,['ShiftLeft']);
+  const turn=s.warnings.find(w=>['dive','charge','javelin','leap'].includes(w.kind)&&w.remaining<.29);
+  if(turn&&d.ready('reverse',1.6)){
+    ringSide*=-1;
+    d.mark('reverse');
+    circling=-1;
+    d.log('reverse',{x:s.x,z:s.z,warning:turn.kind,hp:s.hp});
+  }
   if(circling===-1)circling=circle.reduce((i,p,j)=>distance(s,p)<distance(s,circle[i])?j:i,0);
-  if(distance(s,circle[circling])<3.7)circling=(circling+1)%circle.length;
+  if(distance(s,circle[circling])<3.7)circling=(circling+circle.length+ringSide)%circle.length;
   const target=circle[circling];
   const danger=s.warnings.find(w=>w.remaining<.35&&(w.d<10||w.kind==='dive'||w.kind==='charge'));
   const close=s.enemy.find(e=>e.d<3.2&&e.mode==='combat');
   if(close&&s.skillReady&&s.stance==='melee'&&d.ready('KeyQ',3)&&!danger)await d.tap('KeyQ');
+  if(turn)return steer(s,target);
   if(danger&&d.ready('ShiftLeft',1.2)&&s.grounded){
     await steer(s,target);
     await d.tap('ShiftLeft',100);
@@ -374,6 +382,41 @@ async function ride(s){
     Math.sin(err)>.55?'KeyA':Math.sin(err)<-.55&&'KeyD',...extras);
 }
 
+async function glass(s){
+  if(s.step==='cores'&&s.z<133&&s.x<104&&s.hp<s.maxHp&&s.prompt?.id==='rest_saltcutters')return use();
+  const goal=s.route?.next??s.pin;
+  const wanted=s.requirement?.id;
+  const nearby=s.enemy.find(e=>e.d<5&&e.mode==='combat'&&!e.codes.includes('golem'));
+  const sentinel=s.enemy.find(e=>e.codes.includes('golem')&&e.tag==='ms06_golems')??
+    s.enemy.find(e=>e.codes.includes('golem')&&e.rank!=='elite');
+  if(s.step==='cores'&&sentinel){
+    const smash=s.warnings.find(w=>['slam','sweep'].includes(w.kind)&&w.remaining<.63&&w.d<8);
+    if(smash&&s.grounded&&d.ready('ShiftLeft',1.04)){
+      await d.release();
+      await d.move('KeyS','KeyD');
+      return d.tap('ShiftLeft',170);
+    }
+    if(nearby)return hit(s,nearby);
+    if(sentinel.d<6.8&&!sentinel.open){
+      await head(s,sentinel);
+      await d.move('KeyS','KeyA');
+      if(d.ready('ShiftLeft',1.2))await d.tap('ShiftLeft',128);
+      return;
+    }
+    return hit(s,sentinel);
+  }
+  if(nearby&&s.inCombat&&!s.prompt)return hit(s,nearby);
+  if(s.prompt&&(s.prompt.id===wanted||s.prompt.id==='npc_'+s.requirement?.npc||
+    s.step==='strike'&&s.requirement?.kind==='flag'&&s.prompt.id.startsWith('ground_')))return use();
+  if(!goal)return d.release();
+  if(s.step==='strike'&&wanted==='spire_glass'&&distance(s,s.pin)<9){
+    await steer(s,s.pin);
+    if(s.grounded&&d.ready('Space',1.18))await d.tap('Space',176);
+    return;
+  }
+  return steer(s,goal,.55,distance(s,goal)>10?['ShiftLeft']:[]);
+}
+
 async function road(s){
   if(['mount','razor','surf'].includes(s.step)||s.step==='spire_fight'&&s.requirement?.kind==='reach')return erg(s);
   if(s.step==='report'&&s.quest==='main_03_first_voice'){
@@ -401,6 +444,7 @@ async function road(s){
     if(s.prompt?.id==='rest_saltcutters')return use();
     return steer(s,{x:100,z:132},.56);
   }
+  if(s.quest==='main_06_third_voice')return glass(s);
   const want=s.requirement;
   const tag=want?.kind==='kill'&&want.tag;
   const foe=s.enemy.find(a=>tag?a.tag===tag:want?.kind==='kill'&&[].concat(want.target).some(id=>a.codes.includes(id)))??
