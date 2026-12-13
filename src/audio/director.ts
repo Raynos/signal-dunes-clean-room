@@ -14,12 +14,14 @@ import { BOSSES, ELITES, ENEMY, ENEMIES, WEAPON, enemyBase } from '../world/cast
 import type { EnemyDef, WeaponClass } from '../world/cast';
 import { AudioEngine } from './audio';
 import type { ReverbSpace } from './audio';
-import { ROAD_VOICES, VOICE_SPIRE, spireVoice } from './voices';
+import { ROAD_VOICES, VOICE_SPIRE, spireVoice, type RoadVoice } from './voices';
 import { FieldAudio } from './fieldAudio';
 import { LIFE_WARM, LifeAudio } from './lifeAudio';
 import type { Camel, HoofListener } from '../mounts/camel';
 import { MOUNTAIN_WARM, mountainCue } from './mountainAudio';
 import { signalBurstSound } from './signalSounds';
+import { bellStrike, spireMechanism, voiceName, type VoiceCue } from './voiceMechanisms';
+import type { CaptionCue } from '../ui/hud';
 
 // ---------------------------------------------------------------------------------------------
 // State
@@ -47,6 +49,7 @@ const S = {
   mood: 'day',
   grappleRelease: -99,
   spireIgnited: new Map<string, number>(),
+  spireCues: [] as VoiceCue[],
   weaponCls: '' as WeaponClass | '',
   holstered: true,
   ambTimer: 0,
@@ -67,6 +70,7 @@ const S = {
 const amb = { wind: 0, storm: 0, town: 0, cave: 0, water: 0, night: 0, heat: 0 };
 const field = new FieldAudio();
 const life = new LifeAudio();
+const bells = new WeakSet<object>();
 
 // ---------------------------------------------------------------------------------------------
 // Helpers
@@ -210,8 +214,8 @@ function playerPos(): Vec3Like | null {
   return m && m.pos ? m.pos : null;
 }
 
-function caption(text: string, pos?: Vec3Like) {
-  G.ui?.hud?.caption?.(text, pos);
+function caption(text: string, pos?: Vec3Like, cue?: CaptionCue) {
+  G.ui?.hud?.caption?.(text, pos, cue);
 }
 
 function warmSignalBurst() {
@@ -255,19 +259,32 @@ function around(dist: number): Vec3Like {
   return { x: L.x + Math.cos(a) * dist, y: L.y + 30, z: L.z + Math.sin(a) * dist };
 }
 
-function spireIgnite(id: string, pos: Vec3Like | null) {
+function spireIgnite(id: string) {
   if (S.t - (S.spireIgnited.get(id) ?? -99) < 5) return;
   S.spireIgnited.set(id, S.t);
-  const voice = spireVoice(id);
-  play('spire_ignite', pos, voice ? .61 : .9);
-  if (voice) play(`voice_call_${voice}`, pos, 1.12, 1, .24);
-  engine()?.duckMusic(1, 4.9);
+  const point = POI[id];
+  const ground = point ? G.terrain?.heightAt(point.x, point.z) ?? playerPos()?.y ?? 0 : 0;
+  const cues = spireMechanism(id, ground);
+  if (!cues.length) { play('spire_ignite', point ? { x: point.x, y: ground, z: point.z } : null, .9); return; }
+  engine()?.prewarmSounds(cues.map(cue => cue.sound));
+  engine()?.focusCue(4.9);
+  for (const cue of cues) S.spireCues.push({ ...cue, at: S.t + cue.at });
+  S.spireCues.sort((a, b) => a.at - b.at);
 }
 
-function spirePosition(id: string): Vec3Like | null {
-  const p = POI[id];
-  if (!p) return null;
-  return { x: p.x, y: (G.terrain?.heightAt(p.x, p.z) ?? playerPos()?.y ?? 0) + 8, z: p.z };
+function physicalVoices() {
+  while (S.spireCues[0]?.at <= S.t) {
+    const cue = S.spireCues.shift()!;
+    play(cue.sound, cue, cue.volume, 1);
+    if (cue.text) caption(cue.text, cue, 'signal');
+  }
+  const note = G.dungeon?.signals?.note;
+  if (note && !bells.has(note)) {
+    bells.add(note);
+    const cue = bellStrike(note);
+    if (cue?.sound) play(cue.sound, cue, 1, 1);
+    if (cue?.text) caption(cue.text, cue, 'signal');
+  }
 }
 
 function mountainside(): Vec3Like | null {
@@ -318,7 +335,10 @@ function mountain(e: Vec3Like & { kind: string; scale?: number }): void {
   if (!cue) return;
   const [id, text, pitch, vol] = cue;
   play(id, e, vol, pitch);
-  if (text) caption(text, e);
+  if (text) {
+    const storyShot = e.kind === 'uzur_heart' || e.kind === 'uzur_fall' || S.t < S.bossWakeUntil;
+    caption(text, e, storyShot ? 'scene' : 'danger');
+  }
 }
 
 function stopLoop(h: LoopHandle | null, fade = 0.4): null {
@@ -528,7 +548,12 @@ export function installAudioDirector(): void {
       S.burrows.delete(a.id);
     }
     S.lastShot.delete(a.id);
-    if (isBoss(a)) return; // boss:defeated carries the death
+    if (baseId(a) === 'cantor') {
+      play('cantor_fall', a.pos);
+      caption('The baton falls to stone', a.pos, 'signal');
+      return;
+    }
+    if (isBoss(a)) return; // boss:defeated carries the mountain's death
     const id = baseId(a);
     const d = def(a);
     const list = DEATH_BY_ID[id] ?? (d ? DEATH_BY_ARCH[d.archetype] : a.kind === 'camel' ? ['camel_bellow'] : undefined);
@@ -578,9 +603,11 @@ export function installAudioDirector(): void {
   on('story:cue', (e) => {
     if (e.id === 'sleeper_wakes') {
       beginWake();
+    } else if (e.id === 'uc_fifth_silence') {
+      engine()?.setSilence(true);
     } else if (e.id.startsWith('spire_ignite')) {
       const id = e.arg ?? e.id.split(':')[1] ?? '';
-      spireIgnite(id, spirePosition(id));
+      spireIgnite(id);
     } else if (e.id.startsWith('spire_charge')) play('spire_charge');
     else if (e.id === 'great_mural' || e.id === 'heart_taken') engine()?.focusCue(3.2);
   });
@@ -603,11 +630,11 @@ export function installAudioDirector(): void {
     else if (k.includes('switch') || k.includes('lever')) play('switch_click', p);
     else if (k.includes('cache') || k.includes('chest')) play('cache_open');
     else if (k.includes('caller') || k.includes('thump')) play('caller_thump', p);
-    else if (k.includes('spire')) play('spire_charge', p);
+    else if (k.includes('spire') && !spireVoice(e.id)) play('spire_charge', p);
   });
   on('world:spire', (e) => {
     if (!e.lit) return;
-    spireIgnite(e.id, spirePosition(e.id));
+    spireIgnite(e.id);
     warmSignalBurst();
   });
   on('world:happening', (e) => {
@@ -664,7 +691,10 @@ export function installAudioDirector(): void {
       }
       case 'rusk_fall':
         play('rusk_fall', e);
-        caption('Rusk hits the ground', e);
+        caption('Rusk hits the ground', e, 'danger');
+        break;
+      case 'chitin':
+        if (e.scale === 1.9 && e.dy === 1 && e.dx !== undefined) caption('A shell plate snaps and falls', e, 'danger');
         break;
       case 'signal_gather':
         play(signalBurstSound('gather', e.scale ?? 8), e);
@@ -676,20 +706,20 @@ export function installAudioDirector(): void {
         break;
       case 'cantor_erg': case 'cantor_marrow': case 'cantor_glass': case 'cantor_high':
         play(`voice_${e.kind.slice(7)}`, e, .91);
-        caption('A chime replies', e);
+        caption(`${voiceName(e.kind.slice(7) as RoadVoice)} answers the baton`, e, 'danger');
         break;
       case 'cantor_hymn':
-        play('tell_listener', e, .82, 1.17);
-        caption('The Cantor raises the baton', e);
+        play('cantor_baton', e);
+        caption('The Cantor raises the baton', e, 'danger');
         break;
       case 'cantor_shift':
         play('tell_prism', e, .71, .84);
-        caption('The echo crosses the chamber', e);
+        caption('The echo crosses the chamber', e, 'danger');
         break;
       case 'cantor_silence':
         S.cantorQuietUntil = S.t + clamp(e.scale ?? 4.2, 1, 8);
-        engine()?.setSilence(true);
-        caption('The room falls silent', e);
+        engine()?.setQuietRoom(true);
+        caption('The room falls silent', e, 'danger');
         break;
     }
   });
@@ -765,11 +795,10 @@ export function installAudioDirector(): void {
     caption('A heavy footfall', e);
   });
   on('boss:core', (e) => {
+    // The actual fracture uses fx:spawn at the moving crystal. Do not replay it at a HUD core.
+    if (e.broken) return;
     const cores: { id: string; pos: Vec3Like }[] = G.boss?.cores ?? [];
-    const ix = cores.findIndex((c) => c.id === e.id);
-    const pos = cores[ix]?.pos ?? playerPos();
-    if (e.broken && pos) mountain({ ...pos, kind: 'uzur_core', scale: ix + 1 });
-    else play('boss_core_hit', pos);
+    play('boss_core_hit', cores.find(c => c.id === e.id)?.pos ?? playerPos());
   });
   on('boss:beam', (e) => {
     if (!e.on) { S.beam = stopLoop(S.beam, .085); return; }
@@ -778,14 +807,8 @@ export function installAudioDirector(): void {
       const cantor = G.dungeon?.cantor?.engaged;
       S.beam = G.audio?.loop(cantor ? 'boss_beam' : 'uzur_sweep', 'director:sweep', { ...ground, vol: cantor ? .49 : .75 }) ?? null;
       engine()?.focusCue(.94);
-      caption(cantor ? 'The Cantor sweeps its beam' : 'A sweep cuts the ground', ground);
+      caption(cantor ? 'The Cantor sweeps its beam' : 'A sweep cuts the ground', ground, 'danger');
     } else S.beam.setPos(ground.x, ground.y, ground.z);
-  });
-  on('boss:cine', (e) => {
-    if (e.id === 'sleeper_falls') {
-      const p = mountainside();
-      if (p) mountain({ ...p, kind: 'uzur_fall' });
-    }
   });
   on('boss:defeated', () => {
     S.beam = stopLoop(S.beam, .086);
@@ -872,10 +895,12 @@ function resolveMusic(force = false) {
       ROAD_VOICES.forEach((voice, i) => {
         if (G.story?.has?.(`spire_lit:${VOICE_SPIRE[voice]}`)) voices |= 1 << i;
       });
+      const cantor = G.dungeon?.cantor;
+      const legs = (G.uzur?.cores ?? []).slice(0, 4) as { broken: boolean }[];
       e.setScoreScene({
         biome: p ? biomeAt(p.x, p.z) : 'road', voices,
-        room: G.dungeon?.room?.id ?? '', cantor: !!G.dungeon?.cantor?.engaged,
-        encounter: G.threats?.duel?.eliteId ?? '', cores: G.uzur?.brokenLegs ?? 0,
+        room: G.dungeon?.room?.id ?? '', cantor: !!cantor?.engaged, cantorPhase: cantor?.phase ?? 0,
+        encounter: G.threats?.duel?.eliteId ?? '', legsBroken: legs.reduce((mask, leg, i) => leg.broken ? mask | (1 << i) : mask, 0),
       });
     }
     if (!force && state === S.lastMusic) return;
@@ -949,14 +974,16 @@ export function directorUpdate(dt: number): void {
     if (dt > 0.25) dt = 0.25;
     S.t += dt;
     const cantorPause = G.dungeon?.cantor?.silent ?? S.t < S.cantorQuietUntil;
-    const silent = !G.titleActive && (!!G.dungeon?.silence || cantorPause || S.t < S.wakeMuteUntil);
+    const silent = !G.titleActive && (!!G.dungeon?.silence || S.t < S.wakeMuteUntil);
     engine()?.setSilence(silent);
+    engine()?.setQuietRoom(!G.titleActive && cantorPause);
     const m = G.motor;
 
     // Listener: at the player's head when we have one, facing the camera's view yaw.
     const yaw = G.cam?.yaw ?? m?.yaw ?? 0;
     if (m && m.pos) a.setListener(m.pos.x, m.pos.y + 1.6, m.pos.z, yaw);
     else if (G.camera) a.setListener(G.camera.position.x, G.camera.position.y, G.camera.position.z, yaw);
+    if (!G.titleActive) physicalVoices();
 
     if (m?.pos && !G.titleActive && !G.paused && !silent) {
       field.update(m.pos, G.threats?.warnings ?? [], G.wakes?.list ?? []);

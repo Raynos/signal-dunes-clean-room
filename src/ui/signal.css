@@ -924,3 +924,13 @@
 .sd-ui[data-flash="none"] .vig.beat, .sd-ui[data-flash="none"] .b-skill3.ready .face { animation: none; }
 .sd-ui .scr .bt.report-reply { min-height: 48px; }
 .sd-ui[data-combat="1"] .w-prompt:not(.actionable) { opacity: 0; visibility: hidden; pointer-events: none; transition: none; }
+.sd-ui[data-cine="1"] .sd-hud > .w-combat-cues:has(.w-caption[data-scene]:not([hidden])) {
+  display: grid; position: absolute; place-items: center;
+  top: auto; right: auto; left: 50%; bottom: calc(max(36px, 12dvh) + var(--sab));
+  width: min(520px, calc(100vw - 28px - var(--sal) - var(--sar))); transform: translateX(-50%); opacity: 1;
+}
+.sd-ui[data-cine="1"] .w-caption[data-scene] {
+  position: static; inset: auto; transform: none; max-width: 100%; padding: 7px 12px;
+  font-size: clamp(13px, calc(14px * var(--text-scale, 1)), 19px);
+  border-bottom: 1px solid #cfaf7b; background: #141b26ee;
+}

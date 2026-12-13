@@ -19,6 +19,7 @@ const { values: options } = parseArgs({ options: {
   'ram-legs': { type: 'boolean', default: false },
   'ram-chest': { type: 'boolean', default: false },
   'rib-chest': { type: 'boolean', default: false },
+  'leave-active': { type: 'boolean', default: false },
 } });
 if (!['portrait', 'landscape'].includes(options.orientation)) throw Error('Choose portrait or landscape.');
 const directory = resolve(options.out);
@@ -164,7 +165,7 @@ try {
   try {
     await phone.release();
     const s = await read().catch(() => null);
-    if (s && !s.panel && s.hp > 0) await phone.pad('pause').catch(() => false);
+    if (s && !s.panel && s.hp > 0 && (!options['leave-active'] || warned || interrupted)) await phone.pad('pause').catch(() => false);
     phone.log('finish', { state: s, blocked: warned, exceptions: phone.audioWarnings });
   } finally { phone.page.close(); }
 }
