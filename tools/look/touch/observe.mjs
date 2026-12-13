@@ -50,7 +50,7 @@ export function observe() {
     panel: g.ui.panel, title: g.titleActive, layout: g.ui.root.dataset.layout, pads, choices,
     device: g.input.device, audio: g.audio.unlocked, paused: g.paused, canPlay: g.input.gameplayEnabled, time: g.time.real,
     heading: g.motor.yaw, checkpoint: point(g.player.respawnPoint),
-    area: g.discovery.areaName, quest: main?.questId, step: mainStep?.id, objective: objective?.text,
+    area: g.discovery.areaName, inside: g.dungeon?.inside, quest: main?.questId, step: mainStep?.id, objective: objective?.text,
     objectiveProgress: objective?.have,
     requirement: def ? { kind: def.type, id: def.id, npc: def.npc, tag: def.tag, target: def.target, flag: def.flag } : null,
     pin, route: route ? { next: route.next, final: route.final, distance: route.distance, blocked: route.blocked } : null,
@@ -71,7 +71,7 @@ export function observe() {
     cantor: cantor ? {
       id: cantor.id, phase: cantor.phase, attack: cantor.attack, stage: cantor.stage, state: cantor.state, silence: cantor.score.silence,
       windupLeft: cantor.stage === 1 ? cantor.windup(cantor.atk) - cantor.progress : null,
-      aisle: cantor.score.conducting ? { x: cantor.score.lane, safe: cantor.score.safe(player.x),
+      aisle: cantor.score.conducting ? { x: cantor.score.lane, alternate: cantor.score.alternate, safe: cantor.score.safe(player.x),
         min: cantor.arena.x - cantor.arena.hw + 1, max: cantor.arena.x + cantor.arena.hw - 1 } : null,
       rings: cantor.hazards.list.filter((ring) => ring.shape === 'ring' && !ring.hit && ring.life > 0 && ring.r > ring.r0)
         .map((ring) => ((Math.hypot(player.x - ring.x, player.z - ring.z) - ring.r0) / (ring.r - ring.r0)) * ring.life - ring.t + ring.delay),
