@@ -90,6 +90,7 @@ let ruskUnseated = false;
 let windlassBlocked = false;
 let routeAdvances = 0;
 let chestRun;
+let lookingForScout = false;
 let recordOnContinue = false;
 let warned = false;
 let interrupted = false;
@@ -136,7 +137,7 @@ try {
       bestDistance = Infinity;
     }
     const pursuit = s.mountain?.cores.filter(core => core.open).map(core => core.d) ?? [];
-    const distance = s.route?.distance ?? Math.min(...pursuit);
+    const distance = lookingForScout && s.scout && !s.boss ? dist(s, s.scout) : s.route?.distance ?? Math.min(...pursuit);
     if (distance < bestDistance - 4.5) {
       bestDistance = distance;
       progressAt = Date.now();
@@ -408,8 +409,12 @@ async function step(s) {
     await returnToWindlass(s);
     return;
   }
-  if (s.pin?.label.startsWith('Find Rahe’s scout')) {
-    if (!await useNearby(s, 'uzur_scout_line')) await drive(s, s.route?.next ?? s.pin);
+  if ((lookingForScout || s.pin?.label.startsWith('Find Rahe’s scout')) && s.scout && !s.boss) {
+    lookingForScout = true;
+    if (await useNearby(s, 'uzur_scout_line')) { lookingForScout = false; routeAdvances++; return; }
+    const next = await phone.page.eval(`G.routes.routeTo(${JSON.stringify(s.scout)})?.next ?? null`);
+    if (dist(s, s.scout) > s.scout.near * .72) await drive(s, next ?? s.scout);
+    else await delay(200);
     return;
   }
   if (s.quest === 'main_08_undercroft' && !s.inside) {

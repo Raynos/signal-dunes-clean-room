@@ -16,6 +16,8 @@ export function observe() {
   const objective = main?.objectives?.find((o) => !o.done && !o.optional);
   const def = mainStep?.objectives.find((o) => o.text === objective?.text);
   const route = pin ? g.routes?.routeTo({ ...pin, name: pin.label }) : null;
+  const scout = main?.questId === 'main_10_long_signal' && ['legs', 'chest', 'crown'].includes(mainStep?.id)
+    ? g.interact?.get?.('uzur_scout_line') : null;
   const enemy = g.actors.list.filter((a) => a.kind !== 'target' && a.faction === 'hostile' && a.alive && a.targetable !== false
     && Math.abs(a.pos.y - player.y) < 9 && distance(a.pos) <= 90).map((a) => ({
     ...point(a.pos), d: distance(a.pos), id: a.id, hp: a.hp, name: a.name, tag: a.tag, rank: a.rank,
@@ -69,6 +71,7 @@ export function observe() {
     objectiveProgress: objective?.have,
     requirement: def ? { kind: def.type, id: def.id, npc: def.npc, tag: def.tag, target: def.target, flag: def.flag } : null,
     pin, route: route ? { next: route.next, final: route.final, distance: route.distance, blocked: route.blocked } : null,
+    scout: scout ? { x: scout.x, y: scout.gy, z: scout.z, near: scout.radius, name: scout.prompt } : null,
     nearby, prompt: g.interact?.nearest ? { id: g.interact.nearest.id, text: g.interact.nearest.prompt } : null,
     enemy, lock: g.combat.lockTarget?.id, duel: g.threats?.duel?.id, inCombat: g.combat.inCombat, action: g.combat.action?.anim,
     stance: g.combat.stance, ads: g.combat.adsOn, drawCharge: g.combat.charge,
