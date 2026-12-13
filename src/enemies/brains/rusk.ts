@@ -96,7 +96,7 @@ function unhorse(e: Enemy, dx: number, dz: number, lash: boolean) {
   e.accel = 24;
   e.react('down', 1.8);
   e.pose.beat = 'rusk_return';
-  if (lash && !memory(e)) G.events?.emit('story:flag', { flag: 'rusk_unseated', value: true });
+  if (lash && !memory(e)) G.story?.set('rusk_unseated');
 }
 
 function steer(e: Enemy, dx: number, dz: number, gait: number) {
