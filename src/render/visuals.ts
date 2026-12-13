@@ -56,7 +56,8 @@ class StandIn implements CreatureVisual {
     this.body.rotation.x = dead * 1.4 + (p.action === 'charge' || p.action === 'swoop' ? 0.5 : 0);
     const wind = p.action === 'windup' || p.telegraph > 0 ? 1 + 0.12 * Math.sin(G.time.now * 30) * p.telegraph : 1;
     this.body.scale.y = (this.h / 2) * wind;
-    this.mat.emissive.setRGB(p.flash * 3 + p.telegraph * 1.2, p.flash * 3 + p.telegraph * 0.2, p.flash * 3);
+    const hit = p.flash * (G.ui?.settings?.flash ?? 1) * .32;
+    this.mat.emissive.setRGB(hit + p.telegraph * .43, hit*.65 + p.telegraph * .11, hit*.2);
     this.root.visible = p.dead < 3.5;
   }
   point(name: string, out: THREE.Vector3): boolean {

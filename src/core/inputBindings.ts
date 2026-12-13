@@ -25,7 +25,7 @@ export const ACTION_NAMES: Record<Action, string> = {
 export type KeyOverrides = Partial<Record<Action, string>>;
 export type PadOverrides = Partial<Record<Action, number>>;
 
-const RESERVED_KEYS = new Set(['Escape', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'BracketLeft', 'BracketRight']);
+const RESERVED_KEYS = new Set(['Escape', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyL', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'BracketLeft', 'BracketRight']);
 const KEY_NAMES: Record<string, string> = {
   Mouse0: 'LMB', Mouse1: 'MMB', Mouse2: 'RMB', Escape: 'Esc', Space: 'Space',
   ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl',

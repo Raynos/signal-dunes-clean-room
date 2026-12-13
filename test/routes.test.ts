@@ -45,3 +45,22 @@ describe('route service', () => {
     expect(blocked.path.at(-1)?.name).toBe('Hall door');
   });
 });
+
+test('the watch-post has a supported gentle-enough descent and a path to Brask', async () => {
+  const { watchChuteSpine } = await import('../src/world/dressing/watchChute');
+  const { groundBelow, findOpenGround } = await import('../src/core/openGround');
+  place(-27.8, -11.6, 13.7);
+  const r = new Routes().routeTo({ x: NPC.brask.x, z: NPC.brask.z, name: 'Brask' })!;
+  expect(r.blocked).toBe(false);
+  expect(r.next.name).toMatch(/chute/i);
+  expect(r.path.at(-1)?.name).toBe('Brask');
+  const spine = watchChuteSpine();
+  for (const p of spine) {
+    const solid = groundBelow(p.x, p.y + 1, p.z, 1.5);
+    expect([p, solid?.y]).toEqual([p, expect.any(Number)]);
+    expect(Math.abs(p.y - solid!.y)).toBeLessThan(0.32);
+    expect(solid!.ny).toBeGreaterThan(0.64);
+  }
+  const end = spine.at(-1)!;
+  expect(findOpenGround(end.x, end.y + 0.3, end.z, 2)).not.toBeNull();
+});

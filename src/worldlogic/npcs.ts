@@ -194,6 +194,7 @@ export class Npcs {
     this.interact.add({
       id: `npc_${def.id}`, kind: 'npc', group: 'npc', x: a.pos.x, z: a.pos.z, y: a.pos.y, radius: 2.8,
       prompt: `Talk to ${def.name}`,
+      requiredTalk: () => G.quests?.hasRequiredTalk(def.id) ?? false,
       onUse: () => this.talk(def.id),
     });
   }

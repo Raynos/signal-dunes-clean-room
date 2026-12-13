@@ -364,6 +364,7 @@ export class Hud {
     ev.on('ui:prompt', (p) => {
       if (p.text) this.cPrompt.set(p.text);
       this.promptText = p.text ?? '';
+      this.promptF.set('actionable', /caller|crown|heart|hook|hold on|mount|dismount|leap off/i.test(this.promptText));
       this.trackerDirty = true;
       this.promptF.set('on', !!p.text);
     });
@@ -682,14 +683,15 @@ export class Hud {
     const ranged = this.stance === 'ranged';
     const ride = G.singer?.hasPlayer ? 'singer' : G.camels?.riding ? 'camel' : null;
     const desktop = this.ui.layout === 'desktop';
+    const essential = this.prompt.classList.contains('actionable');
     const key = [desktop, ranged, ride, this.combatOn, this.lashReady, this.rangeReady, this.skillTrayKey, !!ws.max,
-      !!G.camels?.unlocked, !!this.promptText, inp?.device].join(',');
+      !!G.camels?.unlocked, essential, !!this.promptText, inp?.device].join(',');
     if (key !== this.padKey) {
       this.padKey = key;
       this.root.dataset.ride = ride ?? '';
       const pads = touchPads({ danger: this.combatOn, ride, whip: this.lashReady, bow: this.rangeReady, ranged,
         skill: this.skillIds.slice(0, 2).some(Boolean) || !!r.ultimateUnlocked, water: !!ws.max,
-        call: !!G.camels?.unlocked, context: !!this.promptText });
+        call: !!G.camels?.unlocked && !this.promptText, context: essential });
       for (const [name, b] of Object.entries(B)) b.f.set('on', desktop
         ? (this.combatOn || ranged) && (name !== 'slide' && name !== 'mount') && (!b.el.classList.contains('off-state') || name === 'heal')
         : pads.has(name as TouchPad));
@@ -1108,7 +1110,7 @@ export class Hud {
     const key = (action: Action) => input.controlHint?.(action) ?? ACTION_NAMES[action];
     const lines: Record<string, string> = {
       move: touch || pad ? 'Move with the left stick.' : 'Move with W A S D.',
-      attack: touch ? 'Tap Strike. Hold it for a heavy attack.' : `${key('attack')} strikes. Hold it for a heavy attack.`,
+      attack: touch ? 'Tap Strike. Hold to charge.' : `${key('attack')} strikes. Hold it for a heavy attack.`,
       dodge: touch ? 'Tap Dodge as the attack comes.' : `${key('dash')} dodges as the attack comes.`,
       lock: touch ? 'Tap a foe to lock on. Tap again to release.' : `${key('lock')} locks on. Press again to release.`,
       drink: touch ? 'Tap the flask to drink.' : `${key('heal')} drinks from the flask.`,

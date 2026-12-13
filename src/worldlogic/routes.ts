@@ -5,6 +5,7 @@ import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
 import { CLIMBS, climbFoot, PULPIT_GATE } from '../world/climbs';
 import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
 import type { Waypoint } from '../quests/questSystem';
+import { watchChuteSpine } from '../world/dressing/watchChute';
 
 export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
 export interface RoutePin { x: number; z: number; y?: number; name: string; id?: string; floor?: RouteFloor }
@@ -134,7 +135,7 @@ export class Routes {
   routeTo(pin: RoutePin): RouteView | null {
     const m = G.motor?.pos;
     if (!m || !Number.isFinite(pin.x) || !Number.isFinite(pin.z) || (pin.y !== undefined && !Number.isFinite(pin.y))) return null;
-    const from = locate({ x: m.x, y: m.y, z: m.z, name: 'Current position' });
+    const from = locate({ x: m.x, y: m.y, z: m.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
     const final = locate(pin);
     const revision = ['door1', 'door2', 'door3', 'secret'].map((door) => Number(doorOpen(door))).join('') + Number(!!G.story?.has?.('pulpit_gate_open')) + Number(!!G.story?.has?.('sink_open'));
     const c = this.cache;
@@ -167,8 +168,10 @@ export class Routes {
     } else {
       const climb = this.climbApproach(from, final);
       const surfaceTarget = climb?.[0] ?? final;
-      const turns = this.surfacePath(from, surfaceTarget);
-      path = turns ?? this.partialSurface(from, surfaceTarget);
+      const descent = this.watchDescent(from, surfaceTarget);
+      const entry = descent.at(-1) ?? from;
+      const turns = this.surfacePath(entry, surfaceTarget);
+      path = [...descent, ...(turns ?? this.partialSurface(entry, surfaceTarget))];
       blocked = !turns;
       if (turns && climb) path.push(...climb.slice(1));
     }
@@ -181,6 +184,27 @@ export class Routes {
       previous = p;
     }
     return { next, final, path, distance, blocked };
+  }
+
+  private watchDescent(from: RoutePoint, final: RoutePoint): RoutePoint[] {
+    if (final.y > 8 || from.y < -11) return [];
+    const spine = watchChuteSpine();
+    const plateau = MASSIFS.find((m) => m.id === 'lastwater_rock')!;
+    const onWatch = from.y > 9 && dist2(from, plateau) < plateau.rx + 4;
+    let section = 0;
+    let best = Infinity;
+    for (let i = 1; i < spine.length; i++) {
+      const a = spine[i - 1], b = spine[i];
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((from.x - a.x) * dx + (from.y - a.y) * dy + (from.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz)));
+      const d = Math.hypot(from.x - a.x - dx * t, from.y - a.y - dy * t, from.z - a.z - dz * t);
+      if (d >= best) continue;
+      best = d;
+      section = i;
+    }
+    if (best > 2.8 && !onWatch) return [];
+    const a = best < 2.8 ? section : 0;
+    return spine.slice(a).map((p, i) => point(p.x, p.z, i === 0 ? 'Take the sand chute down to Lastwater' : 'Follow the chute', p.y, 'surface'));
   }
 
   private climbApproach(from: RoutePoint, final: RoutePoint): RoutePoint[] | null {

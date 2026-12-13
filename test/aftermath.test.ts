@@ -79,3 +79,18 @@ test('wake diverts the ongoing string through the evacuation and suppresses fres
   expect(events.trigger('caravan_attack', SITE)).toBe(false);
   expect(seen).toHaveBeenCalledWith({ id: 'caravan_intercept', arg: '-22,-86' });
 });
+
+test('a protected scene holds the caravan deadline and releases it on return', () => {
+  expect(events.trigger('caravan_attack', SITE)).toBe(true);
+  G.dialog = { isOpen: true };
+  expect(events.frozen).toBe(true);
+  quests.update(90);
+  events.update(90);
+  expect(events.active?.elapsed).toBe(0);
+  expect(events.caravan?.condition).toBe(100);
+  G.dialog = { isOpen: false };
+  expect(events.frozen).toBe(false);
+  quests.update(76);
+  expect(events.aftermath[0].outcome).toBe('ignored');
+  G.dialog = null;
+});

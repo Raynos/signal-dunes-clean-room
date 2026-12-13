@@ -24,6 +24,7 @@ import { LastwaterLife } from './life';
 import { DesertSocial } from './social';
 import { Memories } from '../rpg/trials';
 import { SideScenes } from './sideScenes';
+import { buildWatchChute } from '../world/dressing/watchChute';
 
 export { debugJump } from './cheat';
 export type { InteractDef, Interactable } from './interact';
@@ -57,6 +58,7 @@ let callerHeld = 0;
 
 export function initWorldLogic(): WorldLogic {
   if (wl) return wl;
+  if (G.physics && G.scene && G.terrain) buildWatchChute(G.scene);
   const interact = new Interactables();
   const gate = new QuestGate();
   const discovery = new Discovery();

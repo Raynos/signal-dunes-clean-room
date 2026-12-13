@@ -140,6 +140,8 @@ export class UI {
     this.root.dataset.lefty = s.lefty ? '1' : '0';
     this.root.dataset.motion = s.reduceMotion ? 'reduced' : 'full';
     this.root.dataset.contrast = s.contrast ? 'high' : 'normal';
+    this.root.dataset.flash = s.flash <= 0 ? 'none' : 'enabled';
+    this.root.style.setProperty('--flash-amount', String(s.flash));
     this.root.style.setProperty('--control-scale', String(s.controlScale));
     this.root.style.setProperty('--text-scale', String(s.textScale));
     if (save) {

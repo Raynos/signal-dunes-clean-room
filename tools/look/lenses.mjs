@@ -23,12 +23,14 @@ const views = option('views','d,p,l').split(',');
 const extra = option('q','');
 const file = name => read(new URL('../media/'+name+'.js',import.meta.url),'utf8');
 const adapter = Function('window',file('adapter')+';return window.MEDIA_ADAPTER;')({});
-const shots = Function('window',file('shots')+';return MEDIA_SHOTS;')({});
+const stages = read(new URL('./stages.js',import.meta.url),'utf8');
+const shotFile = file('shots') + '\n' + stages;
+const shots = Function('window', shotFile+';return MEDIA_SHOTS;')({});
 const list = args.length ? args : ['golden/'];
 const selected = shots.filter(s=>list.some(key=>key.endsWith('/') ? s.id.startsWith(key) : key===s.id));
 for (const k of list) if (!selected.some(s=>s.id===k || k.endsWith('/') && s.id.startsWith(k))) throw Error('Unknown shot: '+k);
 mkdirSync(out,{recursive:true});
-const inject = [file('runner'),file('adapter'),'(()=>{'+file('shots')+'\n MEDIA.shots=MEDIA_SHOTS;})();'].join('\n;');
+const inject = [file('runner'),file('adapter'),'(()=>{'+shotFile+'\n MEDIA.shots=MEDIA_SHOTS;})();'].join('\n;');
 const init = 'window.__MEDIA_OPTS='+JSON.stringify(adapter.init)+';\n'+file('init');
 
 // Count what actually reached the driver, including shadow, post, terrain bake, reflection.
@@ -96,11 +98,22 @@ try {
       await p.eval('('+meter.toString()+')()');
       const status=await p.eval('MEDIA.done',120000);
       if(status!=='done') throw Error(await p.eval('MEDIA.error'));
-      if(!hud) await p.eval('document.querySelector("#ui").style.visibility="hidden"');
+      if(!hud) await p.eval('MEDIA_ADAPTER.trailer.hud(false)');
       const data=await p.eval('('+report.toString()+')()');
       if(!legacy && (data.quality.isMobile!==(tier==='phone') || data.quality.tier!==(tier==='phone'?2:3))) throw Error('Tier mismatch: '+JSON.stringify(data.quality));
       if(!data.total)throw Error('No draws recorded');
       write(path+'.jpg',await p.shot(w,h,full ? 1 : 1/dpr,92));
+      if (shot.sequence) {
+        const rolls=[];
+        for (const beat of shot.sequence) {
+          const frame = await p.eval('MEDIA.cur.take('+JSON.stringify(beat)+',MEDIA,MEDIA_ADAPTER)',80000);
+          const exposure=await p.eval('('+report.toString()+')()');
+          write(path+'-'+beat+'.jpg',await p.shot(w,h,full ? 1 : 1/dpr,94));
+          rolls.push({beat,...frame,camera:exposure.camera,total:exposure.total});
+        }
+        data.sequence=rolls;
+        console.log('Roll',name,rolls.map(x=>x.beat+'@'+x.total?.join('/')).join(' '));
+      }
       if(checkPort){
         const {rendererProbe}=await import('./renderer-probe.mjs');
         data.port=await p.eval('('+rendererProbe.toString()+')()',60000);

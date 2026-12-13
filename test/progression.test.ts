@@ -11,6 +11,15 @@ import { SIDE_QUESTS } from '../src/quests/content/sideQuests';
 import { Journey } from '../src/quests/journey';
 import { ITEMS } from '../src/rpg/items';
 import { RECIPES } from '../src/rpg/crafting';
+import { MAIN_QUEST } from '../src/quests/content/mainQuest';
+import { Discovery } from '../src/worldlogic/discovery';
+import { Dialogue } from '../src/quests/dialogue';
+import { Interactables } from '../src/worldlogic/interact';
+import { QuestGate } from '../src/worldlogic/questGate';
+import { TARGETS } from '../src/worldlogic/sites';
+import { Targets } from '../src/worldlogic/targets';
+import { Weather } from '../src/worldlogic/weather';
+import { WorldScript } from '../src/worldlogic/world';
 
 beforeEach(() => {
   G.events = new Events();
@@ -111,4 +120,94 @@ test('the collectible set keeps all counts and the Pulpit records a path to the 
   expect(c.vistaRoutes()[0].name).toBe('The Hidden Pool');
   c.collect('tablet_03');
   expect(c.voices().map((n) => n.learned)).toEqual([true, false, false, false, false]);
+});
+
+test('a saved practice score keeps its post out of play and counts the other two once', () => {
+  const quest = 'main_02_lastwater';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'practice', status: 'active' }] });
+  G.events.emit('world:interact', { id: 'practice_target_1', kind: 'target' });
+  const save = G.quests.serialize();
+  G.quests.deserialize(save);
+  const targets = new Targets(TARGETS);
+  targets.update(0.3);
+  expect(targets.list.filter((t) => t.up && !t.def.fly).map((t) => t.def.id)).toEqual(['post_2', 'post_3']);
+  G.events.emit('world:interact', { id: 'practice_target_1', kind: 'target' });
+  G.events.emit('world:interact', { id: 'practice_target_2', kind: 'target' });
+  expect(G.quests.objectiveDone(quest, 0)).toBe(false);
+  G.events.emit('world:interact', { id: 'practice_target_3', kind: 'target' });
+  expect(G.quests.objectiveDone(quest, 0)).toBe(true);
+});
+
+test('Glass waits at the key, saves the chosen conductor, and strikes that end after a reload', () => {
+  const quest = 'main_06_third_voice';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'strike', status: 'active' }] });
+  G.rpg.addItem('voice_key_glass', 1);
+  const interact = G.interact = new Interactables();
+  const gate = new QuestGate();
+  const weather = new Weather();
+  const strike = vi.spyOn(weather, 'strike').mockImplementation(() => {});
+  const world = new WorldScript(interact, gate, weather, new Discovery());
+  expect(interact.use('ground_east_conductor')).toBe(false);
+  expect(interact.use('spire_glass')).toBe(true);
+  world.update(3);
+  expect(strike).not.toHaveBeenCalled();
+  const handle = interact.get('ground_east_conductor')!;
+  expect(interact.use(handle)).toBe(true);
+  expect(interact.use('ground_west_conductor')).toBe(false);
+  expect(G.story.get('glass_grounded_via')).toBe(2);
+  world.dispose();
+  const restored = new WorldScript(interact, gate, weather, new Discovery());
+  restored.update(1);
+  expect(restored.conduction.from.x).toBe(handle.x);
+  expect(strike).not.toHaveBeenCalled();
+  restored.update(1.5);
+  expect(strike).toHaveBeenCalledExactlyOnceWith(handle.x, handle.z, true);
+  expect(G.quests.status(quest)).toBe('done');
+  restored.dispose();
+  gate.dispose();
+});
+
+test('an open main conversation wins over the counter when both prompts are usable', () => {
+  const quest = 'main_02_lastwater';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'practice', status: 'active' }] });
+  const interact = new Interactables();
+  G.motor.pos.set(0, 0, 0);
+  const brask = interact.add({ id: 'npc_brask', kind: 'npc', x: 0.5, z: -2.4, radius: 2.8, prompt: 'Speak with Brask',
+    requiredTalk: () => G.quests.hasRequiredTalk('brask') });
+  const bench = interact.add({ id: 'shop_brask', kind: 'shop', x: 0, z: -0.1, radius: 2.2, prompt: 'Open the workshop' });
+  expect(interact.pick()).toBe(bench);
+  for (const id of ['practice_target_1', 'practice_target_2', 'practice_target_3', 'practice_kite_1', 'practice_kite_2']) {
+    G.events.emit('world:interact', { id, kind: 'target' });
+  }
+  expect(interact.pick()).toBe(brask);
+  expect(interact.alternatives().map((o) => o.id)).toEqual([brask.id, bench.id]);
+  G.motor.pos.set(2.7, 0, 0);
+  expect(interact.pick()).not.toBe(brask);
+});
+
+test('the Mural can be closed or reread and only advances the story once', () => {
+  const quest = 'main_08_undercroft';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'mural', status: 'active' }] });
+  const dialog = G.dialog = new Dialogue();
+  const interact = G.interact = new Interactables();
+  const gate = new QuestGate();
+  const weather = new Weather();
+  const world = new WorldScript(interact, gate, weather, new Discovery());
+  expect(interact.use('uc_mural')).toBe(true);
+  expect(dialog.current?.text).toContain('the mountain opens its eyes');
+  dialog.close();
+  expect(G.quests.currentStep(quest)?.id).toBe('mural');
+  expect(interact.use('uc_mural')).toBe(true);
+  dialog.choose(0);
+  expect(G.quests.currentStep(quest)?.id).toBe('heart');
+  expect(G.story.has('truth_known')).toBe(true);
+  expect(interact.use('uc_mural')).toBe(true);
+  dialog.choose(0);
+  expect(G.quests.currentStep(quest)?.id).toBe('heart');
+  world.dispose();
+  gate.dispose();
 });
