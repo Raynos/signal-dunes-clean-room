@@ -418,6 +418,7 @@ export class Hud {
       }
       this.promptText = p.text ?? '';
       this.promptF.set('actionable', isEssentialPrompt(action, this.promptText, site));
+      this.promptF.set('riding-leap', action === 'jump' && !!G.singer?.riding);
       this.trackerDirty = true;
       this.promptF.set('on', !!p.text);
     });
