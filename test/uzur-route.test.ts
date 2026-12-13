@@ -68,7 +68,16 @@ it.each(['bow_choirstring','rifle_torkiller'])('from Pilgrim to the Heart with %
   d=new Duel(-22,-86,15,['scimitar_duskfang',ranged,'whip_drover','garb_signalkeeper']);
   u=G.uzur=new UzurTor();
   u.init();
-  d.beforeActors=dt=>u.update(dt);
+  // The left rib used to sink through the sand on both descents after
+  // the sixth break. The first dip was too quick to fire the safety net.
+  let ribClearance=Infinity;
+  d.beforeActors=dt=>{
+    u.update(dt);
+    if(u.phase===3 && u.supportId?.startsWith('rib_')){
+      const p=d.motor.pos;
+      ribClearance=Math.min(ribClearance,p.y-G.terrain.heightAt(p.x,p.z));
+    }
+  };
   G.boss={active:true,id:'sleeper'};
   d.tap('swap');d.frame();d.tap('swap');d.frame();
   G.events.emit('story:cue',{id:'sleeper_wakes'});
@@ -178,6 +187,9 @@ it.each(['bow_choirstring','rifle_torkiller'])('from Pilgrim to the Heart with %
   expect(u.crownReachable()).toBe(true);
   d.tap('interact');d.frame();
   trace('finish',G.time.now,d.player.hp,d.received,d.motor.rescues,u.state);
+  trace('rib clearance',ribClearance);
+  expect(Number.isFinite(ribClearance)).toBe(true);
+  expect(ribClearance).toBeGreaterThan(.1);
   expect(d.motor.rescues).toBe(0);
   expect(u.log.coreBreaks).toHaveLength(6);
   expect(u.state).toBe('heart');

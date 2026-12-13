@@ -2376,11 +2376,11 @@ export class UzurTor {
     } else if (this.state === 'waking' || this.state === 'collapse' || this.state === 'dead') {
       tp = 0; trl = 0;
     }
-    // A ram folds the forelimbs out of the height solve. Their last
-    // walking pitch can put the whole landing beneath a dune. Let the
-    // low ribs bear that weight. Pitch back around the hind support
-    // before they sink, including the time before the next core breaks.
-    if(this.phase===2 && this.move==='slump'){
+    // When the wrists fold, the low ribs also bear weight. Keep solving
+    // through the bow and each return from a roar. Allow the extra descent
+    // during the last part of the kneel while the hind legs take the load.
+    if((this.phase===2 && this.move==='slump') || (this.phase===3 && this.state==='fight')){
+      const clearance=this.phase===3 ? 1.18 : .65;
       _e.set(this.pitch,this.yaw,this.roll,'YXZ');
       _m.makeRotationFromEuler(_e);
       const chest=this.skel.bones.chest.matrixWorld;
@@ -2390,7 +2390,7 @@ export class UzurTor {
           _v.lerpVectors(b.gripLocal,b.base,i===0?0:i===1?.37:1);
           _v.z=b.base.z;
           _v.applyMatrix4(chest).applyMatrix4(_m);
-          const rise=tr.heightAt(this.root.x+_v.x,this.root.z+_v.z)+.65-this.root.y-_v.y;
+          const rise=tr.heightAt(this.root.x+_v.x,this.root.z+_v.z)+clearance-this.root.y-_v.y;
           const arm=-(_v.x*s+_v.z*c);
           if(arm>10)tp=Math.max(tp,Math.min(UZUR.maxPitch,this.pitch+rise/arm));
         }
