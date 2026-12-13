@@ -235,11 +235,11 @@
 .sd-ui:not([data-layout="desktop"]) .b-attack .face { border-color: #edd7a4bc; background: #1b3147ec; }
 .sd-ui:not([data-layout="desktop"]) .b-attack .face::before { inset: -4px; opacity: .48; }
 .sd-ui:not([data-layout="desktop"]) .b-attack .ic { font-size: max(26px, 3.2rem); }
-.sd-ui:not([data-layout="desktop"]) .b-attack::after {
+.sd-ui:not([data-layout="desktop"]) :is(.b-attack, .b-dismount)::after {
   content: attr(aria-label); position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%);
   color: #fff0d9; font: 650 9px/1.1 system-ui, sans-serif; letter-spacing: .05em; text-transform: uppercase; text-shadow: var(--shadow-t); white-space: nowrap;
 }
-.sd-ui[data-layout="portrait"] .b-attack { --x: 6.5rem; --y: 10rem; }
+.sd-ui[data-layout="portrait"] :is(.b-attack, .b-dismount) { --x: 6.5rem; --y: 10rem; }
 .sd-ui[data-layout="portrait"] .b-dodge { --x: 14.9rem; --y: 7.2rem; }
 .sd-ui[data-layout="portrait"] .b-jump  { --x: 4.2rem; --y: 18rem; }
 .sd-ui[data-layout="portrait"] .b-alt   { --x: 12.4rem; --y: 17rem; }
@@ -247,7 +247,7 @@
 .sd-ui[data-layout="portrait"] .b-heal  { --x: 10.5rem; --y: 23.1rem; }
 .sd-ui[data-layout="portrait"] .b-skill1, .sd-ui[data-layout="portrait"] .b-slide { --x: 19rem; --y: 13.3rem; }
 .sd-ui[data-layout="portrait"] .b-mount { --x: 17.1rem; --y: 23.1rem; }
-.sd-ui[data-layout="landscape"] .b-attack { --x: 7.5rem; --y: 8.6rem; }
+.sd-ui[data-layout="landscape"] :is(.b-attack, .b-dismount) { --x: 7.5rem; --y: 8.6rem; }
 .sd-ui[data-layout="landscape"] .b-dodge { --x: 16.3rem; --y: 6.4rem; }
 .sd-ui[data-layout="landscape"] .b-jump  { --x: 5rem; --y: 15.8rem; }
 .sd-ui[data-layout="landscape"] .b-alt   { --x: 12rem; --y: 15.5rem; }
