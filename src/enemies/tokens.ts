@@ -1,53 +1,109 @@
-// Attack tokens: how many enemies may be committing an attack on the player at once. Keeps
-// groups readable on a phone: everyone else circles, feints and waits their turn.
+// One reservation covers anticipation, movement, contact and its delayed consequences.
+// Combatants, their projectiles and lingering ground hazards all use the same ledger.
+import { G } from '../core/g';
 
 export type TokenKind = 'melee' | 'ranged';
-
 export interface TokenHolder {
   token: TokenKind | null;
-  /** Seconds before this enemy may take a token again (fair turn taking). */
   tokenCool: number;
-  /** Elites jump the queue when a slot frees (but never exceed the budget). */
   rank: string;
+  tag?: string;
+}
+export const TOKEN_MAX = { melee: 2, ranged: 1 };
+export const tokenPeak = { melee: 0, ranged: 0, total: 0 };
+interface Reservation {
+  owner: TokenHolder;
+  kind: TokenKind;
+  outstanding: number;
+  released: boolean;
 }
 
-export const TOKEN_MAX: Record<TokenKind, number> = { melee: 2, ranged: 1 };
+const held = new Map<TokenHolder, Reservation>();
 
-const held: Record<TokenKind, number> = { melee: 0, ranged: 0 };
-/** Highest number of simultaneous holders seen (tests read this). */
-export const tokenPeak: Record<TokenKind, number> = { melee: 0, ranged: 0 };
-
-export function tokensHeld(kind: TokenKind): number {
-  return held[kind];
+export function tokensHeld(kind?: TokenKind) {
+  if (!kind) return held.size;
+  let n = 0;
+  for (const r of held.values()) if (r.kind === kind) n++;
+  return n;
 }
 
-/** Try to take a token. Re-entrant for the current holder of the same kind. */
+/** The opening is single file even when a neighbouring population enters the fight. */
+export function attackLimit() {
+  const p = G.motor?.pos;
+  return p && p.z > 55 && Math.abs(p.x) < 24 ? 1 : 2;
+}
+
+export function enforceLimit() {
+  const limit = attackLimit();
+  let count = 0;
+  for (const e of held.keys()) {
+    if (++count <= limit) continue;
+    // The player crossed into a single-file section while a shot was airborne.
+    (e as TokenHolder & { interruptAttack?(): void }).interruptAttack?.();
+    abortToken(e);
+  }
+}
+
 export function tryToken(e: TokenHolder, kind: TokenKind): boolean {
-  if (e.token === kind) return true;
-  if (e.tokenCool > 0) return false;
-  if (e.token) releaseToken(e);
-  if (held[kind] >= TOKEN_MAX[kind]) return false;
-  held[kind]++;
-  if (held[kind] > tokenPeak[kind]) tokenPeak[kind] = held[kind];
+  const r = held.get(e);
+  if (r) {
+    if (r.released) return false;
+    if (r.kind === kind) return true;
+    if (r.outstanding || tokensHeld(kind) >= TOKEN_MAX[kind]) return false;
+    r.kind = kind;
+  } else {
+    if (e.tokenCool > 0 || held.size >= attackLimit() || tokensHeld(kind) >= TOKEN_MAX[kind]) return false;
+    held.set(e, { owner: e, kind, outstanding: 0, released: false });
+  }
   e.token = kind;
+  tokenPeak[kind] = Math.max(tokenPeak[kind], tokensHeld(kind));
+  tokenPeak.total = Math.max(tokenPeak.total, held.size);
   return true;
 }
 
 export function releaseToken(e: TokenHolder, cool = 0.7): void {
-  if (!e.token) return;
-  held[e.token] = Math.max(0, held[e.token] - 1);
+  const r = held.get(e);
+  if (!r || r.released) return;
   e.token = null;
   e.tokenCool = cool;
+  r.released = true;
+  if (!r.outstanding) held.delete(e);
 }
 
-/** Self-heal: recount from the live list (called by the spawner once a second). */
+/** Leash, death or despawn invalidates all live contacts from this reservation. */
+export function abortToken(e: TokenHolder): void {
+  held.delete(e);
+  e.token = null;
+}
+
+/** Each projectile/area has its own release. Stale callbacks never touch a newer attack. */
+export interface ContactLease {
+  readonly live: boolean;
+  finish(): void;
+}
+export function retainContact(e: TokenHolder, kind: TokenKind): ContactLease | null {
+  const standalone = !held.has(e);
+  if (standalone && !tryToken(e, kind)) return null;
+  const r = held.get(e)!;
+  r.outstanding++;
+  if (standalone) releaseToken(e);
+  let done = false;
+  return {
+    get live() { return !done && held.get(e) === r; },
+    finish() {
+      if (done) return;
+      done = true;
+      if (--r.outstanding === 0 && r.released && held.get(e) === r) held.delete(e);
+    },
+  };
+}
+
 export function recountTokens(list: readonly TokenHolder[]): void {
-  held.melee = 0;
-  held.ranged = 0;
-  for (const e of list) if (e.token) held[e.token]++;
+  for (const e of held.keys()) if (!list.includes(e)) abortToken(e);
 }
 
 export function resetTokens(): void {
-  held.melee = held.ranged = 0;
-  tokenPeak.melee = tokenPeak.ranged = 0;
+  for (const e of held.keys()) e.token = null;
+  held.clear();
+  tokenPeak.melee = tokenPeak.ranged = tokenPeak.total = 0;
 }

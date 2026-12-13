@@ -10,6 +10,7 @@
 //  - `crit: true` forces a crit roll (x1.5). `stagger` >= 1 staggers (unless hyper-armoured).
 //  - `knockback` m/s along (dirX, dirZ).
 
+import { protectedRide } from '../enemies/director';
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from './actor';
@@ -120,6 +121,7 @@ export class Player extends Actor {
 
   protected override resolveDamage(hit: HitInfo): HitResult {
     if (!this.alive) return { dealt: 0, killed: false };
+    if (hit.attacker?.kind === 'enemy' && protectedRide()) return { dealt: 0, killed: false };
     if (this.iframes) {
       if (hit.attacker) this.perfectDodge();
       return { dealt: 0, killed: false };
@@ -133,6 +135,8 @@ export class Player extends Actor {
       crit = roll.crit;
     }
     amount = Math.round(amount);
+    const source = hit.attacker as import('../enemies/enemy').Enemy | null;
+    if (source?.kind === 'enemy' && source.seenAttack === false) amount = Math.min(amount, this.hp - 1);
     if (amount <= 0) return { dealt: 0, killed: false };
     hit.crit = crit;
     // Actor.takeDamage subtracts `dealt` from this.hp; rpg keeps its own (authoritative) copy.
@@ -176,6 +180,12 @@ export class Player extends Actor {
   }
 
   protected override onKilled(hit: HitInfo): void {
+    const source = hit.attacker as import('../enemies/enemy').Enemy | null;
+    G.deathHint = hit.kind === 'fall' ? 'Slide into the slope to soften a long drop.'
+      : source?.atk?.tele?.shape === 'line' ? 'Move across the line when the charge settles.'
+      : source?.atk?.tele?.shape === 'circle' ? 'Run clear of the widening mark before it closes.'
+      : source?.atk?.token === 'ranged' ? 'Move across the glint or find cover.'
+      : 'Watch the raised limb. Dodge as it starts to fall.';
     if (G.rpg) G.rpg.setHp(0);
     this.die(hit.attacker);
   }
