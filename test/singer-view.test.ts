@@ -313,3 +313,74 @@ it('preserves the camel leap speed when releasing the dismount hold',()=>{
     G.story=G.camels=undefined;
   }
 });
+
+// At 114.860 in the rematch the rider came back across the fourth
+// plate on a low rib cast. Move the Singer on that measured tangent
+// through the whole transfer, measuring the tube and both crest rows.
+it.each([30,60,120])('lifts a low return cast over the Singer at %i Hz',hz=>{
+  const d=new Duel(-2.6,-119.21,15,undefined,hz);
+  const s=G.singer=new Singer(),m=d.motor,feet=m.pos;
+  const plate=new Vector3(6.42,6.76,-112.64),dir=new Vector3(.14,.28,.95).normalize();
+  const landing=new Vector3(11.44,7.06,-113.88);
+  const v=new Vector3(),q=new Vector3();
+  const t=s.tuning;
+  const interval=t.length/(t.segments-1);
+  const rig=new SingerRig(s.segments,interval,t.riderSeg,new MeshBasicMaterial({side:DoubleSide}));
+  G.camera=new PerspectiveCamera(52,hz===30?.46:hz===60?1.6:2.17,.12,2000);
+  const ray=new Raycaster(),cam=G.cam=new CameraRig();
+  const eye=G.camera.position,spine=new Vector3(),line=new Vector3();
+  G.input.consumeLook=()=>({pitch:0,yaw:0});
+  G.uzur={shoulder:{transfer:{landing}}};
+  try {
+    s.mode='boss';s.bank=.035;s.surfaced=.5;
+    const advance=(elapsed:number)=>{
+      for(const [i,seg] of s.segments.entries()){
+        seg.pos.copy(plate).addScaledVector(dir,(elapsed-.516)*12.8-(i-4)*interval);
+        seg.dir.copy(dir);
+      }
+    };
+    advance(0);
+    m.teleport(-2.60,11.50,-119.21);
+    m.vel.set(-8,-6,5);
+    cam.snap(-1.934,-.38);
+    cam.update(d.dt);
+    expect(m.startGrapple(landing,{popUp:.61,follow:true})).toBe(true);
+    let lowest=Infinity,peak=0,closest=Infinity,hits=0,obscured=0,kick=0,prev=0;
+    for(let i=1;i<=2*hz&&m.state==='grapple';i++){
+      advance(i*d.dt);
+      m.update(d.dt,0);
+      v.subVectors(feet,plate);
+      const radial=q.copy(v).addScaledVector(dir,-v.dot(dir)).length()-t.radius;
+      lowest=Math.min(lowest,radial);
+      peak=Math.max(peak,feet.y);
+      closest=Math.min(closest,feet.distanceTo(landing));
+      cam.update(d.dt);
+      const theta=Math.asin(cam.aimDir.y);
+      if(i>1)kick=Math.max(kick,Math.abs(theta-prev));
+      prev=theta;
+      if(i%Math.floor(hz/30)===0){
+        rig.update(s.segments,s.bank,0,i/hz,eye,false);
+        rig.mesh.updateMatrixWorld(true);
+        rig.mesh.skeleton.update();
+        spine.copy(feet).y+=1.39;
+        ray.set(spine,line.subVectors(feet,spine).normalize());
+        ray.far=1.49;
+        if(ray.intersectObject(rig.mesh,false).length)hits++;
+        ray.set(eye,line.subVectors(spine,eye).normalize());
+        ray.far=eye.distanceTo(spine);
+        if(ray.intersectObject(rig.mesh,false).length)obscured++;
+      }
+      if(process.env.SINGER_TRACE && hz===30)console.log('path',i,feet.toArray().map(n=>n.toFixed(2)).join(),eye.toArray().map(n=>n.toFixed(2)).join(),radial.toFixed(3),theta.toFixed(3),hits,obscured);
+    }
+    if(process.env.SINGER_TRACE)console.log('crest',hz,lowest,peak,closest,hits,obscured,kick,feet.toArray());
+    expect(closest).toBeLessThan(1.25);
+    expect(lowest).toBeGreaterThan(.20);
+    expect(hits).toBe(0);
+    expect(obscured).toBe(0);
+    expect(kick).toBeLessThan(3.4/hz);
+    expect(peak).toBeLessThan(16);
+    expect(m.rescues).toBe(0);
+  }finally{
+    rig.mesh.skeleton.dispose();s.dispose();d.close();G.uzur=G.singer=undefined;
+  }
+},30000);
