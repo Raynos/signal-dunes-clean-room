@@ -1067,3 +1067,34 @@ MEDIA_SHOTS.push({
     return {hero:g.motor.pos,state:g.motor.state,roll:this.roll.splice(0)};
   }
 });
+
+// Inspect the mask, hand bearings and the worn socket at actual height.
+// The game camera lives in play/choir, these are stopped assembly views.
+MEDIA_SHOTS.push({
+  id:'proof/mask',hour:'night',keep:true,
+  sequence:['mask','front','back','hand','hem','dais','wall','socket'],
+  async setup(M,A){
+    const shot=MEDIA_SHOTS.find(s=>s.id==='play/choir');
+    await shot.setup.call(this,M,A);
+    await M.step(39);
+    A.g.paused=true;
+  },
+  async take(key,M,A){
+    const e=this.cantor,a=e.pos,T=A.g.THREE;
+    const project=(u,v,w)=>new T.Vector3(u,v,w).applyAxisAngle(new T.Vector3(0,1,0),e.yaw).add(a).toArray();
+    const frame=(pos,at,fov)=>M.cam({pos,at,fov});
+    if(key==='mask')frame(project(.36,3.51,-2.21),project(.02,3.556,-.15),36);
+    if(key==='front')frame(project(0,1.97,-6),project(0,2.157,0),47);
+    if(key==='back')frame(project(2.152,1.73,4.91),project(0,2.2,0),52);
+    if(key==='hand'){
+      const hand=e.score.wrist[3];
+      frame([hand.x+.42,hand.y+.42,hand.z-1.16],[hand.x,hand.y,hand.z],35);
+    }
+    if(key==='hem')frame(project(.341,.452,-3.321),project(0,.732,-.21),37);
+    if(key==='dais')frame([62.573,-84.678,168.932],[64,-85.234,170],48);
+    if(key==='wall')frame([60,-82.365,166],[64,-80.358,175.4],72);
+    if(key==='socket')frame([64.959,-84.773,173.566],[64,-84.803,175.39],52);
+    await M.step(2);
+    return {actor:e.pos,yaw:e.yaw,baton:e.score.baton,wrist:e.score.wrist[3]};
+  }
+});
