@@ -316,6 +316,96 @@ describe('Scouts at the edge',()=>{
     }
     expect(seen).toEqual(['1/1/1','2/1/2','3/1/3','4/2/4','5/2/5','6/3/6']);
   });
+  it('stays clear of Lastwater while its patrol comes within the usual range',()=>{
+    start(['leg_fl'],{x:-12,z:-117,yaw:Math.PI/2});
+    G.quests={currentStep:()=>({id:'legs'})};
+    try {
+      d.motor.teleport(8.5,G.terrain.heightAt(8.5,-5.6)+.15,-5.6);
+      d.frame(8);
+      expect(u.state).toBe('roam');
+      expect(Math.hypot(d.player.pos.x-u.root.x,d.player.pos.z-u.root.z)).toBeLessThan(150);
+      expect(u.hazards.list.length).toBe(0);
+      expect(u.serialize().broken).toEqual(['leg_fl']);
+      expect(u.canResumeAtEdge).toBe(true);
+      const p=u.approachSpot()!;
+      d.motor.teleport(p.x,p.y,p.z,p.yaw);
+      d.frame(8);
+      expect(u.state).toBe('fight');
+      expect(u.brokenLegs).toBe(1);
+    }finally{G.quests=undefined;}
+  });
+
+  it.each([[133,-175],[69,-156],[50.7,-150],[-39,-144]])('finds sand with room to dodge at the real checkpoint %i %i',async(x,z)=>{
+    start(['leg_fl'],{x,z,yaw:Math.PI/2});
+    const saved=u.serialize();
+    G.quests={currentStep:()=>({id:'legs'})};
+    const {Singer}=await import('../src/mounts/singer');
+    const singer=G.singer=new Singer();
+    try{
+      d.motor.teleport(-6.05,G.terrain.heightAt(-6.05,50.3)+.12,50.3);
+      u.restore(saved);
+      d.frame(2);
+      const p=u.approachSpot()!;
+      trace('runout',x,z,p.x,p.z,singer.canCallAt(p.x,p.z));
+      expect(p).not.toBeNull();
+      expect(G.terrain.isLooseSand(p.x,p.z)).toBe(true);
+      expect(Math.hypot(p.x+8,p.z-14)).toBeGreaterThanOrEqual(68);
+      for(let i=0;i<12;i++){
+        const a=p.yaw+i*Math.PI/6;
+        const h=G.terrain.heightAt(p.x+13*Math.sin(a),p.z+13*Math.cos(a));
+        expect(Math.abs(h-p.y)).toBeLessThan(7.5);
+      }
+      d.motor.teleport(p.x,p.y,p.z,p.yaw);
+      d.frame(2);
+      expect(u.state).toBe('fight');
+      const first=singer.callerSpot!;
+      trace('pass',p.x,p.z,first);
+      expect(singer.canCallAt(p.x,p.z)).toBe(true);
+      expect(Math.hypot(first.x-p.x,first.z-p.z)).toBeLessThan(.12);
+      d.player.takeDamage({attacker:u.body,kind:'crush',amount:1e5});
+      expect(d.player.alive).toBe(false);
+      d.player.respawn();
+      d.frame(2);
+      const next=singer.callerSpot!;
+      trace('respawn',d.motor.pos,next);
+      expect(Math.hypot(next.x-d.motor.pos.x,next.z-d.motor.pos.z)).toBeLessThan(17.1);
+      expect(u.brokenLegs).toBe(1);
+    }finally{singer.dispose();G.quests=G.singer=undefined;}
+  },30000);
+
+  it('can Rise clear of the west edge after the long pursuit',async()=>{
+    start(ids.slice(2,4),{x:-127.084895,z:-89.680307,yaw:Math.PI/2});
+    const {Singer}=await import('../src/mounts/singer');
+    const singer=G.singer=new Singer();
+    try{
+      d.motor.teleport(-203.339045,-4.137876,-68.814011);
+      d.frame(2);
+      singer.summonForBoss(u.root.x,u.root.z);
+      d.player.takeDamage({attacker:u.body,kind:'crush',amount:1e5});
+      expect(d.player.alive).toBe(false);
+      d.player.respawn();
+      d.frame(5);
+      const next=singer.callerSpot!;
+      const p=d.motor.pos.clone();
+      trace('west',p,next);
+      expect(Math.max(Math.abs(p.x),Math.abs(p.z))).toBeLessThanOrEqual(216);
+      expect(d.motor.grounded).toBe(true);
+      expect(Math.hypot(next.x-p.x,next.z-p.z)).toBeLessThan(17.1);
+      expect(u.brokenLegs).toBe(2);
+      expect(u.hazards.list.length).toBe(0);
+      d.aim.copy(u.root);
+      d.walk(1,0);
+      d.tap('dash');
+      d.frame(1);
+      expect(d.motor.state).toBe('dodge');
+      d.frame(29);
+      trace('escaped',d.motor.pos);
+      expect(d.motor.pos.distanceTo(p)).toBeGreaterThan(4);
+      expect(d.player.hp).toBe(d.player.maxHp);
+      expect(G.terrain.slopeAt(d.motor.pos.x,d.motor.pos.z)).toBeLessThan(.6);
+    }finally{singer.dispose();G.singer=undefined;}
+  },30000);
+
   it.each([0,2,4,5,6])('rejoins a loaded route with %i broken',n=>{
     start(ids.slice(0,n));
     const saved=u.serialize();
