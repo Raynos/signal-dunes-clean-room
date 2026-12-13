@@ -1,6 +1,8 @@
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { seedBoss } from '../src/boss/util';
+import { SPIRE_IDS } from '../src/world/zone';
 import { G } from '../src/core/g';
+import { CANTOR } from '../src/rpg/enemyStats';
 import { Cantor } from '../src/boss/cantor';
 import { UNDERCROFT_LAYOUT as L } from '../src/dungeon/layout';
 import { enemies } from '../src/enemies/util';
@@ -33,6 +35,25 @@ afterEach(()=>{
 });
 
 describe('The Cantor',()=>{
+  it.each([1,3] as const)('holds the phase %i threshold against the four-Voice release',phase=>{
+    begin(phase);
+    for(const tag of SPIRE_IDS)G.events.emit('world:spire',{id:tag,lit:true});
+    d.rpg.unlockUltimate();
+    const cut=Math.ceil(c.maxHp*CANTOR.phases[1].at);
+    if(phase===1)c.hp=cut+5;
+    const hp=c.hp;
+    d.tap('skill3');
+    d.frame(27);
+    expect(d.rpg.cooldownLeft('signal_burst')).toBeGreaterThan(0);
+    if(phase===1){
+      expect(c.hp).toBe(cut-1);
+      expect(c.checkpointPhase).toBe(2);
+    }else{
+      expect(c.hp).toBe(hp);
+      expect(d.blocks).toBeGreaterThan(0);
+    }
+  });
+
   it.each([true,false])('opens on the travelling hymn at floor height, jump = %s', leap=>{
     begin();
     expect(c.attack).toBe('hymn_ring');

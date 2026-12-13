@@ -679,7 +679,9 @@ export class Combat implements CombatApi {
     const tags = step.tags ?? [];
     a.iframes = tags.includes('iframes');
     a.armored = tags.includes('armor');
-    this.aimStep(step, slot);
+    // Signal Burst radiates from the courier. A weapon's steering lunge
+    // must not move its centre towards a target during the windup.
+    if(type!=='ult')this.aimStep(step, slot);
   }
 
   /** Pick the target, face it, and commit the lunge (magnetised toward the target). */
@@ -872,6 +874,9 @@ export class Combat implements CombatApi {
     a.finisher = true;
     this.ultRadius = sb.radius;
     this.ultStagger = sb.stagger;
+    const p=G.motor.pos;
+    fxClear().scale=sb.radius;
+    fx('signal_gather',p.x,p.y,p.z,fxo);
     return true;
   }
   private ultRadius = 6;
@@ -1125,7 +1130,7 @@ export class Combat implements CombatApi {
       m.yaw = a.yaw;
     }
     const w = this.weapon(a.slot);
-    const wid = w?.id ?? a.slot;
+    const wid = a.type==='ult' ? SIGNAL_BURST.id : w?.id ?? a.slot;
     if (a.type === 'step' || a.type === 'skill' || a.type === 'ult') {
       if (a.slot === 'ranged' && a.type === 'skill') emit('combat:shoot', { attacker: pl, weapon: wid, charged: 1 });
       else emit('combat:swing', { attacker: pl, weapon: wid, combo: a.combo, heavy: a.heavy || a.type !== 'step' });
@@ -1133,12 +1138,16 @@ export class Combat implements CombatApi {
     // Ground effects. Held-weapon traces sample the sockets after animation.
     const sh = step.shape;
     const reach = sh.reach * a.reachScale;
-    if (tags.includes('shockwave') || a.type === 'ult') {
+    if (a.type==='ult') {
+      fxClear().scale=this.ultRadius;
+      fx('signal_burst',m.pos.x,m.pos.y,m.pos.z,fxo);
+      shake(step.shake,0.4);
+    } else if (tags.includes('shockwave')) {
       const fwd = sh.kind === 'line' ? reach * 0.5 : 0;
       const x = m.pos.x - Math.sin(a.yaw) * fwd, z = m.pos.z - Math.cos(a.yaw) * fwd;
       const y = !fwd && m.grounded ? m.pos.y : G.terrain ? G.terrain.heightAt(x, z) : m.pos.y;
-      fxClear().scale = a.type === 'ult' ? this.ultRadius : reach;
-      fx(a.type === 'ult' ? 'signal' : 'shock', x, y, z, fxo);
+      fxClear().scale = reach;
+      fx('shock', x, y, z, fxo);
       fx('dust_ring', x, y, z, fxo);
       shake(step.shake, 0.4);
     }
@@ -1214,6 +1223,15 @@ export class Combat implements CombatApi {
       }
       const dx = t.pos.x - m.pos.x, dz = t.pos.z - m.pos.z;
       const d = Math.hypot(dx, dz) || 1;
+      // The shock hits the nearest side of the body. Check sight to
+      // that edge, not the crystal above a planted foot. Solid ground
+      // and closed gates stop the sound before any on-hit procs.
+      if(a.type==='ult' && G.physics && d>t.radius+.12) {
+        const oy=m.pos.y+1.06;
+        const dy=clamp(oy,t.pos.y+.12,t.pos.y+t.height-.12)-oy;
+        const length=Math.hypot(d,dy);
+        if(raycastWorld(m.pos.x,oy,m.pos.z,dx/length,dy/length,dz/length,length*(1-t.radius/d)).hit)continue;
+      }
       const o = this.resetHo();
       o.slot = a.slot;
       o.moveDmg = a.moveDmg / n;
@@ -1230,7 +1248,12 @@ export class Combat implements CombatApi {
       o.shake = contacted ? 0 : step.shake;
       o.melee = true;
       o.finisher = a.finisher && a.ticks === n - 1;
-      o.mult = a.type === 'ult' && enemyIdOf(t) === 'sleeper' && t.zones.length ? SIGNAL_BURST.coreMult : 1;
+      if (a.type==='ult') {
+        // Instrument damage can stun ordinary foes. It doesn't carry
+        // bleed, life steal, chain lightning or equipped blade counters.
+        o.procs=false;
+        if(t.kind==='boss_core' && enemyIdOf(t)==='sleeper')o.mult=SIGNAL_BURST.coreMult;
+      }
       const res = this.strike(t, o);
       if (res) {
         a.connected = contacted = true;
