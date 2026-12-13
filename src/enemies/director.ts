@@ -2,6 +2,7 @@
 // a second time at contact, including shots released just before the Singer took the rider.
 import { findOpenGround, onTerrain } from '../core/openGround';
 import { G } from '../core/g';
+import { REST_SITES } from '../worldlogic/sites';
 import { ctx, enemies } from './util';
 import { abortToken, attackLimit, enforceLimit, tokensHeld } from './tokens';
 import type { Enemy, AttackDef } from './enemy';
@@ -79,11 +80,37 @@ export const huntHints: Record<string, string> = {
   heartstone: 'Look for dust at the feet of the Listeners. Strike between pulses.',
 };
 
+// Use the settled fire, which can move up to 14 m to find open ground.
+// The service radius covers the keeper and the camel but ends before
+// the road, and cannot reach through a ceiling.
+function atFire() {
+  if (!ctx.has || ctx.dead || G.motor?.state==='external' || G.dungeon?.inside || G.trials?.current) return false;
+  for (const site of REST_SITES) {
+    if (site.kind!=='campfire') continue;
+    const live=G.interact?.get?.(site.id);
+    const {x,z}=live??site;
+    if ((ctx.px-x)**2+(ctx.pz-z)**2>7.6**2) continue;
+    if (Math.abs(ctx.py-(live?.gy??G.terrain?.heightAt(x,z)??ctx.py))<=4.5) return true;
+  }
+  return false;
+}
+
 export class ThreatDirector {
   readonly warnings: Warning[] = [];
   duel: Enemy | null = null;
   landingGrace = 0;
   private wasRiding = false;
+  private camp = false;
+  private hostileAtFire = 0;
+
+  // Repeated attacks from beside the fire must allow a reply.
+  leaveFire() {
+    if (this.camp) this.hostileAtFire = 5;
+  }
+  rest() { this.hostileAtFire = 0; }
+  private sheltered(e:Enemy) {
+    return this.camp && !this.hostileAtFire && !e.scripted && e.tag!==WRECK;
+  }
   private retreat = 0;
   private respite = 0;
   get count() { return tokensHeld(); }
@@ -109,7 +136,7 @@ export class ThreatDirector {
 
   /** Boss-created adds can be enabled by their encounter, ambient bystanders cannot. */
   eligible(e: Enemy): boolean {
-    if (this.safe || sleepingHunt(e.eliteId)) return false;
+    if (this.safe || this.sheltered(e) || sleepingHunt(e.eliteId)) return false;
     if (G.boss?.active && e.tag !== 'uc_cantor_adds' && !e.tag?.startsWith('uzur')) return false;
     if (this.duel && this.duel.alive && this.duel.mode === 'combat' && this.duel !== e && e.packId !== this.duel.packId) return false;
     return true;
@@ -130,6 +157,8 @@ export class ThreatDirector {
   }
 
   update(dt: number) {
+    this.camp = atFire();
+    this.hostileAtFire = Math.max(0, this.hostileAtFire - dt);
     this.landingGrace = Math.max(0, this.landingGrace - dt);
     this.respite = Math.max(0, this.respite - dt);
     this.retreat = Math.max(0, this.retreat - dt);
@@ -149,7 +178,10 @@ export class ThreatDirector {
     enforceLimit();
     for (const e of enemies) {
       if (e.mode !== 'combat' || !e.alive) continue;
-      if (!this.eligible(e)) e.startReturn();
+      if (!this.eligible(e)) {
+        e.startReturn();
+        if(this.sheltered(e)) e.vel.multiplyScalar(.2);
+      }
     }
   }
 

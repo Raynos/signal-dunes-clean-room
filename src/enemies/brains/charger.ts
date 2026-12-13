@@ -4,6 +4,7 @@
 // damage taken) - the reward window. Up close it tosses its horns. The Ironhorn wheels round and
 // comes again before it tires.
 
+import type { Combat } from '../../combat/combat';
 import { G } from '../../core/g';
 import { SALT_PILLARS } from '../huntSites';
 import type { AttackDef, Brain, Enemy } from '../enemy';
@@ -31,6 +32,7 @@ interface S {
   side: number;
   snapped: boolean;
   struck: boolean;
+  braced: boolean;
 }
 
 function st(e: Enemy): S {
@@ -44,7 +46,7 @@ export const chargerBrain: Brain = {
   },
 
   init(e) {
-    e.bs = { len: 0, trav: 0, hitDist: 0, charges: 0, dustT: 0, side: 1, snapped:false, struck:false } as S;
+    e.bs = { len: 0, trav: 0, hitDist: 0, charges: 0, dustT: 0, side: 1, snapped:false, struck:false, braced:false } as S;
     e.accel = 10;
     e.turnRate = 3;
     e.maxStepUp = 0.89;
@@ -102,7 +104,7 @@ export const chargerBrain: Brain = {
     const s = st(e);
     if (a === CHARGE || a === RECHARGE) {
       if (ev === 'windup') {
-        s.struck = false;
+        s.struck = s.braced = false;
         e.vel.multiplyScalar(0.25);
         fx('sand_puff', e.pos.x + e.fwdX, e.groundY, e.pos.z + e.fwdZ, 0.7);
       }
@@ -122,8 +124,8 @@ export const chargerBrain: Brain = {
       }
       if (ev === 'recover') {
         e.ghost = false;
-        if (s.struck) {
-          e.recoverOverride = e.exposedT = 4.2;
+        if (s.struck || s.braced) {
+          e.recoverOverride = e.exposedT = s.struck ? 4.2 : 1.95;
           e.poiseMeter = 0;
           return;
         }
@@ -137,7 +139,7 @@ export const chargerBrain: Brain = {
         }
       }
       if (ev === 'end') {
-        if (!s.struck && (e.rare || e.isElite) && s.charges < 2 && e.tdist > 5) {
+        if (!s.struck && !s.braced && (e.rare || e.isElite) && s.charges < 2 && e.tdist > 5) {
           // Ironhorn: wheel round and come again.
           e.startAttack(RECHARGE);
         }
@@ -184,6 +186,15 @@ export const chargerBrain: Brain = {
         const dx = ctx.px - e.pos.x, dz = ctx.pz - e.pos.z;
         const fwd = dx * e.fwdX + dz * e.fwdZ;
         const side = Math.abs(dx * -e.fwdZ + dz * e.fwdX);
+        if (fwd>e.radius+.78 && fwd<e.radius+2.64 && side<1.04 && Math.abs(e.tdy)<1.74 &&
+            (G.combat as Combat | undefined)?.tryBrace?.(e)) {
+          s.braced = true;
+          e.stop();
+          e.vel.set(0,0,0);
+          e.endActive();
+          fx('dust_ring',e.pos.x,e.groundY,e.pos.z,1.47);
+          return;
+        }
         if (fwd > -0.3 && fwd < e.radius + 1.2 && side < e.radius + ctx.pRadius + 0.2 && Math.abs(e.tdy) < 2.2) {
           const m = (e.stats.charge?.damage ?? e.stats.damage * 1.8) / Math.max(1, e.stats.damage);
           // Throw the player off to the side of the horns.

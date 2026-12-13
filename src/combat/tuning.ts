@@ -113,7 +113,13 @@ export const COMBAT_TUNING = {
 
   // --- skills --------------------------------------------------------------------------------
   /** Leap skills: vertical launch speed (m/s). */
-  leapUp: 8,
+  leapUp: 9.56,
+  slamUp: 6.46,
+  /** A planted spear can interrupt the approach once it is half drawn. */
+  braceCharge: .52,
+  braceAngle: .44,
+  /** Keep the pole planted through one approach from the end of a charge lane. */
+  braceHold: 1.78,
   /** Projectile skill default speed and gravity. */
   skillProjectileGravity: 6,
 
