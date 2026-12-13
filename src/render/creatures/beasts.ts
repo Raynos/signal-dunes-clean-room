@@ -1,5 +1,6 @@
 // Registry of non-humanoid bodies by enemy id.
 import type { CreatureVisual } from '../../core/contracts';
+import { Clatter } from './clatter';
 import { makeJackal, makeStrider } from './jackalStrider';
 import { makeBrute, makeCrawler, makeEcho, makeFinback, makeFlyer } from './critters';
 
@@ -9,6 +10,7 @@ type Make = (o: BeastOpts) => CreatureVisual;
 /** base id -> maker. Rare ids ("jackal_pale") and elite ids resolve through `alias`. */
 const base: Record<string, Make> = {
   jackal: makeJackal,
+  old_clatter: (o) => new Clatter(o.scale, o.seed),
   strider: makeStrider,
   skitter: (o) => makeCrawler('skitter', o),
   glassling: (o) => makeCrawler('glassling', o),
@@ -27,7 +29,7 @@ const alias: Record<string, [string, BeastOpts]> = {
   marrowjaw: ['jackal', { elite: true }],
   strider_ironhorn: ['strider', { rare: true }],
   old_longhorn: ['strider', { elite: true }],
-  skitter_gilded: ['skitter', { rare: true }], old_clatter: ['skitter', { elite: true }],
+  skitter_gilded: ['skitter', { rare: true }],
   glassling_prism: ['glassling', { rare: true }],
   torspawn_heart: ['torspawn', { rare: true }], heartstone: ['torspawn', { elite: true }],
   duneray_sunback: ['duneray', { rare: true }],

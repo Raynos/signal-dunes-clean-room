@@ -10,6 +10,7 @@ import { HumanoidAnimator, makeDrive, type HumanoidMode } from '../entities/huma
 import { NPCS } from '../world/cast';
 import { ITEMS, RARITY_RANK } from '../rpg/items';
 import { atmo } from './atmosphere';
+import { replaceChunk } from './air';
 import { makePose } from './creatures/beastKit';
 import { makeHeldWeapon, makeViewWeapon, viewArm, viewArrow, viewDrawHand, viewForeHand, viewTrigHand, VIEW_ARMS, BOW_STRING } from './viewmodel';
 
@@ -182,11 +183,24 @@ export class HumanVisual implements CreatureVisual {
   private lastFlash = 0;
   private flashV = 0;
   private scale: number;
+  private readonly pulse = { value: new THREE.Vector2() };
 
   constructor(outfit: Outfit, o: HumanOpts = {}) {
     this.scale = o.scale ?? 1;
     this.body = buildHumanoid(outfit, { unique: true });
     this.anim = new HumanoidAnimator(this.body);
+    if (o.weapon) {
+      const mat = this.body.material, prev = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+      mat.onBeforeCompile = (shader, r) => {
+        prev?.call(mat, shader, r);
+        shader.uniforms.uStrike = this.pulse;
+        shader.fragmentShader = 'uniform vec2 uStrike;\n' + replaceChunk(shader.fragmentShader, '#include <opaque_fragment>', `
+          float glint = pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.), 2.6);
+          outgoingLight += (.015+.985*glint) * (uStrike.x*vec3(3.6,1.7,.74)+uStrike.y*vec3(2.3,.43,.06));
+          #include <opaque_fragment>`);
+      };
+      mat.customProgramCacheKey = () => key + ':strike';
+    }
     if (o.aura !== undefined) {
       // A figure that carries its own light: its bright cloth glows, the dark of it is lifted and
       // its edge is drawn, so in an unlit hall it is a person and not a hole in the picture.
@@ -231,9 +245,8 @@ export class HumanVisual implements CreatureVisual {
     if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * 7);
     this.lastFlash = p.flash;
     this.flashV = Math.max(p.flash, this.flashV - dt * 9);
-    const em = this.body.material.emissive;
-    em.setRGB(this.flashV * 0.9 + p.telegraph * 0.55, this.flashV * 0.8 + p.telegraph * 0.05, this.flashV * 0.7);
-    const mode: HumanoidMode = p.dead >= 0 ? 'dead' : a === 'stagger' ? 'stagger' : a === 'ride' || a === 'charge' && p.mounted ? 'ride' : a === 'sit' ? 'sit' : 'ground';
+    this.pulse.value.set(this.flashV*(G.ui?.settings?.flash ?? 1),p.telegraph);
+    const mode: HumanoidMode = p.dead >= 0 ? 'dead' : a === 'stagger' ? 'stagger' : a === 'ride' || p.mounted ? 'ride' : a === 'sit' ? 'sit' : 'ground';
     if (mode !== this.lastMode) { this.lastMode = mode; d.modeT = 0; } else d.modeT += dt;
     d.mode = mode;
     if (mode === 'dead') d.modeT = p.dead;
