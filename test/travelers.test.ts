@@ -127,6 +127,46 @@ it('carries Kesh’s authored caution and actual Voice-Key into the speaking pos
   }
 });
 
+const storyProps = [
+  { npc:'onnoway', item:'Voice-Key · erg', gesture:'give_voice_key', action:'talk' },
+  { npc:'ysolde', item:'Voice-Key · marrow', gesture:'give_voice_key', action:'talk' },
+  { npc:'jun', item:'Voice-Key · glass', gesture:'give_voice_key', action:'talk' },
+  { npc:'kesh', item:'Voice-Key · high', gesture:'give_voice_key', action:'talk' },
+  { npc:'pilgrim', item:'The Pilgrim’s bell', gesture:'offer_bell', action:'talk' },
+  { npc:'rahe', item:'Rahe’s split-reed stylus', gesture:'scratch_name', action:'work' },
+] as const;
+
+it.each(storyProps)('binds the authored palm transform for $item', ({ npc, item, gesture, action }) => {
+  const human = makeNpc(npc) as HumanVisual;
+  const prop = human.root.getObjectByName(item)!;
+  const palm = human.body.bones.handR;
+  const authored = new THREE.Matrix4();
+  if (npc === 'rahe') {
+    authored.makeRotationFromEuler(new THREE.Euler(.62,-.17,.30)).setPosition(.008,-.078,-.061);
+  } else {
+    const pitch = npc === 'pilgrim' ? .35 : -.48;
+    authored.makeRotationFromEuler(new THREE.Euler(pitch,.27,-.16)).setPosition(.015,-.07,-.04);
+  }
+  try {
+    expect(prop.visible).toBe(false);
+    expect(prop.parent).toBe(palm);
+    human.root.position.set(5,1.2,-9.8);
+    for (const [yaw, taskTime] of [[.81,.62],[1.34,1.05]]) {
+      human.root.rotation.y = yaw;
+      set(human, { action, gesture, taskTime });
+      expect(prop.visible).toBe(true);
+      human.root.updateMatrixWorld(true);
+      const expected = palm.matrixWorld.clone().multiply(authored);
+      for (const [i, value] of prop.matrixWorld.elements.entries())
+        expect(value, `world matrix at ${i}`).toBeCloseTo(expected.elements[i], 7);
+    }
+    set(human, { action:'idle', gesture:'' });
+    expect(prop.visible).toBe(false);
+  } finally {
+    human.dispose();
+  }
+});
+
 it('keeps the Pilgrim seated while listening and the Kite-Mother’s reel in the working hand', () => {
   const pilgrim = makeNpc('pilgrim') as HumanVisual;
   const ysolde = makeNpc('ysolde') as HumanVisual;
