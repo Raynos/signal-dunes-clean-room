@@ -1268,9 +1268,11 @@ export class PlayerMotor implements PlayerMotorApi {
       } else {
         this.gN.set(hit.nx, hit.ny, hit.nz);
         if (this.gN.y < 0) this.gN.negate();
-        // Packed sand can be surfed deliberately. Only loose dunes
-        // should take control from a player on foot.
-        this._surface = hit.surface === 'sand' ? 'sand' : 'rock';
+        // A ledge or road can carry the local deposit. Keep its friction
+        // and sound while reading the actual supporting triangle. Only a
+        // loose dune can start a slide without the player's input.
+        this._surface = hit.surface === 'sand' ? 'sand' :
+          Math.abs(hit.y - th) < .35 ? terrain.surfaceAt(ox, oz) : 'rock';
         this.gLoose = false;
       }
       const ny = Math.max(this.gN.y, 0.2);
