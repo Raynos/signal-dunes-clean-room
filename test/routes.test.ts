@@ -21,6 +21,8 @@ import { Undercroft } from '../src/dungeon/dungeon';
 import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
 import { SingerNav } from '../src/mounts/singerNav';
 import { Story } from '../src/quests/story';
+import { MAIN_QUEST } from '../src/quests/content/mainQuest';
+import { Duel } from './duel';
 
 beforeAll(async () => {
   await buildWorld();
@@ -72,6 +74,45 @@ describe('route service', () => {
     const prompt = registry.get('npc_kesh')!;
     expect(length > .1 && registry.score(prompt, a.x, a.y, a.z, dx/length, dz/length) >= 0).toBe(true);
   });
+
+  test.each([[-143, -117], [-175.7, -9.9]])('walks from %s, %s to the real first Caller socket through the shallow draw', (x, z) => {
+    const previous = {...G};
+    const d = new Duel(x, z, 7, [], 60);
+    G.story = new Story();
+    const routes = G.routes = new Routes();
+    const registry = G.interact = new Interactables();
+    const quest = 'main_05_undertow';
+    const quests = G.quests = new QuestSystem();
+    quests.register(MAIN_QUEST.find(row => row.id === quest)!);
+    quests.deserialize({v:2, quests:[{id:quest, status:'active', stepId:'cradle'}]});
+    d.rpg.addItem('singer_caller');
+    const gate = new QuestGate(), weather = new Weather();
+    const world = new WorldScript(registry, gate, weather, new Discovery());
+    try {
+      let slide = 0, longestSlide = 0;
+      for (let i=0; i<60*42 && quests.currentStep(quest)?.id !== 'hook'; i++) {
+        quests.update(d.dt);
+        if (registry.useNearby('cradle_caller')) break;
+        const view = routes.tracked()!;
+        if (view.blocked) throw Error('Cradle route blocked at ' + d.motor.pos.toArray().join(', '));
+        const next = view.next;
+        d.aim.set(next.x, next.y + 1.55, next.z);
+        d.walk(0, 1);
+        d.frame();
+        slide = d.motor.state === 'slide' ? slide + d.dt : 0;
+        longestSlide = Math.max(longestSlide, slide);
+      }
+      expect(quests.currentStep(quest)?.id).toBe('hook');
+      expect(d.rpg.hp).toBe(d.rpg.maxHp);
+      expect(longestSlide).toBeLessThan(.6);
+    } finally {
+      world.dispose();
+      gate.dispose();
+      weather.dispose();
+      d.close();
+      Object.assign(G, previous);
+    }
+  }, 30000);
 
   test('the scout’s cord is on open ground off the evacuation lane', async () => {
     const { UZUR_SCOUT } = await import('../src/worldlogic/sites');

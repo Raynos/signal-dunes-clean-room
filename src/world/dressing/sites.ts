@@ -7,6 +7,7 @@ import { addStaticGeometry } from '../../core/physics';
 import { ERG_REST, KESH_REST } from '../../worldlogic/sites';
 import { SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
 import { POI, ROADS } from '../zone';
+import { CRADLE_CAIRNS } from '../cradleDraw';
 import { Area, M, S, DUST, cylGeo, sheetGeo } from './kit';
 import { PAL, banner, cairn, campfire, carcass, cart, crate, goods, lanternBody, rug, sack, signpost, tent } from './furniture';
 
@@ -336,6 +337,7 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
     }
     smallSite(A, it, ++ci);
   }
+  for (const { x, z, height } of CRADLE_CAIRNS) cairn(A, x, z, height, PAL.cream);
   const group = A.finish(parent);
   group.traverse((o) => { (o as THREE.Mesh).frustumCulled = false; });
 

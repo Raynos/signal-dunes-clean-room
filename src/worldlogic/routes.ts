@@ -18,6 +18,7 @@ import {
 import { ROOST, ROOST_LEE_DECKS, ROOST_LEE_HALF_WIDTH, ROOST_LEE_LIP, ROOST_LEE_TOE, roostLeeDistance, roostLeePoint } from '../world/roostDescent';
 import { MIRROR_RADIUS, WELL_RADIUS, waterLevel } from '../world/waterLevel';
 import { PEN } from '../mounts/data';
+import { CRADLE_DRAW } from '../world/cradleDraw';
 
 export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
 export interface RoutePin { x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
@@ -338,7 +339,9 @@ export class Routes {
       if (hoist) descent.push(...hoist.path);
       const entry = descent.at(-1) ?? from;
       const ride = mounted && !descent.length;
-      const approach = this.ergApproach(entry, surfaceTarget, ride) ?? this.spireApproach(entry, surfaceTarget, ride);
+      const approach: { path: RoutePoint[]; action?: RoutePoint } | null =
+        this.ergApproach(entry, surfaceTarget, ride) ?? this.cradleApproach(entry, surfaceTarget, ride)
+        ?? this.spireApproach(entry, surfaceTarget, ride);
       const turns = approach?.path ?? this.destinationPath(entry, surfaceTarget, ride);
       action = hoist && dist2(from, hoist.board) < PULPIT_HOIST.board.radius && Math.abs(from.y - hoist.board.y) < 2.6 ? hoist.board : approach?.action;
       path = [...descent, ...(turns ?? this.partialSurface(entry, surfaceTarget))];
@@ -350,6 +353,7 @@ export class Routes {
 
   private finishRoute(from: RoutePoint, final: RoutePoint, path: RoutePoint[], blocked: boolean, action?: RoutePoint): RouteView {
     const close = (p: RoutePoint) => p.name === 'Line up with Hask’s gate' ? dist2(from,p) < .65
+      : p.id === 'cradle_draw' ? dist2(from, p) < .75
       : p.name === 'Climb the windward shoulder' && p.z < 86
       ? dist2(from, p) < 1.15 && Math.abs(from.y - p.y) < 1.5
       : within(from, p, p.floor === 'surface' ? (p.name.includes('chute') ? 3 : 1.5) : 1.7);
@@ -395,6 +399,25 @@ export class Routes {
     path.push(...ridge.path);
     const arrival = this.ergRunout(path.at(-1)!, final, false, true);
     return arrival ? { path: [...path, ...arrival], action: ridge.action } : null;
+  }
+
+  private cradleApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[] } | null {
+    if (dist2(final, POI.singers_cradle) > 6 || from.x > -115 || from.z < -131 || from.z >= 31) return null;
+    const path: RoutePoint[] = [];
+    let last = from;
+    for (const edge of CRADLE_DRAW) {
+      // Both narrow bends must be passed before stepping out below the slip face.
+      if (from.z > edge.z + .3 || dist2(from, edge) < .75) continue;
+      const name = edge.z > 6 ? 'Enter the Cradle from the east' : 'Follow the shallow draw toward the Cradle';
+      const turn = { ...point(edge.x, edge.z, name), id: 'cradle_draw' };
+      const leg = this.surfacePath(last, turn, mounted);
+      if (!leg) return null;
+      path.push(...leg);
+      last = turn;
+      if (final.near && dist2(turn, final) < final.near * .92) return { path };
+    }
+    const arrival = this.destinationPath(last, final, mounted);
+    return arrival ? { path: [...path, ...arrival] } : null;
   }
 
   private onThreadneedleFace(from: RoutePoint): boolean {
