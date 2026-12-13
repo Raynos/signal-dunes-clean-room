@@ -49,6 +49,12 @@ Each of these desktop captures used normal interaction after continuing an earne
 
 Eight desktop-emulated phone-tier lenses compiled and ran without browser exceptions. A 28 mm shadow-only index below the 33 mm sun texel matches the existing poses and restores the eye index after the shadow pass. The landscape [Narrows lens](story-proof/field-budget/narrows.jpg) now submits 184 calls and 655,523 triangles. The [Supply rope](story-proof/field-budget/supply.jpg) roll peaks at 174 calls and 669,421 triangles across its samples. The earlier shadow index and field props had peaked at 185 calls and 673,315 triangles or more. The fixed [well before](story-proof/field-budget/well-before.jpg) and [well after](story-proof/field-budget/well-after.jpg) keep the same colour-pass indices, light and lens. The low route markers still show along Threadneedle and drop out beyond 120 m.
 
+### Chapter handoffs
+
+The two recorded level-1-to-ending adventures entered Lastwater at level 2, the first camel ride at 3, the Roost at 5, the Cradle at 7, Saltcutters at 9, Kesh at 11 and Uzur-Tor’s leg fight at 15. The keyboard run reached the Cantor at 13 before earning 14 at the rope. Its completion recorded 1,921 active seconds and zero deaths. The emulated touch run reached the Cantor at 14 and recorded 6,239 active seconds and 20 deaths. Both finished at 15 with their earned Long Signal, Thundercrack, Banner bow, Bannerbreaker garb and stock three-charge waterskin. They finished six vistas each. Their purses held 6,319 and 6,040 marks respectively. Neither ledger recorded a completed hunt or side story. The results cover two archive-backed input-driven adventures with different incidental fights, including 62 and 127 recorded kills.
+
+The Chapter V compass follows the open western channel around the Razor’s north bank before turning east to the salt shore. The first crossing checks the actual open channel. Later stations keep their saved order and accept the same earned passage. In the 30 and 60 Hz motor reproductions, the recorded desktop saddle start reaches all four stations in about 20 seconds at full health through the true clearance field.
+
 ## Read receipts
 
 | Entry | API | Starting values and traps |

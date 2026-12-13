@@ -19,6 +19,7 @@ import { ROOST, ROOST_LEE_DECKS, ROOST_LEE_HALF_WIDTH, ROOST_LEE_LIP, ROOST_LEE_
 import { MIRROR_RADIUS, WELL_RADIUS, waterLevel } from '../world/waterLevel';
 import { PEN } from '../mounts/data';
 import { CRADLE_DRAW } from '../world/cradleDraw';
+import { UNDERTOW_MARKS, UNDERTOW_TURNS } from '../world/undertow';
 
 export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
 export interface RoutePin { x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
@@ -169,6 +170,7 @@ export class Routes {
   private cache: { origin: RoutePoint; final: RoutePoint; route: RouteView; revision: string } | null = null;
   private callerCache: { origin: Place; spot: RoutePin | null } | null = null;
   private wagonRoute: { wagon: CaravanIntercept; actor: number; turn: number } | null = null;
+  private undertowRoute: { actor: number; mark: number; turn: number } | null = null;
 
   readonly floors = ROUTE_FLOORS;
   readonly roads = ROAD_POINTS;
@@ -200,6 +202,10 @@ export class Routes {
     if (!m || !Number.isFinite(pin.x) || !Number.isFinite(pin.z) || (pin.y !== undefined && !Number.isFinite(pin.y))) return null;
     if (pin.id === 'hap_caravan_intercept') {
       const riding = this.singerEvacuation(pin);
+      if (riding) return riding;
+    }
+    if (pin.id === 'main_05_undertow') {
+      const riding = this.undertow(pin);
       if (riding) return riding;
     }
     const mounted = !!G.camels?.riding;
@@ -253,6 +259,31 @@ export class Routes {
     return this.search(from,goal,FINE,true,1800);
   }
 
+  private undertow(pin: RoutePin): RouteView | null {
+    const singer = G.singer;
+    const mark = UNDERTOW_MARKS.findIndex(m => dist2(m,pin) < .8);
+    if (!singer?.riding || !singer.nav?.built || mark < 0 || G.quests?.currentStep?.('main_05_undertow')?.id !== 'ride') {
+      this.undertowRoute = null;
+      return null;
+    }
+    const from = locate({ ...singer.headPos, name:'Singer', floor:'surface' });
+    const turns = UNDERTOW_TURNS[mark].map(([x,z,name]) => point(x,z,name));
+    let route = this.undertowRoute;
+    if (!route || route.actor !== singer.id || route.mark !== mark) {
+      const turn = mark === 1 && from.x >= -157 ? 2 : mark === 1 && from.z >= 137 ? 1 : 0;
+      route = this.undertowRoute = { actor:singer.id, mark, turn };
+    }
+    while (route.turn < turns.length - 1 && dist2(from,turns[route.turn]) < 16) route.turn++;
+    const final = locate(pin);
+    return this.finishRoute(from,final,turns.slice(route.turn),false,this.saddleBearing(from,turns[route.turn]));
+  }
+
+  /** The camera looks from the saddle while the head clears the channel. */
+  private saddleBearing(head: RoutePoint, next: RoutePoint): RoutePoint {
+    const rider = G.motor?.pos;
+    return rider ? point(next.x + rider.x - head.x,next.z + rider.z - head.z,next.name) : next;
+  }
+
   private singerEvacuation(pin: RoutePin): RouteView | null {
     const singer = G.singer, wagon = G.happenings?.intercept;
     if (!singer?.riding || !singer.nav?.built || wagon?.status !== 'moving') {
@@ -286,12 +317,7 @@ export class Routes {
       point(final.x + 24, final.z - 14, 'Ride through to lay a wake beside the wagon'),
     ];
     while (route.turn < path.length - 1 && this.passedWagonTurn(from, path, route.turn)) route.turn++;
-    const next = path[route.turn], rider = G.motor?.pos;
-    // The rider sits behind the head. Aim from that saddle along the head's desired line.
-    const guide = rider
-      ? point(next.x + rider.x - from.x, next.z + rider.z - from.z, next.name)
-      : next;
-    return this.finishRoute(from, final, path.slice(route.turn), false, guide);
+    return this.finishRoute(from, final, path.slice(route.turn), false, this.saddleBearing(from,path[route.turn]));
   }
 
   private passedWagonTurn(from: RoutePoint, path: RoutePoint[], index: number): boolean {
