@@ -2,6 +2,8 @@
 // boulders and big blocky chunks (also used to build the Sleeper).
 
 import * as THREE from 'three';
+import { CLIMBS, climbFoot } from './climbs';
+import { bakeLedgeLight } from '../render/ledge';
 import { LEDGES, sandstone } from '../render/sandstone';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { mulberry32, noise2, fbm2, ridged2, smoothstep, clamp01, lerp, type Rng } from '../core/math';
@@ -38,6 +40,8 @@ const ROCK_VERT = /* glsl */ `
 #include <common>
 #include <shadowmap_pars_vertex>
 attribute float aDust;
+attribute vec2 aHollow;
+varying vec2 vHollow;
 attribute vec3 aTexOff;
 uniform float uLocalTex;
 varying vec3 vWorld;
@@ -52,6 +56,7 @@ void main() {
   mat3 rest = mat3(modelMatrix);
   vec3 n = normal;
   vDust = aDust;
+  vHollow = aHollow;
   #ifdef USE_INSTANCING
     wp = instanceMatrix * wp;
     n = mat3(instanceMatrix) * n;
@@ -89,6 +94,7 @@ uniform float uStrata;
 uniform float uDustAmount;
 uniform vec3 uVein;
 uniform float uVeinGlow;
+varying vec2 vHollow;
 uniform float uGroundShadow;
 uniform float uFacet;
 varying vec3 vWorld;
@@ -123,12 +129,12 @@ void main() {
   float steep = 1.-abs(NT.y);
   // Follow the same dipping bed in each projection. Coarse strata should
   // continue around the corner, the small faults should stop and restart.
-  float drift = dot(tp.xz, vec2(.034,.019));
+  float drift = dot(tp.xz, vec2(.034,.019))+(nMid.b-.5)*.71;
   float sy = (tp.y + drift + (texture2D(uNoiseTex,tp.xz*.021).r-.5)*3.6) * uStrata;
   float b1 = texture2D(uNoiseTex,vec2(sy*.018,.31)).r;
   float b2 = texture2D(uNoiseTex,vec2(sy*.074,.57)).g;
   vec3 bed = vec3(tp.x,sy,tp.z);
-  vec3 vein = (nLo.rgb-.5) * vec3(5.67,.84,4.03) + (nMid.brg-.5)*vec3(.91,.25,.75);
+  vec3 vein = (nLo.rgb-.5) * vec3(6.67,1.84,5.03) + (nMid.brg-.5)*vec3(.91,.25,.75);
   vec3 g0,g1,g2;
   vec2 mainSeam = layerRelief((bed+vein)*vec3(.024,.030,.024),bw,NT,g0);
   vec2 chip = layerRelief((bed+vein*.34)*vec3(.083,.106,.083)+.37,bw,NT,g1);
@@ -161,12 +167,14 @@ void main() {
   vec3 L = uSunDir;
   float sh = min(getShadowMask(),objectShadow(wp,N));
   float ndl = max(dot(Nd,L),0.) * smoothstep(-.36,.14,dot(N,L));
-  float occ = mix(cavity,.93,dustK);
+  float slabShade = 1.-.46*vHollow.x;
+  float occ = mix(cavity,.93,dustK) * mix(1.,slabShade,.47);
+  alb *= 1.+vHollow.y*.28;
   float occluded = smoothstep(.21,.91,occ);
   vec3 amb = atmoAmbient(Nd) * (occ*.88+.16);
   amb += uSunColor*vec3(.59,.30,.14)*.075*(1.-N.y*.4)*(1.-uUnderground);
   vec3 direct = uSunColor * ndl*sh * (.42+.72*occluded);
-  vec3 col = alb*(amb+direct)*(.51+.58*occ);
+  vec3 col = alb*(amb*slabShade+direct)*(.49+.62*occ);
   vec3 Hh = normalize(L+V);
   float fres = pow(1.-clamp(dot(Nd,V),0.,1.),4.);
   float back = max(dot(-V,L),0.);
@@ -211,6 +219,7 @@ export function makeRockMaterial(p: RockPalette, opts: { groundShadow?: boolean;
     fog: false,
     side: opts.side ?? THREE.FrontSide,
   });
+  Object.assign(mat.defaultAttributeValues,{aHollow:[0,0],aDust:[0],aTexOff:[0,0,0]});
   return mat;
 }
 
@@ -283,6 +292,8 @@ export function buildMassifGeometry(m: MassifDef, terrain: TerrainData): THREE.B
     return lerp(h0, h1, k);
   };
 
+  const climb = CLIMBS.find(c=>c.massif===m.id);
+  const pin = climb && climbFoot(climb.id);
   const cols = segs;
   const capRows = 3;
   const vertCount = (rows + 1 + capRows) * cols;
@@ -309,10 +320,23 @@ export function buildMassifGeometry(m: MassifDef, terrain: TerrainData): THREE.B
       // Whole-body taper for buttes and pinnacles (wider low, narrower high), plus a slight batter.
       out += (1 - v) * (taper * rim[i] + 2.2);
       // Benches: only the hardest beds stand proud; the rest of the wall is sheer.
-      const hard = hardness(y);
+      // Original foot, chimney below each timber stage and walkable rim
+      // are shared with the navigation and motor. Weather the wall between.
+      const bearing=pin ? Math.hypot(dx-pin.dx,dz-pin.dz)*rim[i] : Infinity;
+      const safeBand=m.id==='kite_roost'||m.id==='lastwater_rock'?0:
+        smoothstep(6,10,y-baseY[i])*(1-smoothstep(.83,.95,v))*smoothstep(3.4,6.5,bearing);
+      const bedY = y+safeBand*(.034*dx*rim[i]+.019*dz*rim[i]+noise2(dx*2.1,dz*2.1,seed+57)*.44);
+      const hard = hardness(bedY);
       const cliffK = smoothstep(talusFrac * 0.7, talusFrac * 1.1, v);
       const ledge = (Math.max(0, hard - 0.6) * 4.2 - Math.max(0, 0.3 - hard) * 1.6) * cliffK * (1 - smoothstep(0.9, 1, v));
       out += ledge;
+      const fold = bedY/10.6 + noise2(dx*2.3,dz*2.3,seed+4)*.057;
+      const floor = Math.floor(fold);
+      const vBed = fold-floor;
+      const projecting = smoothstep(.10,.22,vBed)*(1-smoothstep(.74,.97,vBed));
+      const recess = (1-projecting)*(.35+hash1(floor+seed))*(.24+hard*.87);
+      const exposed = safeBand * smoothstep(.1,.27,v)*(1-smoothstep(.82,.987,v));
+      out += (.53-recess + (hash1(floor*7.3+seed)-.5)*1.38) * exposed;
       // Caprock: a hard lid that overhangs the wall a little.
       out += smoothstep(0.9, 0.94, v) * 1.5;
       // Buttresses and chimneys: vertical structure that varies slowly with height.
@@ -329,7 +353,11 @@ export function buildMassifGeometry(m: MassifDef, terrain: TerrainData): THREE.B
       const colK = cliffK;
       const chim = -smoothstep(0.66, 0.9, ridged2(ang * 0.05 + seed * 0.3, y * 0.004 + 3.3, 2, 43)) * 3.2 * smoothstep(0.12, 0.4, v);
       const rough = noise2(ang * 0.6, y * 0.35, 45) * 0.4 + noise2(ang * 1.9, y * 1.1, 47) * 0.18;
-      out += but + chim + rough + (colOff + joint) * colK;
+      const cut = (1-smoothstep(.0,.062,Math.abs(Math.sin(ang*.53+y*.018+seed))))*.38;
+      const ledgeRough = (1-projecting)*noise2(ang*1.13,bedY*.39,seed+7)*.63;
+      const crack = (.6+Math.abs(noise2(ang*.31,bedY*.074,seed+42)))*joint;
+      out += but + chim + rough + (colOff + joint)*colK;
+      out += exposed*(crack*.45 - cut + .34*colOff + ledgeRough);
       // Pull the very top in to meet the plateau rim.
       out *= 1 - smoothstep(0.9, 1, v) * 0.75;
       // Keep the wall outside the heightfield's own (near-vertical) rise.
@@ -387,6 +415,7 @@ export function buildMassifGeometry(m: MassifDef, terrain: TerrainData): THREE.B
   geo.setAttribute('aDust', new THREE.BufferAttribute(dust, 1));
   geo.setIndex(idx);
   geo.computeVertexNormals();
+  bakeLedgeLight(geo,cols,true);
   geo.computeBoundingSphere();
   geo.computeBoundingBox();
   return geo;
