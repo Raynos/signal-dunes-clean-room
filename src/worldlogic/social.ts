@@ -7,6 +7,7 @@ import { requestSave } from '../rpg/save';
 import type { Interactable, Interactables } from './interact';
 import type { Routes } from './routes';
 import { standNear, Walker, type WalkerDef } from './walkers';
+import { ORUN_WRECK, ORUN_WRECK_PATH, WRECK_WATCH } from '../world/wreckOpening';
 
 interface Stop { x: number; z: number; name: string; job: string; pause: number }
 const stop = (x: number, z: number, name: string, job: string, pause: number): Stop => ({ x, z, name, job, pause });
@@ -21,7 +22,10 @@ type Help = 'water' | 'flank' | 'trail';
 interface Adventurer extends WalkerDef { help: Help; hello: string; way: readonly Stop[] }
 const PEOPLE: readonly Adventurer[] = [
   { id: 'orun', name: 'Orun Tarn', role: 'Retired outrider', kind: 'guard', seed: 4170, color: 0x42657c, kit: 'moon-blue cape, worn spear', pace: 1.83,
-    wardrobe: { trim: 0xb89c70, head: 'wrap', garment: 'shawl', gear: 'spear' }, start: { x: 7, z: 214 }, help: 'flank', way: [stop(20, 163, 'Salt Road saddle', 'watching the crossing', 35), GATE, POOL, RED], hello: 'I was on the string before Imra’s. I’ll watch the side you can’t see, if you want company.' },
+    wardrobe: { trim: 0xb89c70, head: 'wrap', garment: 'shawl', gear: 'spear' }, start: ORUN_WRECK, help: 'flank', way: [
+      stop(ORUN_WRECK_PATH.x, ORUN_WRECK_PATH.z, 'Salt Road shoulder', 'checking the drift', 1),
+      stop(20, 163, 'Salt Road saddle', 'watching the crossing', 35), GATE, POOL, RED,
+    ], hello: 'I was on the string before Imra’s. I’ll watch the side you can’t see, if you want company.' },
   { id: 'mira', name: 'Mira of the Cups', role: 'Well runner', kind: 'villager', seed: 8385, color: 0x836c8a, kit: 'violet stole, water harness', pace: 2.19,
     wardrobe: { trim: 0xc4a78f, head: 'turban', garment: 'sash', gear: 'waterskin' }, start: { x: 11, z: 113 }, help: 'water', way: [GATE, POOL, SHADE, stop(29, 139, 'Salt Road Camp', 'leaving water', 18)], hello: 'My sister runs a stall. I run between people who forgot to take water. You look like my kind of customer.' },
   { id: 'jem', name: 'Jem Silt', role: 'Wayfinder', kind: 'pilgrim', seed: 1120, color: 0xc9956e, kit: 'split hood and chalkboard', pace: 1.94,
@@ -238,6 +242,14 @@ export class DesertSocial {
     const p = G.motor?.pos;
     const a = t.view.actor;
     if (G.dialog?.npcId === t.view.id) return;
+    if (t.def.id === 'orun' && !t.view.companion && G.quests?.currentStep('main_01_dead_air')?.id === 'wreck') {
+      if (a.path.moving) a.path.stop();
+      a.facing = WRECK_WATCH;
+      a.task = a.gesture = 'watch_string';
+      t.view.status = 'Watching the wreck from the shoulder';
+      return;
+    }
+    if (a.facing === WRECK_WATCH) a.facing = null;
     if (p && !quiet && sqDist(a.pos, p) < 7.5 ** 2 && Math.abs(a.pos.y - p.y) < 3) this.meetInPassing(t);
     if (!quiet && !t.view.companion && this.respond(t)) return;
     if (t.view.companion && p && !quiet && !G.singer?.riding) { this.follow(t, p, dt); return; }

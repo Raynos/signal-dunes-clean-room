@@ -140,7 +140,8 @@ export class Npc extends Actor {
     const p = this.body?.pose as JobPose | undefined;
     if (p) {
       const walking = this.path.moving;
-      const job = this.task || fieldWork;
+      const wounded = this.def.id === 'imra' && !G.story?.has('imra_at_lastwater');
+      const job = wounded ? 'steady_wreck' : this.task || fieldWork;
       const gesture = this.reaction || (talking ? (page?.speaker === this.name ? page.gesture ?? '' : 'listen_to_courier') : walking ? '' : job);
       p.speed = talking ? 0 : this.path.pace;
       p.strafe = 0;

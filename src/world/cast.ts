@@ -3,6 +3,7 @@
 // IDs here are a contract: do not rename them.
 
 import type { BiomeId } from './zone';
+import { IMRA_WRECK } from './wreckOpening';
 
 // ---------------------------------------------------------------------------------------------
 // Enemies
@@ -145,7 +146,7 @@ export interface NpcDef {
 }
 
 export const NPCS: NpcDef[] = [
-  { id: 'imra', name: 'Imra Voss', title: 'Caravan Master', role: 'quest', x: 10, z: 213, yaw: 2.6, look: 'caravaner',
+  { id: 'imra', name: 'Imra Voss', title: 'Caravan Master', role: 'quest', ...IMRA_WRECK, look: 'caravaner',
     blurb: 'Ran the Salt Road for twenty years. Lost her whole string of camels this morning.' },
   { id: 'rahe', name: 'Tamsin Rahe', title: 'Warden of Lastwater', role: 'quest', x: -4, z: 4, yaw: 3.0, look: 'warden',
     blurb: 'Keeps the well, the peace and the count of who does not come back.' },
