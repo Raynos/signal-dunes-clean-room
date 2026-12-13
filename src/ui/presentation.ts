@@ -5,6 +5,18 @@ import { formatDuration } from './journal';
 
 export const seal = '<span class="signal-seal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
 const frame = '<div class="arrival-frame" aria-hidden="true"></div>';
+const tall = '(max-aspect-ratio: 3/4)';
+const short = '(max-height: 500px) and (min-aspect-ratio: 3/4)';
+const returnArt = (view: 'wide' | 'tall' | 'short') => `/signal/lastwater-return-${view}.webp`;
+const endScene = `<picture class="end-scene" aria-hidden="true"><source media="${tall}" srcset="${returnArt('tall')}"><source media="${short}" srcset="${returnArt('short')}"><img alt="" src="${returnArt('wide')}"></picture>`;
+let warmedEnding: HTMLImageElement | undefined;
+
+export function preloadEndingArt() {
+  const src = returnArt(matchMedia(tall).matches ? 'tall' : matchMedia(short).matches ? 'short' : 'wide');
+  if (warmedEnding?.getAttribute('src') === src) return;
+  warmedEnding = new Image();
+  warmedEnding.src = src;
+}
 
 export function endingBody() {
   const found = G.collectibles?.counts?.();
@@ -15,13 +27,13 @@ export function endingBody() {
   };
   const numbers = [['Journey time', formatDuration(run.elapsed)], ['Final level', run.level], ['Falls', run.deaths],
     ['Road rescues', run.roadSaves], ['Shards', run.shards], ['Tablets', run.tablets], ['Vistas', run.vistas], ['Caches', run.caches]];
-  const rows = numbers.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+  const rows = numbers.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(String(value))}</dd></div>`).join('');
   const line = run.oldSalt ? 'Old Salt is at the gate. Imra has the lead rope ready for you.' : 'Imra is at the gate with a borrowed camel. She’s saved you the other end of the rope.';
-  return `<div class="dim"></div>${frame}<div class="end-inner"><div class="end-words">${seal}<span>Journey complete</span><h1>The Long<br />Signal</h1><p>${line}</p></div><article class="end-record"><h2>Lastwater ledger</h2><dl>${rows}</dl><button type="button" class="title-action primary" data-act="end-credits">Credits ${icon('next')}</button><button type="button" class="title-action" data-act="close">Return to Lastwater ${icon('back')}</button></article></div>`;
+  return `${endScene}<div class="dim"></div>${frame}<div class="end-inner"><div class="end-words">${seal}<span>Journey complete</span><h1>The Long<br />Signal</h1><p>${line}</p></div><article class="end-record"><h2>Lastwater ledger</h2><dl>${rows}</dl><div class="end-actions"><button type="button" class="title-action primary" data-act="end-credits">Credits ${icon('next')}</button><button type="button" class="title-action" data-act="close">Return to Lastwater ${icon('back')}</button></div></article></div>`;
 }
 
 export function creditsBody(still: boolean) {
-  return `<div class="dim"></div>${frame}<div class="credit-crop${still ? ' still' : ''}"><div class="credit-scroll">${seal}<h1>Signal Dunes</h1><p>The Long Signal</p><h2>Made by the Signal Dunes team</h2><p>World, story, combat, art and sound</p><h2>Technology</h2><p>Three.js · Rapier · Web Audio</p><h2>Type</h2><p>Cormorant Garamond<br/>The Cormorant Project Authors</p></div></div><button type="button" class="title-action credit-return" data-act="close">Return to Lastwater ${icon('next')}</button>`;
+  return `${endScene}<div class="dim"></div>${frame}<div class="credit-crop${still ? ' still' : ''}"><div class="credit-scroll">${seal}<h1>Signal Dunes</h1><p>The Long Signal</p><h2>Made by the Signal Dunes team</h2><p>World, story, combat, art and sound</p><h2>Technology</h2><p>Three.js · Rapier · Web Audio</p><h2>Type</h2><p>Cormorant Garamond<br/>The Cormorant Project Authors</p></div></div><button type="button" class="title-action credit-return" data-act="close">Return to Lastwater ${icon('next')}</button>`;
 }
 
 export function deathBody(cause: string, hint: string, riseLabel: string) {
