@@ -121,7 +121,7 @@ export const SPAWN_POINTS: SpawnPointDef[] = [
 
   // --- Redwall (L10-13) ----------------------------------------------------------------------
   P('rai_rw_1', 'raider', 3, 132, -9, 6, 10, 11),
-  P('mk_rw_1', 'marksman', 1, 135, -16, 3, 10, 10),
+  P('mk_rw_1', 'marksman', 1, 117, -16, 3, 10, 10),
   // The western bend and eastern approach are patrolled, leaving the
   // Banner lift's delivery point and Rusk's turning circle unobstructed.
   P('rai_narrows', 'raider', 1, 119, 19, 4, 10, 10),
