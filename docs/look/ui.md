@@ -80,3 +80,9 @@ The Journal pages use a dark notebook index and warm body paper, with the curren
 - A long Field notes conversation history left the full navigation row readable. A native tap returned to Active. The repeated menu run pinched the Chart with two contacts before using the buttons. [Portrait Journal](ui-proof/v2-field-notes-portrait.jpg)
 - The earned level-three Pack displayed the current heroine rig with her blade, lash and bow equipped. Native touch rotated the model while the game was paused. [Pack portrait](ui-proof/v2-pack-turned-portrait.jpg)
 - At 1440 × 900, the live HUD and tabs opened the Chart, Journal and grouped Audio controls. [Desktop reading surfaces](ui-proof/v2-reading-desktop.jpg)
+
+### Marrow and the Undertow on touch
+
+The native campaign used both phone orientations in one Chromium profile from the title through the Roost and the first two Voices. After a defeat in the Marrow defense, it rested at the Kettle House, returned on foot in landscape, and used the spire and ribs as cover through all 75 seconds. The successful hold ended at full health with three drinks.
+
+In portrait the run planted the Caller, used the actual Hook and Climb prompts, steered through all four Singer waypoints, held Surge, used Dive and rode the breach back up. Holding Jump left the Singer at the Glass shore. It saved at the actual Saltcutter Camp fire, then title Continue restored that camp in landscape with the same Chapter VI objective. [Glass shore](ui-proof/touch-singer-shore.jpg), [Saltcutter checkpoint](ui-proof/touch-saltcutter-rest.jpg)
