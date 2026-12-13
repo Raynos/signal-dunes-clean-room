@@ -28,7 +28,7 @@ beforeAll(async()=>{
 afterEach(()=>{
   G.camels=G.boss=G.dungeon=undefined;
   c?.dispose();c=undefined;
-  d?.close();
+  d?.close(); d=undefined!;
 });
 
 function gate(x:number,z:number,hz=30,y=0) {
@@ -55,6 +55,23 @@ function choir(phase:1|2|3,x=a.x+2,z=a.z-3,hz=30) {
 }
 
 describe('Gate and choir support targets',()=>{
+  it('holds focus on the rider when a retreating Banner crosses in front',()=>{
+    const r=gate(181,-2);
+    d.combat.lockOn(null);
+    const other=d.spawn({id:'raider',x:183,z:-2,tag:'hap_caravan_attack'});
+    other.aimPoint(d.aim);
+    d.until(()=>G.threats.duel===r,3);
+    expect(other.alive && other.targetable).toBe(true);
+    expect(other.mode).not.toBe('combat');
+    d.tap('lock');d.frame();
+    expect(d.combat.lockTarget).toBe(r);
+    expect(d.combat.grappleCandidate).toBeNull();
+    expect(d.combat.switchLock(1)).toBe(false);
+    expect(d.combat.switchLock(-1)).toBe(false);
+    G.threats.withdraw(1);
+    expect(d.combat.lockOn(other)).toBe(true);
+  });
+
   it('keeps a rigid stave and reachable hands through each phrase and handoff',()=>{
     let max=0,low=1e3,high=0,travel=0;
     const pose=new CantorPose();
@@ -208,5 +225,46 @@ describe('Gate and choir support targets',()=>{
     expect(boss.score.baton.distanceTo(planted)).toBeLessThan(.00001);
     expect(boss.weak.active).toBe(true);
     expect(boss.weak.center.distanceTo(boss.score.chest)).toBeLessThan(.00001);
+  },30000);
+});
+
+describe.each([30,60,120])('the committed heel at %d Hz',hz=>{
+  it.each(['leap','slide','cross','still','early'])('responds to %s',answer=>{
+    const r=gate(183,-5,hz);
+    const ready=()=>{r.aimPoint(d.aim);d.aim.y+=r.mounted ? .72 : 0;d.frame();};
+    for(let n=0;n<hz*6 && d.combat.lashHint!=='Unseat';n++)ready();
+    expect(d.combat.lashHint).toBe('Unseat');
+    d.tap('alt');
+    for(let n=0;n<hz*5 && r.reactA!=='getup';n++)ready();
+    expect(r.reactA).toBe('getup');
+    // Begin each exercise at a known reach in front of the captain.
+    const range=answer==='cross'?6.8:answer==='slide'?4:3.6;
+    d.motor.teleport(r.pos.x+r.fwdX*range,.02,r.pos.z+r.fwdZ*range);
+    if(answer==='leap'||answer==='still')r.bs.steps=1;
+    for(let n=0;n<hz*4 && !r.atk;n++)ready();
+    expect(r.atk?.id).toBe(answer==='cross'?'rusk_return':answer==='leap'||answer==='still'?'rusk_heel':'rusk_feint');
+    const hit=d.received;
+    for(let n=0;n<hz*4 && r.atkPh!==3;n++){
+      if(r.atkPh===1){
+        if(answer==='leap' && r.actT>.86)d.hold('jump',true);
+        if(answer==='cross' && r.actT>.81)d.walk(1,0);
+        if(answer==='slide' && r.actT>.81){d.walk(0,1);d.hold('slide',true);}
+        if(answer==='early' && r.actT>.32)d.hold('dash',true);
+      }
+      if(r.atkPh===2 && r.atkT>.21 && answer==='cross')d.walk(0,0);
+      ready();
+    }
+    trace(answer,hz,d.received-hit,r.bs.crossing,r.recoverOverride,r.pos,d.motor.pos);
+    if(answer==='early'||answer==='still'){
+      expect(r.bs.crossing).toBeNull();
+      expect(d.received-hit).toBeGreaterThan(0);
+    }else{
+      expect(d.received).toBe(hit);
+      expect(r.bs.crossing).toBe(answer);
+      expect(r.recoverOverride).toBeGreaterThan(r.atk!.recover+.7);
+      expect(r.weak?.active).toBe(true);
+      const dmg=r.takeDamage({attacker:d.player,amount:100,kind:'slash'});
+      expect(dmg.dealt).toBe(132);
+    }
   },30000);
 });

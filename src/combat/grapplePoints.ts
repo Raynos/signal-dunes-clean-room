@@ -37,6 +37,8 @@ export interface GrapplePoint {
   readonly src: string;
   /** Owning massif for rim points (line-of-sight hits on it do not block). */
   readonly massif: MassifDef | null;
+  /** Narrow stopping shelves need less upward and onward release. */
+  popUp?: number;
   enabled: boolean;
 }
 

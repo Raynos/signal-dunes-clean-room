@@ -1,8 +1,9 @@
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
+import { raycastWorld } from '../src/core/physics';
 import { G } from '../src/core/g';
 import { Story } from '../src/quests/story';
 import { Camels } from '../src/mounts/camels';
-import { buildHuntSites, addHuntGrips } from '../src/enemies/huntSites';
+import { GATES, buildHuntSites, addHuntGrips } from '../src/enemies/huntSites';
 import { ELITES } from '../src/world/cast';
 import { huntApproach } from '../src/enemies/director';
 import { isOpenGround } from '../src/core/openGround';
@@ -11,7 +12,7 @@ import { buildWorld } from './world';
 
 let d: Duel;
 beforeAll(async () => { await buildWorld(); buildHuntSites(G.scene); G.physics.step(); }, 120_000);
-afterEach(() => { d?.close(); G.story = undefined; G.camels = undefined; });
+afterEach(() => { d?.close(); G.story = undefined; d=undefined!; G.camels = undefined; });
 
 describe('Greyfin and the real wake', () => {
   it('a false twin ripple carries no weight or hit, the real fin does both', () => {
@@ -85,8 +86,8 @@ describe('Greyfin and the real wake', () => {
   });
 });
 
-function gate(x = 181, z = -2, tag?: string) {
-  d = new Duel(x, z, 10);
+function gate(x = 181, z = -2, tag?: string, hz=30) {
+  d = new Duel(x, z, 10,undefined,hz);
   G.story = new Story();
   G.camels = new Camels();
   addHuntGrips();
@@ -153,6 +154,60 @@ describe('Captain Rusk, his camel and the Red Gate', () => {
     expect(r.pose.opening).toBe(1);
     expect(flags).toHaveLength(1);
   });
+
+  it('both shelf lips and the standing room above are exposed to the road',()=>{
+    // Each arch foot flares well beyond the painted butte on the map.
+    // A hook point inside an overhang can be in range but wholly invisible.
+    for(const p of GATES){
+      const y=G.terrain.heightAt(p.x,p.z)+p.h;
+      for(const dx of [-1.3,0,1.3])for(const dy of [.18,1.28,2.03]){
+        const x=p.x+dx;
+        const z=-2;
+        const dir=Math.sign(p.z-z);
+        const hit=raycastWorld(x,y+dy,z,0,0,dir,Math.abs(p.z-z)+.45);
+        expect(hit.hit,`${x} ${y+dy} ${hit.z}`).toBe(false);
+      }
+    }
+  });
+
+  it.each([30,60,120])('rides the shelf and intercepts from above before the return at %i Hz',hz=>{
+    const {r,flags}=gate(176.9,-1.1,undefined,hz);
+    const high=G.grapplePoints.list.find((p:any)=>p.src==='pass' && p.pos.z<0);
+    const prints:number[]=[];
+    G.events.on('fx:spawn',ev=>{if(ev.kind==='rusk_skid')prints.push(ev.z);});
+    d.combat.lockOn(null);
+    d.aim.copy(high.pos);
+    d.frame(3);
+    expect(d.combat.lashHint).toBe('Ledge');
+    d.tap('alt');
+    d.until(()=>d.latches===1);
+    d.until(()=>d.motor.grounded,3);
+    if(process.env.DUEL_TRACE)console.log('post',high.pos,d.motor.pos,G.time.now,r.bs.pass,r.atkPh,d.received);
+    expect(Math.hypot(d.motor.pos.x-181,d.motor.pos.z+6.75)).toBeLessThan(1.2);
+    expect(d.motor.pos.y).toBeCloseTo(high.pos.y-.16,2);
+    d.until(()=>r.atk?.id==='rusk_hook' && r.atkPh===2,11);
+    expect(prints.length).toBe(12);
+    expect(prints[11]).toBeLessThan(prints[0]-1.3);
+    d.combat.lockOn(r);
+    d.aim.copy(r.lashSocket!);
+    let before=0;
+    for(let i=0;i<3*hz && r.mounted;i++) {
+      d.aim.copy(r.lashSocket!);
+      if(r.tdist<7.4){d.walk(-.92,.60);d.hold('jump',true);}
+      if(!d.motor.grounded && d.combat.lashHint==='Unseat' && !before && r.tdx*r.fwdX+r.tdz*r.fwdZ>1){
+        before=r.tdx*r.fwdX+r.tdz*r.fwdZ;
+        d.tap('alt');
+      }
+      d.frame();
+    }
+    if(process.env.DUEL_TRACE)console.log('turn',before,G.time.now,d.motor.pos,r.bs.crossing,r.pos,r.mounted,d.received);
+    expect(before).toBeGreaterThan(3);
+    expect(r.bs.crossing).toBe('gate');
+    expect(r.mounted).toBe(false);
+    expect(r.reactDur).toBeGreaterThan(2.4);
+    expect(flags).toEqual([true]);
+    expect(d.received).toBe(0);
+  },30000);
 
   it('returns home on the camel and resets the pattern when the player leaves', () => {
     const {r,until} = gate();

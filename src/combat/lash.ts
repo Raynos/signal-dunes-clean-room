@@ -5,7 +5,7 @@ import { G } from '../core/g';
 import { raycastWorld } from '../core/physics';
 import type { Actor } from '../entities/actor';
 import type { GrapplePoint, GrapplePoints } from './grapplePoints';
-import { isMountedRider, isPlayerTarget } from './util';
+import { canFocus, isMountedRider, isPlayerTarget } from './util';
 import { COMBAT_TUNING as T } from './tuning';
 
 export interface LashAnchor {
@@ -50,6 +50,16 @@ function unobstructed(hand: THREE.Vector3, target: THREE.Vector3, slack: number)
   return !raycastWorld(hand.x, hand.y, hand.z, v.x, v.y, v.z, d - slack).hit;
 }
 
+/** The throw, its line of sight check and the drawn cord all follow the
+ * same moving stirrup or harness, including while the rider is falling. */
+export function lashPoint(actor:Actor,out:THREE.Vector3) {
+  const socket=(actor as Actor & { lashSocket?:THREE.Vector3 }).lashSocket;
+  if(socket)return out.copy(socket);
+  actor.aimPoint(out);
+  if(isMountedRider(actor))out.y=actor.pos.y+actor.height*.76;
+  return out;
+}
+
 export class LashAim {
   readonly anchors = new Map<string, LashAnchor>();
   choice: LashChoice | null = null;
@@ -62,7 +72,7 @@ export class LashAim {
 
   valid(c: LashChoice) {
     if (c.anchor) return this.anchors.get(c.anchor.id) === c.anchor && (c.anchor.available?.() ?? true);
-    if (c.actor) return isPlayerTarget(c.actor, false);
+    if (c.actor) return isPlayerTarget(c.actor, false) && canFocus(c.actor);
     return !!c.lip?.enabled;
   }
 
@@ -90,11 +100,10 @@ export class LashAim {
     }
 
     for (const actor of G.actors?.list ?? []) {
-      if (!isPlayerTarget(actor, false)) continue;
-      actor.aimPoint(end);
+      if (!isPlayerTarget(actor, false) || !canFocus(actor)) continue;
+      lashPoint(actor,end);
       const rider = isMountedRider(actor);
       const guarded = rider && (actor as Actor & { saddleOpen?: boolean }).saddleOpen === false;
-      if (rider) end.y = actor.pos.y + actor.height * 0.76;
       const d = hand.distanceTo(end);
       const heavy = (actor as Actor & { whipYankable?: boolean }).whipYankable === false;
       const pull = !guarded && d <= pullRange + actor.radius && (rider || d > reach + actor.radius);
