@@ -92,6 +92,7 @@ export class Hud {
   private captions!: HTMLElement;
   private captionT = 0;
   private captionText = '';
+  private captionPoint?: { x: number; z: number; source?: number; kind?: string };
   private warning!: HTMLElement;
   private warningKey = '';
   private dangerT = 0;
@@ -367,6 +368,11 @@ export class Hud {
     const ev = G.events;
     ev.on('ui:toast', (p) => this.toast(p.text, p.kind ?? 'info'));
     ev.on('ui:banner', (p) => this.pushBanner(p));
+    ev.on('story:cue', (cue) => {
+      if (cue.id !== 'memory_started') return;
+      this.bannerQ = this.bannerQ.filter((notice) => noticePriority(notice) >= 3);
+      if (this.currentNotice && noticePriority(this.currentNotice) < 3) this.bannerT = 0;
+    });
     ev.on('ui:prompt', (p) => {
       if (p.text) this.cPrompt.set(p.text);
       const action = p.action === 'jump' || p.action === 'alt' ? p.action : 'interact';
@@ -1075,14 +1081,11 @@ export class Hud {
     return Math.atan2(Math.sin(angle), Math.cos(angle));
   }
 
-  caption(text: string, point?: { x: number; z: number }, cue?: 'grapple') {
+  caption(text: string, point?: { x: number; z: number; source?: number; kind?: string }, cue?: 'grapple') {
     if (point && G.motor && Math.hypot(point.x - G.motor.pos.x, point.z - G.motor.pos.z) > 105) return;
-    if (point) {
-      const angle = this.direction(point);
-      text += Math.abs(angle) > 2.1 ? ' · behind' : angle < -0.38 ? ' · left' : angle > 0.38 ? ' · right' : ' · ahead';
-    }
     this.captions.toggleAttribute('data-grapple', cue === 'grapple');
     this.captionText = text;
+    this.captionPoint = point && { x: point.x, z: point.z, source: point.source, kind: point.kind };
     this.captionT = 2.4;
   }
 
@@ -1090,11 +1093,20 @@ export class Hud {
     this.captionT -= dt;
     const visible = this.captionT > 0 && this.ui.settings.subtitles && !this.cine;
     this.captions.hidden = !visible;
-    if (visible && this.captions.textContent !== this.captionText) this.captions.textContent = this.captionText;
-    const threats: { source: number; x: number; z: number; label: string; remaining: number }[] = G.threats?.warnings ?? [];
+    const point = visible ? this.captionPoint : undefined;
+    if (visible) {
+      let text = this.captionText;
+      if (point) {
+        const angle = this.direction(point);
+        text += Math.abs(angle) > 2.1 ? ' · behind' : angle < -0.38 ? ' · left' : angle > 0.38 ? ' · right' : ' · ahead';
+      }
+      if (this.captions.textContent !== text) this.captions.textContent = text;
+    }
+    const threats: { source: number; kind: string; x: number; z: number; label: string; remaining: number }[] = G.threats?.warnings ?? [];
     let current: typeof threats[number] | undefined;
     let side = 0;
     for (const threat of threats) {
+      if (point?.source === threat.source && point.kind === threat.kind) continue;
       const angle = this.direction(threat);
       if (Math.abs(angle) < 0.62 || threat.remaining <= 0 || (current && current.remaining < threat.remaining)) continue;
       current = threat;

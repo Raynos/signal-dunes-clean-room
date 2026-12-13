@@ -17,6 +17,7 @@ export class Carillon {
   readonly rig=new RigDef();
   readonly root=this.rig.bone('floor',-1,[0,0,0]);
   private part(label:string) { return this.rig.bone(label,this.root,[0,0,0]); }
+  readonly feet=[this.part('left sole'),this.part('right sole')];
   readonly skirt=this.part('brocade');
   readonly coat=this.part('mantle');
   readonly collar=this.part('pipes');
@@ -96,20 +97,20 @@ function skirt(g:Foundry,b:Carillon) {
   const fabric=(angle:number, h:number, layer:number):V3=>{
     const k=Math.max(0,1-h/2.1), turn=angle+.11*k*k, a=angle-.09;
     const wave=.049*Math.sin(14*a+.7*k)+.035*Math.sin(23*a-2.9*k)+.017*Math.sin(45*a-1.2*k);
-    const r=.367+.565*Math.pow(k,1.13)+wave*(.48+.85*k)+layer*(.3+.93*k);
-    return [Math.sin(turn)*r,h,-Math.cos(turn)*r*.81+.23*k*k];
+    const r=.367+.74*Math.pow(k,1.39)+wave*(.34+.84*k)+layer*(.3+.93*k);
+    return [Math.sin(turn)*r,h,-Math.cos(turn)*r*.744+.185*k*k];
   };
   const broad=(start:number,end:number,bottom:(angle:number,u:number)=>number,top:number,layer:number,tint:number,res:number)=>{
-    const bands=[0,.01,.023,.029,.057,.069,.08,.19,.34,.52,.68,.79,.88,.96,1];
+    const bands=[0,.006,.009,.017,.031,.059,.071,.078,.086,.14,.19,.27,.34,.52,.68,.79,.88,.96,1];
     const w=res+1, first=g.glow.length;
     for (let j=0;j<bands.length;j++) for (let i=0;i<=res;i++){
       const u=i/res,a=start+(end-start)*u;
       const low=bottom(a,u), h=low+bands[j]*(top-low);
       const p=fabric(a,h,layer);
       const under=i<1||i===res;
-      const thread=j===1||j===2||j===5||under;
+      const thread=j===1||j===3||j===6||under;
       const shade=(1-.15*Math.sin(a*23))*(.74+.14*Math.sin(a*14+.7)+.14*Math.sin(a*6+1.4));
-      const c=thread?LIP:j===4||j===0?BRASS:j===3?RUST:tint;
+      const c=thread?LIP:j===2||j===0?BRASS:j===5?RUST:tint;
       g.vert(...p,c,b.skirt,shade);
       if(i&&j) {
         const p=g.glow.length-1;
@@ -118,13 +119,13 @@ function skirt(g:Foundry,b:Carillon) {
     }
     g.stamp(first,0);
   };
-  broad(0,TAU,(a)=>.127+.030*Math.sin(a*6)+.025*Math.sin(a*4),2.12,.02,HEM,120);
-  broad(.29,TAU-.29,(a,u)=>.154+.22*Math.exp(-Math.min(u,1-u)*18)+.064*Math.sin(3*a)+.019*Math.sin(9*a),2.08,.137,0x1d2642,124);
+  broad(0,TAU,(a)=>.066+.018*Math.sin(a*6)+.012*Math.sin(a*4)+.169*Math.pow(Math.max(0,Math.cos(a)),6),2.12,.02,0x275c5c,152);
+  broad(.517,TAU-.517,(a,u)=>.093+.32*Math.exp(-Math.min(u,1-u)*19)+.027*Math.sin(3*a)+.011*Math.sin(9*a),2.08,.137,0x24324d,178);
   for (const s of [-1,1]) {
     const lo=s<0?-2.64:.64, hi=s<0?-.41:2.59;
-    broad(lo,hi,(a,u)=>.26+.95*Math.pow(1-Math.sin(u*PI),2)+.12*Math.sin(a*3.5),2.09,.208,CLOTH,40);
+    broad(lo,hi,(a,u)=>.195+1.11*Math.pow(1-Math.sin(u*PI),2)+.13*Math.sin(a*3.5),2.09,.208,0x194851,61);
     // The two short front stoles move over the long skirt.
-    broad(s<0?-.338:-.065,s<0?.038:.321,(_a,u)=>.63+.26*(s<0?u:1-u),2.03,s<0?.237:.277,s<0?0x377f81:0x285e68,13);
+    broad(s<0?-.338:-.065,s<0?.038:.321,(_a,u)=>.63+.26*(s<0?u:1-u),2.03,s<0?.237:.277,s<0?0x285e62:0x1d4952,13);
     // Braided cord from hip to front, carrying three independently sprung keys.
     const cord:V3[]=[];
     for(let i=0;i<=20;i++) {
@@ -134,17 +135,26 @@ function skirt(g:Foundry,b:Carillon) {
     g.link(b.skirt,cord,.013,.013,LIP,5);
     for(let i=0;i<3;i++){
       const key=b.tails[(s<0?0:3)+i], j=1+6*i;
-      const ring=.042+.008*(i%2);
+      const ring=.056+.008*(i%2);
       g.hoop(key,0,-ring,0,ring,ring,.012,LIP,12);
-      const len=.27+.088*Number(i===0)+.026*Number(s<0);
+      const len=.391+.126*Number(i===0)+.053*Number(s<0);
       g.link(key,[[0,-ring*2,0],[0,-len,0]],.016,.014,BRASS);
       for(let k=0;k<2;k++)g.link(key,[[0,-len+.04*k,0],[s*(k===0?.06:.04),-len+.04*k,0]],.015,.013,LIP,5);
       keySeats.push(cord[j]);
     }
-    // Recessed sabatons, toes protruding just beyond the inner hem.
-    g.tube([R([s*.3,.18,-.08],.139,.17,IRON,b.root),R([s*.32,.115,-.31],.154,.108,PATINA,b.root),
-      R([s*.35,.081,-.50],.118,.081,BRASS,b.root),R([s*.38,.055,-.61],.042,.04,LIP,b.root)],{radial:10,side:[1,0,0]});
-    g.link(b.root,[[s*.33,.236,-.28],[s*.35,.168,-.5],[s*.38,.09,-.61]],.023,.012,LIP);
+    // A layered metal shoe. The flat sole meets the floor. Successive
+    // plates get shorter as they turn up over the arch of the foot.
+    const shoe=b.feet[s<0?0:1];
+    g.turn(shoe,[[.0,.135,BLACK,.302],[.021,.154,IRON,.327],[.036,.154,LIP,.328],
+      [.049,.154,RUST,.324],[.069,.141,IRON,.319],[.118,.133,PATINA,.28],[.133,.119,IRON,.226]],20,0,-.369);
+    g.turn(shoe,[[.072,.143,IRON,.178],[.201,.154,PATINA,.175],[.257,.127,LIP,.145],
+      [.288,.121,IRON,.143],[.37,.113,LIP],[.51,.134,BRASS],[.74,.132,IRON]],16,0,-.231,.034);
+    for(let j=0;j<5;j++) {
+      const z=-.606+j*.064, h=.101+.021*j+.004*j*j, w=.133+.007*j;
+      g.turn(shoe,[[.057,w*.93,IRON,.08],[h-.023,w,BRASS,.097],[h-.012,w*.95,LIP,.092],
+        [h,w*.89,j%2===1?PATINA:BRASS,.086],[h+.027,w*.64,IRON,.068],[h+.041,w*.21,IRON,.04]],14,0,z);
+    }
+    g.link(shoe,[[0,.109,-.692],[0,.187,-.492],[0,.275,-.35],[0,.406,-.34]],.012,.023,LIP,6);
   }
 }
 
@@ -167,8 +177,8 @@ function cuirass(g:Foundry,b:Carillon){
     }
     // Two long tapered folds frame the mask. Each corner is weighted.
     const first=g.glow.length;
-    const fold=[[.09,.88,-.149,.132],[.21,.72,-.24,.163],[.342,.57,-.327,.16],
-      [.45,.314,-.396,.092],[.49,.11,-.457,.094],[.44,-.11,-.525,.026]];
+    const fold=[[.094,.934,-.037,.124],[.21,.853,-.184,.126],[.283,.674,-.235,.142],
+      [.396,.552,-.358,.14],[.45,.371,-.451,.105],[.49,.11,-.457,.094],[.44,-.11,-.525,.026]];
     g.tube(fold.map(([x,y,z,w])=>R([s*x,y,z],w,.073,SHADE,ribs)),{
       radial:18,side:[1,0,0],scale:(_i,a)=>1+.13*Math.sin(a*6), color:(_i,a,c)=>Math.cos(a)>.88?HEM:c});
     g.stamp(first,0);
@@ -230,28 +240,38 @@ function crown(g:Foundry,b:Carillon) {
       g.hoop(o,x,y-.215,z,.027,.046,.009,LIP,10);
     }
   }
+  for(const s of [-1,1]){
+    // Mount the curved lintel to the sound rail. In the negative space
+    // between the columns hang two tiny rings behind the veil.
+    g.link(o,[[s*.42,.223,.091],[s*.391,.082,.132],[s*.399,-.108,.261]],.041,.051,BRASS,9);
+    g.link(o,[[s*.414,.242,.077],[s*.421,.075,.061],[s*.363,-.183,.076]],.016,.023,LIP);
+    g.hoop(o,s*.361,.052,.037,.032,.062,.011,LIP,12);
+    g.link(o,[[s*.597,-.104,.212],[s*.398,-.316,.198],[s*.171,-.355,.117]],.042,.073,IRON,9);
+    g.link(o,[[s*.627,-.103,.249],[s*.364,-.312,.244],[s*.104,-.4,.232]],.017,.014,LIP);
+  }
   g.hoop(o,0,.205,.099,.425,.325,.045,IRON,26,0,0,0,PI);
   g.hoop(o,0,.21,.051,.392,.31,.017,LIP,26,0,0,0,PI);
   g.hoop(o,0,.655,.056,.059,.059,.017,BRASS,20);
+  g.link(o,[[0,.552,.096],[0,.604,.045]],.023,.021,LIP);
   g.turn(o,[[.487,.031,BRASS],[.588,.021,LIP],[.65,.018,BLACK],[.86,.014,LIP],[.894,.032,BRASS]],9,0,.14);
 }
 
 function mask(g:Foundry,b:Carillon) {
   const o=b.head;
-  g.tube([[-.44,.17,.14],[-.26,.242,.20],[.04,.256,.262],[.225,.227,.19],[.298,.131,.128],
+  g.tube([[-.44,.17,.12],[-.26,.184,.131],[.04,.21,.168],[.225,.206,.151],[.298,.131,.128],
     [.336,.038,.061]].map(([y,w,d])=>R([0,y,.027],w,d,SHADE,o)),{radial:22,shade:(_i,a)=>.75+.22*Math.sin(8*a)});
   // The two halves of the mask meet at a knife edge. Carve the hollow
   // sockets into the cheek, thin around the temples, longer at the jaw.
   const ivory=g.glow.length;
-  const rows=[[.29,.03,-.15],[.217,.154,-.203],[.153,.186,-.224],[.064,.203,-.243],[.018,.186,-.242],
-    [-.057,.146,-.242],[-.129,.112,-.23],[-.209,.069,-.241],[-.329,.036,-.278],[-.365,.008,-.285]];
+  const rows=[[.29,.03,-.15],[.217,.154,-.203],[.153,.186,-.224],[.064,.203,-.243],[.018,.197,-.242],
+    [-.057,.167,-.247],[-.129,.146,-.243],[-.209,.084,-.251],[-.329,.036,-.278],[-.365,.008,-.285]];
   for(const s of [-1,1]){
     for(let j=0;j<rows.length;j++) for(let i=0;i<=12;i++){
       const [h,w,z]=rows[j],u=i/12;
       const cheek=Math.sin(PI*u)*Math.exp(-(((h+.018)/.073)**2));
       const edge=Math.abs(u-.5);
-      const dark=cheek>.33;
-      const p=g.vert(s*w*u,h+.052*u,z+.119*u*u+.048*cheek-(1-u)**5*.071,
+      const dark=cheek>.62;
+      const p=g.vert(s*w*u,h+.043*u,z+.098*u*u+.044*cheek-(1-u)**5*.071,
         dark?BLACK:edge>.479?LIP:BONE,o,dark?.49:1-.49*u*u);
       if(i&&j)g.idx.push(p-14,p-1,p,p,p-13,p-14);
     }
@@ -312,7 +332,7 @@ function arms(g:Foundry,b:Carillon) {
     g.hoop(loop,0,0,-.026,.136,.163,.016,LIGHT,18,.34,i+1);
     for(const q of [-1,1])g.link(loop,[[.083*q,-.2,.076],[.088*q,-.12,0]],.031,.024,BRASS);
 
-    const hold=i===3;
+    const hold=i===3, palmStart=g.glow.length;
     g.bead(palm,[0,0,0],.108,.105,.116,IRON);
     g.turn(palm,[[0,.094,BRASS,.091],[.06,.124,LIP,.086],[.104,.128,BRASS,.079],[.171,.133,IRON,.062]],12);
     g.bead(palm,[0,.095,-.078],.055,.071,.033,PATINA,.14,i+1);
@@ -328,6 +348,14 @@ function arms(g:Foundry,b:Carillon) {
     }
     g.link(palm,[[s*.088,.056,0],[s*.156,.1,-.048],[s*(hold?.115:.197),.17,-.104],
       [s*(hold?.053:.224),.191,-.124]],.049,.021,LIP);
+    if(hold){
+      // Lay the four knuckles along the shaft. The catch and combat
+      // pivot stay at the true contact centre.
+      for(let j=palmStart;j<g.glow.length;j++)if(g.si[4*j]===palm){
+        g.pos[j*3+1]-=.106;
+        g.pos[j*3+2]+=.092;
+      }
+    }
   }
 }
 

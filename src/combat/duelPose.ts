@@ -96,7 +96,22 @@ export class CantorPose {
     const [l,r,f,b]=this.wrist;
     l.set(-1.64,2.88,-.62); r.set(1.64,2.88,-.62);
     f.set(-1.31,1.65,-1.22); b.set(1.31,1.65,-1.22);
-    if(p.beat==='hymn_ring') {
+    if(!p.beat && p.action==='taunt') {
+      // The high hand conducts first. The opposite wrist unrolls in
+      // answer, then the tip of the baton hangs for one last beat.
+      // All four ease back before control resumes.
+      const elapsed=p.actionT, release=1-ease(.69,.995,elapsed);
+      const arc=ease(.01,.31,elapsed)*release;
+      const back=ease(.17,.49,elapsed)*release;
+      const strike=ease(.06,.26,elapsed)*release;
+      const turn=ease(.46,.66,elapsed)*release;
+      l.set(-1.64+.18*arc,2.88+1.33*arc,-.62-.213*arc);
+      r.set(1.64+.35*back,2.88+.53*back,-.62+.45*back);
+      f.set(-1.31-.37*back,1.65+.39*arc,-1.22+.78*back);
+      b.set(1.31-.33*strike,1.65+.35*strike+.51*turn,-1.22+.25*strike);
+      pitch+=.69*strike-.42*turn;
+      swing+=.154*strike+.66*turn;
+    } else if(p.beat==='hymn_ring') {
       const lift=ease(.04,.59,up)*(1-ease(.76,1,up));
       const down=ease(.76,1,up)*(1-(recovering?ease(.83,1,t):0));
       l.set(-1.64+.45*hold,2.88+1.76*hold,-.62-.34*lift);

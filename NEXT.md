@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[The four hands and the difficult turn](docs/look/critic/r11/README.md). The desktop run reached Jun, where the Glass hunt could pursue the player into dialogue. Ordinary dialogue now holds pursuit, incoming damage and the defense timer. Try an already queued hit, a chain of pages and leaving the camp. The hand and hem, Singer boarding out of range, getting back onto a loose slope and Patience’s approach to the bank are integrated. A clean checkout of `f135c8f` passed all 604 tests and built with the large bundle warning. Three save tests initially failed when their stand-in lacked the recall method. They now exercise the real cancellation on load.
+
+Continue through the four galleries, speakers and their work, Rusk, first person, lighting, landscape and population. Check the [remaining gates](docs/REMASTER-PLAN.md) including ordinary play and the final two input routes.
+
+## Above the elbow
+
 [The climb in the roar](docs/look/critic/r10/README.md) and [camera measurements](docs/LOOK.md#riding-the-roar). The moving grip, braid, shifting ledge and player’s hands share the landing. The [earned touch run](docs/look/ui.md) completed all ten chapters with a knockback and recovery, credits, Continue, the same saved journey record and a return to Lastwater. It took just under 104 active minutes across development builds with 20 defeats. This is automated touch input in a desktop browser. The [postgame checks](docs/look/story.md) use the completed save. A separate full desktop run, a clean finale, actual phone measurements and human review remain open. At `05442e2` all 574 tests passed and the production build retained a 5.23 MB chunk warning.
 
 The Cantor now has four driven hands. Recheck that fight at game distance under stage lighting. Follow with Rusk, the courier's first-person hands, the moving streets, the underground and weather reads, startup and performance. Track all remaining review IDs against the [build sequence](docs/REMASTER-PLAN.md).

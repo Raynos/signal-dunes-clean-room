@@ -1,9 +1,32 @@
 // Helpers shared by the archetype brains.
 
+import { MARROW_HOLD } from '../director';
+import { POI } from '../../world/zone';
 import { G } from '../../core/g';
 import type { AttackDef, Enemy } from '../enemy';
 import { releaseToken, tryToken, type TokenKind } from '../tokens';
 import { ctx, rnd } from '../util';
+
+// This only changes the endpoint at commitment. The same committed line is
+// shown and then flown or run. Back out of the lane or cut inside the ring.
+export function leadMarrowCircuit(e: Enemy, delay: number, speed: number): boolean {
+  if (e.tag !== MARROW_HOLD) return false;
+  const { x, z } = POI.spire_wormgrave;
+  const dx = ctx.px - x, dz = ctx.pz - z;
+  const r = Math.hypot(dx, dz);
+  if (r < 8 || r > 25) return false;
+  const omega = (dx * ctx.pvz - dz * ctx.pvx) / (r * r);
+  if (Math.abs(omega) * r < 4) return false;
+  let t = delay + e.tdist / speed;
+  for (let i = 0; i < 4; i++) {
+    const a = Math.max(-1.35, Math.min(1.35, omega * t));
+    const c = Math.cos(a), s = Math.sin(a);
+    e.atkX = x + c * dx - s * dz;
+    e.atkZ = z + s * dx + c * dz;
+    t = delay + Math.hypot(e.atkX - e.pos.x, e.atkZ - e.pos.z) / speed;
+  }
+  return true;
+}
 
 /** AttackDef with sensible defaults. */
 export function attack(p: Partial<AttackDef> & Pick<AttackDef, 'id' | 'windup' | 'active' | 'recover'>): AttackDef {
@@ -18,6 +41,19 @@ export function attack(p: Partial<AttackDef> & Pick<AttackDef, 'id' | 'windup' |
  * A holder that cannot close the gap in `patience` seconds gives the token back.
  */
 export function engage(e: Enemy, kind: TokenKind, range: number, speed: number, dt: number, patience = 3.5): 'wait' | 'closing' | 'ready' {
+  // On the Marrow ring, cut across the courier's lane rather than chasing
+  // their heels. No reservation at long range. A reversal or a turn through
+  // the lantern stair beats the lead, and the final attack still has to aim.
+  if (e.tag === MARROW_HOLD && kind === 'melee' && e.tdist > range + 2.2) {
+    if (e.token) releaseToken(e, 0.15);
+    const { x, z } = POI.spire_wormgrave;
+    const dx = ctx.px - x, dz = ctx.pz - z;
+    const turn = (dx * ctx.pvz - dz * ctx.pvx) / Math.max(100, dx * dx + dz * dz);
+    const a = Math.max(-1.35, Math.min(1.35, turn * Math.min(2.2, e.tdist / speed)));
+    const c = Math.cos(a), s = Math.sin(a);
+    e.moveTo(x + c * dx - s * dz, z + s * dx + c * dz, speed, 0.4);
+    return 'closing';
+  }
   if (!e.token) {
     if (e.cooldown > 0 || e.tokenCool > 0) return 'wait';
     if (!tryToken(e, kind)) return 'wait';

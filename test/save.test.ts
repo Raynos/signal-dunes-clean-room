@@ -158,7 +158,10 @@ function fakeCamels(x: number, z: number) {
     placeAt(px: number, pz: number, yaw: number) { this.pos.x = px; this.pos.z = pz; this.pos.y = G.terrain.heightAt(px, pz); this.yaw = yaw; this.placed = { x: px, z: pz }; },
     stay() {},
   };
-  return { owned: c, phase: 'none', dismount() {} } as any;
+  // Keep the real load methods, including cancellation of a whistle in flight.
+  return Object.assign(Object.create(Camels.prototype), {
+    owned:c, phase:'none', called:c, recall:{turns:[{x,y:0,z}]}, dismount() {},
+  });
 }
 
 describe('the owned camel (the place this room saves)', () => {
@@ -171,6 +174,8 @@ describe('the owned camel (the place this room saves)', () => {
     try {
       const cs = fakeCamels(0, 0);
       Camels.prototype.loadState.call(cs, { x: X, z: Z, yaw: 1 }, true);
+      expect(cs.called).toBeNull();
+      expect(cs.recall).toBeNull();
       const p = cs.owned.placed;
       expect(p).not.toBeNull();
       expect(isOpenGround(p.x, G.terrain.heightAt(p.x, p.z), p.z)).toBe(true);
@@ -185,6 +190,8 @@ describe('the owned camel (the place this room saves)', () => {
   test('a camel saved in another world stays at her pen', () => {
     const cs = fakeCamels(0, 0);
     Camels.prototype.loadState.call(cs, { x: X, z: Z, yaw: 1 }, false);
+    expect(cs.called).toBeNull();
+    expect(cs.recall).toBeNull();
     expect(cs.owned.placed).toBeNull();
   });
 

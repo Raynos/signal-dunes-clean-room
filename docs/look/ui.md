@@ -138,3 +138,17 @@ The earned profile then walked to Onnoway’s wall and opened the three-fight re
 The generic panel fade rendered the first frame of a reopened ledger at zero opacity. The encounter could also reopen from a dark inn. The ending and credits now open at full contrast over a fixed in-game view of the sunlit south gate, with the courier between the title and the ledger. The still uses the wide, portrait and short crops of `zone/lastwater-south-gate` captured with `tools/look/lenses.mjs`. Only the matching asset is warmed before the ending. The landscape credits completed in 24.0 seconds and returned control.
 
 The same earned record looked identical at first and settled opacity in both touch orientations. The ledger labels measure at least 6.95:1 against the paper. The normal and maximum reading sizes fit the complete record with no vertical or horizontal overflow at 402 × 874 and 874 × 402. Both actions stayed at least 48 px tall. The 1440 × 900 desktop panel opened from Escape and returned through its visible control with the same record. [First landscape frame](ui-proof/touch-earned-ending-landscape.jpg), [First portrait frame](ui-proof/touch-earned-ending-portrait.jpg), [Desktop ledger](ui-proof/earned-ending-desktop.jpg)
+
+### Cold title requests
+
+A cache-disabled production audit at 402 × 874, 874 × 402 and 1440 × 900 fetched one matching Salt Road still (24.8, 21.2 and 55.4 KB), one shared Cormorant font (37.8 KB) and the arrival stylesheet. Unused font or image preloads measured zero. The ending artwork remained off the cold title route. The main UI script transferred 264.1 KB before the change and 262.9 KB after it, with a separate 1.75 KB portrait module fetched on first Pack entry.
+
+The arrival toy used to initialize its 2D context during boot. It now displays the sand with CSS until the first pointer or keyboard trace. Three cold boots requested zero toy contexts; a throttled native touch requested one, painted a line and faded it while the world loaded. The same game opened the Pack, rendered the equipped courier and rotated her through the real touch button. No browser exceptions were observed. Local first paint ranged from 32–56 ms across both production builds. [Cold-start audit command](../../tools/look/touch/boot.mjs)
+
+### Touch HUD under pressure
+
+The player Continued a copy of the real completed expedition, used Settings to raise reading to 130% and controls to 120%, then opened Captain Rusk, the Cantor and Uzur-Tor through Onnoway’s memory choices. The browser used native touch, with each fight approached through movement and the ordinary combat controls.
+
+The first frames exposed the left-handed tracker on top of five control positions in wide landscape, the Uzur-Tor health frame touching Drink in short landscape, and a world interaction over Swap and Drink in narrow portrait. The narrow Rusk target plate also touched the memory tracker. The tracker and road event now follow the movement side in landscape, the boss frame fits between the enlarged pads, and reachable interaction text clears the top of the action arc. Tight boss replays use the boss plate for the name and retain memory time and water in the side column.
+
+The audio caption carries camera-relative direction throughout an actual tell. A second warning for the same attacker and attack yields to that caption while other active threats remain visible. Grapple and Singer instructions still have their own placements. The cue rail moves outside the aiming lane in short landscape.

@@ -10,7 +10,7 @@ import type { AttackDef, Brain, Enemy } from '../enemy';
 import { addHazard, type Hazard } from '../hazards';
 import { tryToken } from '../tokens';
 import { ctx, fx, rnd, telegraph, yawTo } from '../util';
-import { attack } from './common';
+import { leadMarrowCircuit, attack } from './common';
 
 const SWOOP_RAY = attack({
   id: 'swoop', windup: 0.75, active: 9, recover: 1.1, windupAction: 'hover', action: 'swoop', recoverAction: 'hover',
@@ -172,8 +172,8 @@ export const flyerBrain: Brain = {
   attackEvent(e, a, ev) {
     const s = st(e);
     if (ev === 'commit') {
-      // Lock the dive line: from here, through the player's position, and well past.
-      const dx = ctx.px - e.pos.x, dz = ctx.pz - e.pos.z;
+      leadMarrowCircuit(e, e.windupDur(a) - e.atkT, e.stats.run * .95);
+      const dx = e.atkX - e.pos.x, dz = e.atkZ - e.pos.z;
       const d = Math.hypot(dx, dz);
       e.atkYaw = yawTo(dx, dz);
       e.yaw = e.atkYaw;
