@@ -1,0 +1,125 @@
+// Ten seconds of play. Only the opening kit, weather, encounter and start
+// position are staged. The same frame clock drives HUD and clean captures.
+export const BOSS_REEL=[
+  {
+    id:'reel/clatter',hour:'golden',keep:true,shake:true,
+    frames:{rush:0,track:68,crest:114,lunge:132,jump:150,lip:168,seam:184,catch:202,
+      break:224,plate:246,belly:284,flank:355,recover:430,rake:535,end:600},
+    async setup(M,A){
+      A.story('main_03_first_voice:report');
+      A.g.quests.track('main_03_first_voice',false);
+      this.raw=Object.create(M.shots.find(s=>s.id==='play/clatter'));
+      this.raw.reel=true;
+      await this.raw.setup(M,A);
+      if(!A.g.bounties?.accept('old_clatter'))throw Error('Notice unavailable');
+      A.hideClutter();
+      A.g.ui.hud.log?.replaceChildren();
+      this.start=A.g.time.frame+2;
+    },
+    async take(key,M,A){
+      const n=this.frames[key]+this.start-this.raw.start;
+      const sample=await this.raw.take(n,M,A);
+      const e=this.raw.enemy,g=A.g;
+      return {...sample,frame:g.time.frame-this.start,wake:g.wakes.heightAt(g.motor.pos.x,g.motor.pos.z),
+        grip:g.combat.lashHint,pieces:e.bs.broken,air:g.motor.pos.y-g.terrain.heightAt(g.motor.pos.x,g.motor.pos.z)};
+    }
+  },
+  {
+    id:'reel/gate',hour:'noon',keep:true,shake:true,
+    frames:{road:0,mark:54,post:101,pass:151,commit:176,draw:200,pull:220,
+      cast:232,flight:246,land:262,sand:276,duel:357,heel:443,counter:529,end:600},
+    async setup(M,A){
+      const g=A.g;
+      A.story('main_07_hollow_banner:rusk');
+      // Advancing through Undertow leaves a freshly called Singer on its way to the old rendezvous.
+      g.singer.dismiss();
+      this.raw=Object.create(M.shots.find(s=>s.id==='play/redGate'));
+      this.raw.reel=true;
+      await this.raw.setup(M,A);
+      const e=this.raw.rider;
+      let landing=0,evaded=false;
+      g.stage.update.push(dt=>{
+        if(dt<=0||e.mounted)return;
+        if(!landing && !e.bs.fall)landing=g.time.frame;
+        if(!landing)return;
+        const t=g.time.frame-landing;
+        const go=t>26 && e.tdist>2.8;
+        const roll=!evaded && e.atkPh===1 && e.actT>.82;
+        if(roll)evaded=true;
+        g.input.virtualMove(roll?-1:0,go?1:0);
+        g.input.virtualPress('dash',roll);
+        g.input.virtualPress('attack',t>34 && e.atkPh!==1 && e.tdist<=3.2 && t%12===0);
+      });
+      A.hideClutter();
+      A.g.ui.hud.log?.replaceChildren();
+      this.start=g.time.frame+2;
+    },
+    async take(key,M,A){
+      const n=this.frames[key]+this.start-this.raw.start;
+      const {beat:actorBeat,...sample}=await this.raw.take(n,M,A);
+      const e=this.raw.rider,g=A.g;
+      return {...sample,actorBeat,frame:g.time.frame-this.start,hp:g.rpg.hp,hpBoss:e.hp,mode:e.mode,
+        threat:g.threats.eligible(e),safe:g.threats.safe,singer:g.singer.mode,optional:g.story.has('rusk_unseated')};
+    }
+  },
+  {
+    id:'reel/shoulder',hour:'golden',keep:true,shake:true,
+    frames:{below:0,turn:70,rim:126,hand:164,shoulder:211,fold:246,
+      lift:286,ledge:337,high:380,catch:431,saddle:479,ridge:535,crown:578,end:600},
+    async setup(M,A){
+      const g=A.g,u=g.uzur,m=g.motor,c=g.combat,i=g.input;
+      A.story('main_10_long_signal:crown');
+      A.level(15,false);
+      g.rpg.addItem('whip_drover');g.rpg.equip('whip_drover');
+      g.singer.dismiss();
+      u.restore({state:'awake',broken:u.cores.map(c=>c.def.id),
+        x:16.759464,z:-131.916284,yaw:2.042179});
+      u.startFight();
+      if(!await M.until(()=>u.move==='enter3' && u.moveT>=4.48,1260))throw Error('missing lift');
+      const b=u.shoulder.find('band_l'),at=b.centre;
+      const look=v=>Math.atan2(v.x,v.z);
+      m.teleport(at.x,at.y+.095,at.z);
+      if(!await M.until(()=>u.supportId===b.id,45))throw Error('no initial band');
+      const town=this.town=m.pos.clone().set(0,g.terrain.heightAt(0,0)+7,0);
+      const dir=m.pos.clone().sub(town);
+      m.yaw=look(dir);
+      g.cam.snap(look(dir),Math.atan2(-dir.y-1.5,Math.hypot(dir.x,dir.z)));
+      await M.frames(7);
+      A.hideClutter();
+      A.g.ui.hud.log?.replaceChildren();
+      this.start=g.time.frame+2;
+      const targets={band_l:'shoulder_l',shoulder_l:'saddle_l',saddle_l:'gap'};
+      const log=this.log=[];
+      let next=0,held=0;
+      g.events.on('player:grapple',ev=>log.push([g.time.frame-this.start,ev.phase]));
+      g.stage.update.push(dt=>{
+        const f=g.time.frame-this.start;
+        if(dt<=0||f<95)return;
+        i.virtualPress('alt',f<held);
+        const id=targets[u.supportId];
+        if(!id||m.state==='grapple')return;
+        const t=u.shoulder.find(id);
+        const v=dir.subVectors(t.grip,g.cam.aimOrigin);
+        const angle=Math.atan2(-v.x,-v.z)-g.cam.yaw;
+        const yaw=Math.atan2(Math.sin(angle),Math.cos(angle));
+        const pitch=Math.atan2(v.y,Math.hypot(v.x,v.z))-g.cam.pitch;
+        const step=(delta,speed)=>Math.min(speed*dt,Math.max(-speed*dt,delta*.24));
+        i.virtualLook(step(yaw,2.35),step(pitch,1.68));
+        if(f>=next&&f>166&&Math.abs(yaw)<.18&&c.grappleCandidate?.distanceTo(t.grip)<.18){
+          log.push([f,'cast',id]);
+          next=f+66;held=f+5;i.virtualPress('alt',true);
+        }
+      });
+    },
+    async take(key,M,A){
+      const g=A.g,u=g.uzur;
+      const n=this.frames[key]+this.start-g.time.frame;
+      if(n>0)await M.step(n);
+      return {frame:g.time.frame-this.start,clock:g.time.now,hp:g.rpg.hp,actor:g.motor.pos,
+        move:u.move,phase:u.moveT,foot:u.supportId,grip:g.combat.lashHint,log:this.log,root:u.root,heading:u.yaw,
+        town:this.town.clone().project(g.camera),crown:u.shoulder.find('gap').grip.clone().project(g.camera),
+        mode:g.motor.state,rescues:g.motor.rescues};
+    }
+  },
+];
+for(const entry of BOSS_REEL)entry.sequence=Object.keys(entry.frames);
