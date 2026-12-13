@@ -40,6 +40,17 @@ describe('route service', () => {
     expect(findOpenGround(bed.x, G.terrain.heightAt(bed.x, bed.z) + 0.25, bed.z, 0.4)).not.toBeNull();
   });
 
+  test('the scout’s cord is on open ground off the evacuation lane', async () => {
+    const { UZUR_SCOUT } = await import('../src/worldlogic/sites');
+    const { findOpenGround } = await import('../src/core/openGround');
+    const { x, z, radius } = UZUR_SCOUT;
+    place(-8, 14);
+    expect(new Routes().routeTo({ x, z, near: radius, name: 'Scout’s cord' })?.blocked).toBe(false);
+    for (const [a, b] of [[x, z], [x + 0.9, z], [x - 0.8, z + 1], [x, z - 1]]) {
+      expect(findOpenGround(a, G.terrain.heightAt(a, b) + 0.2, b, 0.3)).toMatchObject({ x: a, z: b });
+    }
+  });
+
   test('windward rider route avoids the wall and deep pool', () => {
     const routes = new Routes();
     place(-4, 68);

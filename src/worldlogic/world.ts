@@ -13,7 +13,7 @@ import type { QuestGate } from './questGate';
 import type { Weather } from './weather';
 import type { Discovery } from './discovery';
 import {
-  BOARD_SITE, DUNGEON_SITES, FOUND_SITES, QUEST_SITES, REST_SITES, SHOP_SITES, type SiteDef,
+  BOARD_SITE, DUNGEON_SITES, FOUND_SITES, QUEST_SITES, REST_SITES, SHOP_SITES, UZUR_SCOUT, type SiteDef,
 } from './sites';
 import { NPC } from '../world/cast';
 import { groundY, hasItem, settle } from './util';
@@ -51,6 +51,7 @@ export class WorldScript {
   private seedT = 0;
   private chargeT = 0;
   private charging: string | null = null;
+  private scoutFade = 0;
   private offs: (() => void)[] = [];
 
   constructor(
@@ -138,6 +139,9 @@ export class WorldScript {
       enabled: () => G.quests?.currentStep('side_dry_run')?.id === 'mount' && !!G.story?.has('dry_run_retry') && !!G.camels?.restartRace,
       onUse: () => !!G.journey?.retryRace(),
     });
+    this.interact.add({ id: 'uzur_scout_line', kind: 'route', group: 'world', ...UZUR_SCOUT, prompt: 'Follow Rahe’s scout back to Uzur-Tor',
+      enabled: () => this.canReturnToUzur && this.scoutFade === 0, onUse: () => this.followScout(),
+    });
     this.interact.add({ id: 'onnoway_rubbing', kind: 'memory', group: 'world', x: -14.8, z: -6.8, radius: 2.8, prompt: 'Read Onnoway’s new wall',
       enabled: () => !!G.story?.has('game_complete') && !G.trials?.current, onUse: () => !!G.trials?.menu?.(),
     });
@@ -159,6 +163,35 @@ export class WorldScript {
     if (!G.camels) {
       for (const l of LOST_CAMELS) this.site({ id: l.id, kind: 'camel', prompt: `Calm ${l.name}`, x: l.x, z: l.z, r: 3 });
     }
+  }
+
+  get canReturnToUzur(): boolean {
+    const step = G.quests?.currentStep('main_10_long_signal')?.id;
+    return ['legs', 'chest', 'crown'].includes(step) && !!G.uzur?.canResumeAtEdge && !G.trials?.current;
+  }
+
+  private followScout(): boolean {
+    if (!this.canReturnToUzur || this.scoutFade > 0) return false;
+    this.scoutFade = 0.46;
+    G.events?.emit('ui:fade', { to: 1, dur: 0.4 });
+    return true;
+  }
+
+  private scoutReturn(dt: number): void {
+    if (this.scoutFade === 0) return;
+    this.scoutFade = Math.max(0, this.scoutFade - dt);
+    if (this.scoutFade > 0) return;
+    const m = G.motor;
+    const stillWaiting = !!m && m.grounded && Math.hypot(m.pos.x - UZUR_SCOUT.x, m.pos.z - UZUR_SCOUT.z) < 4.2;
+    const edge = stillWaiting && this.canReturnToUzur && G.uzur.approachSpot();
+    if (edge) {
+      m.teleport(edge.x, edge.y, edge.z, edge.yaw);
+      G.cam?.snap?.(edge.yaw, -0.07);
+      G.events?.emit('story:cue', { id: 'uzur_scout_return' });
+    } else if (stillWaiting) {
+      G.events?.emit('ui:toast', { text: 'The scout is waiting for a clear approach.', kind: 'warn' });
+    }
+    G.events?.emit('ui:fade', { to: 0, dur: 0.56 });
   }
 
   private readMural(): boolean {
@@ -463,6 +496,7 @@ export class WorldScript {
   }
 
   update(dt: number): void {
+    this.scoutReturn(dt);
     this.updateLessons(dt);
     if (this.seeds.length && !G.happenings?.frozen) {
       this.seedT += dt;
