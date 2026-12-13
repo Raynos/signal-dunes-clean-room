@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G } from '../../core/g';
 import { ERG_RUNOUT, THREADNEEDLE_TRAVERSE } from '../razorTrail';
+import { buildRazorWaymarks } from './razorWaymarks';
 import { POI } from '../zone';
 import type { LastwaterLife } from '../../worldlogic/life';
 import type { WorldScript } from '../../worldlogic/world';
@@ -62,6 +63,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
   const mesh = new THREE.Group();
   mesh.name = 'Lastwater’s water and field equipment';
   parent.add(mesh);
+  buildRazorWaymarks(mesh);
   const skin = prop(mesh, 'seamed morning delivery skin', (b) => skinPack(b, 0.89));
   skin.matrixAutoUpdate = true;
   const lead = new LeadTrace(mesh);

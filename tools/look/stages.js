@@ -1898,6 +1898,41 @@ for(const hour of ['dawn','golden','dusk']) MEDIA_SHOTS.push({
   }
 });
 
+// The same mounted eye checks the windward turn in day, sand and darkness.
+MEDIA_SHOTS.push({
+  id:'proof/razor-waymarks',hour:'noon',story:'main_03_first_voice:razor',
+  sequence:['day','storm-before','storm','night','landing'],
+  async setup(M,A) {
+    const g=A.g;
+    A.clear();
+    g.cheat.mounts();
+    const yaw=A.face(-152.2,42.8,-164,49);
+    const c=this.c=g.camels.owned;
+    A.place(-152.2,42.8,yaw);
+    c.placeAt(-152.2,42.8,yaw);
+    if(!g.camels.startMount(c))throw Error('Could not stage the mounted eye');
+    this.waymarks=['Bone Road gate stake','Bone Road camp and low-sand pennants','Razor windward stakes']
+      .map(name=>g.scene.getObjectByName(name)).filter(Boolean);
+    M.cam({yaw,pitch:-.06});
+    await M.frames(42);
+  },
+  async take(key,M,A) {
+    for(const mesh of this.waymarks)mesh.visible=key!=='storm-before';
+    const storm=key.startsWith('storm');
+    await A.hour(storm?'dusk':key==='night'||key==='landing'?'night':'noon');
+    await A.weather(storm?{kind:'storm',intensity:.73}:'clear');
+    if(key==='landing'){
+      this.c.placeAt(-161.6,67.9,A.face(-161.6,67.9,-157.08,75.1));
+      M.cam({yaw:this.c.yaw,pitch:-.08});
+    }
+    await M.step(38);
+    const g=A.g;
+    const pin=g.quests.getWaypoints().find(p=>p.kind==='main');
+    const turn=pin&&g.routes.routeTo({...pin,name:pin.label,id:pin.questId});
+    return {weather:g.weather.kind,night:g.weather.night,waymarks:this.waymarks.length,next:turn?.next,camel:this.c.pos.toArray()};
+  }
+});
+
 // One walk around the market palm and the light under it. Include a
 // reverse view of the stall and a wide orbit away from the target view.
 MEDIA_SHOTS.push({

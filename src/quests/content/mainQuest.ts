@@ -240,7 +240,7 @@ const ch3: QuestDef = {
     },
     {
       id: 'razor', title: 'The Razor',
-      journal: 'The tallest crest in the zone stands between Lastwater and the Erg Spire. Climb it.',
+      journal: 'Follow the Bone Road past the camp, then take the pale pennants around the low end of the dune. Dismount at the paired lamps and take the stone switchback up to the Razor’s Edge.',
       onStart: [
         { do: 'spawn', enemy: 'duneray', count: 3, x: -184, z: 123, r: 10, level: 3, tag: 'ms03_rays', near: 80, aggro: false },
       ],
