@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { U, ATMO_PARS } from './atmosphere';
+import { MountainSignal } from './mountainSignal';
 import { CantorFloor } from './cantorFloor';
 import { StrikeLines } from './strikeLines';
 import { DiveShadows } from './diveShadow';
@@ -452,6 +453,7 @@ export class Fx {
   private arcs: Timed[] = [];
   private rings: Timed[] = [];
   private tgs: Timed[] = [];
+  readonly mountainSignal = new MountainSignal(G.scene);
   readonly cantorFloor = new CantorFloor(G.scene);
   readonly strikeLines = new StrikeLines(G.scene);
   readonly diveShadows = new DiveShadows(G.scene);
@@ -665,6 +667,9 @@ export class Fx {
     const hasC = e.color !== undefined;
     if (hasC) _c.setHex(e.color!);
     switch (kind) {
+      case 'uzur_spire':
+        this.mountainSignal.answer(x,y,z,s);
+        break;
       case 'prism_arc':
       case 'echo_cord':
         if (e.tx !== undefined && e.ty !== undefined && e.tz !== undefined) {
@@ -1020,6 +1025,7 @@ export class Fx {
       this.diveShadows.update();
       this.strikeLines.update(dt);
       this.cantorFloor.update(G.dungeon?.cantor);
+      this.mountainSignal.update(G.uzur,dt);
     }
     this.playerSand(dt);
     this.dust.update(dt);
