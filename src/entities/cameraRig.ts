@@ -44,6 +44,14 @@ export const CAM_TUNING = {
   distSinger: 27,
 };
 
+/** A sideways stick sets a direction of travel in the view it started in.
+ * A blocked forward step can also slide sideways against masonry. */
+export function groundTravelFollow(move: { x: number; y: number }, travelAngle: number): number {
+  if (move.y < .18) return 0;
+  const stickAngle = Math.atan2(Math.abs(move.x), move.y);
+  return (1 - smoothstep(.10, .28, stickAngle)) * (1 - smoothstep(.22, .62, Math.abs(travelAngle)));
+}
+
 const _f = new THREE.Vector3();
 const _r = new THREE.Vector3();
 const _p = new THREE.Vector3();
@@ -257,7 +265,8 @@ export class CameraRig implements CameraRigApi {
       if (want > 0 && this.sinceLook > (sliding ? 0.35 : T.followDelay)) {
         const vy = Math.atan2(-m.vel.x, -m.vel.z);
         const dy = angleDelta(this.yaw, vy);
-        if (Math.abs(dy) < 2.5) this.yaw += dy * (1 - Math.exp(-want * dt)) * smoothstep(1.2, 4, speed);
+        const weight = sliding || this.mode === 'mount' || G.camels?.riding ? 1 : m.grounded ? groundTravelFollow(input.move, dy) : 0;
+        if (Math.abs(dy) < 2.5) this.yaw += dy * (1 - Math.exp(-want * weight * dt)) * smoothstep(1.2, 4, speed);
         if (sliding) this.pitch = damp(this.pitch, -0.2, 1.2, dt);
       }
     }

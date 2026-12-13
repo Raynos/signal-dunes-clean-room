@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { G } from '../src/core/g';
 import { Input } from '../src/core/input';
 import { skillGesture, slideGesture } from '../src/core/inputGestures';
+import { groundTravelFollow } from '../src/entities/cameraRig';
 import { distinctPins } from '../src/ui/guidance';
 import { enqueueNotice, isEssentialPrompt, soundBearing, threatBand, touchPads, type Notice } from '../src/ui/hudPolicy';
 
@@ -229,6 +230,13 @@ describe('touch action prompts', () => {
 });
 
 describe('touch combat and guidance', () => {
+  it('keeps an on-foot viewing bearing during a lateral correction or wall glance', () => {
+    expect(groundTravelFollow({ x:-1, y:0 }, -.9)).toBe(0);
+    expect(groundTravelFollow({ x:.29, y:.95 }, .3)).toBe(0);
+    expect(groundTravelFollow({ x:0, y:1 }, .78)).toBe(0);
+    expect(groundTravelFollow({ x:.06, y:.95 }, .15)).toBe(1);
+    expect(groundTravelFollow({ x:.17, y:.95 }, .32)).toBeGreaterThan(0);
+  });
   it('keeps a cue readable through small camera movement and follows a deliberate turn', () => {
     expect(soundBearing(.42, 'ahead')).toBe('ahead');
     expect(soundBearing(.69, 'ahead')).toBe('right');
