@@ -10,6 +10,8 @@ An inhabited desert seen at walking height. At first sight the white road and th
 | §8.1 Gaze | Body yaw and `CreaturePose.aimYaw` | Head takes 86% within ±0.8 rad, deadband for casual look, facing blend around 0.3 s. Evaluate current pose. |
 | §8.2 Planted feet | `CreaturePose.speed` and terrain height | Work routes report actual metres per second after starts and stops. Flat-plane gait requires separate slope handling. |
 | §2.6 Underground blend | Existing dungeon shelter uniform | Ease toward underground at rate 4 per simulation second. Keep shared light state across authored camera paths. |
+| §4.4 Ground material by use | The Lastwater sand chute uses the retained rock cut as its design line | Scuffed grain follows 40 m of authored centreline. The cap color stays close to the native sand, with windward shoulders kept clear of the riding line. |
+| §5.4–5.6 Beds, ledges and outcrops | One continuous chute surface generates render geometry and a closed Rapier collider | Lateral crown rises 0.83 m at the shoulders. Retaining bands dip with the cliff, and the toe rejoins the terrain over the service path. The route fixture checks surface height, slope, and open ground at the landing. |
 | §5.11 Interiors | `UndercroftLayout.shapes` with fixed collision and one-sided masonry | The supply passage mouth is 5 m wide, with a 6.8 m high service pocket. Dress the visible chamber and pocket. |
 | §9.1b Effect proof | Existing `fx:spawn` and authored sockets | One low-level pulse per struck chime, one dust sigh for the fifth. Compare muted and live. |
 | §11.2 First-play evidence | Existing play harness and fixed gameplay cameras | Keep scripted fixtures distinct from input runs. |
@@ -17,6 +19,7 @@ An inhabited desert seen at walking height. At first sight the white road and th
 ## Reference and proof cameras
 
 - Market entrance through shade into the Well-Pool at normal gameplay height. Compare the depth changes in the market clip at 0–14 s in V2 Research. The route should trace the carried water to the pool and to Fenn.
+- Lastwater Rock from the lash ledges to the gap between Nettle’s cloth strips. Follow the player at the crest, under the warm shoulder and out past the Warden’s hall. An input-only browser run on the first pass took the route at up to 14.4 m/s and reached Brask with full health. The route oracle uses the same static collision as the motor.
 - Sink descent from the entrance through the grille, then the same weight at each of the lower floors. Compare the shaft reveal at 0–22 s in V2 Research.
 - Caravan on the windward approach, defense at wheel height and return into Lastwater. The event must be possible to read with the HUD and sound individually disabled.
 
@@ -29,6 +32,7 @@ An inhabited desert seen at walking height. At first sight the white road and th
 | Warden’s tally and the way to Nettle | `rahe_counts`, `warden_met`, Bayu’s `show_workshop` task. Main side does not wait on Bayu reaching his next stop. |
 | Work at the well | `G.life.people` has `def`, `body`, `pos`, `task`, `gesture`, and `progress`. `G.life.delivery` has a common position, two named hand positions, a stage, progress and visibility. The cast reports work on its `CreaturePose` and a `receive_<quest id>` gesture at hand-ins. |
 | Nettle’s catch and Brask’s kite | `G.worldState.lesson.load` carries position, active, caught and age. On success `nettle_load_caught`; for the paper kite `brask_kite_glyph` and `kite_glyph_seen`. Nim is the `reel` walker. |
+| Lastwater Rock descent | `watchChuteSpine()` starts at the two cloth strips near (−27,14,−15), opens out near (10,−13,−14) and takes the player around the north side to Brask. Crouch to ride the sand after clearing the lip. |
 | Buried Erg keyway and high nests | `G.worldState.lesson.foundationExposed` toggles the footing at (−172,193). `worldState.barbNests` identifies three usable nests with a persistent `picked:<id>` flag. |
 | Glass conduction | `G.worldState.conduction` exposes charge age and endpoint positions. `set:glass_conductor_1` through `3` mark seated cores; `glass_conduction` signals the grounding strike. |
 | Underground chamber and its clues | `G.dungeon.signals.counterweight` gives the y coordinate and solved level. `signals.note` reports the active stroke. `G.dungeon.silence` marks the silent fifth. Layout points `clue_hall`, `clue_stair`, `clue_loft`, `supply_door`, `supply_bed`, `exit_shortcut` give entry and look targets. |
