@@ -323,6 +323,11 @@ export class Singer extends Actor {
     return !!this.finaleLineAt(x, z);
   }
 
+  /** Framing only. Look along the pass the Caller would actually receive. */
+  previewPass(x: number, z: number): Readonly<FinaleLine> | null {
+    return this.finaleLineAt(x, z);
+  }
+
   private finaleLineAt(x: number, z: number): FinaleLine | null {
     if (!this.nav.built || !G.terrain?.isLooseSand(x, z) || this.nav.sandClear(x, z) < FINALE_SAND_CLEARANCE) return null;
     const last = this.surveyedCall;

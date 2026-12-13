@@ -1683,7 +1683,10 @@ export class UzurTor {
     this.addsT=Math.max(this.addsT,7);
     this.callRide();
     const p=G.motor?.pos;
-    if(p)G.cam?.snap?.(yawTo(this.root.x-p.x,this.root.z-p.z),-.07);
+    if(p){
+      const {viewYaw,pitch}=this.edgeView(p);
+      G.cam?.snap?.(viewYaw,pitch);
+    }
   }
 
   private restoreRespawn(): void {
@@ -1894,10 +1897,22 @@ export class UzurTor {
     return false;
   }
 
-  /** Re-evaluate at the moment of departure. Return the yaw to the body,
-   * not the heading of the road that brought us here. */
+  /** Re-evaluate at the moment of departure. Face the body and compose
+   * the camera separately so the passing Singer enters the same view. */
   approachSpot() {
-    return this.canResumeAtEdge ? this.perimeter(TOWN.x,TOWN.z,134,true) : null;
+    const p=this.canResumeAtEdge ? this.perimeter(TOWN.x,TOWN.z,134,true) : null;
+    return p ? {...p,...this.edgeView(p)} : null;
+  }
+
+  private edgeView(p:Spot) {
+    const dx=this.root.x-p.x,dz=this.root.z-p.z;
+    const yaw=yawTo(dx,dz);
+    const pitch=clamp(Math.atan2(this.root.y+30-p.y,Math.hypot(dx,dz)),0,.35);
+    const line=this.brokenChest===2?null:G.singer?.previewPass?.(p.x,p.z);
+    if(!line)return {viewYaw:yaw,pitch};
+    const along=yawTo(line.x+8*line.dx-p.x,line.z+8*line.dz-p.z);
+    const turn=G.camera?.aspect<.92 ? .16 : .36;
+    return {viewYaw:yaw+clamp(angleDelta(yaw,along)*.5,-turn,turn),pitch};
   }
 
   // A single valid footprint at a cliff edge can still cost half a life
@@ -1920,9 +1935,30 @@ export class UzurTor {
     return true;
   }
 
+  /** Check enough of the first frame to see both sides of the body.
+   * A narrow crack in a pillar can let a single ray through. */
+  private viewFrom(p:Spot) {
+    if(!G.physics)return true;
+    const x=this.root.x-p.x,z=this.root.z-p.z;
+    _raySee.origin.x=p.x;
+    _raySee.origin.y=p.y+1.58;
+    _raySee.origin.z=p.z;
+    for(const side of [0,-.105,.105]){
+      const dx=x+z*side,dz=z-x*side,dy=this.root.y+23-_raySee.origin.y;
+      const len=Math.hypot(dx,dy,dz);
+      _raySee.dir.x=dx/len;
+      _raySee.dir.y=dy/len;
+      _raySee.dir.z=dz/len;
+      if(G.physics.castRay(_raySee as any,len*.96,true,undefined,QUERY_WORLD,undefined,undefined,this.notRock))return false;
+    }
+    return true;
+  }
+
   private perimeter(x:number,z:number,dist:number,retry=false) {
     const base=Math.atan2(x-this.root.x,z-this.root.z);
     const sample=wakeSample();
+    let approach:(Spot & {yaw:number})|null=null;
+    let best=Infinity;
     let open:(Spot & {yaw:number})|null=null;
     let reserve:(Spot & {yaw:number})|null=null;
     const accept=(p:Spot)=>onTerrain(p) && !this.nearThreat(p) &&
@@ -1938,11 +1974,27 @@ export class UzurTor {
       if(!retry)return place;
       reserve??=place;
       if(!this.clearExit(place,place.yaw))continue;
-      if(this.brokenChest===2)return place;
       open??=place;
-      if(G.singer?.canCallAt?.(place.x,place.z) ?? G.terrain.isLooseSand(place.x,place.z))return place;
+      const needRide=this.brokenChest<2;
+      if(needRide && !(G.singer?.canCallAt?.(place.x,place.z) ?? G.terrain.isLooseSand(place.x,place.z)))continue;
+      // On the first approach, choose a flank where the first lash cue
+      // and the Sleeper share a frame. Once it has fallen, avoid sending
+      // a player toward the back of a body 100 m deep.
+      let score=0;
+      if(this.brokenLegs===4)score=Math.abs(angleDelta(this.yaw+Math.PI,place.yaw))*2;
+      const line=needRide && G.singer?.previewPass?.(place.x,place.z);
+      if(line){
+        const pass=yawTo(line.x+6*line.dx-place.x,line.z+6*line.dz-place.z);
+        score+=Math.abs(angleDelta(place.yaw,pass));
+      }
+      if(score>=best)continue;
+      if(!this.viewFrom(place))score+=3.5;
+      if(score>=best)continue;
+      if(score<.32)return place;
+      approach=place;
+      best=score;
     }
-    return open??reserve;
+    return approach??open??reserve;
   }
 
   /** A safe spot on open ground `dist` m from the boss, toward (x, z) if possible. */

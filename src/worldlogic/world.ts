@@ -215,7 +215,7 @@ export class WorldScript {
     const edge = stillWaiting && this.canReturnToUzur && G.uzur.approachSpot();
     if (edge) {
       m.teleport(edge.x, edge.y, edge.z, edge.yaw);
-      G.cam?.snap?.(edge.yaw, -0.07);
+      G.cam?.snap?.(edge.viewYaw, edge.pitch);
       G.events?.emit('story:cue', { id: 'uzur_scout_return' });
     } else if (stillWaiting) {
       G.events?.emit('ui:toast', { text: 'The scout is waiting for a clear approach.', kind: 'warn' });
