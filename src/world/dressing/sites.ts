@@ -11,6 +11,7 @@ import { POI, ROADS } from '../zone';
 import { CRADLE_CAIRNS } from '../cradleDraw';
 import { Area, M, S, DUST, cylGeo, sheetGeo } from './kit';
 import { PAL, banner, cairn, campfire, carcass, cart, crate, goods, lanternBody, rug, sack, signpost, tent } from './furniture';
+import { wreckFirstCairn, wreckPennant, wreckShelter } from './wreckShelters';
 
 const STONE = 0x9a8468, STONE_D = 0x6c5c4a, BRONZE = 0x8a6a3a;
 
@@ -108,16 +109,31 @@ function roadGate(A: Area, x: number, z: number, yaw: number, color: number) {
   for (const s of [-1, 1]) A.solid(x + Math.cos(yaw) * s * 6.2, y + 4, z - Math.sin(yaw) * s * 6.2, 1.8, 6, 1.8, yaw);
 }
 
-function camp(A: Area, x: number, z: number, seed: number, cols: [number, number], angle?: number, mast?: number) {
+function camp(A: Area, x: number, z: number, seed: number, cols: [number, number], wreck = false) {
   const r = (n: number) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
-  const a0 = angle ?? r(1) * 6.28;
+  const a0 = wreck ? -1.9 : r(1) * 6.28;
+  const shelter = (a: number, d: number, w: number, l: number, h: number, cloth: [number, number]) => {
+    const px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+    if (wreck) wreckShelter(A, px, pz, a + Math.PI, w, l, h, Math.floor(A.rng() * 0x100000));
+    else tent(A, px, pz, a + Math.PI, w, l, h, cloth);
+  };
   campfire(A, x, z, true);
-  tent(A, x + Math.sin(a0) * 4.6, z + Math.cos(a0) * 4.6, a0 + Math.PI, 3.2, 3.6, 2.1, cols);
-  if (r(2) > 0.4) tent(A, x + Math.sin(a0 + 1.9) * 5.2, z + Math.cos(a0 + 1.9) * 5.2, a0 + 1.9 + Math.PI, 2.6, 3.0, 1.8, [cols[1], cols[0]]);
+  shelter(a0, 4.6, 3.2, 3.6, 2.1, cols);
+  if (r(2) > 0.4) shelter(a0 + 1.9, 5.2, 2.6, 3, 1.8, [cols[1], cols[0]]);
   rug(A, x + Math.sin(a0 - 1.2) * 2.3, z + Math.cos(a0 - 1.2) * 2.3, 1.5, 2.2, a0 - 1.2, cols);
   goods(A, x + Math.sin(a0 - 2.4) * 4.2, z + Math.cos(a0 - 2.4) * 4.2, 4);
-  const flag = mast ?? a0 + 3.4;
-  banner(A, x + Math.sin(flag) * 5, z + Math.cos(flag) * 5, 5.5, cols[1], { accent: cols[0], yaw: a0, len: 2.4 });
+  const flag = wreck ? -.7 : a0 + 3.4;
+  const mx = x + Math.sin(flag) * 5, mz = z + Math.cos(flag) * 5;
+  if (wreck) {
+    wreckPennant(A, mx, mz, -.4, 5.34, .52, .86, 0x8b7750, a0);
+    A.post(mx, A.h(mx, mz), mz, 5.5, .09);
+  } else banner(A, mx, mz, 5.5, cols[1], { accent: cols[0], yaw: a0, len: 2.4 });
+}
+
+/** The later sites still use the same layout and tint sequence from the old scene. */
+function preserveSiteRolls(A: Area, layout: number, tint: number) {
+  for (let i = 0; i < layout; i++) A.rng();
+  for (let i = 0; i < tint; i++) A.props.rng();
 }
 
 function keshCamp(A: Area, x: number, z: number): void {
@@ -251,7 +267,13 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
   for (const r of ROADS) {
     const n = r.pts.length;
     // way-markers down each road
-    for (let i = 1; i < n - 1; i += 2) cairn(A, r.pts[i][0] + 4.5, r.pts[i][1] + 1.5, 1.5, PAL.saffron);
+    for (let i = 1; i < n - 1; i += 2) {
+      const x = r.pts[i][0] + 4.5, z = r.pts[i][1] + 1.5;
+      if (r.id === 'south' && i === 1) {
+        wreckFirstCairn(A, x, z);
+        preserveSiteRolls(A, 32, 8);
+      } else cairn(A, x, z, 1.5, PAL.saffron);
+    }
   }
 
   // the broken caravan at the start of the Salt Road
@@ -271,9 +293,7 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
       if (it.id === ERG_REST.id) continue;
       ci++;
       if (it.id === KESH_REST.id) keshCamp(A, it.x, it.z);
-      // Keep the approach to the first skitter fight clear, with the banner beside the tents.
-      else if (it.id === 'rest_broken_caravan') camp(A, it.x, it.z, ci, palettes[ci % 4], -1.9, -.7);
-      else camp(A, it.x, it.z, ci, palettes[ci % 4]);
+      else camp(A, it.x, it.z, ci, palettes[ci % 4], it.id === 'rest_broken_caravan');
       continue;
     }
     if (it.kind === 'caller') {
