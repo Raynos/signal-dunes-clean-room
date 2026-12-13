@@ -102,6 +102,9 @@ export class Screens {
   private bindPending: PendingBind | null = null;
   private bindStatus = '';
   private previousFocus: HTMLElement | null = null;
+  private padRangeControl: HTMLInputElement | null = null;
+  private padRangeDirection = 0;
+  private padRangeDelay = 0;
 
   constructor(private ui: UI) {
     this.layer = ui.screenLayer;
@@ -290,8 +293,10 @@ export class Screens {
       if (act.classList.contains('dis')) act.setAttribute('aria-disabled', 'true');
     }
     if (G.input?.device !== 'touch' && (old || !hadPanel)) {
-      const replacement = old ? actions.find((act) => act.dataset.act === old.dataset.act && act.dataset.arg === old.dataset.arg) : null;
-      const first = replacement ?? s.querySelector<HTMLElement>('button:not(:disabled), [role="button"][tabindex="0"]');
+      const focus = this.focusables();
+      const replacement = old ? focus.find((control) => (old.id && control.id === old.id) ||
+        (old.dataset.act && control.dataset.act === old.dataset.act && control.dataset.arg === old.dataset.arg)) : null;
+      const first = replacement ?? focus[0];
       first?.focus({ preventScroll: true });
     }
     return s;
@@ -317,7 +322,7 @@ export class Screens {
         this.sync();
       }
     }
-    if (inp && !this.padMenu(inp as Input)) {
+    if (inp && !this.padMenu(inp as Input, dt)) {
       if (inp.pressed('pause')) {
         inp.consume('pause');
         if (this.cur === null) this.open('pause');
@@ -336,8 +341,11 @@ export class Screens {
   private key(e: KeyboardEvent) {
     const c = this.cur;
     if (c === null && e.code === 'KeyL' && !e.repeat && !e.metaKey && !e.ctrlKey) { this.open('chat'); return; }
-    if (c === null || e.repeat || e.metaKey || e.defaultPrevented || (e.code !== 'Tab' && e.target instanceof Element && e.target.closest('input, select, textarea'))) return;
+    if (c === null || e.repeat || e.metaKey || e.defaultPrevented) return;
     const code = e.code;
+    const editing = e.target instanceof HTMLElement && (e.target.isContentEditable || e.target.matches('input, select, textarea'));
+    if (editing && code === 'Escape') { e.preventDefault(); this.close(); return; }
+    if (editing && code !== 'Tab') return;
     if (code === 'Tab') {
       const focus = this.focusables();
       const i = focus.indexOf(document.activeElement as HTMLElement);
@@ -353,7 +361,8 @@ export class Screens {
       return;
     }
     if (c === 'dialog') {
-      if ((code === 'Enter' || code === 'Space' || code === 'KeyF') && !(e.target instanceof HTMLButtonElement)) {
+      const interact = (G.input as Input | undefined)?.keyOwner?.(code) === 'interact';
+      if (interact || ((code === 'Enter' || code === 'Space') && !(e.target instanceof HTMLButtonElement))) {
         e.preventDefault();
         this.dlgNext();
       } else if (code.startsWith('Digit')) {
@@ -639,20 +648,46 @@ export class Screens {
     return [...this.layer.querySelectorAll<HTMLElement>('.scr.on button:not(:disabled), .scr.on input:not(:disabled), .scr.on [role="button"][tabindex="0"], .scr.on canvas[tabindex="0"], .scr.on summary')].filter((control) => control.getClientRects().length && control.getAttribute('aria-disabled') !== 'true');
   }
 
-  private padMenu(input: Input) {
-    if (!this.cur || input.device !== 'gamepad') return false;
+  private padMenu(input: Input, dt: number) {
+    if (!this.cur || input.device !== 'gamepad') { this.padRangeControl = null; return false; }
     const pad = input.gamepad;
     if (!pad) return false;
     if (this.bindPending?.kind === 'pad' && pad.pressedButton >= 0) { this.assignPad(pad.pressedButton); return true; }
     if (pad.pressed(1)) { this.close(); return true; }
     const focus = this.focusables();
     const index = focus.indexOf(document.activeElement as HTMLElement);
-    if (pad.pressed(12) || pad.pressed(14)) focus[(index - 1 + focus.length) % focus.length]?.focus();
-    else if (pad.pressed(13) || pad.pressed(15)) focus[(index + 1) % focus.length]?.focus();
+    const next = (delta: number) => index < 0 ? (delta < 0 ? focus.length - 1 : 0) : (index + delta + focus.length) % focus.length;
+    if (pad.pressed(12)) focus[next(-1)]?.focus();
+    else if (pad.pressed(13)) focus[next(1)]?.focus();
+    else if (this.adjustPadRange(pad, focus[index], dt)) return true;
+    else if (pad.pressed(14)) focus[next(-1)]?.focus();
+    else if (pad.pressed(15)) focus[next(1)]?.focus();
     else if (pad.pressed(0)) {
       if (this.cur === 'dialog' && index < 0) this.dlgNext();
       else (focus[index] ?? focus[0])?.click();
     } else return false;
+    return true;
+  }
+
+  private adjustPadRange(pad: Input['gamepad'], control: HTMLElement | undefined, dt: number): boolean {
+    const direction = Number(pad.held(15)) - Number(pad.held(14));
+    if (!(control instanceof HTMLInputElement) || control.type !== 'range' || direction === 0) {
+      this.padRangeControl = null;
+      return false;
+    }
+    if (this.padRangeControl !== control || this.padRangeDirection !== direction) {
+      this.padRangeControl = control;
+      this.padRangeDirection = direction;
+      this.padRangeDelay = .34;
+    } else {
+      this.padRangeDelay -= dt;
+      if (this.padRangeDelay > 0) return true;
+      this.padRangeDelay = .075;
+    }
+    const previous = control.value;
+    if (direction > 0) control.stepUp();
+    else control.stepDown();
+    if (control.value !== previous) control.dispatchEvent(new Event('input', { bubbles: true }));
     return true;
   }
 
