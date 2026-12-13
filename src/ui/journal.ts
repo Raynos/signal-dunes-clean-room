@@ -105,6 +105,13 @@ export function controlGuide() {
   const pad = input?.device === 'gamepad';
   const key = (a: Action) => input?.controlHint?.(a) ?? ACTION_NAMES[a];
   const line = (title: string, text: string) => `<div><dt>${title}</dt><dd>${esc(text)}</dd></div>`;
+  const namedSkills = touch && G.ui?.settings.skillTapMenu;
+  const burst = G.rpg?.signalBurst;
+  const voices = G.rpg?.spiresLit ?? 0;
+  const burstInput = touch ? namedSkills ? 'Tap Skill and choose Signal Burst.' : 'Drag Skill outward, then release.' : `Press ${key('skill3')}.`;
+  const burstGuide = burst?.unlocked
+    ? `${burstInput} A shockwave staggers nearby foes. Each Voice adds reach, damage and stagger. ${voices} of 4 Voices · ${burst.radius} m reach · ${burst.cooldown} s base cooldown.`
+    : 'Learn it from the first Voice. Each Voice grants a wider, stronger shockwave.';
   return `<dl class="control-guide">${[
     line('Move and look', touch ? 'Left stick, drag the open field' : pad ? 'Left stick, right stick' : 'W A S D, mouse'),
     line('Strike / draw', touch ? 'Strike. Hold to charge, drag to aim, release.' : key('attack') + '. Hold to charge, release to fire.'),
@@ -113,7 +120,8 @@ export function controlGuide() {
     line('Jump / leap', touch ? 'Jump. Hold to leap from a ride.' : `${key('jump')} or hold to leap from a ride.`),
     line('Lock on', touch ? 'Tap a foe. Swipe its lock brackets to change.' : key('lock') + (pad ? ' to toggle.' : ' to toggle. [ or ] changes target.')),
     line('Swap / holster', touch ? 'Swap. Hold to holster.' : key('swap') + ' or hold to holster.'),
-    line('Skills', touch ? 'Tap the skill pad, drag up and inward for the second skill, outward for Signal Burst.' : `${key('skill1')}, ${key('skill2')}, ${key('skill3')}`),
+    line('Skills', touch ? namedSkills ? 'Tap Skill and choose either move by name.' : 'Tap Skill for the first move. Drag inward for the second.' : `${key('skill1')}, ${key('skill2')}`),
+    line('Signal Burst', burstGuide),
     line('Drink', touch ? 'Tap the flask.' : key('heal')),
     line('Interact', touch ? 'Tap the prompt. Hold when several options are nearby.' : key('interact') + ' or hold for alternatives.'),
     ...(touch || pad ? [] : [line('Road Channel', 'L')]),

@@ -3,6 +3,7 @@ import { threatTell, wakePoint } from '../src/audio/fieldAudio';
 import { FIELD_SOUNDS } from '../src/audio/fieldSounds';
 import { crossedBeat } from '../src/audio/lifeAudio';
 import { SFX, renderRecipe } from '../src/audio/sfx';
+import { signalBurstSound } from '../src/audio/signalSounds';
 
 function activity(data: Float32Array, sampleRate: number) {
   let velocity = 0;
@@ -49,6 +50,22 @@ describe('positional battle audio', () => {
       expect(data.some((v) => !Number.isFinite(v))).toBe(false);
       expect(data.some((v) => Math.abs(v) >= .85)).toBe(true);
     }
+  });
+
+  it('builds one gathering and release pair for each earned Voice', () => {
+    const radii = [8, 10, 12, 15];
+    const releaseLengths = radii.map((radius) => {
+      const gather = renderRecipe(signalBurstSound('gather', radius), 0)!;
+      const burst = renderRecipe(signalBurstSound('burst', radius), 0)!;
+      expect(gather.data.length / gather.sr).toBeCloseTo(.55, 3);
+      for (const cue of [gather, burst]) {
+        expect(cue.data.every(Number.isFinite)).toBe(true);
+        expect(cue.data.some((value) => Math.abs(value) >= .85)).toBe(true);
+      }
+      return burst.data.length / burst.sr;
+    });
+    expect(new Set(releaseLengths).size).toBe(4);
+    expect(releaseLengths).toEqual([...releaseLengths].sort((a, b) => a - b));
   });
 });
 

@@ -380,6 +380,15 @@ export class Hud {
     ev.on('ui:toast', (p) => this.toast(p.text, p.kind ?? 'info'));
     ev.on('ui:banner', (p) => this.pushBanner(p));
     ev.on('story:cue', (cue) => {
+      if (cue.id === 'signal_burst_learned') {
+        this.wDirty = true;
+        const input = G.input as Input | undefined;
+        const touch = input?.device === 'touch';
+        const hint = touch ? this.ui.settings.skillTapMenu ? 'Open Skill and choose Signal Burst.' : 'Drag Skill outward in a fight.'
+          : `Release a shockwave with ${input?.controlHint?.('skill3') ?? ACTION_NAMES.skill3}.`;
+        this.pushBanner({ title: 'Signal Burst learned', sub: hint, kind: 'quest' });
+        return;
+      }
       if (cue.id !== 'memory_started') return;
       this.bannerQ = this.bannerQ.filter((notice) => noticePriority(notice) >= 3);
       if (this.currentNotice && noticePriority(this.currentNotice) < 3) this.bannerT = 0;
