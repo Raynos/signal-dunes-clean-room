@@ -126,8 +126,18 @@ export class Dialogue {
   // -------------------------------------------------------------------------------------------
 
   private choicesOf(f: Frame): RChoice[] {
-    if (f.i < f.pages.length - 1) return [{ text: 'Continue', run: () => this.advance() }];
+    if (f.i < f.pages.length - 1) {
+      const next: RChoice[] = [{ text: 'Continue', run: () => this.advance() }];
+      if (f.pages.length >= 3 && f.end.length > 1) next.push({ text: 'Skip to choices', run: () => this.showChoices(f) });
+      return next;
+    }
     return f.end;
+  }
+
+  private showChoices(f: Frame): void {
+    this.frame = f;
+    f.i = f.pages.length - 1;
+    this.render();
   }
 
   private setFrame(pages: RPage[], end: RChoice[], node: string): void {
@@ -180,8 +190,10 @@ export class Dialogue {
             abort();
             return;
           }
-          if (c.pages?.length) this.setFrame(this.pages(c.pages), [{ text: 'Continue', run: finish }], `${node}:reply`);
-          else finish();
+          const parent = this.frame;
+          const after = c.returnToChoices && parent ? () => this.showChoices(parent) : finish;
+          if (c.pages?.length) this.setFrame(this.pages(c.pages), [{ text: 'Continue', run: after }], `${node}:reply`);
+          else after();
         },
       });
     }

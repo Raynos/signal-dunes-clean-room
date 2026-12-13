@@ -205,6 +205,16 @@ export const NPC_SCRIPTS: NpcScript[] = [
         when: { noFlag: 'truth_known' },
       },
       {
+        id: 'four_without_five', text: 'The tablet says never four without five.',
+        when: { any: [{ flag: 'found:tablet_07' }, { flag: 'found:tablet_08' }], noFlag: 'truth_known' },
+        pages: [
+          ['Let me see the rubbing. Yes. Four is a melody. The fifth is the ground.'],
+          ['The Heart is in its cradle below the roads. The stair was sealed with it inside. I believed that meant it would always sing.'],
+          ['If I am wrong about that, I am wrong about all of this. Bring me any other mark you find.'],
+        ],
+        effects: [{ do: 'flag', flag: 'onnoway_warned' }],
+      },
+      {
         id: 'truth', text: 'The spires were never for the Singers.', when: { flag: 'truth_known', noFlag: 'sleeper_defeated' },
         pages: [['No. They were for the hill. The Singers only sang along.', 'And I sent you out to light the wrong chord.']],
       },

@@ -65,25 +65,22 @@ const ch1: QuestDef = {
       onStart: [
         { do: 'give', item: 'scimitar_worn', once: true },
         { do: 'cue', id: 'dead_air' },
-        { do: 'spawn', enemy: 'skitter', count: 4, x: 9, z: 208, r: 9, level: 1, tag: 'ms01_skitters', aggro: true, near: 120 },
+        { do: 'spawn', enemy: 'skitter', count: 4, x: 9, z: 208, r: 9, level: 1, tag: 'ms01_skitters', aggro: false, near: 120 },
       ],
-      objectives: [{ type: 'kill', target: 'skitter', count: 4, area: { x: 9, z: 210, r: 45 }, text: 'Kill the Sand Skitterers at the wreck' }],
+      objectives: [{ type: 'kill', target: 'skitter', tag: 'ms01_skitters', count: 4, area: { x: 9, z: 210, r: 45 }, text: 'Kill the Sand Skitterers at the wreck' }],
     },
     {
       id: 'imra', title: 'Imra Voss',
       journal: 'The caravan master is alive. The water-cart is on its side, but a skin might have survived.',
       objectives: [
         talk('imra', [
-          ['Easy. They are done. So are we, nearly.'],
-          ['Imra Voss. That was my string. Forty camels at dawn.', 'Something came up under the lead camel. Then the skitterers came for the rest.'],
-          { s: 'you', t: 'Can you walk?' },
-          ['I can limp. Lastwater is north, past the saddle. Go on ahead.', 'Take a skin from the water-cart first. You need it more than I do.'],
+          ['Easy. They are done. So are we, nearly. Imra Voss. That was my string. Forty camels at dawn.'],
+          ['Something came up under the lead camel. Take a skin from the cart. Lastwater is north, past the saddle.'],
         ]),
         interact('wreck_watercart', 'Take a waterskin from the water-cart', 13, 208),
       ],
       onComplete: [
         { do: 'give', item: 'waterskin', once: true },
-        { do: 'toast', text: 'Waterskin: drink to heal.', kind: 'info' },
       ],
     },
     {
@@ -92,7 +89,6 @@ const ch1: QuestDef = {
       objectives: [{ type: 'discover', poi: 'first_sight', text: 'Climb the saddle to First Sight' }],
       onComplete: [
         { do: 'cue', id: 'first_sight' },
-        { do: 'banner', title: 'The Signal Dunes', sub: 'On the skyline, the mountain the old maps call the Sleeper', kind: 'discover' },
       ],
     },
     {
@@ -120,29 +116,30 @@ const ch2: QuestDef = {
       journal: 'Tamsin Rahe keeps the well, the peace and the count of who does not come back.',
       objectives: [
         talk('rahe', [
-          ['You walked in off the Salt Road. That is one more than I counted on.'],
-          ['Tamsin Rahe. I keep the well, and the count. Imra sent a boy ahead on a lame camel.'],
-          ['Fourth caravan this season. The Singers used to pass under us like weather. Now they hunt.'],
-          { s: 'you', t: 'Why now?' },
-          ['Ask the Archivist. He will say it is the spires. He has been saying it for eleven years.', 'First, get a whip. Old Nettle, by the west wall.'],
+          ['You walked in off the Salt Road. That is one more than I counted on.', 'Tamsin Rahe. I keep the well, and the count. Fourth caravan this season.'],
+          ['Go with Bayu to Old Nettle. She’ll have a lash for you. The Archivist has been blaming the spires for eleven years.'],
         ]),
       ],
+      onComplete: [{ do: 'cue', id: 'rahe_counts' }, { do: 'flag', flag: 'warden_met' }],
     },
     {
       id: 'nettle', title: 'A Rope That Listens',
       journal: 'Old Nettle braids lashes from Singer-gut. Rahe says to let her talk.',
       objectives: [
         talk('nettle', [
-          ['Rahe sent you. She thinks I bite.'],
-          ['Here. Drover\'s Lash. Camel-hide, nothing fancy. A whip is a rope that listens.'],
-          ['Crack it at a lip of rock and it takes you up. Crack it at a rider and he comes down.'],
-          ['There is a watch-post on the Rock behind the well. Go up. If you fall, fall quietly.'],
+          ['Rahe sent you. She thinks I bite. Here. Drover\'s Lash. Camel-hide, nothing fancy. A whip is a rope that listens.'],
+          ['That load is coming loose. Aim the lash at its loop and catch it. Then I’ll show you where to climb.'],
         ]),
       ],
       onComplete: [
         { do: 'give', item: 'whip_drover', once: true },
-        { do: 'toast', text: 'Drover\'s Lash: crack it at a rock lip to pull yourself up.', kind: 'info' },
       ],
+    },
+    {
+      id: 'load', title: 'Take the Weight',
+      journal: 'Nettle has set a loaded sling over the drying rack. Catch the slipping loop with the lash.',
+      objectives: [interact('nettle_load', 'Catch the load with the Drover’s Lash', -27, -1)],
+      onComplete: [{ do: 'cue', id: 'nettle_load_caught' }],
     },
     {
       id: 'rock', title: 'Lastwater Rock',
@@ -161,41 +158,37 @@ const ch2: QuestDef = {
       journal: 'Brask Irontongue sells steel, strings and long guns. He has something for things you cannot reach.',
       objectives: [
         talk('brask', [
-          ['Nettle\'s lash on your hip. Good. Now something for the things you can\'t reach.'],
-          ['Horn Bow. Short, stiff, honest. Draw it and the world gets small and close.'],
+          ['Nettle\'s lash on your hip. Good. Horn Bow. Short, stiff, honest.'],
           ['My boy is flying kites off the east wall. Hit the posts, then the kites. Not the boy.'],
         ]),
       ],
       onComplete: [
         { do: 'give', item: 'bow_horn', once: true },
-        { do: 'toast', text: 'Horn Bow: draw it to aim in first person.', kind: 'info' },
       ],
     },
     {
       id: 'practice', title: 'Short, Stiff, Honest',
       journal: 'Practice posts and paper kites on the east wall. Brask is watching, and pretending not to.',
       objectives: [
-        { type: 'interact', id: 'practice_target', count: 3, text: 'Hit the practice posts', at: { x: 24, z: 34 } },
-        { type: 'interact', id: 'practice_kite', count: 2, text: 'Shoot down the paper kites', at: { x: 28, z: 40 } },
+        { type: 'interact', id: 'practice_target_*', count: 3, text: 'Hit the practice posts', at: { x: 24, z: 34 } },
+        { type: 'interact', id: 'practice_kite_*', count: 2, text: 'Shoot down the paper kites', at: { x: 28, z: 40 } },
         talk('brask', [
-          ['Fair shooting. Better than my boy, and he has had a year.'],
-          ['Keep the bow. The Archivist is asking after you. Per Onnoway, north side, under the awning.'],
+          ['Fair shooting. My boy reeled one in. See that mark underneath? Show it to Per Onnoway, under the north awning.'],
         ]),
       ],
+      onComplete: [{ do: 'flag', flag: 'kite_glyph_seen' }, { do: 'cue', id: 'brask_kite_glyph' }],
     },
     {
       id: 'archivist', title: 'The Archivist',
       journal: 'Per Onnoway has been translating one wall for eleven years. He thinks the spires are the answer.',
       objectives: [
         talk('onnoway', [
-          ['You are the one off the Salt Road. Sit. No, stand. You will not stay long.'],
-          ['Four spires, four Voices: Erg, Marrow, Glass and High. When I was a boy you heard them at night.'],
-          ['Then they stopped. A generation of silence, and now the Singers hunt the roads.'],
-          ['This is a Voice-Key. The Erg Spire\'s. Eleven years I have waited for someone to carry it out there.'],
+          ['Sit. No, stand. That mark on the kite is Erg. Four spires, four Voices: Erg, Marrow, Glass and High.'],
+          ['The Singers hunt the roads now that the spires are silent. Here is a Voice-Key. Take it to the Erg Spire.'],
         ], {
           choices: [
-            { text: 'Why me?', pages: [['Because you lived. Most do not.']] },
-            { text: 'What is the Sleeper?', pages: [['A mountain. The oldest maps draw it with its eyes shut.', 'Mapmakers had a sense of humour, once.']] },
+            { text: 'Why me?', returnToChoices: true, pages: [['Because you lived. Most do not.']] },
+            { text: 'What is the Sleeper?', returnToChoices: true, pages: [['A mountain. The oldest maps draw it with its eyes shut.', 'Mapmakers had a sense of humour, once.']] },
             { text: 'I will light it.', tag: 'quest' },
           ],
         }),
@@ -266,7 +259,7 @@ const ch3: QuestDef = {
     },
     {
       id: 'spire_fight', title: 'The Erg Spire',
-      journal: 'Things have nested around the dead spire. Clear them before you climb.',
+      journal: 'Things have nested at the dead spire. Draw a burrower across the sand-packed keyway, or clear the footing by hand once the dune is quiet.',
       onStart: [
         { do: 'spawn', enemy: 'skitter', count: 4, x: SPIRE.erg.x + 10, z: SPIRE.erg.z - 12, r: 10, level: 4, tag: 'ms03_guard', near: 90 },
         { do: 'spawn', enemy: 'jackal', count: 3, x: SPIRE.erg.x - 12, z: SPIRE.erg.z - 6, r: 10, level: 4, tag: 'ms03_guard', near: 90 },
@@ -274,7 +267,8 @@ const ch3: QuestDef = {
       ],
       objectives: [
         { type: 'reach', at: { poi: 'spire_erg', r: 40 }, text: 'Reach the Erg Spire' },
-        { type: 'kill', count: 6, area: { x: SPIRE.erg.x, z: SPIRE.erg.z, r: 60 }, text: 'Clear the spire grounds' },
+        { type: 'kill', tag: 'ms03_guard', count: 6, area: { x: SPIRE.erg.x, z: SPIRE.erg.z, r: 60 }, text: 'Clear the spire grounds' },
+        interact('erg_foundation', 'Expose the buried keyway', SPIRE.erg.x + 4, SPIRE.erg.z - 3),
       ],
     },
     {
@@ -297,7 +291,7 @@ const ch3: QuestDef = {
           { s: 'you', t: 'A Singer came up when it lit. Close enough to touch.' },
           ['Came to listen, I would wager. They always loved the spires. So the stories say.'],
           ['The Marrow Spire is in the Wormgrave. Find Kite-Mother Ysolde at her Roost.', 'She rode a Singer once and kept both legs.'],
-        ], { choices: [{ text: 'Anything I should tell her?', pages: [['Tell her I am sorry about the book.']] }, { text: 'I am going.', tag: 'quest' }] }),
+        ], { choices: [{ text: 'Anything I should tell her?', returnToChoices: true, pages: [['Tell her I am sorry about the book.']] }, { text: 'I am going.', tag: 'quest' }] }),
       ],
       onComplete: [{ do: 'music', state: 'explore' }],
     },
@@ -342,7 +336,7 @@ const ch4: QuestDef = {
       ],
       drops: [{ from: ['bonepicker', 'kite'], item: 'singer_barb', chance: 0.6, max: 6, area: { biome: 'wormgrave' } }],
       objectives: [
-        { type: 'collect', item: 'singer_barb', count: 6, text: 'Take Singer-barbs from bonepickers and kites', marker: { poi: 'rib_walk' } },
+        { type: 'collect', item: 'singer_barb', count: 6, text: 'Collect barbs from nests or the defended Rib Walk', marker: { poi: 'rib_walk' } },
         talk('ysolde', [
           ['Six. Good barbs. Somebody\'s grandmother is lying out there.'],
           ['Hooks. Set them in the soft skin behind the crest plates. Never the plates.'],
@@ -350,7 +344,7 @@ const ch4: QuestDef = {
           ['One more thing. A Voice-Key, for the Marrow. I kept it thirty years. Use it before I change my mind.'],
         ], {
           choices: [
-            { text: 'Why keep it?', pages: [['The night the spires went silent, I was on a Singer\'s back.', 'I felt it flinch. Not calm. Afraid. I wanted to know why.']] },
+            { text: 'Why keep it?', returnToChoices: true, pages: [['The night the spires went silent, I was on a Singer\'s back.', 'I felt it flinch. Not calm. Afraid. I wanted to know why.']] },
             { text: 'Thank you.', tag: 'quest' },
           ],
         }),
@@ -522,10 +516,12 @@ const ch6: QuestDef = {
     {
       id: 'strike', title: 'The Third Voice', setPiece: true,
       journal: 'The lightning comes to the Glass Spire like a pilgrim. Give it a reason.',
-      objectives: [interact('spire_glass', 'Set the Voice-Key in the Glass Spire', SPIRE.glass.x, SPIRE.glass.z)],
+      objectives: [
+        interact('spire_glass', 'Set the Voice-Key in the Glass Spire', SPIRE.glass.x, SPIRE.glass.z),
+        { type: 'flag', flag: 'glass_grounded', text: 'Follow the charge through the grounded branches' },
+      ],
       onComplete: [
         { do: 'take', item: 'voice_key_glass' },
-        { do: 'cue', id: 'lightning_strike', arg: 'spire_glass' },
         { do: 'spire', id: 'spire_glass' },
         { do: 'weather', kind: 'wind', intensity: 0.3 },
         { do: 'music', state: 'explore' },
@@ -571,7 +567,7 @@ const ch7: QuestDef = {
       journal: 'Captain Rusk holds the Red Gate on camelback. A good whip-arm turns cavalry into infantry.',
       objectives: [
         {
-          type: 'event', optional: true, on: { event: 'combat:hit', match: { kind: 'whip', 'target.name': 'Captain Rusk' } },
+          type: 'flag', optional: true, flag: 'rusk_unseated',
           text: 'Whip Captain Rusk off his camel', bonus: { xp: optionalXp(12) },
         },
         { type: 'kill', target: 'captain_rusk', count: 1, text: 'Defeat Captain Rusk' },
@@ -635,7 +631,6 @@ const ch8: QuestDef = {
         talk('onnoway', [
           ['Every instrument in the archive rang at once. Then the floor sang back. Then the Sink fell in.'],
           ['There is a stair under the sand at the Sink. A stair. Eleven years at that wall and it never said stair.'],
-          { s: 'you', t: 'The spires are lit. Shouldn\'t the Singers be calm?' },
           ['They should. They are not. Hask lost two camels at the trough this morning.', 'Something is wrong with the chord.'],
           ['Go down. Read whatever is on the walls. Read it slowly.'],
         ]),
@@ -649,7 +644,7 @@ const ch8: QuestDef = {
     {
       id: 'descend', title: 'Into the Undercroft', setPiece: true,
       journal: 'The stair goes down further than the dunes go up.',
-      objectives: [{ type: 'reach', at: { x: 64, z: 106, r: 30 }, maxY: -26, text: 'Descend the stair' }],
+      objectives: [{ type: 'reach', at: { x: 64, y: -38, z: 106, r: 30 }, maxY: -26, text: 'Descend the stair' }],
       onComplete: [{ do: 'banner', title: 'The Undercroft', sub: 'Under the dunes, still on duty', kind: 'area' }, { do: 'music', state: 'dungeon' }],
     },
     {
@@ -773,7 +768,7 @@ const ch9: QuestDef = {
       id: 'call', title: 'Call the Singer', setPiece: true,
       journal: 'It is walking toward Lastwater. Nothing on legs can catch it. The Singers have been fighting it forever.',
       objectives: [
-        { type: 'event', on: { event: 'singer:hook', match: { phase: 'call' } }, text: 'Plant the Caller in open sand' },
+        { type: 'flag', flag: 'singer_finale_called', text: 'Plant the Caller in open sand' },
         { type: 'ride', mount: 'singer', text: 'Climb onto the Singer' },
       ],
     },
@@ -863,8 +858,10 @@ const ch10: QuestDef = {
         talk('imra', [
           ['Heard the mountain lay down. Heard you were riding the thing that put it there.'],
           ['Caravans are loading at the south gate. First string out in a generation with nothing hunting it.'],
-          ['Ride with us sometime. We could use someone who doesn\'t fall off.'],
-        ]),
+        ], { choices: [
+          { text: 'Take Old Salt’s lead rope.', tag: 'quest', when: { flag: 'caravans_return' }, pages: [['Old Salt. No, give it to her. There you go.', 'Ride with us sometime. We could use someone who doesn’t fall off.']], effects: [{ do: 'cue', id: 'epilogue_old_salt' }] },
+          { text: 'Take the other end of the rope.', tag: 'quest', when: { noFlag: 'caravans_return' }, pages: [['Hask lent me this one. Still waiting on Old Salt.', 'Ride with us sometime. We could use someone who doesn’t fall off.']], effects: [{ do: 'cue', id: 'epilogue_borrowed_camel' }] },
+        ] }),
       ],
     },
   ],
