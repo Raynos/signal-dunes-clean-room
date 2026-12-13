@@ -6,8 +6,12 @@ import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { G } from '../src/core/g';
 import { angleDelta } from '../src/core/math';
 import { raycastWorld } from '../src/core/physics';
+import { TOWN } from '../src/world/zone';
 import { isOpenGround } from "../src/core/openGround";
-import { seedBoss } from '../src/boss/util';
+import { HazardField } from '../src/boss/hazards';
+import { Singer } from '../src/mounts/singer';
+import { Story } from '../src/quests/story';
+import { bossStats, seedBoss, snapPlayer } from '../src/boss/util';
 import { UzurTor, UZUR_CORES } from '../src/boss/uzurTor';
 import { SleeperRig } from '../src/entities/sleeperRig';
 import { ridgeYaw } from '../src/entities/ridge';
@@ -133,6 +137,65 @@ describe('Kneel',()=>{
   },30000);
 });
 describe('Pilgrim',()=>{
+  it.each([30,60])('dives through a planted ring without dodge credit, then breaches into a new hit at %i Hz', hz=>{
+    const previous={singer:G.singer,story:G.story};
+    d=new Duel(31,109.95,15,[],hz);
+    u=G.uzur=new UzurTor();
+    u.init();
+    const singer=G.singer=new Singer(),story=G.story=new Story(),field=new HazardField();
+    let ready=false,evades=0;
+    G.events.on('ui:prompt',e=>{if(e.action==='alt'&&e.text==='Hook the Singer')ready=true;});
+    G.events.on('combat:evaded',()=>evades++);
+    const contact=()=>d.player.takeDamage({attacker:u.body,amount:24,kind:'crush'}).dealt;
+    const band=(shape:'circle'|'ring')=>{
+      const {x,y,z}=d.motor.pos;
+      return field.add({shape,src:u.body,x:x+3,z,floorY:y,r:6,r0:3,w:3,delay:0,
+        life:.8,dmg:.18,percent:true,kind:'shock',jumpable:true});
+    };
+    try {
+      d.rpg.addItem('singer_hook');
+      d.rpg.addItem('singer_caller');
+      story.set('sleeper_awake');
+      expect(singer.useCaller()).toBe(true);
+      d.until(()=>ready,17);
+      d.tap('alt');
+      d.frame(Math.ceil(hz*.45));
+      d.tap('jump');
+      d.until(()=>singer.riding,4);
+      expect(contact()).toBeGreaterThan(0);
+      d.tap('slide');
+      d.frame();
+      expect(singer.riderInvulnerable).toBe(true);
+      const hp=d.player.hp, before=bossStats.dodged;
+      expect(contact()).toBe(0);
+      d.frame(Math.floor(hz*1.4));
+      expect(singer.riderInvulnerable).toBe(true);
+      snapPlayer();
+      const ring=band('ring'), slam=band('circle');
+      field.update(d.dt);
+      expect([ring.hit,slam.hit]).toEqual([true,true]);
+      d.until(()=>!singer.riderInvulnerable,.2);
+      expect(singer.riderDucked).toBe(true);
+      snapPlayer();
+      field.update(d.dt);
+      expect(field.hits).toBe(0);
+      expect(d.player.hp).toBe(hp);
+      expect(bossStats.dodged).toBe(before);
+      expect(evades).toBe(0);
+      d.tap('slide');
+      d.frame();
+      expect(singer.riderInvulnerable).toBe(false);
+      snapPlayer();
+      band('circle');
+      field.update(d.dt);
+      expect(field.hits).toBe(1);
+      expect(d.player.hp).toBeLessThan(hp);
+      expect(contact()).toBeGreaterThan(0);
+    } finally {
+      singer.dispose();
+      Object.assign(G,previous);
+    }
+  },30000);
   it.each(['hit','lee','dive','back','dodge'])('a call facing out queues all four answers and the first sweep, response %s',how=>{
     const rig=G.sleeperRig as SleeperRig;
     rig.root.position.set(138,G.terrain.heightAt(138,-178),-178);
@@ -558,6 +621,33 @@ describe('Scouts at the edge',()=>{
 });
 
 describe('Ending',()=>{
+  // Desk run 1797182051491. At +5 s the rising mass of the forearm
+  // shoved the courier eight metres off an initially clear spot into
+  // the rock wall of Wormgrave. Verify the whole route back to control.
+  it.each([[30,'heart'],[60,'heart'],[60,'collapse']] as const)('can set out for Lastwater unaided after the fall at Wormgrave at %i Hz from %s',(hz,beat)=>{
+    const site={x:-32.04536116527244,z:-127.26648348015785,yaw:2.2659626552096412};
+    start(ids,site,hz);
+    u.restore({state:'dead',finish:{beat,t:beat==='heart'?.1:3.73},broken:ids,...site});
+    d.frame();
+    d.until(()=>u.state==='collapse',5);
+    const p=d.motor.pos;
+    const first=p.clone();
+    d.until(()=>u.state==='dead',8);
+    d.frame(8*hz);
+    trace('after fall',point(first),point(p),u.settling.choice,d.motor.state,d.motor.rescues);
+    expect(p.distanceTo(first)).toBeLessThan(.25);
+    expect(d.motor.state).toBe('ground');
+    expect(isOpenGround(p.x,p.y,p.z)).toBe(true);
+    const distance=()=>Math.hypot(p.x-TOWN.x,p.z-TOWN.z);
+    const before=distance();
+    d.aim.set(TOWN.x,p.y+1,TOWN.z);
+    d.walk(0,1);
+    d.frame(2*hz);
+    trace('two seconds toward town',point(p),before-distance(),d.motor.rescues);
+    expect(before-distance()).toBeGreaterThan(8);
+    expect(d.motor.rescues).toBe(0);
+    expect(d.player.hp).toBe(d.player.maxHp);
+  },30000);
   it.each(['continuous','heart','collapse','quiet','memory','legacy'])('pays after silence with %s',from=>{
     start(ids);
     const log:{event:string;at:number}[]=[];
@@ -901,6 +991,12 @@ describe('Envelope',()=>{
         expect(u.serialize().broken).toEqual(ids);
         u.driveHeart();
         run(()=>u.state==='dead'&&u.stateT>=.5);
+        // The fall can cover ground that was clear when the courier
+        // placed the Heart. Verify the exit against every final pose.
+        const seat=d.motor.pos,where=[...order,first,point(u.root),point(seat)].join(' ');
+        G.physics.step();
+        expect(isOpenGround(seat.x,seat.y,seat.z),where).toBe(true);
+        expect(Math.hypot(seat.x-u.root.x,seat.z-u.root.z),where).toBeGreaterThan(100);
         trace('sequence',...order,first,bounds.maxima.rock.toFixed(2),bounds.worst.rock,point(u.root));
       }
       trace('survey',bounds.samples,bounds.maxima,bounds.worst,bounds.limbs,bounds.phases);

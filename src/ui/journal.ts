@@ -2,13 +2,14 @@ import { G } from '../core/g';
 import type { Action } from '../core/contracts';
 import type { Input } from '../core/input';
 import { ACTION_NAMES } from '../core/inputBindings';
-import type { JournalEntry } from '../quests/questSystem';
+import type { JournalEntry, QuestSystem } from '../quests/questSystem';
 import { esc } from './dom';
 import { icon } from './icons';
+import { itemArt } from './itemArt';
 
 export type JournalTab = 'active' | 'finished' | 'finds' | 'field';
 export interface JournalState {
-  tab: JournalTab;
+  tab: JournalTab | null;
   quest: string | null;
   find: string | null;
   puzzleHints: ReadonlyMap<string, number>;
@@ -21,6 +22,16 @@ const PIN: Record<string, string> = { main: 'p_quest', side: 'p_side', bounty: '
 const COLLECTION: Record<string, string> = { shard: 'Signal shards', tablet: 'Echo tablets', vista: 'Vistas', cache: 'Caches' };
 const VOICES = [['erg', 'Erg'], ['marrow', 'Marrow'], ['glass', 'Glass'], ['high', 'High'], ['fifth', 'Silence']] as const;
 const CHORD_SKETCH: Record<string, readonly number[]> = { chord1: [0, 1, 2, 3], chord2: [3, 2, 1, 0], chord3: [0, 1, 2, 3, 4] };
+const SPECIMEN: Record<string, string> = {
+  skitter: 'skitter_plate', duneray: 'ray_skin', strider: 'strider_horn', jackal: 'jackal_fang', burrower: 'finback_fin',
+  kite: 'kite_feather', bonepicker: 'singer_barb', glassling: 'glass_shard', golem: 'fulgurite_core',
+  raider: 'banner_token', marksman: 'black_powder', rider: 'banner_token', warden: 'warden_rivet',
+  echo: 'echo_shard', torspawn: 'tor_stone', cantor: 'trophy_cantor', sleeper: 'trophy_sleeper',
+  skitter_gilded: 'gilded_plate', duneray_sunback: 'sunback_skin', strider_ironhorn: 'ironhorn', jackal_pale: 'pale_pelt',
+  burrower_gilt: 'gilt_fin', kite_storm: 'storm_feather', bonepicker_elder: 'elder_totem', glassling_prism: 'prism_shard',
+  golem_stormheart: 'stormheart_core', raider_duelist: 'duelist_sash', marksman_deadeye: 'deadeye_lens', rider_gilded: 'gilded_spur',
+  warden_gilded: 'gilded_rivet', echo_discord: 'discord_shard', torspawn_heart: 'heartstone_shard',
+};
 
 export function formatDuration(seconds: number): string {
   seconds = Math.max(0, Math.floor(seconds));
@@ -30,19 +41,21 @@ export function formatDuration(seconds: number): string {
 }
 
 export function journalBody(state: JournalState): string {
-  const tabs = `<nav class="journal-tabs" aria-label="Journal pages">${JOURNAL_TABS.map(([id, label]) => `<button type="button" data-act="journal-view" data-arg="${id}" aria-pressed="${state.tab === id}">${label}</button>`).join('')}</nav>`;
+  const journal = state.tab === 'finds' || state.tab === 'field' ? undefined : G.quests?.journal?.();
+  const tab = state.tab ?? (journal && journal.active.length === 0 && journal.completed.length > 0 ? 'finished' : 'active');
+  const tabs = `<nav class="journal-tabs" aria-label="Journal pages">${JOURNAL_TABS.map(([id, label]) => `<button type="button" data-act="journal-view" data-arg="${id}" aria-pressed="${tab === id}">${label}</button>`).join('')}</nav>`;
   let main: string, aside = '';
-  if (state.tab === 'finds') [main, aside] = discoveries(state.find);
-  else if (state.tab === 'field') [main, aside] = fieldNotes(state);
-  else [main, aside] = quests(state);
+  if (tab === 'finds') [main, aside] = discoveries(state.find);
+  else if (tab === 'field') [main, aside] = fieldNotes(state);
+  else [main, aside] = quests(tab, state, journal);
   return `<div class="col main journal-main">${tabs}${main}</div><div class="col side journal-detail">${aside ? `<div class="journal-sheet">${aside}</div>` : ''}</div>`;
 }
 
-function quests(state: JournalState): [string, string] {
-  const journal = G.quests?.journal?.();
-  const rows: JournalEntry[] = (state.tab === 'active' ? journal?.active : journal?.completed) ?? [];
+function quests(tab: 'active' | 'finished', state: JournalState, journal?: ReturnType<QuestSystem['journal']>): [string, string] {
+  const newest = journal?.byKind.main.completed.slice().reverse() ?? [];
+  const rows: JournalEntry[] = tab === 'active' ? journal?.active ?? [] : [...newest, ...(journal?.completed.filter(e => e.kind !== 'main') ?? [])];
   const selected = rows.find((e) => e.id === state.quest) ?? rows[0];
-  const title = state.tab === 'active' ? 'Current journeys' : 'Completed journeys';
+  const title = tab === 'active' ? 'Current journeys' : 'Completed journeys';
   const options = rows.map((e) => `<button type="button" class="journal-row${e.id === selected?.id ? ' selected' : ''}" data-act="quest" data-arg="${esc(e.id)}" aria-pressed="${e.id === selected?.id}">${icon(e.status === 'active' ? PIN[e.kind] ?? 'p_side' : 'check')}<span><strong>${esc(e.title)}</strong><small>${e.chapter ? `Chapter ${e.chapter}` : e.kind === 'bounty' ? 'Hunt' : 'Side story'}${e.level ? ` · Level ${e.level}` : ''}${e.tracked && e.status === 'active' ? ' · Tracked' : ''}</small></span></button>`).join('');
   const main = `<h3 class="h2">${title}</h3>${options || '<p class="empty">Nothing recorded on this page.</p>'}`;
   if (!selected) return [main, ''];
@@ -71,7 +84,9 @@ function discoveries(id: string | null): [string, string] {
   let detail = '';
   if (active) {
     const tablet = active.kind === 'tablet' ? G.collectibles.tablet(active.id) : null;
-    detail = `<article class="journal-entry journal-rubbing"><h3>${esc(tablet?.title ?? active.name)}</h3>${tablet ? `<blockquote>${esc(tablet.text)}</blockquote>` : '<p class="journal-lead">Surveyed from the crest.</p>'}<button type="button" class="bt ghost" data-act="journal-chart" data-arg="${esc(active.id)}">${icon('map')}Open on the Chart</button></article>`;
+    detail = `<article class="journal-entry journal-rubbing"><h3>${esc(tablet?.title ?? active.name)}</h3>
+      ${tablet ? `<blockquote>${esc(tablet.text)}</blockquote>` : surveyRubbing(active)}
+      <button type="button" class="bt ghost" data-act="journal-chart" data-arg="${esc(active.id)}">${icon('map')}Open on the Chart</button></article>`;
   }
   const catalog: { voice: string; learned: boolean }[] = G.collectibles?.voices?.() ?? [];
   const lit = VOICES.map(([voice], i) => catalog.some((entry) => entry.voice === voice && entry.learned) ? i : -1).filter((i) => i >= 0);
@@ -84,17 +99,47 @@ function discoveries(id: string | null): [string, string] {
   return [`<div class="collection-index">${cards}</div>${list}${voicing}`, detail];
 }
 
+/** A rubbing of the actual patch the courier has surveyed. */
+function surveyRubbing(site: { x: number; z: number; name: string }): string {
+  const terrain = G.terrain;
+  if (!terrain) return '';
+  const samples = Array.from({ length: 9 }, (_, row) => Array.from({ length: 21 }, (_, col) =>
+    terrain.heightAt(site.x + (col - 10) * 4, site.z + (row - 4) * 6)));
+  const heights = samples.flat();
+  const low = Math.min(...heights), relief = Math.max(8, Math.max(...heights) - low);
+  const ordinate = (y: number, row: number) => 52 + row * 7 - (y - low) * 42 / relief;
+  const profiles = samples.map((heights, row) => {
+    const points = heights.map((y, col) => `${13 + col * 14} ${ordinate(y, row).toFixed(1)}`);
+    return `<path d="M${points.join('L')}"/>`;
+  }).join('');
+  const y = ordinate(samples[4][10], 4).toFixed(1);
+  return `<figure class="survey-rubbing">
+    <svg viewBox="0 0 306 115" role="img" aria-label="Terrain surveyed around ${esc(site.name)}">
+      <path class="gridline" d="M13 8V109M83 8V109M153 8V109M223 8V109M293 8V109"/>
+      <g class="terrain-lines">${profiles}</g><circle class="site-mark" cx="153" cy="${y}" r="4"/>
+    </svg>
+  </figure>`;
+}
+
 function voiceStrip(voices: readonly number[]): string {
-  return `<ol class="voice-strip">${voices.map((i) => `<li data-voice="${i}"><i aria-hidden="true"></i><span>${VOICES[i]?.[1] ?? ''}</span></li>`).join('')}</ol>`;
+  return `<ol class="voice-strip">${voices.map((i) => `<li data-voice="${i}">
+    ${i === 4 ? '<i aria-hidden="true"></i>' : itemArt(`voice_key_${VOICES[i]?.[0]}`, 'p_spire')}
+    <span>${VOICES[i]?.[1] ?? ''}</span></li>`).join('')}</ol>`;
 }
 
 function fieldNotes(state: JournalState): [string, string] {
-  const notes: { id: string; name: string; tell: string; answer: string }[] = G.fieldJournal?.notes?.() ?? [];
-  const encounters = notes.length ? notes.map((note) => `<article class="field-entry"><h4>${esc(note.name)}</h4><p>${esc(note.tell)}</p><p>${esc(note.answer)}</p></article>`).join('')
+  const notes: { id: string; name: string; tell: string; answer: string; kind: string }[] = G.fieldJournal?.notes?.() ?? [];
+  const encounters = notes.length ? notes.slice().reverse().map((note) => {
+    const specimen = SPECIMEN[note.id] ?? (note.kind === 'hunt' ? `trophy_${note.id}` : undefined);
+    return `<article class="field-entry${specimen ? ' illustrated' : ''}">
+      ${specimen ? `<div class="field-specimen">${itemArt(specimen, 'p_elite')}</div>` : ''}
+      <div><h4>${esc(note.name)}</h4><p>${esc(note.tell)}</p><p>${esc(note.answer)}</p></div></article>`;
+  }).join('')
     : [...state.observations].map(([name, text]) => `<article class="field-entry"><h4>${esc(name)}</h4><p>${esc(text)}</p></article>`).join('');
   const read = state.conversations.slice(-24).reverse().map((line) => `<article class="field-entry"><h4>${esc(line.speaker)}</h4><p>${esc(line.text)}</p></article>`).join('');
+  const guide = encounters ? `<details class="field-guide"><summary>Controls</summary>${controlGuide()}</details>` : `<h3 class="h2">Controls</h3>${controlGuide()}`;
   return [
-    `<h3 class="h2">Controls</h3>${controlGuide()}${encounters ? `<h3 class="h2">Observed creatures</h3>${encounters}` : ''}`,
+    encounters ? `${guide}<h3 class="h2">Observed creatures</h3>${encounters}` : guide,
     read ? `<h3 class="h2">Recent conversations</h3>${read}` : '',
   ];
 }

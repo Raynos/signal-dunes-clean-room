@@ -2,8 +2,9 @@ import { expect, it } from 'vitest';
 import { Group, Mesh, Vector3 } from 'three';
 import { castTower, resonator, roadVoice } from '../src/render/resonator';
 import { ERG_ACCESS, SPIRE_ACCESSES } from '../src/world/spireAccess';
-import { SPIRE_IDS } from '../src/world/zone';
-import { MAT_ID } from '../src/render/undercroftStone';
+import { ERG_KEYWAY, SPIRE_IDS } from '../src/world/zone';
+import { inlaidTrack, packedKeyway } from '../src/render/ergKeyway';
+import { Builder, MAT_ID } from '../src/render/undercroftStone';
 import { VOICE_COLOR } from '../src/dungeon/signals';
 
 it('gives each road one physical bell mark and a lit channel through the crown',()=>{
@@ -75,4 +76,44 @@ it.each([ERG_ACCESS,...SPIRE_ACCESSES])('turns the key once, climbs through the 
   const reload=new Group();
   resonator(reload,access,59)(true,.001,0,eye,true);
   expect(reload.children[0].children.find(n=>n.name.endsWith('column of sound'))?.visible).toBe(true);
+});
+
+it('keeps the cut underfoot and its pull over the same spot as the pry prompt',()=>{
+  const grip=packedKeyway().getAttribute('position');
+  const {centre,face}=ERG_ACCESS;
+  const pull=ERG_KEYWAY.pry;
+  const top=new Vector3();
+  let reach=Infinity;
+  for(let i=0;i<grip.count;i++) {
+    top.fromBufferAttribute(grip,i);
+    if(top.y<.68)continue;
+    top.applyAxisAngle(new Vector3(0,1,0),face);
+    reach=Math.min(reach,Math.hypot(centre.x+top.x-pull.x,centre.z+top.z-pull.z));
+  }
+  expect(reach).toBeLessThan(.03);
+  const bed=new Builder();
+  inlaidTrack(bed);
+  expect(bed.mat).toContain(MAT_ID.signal_glass);
+  for(let i=0;i<bed.pos.length;i+=3){
+    const x=Math.abs(bed.pos[i]),y=bed.pos[i+1],z=bed.pos[i+2];
+    // Inside the flat between the real ten-sided outer rim and the octagonal incline.
+    expect(z+x*Math.tan(Math.PI/10)).toBeLessThan(6.59);
+    expect(z+x*Math.tan(Math.PI/8)).toBeGreaterThan(4.80);
+    expect(y).toBeGreaterThan(.498);
+    expect(y).toBeLessThan(.529);
+  }
+});
+
+it('removes the pull on the guard pass or a saved ignition and leaves it off on approach',()=>{
+  const parent=new Group(),eye=new Vector3(ERG_ACCESS.keyLanding.x,33,ERG_ACCESS.keyLanding.z);
+  const tick=resonator(parent,ERG_ACCESS,31.68);
+  const crust=parent.getObjectByName('erg · sand-packed keyway')!;
+  tick(false,1/60,0,eye,false,1,false);
+  expect(crust.visible).toBe(true);
+  tick(false,1/60,1,eye,false,1,true);
+  expect(crust.visible).toBe(false);
+  tick(true,1/60,2,eye,true,1,false);
+  expect(crust.visible).toBe(false);
+  tick(false,1/60,3,eye,true,1,false);
+  expect(crust.visible).toBe(true);
 });

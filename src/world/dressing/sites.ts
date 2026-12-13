@@ -308,7 +308,8 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
 
   return {
     update(dt: number) {
-      for (const s of lit) s.update(!!G.story?.spireLit?.(s.id),dt,G.time.now,G.camera?.position,!!G.ui?.settings?.reduceMotion,G.ui?.settings?.flash);
+      for (const s of lit) s.update(!!G.story?.spireLit?.(s.id),dt,G.time.now,G.camera?.position,!!G.ui?.settings?.reduceMotion,
+        G.ui?.settings?.flash,G.worldState?.lesson?.foundationExposed);
     },
   };
 }

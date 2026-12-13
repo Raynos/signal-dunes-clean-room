@@ -15,6 +15,8 @@ import { hasSave, newGame, saveGame, saveInfo } from '../rpg/save';
 import { startSpot, unstuck } from '../entities/unstuck';
 import { biomeNameAt } from '../world/zone';
 import { icon } from './icons';
+import { itemArt } from './itemArt';
+import { comparisonTable, objectPlate, weaponMoves } from './itemInspect';
 import { Chart } from './chart';
 import type { HeroPreview } from './heroPreview';
 import { controlGuide, formatDuration, journalBody, type JournalTab } from './journal';
@@ -38,10 +40,9 @@ const SLOT_NAME: Record<EquipSlot, string> = { melee: 'Blade', whip: 'Whip', ran
 /** Rarity inks that read on parchment (RARITY_COLOR is for dark panels). */
 const RARITY_INK: Record<string, string> = { common: '#5a4a36', fine: '#2e7d1e', rare: '#1f5fae', epic: '#7a2fb8', legend: '#a8640a' };
 const KIND_NAME: Record<string, string> = { weapon: 'Weapon', garb: 'Garb', charm: 'Charm', consumable: 'Provision', material: 'Material', trophy: 'Trophy', quest: 'Quest item', mount: 'Mount gear' };
-const MOD_LABEL: Record<string, string> = {
-  maxHp: 'Max health', defence: 'Defence', attackPct: 'Attack', defencePct: 'Defence', critChance: 'Crit chance', critMult: 'Crit damage',
-  attackSpeed: 'Attack speed', moveSpeed: 'Move speed', dodgeCooldownPct: 'Dodge cooldown', skillCooldownPct: 'Skill cooldown',
-  healPct: 'Healing', goldFind: 'Marks found', xpPct: 'Experience', whipRangePct: 'Whip range',
+const USE_LABEL: Record<string, string> = {
+  bitter_coffee: 'Drink', grit_salve: 'Apply', fire_oil: 'Apply', camel_feed: 'Feed camel', camel_writ: 'Hire camel',
+  salt_cake: 'Eat', kite_jerky: 'Eat', date_bread: 'Eat',
 };
 const CHOICE_ICON: Record<string, string> = { quest: 'quest', shop: 'coin', leave: 'back', bounty: 'bounty' };
 const SHOP_FAIL: Record<string, string> = {
@@ -54,7 +55,6 @@ const DEATH_LINES = [
   'Somewhere a camel is waiting, unimpressed.',
 ];
 
-const signed = (n: number, unit = '') => (n > 0 ? '+' : '') + n + unit;
 const price = (n: number, ok = true) => `<span class="price${ok ? '' : ' no'}">${icon('coin')}${n}</span>`;
 
 export class Screens {
@@ -67,7 +67,7 @@ export class Screens {
 
   private sel: string | null = null;
   private selQuest: string | null = null;
-  private journalTab: JournalTab = 'active';
+  private journalTab: JournalTab | null = null;
   private selectedFind: string | null = null;
   private wrongNotes = new Map<string, number>();
   private observations = new Map<string, string>();
@@ -97,6 +97,7 @@ export class Screens {
 
   private chart: Chart;
   private preview?: HeroPreview;
+  private previewItem: string | null = null;
   private previewLoading = false;
   private previewTurns = 0;
   private optionPage: OptionPage = 'controls';
@@ -197,7 +198,7 @@ export class Screens {
       this.shopTab = 'buy';
       this.shopSel = null;
     }
-    if (this.cur === 'inventory' && p !== 'inventory') { G.rpg?.markSeen?.(); this.preview?.mount(null); }
+    if (this.cur === 'inventory' && p !== 'inventory') { G.rpg?.markSeen?.(); this.previewItem = null; this.preview?.mount(null); }
     if (p === 'title') this.armNew = false;
     if (p === 'map' && this.cur !== 'map') this.chart.enter();
     if (p !== 'map' && this.cur === 'map') this.chart.unmount();
@@ -236,7 +237,7 @@ export class Screens {
       G.dialog.close(); // emits dialog:close -> hide()
       if (this.cur === null) return;
     }
-    if (p === 'inventory') { G.rpg?.markSeen?.(); this.preview?.mount(null); }
+    if (p === 'inventory') { G.rpg?.markSeen?.(); this.previewItem = null; this.preview?.mount(null); }
     this.hide();
   }
 
@@ -439,11 +440,10 @@ export class Screens {
   }
 
   private renderHub(c: 'inventory' | 'quests' | 'map' | 'settings') {
-    const r = G.rpg;
     let title = '', sub = '', body = '', skin = '';
     if (c === 'inventory') {
       title = 'Pack';
-      sub = r ? `${r.inventory.bag.length} / ${r.inventory.capacity}` : '';
+      skin = ' pack-window';
       body = this.invBody();
     } else if (c === 'quests') {
       title = 'Journal';
@@ -469,7 +469,7 @@ export class Screens {
 
   private mountPreview(screen: HTMLElement) {
     if (this.preview) {
-      this.preview.mount(screen.querySelector('.pack-preview canvas'));
+      this.preview.mount(screen.querySelector('.pack-preview canvas'), this.previewItem);
       return;
     }
     if (this.previewLoading) return;
@@ -478,16 +478,21 @@ export class Screens {
       this.preview = new HeroPreview();
       this.preview.turn(this.previewTurns);
       this.previewTurns = 0;
-      if (this.cur === 'inventory') this.preview.mount(this.scr.win.querySelector('.pack-preview canvas'));
+      if (this.cur === 'inventory') this.preview.mount(this.scr.win.querySelector('.pack-preview canvas'), this.previewItem);
     }).catch((error) => console.warn('[pack] preview unavailable:', error)).finally(() => {
       this.previewLoading = false;
     });
   }
 
-  private slotHtml(id: string, count: number, opts: { isNew?: boolean; up?: boolean; sel?: boolean; act?: string } = {}): string {
+  private slotHtml(id: string, count: number, opts: { isNew?: boolean; up?: boolean; sel?: boolean; slot?: EquipSlot } = {}): string {
     const d = ITEMS[id];
     if (!d) return '<div class="slot"></div>';
-    return `<div class="slot has${opts.sel ? ' sel' : ''}" style="--rc:${RARITY_COLOR[d.rarity]}" data-act="${opts.act ?? 'item'}" data-arg="${id}" aria-label="${esc(d.name)}" title="${esc(d.name)}">${icon(d.icon)}${count > 1 ? `<span class="ct">${count}</span>` : ''}${opts.isNew ? '<i class="nw"></i>' : ''}${opts.up ? '<span class="up">&#9650;</span>' : ''}${d.slot ? `<span class="lvl">${d.level}</span>` : ''}</div>`;
+    const label = opts.slot ? `${SLOT_NAME[opts.slot]} · ${d.name}` : count > 1 ? `${d.name} · ${count}` : d.name;
+    return `<button type="button" class="slot has${opts.sel ? ' sel' : ''}" style="--rc:${RARITY_COLOR[d.rarity]}"
+      data-act="item" data-arg="${esc(id)}" aria-pressed="${!!opts.sel}" aria-label="${esc(label)}" title="${esc(label)}">
+      ${itemArt(d.id, d.icon)}${count > 1 ? `<span class="ct">${count}</span>` : ''}
+      ${opts.isNew ? '<i class="nw"></i>' : ''}${opts.up ? '<span class="up" aria-hidden="true">▲</span>' : ''}
+      ${d.slot ? `<span class="lvl">${d.level}</span>` : ''}${opts.slot ? `<span class="lab">${SLOT_NAME[opts.slot]}</span>` : ''}</button>`;
   }
 
   private invBody(): string {
@@ -499,7 +504,7 @@ export class Screens {
       const id: string | null = inv.equipped[s];
       const d = id ? ITEMS[id] : null;
       eq += d
-        ? `<div class="slot has${this.sel === id ? ' sel' : ''}" style="--rc:${RARITY_COLOR[d.rarity]}" data-act="item" data-arg="${id}" aria-label="${esc(d.name)}" title="${esc(d.name)}">${icon(d.icon)}<span class="lvl">${d.level}</span><span class="lab">${SLOT_NAME[s]}</span></div>`
+        ? this.slotHtml(d.id, 1, { sel: this.sel === id, slot: s })
         : `<div class="slot empty">${icon(SLOT_ICON[s])}<span class="lab">${SLOT_NAME[s]}</span></div>`;
     }
     let bag = '';
@@ -511,9 +516,22 @@ export class Screens {
     const stat = (name: string, value: number | string) => `<div><span>${name}</span><strong>${value}</strong></div>`;
     const stats = [stat('Health', `${Math.round(r.hp)} / ${Math.round(r.maxHp)}`), stat('Defence', Math.round(st.defence)),
       wm ? stat('Blade damage', wm.hitDamage) : '', wr ? stat('Ranged damage', wr.hitDamage) : '',
-      stat('Critical chance', Math.round(st.critChance * 100) + '%'), stat('Waterskin', `${r.waterskin.charges} / ${r.waterskin.max}`)].join('');
-    const look = `<div class="pack-summary"><div class="pack-preview">${seal}<canvas role="img" aria-label="Current equipped heroine"></canvas><div class="pack-turn"><button type="button" data-act="pack-turn" data-arg="-1" aria-label="Rotate heroine left">‹</button><button type="button" data-act="pack-turn" data-arg="1" aria-label="Rotate heroine right">›</button></div></div><div class="pack-stats"><div class="pack-level">Level ${r.level}</div><div class="pack-name">Wanderer</div><div class="pack-numbers">${stats}</div></div></div>`;
-    const main = `<div class="col main pack-main">${look}<div class="h2">Equipped</div><div class="eq">${eq}</div><div class="h2">Pack<button type="button" class="bt sm ghost" data-act="sort">${icon('sort')}Sort</button></div><div class="grid">${bag}</div>${keys ? `<div class="h2">Kept close</div><div class="grid">${keys}</div>` : ''}</div>`;
+      wm ? stat('Blade critical chance', Math.round(Math.min(.95, wm.crit + st.critChance) * 100) + '%') : '',
+      stat('Waterskin', `${r.waterskin.charges} / ${r.waterskin.max}`)].join('');
+    const fitting = this.previewItem ? ITEMS[this.previewItem]?.name : null;
+    const portraitLabel = fitting ? `Previewing ${fitting}` : 'Current equipped heroine';
+    const look = `<div class="pack-summary">
+      <div class="pack-preview">${seal}<canvas role="img" aria-label="${esc(portraitLabel)}"></canvas>
+        <div class="pack-turn"><button type="button" data-act="pack-turn" data-arg="-1" aria-label="Rotate heroine left">‹</button>
+          <button type="button" data-act="pack-turn" data-arg="1" aria-label="Rotate heroine right">›</button></div>
+      </div>
+      <div class="pack-stats"><div class="pack-level">Level ${r.level}</div><div class="pack-name">Wanderer</div>
+        ${fitting ? `<p class="pack-fitting">${esc(portraitLabel)}</p>` : ''}<div class="pack-numbers">${stats}</div>
+      </div>
+    </div>`;
+    const main = `<div class="col main pack-main">${look}<div class="h2">Equipped</div><div class="eq">${eq}</div>
+      <div class="h2">Bag <small>${inv.bag.length} / ${inv.capacity}</small><button type="button" class="bt sm ghost" data-act="sort">${icon('sort')}Sort</button></div><div class="grid">${bag}</div>
+      ${keys ? `<div class="h2">Kept close</div><div class="grid">${keys}</div>` : ''}</div>`;
     const d = this.sel ? ITEMS[this.sel] : null;
     return main + `<div class="col side pack-detail">${d && r.countItem(d.id) > 0 ? this.itemCard(d, 'pack') : ''}</div>`;
   }
@@ -522,35 +540,28 @@ export class Screens {
     const r = G.rpg, inv = r.inventory;
     const eqSlot = EQUIP_SLOTS.find((s) => inv.equipped[s] === d.id);
     const cmp = d.slot && !eqSlot ? r.compare(d.id) : null;
-    const dl = (k: string, unit = '') => {
-      const v = cmp && cmp.current ? cmp.deltas[k] : undefined;
-      return v ? `<i class="${v > 0 ? 'pos' : 'neg'}">${signed(v, unit)}</i>` : '<i></i>';
-    };
-    let big = '', kv = '';
-    if (d.weapon) {
-      const w = d.weapon;
-      big = `<div class="big">${w.damage}<small>damage</small></div>`;
-      kv += `<span>Damage per second</span><b>${w.dps}</b>${dl('dps')}<span>Crit chance</span><b>${Math.round(w.crit * 100)}%</b>${dl('crit', '%')}<span>Reach</span><b>${w.reach} m</b>${dl('reach', ' m')}`;
-      if (w.magSize) kv += `<span>Magazine</span><b>${w.magSize}</b><i></i>`;
-    } else if (d.garb) {
-      big = `<div class="big">${d.garb.defence}<small>defence</small></div>`;
-      kv += `<span>Defence</span><b>${d.garb.defence}</b>${dl('defence')}<span>Max health</span><b>+${d.garb.maxHp}</b>${dl('maxHp')}`;
-    }
-    if (d.mods) {
-      for (const k in d.mods) {
-        const v = (d.mods as Record<string, number>)[k];
-        if (!v || !MOD_LABEL[k]) continue;
-        kv += `<span>${MOD_LABEL[k]}</span><b>${k === 'maxHp' || k === 'defence' ? signed(v) : signed(Math.round(v * 100), '%')}</b><i></i>`;
-      }
-    }
     const cur = cmp && cmp.current ? ITEMS[cmp.current] : null;
     const low = r.level < d.reqLevel;
     let btns = '';
     if (ctx === 'pack') {
-      if (d.slot) btns += eqSlot ? `<div class="bt ghost" data-act="unequip" data-arg="${eqSlot}">Unequip</div>` : `<div class="bt gold${low ? ' dis' : ''}" data-act="equip" data-arg="${d.id}">${icon('check')}Equip</div>`;
-      if (d.use) btns += `<div class="bt${low ? ' dis' : ''}" data-act="use" data-arg="${d.id}">${d.use.type === 'mount' ? 'Use' : d.kind === 'consumable' ? 'Eat' : 'Use'}</div>`;
+      if (d.slot) btns += eqSlot ? `<button type="button" class="bt ghost" data-act="unequip" data-arg="${eqSlot}">Unequip</button>`
+        : `<button type="button" class="bt gold" data-act="equip" data-arg="${esc(d.id)}"${low ? ' disabled' : ''}>${icon('check')}Equip</button>`;
+      if (!eqSlot && (d.garb || d.weapon)) {
+        const previewing = this.previewItem === d.id;
+        btns += `<button type="button" class="bt ghost" data-act="pack-try" data-arg="${esc(d.id)}" aria-pressed="${previewing}">
+          ${previewing ? 'Show equipped' : d.garb ? 'Try on' : 'Inspect in hand'}</button>`;
+      }
+      if (d.use) btns += `<button type="button" class="bt" data-act="use" data-arg="${esc(d.id)}"${low ? ' disabled' : ''}>${USE_LABEL[d.id] ?? 'Use'}</button>`;
     }
-    return `<div class="card item-card" data-kind="${d.kind}" style="--rcd:${RARITY_INK[d.rarity]}"><div class="rar">${RARITY_NAME[d.rarity as Rarity]} ${KIND_NAME[d.kind] ?? ''}${d.slot ? ` &middot; Level ${d.level}` : ''}</div><div class="hero"><div class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${icon(d.icon)}</div><div><div class="h1">${esc(d.name)}</div>${big}</div></div>${kv ? `<div class="kv">${kv}</div>` : ''}${cur ? `<div class="note">Compared with ${esc(cur.name)}</div>` : eqSlot ? '<div class="note">Equipped</div>' : ''}${low ? `<div class="note" style="color:#b02a18">Requires level ${d.reqLevel}</div>` : ''}<div class="cardbtns">${btns}${extra}</div>${d.special ? `<div class="spec">${esc(d.special)}</div>` : ''}<div>${esc(d.desc)}</div>${d.flavor ? `<div class="flav">${esc(d.flavor)}</div>` : ''}</div>`;
+    return `<article class="card item-card" data-kind="${d.kind}" style="--rcd:${RARITY_INK[d.rarity]}">
+      <div class="rar">${RARITY_NAME[d.rarity]} ${KIND_NAME[d.kind] ?? ''}${d.slot ? ` · Level ${d.level}` : ''}</div>
+      <div class="object-display${cur ? ' comparison' : ''}">${cur ? objectPlate(cur, 'Worn') : ''}
+        ${objectPlate(d, cur ? 'Selected' : eqSlot ? 'Equipped' : undefined)}</div>
+      ${low ? `<p class="item-requirement">Requires level ${d.reqLevel}</p>` : ''}
+      <div class="cardbtns">${btns}${extra}</div>${comparisonTable(d, cur)}
+      ${d.special ? `<div class="spec">${esc(d.special)}</div>` : ''}${weaponMoves(d)}
+      ${d.garb ? '' : `<p class="item-description">${esc(d.desc)}</p>`}
+      ${d.flavor ? `<p class="flav">${esc(d.flavor)}</p>` : ''}</article>`;
   }
 
   // ---- journal --------------------------------------------------------------------------------
@@ -743,11 +754,15 @@ export class Screens {
       for (const x of list) {
         const rc = RARITY_COLOR[x.rarity as Rarity] ?? '#8a6a34';
         const off = x.locked || x.owned;
-        rows += `<div class="li${x.entry.id === this.shopSel ? ' sel' : ''}${off ? ' dis' : ''}" data-act="shop-sel" data-arg="${x.entry.id}"><div class="slot has" style="--rc:${rc}">${icon(x.icon)}</div><div><div class="lt">${esc(x.name)}</div><div class="ls">${x.owned ? 'Owned' : x.locked ? esc(x.lockedReason ?? 'Locked') : x.remaining !== undefined ? `${x.remaining} left` : esc(x.desc)}</div></div><div class="lr">${x.owned ? '' : price(x.price, x.affordable)}</div></div>`;
+        const selected = x.entry.id === this.shopSel;
+        rows += `<button type="button" class="li${selected ? ' sel' : ''}${off ? ' dis' : ''}" data-act="shop-sel" data-arg="${esc(x.entry.id)}" aria-pressed="${selected}">
+          <span class="slot has" style="--rc:${rc}">${itemArt(x.entry.id, x.icon)}</span><span><span class="lt">${esc(x.name)}</span>
+          <span class="ls">${x.owned ? 'Owned' : x.locked ? esc(x.lockedReason ?? 'Locked') : x.remaining !== undefined ? `${x.remaining} left` : esc(x.desc)}</span></span>
+          <span class="lr">${x.owned ? '' : price(x.price, x.affordable)}</span></button>`;
       }
       const x = list.find((y: any) => y.entry.id === this.shopSel);
       if (x) {
-        const buy = `<div class="bt gold${x.locked || x.owned || !x.affordable ? ' dis' : ''}" data-act="buy" data-arg="${x.entry.id}">${icon('coin')}Buy &middot; ${x.price}</div>`;
+        const buy = `<button type="button" class="bt gold" data-act="buy" data-arg="${esc(x.entry.id)}"${x.locked || x.owned || !x.affordable ? ' disabled' : ''}>${icon('coin')}Buy · ${x.price}</button>`;
         const d = x.entry.kind === 'item' ? ITEMS[x.entry.id] : null;
         card = d ? this.itemCard(d, 'buy', buy) : `<div class="card"><div class="rar">Craftwork</div><div class="hero"><div class="slot has">${icon(x.icon)}</div><div><div class="h1">${esc(x.name)}</div></div></div><div>${esc(x.desc)}</div><div class="cardbtns">${buy}</div></div>`;
       }
@@ -756,29 +771,38 @@ export class Screens {
       if (!this.shopSel || !bag.some((b: any) => b.id === this.shopSel)) this.shopSel = bag[0]?.id ?? null;
       for (const b of bag) {
         const d = ITEMS[b.id];
-        rows += `<div class="li${b.id === this.shopSel ? ' sel' : ''}" data-act="shop-sel" data-arg="${b.id}"><div class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${icon(d.icon)}${b.count > 1 ? `<span class="ct">${b.count}</span>` : ''}</div><div><div class="lt">${esc(d.name)}</div><div class="ls">${KIND_NAME[d.kind] ?? ''}</div></div><div class="lr">${price(shops.sellValue(b.id, 1))}</div></div>`;
+        rows += `<button type="button" class="li${b.id === this.shopSel ? ' sel' : ''}" data-act="shop-sel" data-arg="${esc(b.id)}" aria-pressed="${b.id === this.shopSel}">
+          <span class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${itemArt(d.id, d.icon)}${b.count > 1 ? `<span class="ct">${b.count}</span>` : ''}</span>
+          <span><span class="lt">${esc(d.name)}</span><span class="ls">${KIND_NAME[d.kind] ?? ''}</span></span>
+          <span class="lr">${price(shops.sellValue(b.id, 1))}</span></button>`;
       }
       if (!bag.length) rows = '<div class="empty">Nothing here a trader would want.</div>';
       const b = bag.find((y: any) => y.id === this.shopSel);
       if (b) {
         const one = shops.sellValue(b.id, 1);
-        card = this.itemCard(ITEMS[b.id], 'sell', `<div class="bt gold" data-act="sell" data-arg="1">Sell &middot; ${one}</div>${b.count > 1 ? `<div class="bt" data-act="sell" data-arg="${b.count}">Sell all &middot; ${shops.sellValue(b.id, b.count)}</div>` : ''}`);
+        card = this.itemCard(ITEMS[b.id], 'sell', `<button type="button" class="bt gold" data-act="sell" data-arg="1">Sell · ${one}</button>${b.count > 1 ? `<button type="button" class="bt" data-act="sell" data-arg="${b.count}">Sell all · ${shops.sellValue(b.id, b.count)}</button>` : ''}`);
       }
-      rows = `<div class="row" style="margin-bottom:1rem"><div class="bt sm ghost" data-act="sell-mats">Sell all materials</div></div>` + rows;
+      rows = `<div class="row" style="margin-bottom:1rem"><button type="button" class="bt ghost" data-act="sell-mats">Sell all materials</button></div>` + rows;
     } else if (tab === 'craft') {
       if (!crafting.some((entry) => entry.id === this.shopSel)) this.shopSel = crafting[0]?.id ?? null;
-      rows = crafting.map((work) => `<button type="button" class="li${work.id === this.shopSel ? ' sel' : ''}" data-act="shop-sel" data-arg="${esc(work.id)}"><span class="slot has">${icon(ITEMS[work.item]?.icon ?? 'bag')}</span><span><span class="lt">${esc(work.name)}</span><span class="ls">${esc(work.reason ?? 'Ready')}</span></span><span class="lr">${price(work.price)}</span></button>`).join('');
+      rows = crafting.map((work) => `<button type="button" class="li${work.id === this.shopSel ? ' sel' : ''}" data-act="shop-sel" data-arg="${esc(work.id)}" aria-pressed="${work.id === this.shopSel}">
+        <span class="slot has">${itemArt(work.item, ITEMS[work.item]?.icon)}</span><span><span class="lt">${esc(work.name)}</span>
+        <span class="ls">${esc(work.reason ?? 'Ready')}</span></span><span class="lr">${price(work.price)}</span></button>`).join('');
       const entry = crafting.find((work) => work.id === this.shopSel);
       if (entry) {
         const list = entry.materials.map((mat) => `<li><span>${esc(mat.name)}</span><b>${mat.have} / ${mat.need}</b></li>`).join('');
-        card = `<div class="card craft-card"><div class="h1">${esc(entry.name)}</div><p>${esc(entry.desc)}</p><ul>${list}</ul>${entry.reason ? `<div class="note">${esc(entry.reason)}</div>` : ''}<button type="button" class="bt gold" data-act="craft" data-arg="${esc(entry.id)}"${entry.reason ? ' disabled' : ''}>${icon('coin')}Craft · ${entry.price}</button></div>`;
+        const object = ITEMS[entry.item] ? objectPlate(ITEMS[entry.item], 'Craftwork') : `<div class="h1">${esc(entry.name)}</div>`;
+        card = `<div class="card craft-card">${object}<p>${esc(entry.desc)}</p><ul>${list}</ul>${entry.reason ? `<div class="note">${esc(entry.reason)}</div>` : ''}<button type="button" class="bt gold" data-act="craft" data-arg="${esc(entry.id)}"${entry.reason ? ' disabled' : ''}>${icon('coin')}Craft · ${entry.price}</button></div>`;
       }
     } else {
       const list = shops.buybackList;
       if (list.length && (this.shopSel === null || !list[Number(this.shopSel)])) this.shopSel = '0';
       list.forEach((b: any, i: number) => {
         const d = ITEMS[b.id];
-        if (d) rows += `<div class="li${this.shopSel === String(i) ? ' sel' : ''}" data-act="shop-sel" data-arg="${i}"><div class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${icon(d.icon)}${b.count > 1 ? `<span class="ct">${b.count}</span>` : ''}</div><div><div class="lt">${esc(d.name)}</div><div class="ls">${b.count || 1} in this lot</div></div><div class="lr">${price(b.price, r.gold >= b.price)}</div></div>`;
+        if (d) rows += `<button type="button" class="li${this.shopSel === String(i) ? ' sel' : ''}" data-act="shop-sel" data-arg="${i}" aria-pressed="${this.shopSel === String(i)}">
+          <span class="slot has" style="--rc:${RARITY_COLOR[d.rarity]}">${itemArt(d.id, d.icon)}${b.count > 1 ? `<span class="ct">${b.count}</span>` : ''}</span>
+          <span><span class="lt">${esc(d.name)}</span><span class="ls">${b.count || 1} in this lot</span></span>
+          <span class="lr">${price(b.price, r.gold >= b.price)}</span></button>`;
       });
       if (!list.length) rows = '<div class="empty">Nothing sold this visit.</div>';
       const i = Number(this.shopSel); const entry = list[i]; const d = entry ? ITEMS[entry.id] : null;
@@ -941,11 +965,19 @@ export class Screens {
         return;
       }
       case 'tab': G.audio?.play?.('ui_tab'); this.open(arg as Panel); return;
-      case 'item': this.sel = this.sel === arg ? null : arg; break;
-      case 'equip': if (r.equip(arg)) this.sel = arg; break;
+      case 'item': this.sel = this.sel === arg ? null : arg; this.previewItem = null; break;
+      case 'equip': if (r.equip(arg)) { this.sel = arg; this.previewItem = null; } break;
       case 'unequip': r.unequip(arg); break;
       case 'use': if (!r.useItem(arg)) this.ui.toast('That would do nothing right now.', 'warn'); break;
       case 'sort': r.sortBag(); break;
+      case 'pack-try': {
+        const item = ITEMS[arg];
+        if (this.cur !== 'inventory' || !item || !(item.garb || item.weapon) || r.countItem(arg) <= 0) return;
+        this.previewItem = this.previewItem === arg ? null : arg;
+        this.render();
+        this.scr.win.querySelector('.pack-main')?.scrollTo({ top: 0 });
+        return;
+      }
       case 'pack-turn': {
         if (this.preview) this.preview.turn(Number(arg));
         else this.previewTurns += Number(arg);
@@ -1066,7 +1098,13 @@ export class Screens {
       case 'map-clear': this.chart.clear(); return;
       default: return;
     }
-    if (this.cur !== null) this.render();
+    if (this.cur !== null) {
+      this.render();
+      if (name === 'shop-sel' || name === 'shop-tab') this.scr.shop.querySelector('.shop-detail')?.scrollTo({ top: 0 });
+      if (name === 'shop-tab') this.scr.shop.querySelector('.shop-list')?.scrollTo({ top: 0 });
+      if (name === 'item' || name === 'equip') this.scr.win.querySelector('.pack-detail')?.scrollTo({ top: 0 });
+      if (name === 'quest' || name === 'journal-find' || name === 'journal-view') this.scr.win.querySelector('.journal-detail')?.scrollTo({ top: 0 });
+    }
   }
 
   private fromTitle = false;
@@ -1088,7 +1126,7 @@ export class Screens {
     this.ui.chartPin = null;
     this.ui.hud.resetTips();
     this.sel = this.selQuest = this.selectedFind = null;
-    this.journalTab = 'active';
+    this.journalTab = null;
     this.observations.clear();
     this.conversations.length = 0;
     this.wrongNotes.clear();
