@@ -126,3 +126,51 @@ describe('Kneel',()=>{
     expect(u.crownReachable()).toBe(true);
   },30000);
 });
+describe('Pilgrim',()=>{
+  it.each(['hit','lee','dive','back','dodge'])('a call facing out queues all four answers and the first sweep, response %s',how=>{
+    const rig=G.sleeperRig as SleeperRig;
+    rig.root.position.set(138,G.terrain.heightAt(138,-178),-178);
+    rig.root.rotation.y=Math.atan2(132,-404)+0.5;
+    d=new Duel(-22,-86,15);
+    d.aim.set(-22,0,-55);
+    u=G.uzur=new UzurTor();
+    u.init();
+    d.beforeActors=dt=>u.update(dt);
+    G.boss={active:true,id:'sleeper'};
+    const replies:string[]=[];
+    let shots=0;
+    G.events.on('story:cue',c=>{if(c.id==='sleeper_answer')replies.push(c.arg);});
+    G.events.on('boss:cine',()=>shots++);
+    G.events.emit('story:cue',{id:'sleeper_wakes'});
+    d.frame(69);
+    u.startFight();
+    expect(u.state).toBe('waking');
+    d.until(()=>u.state==='fight');
+    expect(G.time.now).toBeCloseTo(10,1);
+    expect(shots).toBe(0);
+    expect(replies).toEqual(['spire_erg','spire_wormgrave','spire_glass','spire_redwall']);
+    let nearest=1e4,cross=0,target=new Vector3();
+    try {
+      for(let i=0;i<30*57;i++) {
+        d.frame();
+        if(G.time.now<=62)for(const f of u.contacts)nearest=Math.min(nearest,Math.hypot(f.x+22,f.z+86));
+        const s=u.sweep;
+        if(!s.active)continue;
+        if(!target.length())target.copy(s.centre);
+        expect(target.equals(s.centre)).toBe(true);
+        if(s.time>=2.31&&s.time<2.31+d.dt) {
+          if(how==='lee')expect(G.wakes.cut({kind:'singer',source:555,x:-29,z:-86,length:14,yaw:-Math.PI/2,speed:24,width:10,height:1.45,linger:3.8,crossRoad:true})).not.toBeNull();
+          if(how==='dive')G.singer={riding:true,riderInvulnerable:true} as any;
+        }
+        if(how==='back'&&s.time>=2.92&&s.time<2.92+d.dt)d.hold('jump',true);
+        if(how==='dodge'&&s.time>=3.16&&s.time<3.16+d.dt)d.tap('dash');
+        if(s.result!=='clear'){cross=G.time.now;break;}
+      }
+    }finally{G.singer=undefined;}
+    trace('saw',how,u.sweep.result,nearest,cross,point(d.motor.pos),d.player.hp);
+    expect(u.phase).toBe(1);
+    expect(nearest).toBeGreaterThan(22);
+    expect(cross).toBeCloseTo(62,0);
+    expect(u.sweep.result).toBe(how);
+  },30000);
+});
