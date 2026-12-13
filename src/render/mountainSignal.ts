@@ -2,12 +2,15 @@
 // crosses the caravan. Ground samples and clock come from SignalSweep itself.
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, MeshBasicMaterial, Vector3, type Object3D } from 'three';
 import type { UzurTor } from '../boss/uzurTor';
+import { HazardField } from '../boss/hazards';
 import type { SignalSweep } from '../boss/signalSweep';
 import { G } from '../core/g';
 import { clamp01 } from '../core/math';
 
 const N=2048;
 const hot=new Color(2.4,.24,.036),heart=new Color(4.1,2.12,.82),coal=new Color(.31,.043,.006);
+const vein=new Color(.19,1.86,2.31);
+const white=new Color(2.18,3.41,3.9);
 const voices=[0xeab772,0xffe6b8,0x8fd8ff,0xc7b4ff].map(h=>new Color(h).multiplyScalar(2));
 const a=new Vector3(),b=new Vector3(),c=new Vector3();
 const dir=new Vector3(),side=new Vector3();
@@ -151,6 +154,136 @@ export class MountainSignal {
     }
   }
 
+  private footholds(u:UzurTor,t:number) {
+    for(let j=0;j<2;j++) {
+      const core=u.cores[j],v=core.split;
+      if(!v.active)continue;
+      // The seam opens on the field side of the wrist, opposite the
+      // forward crystal. A shorter, fainter pulse marks this lesser hit.
+      const q=v.center;
+      const r=core.loaded?1:.58;
+      const bone=u.skel.bones[j===0?'foreL':'foreR'].matrixWorld.elements;
+      const dx=bone[0],dy=bone[1],dz=bone[2];
+      const ex=bone[4],ey=bone[5],ez=bone[6];
+      a.set(q.x-6*ex,q.y-6*ey,q.z-6*ez);
+      for(let i=0;i<10;i++){
+        const e=(i-4)*1.21;
+        const d=.52*Math.sin(i*2.36+t*.035+j)+.72*Math.sin(i*7.9+j);
+        b.set(q.x+dx*d+ex*e,q.y+dy*d+ey*e,q.z+dz*d+ez*e);
+        this.ribbon(a,b,3.6,3.25,vein,.49*r,.61*r);
+        this.ribbon(a,b,.93,.77,vein,r,.92*r);
+        this.ribbon(a,b,.34,.23,white,.72*r,.93*r);
+        if(i%2===0) {
+          c.copy(b);
+          c.x+=dx*3.22+ex*2;c.y+=dy*3.22+ey*2;c.z+=dz*3.22+ez*2;
+          this.ribbon(b,c,.59,.09,vein,r,.17);
+        }
+        a.copy(b);
+      }
+    }
+    for(let j=2;j<=3;j++) {
+      const f=u.bearing.feet[j];
+      const k=f.flare;
+      if(k<.13)continue;
+      const p=f.heel;
+      const ct=u.contacts[j];
+      // A fan of exposed seams runs up through the shin. The blue
+      // mineral is at the measured boot-height target on the middle leaf.
+      for(let leaf=-1;leaf<=1;leaf++) {
+        const x=p.x+leaf*f.dz*4.21,z=p.z-leaf*f.dx*4.21;
+        a.lerpVectors(ct,p,.38);
+        a.y+=1.62;
+        for(let i=0;i<7;i++){
+          const q=(i+1)/7;
+          b.set(x,p.y+1.12+Math.sin(i*2+leaf*4)*.52,z).lerp(ct,.59*(1-q));
+          b.x+=Math.sin(i*4.3)*f.dz*.67;
+          b.z-=Math.sin(i*4.3)*f.dx*.67;
+          this.ribbon(a,b,.81,.64,vein,k*.62,k*.84);
+          this.ribbon(a,b,.28,.12,white,k*.86,k*.72);
+          a.copy(b);
+        }
+      }
+      for(let i=-4;i<=4;i++){
+        a.copy(p);
+        a.x+=i*f.dz*.41;
+        a.z-=i*f.dx*.41;
+        b.copy(a);
+        b.y+=3.6-.47*Math.abs(i)+.28*Math.sin(4*t+i);
+        b.x+=i*.27*f.dz;
+        b.z-=i*.27*f.dx;
+        this.ribbon(a,b,1.78,.92,vein,k*.71,k*.16);
+        this.ribbon(a,b,.52,.075,i%3===0?white:vein,k*.93,k*.82);
+      }
+    }
+  }
+
+  private impact(u:UzurTor) {
+    for(const h of u.hazards.list){
+      if(h.shape!=='ring'||h.t<h.delay)continue;
+      const r=HazardField.ringR(h);
+      // Do not waste floor probes on the far side of a travelling ring.
+      // Capping the count still samples the lip every ~2.5 m at full size.
+      const count=Math.min(304,Math.max(48,Math.ceil(r*2.62)));
+      const px=G.camera.position.x,pz=G.camera.position.z;
+      for(let i=0;i<count;i++) {
+        const s=i*Math.PI*2/count,q=(i+1)*Math.PI*2/count;
+        const x=h.x+Math.sin(s)*r,z=h.z+Math.cos(s)*r;
+        if((px-x)**2+(pz-z)**2>91*91)continue;
+        const tx=h.x+Math.sin(q)*r,tz=h.z+Math.cos(q)*r;
+        a.set(x,G.terrain.heightAt(x,z)+.24,z);
+        b.set(tx,G.terrain.heightAt(tx,tz)+.24,tz);
+        this.ribbon(a,b,h.w*2.12,h.w*2.12,hot,.68,.68,true);
+        this.ribbon(a,b,.31,.31,heart,.92,.92,true);
+        if(i%2===0) {
+          c.copy(a);
+          c.y+=.61+.23*Math.sin(i*1.227+G.time.now*5);
+          this.ribbon(a,c,2.13,.69,hot,.64,0);
+        }
+      }
+    }
+  }
+
+  private vent(u:UzurTor,t:number) {
+    const cores=u.cores;
+    const sweep=u.sweep;
+    const moving=sweep.active;
+    const k=moving?clamp01(sweep.time/sweep.warn):Math.min(1,5*u.moveT);
+    const front=(moving?sweep.dx*Math.cos(u.yaw)-sweep.dz*Math.sin(u.yaw):0)>0?4:5;
+    for(let j=4;j<=5;j++) {
+      if(cores[j].broken)continue;
+      const centre=cores[j].center;
+      const open=cores[j].exposed;
+      if(!open && !moving)continue;
+      const warm=moving && (front===j || cores[9-j].broken);
+      const color=warm?heart:vein;
+      for(let i=0;i<24;i++){
+        const u=i/24;
+        const theta=u*Math.PI*2+.19*t;
+        const q=(i*.618+t*.47)%1;
+        const r=7.71+1.92*Math.sin(i*3.16+t*.9);
+        a.copy(centre);
+        a.x+=Math.sin(theta)*r;
+        a.z+=Math.cos(theta)*r;
+        a.y-=2.6;
+        b.copy(a);
+        b.y-=2.6;
+        if(open) {
+          a.y-=q*7.98;
+          b.y=a.y+1.31;
+          const s=.51*k*Math.sin(q*Math.PI);
+          this.ribbon(a,b,.46,.17,color,s,.06);
+        } else if(warm) {
+          b.lerp(centre,.47);
+          this.ribbon(a,b,.57,.25,color,.88*k,0);
+        }
+      }
+      if(moving && warm) {
+        this.ribbon(centre,u.mouth,2.36,.86,hot,.51*k,.92*k);
+        this.ribbon(centre,u.mouth,.52,.28,color,.89*k,.91*k);
+      }
+    }
+  }
+
   update(u:UzurTor|undefined,dt:number) {
     this.mesh.visible=false;
     if(!u || u.state==='dormant' || u.state==='dead' || G.dungeon?.inside)return;
@@ -167,6 +300,11 @@ export class MountainSignal {
       this.ribbon(p,c,2.65,.65,voices[i],.9*w,.11*w);
       c.y=p.y+age*16;
       this.arc(c,3+age*5,.78,voices[i],.92*w);
+    }
+    if(u.state==='fight') {
+      if(u.phase===1)this.footholds(u,G.time.now);
+      if(u.phase===2)this.vent(u,G.time.now);
+      this.impact(u);
     }
     if(u.sweep.active)this.sweep(u.sweep,u.mouth,G.time.now);
     if(!this.used)return;

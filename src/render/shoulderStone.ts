@@ -13,7 +13,7 @@ type V=THREE.Vector3;
 const v=(x:number,y:number,z=0)=>new THREE.Vector3(x,y,z);
 const T=Math.PI*2;
 
-class Fault {
+export class Fault {
   private pos:number[]=[];
   private dust:number[]=[];
   private grain:number[]=[];

@@ -185,6 +185,9 @@ export class PlayerMotor implements PlayerMotorApi {
   // ground probe
   private readonly bank = wakeSample();
   private wakeLaunch = 0;
+  /** Remains live for the flight and the first landing strike. */
+  private boostedUntil=0;
+  get fromWake() { return this.boostedUntil>(G.time?.now??0); }
   private wakeClock = 0;
   private gHit = false;
   get ridingWake() { return this.bank.id !== 0 && this._grounded; }
@@ -753,6 +756,7 @@ export class PlayerMotor implements PlayerMotorApi {
         v.z += b.dz * gain;
         this.wakeLaunch = Math.min(5.5, gain * 0.85);
         this.wakeClock = 0.62;
+        this.boostedUntil=(G.time?.now??0)+1.82;
         this.emit('fx:spawn', { kind: 'sand_puff', x: this.pos.x, y: this.pos.y, z: this.pos.z, scale: 0.86 });
       }
     }
@@ -1338,6 +1342,18 @@ export class PlayerMotor implements PlayerMotorApi {
     const ls = this.lastSafe;
     if (!s && kind !== 'nan' && this.safeOk && Math.hypot(ls.x - from.x, ls.y - from.y, ls.z - from.z) > 0.5 &&
       isOpenGround(ls.x, ls.y, ls.z)) s = { x: ls.x, y: ls.y, z: ls.z };
+    if(!s && G.uzur?.active && kind!=='nan') {
+      // A moving wall can cover both the boot position and the last safe
+      // step. Get clear of the footprint on the same flank before considering
+      // the global rest point. Require an actual walkable landing.
+      const u=G.uzur;
+      const dist=Math.hypot(from.x-u.root.x,from.z-u.root.z);
+      if(dist<174) {
+        const edge=u.safeEdge(from.x,from.z,Math.max(88,Math.min(143,dist+31)));
+        s=findOpenGround(edge.x,landAt(edge.x,edge.z),edge.z,17);
+        if(s)yaw=Math.atan2(s.x-u.root.x,s.z-u.root.z);
+      }
+    }
     if (!s) {
       const r = respawnSpot();
       s = r;
@@ -1357,6 +1373,7 @@ export class PlayerMotor implements PlayerMotorApi {
    */
   teleport(x: number, y: number, z: number, yaw?: number): void {
     G.wakes?.clear?.();
+    this.boostedUntil=0;
     G.uzur?.shoulder?.detach?.();
     this.wakeClock = 0;
     this.bank.id = 0;
