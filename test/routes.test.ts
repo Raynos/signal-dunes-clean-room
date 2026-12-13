@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { G } from '../src/core/g';
 import { Routes } from '../src/worldlogic/routes';
 import { NPC } from '../src/world/cast';
-import { POI } from '../src/world/zone';
+import { LASTWATER_REST, POI } from '../src/world/zone';
 import { RAZOR_TRAIL } from '../src/world/razorTrail';
 import { buildWorld } from './world';
 import { Undercroft } from '../src/dungeon/dungeon';
@@ -25,6 +25,19 @@ describe('route service', () => {
     expect(view.blocked).toBe(false);
     expect(view.path.length).toBeGreaterThan(1);
     expect(view.next.z).toBeGreaterThan(33);
+  });
+
+  test('routes from the Lastwater checkpoint to the Kettle House threshold', async () => {
+    const { REST_SITES } = await import('../src/worldlogic/sites');
+    const { findOpenGround } = await import('../src/core/openGround');
+    const bed = REST_SITES.find((p) => p.id === 'rest_lastwater')!;
+    expect(bed).toMatchObject(LASTWATER_REST);
+    place(-8, 14);
+    const view = new Routes().routeTo({ x: bed.x, z: bed.z, near: bed.r, name: bed.prompt })!;
+    const arrival = view.path.at(-1)!;
+    expect(view.blocked).toBe(false);
+    expect(Math.hypot(arrival.x - bed.x, arrival.z - bed.z)).toBeLessThan(bed.r!);
+    expect(findOpenGround(bed.x, G.terrain.heightAt(bed.x, bed.z) + 0.25, bed.z, 0.4)).not.toBeNull();
   });
 
   test('windward rider route avoids the wall and deep pool', () => {
