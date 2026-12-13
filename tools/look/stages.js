@@ -70,7 +70,7 @@ MEDIA_SHOTS.push({
       x^=x+Math.imul(x^(x>>>7),x|61);
       return ((x^(x>>>14))>>>0)/4294967296;
     };
-    r.grantXp(4150);
+    if(this.reel)A.level(5,false);else r.grantXp(4150);
     for(const id of ['scimitar_saltsteel','bow_horn','whip_drover','garb_saltcutter']) {
       r.addItem(id);
       r.equip(id);
@@ -185,7 +185,7 @@ MEDIA_SHOTS.push({
     const x=175,z=-3.7,yaw=-Math.PI/2;
     A.place(x,z,yaw,g.terrain.heightAt(x,z)+.08);
     g.cam.snap(yaw,-.04);
-    const r=this.rider=A.spawn('captain_rusk',190,-2,{level:12,yaw:Math.PI/2,aggro:true,rank:'elite',leash:34,tag:'memory_rusk'});
+    const r=this.rider=A.spawn('captain_rusk',190,-2,{level:12,yaw:Math.PI/2,aggro:true,rank:'elite',leash:34,tag:this.reel?'gate':'memory_rusk'});
     this.start=g.time.frame;
     const calls=this.calls=[];
     let lock=false,braced=false,pulled=false;
