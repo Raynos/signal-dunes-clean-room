@@ -379,13 +379,19 @@ async function step(s) {
   }
   if (s.step === 'climb' && s.quest === 'main_07_hollow_banner' && s.pin) { await climbStages(s, 'pulpit', 'mesa_pulpit'); return; }
   if (s.step === 'cradle' && s.pin) { await drive(s, s.route?.next ?? s.pin, 730, 'dash'); return; }
-  if (s.step === 'hook') { await hookSinger(s); return; }
+  if (s.step === 'hook' || s.step === 'ride') {
+    if (s.step === 'ride' && s.singer === 'riding') await rideSinger(s);
+    else if (s.singer !== 'wild') await hookSinger(s);
+    else if (s.singerCallerHere || !/Roost|hoist|deck/.test(s.route?.next.name ?? '')) {
+      if (!await plantCaller(s) && s.route) await drive(s, s.route.next, 660, 'dash');
+    } else if (s.route) await drive(s, s.route.next, 240);
+    return;
+  }
   if (s.step === 'call') {
     if (s.requirement?.kind === 'flag') await plantCaller(s);
     else await hookSinger(s);
     return;
   }
-  if (s.step === 'ride' && s.singer === 'riding') { await rideSinger(s); return; }
   if (s.step === 'saltcutters' && s.singer === 'riding') {
     if (!await phone.pad('jump', 880)) throw new Error('The Singer layout does not expose the leap to shore.');
     await delay(780);
@@ -1074,7 +1080,7 @@ async function plantCaller(s) {
   if (await phone.tap('.sd-ui .w-prompt[data-action="interact"]', 'Caller', 1080)) {
     phone.log('caller', { position: [s.x, s.y, s.z] });
     await delay(400);
-    return;
+    return true;
   }
   const sand = await phone.page.eval(`(() => {
     const {x,z} = G.motor.pos;
@@ -1085,14 +1091,16 @@ async function plantCaller(s) {
     }
     return null;
   })()`);
-  if (sand) await drive(s, sand, 455);
-  else await delay(230);
+  if (!sand) { await delay(230); return false; }
+  await drive(s, sand, 455);
+  return true;
 }
 
 async function rideSinger(s) {
-  if (!s.pin) { await delay(250); return; }
-  const bearing = wrapped(direction(s, s.pin) - s.cam);
-  const distance = dist(s, s.pin);
+  const next = s.route?.next ?? s.pin;
+  if (!next) { await delay(250); return; }
+  const bearing = wrapped(direction(s, next) - s.cam);
+  const distance = dist(s, next);
   if (!singerDived && distance > 26 && s.pads.slide && Date.now() - lastDive > 3800) {
     lastDive = Date.now();
     await phone.walk(-Math.sin(bearing), Math.cos(bearing), 275, 'slide');

@@ -15,7 +15,8 @@ export function observe() {
   const mainStep = main && g.quests.currentStep(main.questId);
   const objective = main?.objectives?.find((o) => !o.done && !o.optional);
   const def = mainStep?.objectives.find((o) => o.text === objective?.text);
-  const route = pin ? g.routes?.routeTo({ ...pin, name: pin.label }) : null;
+  const undertow = mainStep?.id === 'ride' && pin?.questId === 'main_05_undertow';
+  const route = pin ? g.routes?.routeTo({ ...pin, name: pin.label, id: undertow ? pin.questId : pin.id }) : null;
   const scout = main?.questId === 'main_10_long_signal' && ['legs', 'chest', 'crown'].includes(mainStep?.id)
     ? g.interact?.get?.('uzur_scout_line') : null;
   const enemy = g.actors.list.filter((a) => a.kind !== 'target' && a.faction === 'hostile' && a.alive && a.targetable !== false
@@ -84,6 +85,7 @@ export function observe() {
     camel: point(g.camels.owned?.pos), camelPrompt: camelTarget ? g.camels.promptFor(camelTarget) : null,
     camelCalled: Boolean(g.camels.called),
     singer: g.singer?.mode,
+    singerCallerHere: Boolean(g.singer?.callerUsableHere()),
     singerHead: point(g.singer?.headPos), singerHeading: g.singer?.heading, singerStamina: g.singer?.stamina,
     singerPassHere: Boolean(g.singer?.finalePass && g.singer.callPt && distance(g.singer.callPt) < 38),
     singerDiving: Boolean(g.singer?.riderDucked), singerSurging: Boolean(g.singer?.surging),
