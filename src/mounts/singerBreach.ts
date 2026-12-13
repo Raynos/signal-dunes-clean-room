@@ -13,8 +13,22 @@ function underChest(u:UzurTor, x:number, z:number){
   return 1-smoothstep(0,13,Math.max(across-41,18-forward,forward-78));
 }
 
+function underBrokenHand(u:UzurTor, x:number, z:number){
+  let weight=0;
+  for(let i=0;i<2;i++){
+    if(!u.limbWeak?.[i])continue;
+    const p=u.contacts[i];
+    weight=Math.max(weight,1-smoothstep(14,24,Math.hypot(x-p.x,z-p.z)));
+  }
+  return weight;
+}
+
 export function breachKick(u:UzurTor|undefined, s:Singer, vy:number, kick:number, want:number, ground:number){
-  if(u?.state!=='fight'||u.phase!==2||!u.root)return kick;
+  if(u?.state!=='fight'||!u.root)return kick;
+  // The high route stays open at every live wrist. The last plates
+  // of a broken arm hang overhead on the way to the rear legs.
+  const toRear=u.phase===1 && (u.limbWeak?.[0] || u.limbWeak?.[1]);
+  if(!toRear && u.phase!==2)return kick;
   const t=s.tuning,g=t.breachGravity,a=t.breachKickAccel;
   const peak=(kick-vy)/a+kick/g;
   const turn=angleDelta(s.heading,want);
@@ -25,7 +39,7 @@ export function breachKick(u:UzurTor|undefined, s:Singer, vy:number, kick:number
     const yaw=s.heading+clamp(turn,-steer,steer);
     x-=Math.sin(yaw)*step*s.speed;
     z-=Math.cos(yaw)*step*s.speed;
-    weight=Math.max(weight,underChest(u,x,z));
+    weight=Math.max(weight,toRear?underBrokenHand(u,x,z):underChest(u,x,z));
   }
   if(weight<=0)return kick;
   // Account for the climb *during* the acceleration as well as the
