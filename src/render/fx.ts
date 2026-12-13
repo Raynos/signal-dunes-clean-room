@@ -669,6 +669,21 @@ export class Fx {
           this.strikeLines.add(kind==='echo_cord', x,y,z,e.tx,e.ty,e.tz);
         }
         break;
+      case 'wake_spray': {
+        // A dark falloff in the lee is easier to read against the spray.
+        // The chip trajectories start on the displaced surface, not the dune.
+        const sand = this.sand;
+        const n = 4 + Math.floor(s*6);
+        for (let j=0;j<n;j++) {
+          const speed = rnd(0.45,1.74)*s, sun = rnd(0.83,1.52);
+          this.dust.add(x+rnd(-0.19,0.19),y+0.07,z+rnd(-0.19,0.19),
+            dx*speed + rnd(-0.68,0.68),rnd(0.67,3.1)*s,dz*speed+rnd(-0.68,0.68),
+            rnd(0.38,0.82),rnd(0.014,0.034),0.009,sand.r*sun,sand.g*sun,sand.b*sun,0.95,CHIP,10,0.36);
+        }
+        this.dust.add(x,y+0.1,z,dx*0.82,0.44,dz*0.82,0.71,0.22,1.14*s,
+          sand.r*1.23,sand.g*1.21,sand.b*1.19,0.28,PUFF,0.48,0.5);
+        break;
+      }
       case 'sand_puff':
         this.puffs(x, y + 0.05, z, (5 * s + 2) | 0, 1.2 * s, 0.22 * s, 0.7, 0.38);
         break;
