@@ -271,7 +271,8 @@ export class HumanVisual implements CreatureVisual {
     const b = this.body.bones;
     if (name === 'head' || name === 'weak') { b.head.getWorldPosition(out); out.y += 0.08 * this.scale; return true; }
     if (name === 'muzzle' && this.weapon) { out.set(0, 0.03, RANGED.has(this.cls!) ? -1.1 : -0.7); this.weapon.localToWorld(out); return true; }
-    if (name === 'handR') { b.handR.getWorldPosition(out); return true; }
+    if (name === 'hand_r' || name === 'handR') { b.handR.getWorldPosition(out); return true; }
+    if (name === 'hand_l' || name === 'handL') { b.handL.getWorldPosition(out); return true; }
     b.chest.getWorldPosition(out);
     return name === 'center' || name === 'back';
   }
