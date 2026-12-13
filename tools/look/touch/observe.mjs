@@ -70,7 +70,8 @@ export function observe() {
     pin, route: route ? { next: route.next, final: route.final, distance: route.distance, blocked: route.blocked } : null,
     nearby, prompt: g.interact?.nearest ? { id: g.interact.nearest.id, text: g.interact.nearest.prompt } : null,
     enemy, lock: g.combat.lockTarget?.id, duel: g.threats?.duel?.id, inCombat: g.combat.inCombat, action: g.combat.action?.anim,
-    stance: g.combat.stance, ads: g.combat.adsOn, lash: target ? screen(target) : null, lashHint: g.combat.lashHint,
+    stance: g.combat.stance, ads: g.combat.adsOn, drawCharge: g.combat.charge,
+    lash: target ? screen(target) : null, lashHint: g.combat.lashHint,
     grip: target ? { ...point(target), id: rig?.choice?.anchor?.id, actor: rig?.choice?.actor?.id,
       kind: rig?.choice?.kind, src: rig?.choice?.lip?.src } : null,
     grips, targets, aimOrigin: point(g.cam.aimOrigin), aimDir: point(g.cam.aimDir),
@@ -79,6 +80,8 @@ export function observe() {
     camel: point(g.camels.owned?.pos), camelPrompt: camelTarget ? g.camels.promptFor(camelTarget) : null,
     camelCalled: Boolean(g.camels.called),
     singer: g.singer?.mode,
+    singerHead: point(g.singer?.headPos), singerHeading: g.singer?.heading, singerStamina: g.singer?.stamina,
+    singerPassHere: Boolean(g.singer?.finalePass && g.singer.callPt && distance(g.singer.callPt) < 38),
     singerDiving: Boolean(g.singer?.riderDucked), singerSurging: Boolean(g.singer?.surging),
     nests: mainStep?.id === 'barbs' ? (g.worldState?.barbNests ?? []).filter((n) => !g.story.has(`picked:${n.id}`)) : [],
     boss: g.boss?.active ? { id: g.boss.id, phase: g.boss.phase, name: g.boss.name, hp: g.boss.hpFrac } : null,
@@ -100,7 +103,8 @@ export function observe() {
       } : null,
       cores: mountain.cores.filter((c) => !c.broken).map((c) => {
         const pos = c.aimPoint(player.clone());
-        return { ...point(pos), id: c.def.id, d: distance(pos), health: c.frac, open: c.exposed, draw: screen(pos) };
+        return { ...point(pos), id: c.def.id, d: distance(pos), health: c.frac, open: c.exposed, planted: mountain.planted[c.index],
+          contact: c.index < 4 ? point(mountain.contacts[c.index]) : null, draw: screen(pos) };
       }),
       ledges: mountain.phase === 3 ? mountain.shoulder.beds.filter((b) => b.active).map((b) => ({
         id: b.id, grip: point(b.grip), centre: point(b.centre), d: distance(b.grip),

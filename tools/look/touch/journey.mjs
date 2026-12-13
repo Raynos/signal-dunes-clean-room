@@ -16,6 +16,7 @@ const { values: options } = parseArgs({ options: {
   reload: { type: 'boolean', default: false },
   verifyMenus: { type: 'boolean', default: false },
   verifyMount: { type: 'boolean', default: false },
+  'ram-legs': { type: 'boolean', default: false },
 } });
 if (!['portrait', 'landscape'].includes(options.orientation)) throw Error('Choose portrait or landscape.');
 const directory = resolve(options.out);
@@ -25,6 +26,34 @@ const saveStop = `JSON.parse(localStorage.getItem('signal-dunes.save.v2'))?.sect
 const vehicle = (s) => s.rider || s.mode === 'external';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const direction = (a, b) => Math.atan2(a.x - b.x, a.z - b.z);
+const mountainSight = `async (id) => {
+  const { raycastWorld } = await import('/src/core/physics.ts');
+  const player = G.motor.pos;
+  const core = G.uzur.cores.find(core => core.def.id === id);
+  if (!core || core.broken) return {};
+  const centre = core.aimPoint(player.clone());
+  const open = (x,y,z) => {
+    const dx=centre.x-x, dy=centre.y-y, dz=centre.z-z;
+    const length=Math.hypot(dx,dy,dz);
+    const hit=raycastWorld(x,y,z,dx/length,dy/length,dz/length,length);
+    return !hit.hit || hit.t >= length-2;
+  };
+  const eye=G.cam.aimOrigin;
+  const clear=open(eye.x,eye.y,eye.z);
+  const range=Math.hypot(eye.x-centre.x,eye.z-centre.z);
+  if (clear && range >= 16 && range <= 64) return {};
+  let flank, best=Infinity;
+  for (const radius of [34,49]) for (let i=0; i<16; i++) {
+    const a=i*Math.PI/8;
+    const x=centre.x+Math.sin(a)*radius, z=centre.z+Math.cos(a)*radius;
+    if (Math.abs(x)>222 || Math.abs(z)>222 || G.terrain.slopeAt(x,z)>.54) continue;
+    const y=G.terrain.heightAt(x,z);
+    const d=Math.hypot(player.x-x,player.z-z)+.35*Math.abs(player.y-y);
+    if (d>=best || !open(x,y+2.7,z)) continue;
+    flank={x,y,z}; best=d;
+  }
+  return { flank };
+}`;
 const RAZOR_STOPS = [[-156, 78], [-154, 76], [-152, 78], [-152, 83], [-152, 90], [-152, 96], [-154, 98], [-154, 106], [-154, 115], [-154, 124], [-160, 130]]
   .map(([x, z]) => ({ x, z }));
 const SHOULDER_AROUND = [{ x: -149, z: 70 }, { x: -158, z: 75 }];
@@ -102,8 +131,10 @@ try {
       progressAt = Date.now();
       bestDistance = Infinity;
     }
-    if (s.route && s.route.distance < bestDistance - 4.5) {
-      bestDistance = s.route.distance;
+    const pursuit = s.mountain?.cores.filter(core => core.open).map(core => core.d) ?? [];
+    const distance = s.route?.distance ?? Math.min(...pursuit);
+    if (distance < bestDistance - 4.5) {
+      bestDistance = distance;
       progressAt = Date.now();
     }
     if (stage !== lastProgress || Date.now() - lastRecord > 9000) {
@@ -747,7 +778,10 @@ async function fightMountain(s) {
   }
   const front = s.mountain.cores.filter(core => /^leg_f/.test(core.id));
   const rear = s.mountain.cores.some(core => /^leg_b/.test(core.id));
-  if (s.rider && s.boss.phase === 1 && !rear && front.some(core => core.d < 79)) {
+  const useSinger = options['ram-legs'] && s.boss.phase === 1;
+  const highForeleg = front.find(core => core.open && !core.planted && core.d <= 70 && core.y - s.y > 10);
+  if (useSinger && (!s.rider || !highForeleg)) { await ramMountainLegs(s); return; }
+  if (!useSinger && s.rider && s.boss.phase === 1 && !rear && front.some(core => core.d < 79)) {
     if (!await phone.pad('jump', 780)) throw new Error('The mount cannot leap off for the next approach.');
     const after = await read();
     phone.log('mountain-leap', { dismounted: !after.rider, position: [after.x, after.y, after.z], layout: s.layout });
@@ -772,35 +806,61 @@ async function fightMountain(s) {
   const add = s.enemy.find((e) => e.d < 5.5 && e.codes.includes('torspawn'));
   if (add && !s.rider) { await fight(s, add); return; }
   const cores = s.mountain.cores.filter((c) => c.open).sort((a, b) => Math.abs(a.d - 39) - Math.abs(b.d - 39) + (a.health - b.health) * 7);
-  const core = cores.find((c) => c.draw.visible && c.d < 62) ?? cores[0];
+  const stable = s.boss.phase === 1 && !rear && !s.rider && cores.find(c => c.planted && c.d >= 23 && c.d <= 63);
+  const core = stable || (useSinger && highForeleg) || cores.find((c) => c.draw.visible && c.d < 62) || cores[0];
   if (!core) {
     if (s.rider && s.boss.phase === 1) await drive(s, s.mountain.root, 600, 'dash');
-    else await delay(220);
+    else {
+      const next = s.mountain.cores.filter(c => /^chest_/.test(c.id)).sort((a, b) => a.d - b.d)[0];
+      if (s.boss.phase === 2 && next?.d > 64) await drive(s, next, 600, 'dash');
+      else await delay(220);
+    }
     return;
   }
-  if (!s.rider && s.boss.phase === 1 && /^leg_f/.test(core.id)) {
-    const dx = core.x - s.mountain.root.x, dz = core.z - s.mountain.root.z;
-    const span = Math.hypot(dx, dz) || 1;
-    const exterior = ((s.x - core.x) * dx + (s.z - core.z) * dz) / span;
-    if (exterior < -5) {
-      const flank = { x: core.x + dx * 32 / span, z: core.z + dz * 32 / span };
-      const next = await phone.page.eval(`G.routes.walk(G.motor.pos, ${JSON.stringify(flank)})[0] ?? null`);
-      await drive(s, next ?? flank, 725, 'dash');
+  if (!s.rider && (/^leg_f/.test(core.id) || s.boss.phase === 2)) {
+    const sight = await phone.page.eval(`(${mountainSight})(${JSON.stringify(core.id)})`);
+    if (sight.flank && dist(s, sight.flank) > 2.5) {
+      const next = await phone.page.eval(`G.routes.walk(G.motor.pos, ${JSON.stringify(sight.flank)})[0] ?? null`);
+      await drive(s, next ?? sight.flank, 685, 'dash');
       return;
     }
   }
-  if (core.d > 62) { await drive(s, core, 720, 'dash'); return; }
+  if (core.d > (s.rider ? 70 : 62)) { await drive(s, core, 720, 'dash'); return; }
   if (s.stance !== 'ranged') {
     if (!await phone.pad('swap')) throw new Error('The armed mount layout cannot draw the bow.');
     await delay(290);
     return;
   }
   if (!s.ads) { await phone.pad('alt'); await delay(220); return; }
-  if (!await aim(s, bowArc(core), .052)) return;
+  if (!await aim(s, bowArc(core, s.aimOrigin), .052)) return;
   const released = await drawMountainCore(core.id);
   if (!released) throw new Error('The Draw control is unavailable at an exposed core.');
-  phone.log('mountain-shot', { id: core.id, health: core.health, mounted: Boolean(s.rider), phase: s.boss.phase, layout: s.layout });
+  phone.log('mountain-shot', { id: core.id, health: core.health, mounted: Boolean(s.rider), phase: s.boss.phase, layout: s.layout, ...released });
   await delay(365);
+}
+
+async function ramMountainLegs(s) {
+  if (s.singer === 'hooked' || s.singer === 'climb' || await phone.point('.sd-ui .w-prompt[data-action="alt"]', 'Hook')) {
+    await hookSinger(s);
+    return;
+  }
+  if (!s.rider) {
+    if (s.singerHead && (s.singerPassHere || dist(s, s.singerHead) < 46)) {
+      if (dist(s, s.singerHead) < 40) await aim(s, s.singerHead, .22);
+      await delay(155);
+    } else await plantCaller(s);
+    return;
+  }
+  const nose = s.singerHead ?? s;
+  const limbs = s.mountain.cores.filter(core => core.open && core.contact)
+    .sort((a, b) => dist(nose, a.contact) - dist(nose, b.contact));
+  const limb = limbs.find(c => c.planted) ?? limbs[0];
+  if (!limb) { await delay(185); return; }
+  const yaw = direction(nose, limb.contact);
+  const turn = wrapped(yaw - s.cam);
+  const distance = dist(nose, limb.contact);
+  const surge = distance > 14 && s.singerStamina > .13 && Math.abs(wrapped(yaw - s.singerHeading)) < .65;
+  await phone.walk(-Math.sin(turn), Math.cos(turn), distance < 19 ? 330 : 555, surge ? 'dash' : '');
 }
 
 function imminentMountainImpact(s) {
@@ -809,8 +869,13 @@ function imminentMountainImpact(s) {
     .sort((a, b) => a.left - b.left)[0];
 }
 
-function bowArc(core, sample, seconds = 0) {
-  const point = { x: core.x, y: core.y + .00095 * core.d * core.d, z: core.z };
+function bowArc(core, origin, sample, seconds = 0) {
+  const height = origin ? core.y - origin.y : 0;
+  const span = origin ? dist(core, origin) : core.d;
+  const speed2 = 72 * 72, gravity = 9.8;
+  const determinant = speed2 * speed2 - gravity * (gravity * span * span + 2 * height * speed2);
+  const lift = determinant > 0 ? (speed2 - Math.sqrt(determinant)) / gravity - height : 0;
+  const point = { x: core.x, y: core.y + Math.max(0, lift), z: core.z };
   if (!sample || seconds < .035 || seconds > .32) return point;
   const dx = core.x - sample.x, dy = core.y - sample.y, dz = core.z - sample.z;
   if (Math.hypot(dx, dy, dz) > 1.5) return point;
@@ -824,20 +889,26 @@ async function drawMountainCore(id) {
   let finger = { x: button.x, y: button.y, id: 1 };
   await phone.release();
   await phone.start([finger]);
-  const finish = Date.now() + 1080;
+  const finish = Date.now() + 1720;
   const nudge = (step, lo, hi) => Math.max(lo, Math.min(hi, Math.max(-18, Math.min(18, step))));
   let sample;
   let sampledAt = 0;
+  let charge = 0;
+  let angle = null;
   try {
     while (Date.now() < finish) {
       await delay(125);
       const live = await read();
       const core = live.mountain?.cores.find((target) => target.id === id);
       if (!core?.open || !live.canPlay || live.panel || imminentMountainImpact(live)) break;
-      const error = aimError(live, bowArc(core, sample, live.time - sampledAt));
+      const error = aimError(live, bowArc(core, live.aimOrigin, sample, live.time - sampledAt));
       sample = core;
       sampledAt = live.time;
-      if (!error || Math.hypot(error.yaw, error.pitch) < .018) continue;
+      charge = live.drawCharge ?? charge;
+      if (!error) continue;
+      angle = Math.hypot(error.yaw, error.pitch);
+      if (charge >= .975 && angle < .072) break;
+      if (angle < .018) continue;
       const delta = phone.lookPixels(error.yaw, error.pitch, live.touch);
       finger = { x: finger.x + nudge(delta.x, 12 - finger.x, phone.w - 12 - finger.x),
         y: finger.y + nudge(delta.y, 12 - finger.y, phone.h - 12 - finger.y), id: 1 };
@@ -846,7 +917,7 @@ async function drawMountainCore(id) {
   } finally {
     await phone.release();
   }
-  return true;
+  return { charge, angle };
 }
 
 async function climbMountain(s) {
@@ -917,7 +988,7 @@ async function plantCaller(s) {
     for (let d = 2; d <= 22; d += 2) for (let i = 0; i < 12; i++) {
       const angle = i * Math.PI / 6;
       const point = {x: x + Math.sin(angle) * d, z: z + Math.cos(angle) * d};
-      if (G.terrain.isLooseSand(point.x, point.z) && G.routes.walk(G.motor.pos, point).length) return point;
+      if (G.terrain.isLooseSand(point.x, point.z) && G.singer.canCallAt?.(point.x, point.z) !== false && G.routes.walk(G.motor.pos, point).length) return point;
     }
     return null;
   })()`);
