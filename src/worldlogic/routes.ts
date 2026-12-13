@@ -8,6 +8,7 @@ import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH,
 import type { Waypoint } from '../quests/questSystem';
 import { watchChuteSpine } from '../world/dressing/watchChute';
 import { ERG_RUNOUT, RAZOR_TRAIL, razorTrailDistance } from '../world/razorTrail';
+import { ROOST, ROOST_LEE_DECKS, ROOST_LEE_HALF_WIDTH, ROOST_LEE_LIP, ROOST_LEE_TOE, roostLeeDistance, roostLeePoint } from '../world/roostDescent';
 import { MIRROR_RADIUS, WELL_RADIUS, waterLevel } from '../world/waterLevel';
 
 export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
@@ -192,7 +193,7 @@ export class Routes {
     } else {
       const climb = this.climbApproach(from, final);
       const surfaceTarget = climb?.[0] ?? final;
-      const descent = this.watchDescent(from, surfaceTarget);
+      const descent = this.roostDescent(from, surfaceTarget) ?? this.watchDescent(from, surfaceTarget);
       const entry = descent.at(-1) ?? from;
       const ride = mounted && !descent.length;
       const erg = this.ergApproach(entry, surfaceTarget, ride);
@@ -317,6 +318,24 @@ export class Routes {
     if (best > 2.8 && !onWatch) return [];
     const a = best < 2.8 ? section : 0;
     return spine.slice(a).map((p, i) => point(p.x, p.z, i === 0 ? 'Take the sand chute down to Lastwater' : 'Follow the chute', p.y, 'surface'));
+  }
+
+  private roostDescent(from: RoutePoint, final: RoutePoint): RoutePoint[] | null {
+    if (final.y > 29 && dist2(final, ROOST) < 17) return null;
+    const run = roostLeeDistance(from.x, from.z);
+    const openSummit = from.y > 30 && dist2(from, ROOST) < 18;
+    const onDecks = from.y > 3 && run > 15 && run < 34 && dist2(from, roostLeePoint(run)) < ROOST_LEE_HALF_WIDTH + 1.2;
+    if (!openSummit && !onDecks) return null;
+    const descent: RoutePoint[] = [];
+    if (openSummit && (run < 13.2 || dist2(from, roostLeePoint(run)) > 2)) {
+      const { x, y, z } = ROOST_LEE_LIP;
+      descent.push(point(x, z, 'Take the marked west descent', y));
+    }
+    for (const deck of ROOST_LEE_DECKS) {
+      if (from.y > deck.y + 2) descent.push(point(deck.x, deck.z, 'Step down to the next hoist deck', deck.y));
+    }
+    descent.push(point(ROOST_LEE_TOE.x, ROOST_LEE_TOE.z, 'Follow the hoist line to the ground'));
+    return descent;
   }
 
   private climbApproach(from: RoutePoint, final: RoutePoint): RoutePoint[] | null {

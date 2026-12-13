@@ -4,9 +4,9 @@ import { ERG_RUNOUT } from '../razorTrail';
 import { ERG_KEYWAY, POI } from '../zone';
 import type { LastwaterLife } from '../../worldlogic/life';
 import type { WorldScript } from '../../worldlogic/world';
-import { QUEST_SITES, UZUR_SCOUT } from '../../worldlogic/sites';
-import { Batch, DUST, M, S, latheGeo, makePropMaterial, sheetGeo } from './kit';
-import { PAL, lanternBody, pot } from './furniture';
+import { ERG_REST, QUEST_SITES, UZUR_SCOUT } from '../../worldlogic/sites';
+import { Area, Batch, DUST, M, S, latheGeo, makePropMaterial, sheetGeo } from './kit';
+import { PAL, campfire, lanternBody, pot } from './furniture';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const TETHER = new THREE.CylinderGeometry(0.024, 0.024, 1, 6);
@@ -96,6 +96,17 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
       cloth.dispose();
     }
   });
+  const rest = new Area('Erg wayfarer’s fire', 348, DUST.sand);
+  campfire(rest, ERG_REST.x, ERG_REST.z, true);
+  rest.props.frame(ERG_REST.x - 1, h(ERG_REST.x - 1, ERG_REST.z), ERG_REST.z, -0.18, () => {
+    for (let i = 0; i < 4; i++) {
+      rest.props.box(-0.23 + Math.sin(i * 1.8) * 0.16, 0.06 + 0.105 * i, -0.41 + 0.29 * (i % 2),
+        0.53 - 0.074 * i, 0.18, 0.81 - 0.1 * i,
+        { surf: S.STONE, color: 0x9b7b5d, color2: 0x644d3c, ground: null, taper: 0.16, ry: i * 0.52 });
+    }
+  });
+  const fire = rest.finish(mesh);
+  fire.visible = false;
   const lamp = prop(mesh, 'lamp keeper’s hand lantern', (b) => {
     lanternBody(b, 0, -0.43, 0, 0.78);
     const handle = new THREE.TorusGeometry(0.112, 0.018, 7, 15, Math.PI);
@@ -145,6 +156,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     age += dt;
     lead.update(dt);
     scoutCord.visible = world.canReturnToUzur;
+    fire.visible = world.ergRestReached;
     const d = life.delivery;
     lamp.visible = life.nightLamp.visible;
     if (lamp.visible) {

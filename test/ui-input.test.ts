@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { skillGesture, slideGesture } from '../src/core/inputGestures';
 import { distinctPins } from '../src/ui/guidance';
-import { enqueueNotice, threatBand, touchPads, type Notice } from '../src/ui/hudPolicy';
+import { enqueueNotice, isEssentialPrompt, threatBand, touchPads, type Notice } from '../src/ui/hudPolicy';
 
 const ready = { danger: true, ride: null, singerFight: false, whip: true, bow: true, ranged: false, skill: true, water: true, call: true, context: false } as const;
+
+describe('touch action prompts', () => {
+  it('keeps a reachable quest action and required talk usable during combat', () => {
+    const speaker = { prompt: 'Talk to Jun Marrow', group: 'npc', requiredTalk: () => true };
+    const conductor = { prompt: 'Set a charged core', group: 'quest' };
+    const rest = { prompt: 'Rest at the Saltcutter Camp', group: 'world' };
+    expect(isEssentialPrompt('interact', speaker.prompt, speaker)).toBe(true);
+    expect(isEssentialPrompt('interact', conductor.prompt, conductor)).toBe(true);
+    expect(isEssentialPrompt('interact', rest.prompt, rest)).toBe(false);
+    expect(isEssentialPrompt('interact', rest.prompt, speaker)).toBe(false);
+    expect(isEssentialPrompt('jump', 'Climb', rest)).toBe(true);
+  });
+});
 
 describe('touch combat and guidance', () => {
   it('keeps the attack, evasion and jump pads within the seven-pad combat limit', () => {

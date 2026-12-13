@@ -13,7 +13,7 @@ import type { QuestGate } from './questGate';
 import type { Weather } from './weather';
 import type { Discovery } from './discovery';
 import {
-  BOARD_SITE, DUNGEON_SITES, FOUND_SITES, QUEST_SITES, REST_SITES, SHOP_SITES, UZUR_SCOUT, type SiteDef,
+  BOARD_SITE, DUNGEON_SITES, ERG_REST, FOUND_SITES, QUEST_SITES, REST_SITES, SHOP_SITES, UZUR_SCOUT, type SiteDef,
 } from './sites';
 import { NPC } from '../world/cast';
 import { groundY, hasItem, settle } from './util';
@@ -121,7 +121,7 @@ export class WorldScript {
       } else this.site(s);
     }
     for (const s of FOUND_SITES) this.site(s);
-    for (const s of REST_SITES) this.site(s);
+    for (const s of REST_SITES) this.site(s, s.id === ERG_REST.id ? { enabled: () => this.canRestAtErg() } : {});
     for (const s of DUNGEON_SITES) {
       if (s.kind === 'dungeon_enter') {
         this.site(s, {
@@ -170,6 +170,20 @@ export class WorldScript {
     return ['legs', 'chest', 'crown'].includes(step) && !!G.uzur?.canResumeAtEdge && !G.trials?.current;
   }
 
+  get ergRestReached(): boolean {
+    const q = G.quests;
+    const id = 'main_03_first_voice';
+    const step = q?.currentStep(id)?.id;
+    return !!q?.isDone(id) || step === 'light' || step === 'report' || (step === 'spire_fight' && q.objectiveDone(id, 0));
+  }
+
+  private canRestAtErg(): boolean {
+    if (!this.ergRestReached || G.combat?.inCombat || G.threats?.count || G.trials?.current) return false;
+    const { x, z } = ERG_REST;
+    const y = groundY(x, z);
+    return !(G.actors?.inRadius?.(x, z, 19, (a) => a.faction === 'hostile' && a.alive && Math.abs(a.pos.y - y) < 8).length);
+  }
+
   private followScout(): boolean {
     if (!this.canReturnToUzur || this.scoutFade > 0) return false;
     this.scoutFade = 0.46;
@@ -212,7 +226,7 @@ export class WorldScript {
     const y = s.y ?? groundY(x, z);
     const fx = (kind: string, scale = 1, dy = 1) => G.events?.emit('fx:spawn', { kind, x, y: y + dy, z, scale });
     switch (s.kind) {
-      case 'bed': case 'campfire': return this.rest(x, z);
+      case 'bed': case 'campfire': return (s.id !== ERG_REST.id || this.canRestAtErg()) && this.rest(x, z);
       case 'spire':
         if (s.id === 'spire_glass') {
           G.story?.set('glass_key_placed');

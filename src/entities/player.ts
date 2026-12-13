@@ -17,13 +17,35 @@ import { Actor, type HitInfo, type HitResult } from './actor';
 import { PLAYER_START, TOWN } from '../world/zone';
 import { huntApproach, huntHints } from '../enemies/director';
 import { respawnSpot } from './unstuck';
-import { findOpenGround, onTerrain } from '../core/openGround';
+import { findOpenGround, HERO, onTerrain, reachFrom, type Spot } from '../core/openGround';
 import { requestSave, type SaveHandler } from '../rpg/save';
-import { REST_SITES } from '../worldlogic/sites';
+import { ERG_REST, REST_SITES } from '../worldlogic/sites';
 import { COMBAT_TUNING as T } from '../combat/tuning';
 import { emit, haptic, hitStop, shake, slowMo } from '../combat/util';
 
 const _p = new THREE.Vector3();
+const visitedStop = (id: string) => `visited_rest:${id}`;
+
+function reachedRest(id: string): boolean {
+  if (G.story?.get?.(visitedStop(id)) === true) return true;
+  const found = (poi: string) => G.discovery?.isFound?.(poi) === true;
+  // Envelope 3 initially had no separate record of using a camp. Reuse the saved
+  // discoveries with an earned-height check for the Roost.
+  switch (id) {
+    case 'lastwater':
+    case 'rest_lastwater': return found('lastwater');
+    case 'rest_broken_caravan': return found('broken_caravan');
+    case 'rest_saltcutters': return found('salt_camp');
+    case 'rest_listeners': return found('listeners');
+    case ERG_REST.id: return !!G.worldState?.ergRestReached;
+    case 'rest_roost': {
+      const quest = 'main_04_bones';
+      const step = G.quests?.currentStep?.(quest)?.id;
+      return found('kite_roost') && (!!G.quests?.isDone?.(quest) || ['ysolde', 'barbs', 'marrow', 'hold'].includes(step ?? ''));
+    }
+    default: return false;
+  }
+}
 
 export class Player extends Actor {
   kind = 'player';
@@ -80,6 +102,7 @@ export class Player extends Actor {
         const m = G.motor;
         if (m && !G.trials?.current && REST_SITES.some(site => site.id === p.id)) {
           this.lastStop = p.id;
+          G.story?.set?.(visitedStop(p.id), true);
           if (p.id === 'rest_lastwater') this.townKnown = true;
           this.setRespawn(m.pos.x, m.pos.z, m.yaw);
         }
@@ -100,17 +123,31 @@ export class Player extends Actor {
       reset,
       load: (data, { sameWorld }) => {
         reset();
-        if (!sameWorld || !data || typeof data !== 'object') return;
+        if (!data || typeof data !== 'object' || Array.isArray(data)) return;
         const { stop, town } = data as { stop?: unknown; town?: unknown };
+        if (typeof stop !== 'string') return;
         const site = REST_SITES.find(s => s.id === stop);
         if (stop !== 'lastwater' && !site) return;
-        // Camps are settled onto walkable terrain by the live site registry.
-        const { x, z } = site ? G.interact?.get?.(site.id) ?? site : TOWN;
-        const spot = findOpenGround(x, G.terrain.heightAt(x, z), z, 6, site?.kind === 'campfire' ? 1.5 : 0, onTerrain);
+        if (stop === ERG_REST.id && !G.worldState?.ergRestReached) return;
+        const entry = site && G.interact?.get?.(site.id);
+        if (site && G.interact && (!entry || entry.kind !== site.kind || entry.removed)) return;
+        if (!sameWorld && (!reachedRest(stop) || (site && !entry))) return;
+        // Camps are settled onto walkable terrain by the live site registry. Coordinates in
+        // the file cannot move a stop, even after the position of its fixed site changes.
+        const { x, z } = entry ?? site ?? TOWN;
+        const origin = { x, y: G.terrain.heightAt(x, z), z };
+        const fromSite = !sameWorld && entry ? reachFrom(origin) : null;
+        const radius = !sameWorld && entry ? Math.min(6, entry.radius) : 6;
+        const safe = (p: Spot) => onTerrain(p) && (!fromSite || fromSite(p)) && !G.actors?.list?.some(a => {
+          if (a === this || !a.alive || a.pos.y > p.y + this.height || a.pos.y + a.height < p.y) return false;
+          const r = a.faction === 'hostile' ? 12 : a.radius + HERO.radius + 0.25;
+          return (a.pos.x - p.x) ** 2 + (a.pos.z - p.z) ** 2 < r * r;
+        });
+        const spot = findOpenGround(x, origin.y, z, radius, site?.kind === 'campfire' ? 1.5 : 0, safe);
         if (!spot) return;
         const yaw = site ? Math.atan2(spot.x - x, spot.z - z) : 0;
         this.lastStop = site?.id ?? 'lastwater';
-        this.townKnown = town === true || !site || site.id === 'rest_lastwater';
+        this.townKnown = (town === true && (sameWorld || reachedRest('lastwater'))) || !site || site.id === 'rest_lastwater';
         this.setRespawn(spot.x, spot.z, yaw);
         G.motor.teleport(spot.x, spot.y, spot.z, yaw);
         this.syncFromSystems();

@@ -10,6 +10,7 @@ import { CLIMBS, climbFoot } from '../climbs';
 import { raycastWorld } from '../../core/physics';
 import { Area, M, S, DUST, curve, cylGeo, sheetGeo, tubeGeo } from './kit';
 import { PAL, banner, cairn, campfire, fence, goods, lanternBody, palm, rack, reeds, signpost, tent } from './furniture';
+import { buildRoostDescent } from './roostDescent';
 import { makeWater } from './water';
 
 const BONE = 0xe2d8c0, BONE_D = 0xa89c84, GLASS = 0xa8e0d4, GLASS_D = 0x4a7a78;
@@ -300,6 +301,7 @@ export function buildSetPieces(parent: THREE.Object3D): void {
   listeners(wild);
   climbStages(wild, 'farseer');
   climbStages(wild, 'roost');
+  buildRoostDescent(parent);
   oases(wild, parent, r);
   scatter(wild, r);
   wild.finish(parent);

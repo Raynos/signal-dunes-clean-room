@@ -23,6 +23,13 @@ One localStorage key, `signal-dunes.save.v2`, holds one envelope:
   coordinates never enter this section. Resolve the current site on load, find
   open ground within 6 m, and leave at least 1.5 m around a fire. If no valid
   stop is available, keep the gate. New Game clears the stop and town visit.
+- After a world change, a visited rest ID can still resolve at its current
+  registered location. The candidate has to be within the current site's reach
+  and reachable from the site, supported by open ground, and clear of bodies
+  and nearby hostiles. A rest records its visit when used. Older saves can
+  prove certain visits with discovery and quest progress. The Roost needs
+  both discovery and completed ascent. Missing evidence or blocked ground
+  leaves the start at the wreck.
 - An interrupted postgame memory has a separate checked return on the ground
   by the rubbing. It takes precedence on arrival and preserves the rest stop.
 - Envelope 2 migrates on read. Only a recorded Lastwater discovery establishes
@@ -46,8 +53,10 @@ Sleeper's moving rock (kinematic). Nobody bumps it by hand: change the world
 and the stamp changes by itself.
 
 On load, a section gets `{ sameWorld }`. Progress always loads. Saved
-places load only when the stamp matches; otherwise the camel stays at her
-pen, the Sleeper wakes on its own ledge and the hero starts at the gate.
+coordinates load only when the stamp matches. After a change the camel stays
+at her pen and the Sleeper wakes on its own ledge. Continue resolves an
+eligible named rest against the current world after quest and discovery data
+load and before checking for a memory return.
 
 ## The rules
 

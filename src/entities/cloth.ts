@@ -193,12 +193,15 @@ export class ClothSheet {
         const u=i/(cols-1)*2-1, k=(j*cols+i)*3;
         if(cut==='skirt') {
           const a=u*(1.53-.14*v)+.038*Math.sin(8*v+u*4);
-          const fold=(.01+.018*v)*Math.sin(12.9*a+v*2+v*gust*.22);
-          const hem=(-.05*u+.018*Math.sin(7*a))*v*v;
-          const flare=.093*v+.025*Math.sin(v*3.4);
-          _a.set(Math.sin(a)*(.164+flare+fold),
-            .045-t+hem+t*run*.14*v,
-            .008+Math.cos(a)*(.122+flare*.72+fold)+(.044+.25*run)*v*v);
+          // The first finger of cloth lies flat under the load-bearing
+          // strap. Folds start below the belt, easing out to a bias cut.
+          const spread=Math.min(1,3.75*v);
+          const fold=(.002+.012*spread+.016*v)*Math.sin(12.9*a+v*2+v*gust*.22);
+          const hem=(.10*u+.020*Math.sin(7*a))*v*v;
+          const flare=.122*v+.017*Math.sin(v*3.4);
+          _a.set(Math.sin(a)*(.153+flare+fold),
+            .004-t+hem+t*run*.14*v,
+            .007+Math.cos(a)*(.112+flare*.64+fold)+(.058+.24*run)*v*v);
         } else {
           const left = cut==='left';
           const windX = this.wind.x*(.35+.31*Math.min(1,w.y+.4)+.07*gust);

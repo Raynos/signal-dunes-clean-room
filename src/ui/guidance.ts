@@ -4,6 +4,7 @@ export interface Pin {
   x: number;
   y?: number;
   z: number;
+  near?: number;
   label: string;
   kind: string;
   questId: string;
@@ -39,7 +40,7 @@ export function distinctPins(pins: readonly Pin[], max = 1): Pin[] {
 }
 
 export function routeTo(pin?: Pin): RouteView | undefined {
-  if (pin) return G.routes?.routeTo({ x: pin.x, y: pin.y, z: pin.z, name: pin.label, id: pin.questId });
+  if (pin) return G.routes?.routeTo({ x: pin.x, y: pin.y, z: pin.z, near: pin.near, name: pin.label, id: pin.questId });
   return G.routes?.tracked?.();
 }
 

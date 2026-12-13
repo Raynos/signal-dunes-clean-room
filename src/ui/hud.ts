@@ -13,7 +13,7 @@ import { ICONS, icon, iconKey } from './icons';
 import { POI_COLOR, drawIcon } from './zoneMap';
 import { Cell, Flags, clamp01, el, esc, replay } from './dom';
 import type { UI } from './index';
-import { NOTICE_DURATION, enqueueNotice, noticePriority, threatBand, touchPads, type Notice, type TouchPad } from './hudPolicy';
+import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, threatBand, touchPads, type Notice, type TouchPad } from './hudPolicy';
 import { distinctPins, floorName, primaryPin, routeTo, type Pin, type RouteView } from './guidance';
 
 interface Btn {
@@ -376,7 +376,7 @@ export class Hud {
         if (action !== 'interact') delete this.prompt.dataset.gesture;
       }
       this.promptText = p.text ?? '';
-      this.promptF.set('actionable', action !== 'interact' || /caller|crown|heart|hook|hold on|mount|dismount|leap off/i.test(this.promptText));
+      this.promptF.set('actionable', isEssentialPrompt(action, this.promptText, G.interact?.nearest));
       this.trackerDirty = true;
       this.promptF.set('on', !!p.text);
     });
@@ -438,7 +438,7 @@ export class Hud {
       this.activeTime = Math.max(4, this.activeTime);
     });
     ev.on('singer:breach', (p) => this.caption('Singer breaking the surface', p));
-    ev.on('player:grapple', (p) => { if (p.phase === 'latch') this.caption('The lash catches'); });
+    ev.on('player:grapple', (p) => { if (p.phase === 'latch') this.caption('The lash catches', undefined, 'grapple'); });
   }
 
   // ============================================================================== feeds
@@ -911,7 +911,7 @@ export class Hud {
     const cart = G.happenings?.caravan;
     const eventTitle = event?.title ?? (cart ? 'Caravan Under Attack' : '');
     const participants = Array.isArray(cart?.participants) ? cart.participants.length : Number(cart?.participants ?? 0);
-    const detail = cart?.flank ? String(cart.flank) + ' flank' : event?.objectives?.find((o: any) => !o.done)?.text ?? '';
+    const detail = cart?.flank ?? event?.objectives?.find((o: any) => !o.done)?.text ?? '';
     const condition = Number(cart?.condition);
     const wagon = Number.isFinite(condition) ? `<small>Wagon ${Math.round(condition)}%</small><meter aria-label="Wagon condition" min="0" max="100" value="${Math.max(0, Math.min(100, condition))}"></meter>` : '';
     const defending = participants > 0 ? `<small>${participants} defending${this.ui.layout === 'desktop' && Array.isArray(cart?.participants) ? ` · ${cart.participants.slice(0, 2).map((p: { name: string }) => esc(p.name)).join(', ')}` : ''}</small>` : '';
@@ -1060,12 +1060,13 @@ export class Hud {
     return Math.atan2(Math.sin(angle), Math.cos(angle));
   }
 
-  caption(text: string, point?: { x: number; z: number }) {
+  caption(text: string, point?: { x: number; z: number }, cue?: 'grapple') {
     if (point && G.motor && Math.hypot(point.x - G.motor.pos.x, point.z - G.motor.pos.z) > 105) return;
     if (point) {
       const angle = this.direction(point);
       text += Math.abs(angle) > 2.1 ? ' · behind' : angle < -0.38 ? ' · left' : angle > 0.38 ? ' · right' : ' · ahead';
     }
+    this.captions.toggleAttribute('data-grapple', cue === 'grapple');
     this.captionText = text;
     this.captionT = 2.4;
   }

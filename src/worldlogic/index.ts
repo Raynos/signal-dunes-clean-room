@@ -83,10 +83,8 @@ export function initWorldLogic(): WorldLogic {
   }
   if (G.terrainMesh) dressSleeperScar = buildSleeperScar(G.terrainMesh);
   const social = new DesertSocial(interact, routes);
-  const trials = new Memories();
   const sideScenes = new SideScenes(interact, routes);
   if (G.scene && G.terrain) dressRoadStory = buildRoadStory(G.scene, G.happenings ?? null, sideScenes, world);
-  wl = { interact, gate, npcs, discovery, weather, targets, world, routes, life, social, trials, sideScenes, cheat };
 
   G.interact = interact;
   G.npcs = npcs;
@@ -97,18 +95,9 @@ export function initWorldLogic(): WorldLogic {
   G.routes = routes;
   G.life = life;
   G.social = social;
-  G.trials = trials;
   G.sideScenes = sideScenes;
   G.cheat = cheat;
   G.debugJump = debugJump;
-
-  const ev = G.events;
-  if (ev) {
-    ev.on('ui:open', (p) => { panel = p.panel; });
-    ev.on('shop:open', () => { shopOpen = true; });
-    ev.on('shop:close', () => { shopOpen = false; });
-    ev.on('player:respawn', () => { callerHeld = 0; });
-  }
 
   registerSave('worldlogic', {
     save: () => ({ discovery: discovery.serialize(), weather: weather.serialize(), social: social.serialize() }),
@@ -135,6 +124,20 @@ export function initWorldLogic(): WorldLogic {
       npcs.resync();
     },
   });
+  // Continue resolves a named stop after discovery. The memory can then override arrival.
+  const rest = G.player?.restSave?.();
+  if (rest) registerSave('rest', rest);
+  const trials = new Memories();
+  G.trials = trials;
+  wl = { interact, gate, npcs, discovery, weather, targets, world, routes, life, social, trials, sideScenes, cheat };
+
+  const ev = G.events;
+  if (ev) {
+    ev.on('ui:open', (p) => { panel = p.panel; });
+    ev.on('shop:open', () => { shopOpen = true; });
+    ev.on('shop:close', () => { shopOpen = false; });
+    ev.on('player:respawn', () => { callerHeld = 0; });
+  }
   return wl;
 }
 
