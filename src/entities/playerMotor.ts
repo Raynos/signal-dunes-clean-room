@@ -747,6 +747,8 @@ export class PlayerMotor implements PlayerMotorApi {
       this.vel.set(_vPre.x * keep, 0, _vPre.z * keep);
       this.setState('ground');
     }
+    // Landing observers need this contact, not the previous frame in mid-air.
+    this.writeOut();
     this.landImpact = impact;
     this.sinceLand = 0;
     this.emit('player:land', { impact, surface: this._surface });
@@ -989,6 +991,10 @@ export class PlayerMotor implements PlayerMotorApi {
       if(t>=1) {
         this.endGrapple();
         this.plantFeet(stand,G.uzur.shoulder.normal,this.yaw);
+        // Relative arrival speed of the last short arc, in metres per second.
+        this.landImpact=.22*Math.PI/.21;
+        this.sinceLand=0;
+        this.emit('player:land',{impact:this.landImpact,surface:this._surface});
       }
       return;
     }
@@ -1473,6 +1479,8 @@ export class PlayerMotor implements PlayerMotorApi {
     this.syncBody();
     this.pos.copy(feet);
     this.lastOut.copy(feet);
+    this._surface='rock';
+    this.gLoose=false;
     this.groundNormal.copy(normal);
     this.gN.copy(normal);
     this.gDist = 0;
