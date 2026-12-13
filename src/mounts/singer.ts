@@ -1689,11 +1689,13 @@ export class Singer extends Actor {
       // Nothing else on screen says how to get off: shown as the ride starts, then now and again.
       text = this.modeT < 8 || this.modeT % 45 > 39 ? 'Hold Jump to leap off' : null;
       action = 'jump';
-    } else if (m && this.rideable && m.state !== 'external' && m.state !== 'dead' && this.surfaced > 0.05) {
+    } else if (m && this.rideable && m.state !== 'external' && m.state !== 'dead' &&
+        m.state !== 'grapple' && !G.combat?.aimedAtGrip && this.surfaced > 0.05) {
       const k = this.hookCandidate(m.pos.x, m.pos.y, m.pos.z);
       if (k >= 0 && this.hasItem('singer_hook')) text = 'Hook the Singer';
     }
-    // Fallback whip input (if combat has not called tryHook itself this frame).
+    // Only a visible hook prompt may use this press. A targeted ledge
+    // holds the same button until release, even during a second pass.
     const inp = G.input;
     if (text === 'Hook the Singer' && inp && !G.paused && inp.pressed('alt') && m) {
       if (this.tryHook(m.pos) === 'hooked') {
