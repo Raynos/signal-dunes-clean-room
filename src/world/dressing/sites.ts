@@ -164,6 +164,53 @@ function standingStones(A: Area, x: number, z: number, n: number, r: number, h: 
   }
 }
 
+// The Singer ploughs right over this receiver. Bed five sets of old
+// brass teeth in the bank. There is no plinth to stand inside or drag
+// the courier through. Each course follows the actual grade of the dune.
+export function callerDish(A:Area,x:number,z:number) {
+  const b=A.props, step=Math.PI*2/60;
+  const face=(inner:number,outer:number,h0:number,h1:number,color:number,surf:number,
+    segment=60, gap=0, glow=0, count=60)=>{
+    const pos:number[]=[], idx:number[]=[], rgb:number[]=[];
+    const p=(a:number,r:number,lift:number,value:number)=>{
+      const px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;
+      pos.push(px,A.h(px,pz)+lift,pz);
+      rgb.push(value,value,value);
+    };
+    for(let i=0;i<60;i+=segment) {
+      const base=pos.length/3;
+      const wear=.86+.13*Math.cos(i*7.131);
+      for(let j=0;j<=count;j++){
+        const a=(i+j)*step+(j===0?gap:j===count?-gap:0);
+        p(a,inner,h0,.83*wear);
+        p(a,outer,h1,wear);
+        if(j) {
+          const k=base+2*j;
+          idx.push(k-2,k,k-1,k-1,k,k+1);
+        }
+      }
+    }
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(rgb,3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    b.add(g,null,{color,surf,glow,ground:null});
+  };
+  face(.01,.32,.016,.028,0x463c38,S.STONE);
+  face(.32,.42,.028,.054,0xcfa968,S.METAL);
+  face(.42,.61,.054,.032,0x48504a,S.METAL);
+  face(.61,.96,.032,.04,0x915f38,S.METAL,6,.014,0,6);
+  face(.96,1.24,.04,.028,0x494442,S.STONE);
+  face(1.24,1.28,.028,.056,0xd4b36f,S.METAL);
+  face(1.28,1.51,.056,.032,0xac9270,S.STONE,5,.018,0,5);
+  face(1.51,1.63,.032,-.065,0x786350,S.STONE,5,.018,0,5);
+  face(.49,.555,.06,.06,0x79d3bd,S.GLASS,12,.015,.48,7);
+  face(.68,.926,.049,.055,0x442616,S.METAL,3,.011,0,1);
+  face(1,1.21,.057,.042,0xe4b766,S.METAL,12,.05,0,3);
+  face(1.04,1.154,.072,.068,0x78d9cb,S.GLASS,12,.088,.64,3);
+}
+
 function conductor(A: Area, x: number, z: number) {
   const b = A.props, y = A.h(x, z);
   b.cyl(x, y - 0.5, z, 0.9, 1.2, 1.3, { seg: 6, color: STONE_D, surf: S.STONE, ground: y });
@@ -262,8 +309,7 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
     }
     if (it.kind === 'caller') {
       standingStones(A, it.x, it.z, 9, 7.5, 1.5, 3);
-      b.cyl(it.x, A.h(it.x, it.z) - 0.4, it.z, 1.6, 1.3, 0.9, { seg: 9, color: STONE_D, surf: S.STONE, ground: A.h(it.x, it.z) });
-      b.cyl(it.x, A.h(it.x, it.z) + 0.5, it.z, 1.2, 1.2, 0.06, { seg: 9, color: 0xe8c890, surf: S.STONE, glow: 0.5, ground: null });
+      callerDish(A,it.x,it.z);
       continue;
     }
     if (it.kind === 'spire_conductor') { conductor(A, it.x, it.z); continue; }

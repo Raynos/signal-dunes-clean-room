@@ -9,6 +9,28 @@ import { clamp, damp, smoothstep } from '../core/math';
 const rotation = {x:0,y:0,z:0,w:1};
 const vec = new THREE.Vector3(), candidate = new THREE.Vector3();
 const tries = [[1,.15],[0,0],[1,.3],[0,.22],[1,.48],[0,.47],[0,.73]];
+
+/** A pull can descend a dune while the high shoulder ray still sees
+ * open sky. Measure the highest angle from the boots to the sand under
+ * the desired arm. Leave room for the metal set flush in the Caller. */
+export function towClearance(feet:THREE.Vector3, eye:THREE.Vector3,
+  terrain:{heightAt(x:number,z:number):number}) {
+  const dx=eye.x-feet.x,dz=eye.z-feet.z;
+  const span=Math.hypot(dx,dz);
+  if(span<1)return 0;
+  const y=feet.y+.062;
+  const angle=Math.atan2(eye.y-y,span);
+  const count=Math.min(48,Math.ceil(span/.32));
+  let slope=0;
+  for(let j=1;j<=count;j++) {
+    const t=j/count;
+    const ground=terrain.heightAt(feet.x+dx*t,feet.z+dz*t);
+    slope=Math.max(slope,(ground-y)/(t*span));
+  }
+  if(slope<=0)return 0;
+  return clamp((Math.atan(slope)+.044-angle)*1.08,0,.54);
+}
+
 export class CameraArm {
   private lens?: Ball;
   private shoulder = 1;
@@ -52,7 +74,7 @@ export class CameraArm {
   }
 
   solve(origin: THREE.Vector3, anchor: THREE.Vector3, forward: THREE.Vector3, right: THREE.Vector3,
-    shoulder: number, reach: number, dt: number, out: THREE.Vector3) {
+    shoulder: number, reach: number, dt: number, out: THREE.Vector3, tow = 0) {
     const c = G.camera;
     const corners = c.near * Math.hypot(1,Math.tan(c.fov*Math.PI/360)*Math.hypot(1,c.aspect));
     const r = Math.max(.22,Math.ceil(corners*20)/20);
@@ -67,6 +89,7 @@ export class CameraArm {
     this.offset.copy(forward).multiplyScalar(-reach);
     const start = this.start;
     this.place(out,1,0);
+    const overBank=tow>0&&G.motor&&G.terrain ? tow*towClearance(G.motor.pos,out,G.terrain) : 0;
     const full = start.distanceTo(out);
     let best = this.free(start,out);
     let tilt = 0, side = 1;
@@ -85,6 +108,12 @@ export class CameraArm {
       }
     }
     const init = this.length<=0;
+    if(tow>0 && !init) {
+      // Gain the ridge quickly, then relax through the leap. The head
+      // ray is still authoritative if a wall requires an earlier lift.
+      const target=overBank*(1-up);
+      tilt=Math.max(tilt,damp(this.raise,target,target>this.raise?29:7.5,dt));
+    } else tilt=Math.max(tilt,overBank*(1-up));
     this.shoulder = init ? side : damp(this.shoulder,side,11,dt);
     this.raise = init ? tilt : this.raise + clamp(tilt-this.raise,-1.65*dt,2.5*dt);
     this.place(out,this.shoulder,this.raise);

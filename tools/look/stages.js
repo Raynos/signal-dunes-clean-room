@@ -716,7 +716,7 @@ MEDIA_SHOTS.push({
     const g=A.g,S=g.singer;
     A.story(this.story);
     A.clear();g.cheat.mounts();A.god(true);
-    const x=-190.8, z=30.38;
+    const [x,z]=this.origin??[-190.8,30.38];
     A.place(x,z,0);
     await M.frames(2);
     if(!g.rpg.hasItem('singer_hook'))g.rpg.addItem('singer_hook');
@@ -731,7 +731,7 @@ MEDIA_SHOTS.push({
       if(result==='hooked')break;
     }
     if(S.mode!=='hooked')throw Error('no tow '+S.mode+' '+JSON.stringify([attempts,g.motor.pos,S.headPos]));
-    await M.frames(32);
+    await M.frames(this.lead??32);
   },
   async take(key,M,A){
     const g=A.g,S=g.singer, rider=g.motor.pos;
@@ -772,6 +772,46 @@ MEDIA_SHOTS.push({
       pos:rider.toArray(),song:S.song,open:S.mouthOpen,eye:g.camera.position.toArray()};
   }
 });
+
+// The camera arm tests collision. These rays separately test the rendered
+// dressing, including harmless ground trim which has no physics collider.
+for(const [id,origin] of [['towpath',[-190.8,30.38]],['caller',[-196,30]]]) {
+  MEDIA_SHOTS.push({
+    id:'proof/'+id, origin,lead:1,hour:'golden',story:'main_05_undertow:ride',
+    sequence:[2,10,20,29,36,44,57,72,89,105,121,140,159,180],
+    setup:MEDIA_SHOTS.find(s=>s.id==='proof/undertow').setup,
+    async take(key,M,A){
+      const g=A.g, T=g.THREE, e=g.camera.position, m=g.motor.pos;
+      const meshes=[];
+      g.scene.traverseVisible(o=>{if(o.isMesh&&/^(sites|wilds|heights|trail|erg):/.test(o.name))meshes.push(o)});
+      const ray=new T.Raycaster(), v=new T.Vector3(), n=new T.Vector3();
+      const samples=[];
+      for(let i=(this.prev??1)+1;i<=key;i++){
+        await M.step(1);
+        const sample={frame:i,mode:g.singer.mode,boom:g.cam.boom,tilt:g.cam.arm.raise};
+        let worst=-Infinity;
+        for(let j=1;j<48;j++){
+          const t=j/48;
+          const y=m.y+.13+(e.y-m.y-.13)*t;
+          worst=Math.max(worst,g.terrain.heightAt(m.x+(e.x-m.x)*t,m.z+(e.z-m.z)*t)-y);
+        }
+        sample.bank=worst;
+        for(const [name,height] of [['foot',.13],['belt',.92],['head',1.59]]){
+          v.set(m.x,m.y+height,m.z);
+          n.subVectors(v,e);
+          ray.far=n.length()-.06;
+          ray.set(e,n.normalize());
+          const hit=ray.intersectObjects(meshes,false)[0];
+          if(hit) sample[name]=[hit.object.name,...hit.point.toArray()];
+          if(name==='foot') sample.y=v.project(g.camera).y;
+        }
+        samples.push(sample);
+      }
+      this.prev=key;
+      return {samples,eye:e.toArray(),feet:m.toArray(),boom:g.cam.boom,meshes:meshes.map(o=>o.name)};
+    },
+  });
+}
 
 // Recreate the two exterior cameras that lost the road during live touch
 // play. Use the clock between keys, with the same wind, then run past dusk.
