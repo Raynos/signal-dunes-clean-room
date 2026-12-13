@@ -1388,6 +1388,9 @@ export class Singer extends Actor {
   /** Segment index the whip can catch from here: >= 0, -1 out of range, -2 in range but under the sand. */
   private hookCandidate(px: number, py: number, pz: number): number {
     const T = SINGER_TUNING;
+    // A broadside can pass under a released rib. Aim and Lash remain
+    // available on the footrest. A hook is possible again after leaving it.
+    if (G.uzur?.onBoard) return -1;
     if (this.mode === 'called' && this.cradle === 'dive') return -2;
     let best = -1, bestD = Infinity, submerged = false;
     for (let k = T.hookSegMin; k <= T.hookSegMax; k++) {

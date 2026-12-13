@@ -1275,7 +1275,9 @@ MEDIA_SHOTS.push({
   }
 });
 
-// Eastern retry. These are the yaw, sand and timing of a played attempt.
+// Eastern retry, original save. The cliff-safe bow turns the other
+// way. Rotate the launch point with the elbow and keep the same 1.28 s
+// lead on its first rise.
 // Let the first roar lift the landing by a further twenty metres. Record
 // how close the camera came even on frames between the exposures.
 MEDIA_SHOTS.push({
@@ -1288,9 +1290,9 @@ MEDIA_SHOTS.push({
     u.restore({state:'awake',broken:u.cores.map(c=>c.def.id),
       x:16.759464,z:-131.916284,yaw:2.042179});
     u.startFight();
-    if(!await M.until(()=>u.move==='enter3' && u.moveT>=12.72,1260))throw Error('no rise');
+    if(!await M.until(()=>u.move==='enter3' && u.moveT>=5.22,1260))throw Error('no rise');
     const b=this.b=u.shoulder.find('elbow_r');
-    m.teleport(-66.75,g.terrain.heightAt(-66.75,-64)+.08,-64);
+    m.teleport(-83.97,g.terrain.heightAt(-83.97,-169.86)+.08,-169.86);
     let aiming=true;
     g.stage.update.push(()=>{
       if(!aiming)return;
