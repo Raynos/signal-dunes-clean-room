@@ -577,6 +577,7 @@ ${market ? 'uniform sampler2D uMarket; uniform float uMarketBase; uniform vec3 u
     float hit = ${market ? 'uRipple.z * (1.-smoothstep(.117,.18,distance(wp.xz,uRipple.xy)))' : '0.'};
     float phase = r*22.-uTime*18.;
     float wave = hit*cos(phase+1.5*sin(wp.z*32.))*(1.-.77*r);
+    wave += .16*sin(17.*wp.z+36.*wp.x-.79*uTime)*(1.-wall);
     vec2 slant = normalize(xy+vec2(.0001,0.))*(.28*wave-.37*wall);
     vec3 rd = reflect(-Vw,normalize(vec3(slant.x,1.,slant.y)));
     float skyK = smoothstep(.12,.61,rd.y + .113*(nB.r-.56));
@@ -587,7 +588,7 @@ ${market ? 'uniform sampler2D uMarket; uniform float uMarketBase; uniform vec3 u
     float fleck = hit*(1.-smoothstep(.09,.35,r))*(.7+.3*sin(phase));
     c = mix(c*vec3(.76,.83,.74),vec3(.198,.074,.036),1.-skyK);
     c *= (.71 + .32*wave - .51*wall);
-    totalEmissiveRadiance += sky*(.051+.23*fr+.18*skyK+.13*wave+.31*ring+.54*fleck)
+    totalEmissiveRadiance += sky*(.082+.23*fr+.19*skyK+.113*wave+.103*ring+.44*fleck)
       + uSunColor*(glint*.71+.033*ring+.14*fleck);
     dustK = 0.;
   } else if (st < 6.5) {

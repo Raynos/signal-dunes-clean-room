@@ -15,13 +15,13 @@ export const ceramicSurface = /* glsl */ `
     vec4 grog = texture2D(uNoiseTex,q * vec2(71.,39.8) + .27 * grit.gb);
     float closeK = 1. - smoothstep(.012,.041,max(fwidth(q.x),fwidth(q.y)*.51));
     float oxide = .57 * slip.r + .26 * fire.g + .17 * grit.a;
-    c *= .67 + .69 * oxide + .64 * (grit.r - .51) + .79 * (grog.a - .52);
+    c *= .713 + .69 * oxide + .51 * (grit.r - .51) + .49 * (grog.a - .52);
     c = mix(c, c * vec3(.69,.5,.48), .84 * smoothstep(.44,.77,slip.b*.51+fire.r*.54));
     float wheel = h * 26. + (slip.r - .5) * .45 + .18*(fire.b-.5);
     float turns = cos(tau * wheel) * clamp(1. - 1.6 * fwidth(wheel), 0., 1.);
     c *= 1. + turns * (.044+.09*(slip.a-.53));
     float salt = smoothstep(.631,.792,.48 * grit.b + .21 * fire.a + .38 * grog.r) * closeK;
-    float pore = smoothstep(.604,.774,grit.g*.53+grog.b*.62)*closeK;
+    float pore = smoothstep(.631,.809,grit.g*.53+grog.b*.62)*closeK;
     float rim = smoothstep(.921,.976,h + .034 * (grit.g - .5));
     float chip = smoothstep(.515,.74,.73*grog.g+.37*fire.b)*rim*closeK;
     float wet = .08 + .21 * smoothstep(.42,.69,slip.a);
@@ -49,11 +49,13 @@ export const ceramicSurface = /* glsl */ `
     }
     c *= 1. - .4*pore - .14*rim;
     c = mix(c, vec3(.569,.358,.19)*(.65+grit.r), min(.76,chip*.77 + salt*.49));
-    float cavity = .103 + .897 * (1.-smoothstep(.007,.402,depth));
+    float cavity = .317 + .683 * (1.-smoothstep(.025,.446,depth));
     c *= cavity;
+    // The clay opposite the opening catches diffuse light from the rim.
+    totalEmissiveRadiance += uAmbSky*vec3(.126,.049,.024)*smoothstep(.017,.29,depth);
     float relief = (.0015*fire.r+.0024*grit.g+.0014*grog.b+.00038*turns-.0016*pore-.003*chip)
       * closeK * (1.-.63*wet);
-    normal=wornNormal(normal,-vViewPosition,relief,.63,.34);
+    normal=wornNormal(normal,-vViewPosition,relief,.32,.193);
     vec3 N=normalize((vec4(normal,0.)*viewMatrix).xyz);
     float shine = pow(max(0.,dot(N,normalize(Vw+uSunDir))), mix(19.,111.,wet));
     float grazing = pow(1. - abs(dot(N,Vw)), 3.);

@@ -99,12 +99,14 @@ export function earthenware(b: Batch, x: number, y: number, z: number, ware: War
     const k = profile.findIndex((p, i) => i > lip && p[1] < line);
     const level = (line - profile[k-1][1]) / (profile[k][1] - profile[k-1][1]);
     const vertices = [0, line, 0], coordinates = [1024, 0], indices: number[] = [];
+    const frameYaw = b.xf ? Math.atan2(b.xf.elements[8], b.xf.elements[10]) : 0;
     for (let i = 0; i < slices; i++) {
       const j = i * profile.length + k;
       const x = THREE.MathUtils.lerp(position.getX(j - 1), position.getX(j), level);
       const z = THREE.MathUtils.lerp(position.getZ(j - 1), position.getZ(j), level);
       vertices.push(x * 1.009, line, z * 1.009);
-      coordinates.push(1024 + Math.sin(2 * Math.PI * i / slices), Math.cos(2 * Math.PI * i / slices));
+      const angle = frameYaw + yaw + 2 * Math.PI * i / slices;
+      coordinates.push(1024 + Math.sin(angle), Math.cos(angle));
       indices.push(0, i + 1, (i + 1) % slices + 1);
     }
     const pool = new THREE.BufferGeometry();

@@ -127,12 +127,12 @@ const marketSurface = /* glsl */ `
     float rate=1.-smoothstep(.004,.018,fwidth(grain));
     float scrape=smoothstep(.5,.71,curl.r+.33*(cut.g-.55));
     vec3 wood=diffuseColor.rgb*vec3(.966,.686,.56)*(.78+.42*curl.g);
-    wood*=.87+rate*(.56*(fibre.r-.47)+.48*(cut.b-.56)+.071*rings-.41*streak);
+    wood*=.82+rate*(.42*(fibre.r-.47)+.34*(cut.b-.56)+.048*rings-.34*streak);
     wood*=1.-.54*knot-.31*edge;
     wood=mix(wood,vec3(.51,.31,.152),.31*scrape);
     diffuseColor.rgb=wood;
     float lift=(.002*fibre.r+.00061*rings+.001*cut.g-.002*streak-.0023*knot)*rate-.0037*edge;
-    normal=wornNormal(normal,-vViewPosition,lift,.58,.36);
+    normal=wornNormal(normal,-vViewPosition,lift,.41,.24);
   }
   if (bench<1.32) {
     bool shelf=bench>.835 && st<13.5 && (st<1.5 || yarn);
