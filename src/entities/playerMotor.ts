@@ -1357,6 +1357,7 @@ export class PlayerMotor implements PlayerMotorApi {
    */
   teleport(x: number, y: number, z: number, yaw?: number): void {
     G.wakes?.clear?.();
+    G.uzur?.shoulder?.detach?.();
     this.wakeClock = 0;
     this.bank.id = 0;
     this.bank.rideable = false;
@@ -1406,6 +1407,20 @@ export class PlayerMotor implements PlayerMotorApi {
     }
     this._stateTime = 0;
     this.writeOut();
+  }
+
+  /** The supporting bone moved after the controller and physics step. Keep
+   * the capsule, public feet and IK normal in the same frame. */
+  carryByRock(feet: THREE.Vector3, normal: THREE.Vector3) {
+    this.center.copy(feet);
+    this.gRest=REST*(1/Math.max(0.5,normal.y)-1);
+    this.center.y += FEET + this.gRest + 0.002;
+    this.syncBody();
+    this.pos.copy(feet);
+    this.lastOut.copy(feet);
+    this.groundNormal.copy(normal);
+    this.gN.copy(normal);
+    this.gDist = 0;
   }
 
   impulse(x: number, y: number, z: number): void {
