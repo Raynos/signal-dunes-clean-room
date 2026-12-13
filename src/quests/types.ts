@@ -130,7 +130,7 @@ export type Action =
  * One dialogue node: 1–4 lines, each <= 140 characters. A bare string/array is spoken by the NPC
  * whose conversation it is; `s` names another speaker ('you' for the player, or an npc id).
  */
-export type Page = string | string[] | { s: string; t: string | string[] };
+export type Page = string | string[] | { s: string; t: string | string[]; gesture?: string };
 
 export interface ScriptChoice {
   text: string;
@@ -350,7 +350,7 @@ export interface Topic {
 export interface NpcScript {
   npc: string;
   /** First matching variant wins: author the most advanced story state first. */
-  greet: { when?: Cond; say: string | string[] }[];
+  greet: { when?: Cond; say: string | string[]; gesture?: string }[];
   /** Hub line when you return to the menu after a topic. */
   again?: string;
   topics?: Topic[];

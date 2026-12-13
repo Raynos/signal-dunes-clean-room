@@ -18,6 +18,14 @@ export { CLIPS, defineClip, defineCarry, CARRY, findClip, type ClipPose, type Cl
 
 export type HumanoidMode = 'ground' | 'air' | 'slide' | 'dodge' | 'dead' | 'stagger' | 'ride' | 'sit' | 'grapple';
 
+/** An optional facial direction for a staged conversation or a resident at work. */
+export interface HumanoidExpression {
+  attention: number;
+  voice: number;
+  squint: number;
+  brow: number;
+}
+
 export interface HumanoidDrive {
   /** Horizontal speed, m/s. */
   speed: number;
@@ -62,6 +70,8 @@ export interface HumanoidDrive {
   /** Where the head and chest turn to look, relative to body yaw (radians, + left), and up. */
   lookYaw?: number;
   lookPitch?: number;
+  expression?: HumanoidExpression;
+  grip?: readonly [left: number, right: number];
   /** Set > 0 on the frame of taking a hit; the animator consumes it (a flinch). */
   flinch?: number;
 }
@@ -192,6 +202,7 @@ export class HumanoidAnimator {
   private lookY = 0;
   private lookP = 0;
   private attention = 0;
+  private speech = 0;
   private eyeX = 0;
   private eyeY = 0;
   private swing = 0;
@@ -712,8 +723,8 @@ export class HumanoidAnimator {
     const bow=wKey==='bow', riding=d.mode==='ride', holding=wKey==='pose:hold';
     const active=!!wKey&&!wKey.startsWith('pose:');
     const relax=d.mode==='dead'?0:clamp(.08+.23*runK+.033*Math.sin(1.8*t),0,.42);
-    const left=bow||wKey==='daggers'||O[C_G2ON]>.45?1:holding||riding?.72:relax;
-    const right=d.mode==='grapple'?1:bow?(d.action==='bow_draw'?.75:.14):active?1:holding||riding?.72:relax;
+    const left=d.grip?.[0] ?? (bow||wKey==='daggers'||O[C_G2ON]>.45?1:holding||riding?.72:relax);
+    const right=d.grip?.[1] ?? (d.mode==='grapple'?1:bow?(d.action==='bow_draw'?.75:.14):active?1:holding||riding?.72:relax);
     this.curlL=damp(this.curlL,left,left>.6?36:14,dt);
     this.curlR=damp(this.curlR,right,right>.6?36:14,dt);
     this.curl(-1,this.curlL);
@@ -821,15 +832,17 @@ export class HumanoidAnimator {
 
   private expression(dt: number, d: HumanoidDrive, run: number, flinch: number, aim: number) {
     const t = this.time, b = this.b, seed = this.idleSeed;
-    const talking = d.action === 'n_talk';
-    this.attention = damp(this.attention, talking ? 1 : 0, 6, dt);
+    const talking = Number(d.action === 'n_talk');
+    const face = d.expression;
+    this.attention = damp(this.attention, face?.attention ?? talking, 6, dt);
+    this.speech = face ? damp(this.speech, face.voice, 6, dt) : this.attention;
     const focus = this.attention;
     const beat = (t + seed) % 9.8;
     // Closing is faster than opening. The second beat is a double blink.
     const blinkAt = (start: number) => smoothstep(0,.064,beat-start)*(1-smoothstep(.076,.194,beat-start));
     const blink = Math.max(blinkAt(2.3),blinkAt(6.84),blinkAt(7.13)*.78,this.deadK,clamp01(flinch*1.6));
     const aperture = 1 - .988*blink;
-    const sun = clamp01(.065 + run*.085 + aim*.17 + .06*Math.sin(t*1.7+seed));
+    const sun = clamp01(.065 + run*.085 + aim*.17 + .06*Math.sin(t*1.7+seed) + (face?.squint ?? 0));
     b.lidL.scale.y = aperture*(1 - sun*.71);
     b.lidR.scale.y = aperture*(1 - sun);
     // Eye dart leads the head. The two corneas sit on opposite slopes,
@@ -842,7 +855,7 @@ export class HumanoidAnimator {
     b.irisL.position.set(this.eyeX,this.eyeY,-this.eyeX*.32);
     b.irisR.position.set(this.eyeX,this.eyeY,this.eyeX*.32);
     const accent = .5+.5*Math.sin(t*5.2+seed);
-    const lift = focus*accent - flinch - run*.18 - aim*.34;
+    const lift = focus*accent - flinch - run*.18 - aim*.34 + (face?.brow ?? 0);
     b.browL.position.y = .107 + lift*.0024;
     b.browR.position.y = .107 + lift*.0038;
     b.browL.rotation.z = .08*lift;
@@ -850,7 +863,7 @@ export class HumanoidAnimator {
     const phrase = smoothstep(-.51,.04,Math.sin(t*3.17+seed));
     const breath = (.5+.5*Math.sin(4.8*t+seed))*run;
     const syllable = .5+.32*Math.sin(t*24)+.18*Math.sin(t*16+seed);
-    b.jaw.rotation.x = -(.023*breath + .10*focus*phrase*syllable + .035*Math.abs(flinch));
+    b.jaw.rotation.x = -(.023*breath + .10*this.speech*phrase*syllable + .035*Math.abs(flinch));
     // Lag behind a turn, then settle under gravity. Integrate with bounded
     // steps so a long frame cannot throw the earring through the neck.
     const want = clamp(d.turn*(-.07) + d.moveX*run*.12,-.32,.32);

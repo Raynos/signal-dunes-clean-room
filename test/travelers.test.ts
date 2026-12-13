@@ -2,6 +2,12 @@ import * as THREE from 'three';
 import { expect, it } from 'vitest';
 import { HumanVisual, makeHumanKind, makeNpc } from '../src/render/humans';
 import type { WalkerAppearance } from '../src/core/contracts';
+import { G } from '../src/core/g';
+import { Events } from '../src/core/events';
+import { Dialogue } from '../src/quests/dialogue';
+import { QuestSystem } from '../src/quests/questSystem';
+import { MAIN_QUEST } from '../src/quests/content/mainQuest';
+import { NPC_SCRIPTS } from '../src/quests/content/npcDialogue';
 
 const jarRunner: WalkerAppearance = { color: 0xaa793b, trim: 0x864639, head: 'turban', garment: 'sash', gear: 'jug' };
 const wayfinder: WalkerAppearance = { color: 0xc9956e, trim: 0x5f6467, head: 'hood', garment: 'jacket', gear: 'slate' };
@@ -75,5 +81,63 @@ it('fits the named heads, takes up work tools, and sets them aside to speak', ()
     expect(hammer.parent).toBe(smith.body.bones.spine);
   } finally {
     guard.dispose(); smith.dispose();
+  }
+});
+
+
+it('carries Kesh’s authored caution and actual Voice-Key into the speaking pose', () => {
+  const previous = { events:G.events, quests:G.quests, dialog:G.dialog };
+  G.events = new Events();
+  const quest = 'main_07_hollow_banner';
+  const quests = G.quests = new QuestSystem(MAIN_QUEST.filter(q => q.id === quest));
+  const dialog = G.dialog = new Dialogue(NPC_SCRIPTS);
+  const human = makeNpc('kesh') as HumanVisual;
+  try {
+    quests.deserialize({ v:2, quests:[{ id:quest, status:'active', stepId:'kesh', prog:[0] }] });
+    expect(dialog.start('kesh')).toBe(true);
+    expect(dialog.current).toMatchObject({ speaker:'Kesh', gesture:'check_hands' });
+    set(human, { action:'talk', gesture:dialog.current?.gesture, taskTime:.71 });
+    const wrist = new THREE.Vector3();
+    human.point('hand_r',wrist);
+    expect(wrist.y).toBeGreaterThan(1.30);
+    const key = human.root.getObjectByName('Voice-Key · high')!;
+    expect(key.visible).toBe(false);
+    for (let i = 0; i < 4; i++) dialog.advance();
+    expect(dialog.current).toMatchObject({ speaker:'Kesh', gesture:'give_voice_key' });
+    set(human,{ action:'talk', gesture:dialog.current?.gesture, taskTime:.91 });
+    expect(key.visible).toBe(true);
+    expect(key.parent).toBe(human.body.bones.handR);
+    dialog.close();
+    set(human,{ action:'idle', gesture:'' });
+    expect(key.visible).toBe(false);
+  } finally {
+    human.dispose();
+    quests.dispose();
+    Object.assign(G, previous);
+  }
+});
+
+it('keeps the Pilgrim seated while listening and the Kite-Mother’s reel in the working hand', () => {
+  const pilgrim = makeNpc('pilgrim') as HumanVisual;
+  const ysolde = makeNpc('ysolde') as HumanVisual;
+  try {
+    const head = new THREE.Vector3();
+    set(pilgrim,{ action:'sit', gesture:'cup_ear', taskTime:1.6 });
+    pilgrim.point('head',head);
+    const seated = head.y;
+    set(pilgrim,{ action:'talk', gesture:'listen_to_courier', taskTime:.93 });
+    pilgrim.point('head',head);
+    expect(head.y).toBeCloseTo(seated, 1);
+    expect(Math.abs(pilgrim.body.bones.jaw.rotation.x)).toBeLessThan(.015);
+
+    const reel = ysolde.root.getObjectByName('Walker kit · reel')!;
+    set(ysolde,{ action:'work', gesture:'mend_kite_tether', taskTime:1.3 });
+    expect(reel.parent).toBe(ysolde.body.bones.handL);
+    expect(Math.abs(ysolde.body.bones.jaw.rotation.x)).toBeLessThan(.015);
+    set(ysolde,{ action:'talk', gesture:'recall_singer', taskTime:1.15 });
+    expect(reel.parent).toBe(ysolde.body.bones.spine);
+  } finally {
+    pilgrim.dispose();
+    ysolde.dispose();
   }
 });
