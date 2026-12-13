@@ -15,6 +15,7 @@ import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from './actor';
 import { PLAYER_START, TOWN } from '../world/zone';
 import { isPulpitHoistStop, onPulpitDock, PULPIT_HOIST } from '../world/pulpitHoist';
+import { protectedDive } from '../combat/evade';
 import { huntApproach, huntHints, protectedRide, readingDialogue } from '../enemies/director';
 import { respawnSpot } from './unstuck';
 import { findOpenGround, HERO, onTerrain, reachFrom, type Spot } from '../core/openGround';
@@ -166,7 +167,7 @@ export class Player extends Actor {
   /** True while hits pass through (dodge i-frames, skill i-frames, respawn grace, dead). */
   get iframes(): boolean {
     if (!this.alive || this.invulnTime > 0 || readingDialogue()) return true;
-    if (G.motor?.invulnerable) return true;
+    if (G.motor?.invulnerable || protectedDive()) return true;
     const c = G.combat as unknown as { iframes?: boolean } | undefined;
     return !!c?.iframes;
   }

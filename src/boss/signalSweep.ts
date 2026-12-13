@@ -105,7 +105,7 @@ export class SignalSweep {
     if(side>this.halfWidth || along < (this.lastU*2-1)*this.halfLength-.54 ||
       along > (u*2-1)*this.halfLength+.54)return;
     this.crossed=true;
-    if(G.singer?.riding && G.singer?.riderInvulnerable){this.result='dive';return;}
+    if(P.diving){this.result='dive';return;}
     const bank=G.wakes?.sample(P.x,P.z,this.sample);
     const rise=P.y-G.terrain.heightAt(P.x,P.z);
     if(rise< -1.1)return;
