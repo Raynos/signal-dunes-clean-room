@@ -18,6 +18,7 @@ import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from '../entities/actor';
 import type { SingerSegment } from '../core/contracts';
 import { SingerNav } from './singerNav';
+import { groundYBelow } from '../core/physics';
 import { haptic } from '../core/input';
 import { angleDelta, clamp, clamp01, damp, lerp, mulberry32, smoothstep, type Rng } from '../core/math';
 import { PLAY_HALF, POI, BIOMES } from '../world/zone';
@@ -222,6 +223,7 @@ export class Singer extends Actor {
   private passSide = 1;
   private passPhase: 'approach' | 'pass' | 'turn' = 'approach';
   private passCount = 0;
+  private cradle: 'dive' | 'run' | null = null;
   private modeT = 0;
   // scripted breach
   private readonly scriptPt = { x: 0, z: 0 };
@@ -231,6 +233,7 @@ export class Singer extends Actor {
   private hookSide = 1;
   private readonly hookFrom = new THREE.Vector3();
   private readonly climbFrom = new THREE.Vector3();
+  private climbSeconds = SINGER_TUNING.climbTime;
   private diveT = 0;
   private diveCd = 0;
   private rideBreachT = 30;
@@ -297,7 +300,7 @@ export class Singer extends Actor {
   get towSegment() { return this.hookSeg; }
   get towSide() { return this.hookSide; }
   get climbProgress() {
-    return this.riding?1:this.mode==='climb'?clamp01(this.modeT/SINGER_TUNING.climbTime):0;
+    return this.riding?1:this.mode==='climb'?clamp01(this.modeT/this.climbSeconds):0;
   }
 
   get callerSpot(): Readonly<{ x: number; z: number }> | null {
@@ -311,6 +314,18 @@ export class Singer extends Actor {
     const T = SINGER_TUNING;
     this.callPt.x = x;
     this.callPt.z = z;
+    // Chapter V asks for a stationary catch anywhere in the bowl. The
+    // roaming planner steers away from the road just north of the stones
+    // and can miss every pass. Surface on the east side, facing the Erg.
+    const bowl = POI.singers_cradle;
+    this.cradle = !opts?.boss && !this.leash && Math.hypot(x-bowl.x,z-bowl.z) < 6 ? 'dive' : null;
+    if (this.cradle) {
+      this.mode = 'called';
+      this.modeT = this.passCount = 0;
+      this.songT = Math.max(this.songT, 3);
+      G.events?.emit('singer:hook', { phase: 'call' });
+      return true;
+    }
     // Pick the pass direction with the most room along it, preferring the way it is already facing.
     const hx = this.headPos.x, hz = this.headPos.z;
     let inX = x - hx, inZ = z - hz;
@@ -408,6 +423,7 @@ export class Singer extends Actor {
     const m = G.motor;
     if (!m) return 'busy';
     if (G.camels?.riding) G.camels.dismount('none');
+    this.cradle = null;
     this.hookSeg = k;
     const seg = this.segments[k];
     // Which flank is the player on?
@@ -622,7 +638,40 @@ export class Singer extends Actor {
     }
   }
 
+  /** The road cuts across the approach at z=10. Keep the crest down
+   * north of it and rise as the head reaches the stones. The right side
+   * of the body then runs down a surveyed trough 12.5 m off the Caller.
+   * The 4.5 m shoulder is in reach even at the far side of the prompt. */
+  private cradlePass() {
+    const T = SINGER_TUNING, p = POI.singers_cradle;
+    this.hasDesire = false;
+    if (this.cradle === 'dive') {
+      this.depthGoal = 'deep';
+      this.targetSpeed = 15;
+      // Retire the previous trail only after the last exposed plate sinks.
+      if (this.ballistic || this.segments.some(s =>
+        s.pos.y + s.radius * 1.26 > (G.terrain?.heightAt(s.pos.x, s.pos.z) ?? 0))) return;
+      this.placeHead(p.x + 12.5, p.z - 132, Math.PI, true);
+      this.planK = this.bank = 0;
+      this.speed = 12;
+      this.cradle = 'run';
+      this.modeT = 0;
+    }
+    const along = this.headPos.z - p.z;
+    this.depthGoal = along < -42 ? 'cruise' : 'surface';
+    this.targetSpeed = along < -55 ? 12 : T.passSpeed;
+    if (along > -68 && along < 9) this.songT = Math.max(this.songT, .5);
+    if (along > 70) {
+      if (++this.passCount >= T.passes) this.goLost();
+      else this.cradle = 'dive';
+    }
+  }
+
   private thinkPass(dt: number) {
+    if (this.mode === 'called' && this.cradle) {
+      this.cradlePass();
+      return;
+    }
     const T = SINGER_TUNING;
     const hx = this.headPos.x, hz = this.headPos.z;
     const ox = this.callPt.x + -this.passDir.z * T.passOffset * this.passSide;
@@ -790,6 +839,10 @@ export class Singer extends Actor {
 
   private steer(dt: number) {
     const T = SINGER_TUNING;
+    if (this.mode === 'called' && this.cradle === 'run') {
+      this.braking = false;
+      return;
+    }
     const sp = Math.max(this.speed, 6);
     let maxTurn: number;
     if (this.mode === 'riding' || this.mode === 'hooked' || this.mode === 'climb') {
@@ -1186,9 +1239,13 @@ export class Singer extends Actor {
   /** Segment index the whip can catch from here: >= 0, -1 out of range, -2 in range but under the sand. */
   private hookCandidate(px: number, py: number, pz: number): number {
     const T = SINGER_TUNING;
+    if (this.mode === 'called' && this.cradle === 'dive') return -2;
     let best = -1, bestD = Infinity, submerged = false;
     for (let k = T.hookSegMin; k <= T.hookSegMax; k++) {
       const s = this.segments[k];
+      // Wait for a broadside pull. Catching at the forward edge of the
+      // arc would throw the rider across the standing stones.
+      if (this.mode === 'called' && this.cradle === 'run' && Math.abs(s.pos.z - pz) > 4) continue;
       const d = Math.hypot(s.pos.x - px, s.pos.z - pz) - s.radius;
       if (d > T.whipRange || Math.abs(s.pos.y - py) > T.whipRange + s.radius) continue;
       const top = s.pos.y + s.radius - this.segGround[k];
@@ -1201,6 +1258,15 @@ export class Singer extends Actor {
   /** Feet point on the back at segment k (with bank). */
   private backPoint(k: number, out: THREE.Vector3): THREE.Vector3 {
     return singerFooting(this.segments[k],this.bank,out);
+  }
+
+  /** A whip catch is external motion, so the character controller isn't
+   * correcting the feet. The start / end chord can cut through a dune.
+   * Query the actual take-off ground at each step. Ignore high overhangs. */
+  private skiFloor(x: number, z: number) {
+    const y = G.terrain.heightAt(x,z);
+    const support = G.physics ? Math.max(y, groundYBelow(x,z,y+5)) : y;
+    return Math.max(support, y + (G.wakes?.heightAt(x,z) ?? 0)) + .055;
   }
 
   private riderUpdate(dt: number) {
@@ -1224,10 +1290,15 @@ export class Singer extends Actor {
       const gy = ter ? ter.heightAt(x, z) : s.pos.y;
       _v.set(x, gy + 0.05, z);
       const yank = clamp01(this.modeT / T.yankTime);
+      const lastY = m.pos.y;
       m.pos.lerpVectors(this.hookFrom, _v, yank * yank * (3 - 2 * yank));
+      if (ter) {
+        m.pos.y += .53 * (4*yank*(1-yank));
+        m.pos.y = Math.max(m.pos.y, lastY - dt*13, this.skiFloor(m.pos.x,m.pos.z));
+      }
       m.yaw = yaw;
       m.vel.set(-Math.sin(this.heading) * this.speed, 0, -Math.cos(this.heading) * this.speed);
-      if (this.fxT <= 0 && yank >= 1) {
+      if (this.fxT <= 0 && yank >= 1 && m.pos.y-gy < .24) {
         this.fxT = 0.12;
         G.events?.emit('fx:spawn', { kind: 'sand_puff', x, y: gy, z, yaw, scale: 0.9 });
       }
@@ -1238,12 +1309,16 @@ export class Singer extends Actor {
         this.mode = 'climb';
         this.modeT = 0;
         this.climbFrom.copy(m.pos);
+        // A late catch can leave another forty metres of line to recover.
+        // Take time proportional to that reach, retaining the quick pull
+        // at the crest. The camera, rig and line share the same clock.
+        this.climbSeconds = T.climbTime + (this.hookSeg - T.riderSeg)*.107;
         G.events?.emit('singer:hook', { phase: 'climb' });
       }
       return;
     }
     if (this.mode === 'climb') {
-      const t = clamp01(this.modeT / T.climbTime);
+      const t = this.climbProgress;
       this.backPoint(T.riderSeg, _w);
       // Quadratic arc: up the flank and over onto the back.
       const cx = (this.climbFrom.x + _w.x) * 0.5, cz = (this.climbFrom.z + _w.z) * 0.5;
@@ -1255,6 +1330,7 @@ export class Singer extends Actor {
         a * a * this.climbFrom.y + 2 * a * e * cy + e * e * _w.y,
         a * a * this.climbFrom.z + 2 * a * e * cz + e * e * _w.z,
       );
+      if (ter) m.pos.y = Math.max(m.pos.y,this.skiFloor(m.pos.x,m.pos.z));
       m.yaw = this.segYaw(T.riderSeg);
       if (t >= 1) {
         this.mode = 'riding';

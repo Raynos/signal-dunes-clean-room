@@ -1,3 +1,4 @@
+import type { GrapplePoint } from '../combat/grapplePoints';
 import { G } from '../core/g';
 import { catmullRom2 } from '../core/math';
 import { raycastWorld } from '../core/physics';
@@ -220,8 +221,11 @@ export class Routes {
     } else if (dist2(final, POI.razor_crest) < 2) {
       ({ path, blocked, action } = this.razorRoute(from, mounted));
     } else {
-      const climb = this.climbApproach(from, final);
-      const surfaceTarget = climb?.[0] ?? final;
+      const climb = this.climbApproach(from, final, mounted);
+      if (climb && !climb.walkTo) {
+        return this.finishRoute(from, final, climb.path, false);
+      }
+      const surfaceTarget = climb?.walkTo ?? final;
       const descent = this.roostDescent(from, surfaceTarget) ?? this.spireDescent(from, surfaceTarget) ?? this.watchDescent(from, surfaceTarget);
       const hoist = this.pulpitDescent(descent.at(-1) ?? from, surfaceTarget);
       if (hoist) descent.push(...hoist.path);
@@ -232,8 +236,12 @@ export class Routes {
       action = hoist && dist2(from, hoist.board) < PULPIT_HOIST.board.radius && Math.abs(from.y - hoist.board.y) < 2.6 ? hoist.board : approach?.action;
       path = [...descent, ...(turns ?? this.partialSurface(entry, surfaceTarget))];
       blocked = !turns;
-      if (turns && climb) path.push(...climb.slice(1));
+      if (turns && climb) path.push(...climb.path);
     }
+    return this.finishRoute(from, final, path, blocked, action);
+  }
+
+  private finishRoute(from: RoutePoint, final: RoutePoint, path: RoutePoint[], blocked: boolean, action?: RoutePoint): RouteView {
     const close = (p: RoutePoint) => p.name === 'Climb the windward shoulder' && p.z < 86
       ? dist2(from, p) < 1.15 && Math.abs(from.y - p.y) < 1.5
       : within(from, p, p.floor === 'surface' ? (p.name.includes('chute') ? 3 : 1.5) : 1.7);
@@ -433,17 +441,32 @@ export class Routes {
     return descent;
   }
 
-  private climbApproach(from: RoutePoint, final: RoutePoint): RoutePoint[] | null {
+  private climbApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { walkTo?: RoutePoint; path: RoutePoint[] } | null {
     const plateau = MASSIFS.find((m) => final.y >= m.top - 6 && dist2(m, final) < Math.min(m.rx, m.rz) + 5);
     if (!plateau || from.y >= plateau.top - 3) return null;
-    if (plateau.id === 'lastwater_rock') return [point(-34, 4, 'Reach the Lastwater Rock lash ledges'), final];
+    if (plateau.id === 'lastwater_rock') return { walkTo: point(-34, 4, 'Reach the Lastwater Rock lash ledges'), path: [final] };
     const climb = CLIMBS.find((c) => c.massif === plateau.id);
     if (!climb) return null;
     const foot = climbFoot(climb.id);
-    const first = climb.id === 'pulpit' && !G.story?.has?.('pulpit_gate_open')
-      ? point(PULPIT_GATE.x, PULPIT_GATE.z, 'Pulpit Gate')
-      : point(foot.x, foot.z, `Lash stages to ${final.name}`);
-    return [first, final];
+    if (climb.id === 'pulpit' && !G.story?.has?.('pulpit_gate_open')) {
+      return { walkTo: { ...point(PULPIT_GATE.x, PULPIT_GATE.z, 'Unlock the Pulpit gate'), near: 3.2 }, path: [] };
+    }
+    const grips: readonly GrapplePoint[] = G.grapplePoints?.list ?? [];
+    const stages = grips.filter(p => p.enabled && p.kind === 'stage' && p.src.startsWith(`${climb.id}_`))
+      .sort((a, b) => a.pos.y - b.pos.y);
+    const walkTo = point(foot.x, foot.z, 'Reach the marked lash climb');
+    const atFoot = dist2(from, walkTo) < 3.75 && Math.abs(from.y - walkTo.y) < 3;
+    if (atFoot && mounted) return { path: [{ ...walkTo, name: 'Dismount for the lash climb' }] };
+    const current = mounted ? -1 : stages.findIndex(({ pos }) => dist2(from, pos) < 4.75 && Math.abs(from.y - pos.y) < 3);
+    const remaining = stages.slice(current + 1).map(({ pos }) => point(pos.x, pos.z, 'Lash to the next timber deck', pos.y));
+    const last = stages.at(-1)?.pos;
+    if (last) {
+      const rim = grips.filter(p => p.enabled && p.kind === 'rim' && p.massif?.id === plateau.id)
+        .reduce<GrapplePoint | undefined>((nearest, grip) =>
+          !nearest || dist3(grip.pos, last) < dist3(nearest.pos, last) ? grip : nearest, undefined);
+      if (rim) remaining.push(point(rim.pos.x, rim.pos.z, 'Lash over the rim', rim.pos.y));
+    }
+    return { walkTo: stages.length && (atFoot || current >= 0) ? undefined : walkTo, path: [...remaining, final] };
   }
 
   private dungeonPath(from: RoutePoint, final: RoutePoint): { path: RoutePoint[]; blocked: boolean } {
