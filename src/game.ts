@@ -59,7 +59,6 @@ export async function startGame(stage: Stage) {
   const quests = initQuests();
   quests.registerSaves(registerSave);
   const { combat, player, projectiles, pickups } = bootCombat();
-  registerSave('rest', player.restSave());
   installVisuals();
   initMounts();
   await loading(0.60, 'Pitching the market awnings');
