@@ -2,6 +2,8 @@
 
 import * as THREE from 'three';
 import { oldLight } from './air';
+import { G } from '../core/g';
+import { SLEEPER } from '../world/zone';
 import { VAULT, BANKS } from './clouds';
 import { lunarRelief } from './lunar';
 import { makeNoiseTexture } from './textures';
@@ -114,6 +116,7 @@ void main() {
 export class Sky {
   readonly mesh: THREE.Mesh;
   private mat: THREE.ShaderMaterial;
+  private rupture=-Infinity;
 
   constructor() {
     const geo = new THREE.IcosahedronGeometry(1, 4);
@@ -123,6 +126,7 @@ export class Sky {
       uniforms: {
         ...U,
         uStars: { value: 0 },
+        uRupture: { value: new THREE.Vector4(SLEEPER.x,SLEEPER.peakY+74,SLEEPER.z,-1) },
         uCloud: { value: oldLight ? null : makeNoiseTexture(512,true) },
         uCrater: { value: oldLight ? null : lunarRelief() },
         uMoonDir: { value: new THREE.Vector3(0.52, 0.5, -0.69).normalize() },
@@ -142,5 +146,11 @@ export class Sky {
 
   update() {
     this.mat.uniforms.uStars.value = mood.stars;
+    const age=G.uzur?.state==='waking' ? G.uzur.stateT : -1;
+    const clock=G.time.now;
+    if(age>=0)this.rupture=clock-age;
+    else if(!G.uzur || G.uzur.state==='dormant' || clock<this.rupture)this.rupture=-Infinity;
+    const seconds=clock-this.rupture;
+    this.mat.uniforms.uRupture.value.w=seconds<18 ? seconds : -1;
   }
 }

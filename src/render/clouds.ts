@@ -4,6 +4,7 @@ export const VAULT = /* glsl */ `
 uniform sampler2D uCloud;
 uniform sampler2D uCrater;
 uniform float uStars;
+uniform vec4 uRupture;
 uniform vec3 uMoonDir;
 uniform vec3 uMoon2Dir;
 varying vec3 vDir;
@@ -139,6 +140,43 @@ vec3 banks(vec3 sky, vec3 d, float sun, float low) {
   float alpha = edges*on*(.49+low*.18)*(1.-smoothstep(.077,.24,d.y)*.72)*(1.-uStars*.72);
   return mix(sky,body,alpha);
 }
+// The cold layer high over the old summit is torn first by the stone
+// and then by the roar. Intersect the layer in the world so running,
+// turning or climbing changes the apparent arc. Preserve the sun and
+// the moons behind the ragged opening between the banks.
+vec3 liftedDust(vec3 sky, vec3 dir, float age) {
+  float height=uRupture.y-cameraPosition.y;
+  if(height<=0. || dir.y<.055) return sky;
+  vec2 at=cameraPosition.xz-uRupture.xz+dir.xz*(height/dir.y);
+  float r=length(at);
+  vec2 outward=at/(r+.08);
+  vec2 drift=normalize(uWind.xz)*age*2.8;
+  vec2 q=at-drift;
+  float t=max(0.,age-1.1);
+  float roar=max(0.,age-6.72);
+  vec4 fold=textureLod(uCloud,q*.0015+vec2(.39,.143),0.);
+  float bank=r+(fold.g-.5)*117.+(fold.b-.5)*63.;
+  vec2 current=q-outward*(t*8.+roar*14.)+vec2(fold.r,fold.g)*41.;
+  vec4 mist=textureLod(uCloud,current*.0047,0.);
+  vec4 fine=textureLod(uCloud,current*.017,0.);
+  float chop=(mist.b-.5)*51.+(mist.a-.5)*32.+(fine.g-.5)*13.;
+  float dist=bank+chop;
+  float spread=35.+t*28.;
+  float first=dist-spread;
+  float front=dist-roar*113.;
+  float over=smoothstep(.15,3.18,age)*(1.-smoothstep(10.,18.,age));
+  over*=smoothstep(.06,.28,dir.y)*(1.-smoothstep(456.,775.,r))*smoothstep(0.,63.,height);
+  float back=smoothstep(-10.,51.,first)*(1.-smoothstep(145.,350.,first));
+  float lit=exp(-abs(first+chop*.42)*.031);
+  float wake=exp(-abs(front)*.056)*smoothstep(0.,1.07,roar);
+  float billow=clamp(.43+1.16*(mist.b-.5)+.56*(fine.r-.5),0.,1.);
+  float facing=dot(outward,normalize(uSunDir.xz));
+  vec3 dusk=mix(vec3(.035,.024,.078),uSkyZenith,.5);
+  vec3 gold=mix(uFogSunColor,uSunColor,.32);
+  vec3 col=mix(sky,dusk,over*back*(.49+.27*billow));
+  col+=gold*over*(.24+.46*billow)*(.78+.22*facing)*(lit*.81+wake*.93);
+  return col;
+}
 void main() {
   vec3 d = normalize(vDir);
   float sd = max(dot(d,uSunDir),0.);
@@ -165,6 +203,7 @@ void main() {
       col = mix(col,front,sand);
     }
   }
+  if(uRupture.w>=0.)col=liftedDust(col,d,uRupture.w);
   gl_FragColor=vec4(col,1.);
 }
 `;
