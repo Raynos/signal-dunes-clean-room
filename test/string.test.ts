@@ -10,6 +10,7 @@ import { MAIN_QUEST } from '../src/quests/content/mainQuest';
 import { Happenings } from '../src/quests/happenings';
 import { EVACUATION_WRECK } from '../src/quests/aftermath';
 import { ActorManager } from '../src/entities/actor';
+import { crossing } from '../src/render/passing';
 import { RightOfWay } from '../src/mounts/rightOfWay';
 import { Caravans } from '../src/mounts/caravans';
 import { Camels } from '../src/mounts/camels';
@@ -352,4 +353,106 @@ test('a low gate pier disqualifies the chosen shoulder, and a person on the roof
     for(let i=0;i<120;i++)side.step(lane,0,true,1.5,1/60);
     expect(side.offset).toBeLessThan(-1.4);
   }finally{G.physics.removeCollider(wall,true);}
+});
+
+test.each([30,60,120])('a pack animal holds its line until a running pass clears the nose (%i Hz)',hz=>{
+  const side=new RightOfWay();
+  const lane={x:0,z:0,tx:.28,tz:-.96};
+  const pos=new Vector3(),vel=new Vector3(lane.tx*6.4,0,lane.tz*6.4);
+  G.motor={pos,vel} as typeof G.motor;
+  let nose=Infinity,pack=Infinity,peak=0,closest=Infinity;
+  for(let i=0;i<6*hz;i++){
+    const t=i/hz,s=t*1.5;
+    lane.x=11.1+lane.tx*s;
+    lane.z=203.45+lane.tz*s;
+    const along=t*(6.4-1.5)-8;
+    pos.x=lane.x+along*lane.tx;
+    pos.z=lane.z+along*lane.tz;
+    pos.y=G.terrain.heightAt(pos.x,pos.z);
+    const prev=side.offset;
+    const x=side.step(lane,0,true,1.5,1/hz);
+    peak=Math.max(peak,Math.abs(x-prev)*hz);
+    closest=Math.min(closest,Math.hypot(along,x));
+    if(along>=3.6 && along<6.4){
+      // An animal rejoining early turns its neck across the travel line,
+      // even before the packs are close. Include the full muzzle length.
+      nose=Math.min(nose,Math.abs(x-1.63*Math.sin(side.turn)));
+      pack=Math.min(pack,Math.abs(x));
+    }
+  }
+  expect(closest).toBeGreaterThan(1.22);
+  expect(nose).toBeGreaterThan(1.33);
+  expect(pack).toBeGreaterThan(1.38);
+  expect(peak).toBeLessThan(1.3);
+  expect(side.offset).toBe(0);
+});
+
+// From the Wreck, reel/wreck at 60 Hz. The courier first leaves the cart
+// after 4 seconds. Linear interpolation at these turns reconstructs both
+// positions through that pass to within 5 cm. Each row is tick, feet, eye.
+test('the packs give room to the courier and the view through First Sight',()=>{
+  const path=[
+    [240,11.995,-2.818,209.775,7.976,1.237,213.064],
+    [241,11.995,-2.818,209.774,7.976,1.237,213.064],
+    [244,11.978,-2.831,209.681,8.377,0.895,213.589],
+    [246,11.952,-2.847,209.543,8.701,0.727,213.827],
+    [249,11.894,-2.886,209.236,9.244,0.532,213.992],
+    [253,11.81,-2.939,208.799,10.025,0.359,214],
+    [258,11.706,-3.003,208.254,11.085,0.218,213.756],
+    [261,11.644,-3.041,207.927,11.744,0.155,213.477],
+    [263,11.602,-3.067,207.709,12.123,0.119,213.242],
+    [267,11.52,-3.114,207.286,12.548,0.057,212.756],
+    [271,11.438,-3.16,206.863,12.723,0.001,212.282],
+    [273,11.443,-3.185,206.654,12.227,-0.025,212.165],
+    [276,11.538,-3.23,206.347,11.548,-0.067,211.909],
+    [279,11.642,-3.276,206.04,11.088,-0.111,211.575],
+    [283,11.781,-3.336,205.631,10.825,-0.171,211.113],
+    [288,11.954,-3.411,205.119,10.771,-0.245,210.559],
+    [300,12.369,-3.603,203.89,11.047,-0.433,209.301],
+    [331,13.436,-4.119,200.712,12.115,-0.943,206.125],
+    [334,13.49,-4.169,200.392,12.532,-0.993,205.881],
+    [337,13.544,-4.219,200.072,12.796,-1.043,205.594],
+    [345,13.686,-4.357,199.218,13.167,-1.179,204.766],
+    [348,13.739,-4.409,198.898,12.898,-1.458,204.425],
+    [351,13.792,-4.46,198.577,12.761,-1.656,204.079],
+    [355,13.863,-4.529,198.151,12.694,-1.841,203.627],
+    [361,13.969,-4.632,197.51,12.712,-2.027,202.967],
+    [429,15.136,-5.903,190.238,13.818,-3.346,195.679],
+    [485,15.03,-6.894,184.177,13.718,-4.344,189.614],
+    [488,15.023,-6.934,183.928,13.71,-4.394,189.328],
+    [492,15.019,-6.959,183.77,13.702,-4.445,189.093],
+    [497,15.019,-6.961,183.762,13.699,-4.477,189.023],
+    [600,15.019,-6.961,183.76,13.698,-4.499,189.013]
+  ];
+  const pos=new Vector3(),vel=new Vector3(),eye=new Vector3(),prev=new Vector3();
+  G.motor={pos,vel} as typeof G.motor;
+  const line=new Caravans(), kettle=line.list.find(c=>c.id==='kettle')!;
+  let idx=1,peak=0,footing=Infinity,room=Infinity;
+  try{
+    for(let f=-31;f<=600;f++){
+      if(f>path[idx][0])idx++;
+      const a=path[idx-1],b=path[idx],w=Math.max(0,(f-a[0])/(b[0]-a[0]));
+      const at=(k:number)=>a[k]+(b[k]-a[k])*w;
+      prev.copy(pos);
+      pos.set(at(1),at(2),at(3));
+      eye.set(at(4),at(5),at(6));
+      vel.subVectors(pos,prev).multiplyScalar(60);
+      kettle.update(1/60);
+      if(f<240)continue;
+      for(const m of kettle.members){
+        if(m.kind!=='camel')continue;
+        const {x,y,z,yaw}=m,dx=-Math.sin(yaw),dz=-Math.cos(yaw);
+        const chest=crossing(eye,pos,x,y+1.55,z,.94);
+        const rump=crossing(eye,pos,x-dx*.66,y+1.29,z-dz*.66,.68);
+        const head=crossing(eye,pos,x+dx*1.29,y+2.10,z+dz*1.29,.58);
+        peak=Math.max(peak,chest,rump,head);
+        footing=Math.min(footing,Math.hypot(pos.x-x,pos.z-z));
+        room=Math.min(room,Math.hypot(eye.x-x,eye.z-z));
+      }
+    }
+    if(process.env.DUEL_TRACE)console.log('First Sight',peak,footing,room);
+    expect(footing).toBeGreaterThan(1.15);
+    expect(room).toBeGreaterThan(1.1);
+    expect(peak).toBeLessThan(.6);
+  }finally{line.dispose();}
 });
