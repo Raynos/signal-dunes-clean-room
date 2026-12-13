@@ -1106,7 +1106,63 @@ it('prefers a loose rib to a second Singer hook at the same input edge',async()=
     expect(singer.hasPlayer).toBe(false);
     d.until(()=>u.onBoard,4);
     expect(u.supportId).toBe('rib_l');
+    // The same pass can be within reach when the player raises the bow.
+    // Even with no targeted grip the held secondary belongs to the bow.
+    d.combat.setStance('ranged',true);
+    d.aim.copy(u.cores[5].center);
+    d.frame(2);
+    expect(d.combat.aimedAtGrip).toBe(false);
+    // Measured sixth segment offset from the rider on the rib. Put it
+    // on the last stable frame of this pass and press without advancing.
+    const segment=singer.segments[6];
+    segment.pos.copy(d.motor.pos).add(new Vector3(-4.26,.15,11.74));
+    expect(singer.surfaced).toBeGreaterThan(.05);
+    d.hold('alt',true);
+    singer['updatePrompt']();
+    expect(singer.hasPlayer).toBe(false);
+    expect(prompt).not.toBe('Hook the Singer');
+    expect(d.down.has('alt')).toBe(true);
+    expect(u.supportId).toBe('rib_l');
+    u.shoulder.detach();
+    singer['updatePrompt']();
+    expect(singer.hasPlayer).toBe(true);
+    expect(d.down.has('alt')).toBe(false);
   }finally{singer.dispose();G.singer=undefined;}
+},30000);
+
+// An earned rematch turned the left Brow through the 44 m pinnacle at
+// (56, -66). Sample both routes during the whole turn, including the
+// ascent from the last broken rib while the weight comes off the hands.
+it.each([['l',30],['r',60]] as const)('keeps the %s route above Farseer at %i Hz',(side,hz)=>{
+  const site={x:72.85997962691707,z:-158.73190391791698,yaw:1.9485778286349047};
+  start(ids,site,hz);
+  const rib=u.shoulder.find('rib_'+side);
+  let margin=Infinity;
+  d.beforeActors=dt=>{
+    u.update(dt);
+    for(const bed of u.shoulder.beds) {
+      const p=bed.footfall;
+      margin=Math.min(margin,p.y-G.terrain.heightAt(p.x,p.z));
+    }
+  };
+  d.frame();
+  const p=rib.centre;
+  d.motor.teleport(p.x,p.y+.1,p.z);
+  d.until(()=>u.supportId===rib.id,1);
+  for(const key of ['cleft','cheek','brow']){
+    const to=u.shoulder.find(key+'_'+side);
+    d.aim.copy(to.grip);
+    d.frame(Math.round(.14*hz));
+    trace('Farseer',side,key,u.move,u.moveT,d.combat.lashHint,point(d.motor.pos),point(to.grip),margin);
+    expect(d.combat.lashHint).toBe(to.def[1]);
+    d.tap('alt');
+    d.until(()=>{d.aim.copy(to.grip);return u.supportId===to.id},3.2);
+  }
+  d.until(()=>u.move==='kneel',17);
+  trace('Farseer',side,margin,u.yaw,u.supportId);
+  expect(margin).toBeGreaterThan(2);
+  expect(u.supportId).toBe('brow_'+side);
+  expect(d.motor.rescues).toBe(0);
 },30000);
 
 it.each([-1,1])('reaches the outer elbow after a crowned eastern retry at side %i',sign=>{
@@ -1132,8 +1188,8 @@ it.each([-1,1])('reaches the outer elbow after a crowned eastern retry at side %
 it.each([30,60,120])('lands as the eastern elbow rises for the first roar at %i Hz',hz=>{
   start(ids,{x:16.759464,z:-131.916284,yaw:2.042179},hz);
   const b=u.shoulder.find('elbow_r');
-  d.until(()=>u.move==='enter3' && u.moveT>=12.72,16);
-  d.motor.teleport(-66.75,G.terrain.heightAt(-66.75,-64)+.08,-64);
+  d.until(()=>u.move==='enter3' && u.moveT>=5.22,16);
+  d.motor.teleport(-83.97,G.terrain.heightAt(-83.97,-169.86)+.08,-169.86);
   d.aim.copy(b.grip);
   d.frame(Math.round(.18*hz));
   trace('early cast',hz,point(d.motor.pos),point(b.grip),u.move,u.moveT,b.visible(),d.combat.lashHint);
