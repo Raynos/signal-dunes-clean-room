@@ -21,6 +21,7 @@ if (!['portrait', 'landscape'].includes(options.orientation)) throw Error('Choos
 const directory = resolve(options.out);
 const phone = await Phone.attach({ session: options.session, directory, profile: resolve(directory, 'profile') });
 const read = () => phone.page.eval(observeScript, 5000);
+const saveStop = `JSON.parse(localStorage.getItem('signal-dunes.save.v2'))?.sections?.rest?.stop`;
 const vehicle = (s) => s.rider || s.mode === 'external';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const direction = (a, b) => Math.atan2(a.x - b.x, a.z - b.z);
@@ -54,6 +55,7 @@ let lastSurge = 0;
 let marrowSide = 1;
 let lastRuskLash = 0;
 let ruskUnseated = false;
+let windlassBlocked = false;
 let routeAdvances = 0;
 let warned = false;
 let interrupted = false;
@@ -74,10 +76,13 @@ try {
   while (!interrupted && Date.now() - begin < Number(options.seconds) * 1000) {
     const s = await read();
     if (!s) throw new Error('The live page stopped providing state.');
-    if (s.panel === 'ending' || s.step === options.until || s.quest === options.until) {
-      phone.log('goal', { quest: s.quest, step: s.step, panel: s.panel, x: s.x, y: s.y, z: s.z });
-      await phone.screenshot(`reached-${s.step ?? s.panel}`);
-      console.log('Reached', s.quest ?? 'final record', s.step ?? s.panel);
+    const reachedStop = options.until.startsWith('rest_') && s.mode !== 'external' &&
+      await phone.page.eval(`${saveStop} === ${JSON.stringify(options.until)}`);
+    if (s.panel === 'ending' || s.step === options.until || s.quest === options.until || reachedStop) {
+      const milestone = reachedStop ? options.until : s.step ?? s.panel;
+      phone.log('goal', { quest: s.quest, step: s.step, panel: s.panel, checkpoint: reachedStop ? options.until : undefined, x: s.x, y: s.y, z: s.z });
+      await phone.screenshot(`reached-${milestone}`);
+      console.log('Reached', s.quest ?? 'final record', milestone);
       if (options.verifyMount) await mountedControls();
       if (options.rest) await restAt(options.rest);
       if (s.panel === 'ending') await endCredits();
@@ -326,7 +331,15 @@ async function step(s) {
   }
   if (s.step === 'hold') { await holdMarrow(s); return; }
   if (s.step === 'tremor' && await useNearby(s, 'pulpit_windlass')) {
-    phone.log('windlass-boarded', { layout: s.layout, position: [s.x, s.y, s.z] });
+    const after = await read();
+    if (after.mode === 'external') {
+      phone.log('windlass-boarded', { layout: s.layout, position: [after.x, after.y, after.z] });
+      await phone.screenshot('windlass-boarded');
+    } else if (!windlassBlocked) {
+      windlassBlocked = true;
+      const message = await phone.page.eval('document.querySelector(".w-banner .bh")?.textContent ?? ""');
+      phone.log('windlass-wait', { message, layout: s.layout, position: [after.x, after.y, after.z] });
+    }
     return;
   }
   if (s.pin?.label.startsWith('Find Rahe’s scout')) {
@@ -368,6 +381,15 @@ async function step(s) {
     return;
   }
   if (s.step === 'rusk' && s.pin) { await drive(s, s.route?.next ?? s.pin, 715, 'dash'); return; }
+  if (s.step === 'gate' && s.pin) {
+    if (!await useNearby(s, 'pulpit_gate')) await drive(s, s.route?.next ?? s.pin, 690, 'dash');
+    return;
+  }
+  if (s.step === 'light' && s.pin) {
+    const goal = dist(s, s.pin) < 9 ? s.pin : s.route?.next ?? s.pin;
+    if (!await useNearby(s, 'spire_redwall')) await drive(s, goal, 555, 'dash');
+    return;
+  }
   if (s.step === 'cantor' && s.cantor && target) { await fightCantor(s, target); return; }
   const fighting = target ?? (s.step === 'barbs' ? threats.sort((a, b) => a.hp - b.hp)[0] : threats[0]);
   if (fighting) { await fight(s, fighting); return; }
