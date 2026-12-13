@@ -42,7 +42,9 @@ export function earthenware(b: Batch, x: number, y: number, z: number, ware: War
   const full = JARS[kind % JARS.length];
   const rim = full.reduce((height, p) => Math.max(height, p[1]), 0);
   const profile = detail ? full : full.filter((_, i) => i % 2 === 0 || i === full.length - 1);
-  const g = latheGeo(profile, detail ? (scale > .68 ? 18 : 13) : 8);
+  const lip = profile.reduce((j, p, i) => p[1] > profile[j][1] ? i : j, 0);
+  const slices = detail ? (scale > .68 ? 18 : 13) : 8;
+  const g = latheGeo(profile, slices);
   const position = g.getAttribute('position'), uv = g.getAttribute('uv');
   const color = new THREE.Color(), clay = new THREE.Color(base);
   const colors: number[] = [];
@@ -56,7 +58,7 @@ export function earthenware(b: Batch, x: number, y: number, z: number, ware: War
       const chipped = h > .96 ? -.014 * Math.max(0, Math.cos(angle * 9 + yaw) - .56) : 0;
       position.setXYZ(i, vx * wheel, vy + chipped, vz * wheel);
     }
-    uv.setXY(i, FINISH_U[finish] + uv.getX(i), h);
+    uv.setXY(i, FINISH_U[finish] + uv.getX(i), i % profile.length > lip ? 2 - h : h);
     colors.push(color.r, color.g, color.b);
   }
   if (detail) {
@@ -90,6 +92,29 @@ export function earthenware(b: Batch, x: number, y: number, z: number, ware: War
   b.add(g, M(x, seat, z, yaw, tilt, 0, scale), {
     surf: S.CERAMIC, ground: footing ? y : null, ao: .13, tint: .12,
   });
+  if (water && kind === 2 && !tilt) {
+    // Use the *actual* cut through the inner wall. Even the simplified
+    // bowl has its own cut, so there is no hole around the waterline.
+    const line = .168;
+    const k = profile.findIndex((p, i) => i > lip && p[1] < line);
+    const level = (line - profile[k-1][1]) / (profile[k][1] - profile[k-1][1]);
+    const vertices = [0, line, 0], coordinates = [1024, 0], indices: number[] = [];
+    for (let i = 0; i < slices; i++) {
+      const j = i * profile.length + k;
+      const x = THREE.MathUtils.lerp(position.getX(j - 1), position.getX(j), level);
+      const z = THREE.MathUtils.lerp(position.getZ(j - 1), position.getZ(j), level);
+      vertices.push(x * 1.009, line, z * 1.009);
+      coordinates.push(1024 + Math.sin(2 * Math.PI * i / slices), Math.cos(2 * Math.PI * i / slices));
+      indices.push(0, i + 1, (i + 1) % slices + 1);
+    }
+    const pool = new THREE.BufferGeometry();
+    pool.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    pool.setAttribute('uv', new THREE.Float32BufferAttribute(coordinates, 2));
+    pool.setIndex(indices);
+    pool.computeVertexNormals();
+    b.add(pool, M(x, seat, z, yaw, 0, 0, scale), { surf: S.GLASS, color: 0x497874, ground: null });
+    pool.dispose();
+  }
   g.dispose();
   if (kind === 1 && detail) {
     const handle = [[.105, .802, 0], [.211, .778, 0], [.24, .664, 0], [.194, .511, 0]]
@@ -99,10 +124,5 @@ export function earthenware(b: Batch, x: number, y: number, z: number, ware: War
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * .98, p.getY(i) / rim);
     b.add(loop, M(x, seat, z, yaw, tilt, 0, scale), { surf: S.CERAMIC, color: base, ground: null });
     loop.dispose();
-  }
-  if (water && kind === 2 && !tilt) {
-    b.cyl(x, seat + .168 * scale, z, .214 * scale, .214 * scale, .004 * scale, {
-      surf: S.GLASS, color: 0x3a3730, seg: detail ? 13 : 7, ground: null,
-    });
   }
 }

@@ -15,7 +15,7 @@ export function pouringInto(mouth: THREE.Vector3, foot: THREE.Vector3, cup: THRE
 }
 
 /** Visible only when the actual jug hangs over the serving cup. */
-export function makeServingStream(A: Area, parent: THREE.Object3D): (near: boolean) => void {
+export function makeServingStream(A: Area, parent: THREE.Object3D, ripple: THREE.Vector3) {
   const mouth = new THREE.Vector3(), foot = new THREE.Vector3();
   const cup = new THREE.Vector3(FENN_CUP.x, A.h(FENN_STALL.x, FENN_STALL.z) + FENN_CUP.surface + FENN_CUP.waterline, FENN_CUP.z);
   const positions = new THREE.BufferAttribute(new Float32Array(RINGS * SIDES * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -36,7 +36,8 @@ export function makeServingStream(A: Area, parent: THREE.Object3D): (near: boole
   // A new lip position is copied before each visible pass.
   water.frustumCulled = false;
   parent.add(water);
-  return (near) => {
+  return (near: boolean, dt: number) => {
+    ripple.z = near ? Math.max(0, ripple.z - dt * 2.15) : 0;
     const actor = near ? G.npcs?.get('fenn') : null;
     const pose = actor?.body?.pose;
     if (!actor || !pose || actor.path.moving || pose.action === 'talk' || pose.task !== 'pour_cups') {
@@ -53,6 +54,7 @@ export function makeServingStream(A: Area, parent: THREE.Object3D): (near: boole
     const start = Math.max(0, 1 - (.65 - phase) / fallTime);
     const end = Math.min(1, (phase - .39) / fallTime);
     const life = Math.min(1, (phase - .39) * 57, (.65 - phase) * 51);
+    if (end >= 1) ripple.z = Math.min(1, ripple.z + dt * 14);
     for (let i = 0; i < RINGS; i++) {
       const t = start + (end - start) * i / (RINGS - 1), fall = t * (.19 + .81 * t);
       const swell = Math.sin(t * 12 - phase * 77);

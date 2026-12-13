@@ -1,9 +1,11 @@
 import { expect, it } from 'vitest';
-import { Mesh, Vector3 } from 'three';
+import { Group, Mesh, Vector3 } from 'three';
 import { G } from '../src/core/g';
 import { HumanVisual, makeNpc } from '../src/render/humans';
 import { FENN_CUP, fennServingPhase } from '../src/world/townTrades';
-import { pouringInto } from '../src/world/dressing/fennWater';
+import { makeServingStream, pouringInto } from '../src/world/dressing/fennWater';
+import { type Area, Batch, S, makePropMaterial } from '../src/world/dressing/kit';
+import { earthenware } from '../src/world/dressing/lastwaterCeramics';
 
 it.each([30, 60, 120])('Fenn clears the rim and turns the live jug over the cup at %i Hz', hz => {
   const grade = G.terrain;
@@ -56,4 +58,71 @@ it('an upright jug, a missed cup and a submerged mouth stay dry', () => {
   expect(pouringInto(foot, lip, cup)).toBe(false);
   expect(pouringInto(lip, foot, cup.set(.15, 0, 0))).toBe(false);
   expect(pouringInto(lip, foot, cup.set(0, .22, 0))).toBe(false);
+});
+
+it.each([true, false])('fits the pool to the inside of the wheel (detail %s)', detail => {
+  const batch = new Batch();
+  earthenware(batch, 0, 0, 0, { kind: 2, seat: 0, scale: .52, base: 0x965128, yaw: .86, water: true, detail });
+  const { geometry } = batch.build(makePropMaterial());
+  const p = geometry.getAttribute('position'), uv = geometry.getAttribute('aUv');
+  const surf = geometry.getAttribute('aSurf'), n = geometry.getAttribute('normal');
+  const line = .52 * .168;
+  const wall: Vector3[] = [];
+  const edge: Vector3[] = [];
+  for (let i = 0; i < p.count; i++) {
+    if (surf.getX(i) === S.CERAMIC && uv.getY(i) > 1 && p.getY(i-1) > line && p.getY(i) < line) {
+      const f = (line-p.getY(i-1))/(p.getY(i)-p.getY(i-1));
+      wall.push(new Vector3().fromBufferAttribute(p, i-1).lerp(new Vector3().fromBufferAttribute(p, i), f));
+    }
+    if (surf.getX(i) === S.GLASS) {
+      expect(p.getY(i)).toBeCloseTo(line, 6);
+      expect(n.getY(i)).toBeGreaterThan(.99);
+      expect(uv.getX(i)).toBeGreaterThanOrEqual(1023);
+      if (Math.hypot(p.getX(i),p.getZ(i)) > .001) edge.push(new Vector3().fromBufferAttribute(p,i));
+    }
+  }
+  expect(edge).toHaveLength(detail ? 13 : 8);
+  expect(wall).toHaveLength(edge.length+1);
+  for (const [i, v] of edge.entries()) {
+    expect(v.length()).toBeGreaterThan(wall[i].length());
+    expect(v.distanceTo(wall[i])).toBeLessThan(.0013);
+  }
+  geometry.dispose();
+});
+
+it('disturbs the water only on impact, then lets the rings decay through a conversation', () => {
+  const old = G.npcs, parent = new Group(), ripple = new Vector3();
+  const pose = { task: 'pour_cups', taskTime: 0, action: 'work' };
+  let aim = true;
+  const body = { pose, point: (id: string, p: Vector3) => {
+    p.set(FENN_CUP.x + (aim ? 0 : .26), 1.22 + (id === 'tool_base' ? .13 : 0), FENN_CUP.z);
+    return true;
+  }};
+  try {
+    G.npcs = { get: () => ({ body, path: { moving: false } }) } as unknown as typeof G.npcs;
+    const run = makeServingStream({ h: () => 0 } as unknown as Area, parent, ripple);
+    const step = (phase: number) => {
+      pose.taskTime = 2.8 * (phase - .291);
+      run(true, 1/60);
+      return parent.children[0].visible;
+    };
+    expect(step(.393)).toBe(true);
+    expect(ripple.z).toBe(0);
+    aim = false;
+    expect(step(.51)).toBe(false);
+    expect(ripple.z).toBe(0);
+    aim = true;
+    for (let i=0; i<9; i++) expect(step(.52+i*.006)).toBe(true);
+    expect(ripple.z).toBe(1);
+    pose.action = 'talk';
+    expect(step(.61)).toBe(false);
+    expect(ripple.z).toBeGreaterThan(.9);
+    for (let i=0; i<30; i++) run(true, 1/60);
+    expect(ripple.z).toBe(0);
+  } finally {
+    G.npcs = old;
+    const mesh = parent.children[0] as Mesh;
+    mesh.geometry.dispose();
+    if (!Array.isArray(mesh.material)) mesh.material.dispose();
+  }
 });

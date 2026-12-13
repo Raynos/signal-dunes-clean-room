@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/math';
-import { FENN_STALL } from '../townTrades';
+import { FENN_CUP, FENN_STALL } from '../townTrades';
 import type { WaterJar } from './marketJars';
 import { JARS } from './lastwaterCeramics';
 
@@ -14,6 +14,7 @@ const chart = (index: number) => index < 2 ? ground : table;
 // No camera inputs. Sun shadows and soles remain live.
 export class MarketShade {
   readonly texture: THREE.DataTexture;
+  readonly ripple = { value: new THREE.Vector3(FENN_CUP.x, FENN_CUP.z, 0) };
   get surface() { return marketSurface; }
   private readonly data = new Uint8Array(SIZE * SIZE * 4);
 
@@ -104,6 +105,35 @@ const lookup = ([x, z, span]: readonly number[]) =>
 
 const marketSurface = /* glsl */ `
   float bench=wp.y-uMarketBase;
+  // Grain runs with each board. A narrow band between boards and the
+  // end of a buried branch break up the broad strip beneath the cups.
+  if (st>.5 && st<1.5 && bench>.846 && bench<.92 && wN.y>.65) {
+    vec2 plank=vec2(wp.x-(${FENN_STALL.x.toFixed(1)}),${FENN_STALL.z.toFixed(1)}-wp.z);
+    vec2 p=vec2(plank.x,plank.y-.432);
+    float board=floor(p.y/.208+.5);
+    float across=p.y-board*.208;
+    float edge=smoothstep(.068,.097,abs(across));
+    if(plank.y<.342) edge=smoothstep(.141,.166,abs(plank.y-.222));
+    vec2 v=vec2((p.x-1.096*sin(7.2*board+.48))*.41,across-.022*sin(9.*board));
+    float radius=length(v);
+    float bow=exp(-radius*15.)*v.y;
+    vec4 curl=texture2D(uNoiseTex,plank*vec2(.24,2.1));
+    float grain=p.y+.028*curl.b+bow*.83+.007*sin(5.4*p.x+7.4*board);
+    vec4 fibre=texture2D(uNoiseTex,vec2(p.x*.53,grain*9.75));
+    vec4 cut=texture2D(uNoiseTex,vec2(p.x*1.63,grain*33.)+.22*fibre.gb);
+    float rings=sin(grain*541.+fibre.a*2.8);
+    float knot=1.-smoothstep(.008,.059,radius+(cut.g-.44)*.019);
+    float streak=smoothstep(.53,.76,.6*fibre.b+.43*cut.b);
+    float rate=1.-smoothstep(.004,.018,fwidth(grain));
+    float scrape=smoothstep(.5,.71,curl.r+.33*(cut.g-.55));
+    vec3 wood=diffuseColor.rgb*vec3(.966,.686,.56)*(.78+.42*curl.g);
+    wood*=.87+rate*(.56*(fibre.r-.47)+.48*(cut.b-.56)+.071*rings-.41*streak);
+    wood*=1.-.54*knot-.31*edge;
+    wood=mix(wood,vec3(.51,.31,.152),.31*scrape);
+    diffuseColor.rgb=wood;
+    float lift=(.002*fibre.r+.00061*rings+.001*cut.g-.002*streak-.0023*knot)*rate-.0037*edge;
+    normal=wornNormal(normal,-vViewPosition,lift,.58,.36);
+  }
   if (bench<1.32) {
     bool shelf=bench>.835 && st<13.5 && (st<1.5 || yarn);
     bool tile=st>1.5 && st<2.5 && vPUv.x>1025.5;
