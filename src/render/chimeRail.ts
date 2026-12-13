@@ -12,7 +12,7 @@ const TAU=Math.PI*2;
 // A dune with a folded lip, three ribs, a cut crystal and a split peak.
 // The same stamp appears on either side of the spindle and above it.
 // Consequently the ear can be wrong and the colours can be absent.
-function voiceMark(r:Relief,voice:string,x:number,y:number,size:number,h:number,ink:number) {
+export function voiceMark(r:Relief,voice:string,x:number,y:number,size:number,h:number,ink:number) {
   const path=(pts:XY[],d=.047)=>r.rib(pts.map(([a,b])=>[a*size+x,b*size+y]),d*size,h,ink);
   const line=(pts:XY[])=>path(pts,.081);
   if(voice==='erg'){

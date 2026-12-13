@@ -3,6 +3,7 @@
 // quest props. Build after world logic, which settles their positions.
 import * as THREE from 'three';
 import { G } from '../../core/g';
+import { resonator } from '../../render/resonator';
 import { addStaticGeometry } from '../../core/physics';
 import { ERG_REST, KESH_REST } from '../../worldlogic/sites';
 import { ERG_ACCESS, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
@@ -11,9 +12,7 @@ import { CRADLE_CAIRNS } from '../cradleDraw';
 import { Area, M, S, DUST, cylGeo, sheetGeo } from './kit';
 import { PAL, banner, cairn, campfire, carcass, cart, crate, goods, lanternBody, rug, sack, signpost, tent } from './furniture';
 
-const STONE = 0x9a8468, STONE_D = 0x6c5c4a, BRONZE = 0x8a6a3a, VERD = 0x4f8f80, SIGNAL = 0x7af0e0;
-
-interface Lit { id: string; beam: THREE.Mesh; crown: THREE.Mesh; k: number; on: boolean }
+const STONE = 0x9a8468, STONE_D = 0x6c5c4a, BRONZE = 0x8a6a3a;
 
 function site(id: string): { x: number; y: number; z: number } | null {
   const it = (G.interact as any)?.list?.find((i: any) => i.id === id);
@@ -27,42 +26,15 @@ function spire(A: Area, access: SpireAccess, y: number) {
   const prevG = b.ground;
   b.ground = y;
   b.frame(x, y, z, face, () => {
-    // dais the player can stand on (set into slopes)
-    b.cyl(0, -7, 0, 6.6, 7.4, 7.5, { seg: 10, color: STONE_D, color2: STONE, surf: S.STONE, ao: 0.3 });
-    b.cyl(0, 0.5, 0, 4.4, 4.8, 0.7, { seg: 8, color: STONE, surf: S.STONE });
-    b.cyl(0, 1.2, 0, 3.0, 3.4, 0.9, { seg: 8, color: STONE_D, surf: S.STONE });
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.39;
-      b.box(Math.sin(a) * 5.5, 0.5, Math.cos(a) * 5.5, 0.7, 1.5 + (i % 2) * 0.6, 0.7, { ry: a, color: STONE, surf: S.STONE, taper: 0.25, tint: 0.1 });
-    }
-    // needle
-    b.cyl(0, 2.1, 0, 1.25, 2.1, 9, { seg: 6, color: STONE, color2: STONE_D, surf: S.STONE });
-    b.cyl(0, 11.1, 0, 0.8, 1.25, 10, { seg: 6, color: STONE_D, color2: STONE, surf: S.STONE });
-    b.cyl(0, 21.1, 0, 0.42, 0.8, 7, { seg: 6, color: STONE, color2: BRONZE, surf: S.STONE });
-    for (const [yy, r] of [[2.1, 2.3], [11.0, 1.45], [21.0, 0.98], [28.0, 0.6]] as [number, number][]) b.cyl(0, yy, 0, r, r, 0.5, { seg: 6, color: BRONZE, surf: S.METAL });
-    // resonator rings, each a little off level
-    for (const [yy, r, tilt] of [[14.5, 3.4, 0.16], [19.5, 2.6, -0.2], [24.4, 1.9, 0.12]] as [number, number, number][]) {
-      b.add(cylGeo(r, r, 0.34, 20, true), M(0, yy, 0, 0, tilt, tilt * 0.5), { color: BRONZE, color2: VERD, surf: S.METAL, double: true });
-      for (let k = 0; k < 3; k++) { const a = k * 2.094 + yy; b.beam(Math.sin(a) * 0.7, yy + 0.2, Math.cos(a) * 0.7, Math.sin(a) * r, yy + 0.17, Math.cos(a) * r, 0.07, { color: BRONZE, surf: S.METAL }); }
-    }
-    // crown: two prongs around the voice
-    for (const s of [-1, 1]) {
-      b.beam(0, 28.3, 0, s * 0.9, 29.6, 0, 0.22, { color: BRONZE, surf: S.METAL });
-      b.beam(s * 0.9, 29.6, 0, s * 0.75, 34, 0, 0.2, { color: BRONZE, surf: S.METAL, t2: 0.1 });
-    }
-    // key socket on the south face, with a step
-    b.box(0, 2.1, 3.1, 1.3, 1.2, 0.9, { color: STONE_D, surf: S.STONE, taper: 0.15 });
-    b.box(0, 3.3, 3.1, 0.5, 0.5, 0.5, { color: SIGNAL, surf: S.GLASS, glow: 2.2 });
-    lanternBody(b, 2.4, 2.6, 2.4, 1.2); lanternBody(b, -2.4, 2.6, 2.4, 1.2);
     // prayer strips on a guy line
     for (let i = 0; i < 6; i++) {
       const a = ((i + .5) / 6) * Math.PI * 2, r0 = 1.3, r1 = 5.4;
-      const p0 = new THREE.Vector3(Math.sin(a) * r0, 11, Math.cos(a) * r0), p1 = new THREE.Vector3(Math.sin(a) * r1, 2.2, Math.cos(a) * r1);
+      const p0 = new THREE.Vector3(Math.sin(a) * r0, 11, Math.cos(a) * r0), p1 = new THREE.Vector3(Math.sin(a) * r1, 1.57, Math.cos(a) * r1);
       b.beam(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z, 0.025, { color: 0x3a2c20, surf: S.CLOTH });
       for (let k = 1; k < 6; k++) {
-        const q = p0.clone().lerp(p1, k / 6.5), col = [PAL.saffron, PAL.cream, PAL.madder, PAL.indigo][(i + k) % 4];
+        const q = p0.clone().lerp(p1, k / 7.5), col = [PAL.saffron, PAL.cream, PAL.madder, PAL.indigo][(i + k) % 4];
         const w = new THREE.Vector3(Math.cos(a) * 0.22, 0, -Math.sin(a) * 0.22);
-        b.add(sheetGeo(q.clone().sub(w), q.clone().add(w), q.clone().add(w).setY(q.y - 0.75), q.clone().sub(w).setY(q.y - 0.75), 1, 3, { sag: 0 }), null, { color: col, surf: S.CLOTH, double: true, sway: (_x, ly) => Math.max(0, q.y - ly) * 1.1 });
+        b.add(sheetGeo(q.clone().sub(w), q.clone().add(w), q.clone().add(w).setY(q.y - 0.71), q.clone().sub(w).setY(q.y - 0.83), 3, 5, { sag: .057 }), null, { color: col, dye: (i+k)%2?PAL.cream:PAL.indigo, surf: S.FLY, ground:null, double: true, sway: (_x, ly) => Math.max(0, q.y - ly) * 1.1 });
       }
     }
   });
@@ -259,27 +231,14 @@ function smallSite(A: Area, it: { id: string; kind: string; x: number; y: number
 export function buildSites(parent: THREE.Object3D): { update(dt: number): void } {
   const A = new Area('sites', 202, DUST.sand, 'tan');
   const b = A.props;
-  const lit: Lit[] = [];
-  const beamGeo = new THREE.CylinderGeometry(0.35, 1.3, 220, 12, 1, true);
-  beamGeo.translate(0, 110, 0);
-  const crownGeo = new THREE.SphereGeometry(1, 12, 8);
-
-  [ERG_ACCESS, ...SPIRE_ACCESSES].forEach((access) => {
+  const lit = [ERG_ACCESS, ...SPIRE_ACCESSES].map((access) => {
     const p = access.centre;
     const id = p.id;
     const land = A.h(p.x, p.z);
     const y = spireBase(access, land);
     spire(A, access, y + 0.4);
     if (access.steps > 0) spireStair(A, access, y);
-    const mat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false });
-    const beam = new THREE.Mesh(beamGeo, mat);
-    beam.position.set(p.x, y + 31.5, p.z);
-    beam.frustumCulled = false;
-    const crown = new THREE.Mesh(crownGeo, new THREE.MeshBasicMaterial({ color: 0x0a1614, toneMapped: false, fog: false }));
-    crown.position.set(p.x, y + 32.4, p.z);
-    crown.scale.setScalar(0.55);
-    parent.add(beam, crown);
-    lit.push({ id, beam, crown, k: 0, on: false });
+    return { id, update: resonator(parent,access,y+.4) };
   });
 
   // road gates where the four roads enter the zone
@@ -347,23 +306,9 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
   const group = A.finish(parent);
   group.traverse((o) => { (o as THREE.Mesh).frustumCulled = false; });
 
-  let checkT = 0;
   return {
     update(dt: number) {
-      checkT -= dt;
-      if (checkT <= 0) {
-        checkT = 0.5;
-        for (const l of lit) l.on = !!G.story?.has?.(`spire_lit:${l.id}`);
-      }
-      const t = G.time.now;
-      for (const l of lit) {
-        l.k += ((l.on ? 1 : 0) - l.k) * Math.min(1, dt * 1.5);
-        const k = l.k, pulse = 0.8 + 0.2 * Math.sin(t * 2.1 + l.beam.position.x);
-        (l.beam.material as THREE.MeshBasicMaterial).color.setRGB(0.18 * k * pulse, 0.9 * k * pulse, 0.8 * k * pulse);
-        l.beam.visible = k > 0.01;
-        (l.crown.material as THREE.MeshBasicMaterial).color.setRGB(0.04 + 1.2 * k * pulse, 0.08 + 6 * k * pulse, 0.07 + 5.4 * k * pulse);
-        l.crown.scale.setScalar(0.55 + k * (0.5 + 0.12 * Math.sin(t * 3.3)));
-      }
+      for (const s of lit) s.update(!!G.story?.spireLit?.(s.id),dt,G.time.now,G.camera?.position,!!G.ui?.settings?.reduceMotion,G.ui?.settings?.flash);
     },
   };
 }
