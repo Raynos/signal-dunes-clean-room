@@ -110,3 +110,23 @@ it('keeps the actual Echo cadence live across a string of clean misses',()=>{
   expect(d.combat.inCombat).toBe(true);
   expect(d.rpg.hp).toBe(hp);
 });
+
+it.each(['kbm','touch'] as const)('keeps the reticle clear when stone hides the target in the Choir Loft on %s',device=>{
+  const echo=loft(55,147.4);
+  d.rpg.addItem('bow_horn');
+  d.rpg.equip('bow_horn');
+  d.combat.setStance('ranged',true);
+  expect(d.combat.stance).toBe('ranged');
+  G.input.device=device;
+  echo.aimPoint(d.aim);
+  d.frame();
+  expect(d.combat.softTarget?.id).toBeUndefined();
+  d.motor.teleport(65,-68,155,0);
+  echo.aimPoint(d.aim);
+  d.frame();
+  expect(d.combat.softTarget?.id).toBe(echo.id);
+  d.motor.teleport(65,-68,147.4,0);
+  echo.aimPoint(d.aim);
+  d.frame();
+  expect(d.combat.softTarget?.id).toBeUndefined();
+});

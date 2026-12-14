@@ -2314,8 +2314,11 @@ export class Combat implements CombatApi {
     if (this._stance === 'ranged') {
       this.softTarget = this.aim.target;
       if (!this.softTarget && G.actors && G.cam) {
-        const r = G.actors.raycast(G.cam.aimOrigin, G.cam.aimDir, 120, (a) => isPlayerTarget(a, T.hitNeutral) && canFocus(a), this.aim.pad);
-        this.softTarget = r ? r.actor : null;
+        const {aimOrigin:o,aimDir:d}=G.cam;
+        const r = G.actors.raycast(o, d, 120, (a) => isPlayerTarget(a, T.hitNeutral) && canFocus(a), this.aim.pad);
+        // Aim assist already checks the sightline. Its direct-hit fallback
+        // must stop at the same stone as the shot, even with assist off.
+        if(r && (!G.physics || !raycastWorld(o.x,o.y,o.z,d.x,d.y,d.z,r.t).hit))this.softTarget=r.actor;
       }
       return;
     }
