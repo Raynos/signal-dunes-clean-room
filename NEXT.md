@@ -4,6 +4,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Jump, slide, jump](docs/look/critic/r40/crest.jpg) · [A longer arc](docs/look/critic/r40/pull.jpg) · [Both hands](docs/look/critic/r40/hands.jpg) · [Approaches and attempts](docs/look/critic/r40/README.md) · [Choosing the edge](docs/look/critic/r39/README.md)
+
+Through `455a124` a player can steer on the downward part of the first jump, flick Dodge down, listen for two shell taps, jump when the crest appears and cast at the live seam. On the faster line the right plate came off on all eight repeated browser touch runs. The last landscape frames can lose the lower half of the shell. Check the turn on a physical phone with and without sound. The earlier build `d81d699` passed 1,329 tests in a detached checkout and bundled with the 5,293.77 kB kit warning.
+
 [Silk in the wind](docs/look/critic/r38/silk.jpg) · [Over the western bank](docs/look/critic/r38/turn.jpg) · [12 riding frames](docs/look/critic/r38/wind.jpg) · [The route test](docs/look/critic/r38/README.md)
 
 The revision through `fd3b6ae` passed all 1,310 tests in a detached checkout, type checking and bundling with a warning on the 5,293.77 kB kit. The route over the bank at `22502b1` has six wind kites. Keep an eye on the shoulder of the dune in the turn. Check whether a player reads that line without the compass.
