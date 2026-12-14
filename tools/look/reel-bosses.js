@@ -29,7 +29,7 @@ export const BOSS_REEL=[
       const e=this.raw.enemy,g=A.g;
       const plate=e.visual.root.getObjectByName('Detached nacre · shield_r');
       const at=plate?.visible?g.motor.pos.clone().set(1.266,1.641,.282).applyMatrix4(plate.matrixWorld):null;
-      return {...sample,frame:g.time.frame-this.start,plate:at,screen:at?.clone().project(g.camera),wake:g.wakes.heightAt(g.motor.pos.x,g.motor.pos.z),
+      return {...sample,frame:g.time.frame-this.start,chips:g.fx.fragments.mesh.count,plate:at,screen:at?.clone().project(g.camera),wake:g.wakes.heightAt(g.motor.pos.x,g.motor.pos.z),
         grip:g.combat.lashHint,pieces:e.bs.broken,air:g.motor.pos.y-g.terrain.heightAt(g.motor.pos.x,g.motor.pos.z)};
     }
   },

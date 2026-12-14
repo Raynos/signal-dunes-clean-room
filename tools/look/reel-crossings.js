@@ -124,7 +124,7 @@ const glass={
       if(this.events.some(x=>x[1]==='courier'&&x[2]>0))throw Error('Caught by a branch');
     }
     return {frame,events:this.events,mode:e.mode,singer:g.singer.mode,hero:g.motor.pos.toArray(),arm:e.pose.side,enemy:e.pos.toArray(),
-      joint:e.bs.joint.toArray(),branch:e.bs.tip.toArray(),cast:e.atkPh,open:e.weakOpen,health:g.player.hp};
+      joint:e.bs.joint.toArray(),branch:e.bs.tip.toArray(),chips:g.fx.fragments.mesh.count,cast:e.atkPh,open:e.weakOpen,health:g.player.hp};
   },
 };
 

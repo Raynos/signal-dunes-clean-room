@@ -10,6 +10,7 @@ import { gateWidth, gateZ } from '../combat/gatePass';
 import { U, ATMO_PARS } from './atmosphere';
 import { MountainSignal } from './mountainSignal';
 import { SummitFall } from './summitFall';
+import { BreakFragments } from './breakFragments';
 import { CantorFloor } from './cantorFloor';
 import { SignalChord } from './signalChord';
 import { GroundShock } from './groundShock';
@@ -550,6 +551,7 @@ export class Fx {
   private arcFlip = 1;
   private runAcc = 0;
   private readonly summit = new SummitFall();
+  readonly fragments = new BreakFragments();
   private wreckDrift = 0;
   private readonly wreckGrain = mulberry32(284533);
   /** Where the whip leaves the hand; the player rig sets this each frame. */
@@ -559,7 +561,7 @@ export class Fx {
 
   constructor() {
     const scene = G.scene;
-    scene.add(this.dust.mesh, this.glow.mesh,this.summit.mesh);
+    scene.add(this.dust.mesh, this.glow.mesh,this.summit.mesh,this.fragments.mesh);
 
     const arcGeo = makeArcGeometry();
     for (let i = 0; i < 10; i++) {
@@ -1011,14 +1013,17 @@ export class Fx {
         this.chips(x, y, z, (5 * s) | 0, hasC ? _c.r : 0.3, hasC ? _c.g : 0.05, hasC ? _c.b : 0.05, 3.5, 0.035, dx, dy, dz);
         break;
       case 'chitin':
+        this.fragments.release(kind,x,y,z,s,dx,dy,dz);
         this.chips(x, y, z, (9 * s) | 0, hasC ? _c.r : 0.5, hasC ? _c.g : 0.36, hasC ? _c.b : 0.2, 5, 0.06, dx, dy, dz);
         this.puffs(x, y, z, 3, 1.4, 0.15, 0.4, 0.3);
         break;
       case 'stone_chips':
+        this.fragments.release(kind,x,y,z,s,dx,dy,dz);
         this.chips(x, y, z, (10 * s) | 0, 0.52, 0.4, 0.3, 5.5, 0.055, dx, dy, dz);
         this.puffs(x, y, z, 4, 1.6, 0.2, 0.55, 0.35);
         break;
       case 'glass_shards':
+        this.fragments.release(kind,x,y,z,s,dx,dy,dz);
         this.chips(x, y, z, (10 * s) | 0, 0.55, 0.85, 0.95, 6, 0.06, dx, dy, dz);
         this.sparks(x, y, z, (8 * s) | 0, 1.4, 3, 4.2, 6, dx, dy, dz);
         break;
@@ -1284,6 +1289,7 @@ export class Fx {
       this.cantorFloor.update(G.dungeon?.cantor);
       this.mountainSignal.update(G.uzur,dt);
       this.summit.update(dt);
+      this.fragments.update(dt);
     }
     this.playerSand(dt);
     this.dust.update(dt);
