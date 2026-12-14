@@ -2857,3 +2857,26 @@ MEDIA_SHOTS.push({
     return {found:this.found,pos:g.motor.pos.toArray(),inside:g.dungeon.inside};
   }
 });
+
+// Ordinary lens at the Sink. The rope ends in the landing beneath the
+// sand. Sample the west rim on the return and both approaches in daylight.
+MEDIA_SHOTS.push({
+  id:'proof/sink-rim',hour:'noon',keep:true,story:'main_08_undercroft:descend',
+  sequence:['rim','road','lip','floor','west'],
+  async setup(M,A){
+    A.level(14,false);A.story(this.story);
+    if(A.g.singer.mode==='called')A.g.singer.dismiss();
+    clearReelSetupNotices(A.g);
+  },
+  async take(key,M,A){
+    const g=A.g,spot=g.dungeon.surface();
+    const [x,z,tx,tz,pitch]={
+      rim:[spot.x,spot.z,64,96,-.46],road:[64,75,64,96,-.39],
+      lip:[65,86,64,96,-.58],floor:[64,92,64,96,-.47],west:[53.25,96,55,101,.12],
+    }[key];
+    const yaw=A.face(x,z,tx,tz);
+    A.place(x,z,yaw);g.cam.snap(yaw,pitch);
+    await M.step(28);
+    return {pos:g.motor.pos.toArray(),inside:g.dungeon.inside,under:g.U.uUnderground.value};
+  }
+});

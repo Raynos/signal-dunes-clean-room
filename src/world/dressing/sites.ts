@@ -6,6 +6,7 @@ import { G } from '../../core/g';
 import { resonator } from '../../render/resonator';
 import { addStaticGeometry } from '../../core/physics';
 import { ERG_REST, KESH_REST } from '../../worldlogic/sites';
+import { sinkRim } from './sink';
 import { groundingRod } from './groundingRod';
 import { ERG_ACCESS, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
 import { POI, ROADS } from '../zone';
@@ -305,15 +306,8 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
     }
     if (it.kind === 'spire_conductor') { groundingRod(A, it.x, it.z); continue; }
     if (it.kind === 'dungeon_enter') {
-      const y = A.h(it.x, it.z);
-      for (let k = 0; k < 9; k++) {
-        const a = (k / 9) * Math.PI * 2, r = 10.5, h = 2.5 + ((k * 7) % 4) * 1.3, px = it.x + Math.sin(a) * r, pz = it.z + Math.cos(a) * r, py = A.h(px, pz);
-        b.cyl(px, py - 1, pz, 0.7, 0.85, h + 1, { seg: 8, color: STONE, color2: STONE_D, surf: S.STONE, ground: py, tint: 0.1 });
-        if (k % 3 === 0) { b.cyl(px, py + h, pz, 0.95, 0.95, 0.35, { seg: 8, color: STONE_D, surf: S.STONE, ground: null }); lanternBody(b, px, py + h + 0.5, pz, 1.5); }
-        A.post(px, py - 1, pz, h + 1, 0.8);
-      }
+      sinkRim(A,it.x,it.z);
       signpost(A, it.x + 12, it.z + 3, [0.4], 2.8);
-      void y;
       continue;
     }
     if (it.kind === 'gate') {

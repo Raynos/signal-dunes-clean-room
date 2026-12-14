@@ -650,3 +650,9 @@ The second low seal almost touched the courier’s head when the hand folded. Ch
 The composite reconstructs a world ray and bends distant samples near the tangent of an expanding sphere. Check depth at both ends of the bend to keep foreground objects steady. This approximates refraction in the air, with no new draw call. It adds pixel work during the cry. Measure that on a phone. Disable it on reduced motion and at zero flash. The later combat roar has no such effect.
 
 Run `node tools/look/lenses.mjs --session cry --out shots/cry --views p,l --pair --profile reel/sink`. Inspect the release at 444, the old crest at 475 and the new position of the mouth at 528. The first cry stayed at (117.07, 170.65, −152.90) while the mouth moved 32 m west. Both 600-tick passages had no holds, 535 health and the storm. Peak browser submissions reached 92 calls and 500,865 triangles portrait, 144 and 665,145 wide.
+
+### The lights above the Sink
+
+[West rim, broken cap and the slide between the posts](look/critic/r28/rim.jpg). The upper row is the original surface. Six capital stones cracked along different beds. The other three still carry open bronze cages around a lens bright enough to guide the way out after sunset. §§4.9, 5.9. Keep the original nine footing cylinders in order. Each coarse shadow profile uses 56 triangles. The first cut let a broken edge turn back through the metal, now checked at every flute in `test/sink-rim.test.ts`.
+
+`proof/sink-rim` samples five ordinary views in daylight. The 600-tick `reel/sink` returns through the same ring at sunset in both touch layouts with no camera holds. The lamps brought peak submissions to 92 calls and 504,083 triangles in portrait and 144 and 670,119 in landscape. Only 881 triangles remain in the wide shot. Profiling found the entire underground hall mesh in that frame.
