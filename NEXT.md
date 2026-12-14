@@ -6,7 +6,7 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 [Underfoot in three rooms](docs/look/critic/r31/field.jpg) · [Before and after at the pots](docs/look/critic/r31/pots.jpg) · [Where the climb went wrong](docs/look/critic/r31/README.md) · [Public photographs](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#latest)
 
-Through `554e66a` replay the third Erg catch, Rib Walk retry, Marrow hold, guarded windlass and both Choir turns. The [world stamp](docs/SAVES.md#the-world-stamp) changed at `1005203`. Type checking and 92 checks of the Choir, Marrow and Sink passed after the pursuit fix. All ten phone sequences met the draw and triangle limits at `860f2c2` using the shared contact lighting. Check on physical devices and keep the independent playtest open.
+Through `554e66a` replay the third Erg catch, Rib Walk retry, Marrow hold, guarded windlass and both Choir turns. The [world stamp](docs/SAVES.md#the-world-stamp) changed at `1005203`. The [portrait run on the earlier build](docs/look/critic/r31/README.md#one-build-from-new-to-the-ledger) took 48m 51s with three deaths and one Unstuck. A clean checkout at `554e66a` passed 1,197 tests in 129 files, TypeScript and bundling with the 5,284.31 kB kit warning. All ten phone sequences met the draw and triangle limits at `860f2c2` using the shared contact lighting. Check on physical devices and keep the independent playtest open.
 
 ## Previous film and campaign
 

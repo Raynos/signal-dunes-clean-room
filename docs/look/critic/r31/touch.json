@@ -1,0 +1,434 @@
+{
+  "build": "2e0eeb6",
+  "size": [
+    402,
+    874
+  ],
+  "input": "assisted native touch on emulated phone",
+  "notes": [
+    "Pilot with route and combat state. Progress earned from New. Eleven stops before the ledger including a browser disconnect and two manual pilot pauses.",
+    "Used the pause menu's Unstuck command once after the last landing. No placement or progress edits.",
+    "The first credits check was interrupted by a title reload. After Continue both a manual exit and a full roll returned to their start and reopened the same record."
+  ],
+  "chapters": {
+    "main_01_dead_air": {
+      "at": "2026-12-14T03:48:35.531Z",
+      "level": 1
+    },
+    "main_02_lastwater": {
+      "at": "2026-12-14T03:49:22.488Z",
+      "level": 2
+    },
+    "main_03_first_voice": {
+      "at": "2026-12-14T03:50:41.928Z",
+      "level": 3
+    },
+    "main_04_bones": {
+      "at": "2026-12-14T03:58:10.437Z",
+      "level": 5
+    },
+    "main_05_undertow": {
+      "at": "2026-12-14T04:11:48.141Z",
+      "level": 7
+    },
+    "main_06_third_voice": {
+      "at": "2026-12-14T04:14:56.639Z",
+      "level": 9
+    },
+    "main_07_hollow_banner": {
+      "at": "2026-12-14T04:18:27.968Z",
+      "level": 11
+    },
+    "main_08_undercroft": {
+      "at": "2026-12-14T04:21:34.017Z",
+      "level": 13
+    },
+    "main_09_mountain_walks": {
+      "at": "2026-12-14T04:37:28.485Z",
+      "level": 14
+    },
+    "main_10_long_signal": {
+      "at": "2026-12-14T04:38:03.000Z",
+      "level": 15
+    }
+  },
+  "events": [
+    {
+      "at": "2026-12-14T03:48:35.524Z",
+      "kind": "new",
+      "x": 6.000025178195756,
+      "z": 225.99991827686063,
+      "step": "wreck",
+      "audio": true,
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T03:54:21.794Z",
+      "kind": "blocker",
+      "message": "Error: No quest progress across 52 seconds at spire_fight: Expose the buried keyway.",
+      "position": [
+        -199.60979290785897,
+        -0.6323605988182186,
+        223.3564087545622
+      ],
+      "step": "spire_fight"
+    },
+    {
+      "at": "2026-12-14T03:55:42.188Z",
+      "kind": "blocker",
+      "message": "Error: No quest progress across 52 seconds at spire_fight: Expose the buried keyway.",
+      "position": [
+        -194.6622000961609,
+        15.201502228593176,
+        208.09095951257262
+      ],
+      "step": "spire_fight"
+    },
+    {
+      "at": "2026-12-14T03:56:54.004Z",
+      "kind": "blocker",
+      "message": "Error: No quest progress across 52 seconds at report: Speak with Per Onnoway.",
+      "position": [
+        -145.15969931005665,
+        -10.455089970321774,
+        39.45462448895
+      ],
+      "step": "report"
+    },
+    {
+      "at": "2026-12-14T04:00:21.069Z",
+      "kind": "death",
+      "quest": "main_04_bones",
+      "step": "barbs",
+      "position": [
+        -142.46242331096073,
+        -8.394123379107464,
+        -143.81511842258516
+      ],
+      "cause": "Felled by Bonepicker"
+    },
+    {
+      "at": "2026-12-14T04:01:14.177Z",
+      "kind": "blocker",
+      "message": "Error: browser connection closed"
+    },
+    {
+      "at": "2026-12-14T04:01:53.089Z",
+      "kind": "continued",
+      "x": -151.64508030285285,
+      "z": 160.13652557608714,
+      "step": "barbs",
+      "audio": true,
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T04:04:12.424Z",
+      "kind": "blocker",
+      "message": "Error: No quest progress across 87 seconds at barbs: Collect barbs from nests or the defended Rib Walk.",
+      "position": [
+        -130.29614490404933,
+        -9.724046878500056,
+        -46.7314786621032
+      ],
+      "step": "barbs"
+    },
+    {
+      "at": "2026-12-14T04:06:48.347Z",
+      "kind": "death",
+      "quest": "main_04_bones",
+      "step": "barbs",
+      "position": [
+        -139.85459714584226,
+        -9.606149745972042,
+        -159.08175943721233
+      ],
+      "cause": "Felled by Carrion Kite"
+    },
+    {
+      "at": "2026-12-14T04:07:32.449Z",
+      "kind": "blocker",
+      "message": "Error: No quest progress across 52 seconds at barbs: Collect barbs from nests or the defended Rib Walk.",
+      "position": [
+        -158.3420720239777,
+        -8.955498752492895,
+        -99.76536090278034
+      ],
+      "step": "barbs"
+    },
+    {
+      "at": "2026-12-14T04:19:57.786Z",
+      "kind": "rusk-unseated",
+      "layout": "portrait",
+      "position": [
+        179.02784810406274,
+        -4.288837568718245,
+        -6.956521635849327
+      ],
+      "credited": true
+    },
+    {
+      "at": "2026-12-14T04:21:45.142Z",
+      "kind": "death",
+      "quest": "main_08_undercroft",
+      "step": "tremor",
+      "position": [
+        172.8971350998827,
+        -3.8262948019081855,
+        -17.071526271294154
+      ],
+      "cause": ""
+    },
+    {
+      "at": "2026-12-14T04:29:48.886Z",
+      "kind": "blocker",
+      "message": "Error: No quest progress across 52 seconds at loft: Clear the Choir Loft.",
+      "position": [
+        51.13026073598943,
+        -68.00000175391312,
+        161.60010178983856
+      ],
+      "step": "loft"
+    },
+    {
+      "at": "2026-12-14T04:32:16.807Z",
+      "kind": "blocker",
+      "message": "Error: No quest progress across 52 seconds at loft: Clear the Choir Loft.",
+      "position": [
+        68.50668738190504,
+        -67.99999881301108,
+        153.47879550982077
+      ],
+      "step": "loft"
+    },
+    {
+      "at": "2026-12-14T04:32:29.311Z",
+      "kind": "continued",
+      "x": -151.64512677802847,
+      "z": 160.13685810180743,
+      "step": "loft",
+      "audio": true,
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T04:34:33.527Z",
+      "kind": "blocker",
+      "message": "Error: No quest progress across 52 seconds at cantor: Defeat the Cantor.",
+      "position": [
+        85.38733808910231,
+        -86.00000960354598,
+        171.40006468548214
+      ],
+      "step": "cantor"
+    },
+    {
+      "at": "2026-12-14T04:34:44.524Z",
+      "kind": "unstuck",
+      "before": [
+        [
+          85.38733731470563,
+          -86.00079781560132,
+          171.4000660530666
+        ],
+        "pause",
+        {
+          "x": 74,
+          "y": -68,
+          "z": 156,
+          "yaw": 1.5707963267948966
+        },
+        false
+      ],
+      "after": [
+        [
+          84.1091893536247,
+          -85.99999632613667,
+          170.61500337445858
+        ],
+        null,
+        {
+          "x": 74,
+          "y": -68,
+          "z": 156,
+          "yaw": 1.5707963267948966
+        },
+        false
+      ]
+    },
+    {
+      "at": "2026-12-14T04:45:20.454Z",
+      "kind": "goal",
+      "panel": "ending",
+      "x": -11.967137191529318,
+      "y": -13.02452860637733,
+      "z": 52.21794133855492
+    },
+    {
+      "at": "2026-12-14T04:45:20.507Z",
+      "kind": "journey-record",
+      "record": {
+        "level": 15,
+        "elapsed": 2931.0884186395656,
+        "deaths": 3,
+        "roadSaves": 0,
+        "shards": 0,
+        "tablets": 0,
+        "vistas": 5,
+        "caches": 0,
+        "hunts": 0,
+        "sideStories": 0,
+        "oldSalt": false
+      },
+      "layout": "portrait",
+      "label": "Return to Lastwater",
+      "position": [
+        -11.967137191529318,
+        -13.02452860637733,
+        52.21794133855492
+      ]
+    },
+    {
+      "at": "2026-12-14T04:45:46.820Z",
+      "kind": "blocker",
+      "message": "Error: Credits moved the player away from their position.",
+      "position": [
+        -8.00000935452772,
+        -12.822573344398448,
+        13.999979686378992
+      ]
+    },
+    {
+      "at": "2026-12-14T04:45:46.821Z",
+      "kind": "continued",
+      "x": -8.00000935452772,
+      "z": 13.999979686378992,
+      "audio": true,
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T04:45:47.112Z",
+      "kind": "goal",
+      "panel": "ending",
+      "x": -8.000020584973413,
+      "y": -12.822574969454477,
+      "z": 13.999955284111365
+    },
+    {
+      "at": "2026-12-14T04:45:47.211Z",
+      "kind": "journey-record",
+      "record": {
+        "level": 15,
+        "elapsed": 2931.0884186395656,
+        "deaths": 3,
+        "roadSaves": 0,
+        "shards": 0,
+        "tablets": 0,
+        "vistas": 5,
+        "caches": 0,
+        "hunts": 0,
+        "sideStories": 0,
+        "oldSalt": false
+      },
+      "layout": "portrait",
+      "label": "Return to Lastwater",
+      "position": [
+        -8.000020584973413,
+        -12.822574969454477,
+        13.999955284111365
+      ]
+    },
+    {
+      "at": "2026-12-14T04:45:51.689Z",
+      "kind": "credits-return",
+      "method": "button",
+      "position": [
+        -8.000020584973413,
+        -12.822574969454477,
+        13.999955284111365
+      ]
+    },
+    {
+      "at": "2026-12-14T04:45:52.054Z",
+      "kind": "journey-record-revisited",
+      "record": {
+        "level": 15,
+        "elapsed": 2931.0884186395656,
+        "deaths": 3,
+        "roadSaves": 0,
+        "shards": 0,
+        "tablets": 0,
+        "vistas": 5,
+        "caches": 0,
+        "hunts": 0,
+        "sideStories": 0,
+        "oldSalt": false
+      }
+    },
+    {
+      "at": "2026-12-14T04:46:13.082Z",
+      "kind": "continued",
+      "x": -8,
+      "z": 14,
+      "audio": true,
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T04:46:13.575Z",
+      "kind": "goal",
+      "panel": "ending",
+      "x": -8.000003743506795,
+      "y": -12.82257299475958,
+      "z": 13.99999186573632
+    },
+    {
+      "at": "2026-12-14T04:46:13.646Z",
+      "kind": "journey-record",
+      "record": {
+        "level": 15,
+        "elapsed": 2931.0884186395656,
+        "deaths": 3,
+        "roadSaves": 0,
+        "shards": 0,
+        "tablets": 0,
+        "vistas": 5,
+        "caches": 0,
+        "hunts": 0,
+        "sideStories": 0,
+        "oldSalt": false
+      },
+      "layout": "portrait",
+      "label": "Return to Lastwater",
+      "position": [
+        -8.000003743506795,
+        -12.82257299475958,
+        13.99999186573632
+      ]
+    },
+    {
+      "at": "2026-12-14T04:46:37.764Z",
+      "kind": "credits-return",
+      "method": "finished roll",
+      "position": [
+        -8.000003743506795,
+        -12.82257299475958,
+        13.99999186573632
+      ]
+    },
+    {
+      "at": "2026-12-14T04:46:38.082Z",
+      "kind": "journey-record-revisited",
+      "record": {
+        "level": 15,
+        "elapsed": 2931.0884186395656,
+        "deaths": 3,
+        "roadSaves": 0,
+        "shards": 0,
+        "tablets": 0,
+        "vistas": 5,
+        "caches": 0,
+        "hunts": 0,
+        "sideStories": 0,
+        "oldSalt": false
+      }
+    }
+  ]
+}

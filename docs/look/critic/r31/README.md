@@ -34,3 +34,13 @@ node tools/look/contact-report.mjs shots/contact
 A fresh portrait journey on `2e0eeb6` found a run of problems beyond the ten staged sequences. The survey could point back down before the third catch finished. A death on Rib Walk cost a 303 m return. Enemies at Marrow could swing underneath the player. The Banner guards blocked the windlass with no useful explanation. At the Loft an arrow stopped on outdoor terrain a few millimetres after release. A Warden tried to charge through solid stairs. An Echo held its old height over open air. At the last turn the courier dropped nine metres into a half-metre slit.
 
 The replay prompted changes through `554e66a`. Check both sides of each stair and the elevated shots with `test/choir-stairs.test.ts`. The new retaining wall [changes the world stamp](../../../SAVES.md#the-world-stamp). The original trip stayed on its pinned build. Its outcomes cannot validate the fixes.
+
+### One build from New to the ledger
+
+[Eight frames with controls](portrait.jpg) · [Journey and test interruptions](touch.json)
+
+At level 15 in 48m 51s of journey time, three deaths, five vistas and no wagons saved. The pilot unseated Rusk, beat the Cantor with an empty waterskin, broke the leg cores from the Singer, reached the chest and drove the Heart into the crown. There were eleven stops and resumptions before the ledger, including a browser disconnect and two pauses for pilot changes. Two title Continues restored earned progress. One tap on Unstuck at the last stair freed the courier. No positions, gear or quest states were injected during the trip. The pilot used the route and combat state.
+
+The original credits check saw a false position failure when I started a title reload during the roll. That put the courier at the saved stop instead of the ending conversation. Both subsequent checks started with Continue at Lastwater, closed the credits by button or waited for the whole roll, and reopened the identical ledger. The roll took 24.1 s. There is no result here for the uninterrupted first return from Imra.
+
+At `554e66a` a separate clean checkout passed 1,197 tests in 129 files and the production build including TypeScript. The kit chunk still warns at 5,284.31 kB.

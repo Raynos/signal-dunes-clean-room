@@ -27,6 +27,7 @@ const { values: options } = parseArgs({ options: {
   'ram-chest': { type: 'boolean', default: false },
   'rib-chest': { type: 'boolean', default: false },
   'leave-active': { type: 'boolean', default: false },
+  'full-credits': { type: 'boolean', default: false },
 } });
 if (!['portrait', 'landscape'].includes(options.orientation)) throw Error('Choose portrait or landscape.');
 if (options.seed && options.fresh) throw Error('Choose a fresh run or an earned seed.');
@@ -398,11 +399,12 @@ async function endCredits() {
   await phone.waitFor('G.ui.panel === "credits"');
   await delay(4200);
   await phone.screenshot('credits');
-  if (recordOnContinue && !await phone.act('close', label)) throw new Error('Credits cannot resume the journey.');
+  const skip = recordOnContinue && !options['full-credits'];
+  if (skip && !await phone.act('close', label)) throw new Error('Credits cannot resume the journey.');
   await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled', 33000);
   const returned = await read();
   if (dist(from, returned) > 1) throw new Error('Credits moved the player away from their position.');
-  phone.log('credits-return', { method: recordOnContinue ? 'button' : 'finished roll', state: returned });
+  phone.log('credits-return', { method: skip ? 'button' : 'finished roll', state: returned });
   await openJourneyRecord();
   const revisited = await phone.page.eval(snapshot);
   if (JSON.stringify(record) !== JSON.stringify(revisited)) throw new Error('Reopening the ledger changed the recorded journey.');

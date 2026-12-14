@@ -24,6 +24,8 @@ Select portrait or landscape with `--orientation`. `--verifyMenus` checks the ac
 
 `--until ending` follows the final storyline through its completion record, opens the credits and returns to Lastwater. The pilot opens the record again from Pause and checks the same completed summary. After a natural finish, `--reload --until ending` verifies that the existing title Continue restores that saved record and repeats the same checks.
 
+On an earned save use `--reload --until ending --full-credits` to let the roll finish. Omit `--full-credits` to exercise the button on Continue. Wait for the pilot process to finish before reloading the same tab. The ledger screenshot is taken before the return and position checks.
+
 The [portrait campaign](../../../docs/look/critic/r30/README.md) reached level 15 with two deaths, one rescue and several interruptions. The trace records the actual position before and after the credits. Previously completed saves may start from an earlier camp, in which case the button says “Resume journey”. Completing the last meeting now records Lastwater once. Later camps take precedence.
 
 The native campaign completed the landscape credits roll and repeated the same ledger in portrait after title Continue. The [look log](../../../docs/look/ui.md#the-crown-ending-and-postgame-on-touch) has the actual record, device sizes, gameplay stops and the subsequent touch relay entry and exit.
