@@ -561,6 +561,29 @@ async function step(s) {
     await phone.walk(-Math.cos(bearing), -Math.sin(bearing), 385, 'jump');
     return;
   }
+  // A fall after the sentries leaves the pin on the crest. The survey
+  // route already selects the next visible ring from the current bank.
+  const ring = s.route?.next;
+  if (!s.rider && s.step === 'spire_fight' && /^erg_haul_(survey|sling|crown)$/.test(ring?.id)) {
+    if (s.mode === 'grapple' || !s.grounded || /whip|grapple/i.test(s.action ?? '')) { await delay(135); return; }
+    if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(315); return; }
+    if (s.grip?.src === ring.id) {
+      // During release the compass may briefly choose the bottom of the
+      // slope again. Do not steer away from the deck until we have landed.
+      if (await castLash(s)) {
+        for (let i = 0; i < 26; i++) {
+          const u = await read();
+          phone.log('haul', { ring: ring.id, position: [u.x,u.y,u.z], mode:u.mode, action:u.action,
+            grounded:u.grounded, next:u.route?.next?.id, hp:u.hp });
+          if (u.panel || (u.grounded && u.mode === 'ground' && !u.action)) break;
+          await delay(95);
+        }
+      }
+      return;
+    }
+    if (await aim(s, ring, .09)) await drive(s, ring, 125);
+    return;
+  }
   if (s.step === 'spire_fight' && (s.requirement?.kind === 'reach' || s.z < 152)) { await approachErg(s); return; }
   if (s.step === 'spire_fight' && s.rider) {
     if (!await phone.pad('interact')) throw new Error('The mounted layout does not expose Dismount.');

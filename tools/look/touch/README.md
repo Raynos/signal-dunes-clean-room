@@ -84,3 +84,7 @@ For the Undertow, use `--until saltcutters` or `--until jun --rest rest_saltcutt
 Pass `--board` with the completed save to take an actual offered bounty through the long Clerk dialogue at 130% reading size. Use `--desktop` with that save for the 2560 × 1440 and 3440 × 1440 pointer-free mouse, keyboard Chart, dialogue, ledger, credits and return checks. Choose separate `--out` and `--session` values for each check.
 
 At Hask’s gate the alignment point and the way out are only a few strides apart. The mounted pilot uses .37 to .50 of the stick for 280 ms at a time. A full trot crossed the alignment point in both directions and turned back six times without leaving the pen. On the fresh portrait run at `4522a06` this change brought the same camel out through the west gate on the next attempt, without a reload.
+
+## Coming back up the Erg
+
+If the last sentry draws the courier down the south slope, follow the compass back by the striped posts. Turn toward the survey ring with the whip ready. Cast when the ring is selected and lift both thumbs until the feet touch. Repeat at the haulers’ deck and the upper bank. The pilot records the actual movement during each catch under `haul`. Run with `--lash-receipt` to photograph the pull. A previous pilot stepped towards a temporary waypoint while still in the air and dropped off the deck four times.
