@@ -3,6 +3,11 @@
 import type { Vector3 } from 'three';
 import { smoothstep } from '../core/math';
 
+export const GATES = [
+  { x: 181, z: -7.35, yaw: 3.1, h: 3.7 },
+  { x: 200, z: 3.14, yaw: -0.12, h: 3.2 },
+];
+
 export const postSpacing = { halfWidth:1.63, halfDepth:.92 };
 
 type End = { x:number; z:number; c:number; s:number; low:number; high:number };

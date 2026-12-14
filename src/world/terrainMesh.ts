@@ -6,7 +6,7 @@ import { sandCombs, sandMinerals } from '../render/sandBed';
 import { saltPlates } from '../render/halite';
 import { skipCut, tilesFor, VisibleTiles } from '../render/visibility';
 import { ReliefBounds } from '../render/reliefBounds';
-import { RED_ROAD } from '../render/redRoad';
+import { RED_ROAD, TRESTLE_BED } from '../render/redRoad';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { GRID_N, rawHeight, type TerrainData } from './height';
 import { SINK_MOUTH } from './sinkMouth';
@@ -542,6 +542,8 @@ void main() {
     alb = mix(alb, rc, road);
     Nd = normalize(mix(Nd, normalize(N + vec3(0.0)), road * 0.6));
   }
+
+  ${TRESTLE_BED}
 
   // wind-driven sand skimming over the surface (never still)
   float f1w = texture2D(uNoiseTex, vec2(wq.x * 0.011 - uTime * 0.085, wq.y * 0.09)).r;

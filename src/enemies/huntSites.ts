@@ -7,7 +7,7 @@ import { loomPanel } from '../world/dressing/shelter';
 import { Area, DUST, M, S, boulder, curve, tubeGeo } from '../world/dressing/kit';
 import { socketBrow } from '../world/dressing/fossil';
 import { PAL } from '../world/dressing/furniture';
-import { postSpacing, registerTrestles } from '../world/trestles';
+import { GATES, postSpacing, registerTrestles } from '../world/trestles';
 import { stageDeck } from '../world/dressing/redStandard';
 
 export const TONGUE = { x: -64, z: 203 };
@@ -26,10 +26,7 @@ export const SHADES = [
   { x: 208, z: 68, yaw: -0.45, h: 3.65 },
   { x: 222, z: 65, yaw: 0.52, h: 4.35 },
 ];
-export const GATES = [
-  { x: 181, z: -7.35, yaw: 3.1, h: 3.7 },
-  { x: 200, z: 3.14, yaw: -0.12, h: 3.2 },
-];
+export { GATES };
 const built = new WeakSet<Object3D>();
 const registered = new WeakSet<object>();
 type Post = typeof SHADES[number];

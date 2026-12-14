@@ -1,10 +1,10 @@
 // The Hollow Banner has an actual hole. From across the pass you can see
 // the opposite wall (or the sun) through the same mark as the rider’s flag.
 import * as THREE from 'three';
-import { type Batch, type Area, M, S, tubeGeo } from './kit';
+import { type Batch, type Area, M, S, boulder, tubeGeo } from './kit';
 import { mulberry32 } from '../../core/math';
 import { oilLantern } from './lastwaterFixtures';
-import { postSpacing } from '../trestles';
+import { GATES, postSpacing } from '../trestles';
 import { plank } from './wreckWood';
 import { loomPanel } from './shelter';
 
@@ -131,7 +131,8 @@ export function stageDeck(b:Batch,h:number,rand:()=>number,pass=false){
   b.add(grip,M(0,h+.16,-.73),{...brass,glow:.105});
   grip.dispose();
   for(const s of [-1,1])b.beam(s*.19,h-.01,-.73,s*.082,h+.073,-.73,.043,brass);
-  if(!pass)oilLantern(b,1.63,h-1.217,-1.28,1.23,true);
+  if(pass)gatePlate(b,h);
+  else oilLantern(b,1.63,h-1.217,-1.28,1.23,true);
 }
 
 /** The old high line remains visible on the mesa. These lower ropes
@@ -185,6 +186,7 @@ export function underGate(A:Area) {
   bracket(188,.27,-1,2.965);
   bracket(192,-5.55,1,3.17);
   screeBanks(A);
+  gateSpalls(A);
 }
 
 // Edges of the two talus skirts at wheel height. Surveyed at 1 m
@@ -246,5 +248,63 @@ function gateShoe(b:Batch,x:number,h:number){
   for(let j=-1;j<=1;j++){
     const angle=j*PI/4;
     b.beam(x,.256,z,x+.214*sin(angle),.256,z-.214*cos(angle),.028,{...brass,round:true,close:true});
+  }
+}
+
+// The course that carried the old barrier has split at either end.
+// Set the long dimension into the bank and keep only a thin lip on
+// the playable ground. No posts, footpaths or anchors move.
+export function gateSpalls(a:Area){
+  const rand=mulberry32(36908);
+  for(const p of GATES){
+    const c=cos(p.yaw),s=sin(p.yaw);
+    function stone(u:number,v:number,w:number,d:number,rise:number,turn:number){
+      const x=p.x+c*u+s*v,z=p.z-s*u+c*v;
+      const y=a.h(x,z);
+      const g=boulder(Math.floor(rand()*9),w>.21?3:2,4.15);
+      a.rocks.add(g,M(x,y-(w>.21?.045:.024),z,p.yaw+turn,.023-rand()*.095,(rand()-.5)*.172,[w,rise,d]));
+    }
+    for(const side of [-1,1]){
+      const x=side*postSpacing.halfWidth;
+      stone(x+side*.46,-1.145,.312,.266,.21,side*.29);
+      stone(x+side*.36,-1.39,.21,.125,.143,-side*.2);
+      stone(x-side*.394,-1.025,.203,.203,.119,.15);
+      stone(x-side*.177,-1.235,.158,.103,.115,-.32);
+      stone(x+side*1.18,-1.206,.408,.198,.136,-.065);
+      for(let i=0;i<19;i++){
+        const lateral=(rand()-.37)*2.58;
+        const width=.035+rand()**2*.11;
+        stone(x+side*lateral,-1.319-rand()**2*.63,width,width*(.38+.38*rand()),.028+.51*width,rand()*PI);
+      }
+    }
+  }
+}
+
+// The ring is small in the approach shot. Spread its load to the
+// posts on either side, carrying the open diamond into the top view.
+function gatePlate(b:Batch,h:number){
+  const q=-.73;
+  const worn={surf:S.METAL,color:0x3c241e,color2:0x993927,ground:null};
+  for(const side of [-1,1]){
+    // The flat binding dives into the boards on the far side.
+    const angle=side*.11;
+    b.box(.87*side,h-.033,q-.096,1.52,.054,.162,{...iron,ry:angle});
+    b.box(.87*side,h+.008,q-.096,1.51,.017,.086,{...worn,ry:angle});
+    for(const j of [0,1,2,3]){
+      const x=.48+j*.299;
+      b.cyl(x*side,h+.022,q-.11*x,.019,.031,.013,{...brass,close:true,seg:6});
+    }
+    for(const z of [-postSpacing.halfDepth,postSpacing.halfDepth]){
+      const x=side*postSpacing.halfWidth;
+      b.cyl(x,h-.043,z,.206,.228,.069,{...iron,seg:7});
+      b.cyl(x,h+.026,z,.129,.181,.027,{...brass,seg:7});
+      b.cyl(x,h+.173,z,.133,.14,.043,{...worn,seg:7});
+    }
+  }
+  b.cyl(0,h-.054,q,.387,.426,.082,{...iron,seg:4});
+  b.cyl(0,h+.024,q,.341,.373,.011,{...brass,seg:4});
+  b.cyl(0,h+.034,q,.284,.316,.006,{...worn,seg:4});
+  for(const dir of [-1,1]){
+    b.cyl(0,h+.039,q+dir*.193,.023,.031,.012,{...brass,seg:7});
   }
 }

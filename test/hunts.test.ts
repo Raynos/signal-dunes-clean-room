@@ -1,7 +1,9 @@
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
 import { addStaticBox, raycastWorld } from '../src/core/physics';
 import { G } from '../src/core/g';
-import { Vector3 } from 'three';
+import { Vector3, ShaderMaterial } from 'three';
+import { Area } from '../src/world/dressing/kit';
+import { gateSpalls } from '../src/world/dressing/redStandard';
 import { makeBrute } from '../src/render/creatures/critters';
 import { Actor } from '../src/entities/actor';
 import { SIGNAL_BURST } from '../src/rpg/moves';
@@ -114,6 +116,24 @@ function gate(x = 181, z = -2, tag?: string, hz=30) {
 }
 
 describe('Captain Rusk, his camel and the Red Gate', () => {
+  it('keeps the split stone at the posts out of the path of the charge',()=>{
+    const a=new Area('test:shoes',36908);
+    gateSpalls(a);
+    const mat=new ShaderMaterial();
+    const mesh=a.rocks.build(mat);
+    const p=mesh.geometry.getAttribute('position');
+    let rise=-Infinity,near=Infinity;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),z=p.getZ(i);
+      rise=Math.max(rise,p.getY(i)-G.terrain.heightAt(x,z));
+      near=Math.min(near,Math.abs(z+2));
+    }
+    expect(p.count).toBeGreaterThan(0);
+    expect(mesh.geometry.getIndex()!.count/3).toBeLessThan(5200);
+    expect(near).toBeGreaterThan(2.7);
+    expect(rise).toBeLessThan(.19);
+    mesh.geometry.dispose();mat.dispose();
+  });
   it('keeps both passes inside the gate and takes a visible outside line on the return', () => {
     const {r,until,tick} = gate();
     until(()=>r.atkPh===2);
