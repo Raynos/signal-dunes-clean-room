@@ -20,6 +20,8 @@ const legacy = flag('v1'), hud = flag('hud'), full = flag('full'), probe = flag(
 const pair = flag('pair');
 const draws = flag('draws');
 const auditDunes = flag('audit-dunes');
+const timeContact = flag('time-contact');
+const testContact = flag('test-contact');
 // --motion retains 300 evenly spaced 30 fps frames per ten-second reel.
 // Named checkpoints may fall on odd ticks and still get their exact pair.
 const motion = flag('motion');
@@ -293,6 +295,16 @@ try {
           console.log('Input',name,run);
         }
         console.log('Roll',name,rolls.map(x=>x.beat+'@'+x.total?.join('/')).join(' '));
+      }
+      if(timeContact){
+        const {contactProbe}=await import('./contact-probe.mjs');
+        data.contact=await p.eval('('+contactProbe.toString()+')()',80000);
+        console.log('Contact',name,data.contact.rows.length,'timed sets');
+      }
+      if(testContact){
+        const {contactSurfaces}=await import('./contact-probe.mjs');
+        data.surfaces=await p.eval('('+contactSurfaces.toString()+')()',30000);
+        console.log('Test surfaces',name,data.surfaces);
       }
       if(checkPort){
         const {rendererProbe}=await import('./renderer-probe.mjs');
