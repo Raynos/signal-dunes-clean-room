@@ -18,6 +18,7 @@
 // (> UZUR.leaveDist) for UZUR.leaveTime s the fight resets (unbroken cores heal, adds go).
 
 import * as THREE from 'three';
+import { CROWN_RITE, CROWN_CUTS } from './crown';
 import type { Ball } from '@dimforge/rapier3d-compat';
 import { evaded } from '../combat/evade';
 import { G } from '../core/g';
@@ -1666,7 +1667,8 @@ export class UzurTor {
   private placeRitual() {
     const r=this.ritual,b=this.shoulder.matrix;
     r.feet.set(-1.03,35.03,29).applyMatrix4(b);
-    r.palm.set(-1.26,34.41,29.32).applyMatrix4(b);
+    const empty=CROWN_CUTS[4];
+    r.palm.set(empty.x,empty.y,CROWN_RITE.z+.32).applyMatrix4(b);
     _v.set(0,-1,0).transformDirection(b);
     r.yaw=yawTo(_v.x,_v.z);
     if(this.state!=='heart')return;
@@ -1676,7 +1678,7 @@ export class UzurTor {
       this.shoulder.feet.set(-1.03,35.03,29);
       m.plantFeet(r.feet,this.shoulder.normal,r.yaw);
     }
-    if(!this.struck && this.stateT>=1.26){
+    if(!this.struck && this.stateT>=CROWN_RITE.strike){
       this.struck=true;
       fx('uzur_heart',r.palm.x,r.palm.y,r.palm.z,UZUR.heartTime-this.stateT);
     }

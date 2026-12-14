@@ -99,7 +99,7 @@ function shadowGrid(pieces: THREE.Mesh[], combined: THREE.BufferGeometry, limits
         reduced.push(a,b,d,b,c,d);
       }
     } else {
-      for (let i=0;i<count;i++) reduced.push(data.getX(offset+i));
+      for (let i=geo.userData.firstShadow??0;i<count;i++) reduced.push(data.getX(offset+i));
     }
     offset+=count;
     limits.push(reduced.length);

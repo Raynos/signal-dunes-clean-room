@@ -234,6 +234,20 @@ void main() {
   }
 
   #ifdef RELEASED_BED
+    // The crown's inset metal shares the batch, sky, moving shadow
+    // and sand wear. Each face has a single negative finish code.
+    if(vDust<-.5){
+      vec3 metal=vec3(.413,.172,.055);
+      if(vDust<-1.5)metal=vec3(.018,.045,.06);
+      if(vDust<-2.5)metal=vec3(.963,.605,.181);
+      if(vDust<-3.5)metal=vec3(.009,.006,.006);
+      float patina=smoothstep(.49,.7,nFine.a+.46*(nHi.g-.45)+.06*(nFine.r-.5));
+      float scratches=clamp((nFine.b-.47)*1.4+(grit.y-.5)*.86,-.44,.39);
+      metal=mix(metal,vec3(.043,.099,.087),patina*.73);
+      float shine=pow(max(0.,dot(Hh,N)),30.);
+      col=metal*(atmoAmbient(N)+.205+direct)*(.62+.42*nFine.g+scratches)
+         +(.12+.83*metal)*(.31*fres+shine*1.9*sh*uSunColor);
+    }
     // One lit shelter. Its centre comes from the live collision shape,
     // each cut from a position on that plane. Leave the bronze visible
     // under the signal, including on sunlit sand and in deep shade.

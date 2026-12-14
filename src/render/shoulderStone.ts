@@ -7,6 +7,9 @@ import type { Combat } from '../combat/combat';
 import type { SleeperRig } from '../entities/sleeperRig';
 import type { Shoulder, Stratum } from '../boss/shoulder';
 import { makeRockMaterial, ROCK_PALETTES } from '../world/rocks';
+import { CROWN_CUTS,CROWN_VOICES } from '../boss/crown';
+import { VOICE_COLOR } from '../dungeon/signals';
+import { crownWork } from './crownWork';
 import { releasedShale } from './faultStone';
 import { StoneBatch } from './stoneBatch';
 
@@ -19,6 +22,7 @@ export class Fault {
   private dust:number[]=[];
   private grain:number[]=[];
   constructor(private offset:V) {}
+  get vertices(){return this.pos.length/3;}
   triangle(a:V,b:V,c:V,dust=0) {
     for(const p of [a,b,c]) {
       this.pos.push(p.x,p.y,p.z);
@@ -51,27 +55,10 @@ function stratum(b:Stratum,mat:THREE.Material) {
   const f=new Fault(v(71*rng(),23*rng(),46*rng()));
   const centre=b.base;
   const bottom=b.baseRing;
-  if(!b.side){
-    // Five chisel-cut mouths at the end of the long call. The bevel lies
-    // proud of the stone by a palm's width and breaks the line of the sun.
-    for(let i=0;i<5;i++) {
-      const a=i*T/5,cx=1.32*Math.sin(a),cy=1.32*Math.cos(a);
-      const ring=(r:number,h:number)=>Array.from({length:10},(_,j)=>{
-        const d=j*T/10+a;
-        return v(cx+r*Math.sin(d),cy+r*Math.cos(d),h).add(centre);
-      });
-      const bands=[ring(.29,-.02),ring(.25,.08),ring(.193,.092),ring(.15,.04),ring(.134,.018)];
-      for(let k=1;k<bands.length;k++)f.join(bands[k-1],bands[k],k===2?.34:0);
-      f.close(bands[4]);
-    }
-    // Thin fractured channels carry light away from the sockets.
-    const tracks=(r:number,z:number)=>Array.from({length:60},(_,i)=>{
-      const angle=i*T/60;
-      return v(r*Math.sin(angle),r*Math.cos(angle),z).add(centre);
-    });
-    f.join(tracks(1.54,.01),tracks(1.37,.032));
-    f.join(tracks(1.08,.01),tracks(1.17,.032));
-  }
+  if(!b.side)crownWork(f);
+  // The low inlay is backed by the solid floor and sits below one
+  // sun texel. Keep it out of the projected shadow of this bed.
+  const firstShadow=f.vertices;
   // The lip is narrow and chipped. Keep the whole usable centre level
   // and always return to the original collision perimeter at its corners.
   const cut=mulberry32(3109+139*b.side+593*b.index);
@@ -155,7 +142,9 @@ function stratum(b:Stratum,mat:THREE.Material) {
       f.close(cap,false,.31);
     }
   }
-  return f.mesh(mat);
+  const mesh=f.mesh(mat);
+  mesh.geometry.userData.firstShadow=firstShadow;
+  return mesh;
 }
 
 function flake(b:Stratum,mat:THREE.Material) {
@@ -180,6 +169,7 @@ function flake(b:Stratum,mat:THREE.Material) {
 export function gripBloom(foot:number,lens:number) {
   return smoothstep(2.9,13,foot)*smoothstep(2.25,10,lens);
 }
+const tones=CROWN_VOICES.map(voice=>new THREE.Color(VOICE_COLOR[voice]));
 const N=7800;
 export class Quartz {
   readonly mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
@@ -199,24 +189,6 @@ export class Quartz {
     const i=this.used++;
     this.pos.setXYZ(i,x,y,z);
     this.col.setXYZ(i,(.29+1.46*warm)*k,(1.75-.86*warm)*k,(2.23-2*warm)*k);
-  }
-  private chip(p:V,x:number,y:number,h:number,k:number,a:number,warm=0) {
-    const px=p.x+x,py=p.y+y,z=p.z;
-    const r=.145*h,dx=.14*h*Math.sin(a),dy=.085*h*Math.cos(a);
-    // A pair of unlike terminations, with a sharp value change across
-    // the fractured waist. Only one facet carries the hot inner light.
-    for (let j=0;j<5;j++) {
-      const u=a+T*j/5,w=a+T*(j+1)/5;
-      const ax=px+r*Math.cos(u),ay=py+r*Math.sin(u),az=z+.065*h*Math.sin(2*u);
-      const bx=px+r*Math.cos(w),by=py+r*Math.sin(w),bz=z+.065*h*Math.sin(2*w);
-      const gain=k*(.18+.16*Math.cos(u+.36)+.58*+(j===2));
-      this.vertex(ax,ay,az,.12*gain,warm);
-      this.vertex(bx,by,bz,1.14*gain,warm);
-      this.vertex(px+dx,py+dy,z+h,.83*k,warm);
-      this.vertex(bx,by,bz,.18*gain,warm);
-      this.vertex(ax,ay,az,.85*gain,warm);
-      this.vertex(px-.5*dx,py-.5*dy,z-.76*h,.38*k,warm);
-    }
   }
   readonly beacon=new THREE.Vector4(0,0,0,0);
   private readonly camera=v(0,0);
@@ -271,21 +243,35 @@ export class Quartz {
       }
     }
   }
-  private jewel(q:V,i:number,h:number,k:number) {
-    const phi=T*i/5;
-    const px=q.x+Math.sin(phi)*1.32,py=q.y+Math.cos(phi)*1.32;
-    const color=i===4?.2:.86;
+  private jewel(i:number,z:number,h:number,k:number) {
+    const {angle,x,y}=CROWN_CUTS[i];
+    const c=tones[i];
+    const vertex=(x:number,y:number,z:number,shine:number)=>{
+      const idx=this.used++,gain=shine*k;
+      this.pos.setXYZ(idx,x,y,z);
+      this.col.setXYZ(idx,c.r*gain,c.g*gain,c.b*gain);
+    };
     for(let j=0;j<6;j++) {
-      const a=phi+j*T/6,b=a+T/6;
-      const ax=px+.118*Math.sin(a),ay=py+.118*Math.cos(a),bx=px+.118*Math.sin(b),by=py+.118*Math.cos(b);
-      const az=q.z+.052+.31*h,bz=az+.016*Math.sin(2*a);
-      const gain=k*(.74+.23*Math.sin(7*a));
-      this.vertex(ax,ay,az,.8*gain,color);
-      this.vertex(bx,by,bz,gain,color);
-      this.vertex(px,py,q.z+h,1.42*k,color);
-      this.vertex(ax,ay,az,gain,color);
-      this.vertex(bx,by,bz,.48*gain,color);
-      this.vertex(px,py,q.z-.08,.13*gain,color);
+      const a=angle+j*T/6,b=a+T/6;
+      const ax=x+.128*Math.sin(a),ay=y+.128*Math.cos(a),bx=x+.128*Math.sin(b),by=y+.128*Math.cos(b);
+      const az=z+.053+.31*h+.013*Math.sin(a*2),bz=z+.053+.31*h+.013*Math.sin(b*2);
+      const gain=.81+.62*Math.sin(7*a);
+      const cap=.68+.47*Math.cos(5*a);
+      const cx=x+.104*Math.sin(a+.16),cy=y+.104*Math.cos(a+.16);
+      const dx=x+.104*Math.sin(b+.16),dy=y+.104*Math.cos(b+.16);
+      const ring=z+.68*h;
+      vertex(ax,ay,az,.61*gain);
+      vertex(bx,by,bz,.51*gain);
+      vertex(cx,cy,ring,1.3*gain);
+      vertex(bx,by,bz,.51*gain);
+      vertex(dx,dy,ring,.89*gain);
+      vertex(cx,cy,ring,1.3*gain);
+      vertex(cx,cy,ring,.7*cap);
+      vertex(dx,dy,ring,1.16*cap);
+      vertex(x,y,z+h,cap*1.73);
+      vertex(ax,ay,az,gain);
+      vertex(bx,by,bz,.38*gain);
+      vertex(x,y,z+.026,.085);
     }
   }
   update(s:Shoulder,t:number) {
@@ -312,11 +298,11 @@ export class Quartz {
       const summit=!b.side;
       if(!summit)continue;
       const r=1.34;
-      const n=48;
+      const n=50;
       const weight=(opened?.46:1)*((s.braced && b===s.support?1.6:.6)+s.fold*.48);
       for(let i=0;i<n;i++) {
-        if(i%10>=8)continue;
-        const a=T*i/n,d=T*(i+.84)/n,dx=Math.cos(a),dy=Math.sin(a),ex=Math.cos(d),ey=Math.sin(d);
+        if(i%10===9||i%10===0)continue;
+        const a=T*i/n,d=T*(i+.88)/n,dx=Math.sin(a),dy=Math.cos(a),ex=Math.sin(d),ey=Math.cos(d);
         const w=.064;
         this.vertex(q.x+dx*r,q.y+dy*r,q.z+.032,weight);
         this.vertex(q.x+ex*r,q.y+ey*r,q.z+.032,weight);
@@ -325,12 +311,13 @@ export class Quartz {
         this.vertex(q.x+ex*(r-w),q.y+ey*(r-w),q.z+.032,weight*.58);
         this.vertex(q.x+dx*(r-w),q.y+dy*(r-w),q.z+.032,weight*.39);
       }
-      if(summit) {
-        for(let i=0;i<4;i++){
-          if(opened || bloom<.26)this.jewel(q,i,.31,.72+.13*Math.cos(t+i));
-          else this.chip(q,1.32*Math.sin(T*i/5),1.32*Math.cos(T*i/5),.66,1.17,T*i/5,.88);
-        }
-        // PlayerRig carries the physical fifth stone into this empty cut.
+      // The same order and colour as the wrist, bell and last filament.
+      // Keep the fifth cup empty for the physical stone in the palm.
+      const h=opened?.326:.326+.267*smoothstep(.26,.68,bloom);
+      for(let i=0;i<4;i++){
+        const age=owner.state==='heart'?owner.stateT-CROWN_CUTS[i].onset:-1;
+        const answer=smoothstep(0,.158,age)*(1-smoothstep(.36,.92,age));
+        this.jewel(i,q.z,h,.97+flash*(.123*Math.cos(t+i)+1.14*answer));
       }
     }
     this.mesh.visible=!!this.used;

@@ -1,8 +1,11 @@
 import { expect, test } from 'vitest';
-import { PerspectiveCamera,Vector3 } from 'three';
+import { Group,PerspectiveCamera,ShaderMaterial,Vector3 } from 'three';
 import { G } from '../src/core/g';
 import { Shoulder } from '../src/boss/shoulder';
-import { Quartz } from '../src/render/shoulderStone';
+import { Fault,Quartz } from '../src/render/shoulderStone';
+import { CROWN_CUTS,CROWN_RITE,CROWN_VOICES } from '../src/boss/crown';
+import { crownWork } from '../src/render/crownWork';
+import { StoneBatch } from '../src/render/stoneBatch';
 
 function scene(){
   const s=new Shoulder({state:'fight',stateT:0} as any);
@@ -72,4 +75,45 @@ test('the light stays with a committed cast while the reticle sweeps toward a ne
   G.motor.pos.copy(to.grip);
   cuts.update(s,1.2);
   expect(cuts.beacon.w).toBe(0);
+});
+
+test('the four fitted stones answer the empty socket in order, with clear space for the carried Heart',()=>{
+  const {s,cuts}=scene();
+  const gap=s.find('gap');
+  gap.active=true;
+  s.support=gap;
+  cuts.update(s,0);
+  const g=cuts.mesh.geometry,p=new Vector3();
+  expect(gap.base.toArray()).toEqual([CROWN_RITE.x,CROWN_RITE.y,CROWN_RITE.z]);
+  expect(CROWN_CUTS[4].onset).toBeCloseTo(CROWN_RITE.strike,6);
+  expect(CROWN_VOICES).toEqual(['erg','marrow','glass','high']);
+  for(let i=0;i<5;i++){
+    const cup=CROWN_CUTS[i];
+    let peak=0;
+    for(let j=0;j<g.drawRange.count;j++){
+      p.fromBufferAttribute(g.attributes.position,j);
+      if(Math.hypot(cup.x-p.x,cup.y-p.y)<.14)peak=Math.max(peak,p.z-gap.base.z);
+    }
+    if(i===4)expect(peak).toBe(0);
+    else {
+      expect(peak).toBeCloseTo(.326,4);
+      expect(cup.onset).toBeCloseTo(CROWN_RITE.strike+(i+1)*CROWN_RITE.delay,6);
+    }
+  }
+});
+
+test('the crown inlay is held by the moving batch but only the solid tread enters its distant shadow',()=>{
+  const f=new Fault(new Vector3());
+  crownWork(f);
+  const start=f.vertices;
+  f.triangle(new Vector3(-2,34,29),new Vector3(2,34,29),new Vector3(0,36,29));
+  const group=new Group(),m=f.mesh(new ShaderMaterial({vertexShader:'vec3 n = normal;'}));
+  m.geometry.userData.firstShadow=start;
+  group.add(m);
+  const batch=new StoneBatch(group,m.material,'Test crown');
+  expect(batch.mesh.geometry.index!.count).toEqual(start+3);
+  expect(Array.from(batch.shadow.index!.array)).toEqual([start,start+1,start+2]);
+  expect(batch.shadow.drawRange.count).toBe(3);
+  expect(Array.from(m.geometry.attributes.aDust.array.slice(0,start)).every(v=>v<0)).toBe(true);
+  expect(Array.from(m.geometry.attributes.position.array).every(Number.isFinite)).toBe(true);
 });

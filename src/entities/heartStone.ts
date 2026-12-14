@@ -1,6 +1,7 @@
 // Carried into the fifth cut. The pole at local zero stays against the palm
 // while the lower point and the vanes fit inside the chiselled lip.
 import * as THREE from 'three';
+import { CROWN_RITE } from '../boss/crown';
 import { smoothstep } from '../core/math';
 
 export const reflection = { value:new THREE.Vector4(0,0,0,0) };
@@ -62,8 +63,8 @@ export class HeartStone {
     m.visible=true;
     // Rig and stone have a common parent on the moving surface.
     m.parent!.worldToLocal(hand.getWorldPosition(m.position));
-    const dock=smoothstep(.57,1.26,t), open=smoothstep(.06,.35,t);
-    if(t>=1.26)m.parent!.worldToLocal(m.position.copy(socket));
+    const dock=smoothstep(.57,CROWN_RITE.strike,t), open=smoothstep(.06,.35,t);
+    if(t>=CROWN_RITE.strike)m.parent!.worldToLocal(m.position.copy(socket));
     m.rotation.set(-.39*(1-dock),.27+(1-dock)*.43,-.55*(1-dock));
     m.scale.setScalar(open*(.53+.47*dock));
     const pulse=smoothstep(1.20,1.30,t)*(1-smoothstep(1.32,1.85,t));

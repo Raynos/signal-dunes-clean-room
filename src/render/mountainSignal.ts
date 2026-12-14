@@ -2,6 +2,8 @@
 // crosses the caravan. Ground samples and clock come from SignalSweep itself.
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, MeshBasicMaterial, Vector3, type Object3D } from 'three';
 import type { UzurTor } from '../boss/uzurTor';
+import { CROWN_RITE, CROWN_CUTS, CROWN_VOICES } from '../boss/crown';
+import { VOICE_COLOR } from '../dungeon/signals';
 import { HazardField } from '../boss/hazards';
 import type { SignalSweep } from '../boss/signalSweep';
 import { G } from '../core/g';
@@ -11,7 +13,7 @@ const N=2048;
 const hot=new Color(2.4,.24,.036),heart=new Color(4.1,2.12,.82),coal=new Color(.31,.043,.006);
 const vein=new Color(.19,1.86,2.31);
 const white=new Color(2.18,3.41,3.9);
-const voices=[0xeab772,0xffe6b8,0x8fd8ff,0xc7b4ff].map(h=>new Color(h).multiplyScalar(2));
+const voices=CROWN_VOICES.map(key=>new Color(VOICE_COLOR[key]).multiplyScalar(2));
 const a=new Vector3(),b=new Vector3(),c=new Vector3();
 const dir=new Vector3(),side=new Vector3();
 
@@ -285,26 +287,25 @@ export class MountainSignal {
   }
 
   private voice(u:UzurTor){
-    const t=u.stateT-1.26;
+    const t=u.stateT-CROWN_RITE.strike;
     if(t<=0)return;
     const frame=u.shoulder.matrix;
     // The five cuts take the note in sequence. Each sheds a thread which
     // curves in to the same empty axis. The ring expands across the stone.
     for(let i=0;i<5;i++){
-      const angle=2*Math.PI*((i+4)%5)/5;
-      const p=clamp01((t-.064*i)*1.6);
+      const {angle,x,y,onset}=CROWN_CUTS[(i+4)%5];
+      const p=clamp01((u.stateT-onset)*1.6);
       const color=i===0?white:voices[i-1];
-      const r=1.32;
-      const x=r*Math.sin(angle),y=r*Math.cos(angle);
+      const r=CROWN_RITE.radius;
       if(!p)continue;
-      a.set(x,34+y,29.25).applyMatrix4(frame);
-      b.set(x,34+y,29.74+.07*Math.sin(4*t+i)).applyMatrix4(frame);
+      a.set(x,y,CROWN_RITE.z+.25).applyMatrix4(frame);
+      b.set(x,y,CROWN_RITE.z+.74+.07*Math.sin(4*t+i)).applyMatrix4(frame);
       this.ribbon(a,b,.59,.19,color,p*.45,0);
       for(let j=0;j<18;j++){
         const q=j/18;
         if(q>p)break;
         const k=1-q,theta=angle+.72*q;
-        b.set(r*k*Math.sin(theta),34+r*k*Math.cos(theta),29.25+q*(.98-.54*q)).applyMatrix4(frame);
+        b.set(CROWN_RITE.x+r*k*Math.sin(theta),CROWN_RITE.y+r*k*Math.cos(theta),CROWN_RITE.z+.25+q*(.98-.54*q)).applyMatrix4(frame);
         this.ribbon(a,b,.028,.028,color,.87,.72);
         this.ribbon(a,b,.18,.16,color,.25,.15);
         a.copy(b);
