@@ -37,6 +37,19 @@ export const UC_ROOMS = {
   cantor: { x: 64, y: -86, z: 166 },
 } as const;
 
+// The north edge of the Loft is a stair. A radial scatter around
+// the chimes can put a singer inside it, or even beyond the wall.
+const loftPost = (enemy: string, x: number, z: number) => ({
+  enemy, count: 1, level: 12, x, y: UC_ROOMS.loft.y, z, r: 0,
+});
+export const LOFT_GUARDS = [
+  loftPost('warden', 78, 157),
+  { ...loftPost('warden_gilded', 64, 157), rank: 'rare' as const },
+  loftPost('echo', 70, 159.5),
+  loftPost('echo', 56, 155.5),
+  loftPost('echo', 84, 154.5),
+];
+
 /** Boss contract: core ids the Uzur-Tor fight emits on 'boss:core', and its phase numbers. */
 export const SLEEPER_CORES = ['leg_fl', 'leg_fr', 'leg_bl', 'leg_br', 'chest_l', 'chest_r'] as const;
 export const SLEEPER_PHASES = { stride: 1, heart: 2, kneel: 3 } as const;
@@ -687,11 +700,8 @@ const ch8: QuestDef = {
     },
     {
       id: 'loft', title: 'The Choir Loft', setPiece: true,
-      journal: 'A gallery of stone singers, mouths open. Something is still keeping time in here.',
-      onStart: [
-        { do: 'spawn', enemy: 'warden', count: 2, ...UC_ROOMS.loft, r: 8, level: 12, tag: 'uc_loft' },
-        { do: 'spawn', enemy: 'echo', count: 3, ...UC_ROOMS.loft, r: 10, level: 12, tag: 'uc_loft' },
-      ],
+      journal: 'A gallery of stone singers. The gold guard turns slowly. Slip behind the leaves or wait for them to fold.',
+      onStart: LOFT_GUARDS.map(guard => ({ do: 'spawn' as const, ...guard, tag: 'uc_loft' })),
       objectives: [{ type: 'kill', target: ['warden', 'echo'], count: 5, area: UNDERCROFT, text: 'Clear the Choir Loft', marker: UC_ROOMS.loft }],
     },
     {

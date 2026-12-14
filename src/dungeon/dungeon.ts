@@ -657,7 +657,7 @@ export class Undercroft {
         this.state.spawned[r.id] = true;
         for (const g of r.groups) {
           try {
-            sp?.spawnGroup?.(g.enemy, g.count, r.anchor.x, r.anchor.z, g.r, { y: r.anchor.y, level: g.level, tag: r.tag, aggro: true, rank: g.rank, leash: 60 });
+            sp?.spawnGroup?.(g.enemy, g.count, g.x ?? r.anchor.x, g.z ?? r.anchor.z, g.r, { y: r.anchor.y, level: g.level, tag: r.tag, aggro: true, rank: g.rank, leash: 60 });
           } catch (err) {
             console.warn('[dungeon] spawn failed', err);
           }

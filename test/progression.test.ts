@@ -648,3 +648,62 @@ test('the Erg fire requires reaching the spire and waiting until the guards lose
   expect(G.quests.currentStep(id)?.id).toBe('spire_fight');
   world.dispose();
 });
+
+test.each(['warden','warden_gilded'])('the Loft credits %s once and resumes with the other guard',first=>{
+  const id='main_08_undercroft',tag='uc_loft';
+  const other=first==='warden'?'warden_gilded':'warden';
+  const spawn=vi.fn(()=>[]);
+  G.spawner={spawnGroup:spawn};
+  G.motor.pos.set(70,-68,155);
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({v:2,quests:[{id,stepId:'loft',status:'active'}]});
+  const group=()=>spawn.mock.calls.filter((args:unknown[])=>(args[5] as {tag?:string})?.tag===tag)
+    .flatMap((args:unknown[])=>Array(Number(args[1])).fill(args[0])).sort();
+  let serial=40;
+  const defeat=(enemyId:string)=>{
+    const actor={id:serial++,kind:'enemy',tag,name:enemyId,pos:G.motor.pos,level:12,
+      enemyId,baseId:enemyId==='warden_gilded'?'warden':enemyId};
+    G.events.emit('actor:died',{actor,killer:null,xp:0});
+  };
+  expect(group()).toEqual(['echo','echo','echo','warden','warden_gilded']);
+  defeat(first);
+  defeat('echo');
+  const saved=G.quests.serialize();
+  spawn.mockClear();
+  G.quests.deserialize(saved);
+  expect(group()).toEqual(['echo','echo',other]);
+  defeat('echo');defeat(other);
+  expect(G.quests.currentStep(id)?.id).toBe('loft');
+  defeat('echo');
+  G.quests.update(.12);
+  expect(G.quests.currentStep(id)?.id).toBe('chord3');
+});
+
+test.each([1,2])('keeps credit for %i plain Loft guards in an older save',count=>{
+  const id='main_08_undercroft';
+  const spawn=vi.fn(()=>[]);
+  G.spawner={spawnGroup:spawn};
+  G.motor.pos.set(70,-68,155);
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({v:2,quests:[{id,stepId:'loft',status:'active',prog:[count],fallen:{'uc_loft:warden':count}}]});
+  const types=spawn.mock.calls.map((args:unknown[])=>[args[0],args[1]]);
+  expect(types.filter(([id]) => id === 'echo')).toEqual([['echo', 1], ['echo', 1], ['echo', 1]]);
+  expect(types.some(([id])=>id==='warden')).toBe(false);
+  expect(types.some(([id])=>id==='warden_gilded')).toBe(count===1);
+});
+
+test('Continue on the Echoing Stair leaves all three regular Echoes when Discord fell first', () => {
+  const id = 'main_08_undercroft', tag = 'uc_stair';
+  const spawn = vi.fn(() => []);
+  G.spawner = { spawnGroup: spawn };
+  G.motor.pos.set(58, -54, 134);
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({ v: 2, quests: [{ id, stepId: 'stair', status: 'active' }] });
+  const actor = { id: 83, kind: 'enemy', tag, name: 'Discord', pos: G.motor.pos, level: 12, enemyId: 'echo_discord', baseId: 'echo' };
+  G.events.emit('actor:died', { actor, killer: null, xp: 0 });
+  const saved = G.quests.serialize();
+  spawn.mockClear();
+  G.quests.deserialize(saved);
+  expect(spawn.mock.calls.filter((args: unknown[]) => (args[5] as { tag?: string })?.tag === tag)
+    .map((args: unknown[]) => [args[0], args[1]])).toEqual([['echo', 3]]);
+});

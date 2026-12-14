@@ -608,7 +608,10 @@ export class QuestSystem {
       const step = this.defs.get(st.id)!.steps[st.step];
       if (typeof actor.tag === 'string' && st.stepTags.has(actor.tag) &&
         !step.timeLimit && !step.objectives.some((o) => o.type === 'defend')) {
-        const source = step.onStart?.find((a) => a.do === 'spawn' && a.tag === actor.tag && actorIs(actor, a.enemy));
+        // Objectives count a rare toward its family, but Continue has to
+        // remember exactly which member of a mixed group went down.
+        const source = step.onStart?.find(a => a.do === 'spawn' && a.tag === actor.tag && a.enemy === actor.enemyId)
+          ?? step.onStart?.find(a => a.do === 'spawn' && a.tag === actor.tag && actorIs(actor, a.enemy));
         if (source?.do === 'spawn') {
           const key = `${source.tag}:${source.enemy}`;
           st.fallen[key] = (st.fallen[key] ?? 0) + 1;
@@ -1149,6 +1152,12 @@ export class QuestSystem {
       const fallen: Record<string, number> = {};
       for (const [key, count] of Object.entries(q.fallen ?? {})) {
         if (typeof count === 'number' && Number.isSafeInteger(count) && count > 0) fallen[key] = count;
+      }
+      // Both Loft sentries used to share one key. Transfer the second
+      // credit so an old two-kill save cannot resurrect a gilded guard.
+      if (d.id === 'main_08_undercroft' && d.steps[step].id === 'loft' && fallen['uc_loft:warden'] >= 2) {
+        fallen['uc_loft:warden'] = 1;
+        fallen['uc_loft:warden_gilded'] = 1;
       }
       const st: QState = {
         id: d.id, status: q.status === 'done' || q.status === 'failed' ? q.status : 'active', step,

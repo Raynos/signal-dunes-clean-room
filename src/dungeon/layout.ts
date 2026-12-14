@@ -15,7 +15,7 @@
 // (solid: true). Ramps are drawn as stairs; their collider is a smooth slab + stepped supports.
 
 import { DUNGEON } from '../world/zone';
-import { UC_ROOMS } from '../quests/content/mainQuest';
+import { LOFT_GUARDS, UC_ROOMS } from '../quests/content/mainQuest';
 
 export type Mat =
   | 'stone_block' | 'carved' | 'sand_floor' | 'bronze' | 'signal_glass' | 'mural' | 'rubble' | 'stair';
@@ -85,7 +85,7 @@ export interface Room {
   open?: ('n' | 's' | 'e' | 'w')[];
   /** Combat room: quest spawn tag + groups the dungeon spawns itself when the quest is not driving. */
   tag?: string;
-  groups?: { enemy: string; count: number; level: number; r: number; rank?: 'rare' }[];
+  groups?: { enemy: string; count: number; level: number; r: number; rank?: 'rare'; x?: number; z?: number }[];
   anchor?: Vec3;
   /** Where the player respawns after dying past this room. */
   checkpoint?: Vec3 & { yaw: number };
@@ -247,10 +247,7 @@ const ROOMS: Room[] = [
     openings: [{ side: 'n', a: 42, b: 48, y0: -54, y1: -50.5 }],
     open: ['s'],
     tag: 'uc_loft', anchor: { ...LO },
-    groups: [
-      { enemy: 'warden', count: 2, level: 12, r: 8 },
-      { enemy: 'echo', count: 3, level: 12, r: 10 },
-    ],
+    groups: LOFT_GUARDS,
     checkpoint: { x: 74, y: -68, z: 156, yaw: Math.PI / 2 },
   },
   {
