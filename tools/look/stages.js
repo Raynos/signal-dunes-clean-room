@@ -3979,3 +3979,59 @@ MEDIA_SHOTS.push({
     return {...sample,bloom:false,flash:0};
   },
 });
+
+// Stand still on the tongue, with a second control on open sand. Greyfin's
+// first track is harmless both times. Only the real fin stops at the rock.
+for(const shelf of [true,false])MEDIA_SHOTS.push({
+  id:shelf?'play/hard-tongue':'play/fin-fork',hour:'noon',shake:true,keep:true,
+  sequence:[26,50,70,83,95,107,115,123,131,141,154,171,198,224],
+  async setup(M,A){
+    const g=A.g;
+    seedCombatRolls(g.rpg);
+    A.level(7,false);
+    g.rpg.heal(g.rpg.maxHp);
+    const x=shelf?-64:-56,z=shelf?203:196,yaw=A.face(x,z,-64,196);
+    A.place(x,z,yaw,shelf?g.terrain.heightAt(x,z)+1.13:null);
+    g.cam.snap(yaw,-.26);
+    await M.frames(16);
+    this.marks=[];
+    this.hits=[];
+    this.start=g.time.frame;
+    g.events.on('fx:telegraph',e=>{if(e.shape==='line')this.marks.push({...e,frame:g.time.frame-this.start});});
+    g.events.on('combat:hit',h=>{if(h.target===g.player)this.hits.push([g.time.frame-this.start,h.amount]);});
+    const e=A.spawn('greyfin',-64,196,{yaw:shelf?Math.PI:-Math.PI/2,level:7,aggro:true});
+    if(!e?.visual)throw Error('Greyfin missing');
+    this.enemy=e;
+    await M.frames(4);
+    if(!g.combat.lockOn(e))throw Error('Cannot track Greyfin during a charge');
+  },
+  async take(frame,M,A){
+    const g=A.g,e=this.enemy;
+    const n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    const tracks=g.wakes.list.map(w=>({kind:w.cut.kind,tip:w.tip,length:w.length,clip:w.clipped,age:w.age}));
+    if(frame===115){
+      const real=tracks.find(w=>w.kind==='fin'),echo=tracks.find(w=>w.kind==='echo');
+      if(!real||!echo||real.clip!==shelf||echo.clip||this.marks.length!==1||
+        Math.abs(real.length+.84-this.marks[0].r)>.001||Math.abs(3.66-this.marks[0].w)>.001||
+        (shelf?echo.length-real.length<2:Math.abs(echo.length-real.length)>.001))throw Error('Track mismatch');
+    }
+    if(frame===224&&(e.bs.turn!==shelf||!e.weak?.active||this.hits.length!==(shelf?0:1)))throw Error('Wrong bank or opening');
+    return {frame,phase:e.atkPh,turn:e.bs.turn,jaw:e.weak?.active,tracks,marks:this.marks,lock:g.combat.lockTarget===e,
+      hp:g.rpg.hp,hits:this.hits,feet:g.motor.pos.toArray(),boss:e.pos.toArray()};
+  },
+});
+
+// Around the moment of contact on the ordinary gameplay camera. Hold the
+// same input as play/clatter. Keep the terrain and the player on one clock.
+MEDIA_SHOTS.push({
+  ...MEDIA_SHOTS.find(s=>s.id==='play/clatter'),
+  id:'proof/rolling',sequence:[118,123,128,132,136,140,144,148,152,156,160,164,168,172,176,180,185,190,200,222],
+  async take(frame,M,A){
+    const sample=await MEDIA_SHOTS.find(s=>s.id==='play/clatter').take.call(this,frame,M,A);
+    const g=A.g,w=g.wakes.list.find(w=>w.cut.kind==='shell');
+    const p=g.motor.pos;
+    return {...sample,air:p.y-g.terrain.heightAt(p.x,p.z),front:w&&{age:w.age,
+      tip:w.tip,height:w.frontHeight,distance:(p.x-w.cut.x)*w.dx+(p.z-w.cut.z)*w.dz-w.tip}};
+  },
+});

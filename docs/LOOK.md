@@ -789,3 +789,7 @@ Two failures in testing. During a rush the spindle stepped along the body direct
 ### The cutting edge
 
 §§4.7, 9.2–9.3, 10.12. The flat red line at Clatter and Greyfin follows the visible width of the blade. The contact test also accepts a player's foot centre 28 cm beyond each side and 42 cm beyond either end. Preserve that test. Bring the footprint of the warning out to the full sweep. At the approach to the Razor show the direction in a pair of creases that come together ahead of the rising shell. Compare the dry slope and the pale salt road with flash and bloom disabled, and keep Rusk's pennants and the Cantor's music distinct.
+
+[Two edges at noon](look/critic/r39/noon.jpg) · [Behind the shelf](look/critic/r39/shelf.jpg). In the second row of each pair, the sharp travelling shadow sweeps out to the two sides of the cut. Greyfin's body has to turn where the same wave strikes rock. A double line of blue dust can go on across the stone. At `b733e35` the body leaves the end of the shelf clear on both phone layouts. The near side of the white jaw is hard to see behind the slab.
+
+§§4.1, 9.1b, 9.2. After the cut, give the front two fans of sand, with a heavy falling core and a light trailing spray. Keep them low in the middle to leave room for the jump. Compare the cutting edge before, under and behind a moving foot. Watch the head of the beast where the buried body surfaces. Test the same profile on the fin. Keep the flats and the false wake quiet.
