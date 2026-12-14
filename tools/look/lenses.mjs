@@ -18,6 +18,7 @@ const legacy = flag('v1'), hud = flag('hud'), full = flag('full'), probe = flag(
 // --pair captures the HUD and the clean view with no intervening tick.
 const pair = flag('pair');
 const draws = flag('draws');
+const auditDunes = flag('audit-dunes');
 // --motion retains 300 evenly spaced 30 fps frames per ten-second reel.
 // Named checkpoints may fall on odd ticks and still get their exact pair.
 const motion = flag('motion');
@@ -101,6 +102,43 @@ function meter(detail=false) {
     return result;
   };
 }
+// Compare the actual multisampled scene colour before grading, over the
+// same pose, not two games that happened to reach the same marker.
+async function auditCover(){
+  const {renderer:r,render:{post},scene,camera,time}=G;
+  const rt=post.sceneTarget, {width:w,height:h}=rt;
+  const saved=structuredClone(window.__sample);
+  const gl=r.getContext();
+  const start=time.frame;
+  const read=async show=>{
+    camera.userData.showBehindDunes=show;
+    const [calls,tris]=window.__sample.total;
+    post.render(scene,camera,0,time.now);
+    const values=await r.readRenderTargetPixelsAsync(rt,0,0,w,h,new Float32Array(w*h*4));
+    if(gl.getError()!==gl.NO_ERROR || !values.some((x,i)=>i%4!==3&&x>0))throw Error('Empty scene readback');
+    if(time.frame!==start)throw Error('Cover audit needs a frozen pose');
+    const end=window.__sample.total;
+    return {values,cost:[end[0]-calls,end[1]-tris]};
+  };
+  try {
+    const all=await read(true), cropped=await read(false);
+    let changed=0,peak=0;
+    for(let k=0;k<all.values.length;k+=4){
+      let different=false;
+      for(let j=0;j<3;j++) {
+        const delta=Math.abs(all.values[k+j]-cropped.values[k+j]);
+        if(!Number.isFinite(delta))throw Error('Non-finite scene colour');
+        if(delta){different=true;peak=Math.max(peak,delta)}
+      }
+      if(different)changed++;
+    }
+    return {full:all.cost,cropped:cropped.cost,pixels:w*h,changed,peak};
+  }finally{
+    delete camera.userData.showBehindDunes;
+    Object.assign(window.__sample,saved);
+  }
+}
+
 function report() {
   const r=G.renderer, post=G.render.post;
   const gl=r.getContext(), u=gl.getExtension('WEBGL_debug_renderer_info');
@@ -220,7 +258,9 @@ try {
               next+=2;
             }
           }
-          rolls.push({beat,...frame,camera:exposure.camera,total:exposure.total,
+          const cover=auditDunes?await p.eval('('+auditCover.toString()+')()',30000):null;
+          if(cover?.changed)console.warn('Cover difference',name,beat,cover);
+          rolls.push({beat,...frame,camera:exposure.camera,total:exposure.total,...(cover?{cover}:{}),
             ...(probe?{passes:exposure.passes,groups:exposure.groups}:{}),...(draws?{draws:exposure.draws}:{})});
         }
         data.sequence=rolls;
@@ -251,6 +291,7 @@ try {
       write(join(out,'lenses.json'),JSON.stringify(summaries));
       console.log(name, total.join('/'),JSON.stringify(passes),notes.join(' '));
       if(errors.length)throw Error(errors.join('\n'));
+      if(auditDunes && data.sequence?.some(frame=>frame.cover.changed))throw Error('Lost visible pixels in dune audit');
     }catch(e){console.error('FAILED',name,String(e).slice(0,800));failed++;}
     await ab(session,'get','url');
   }

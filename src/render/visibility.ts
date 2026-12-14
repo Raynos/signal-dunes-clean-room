@@ -2,6 +2,8 @@
 // independently for each lens and each shadow. Vertex attributes, topology and collision stay
 // untouched. A cell contains full triangles, including their extents outside the nominal cell.
 import * as THREE from 'three';
+import { G } from '../core/g';
+import { behindDune } from './duneSight';
 import { posedBounds } from './posedBounds';
 import { blockers, hidden } from './occlusion';
 import { faceCode, Facing } from './facing';
@@ -292,6 +294,9 @@ export function movingSunReach(light:THREE.Camera,eye:THREE.Camera){
   const sphere=new THREE.Sphere(),bounds=new THREE.Box3();
   const disabled=skipCut('reach')||skipCut('movingSun');
   const tight=!skipCut('posed');
+  const dunes=!skipCut('dunes');
+  const belowSand=()=>dunes && G.camera===eye && G.camera.near<.5 && G.terrain &&
+    !(import.meta.env.DEV && eye.userData.showBehindDunes) && behindDune(eye.position,bounds,G.terrain);
   const clip=new THREE.Matrix4(),frustum=new THREE.Frustum();
   return (camera:THREE.Camera,obj:THREE.Object3D,g:THREE.BufferGeometry)=>{
     const volumes=camera===eye?blockers(eye):undefined;
@@ -301,16 +306,17 @@ export function movingSunReach(light:THREE.Camera,eye:THREE.Camera){
       posedBounds(mesh,bounds);
       frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       if(!frustum.intersectsBox(bounds))return false;
-      if(camera===eye)return !volumes?.length || !hidden(bounds,volumes);
+      if(camera===eye)return !belowSand() && (!volumes?.length || !hidden(bounds,volumes));
       return disabled || sweep.set(eye,light,identity).reaches(bounds);
     }
-    if(!volumes?.length && (disabled || camera!==light))return true;
+    if(!volumes?.length && !(dunes&&camera===eye) && (disabled || camera!==light))return true;
     const source='boundingSphere' in obj?mesh.boundingSphere:g.boundingSphere;
     if(!source || source.radius>12)return true;
     sphere.copy(source).applyMatrix4(obj.matrixWorld);
-    if(volumes?.length){
+    if(camera===eye){
       if(!mesh.isSkinnedMesh)sphere.radius+=1.2;
-      return !hidden(sphere.getBoundingBox(bounds),volumes);
+      sphere.getBoundingBox(bounds);
+      return !belowSand() && (!volumes?.length || !hidden(bounds,volumes));
     }
     if(obj.userData.liesOnCoat && eye.position.distanceToSquared(sphere.center)>16*16)return false;
     if(!mesh.isSkinnedMesh)sphere.radius+=1.2;
