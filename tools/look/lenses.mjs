@@ -21,6 +21,9 @@ const pair = flag('pair');
 const draws = flag('draws');
 const auditDunes = flag('audit-dunes');
 const auditLock = flag('audit-lock');
+const inspect = option('inspect','').split(',').filter(Boolean).map(Number);
+if(inspect.some((n,i)=>!Number.isInteger(n)||n<1||n>=600||n<=(inspect[i-1]??0)))
+  throw Error('Inspection ticks must increase from 1 through 599');
 const timeContact = flag('time-contact');
 const timeTiles = flag('time-tiles');
 const testContact = flag('test-contact');
@@ -68,6 +71,8 @@ const list = args.length ? args : ['golden/'];
 const selected = shots.filter(s=>list.some(key=>key.endsWith('/') ? s.id.startsWith(key) : key===s.id));
 for (const k of list) if (!selected.some(s=>s.id===k || k.endsWith('/') && s.id.startsWith(k))) throw Error('Unknown shot: '+k);
 if(sound && (legacy || selected.some(s=>!s.id.startsWith('reel/'))))throw Error('--sound needs a V2 reel/ route');
+if(inspect.length && (motion || selected.some(s=>!s.id.startsWith('reel/'))))
+  throw Error('--inspect requires a stills pass on a reel');
 if(motion && selected.some(s=>!s.id.startsWith('reel/')))throw Error('--motion needs a reel/ route');
 mkdirSync(out,{recursive:true});
 const inject = [file('runner'),file('adapter'),'(()=>{'+shotFile+'\n MEDIA.shots=MEDIA_SHOTS;})();'].join('\n;');
@@ -312,8 +317,17 @@ try {
         if(motion)mkdirSync(dest,{recursive:true});
         let next=0;
         const framePath=()=>join(dest,String(next/2).padStart(3,'0'));
+        let pick=0;
         for (const beat of shot.sequence) {
           const tick=shot.frames?.[beat]??beat;
+          // Keep the route's own checkpoints and its 600 tick trace intact.
+          // A second pass can inspect the frames between any two checkpoints.
+          while (pick<inspect.length && inspect[pick]<=tick) {
+            const at=inspect[pick++];
+            const observed=await p.eval('(async()=>{const n='+at+'+MEDIA.cur.start-G.time.frame;if(n>0)await MEDIA.step(n);return G.time.frame-MEDIA.cur.start})()');
+            if(observed!==at)throw Error('Inspection drift at '+at);
+            await photograph(path+'-inspect-'+at,w,h,dpr);
+          }
           if (motion) {
             if(!Number.isInteger(tick)||tick>600||tick<0)throw Error('Missing tick for '+beat);
             while(next<tick){

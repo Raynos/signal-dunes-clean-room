@@ -2,6 +2,14 @@
 
 Start with [verified outcomes and the next ten](docs/V2-PROGRESS.md). Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REMASTER-PLAN.md), [look and proof register](docs/LOOK.md), [combat notes](docs/look/combat.md), [world systems](docs/look/story.md) and [UI checks](docs/look/ui.md). The V1 report below is retained for its escape and save regressions. V2 is under construction.
 
+## Resume from the camera and market pass
+
+The last full [audit](docs/V2-PROGRESS.md) at `e147376` verified 95/124 outcomes. The [market approaches](test/market-roads.test.ts) and [two full turns at the axle](docs/look/critic/r54/README.md) passed targeted checks. The [second ascent](docs/look/critic/r52/README.md#the-other-rib) also passed a browser reload.
+
+1. Rerun the interrupted [full test and build](tools/plan/README.md) on `d0b1343` or later. Review W13 and H11 for the board using the evidence above.
+2. Finish R03 on the game at `90503f8`. The first 15 of 30 takes cover Clatter, Red Gate, shoulder, Cantor and Cradle in all three layouts. Continue with the other five routes or repeat all with `node tools/look/lenses.mjs --views p,l,d --pair --profile --audit-lock --audit-dunes --out shots/locks reel/`. Inspect Old Clatter in portrait at ticks 171–177 with `--inspect 170,171,172,173,174,175,176,177,178`. Check every exception before scoring the row.
+3. Continue breadth-first with the east road storm and day and night services (S14). Keep human and physical-device checks separate.
+
 ## Latest playable checkpoint
 
 [The threatened caravan](docs/look/critic/r48/wagon.jpg) · [Three hidden finds](docs/look/critic/r48/finds.jpg) · [The clerk’s thread](docs/look/critic/r48/threads.jpg) · [Repeat the checks](docs/look/critic/r48/README.md)
