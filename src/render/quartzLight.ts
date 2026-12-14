@@ -49,6 +49,9 @@ ${ATMO_PARS}
 ${LEDGES}
 varying vec3 vRestNormal;
 uniform sampler2D uNoiseTex;
+#ifdef HEART_QUARTZ
+  uniform vec2 uPressure;
+#endif
 uniform vec4 uGlow; // blue charge, feed, damage, contact
 varying vec4 vFacet;
 varying vec4 vRest;
@@ -147,14 +150,40 @@ void main(){
     col+=mix(vec3(.15,.16,.22),vec3(.26,.41,.72),fres)*pale*(fleck*.89+.17);
     col+=vec3(.61,.89,.96)*uGlow.w*(.015+.48*fres+.49*bevel+.4*inner);
   }
+  #ifdef HEART_QUARTZ
+    // A luminous fault seen through the mineral. The plane turns at
+    // each cleavage face. The hot source feeds the beam, the cold front
+    // retreats towards the socket at the end of a vent.
+    vec3 inward=vec3(dot(V,vEast),dot(V,vUp),dot(V,cross(vEast,vUp)));
+    vec3 pathRay=normalize(mix(-inward,refract(-inward,vRestNormal,.65),.52));
+    vec3 lens=p+pathRay*clamp(-dot(p,pathRay),0.,6.16);
+    vec3 vein=lens+vec3(.16*(stone.a-.5),.29*(stone.r-.5),.14*(chip.r-.5));
+    float bore=length(vein*vec3(.88,1.06,1.12));
+    float growth=length(p)+.46*(stone.a-.5)+.18*(chip.g-.5);
+    float line=abs(vein.x*.72+vein.y*.47-vein.z*.27+.44*(stone.g-.45));
+    float tracer=1.-smoothstep(.012,.063+min(.24,fwidth(line)),line);
+    float seed=1.-smoothstep(.17,2.74,bore);
+    float edge=1.04+6.82*uPressure.x;
+    float flow=1.-smoothstep(edge-.64,edge+.33,growth);
+    float rim=1.-smoothstep(.04,.51,abs(growth-edge));
+    float quartz=step(1.5,vFacet.x);
+    float ridge=(.33+.75*grain)*(.71+quartz*.29+.43*fres);
+    float gleam=seed*seed*(1.28+tracer*2.4)+seed*(.19+.73*tracer);
+    float lightPath=ridge*(gleam*(.46+.54*flow)+rim*(.32+.68*quartz));
+    col*=1.-cold*(1.-flow)*.61;
+    col+=cold*(vec3(.014,.49,.91)*lightPath+vec3(1.4,1.9,1.57)*seed*seed*seed*ridge*flow);
+    col+=vec3(1.77,.35,.019)*feed*uPressure.y*ridge*(.073+gleam+tracer*.84+fres*.29);
+  #endif
   gl_FragColor=vec4(atmoFog(col,vWorld),1.);
 }`;
 
-export function quartzLight(cuts:THREE.Matrix4[],glow:THREE.Vector4) {
+export function quartzLight(cuts:THREE.Matrix4[],glow:THREE.Vector4,pressure?:THREE.Vector2) {
   return new THREE.ShaderMaterial({
     name:'Uzur • quartz', vertexShader:vertex,fragmentShader:fragment,lights:true,
+    defines:pressure?{HEART_QUARTZ:1}:{},
     uniforms:{
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),...U,
+      ...(pressure?{uPressure:{value:pressure}}:{}),
       uCut:{value:cuts},uGlow:{value:glow},uBeds:{value:sandstone()},
     },
   });

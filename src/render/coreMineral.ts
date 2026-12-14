@@ -106,6 +106,7 @@ export class CoreMineral {
   readonly pieces:Flake[];
   readonly glow=new THREE.Vector4();
   readonly bed=new THREE.Vector4();
+  readonly pressure=new THREE.Vector2(); // vent still open, sweep building
   private readonly velocity=new THREE.Vector3();
   private readonly last=new THREE.Vector3();
   private valid=false;
@@ -120,7 +121,7 @@ export class CoreMineral {
     const {geometry,cuts}=growQuartz(index,def.radius);
     const poses=Array.from({length:QUARTZ_PALETTE},()=>new THREE.Matrix4());
     this.pieces=cuts.map((cut,j)=>new Flake(cut,poses[j+1],j));
-    this.facets=new THREE.Mesh(geometry,quartzLight(poses,this.glow));
+    this.facets=new THREE.Mesh(geometry,quartzLight(poses,this.glow,def.bone==='chest'?this.pressure:undefined));
     this.facets.receiveShadow=true;
     this.facets.name='Sleeper • '+def.id;
     this.mesh.add(this.facets);
@@ -132,6 +133,7 @@ export class CoreMineral {
     this.alive=alive;
     this.open=this.valid=false;
     this.velocity.set(0,0,0);
+    this.pressure.set(0,0);
     this.lit=this.flash=0;
     this.release=this.damage=alive?0:1;
     for(const f of this.pieces)f.reset(!alive);

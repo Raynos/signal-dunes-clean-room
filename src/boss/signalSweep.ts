@@ -24,6 +24,9 @@ export class SignalSweep {
   travel=0;
   caravan=false;
   active=false;
+  /** The surviving crystal that sounds and feeds this cut. Its side
+   * can differ from the direction of travel after the first break. */
+  source=4;
   private crossed=false;
   private started=false;
   private lastU=0;
@@ -48,7 +51,9 @@ export class SignalSweep {
     this.point(0,0,this.start);
     this.point(1,0,this.end);
     this.head.copy(this.start);
-    const c=this.u.cores[dx*Math.cos(this.u.yaw)-dz*Math.sin(this.u.yaw)>0?4:5];
+    const first=dx*Math.cos(this.u.yaw)-dz*Math.sin(this.u.yaw)>0?4:5;
+    this.source=this.u.cores[first].broken?9-first:first;
+    const c=this.u.cores[this.source];
     fx('uzur_charge',c.center.x,c.center.y,c.center.z,c.index+1);
     G.events?.emit('combat:swing',{attacker:this.u.body,weapon:'signal_beam',combo:0,heavy:true});
   }

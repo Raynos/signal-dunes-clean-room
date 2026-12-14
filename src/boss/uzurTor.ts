@@ -1423,6 +1423,15 @@ export class UzurTor {
     return this.phase === 2 && (this.move === 'vent' || this.move === 'slump' || this.move === 'beam_end');
   }
 
+  /** Drain the light inwards over the final two seconds. Recovering
+   * from a beam flows straight into the long opening with no blink. */
+  get ventPressure():number {
+    if(!this.chestOpen() || this.state!=='fight')return 0;
+    if(this.move==='beam_end')return 1;
+    const end=this.move==='slump'?UZUR.slumpTime+2:UZUR.exposeTime;
+    return clamp01((end-this.moveT)*.5);
+  }
+
   private beamTelegraph() {
     const dir=(this.cycle&1)?-1:1;
     const x=this.playerOnBoss()?this.root.x-Math.sin(this.yaw)*90:P.x;
@@ -2508,7 +2517,13 @@ export class UzurTor {
       c.targetable = c.exposed;
       c.zone.active = c.exposed;
       const rc = G.sleeperRig?.cores?.[i];
-      if (rc) rc.open = c.exposed;
+      if (rc) {
+        rc.open = c.exposed;
+        if(!isLeg){
+          const source=fight && this.phase===2 && !open && !c.broken && this.sweep.active && this.sweep.source===i;
+          rc.pressure.set(c.exposed?this.ventPressure:0,source?clamp01(this.sweep.time/this.sweep.warn):0);
+        }
+      }
       // Column: a planted limb's core (or the slumped chest) can be hit from the ground below it.
       const g = tr ? tr.heightAt(c.center.x, c.center.z) : this.root.y;
       const limbIdx = isLeg ? LIMBS.indexOf(c.def.limb!) : -1;

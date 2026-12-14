@@ -147,6 +147,36 @@ describe('Uzur-Tor',()=>{
     expect(d.weakHits).toBe(7);
     expect(core.taken).toBe(d.dealt);
   },30000);
+  it.each([4,5])('drains before closing, then feeds the sweep from surviving core %i',live=>{
+    start([...ids.slice(0,4),ids[9-live]]);
+    const rig=G.sleeperRig as SleeperRig;
+    const crystal=rig.cores[live],spent=rig.cores[9-live];
+    const charges:number[]=[];
+    G.events.on('fx:spawn',e=>{if(e.kind==='uzur_charge')charges.push(e.scale!);});
+    const opening=()=>{
+      d.until(()=>u.move==='vent'&&u.moveT>2,18);
+      expect(crystal.pressure.x).toBe(1);
+      expect(spent.pressure.x).toBe(0);
+      d.until(()=>u.moveT>13,12);
+      expect(crystal.open).toBe(true);
+      expect(crystal.pressure.x).toBeCloseTo(.5,1);
+      d.until(()=>u.moveT>13.87);
+      expect(crystal.open).toBe(true);
+      expect(crystal.pressure.x).toBeLessThan(.07);
+      d.until(()=>u.move==='beam_aim',10);
+      expect(crystal.open).toBe(false);
+      expect(crystal.pressure.x).toBe(0);
+      d.until(()=>u.sweep.active && u.sweep.time>1);
+      expect(u.sweep.source).toBe(live);
+      expect(crystal.pressure.y).toBeGreaterThan(.5);
+      expect(spent.pressure.y).toBe(0);
+      d.until(()=>u.move==='beam_end');
+      expect(crystal.pressure.toArray()).toEqual([1,0]);
+    };
+    opening();
+    opening();
+    expect(charges).toEqual([live+1,live+1]);
+  },30000);
 });
 
 describe('Kneel',()=>{

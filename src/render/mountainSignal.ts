@@ -250,36 +250,46 @@ export class MountainSignal {
     const sweep=u.sweep;
     const moving=sweep.active;
     const k=moving?clamp01(sweep.time/sweep.warn):Math.min(1,5*u.moveT);
-    const front=(moving?sweep.dx*Math.cos(u.yaw)-sweep.dz*Math.sin(u.yaw):0)>0?4:5;
     for(let j=4;j<=5;j++) {
       if(cores[j].broken)continue;
       const centre=cores[j].center;
       const open=cores[j].exposed;
       if(!open && !moving)continue;
-      const warm=moving && (front===j || cores[9-j].broken);
+      const warm=moving && sweep.source===j;
       const color=warm?heart:vein;
-      for(let i=0;i<24;i++){
-        const u=i/24;
-        const theta=u*Math.PI*2+.19*t;
-        const q=(i*.618+t*.47)%1;
-        const r=7.71+1.92*Math.sin(i*3.16+t*.9);
-        a.copy(centre);
-        a.x+=Math.sin(theta)*r;
-        a.z+=Math.cos(theta)*r;
-        a.y-=2.6;
-        b.copy(a);
-        b.y-=2.6;
-        if(open) {
-          a.y-=q*7.98;
-          b.y=a.y+1.31;
-          const s=.51*k*Math.sin(q*Math.PI);
-          this.ribbon(a,b,.46,.17,color,s,.06);
-        } else if(warm) {
-          b.lerp(centre,.47);
-          this.ribbon(a,b,.57,.25,color,.88*k,0);
+      if(open){
+        // Dust wicks out along fractures, then drops faster than the
+        // vapour holding it up. Let the shower die with the light front.
+        const vent=u.ventPressure;
+        for(let i=0;i<48;i++){
+          const seed=i*2.39996+j*1.8,spread=Math.sin(i*4.32-j*7.7);
+          const q=(i*.618+t*(.59+.23*spread))%1;
+          const lift=1-q,arc=4*lift*q;
+          const theta=seed+.11*Math.sin(1.7*t+seed)*arc;
+          const dx=Math.sin(theta),dz=Math.cos(theta);
+          const r=2.76+spread*1.87+q*(3.4+1.18*Math.cos(seed));
+          const opacity=vent*arc*(.46+.29*Math.sin(seed*1.42));
+          const drop=1.36*q+q*q*(10.4+spread*3.7);
+          const tail=.14+q*(.84+.36*spread);
+          a.set(centre.x+dx*r+q*q*2,centre.y-2.17-drop,centre.z+dz*r);
+          b.set(a.x-dx*.17-q*.14,a.y+tail,a.z-dz*.17);
+          this.ribbon(a,b,.095+.051*spread,.018,i%5?vein:white,opacity,0);
+          c.set(a.x+dx*.027,a.y-.067,a.z+dz*.027);
+          this.ribbon(c,a,.012,.093,white,0,opacity);
+          if(i%3===0){
+            c.set(b.x-dx*.71-.55*arc,b.y+tail+1,b.z-dz*.55);
+            this.ribbon(a,c,1.51,2.83,vein,opacity*.115,0);
+          }
         }
-      }
-      if(moving && warm) {
+      }else if(warm){
+        // The flow reverses towards the live socket on the next draw.
+        for(let i=0;i<32;i++){
+          const q=(i*.763+t*.92)%1,theta=i*2.39996+.84*q;
+          const r=4+q*(6+1.7*Math.sin(i*4.82));
+          a.set(centre.x+Math.sin(theta)*r,centre.y-2.68-q*2,centre.z+Math.cos(theta)*r);
+          b.copy(a).lerp(centre,.14+.19*q);
+          this.ribbon(a,b,.012,.19,color,0,.82*k*Math.sin(q*Math.PI));
+        }
         this.ribbon(centre,u.mouth,2.36,.86,hot,.51*k,.92*k);
         this.ribbon(centre,u.mouth,.52,.28,color,.89*k,.91*k);
       }
