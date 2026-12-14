@@ -27,7 +27,7 @@ W14|P|Demonstrate that a new player can explain the bank and find a different re
 
 # 2 · Home and the road|Game plan §§5, 7 and 9. Chapters I and II, daily work and the first public emergency.
 H01|D|Keep the title clear of the spire, hood and boots across aspect ratios|src/entities/titleLens.ts|test/titleLens.test.ts|The framing matrix passed.
-H02|P|Show a real loading scene, accept input during startup and recover from failed boot|src/main.ts|docs/look/ui.md|The loading experience exists. Cold, warm and forced failure on the candidate still need a single record.
+H02|D|Show a real loading scene, accept input during startup and recover from failed boot|src/entry.ts|docs/look/critic/r49/README.md|Cold, warm, ink and WebGL failure followed by Retry via tap or Enter all reached the live title across three layouts.
 H03|D|Chapter I. Return to Imra without routing bystanders into combat|src/worldlogic/routes.ts|test/routes.test.ts|The opening path and Imra approach passed.
 H04|D|Chapter II. Take the guide from Rahe to Nettle and recover it after an interruption|src/worldlogic/life.ts|test/life.test.ts|Bayu recovers the job after conversation.
 H05|D|Show a working pool and a delivery while four workers move at least five metres|src/worldlogic/life.ts|test/life.test.ts|The worker and water delivery test passed.
@@ -46,7 +46,7 @@ T01|D|Outrun a runner at a trot and slide along a rail without a combat unseat|s
 T02|D|Ride the Bone Road to the Razor and take either downhill exit|src/world/razorTrail.ts|test/razor-road.test.ts|The ride and dismount passed at three simulation rates.
 T03|D|Earn the Threadneedle launch once after a deliberate slide|src/quests/journey.ts|test/progression.test.ts|The arch grants credit only on the slide route.
 T04|P|Test side entries, halfway starts, early launches, failed landings and clean runouts on every major face|src/entities/playerMotor.ts|test/razor-road.test.ts|The Razor is covered in part. No survey of every major face yet.
-T05|P|Retry Dry Run mounted after death, timeout, dismount, save and Continue|src/quests/journey.ts|docs/look/story.md|The race and ride gate exist. Verify the complete retry matrix.
+T05|D|Retry Dry Run mounted after death, timeout, dismount, save and Continue|src/quests/questSystem.ts|docs/look/critic/r49/README.md|Five interruption paths return at rest on Patience. Four gates complete at three tick rates and three browser layouts.
 T06|D|Chapter III. Pull to the Erg by all three rings and release an interrupted catch|src/world/ergHaulway.ts|test/erg-haulway.test.ts|The real lash and deck approach passed.
 T07|D|Restore the surviving Erg guards and teach Signal Burst from the first Voice|src/quests/questSystem.ts|test/progression.test.ts|Resume and legacy Voice cases passed.
 T08|D|Turn Greyfin at the shelf while the false ripple goes through|src/enemies/brains/burrower.ts|docs/look/critic/r39/README.md|The shelf and open-sand control have separate captures.

@@ -1,7 +1,7 @@
 {
-  "revision": "56524403cf1d538d0e30248ea83061973f2dbb5b",
+  "revision": "4a1fcd86c9e19fba816899ea9ca8fb7c4bbec7f9",
   "clean": true,
-  "passed": 1418,
+  "passed": 1427,
   "failures": 0,
   "skipped": 0,
   "files": {
@@ -40,6 +40,7 @@
     "test/dialogue-lens.test.ts": 6,
     "test/dialogue-spacing.test.ts": 6,
     "test/drovers-bells.test.ts": 6,
+    "test/dry-run.test.ts": 9,
     "test/duel-pose.test.ts": 56,
     "test/dune-sight.test.ts": 7,
     "test/erg-haulway.test.ts": 9,
