@@ -21,7 +21,7 @@ const BELL = { x: 62.4, z: -144.2 };
 const RUBBING = { x: 56.3, z: -215.2 };
 
 const SCENES: readonly Omit<SideScene, 'active'>[] = [
-  { id: 'hask_race_notes', quest: 'side_dry_run', x: 19.1, z: 6.46, model: 'race_notches', description: 'Fresh timing marks are cut into Hask’s rail.' },
+  { id: 'hask_race_notes', quest: 'side_dry_run', x: 19.08, z: 6.45, model: 'race_notches', description: 'Fresh timing marks are cut into Hask’s rail.' },
   { id: 'nettle_braid_sample', quest: 'side_gut_and_glass', x: -23.8, z: 0.3, model: 'braided_fall', description: 'Nettle has hung the new braid under her awning.' },
   { id: 'brask_stock_stamp', quest: 'side_proving', x: 7.2, z: 23.3, model: 'proved_jezail', description: 'Brask has stamped the proved barrel.' },
   { id: 'hull_full_cistern', quest: 'side_water_run', x: -52, z: -110, model: 'full_cistern', description: 'The Hull’s cistern has water again.' },

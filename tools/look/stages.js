@@ -4919,12 +4919,14 @@ MEDIA_SHOTS.push({
     A.place(x+3,z-4,0);
     const [dx,h,dz,focus]=({
       aerie_nest:[1.23,1.47,.87,.22],plain_flag:[2.7,1.55,3.4,1.81],vigil_bell:[2.4,1.46,3.6,1.59],
-      full_cistern:[2.7,2.62,2.9,.55],
+      full_cistern:[2.7,2.62,2.9,.55],race_notches:[-2.16,1.34,1.15,.83],
     })[key]??[1.68,1.55,1.88,.82];
     M.cam({pos:[x+dx,y+h,z+dz],at:[x,y+focus,z],fov:M.v==='p'?78:47});
     await M.step(10);
     const at=mesh.getWorldPosition(g.motor.pos.clone());
-    return {active,visible:mesh.visible,at:at.toArray(),wanted:[x,y,z],gap:at.distanceTo(g.motor.pos.clone().set(x,y,z))};
+    const gap=at.distanceTo(g.motor.pos.clone().set(x,y,z));
+    if(!active || !mesh.visible || gap>.001) throw Error('Misplaced '+key+' by '+gap);
+    return {active,visible:mesh.visible,at:at.toArray(),wanted:[x,y,z],gap};
   },
 });
 

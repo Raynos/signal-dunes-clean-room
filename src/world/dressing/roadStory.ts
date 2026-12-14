@@ -148,18 +148,64 @@ function landmark(kind: string): THREE.Mesh {
         b.beam(-0.91, 0.57 + i * 0.2, 0.07, -0.34, 0.78 + i * 0.20, 0.17, 0.044, wood);
       }
     } else if (kind === 'full_cistern') {
-      b.cyl(0, 0.68, 0, 1.17, 1.17, 0.045, { color: 0x3e7777, color2: 0x83a49b, surf: S.GLASS, seg: 22, ground: null });
+      b.cyl(0, 0.68, 0, 1.17, 1.17, 0.045, { color: 0x173f45, color2: 0x277077, surf: S.CERAMIC, seg: 22, ground: null });
       pot(b, 1.64, 0.01, 0.12, 0, 0.78, 0x9f6d53, 0.18);
     } else if (kind === 'survey_rubbing' || kind === 'courier_ledger') {
-      const hi = 0.52;
-      for (const x of [-0.59, 0.57]) b.beam(x, -0.06, -0.24, x * 0.94, hi, -0.07, 0.045, wood);
-      b.box(0, hi * 0.66, -0.1, 1.17, 0.59, 0.075, { ...wood, rx: -0.17 });
-      for (let i = 0; i < 3; i++) rag(b, (i - 1) * 0.34, hi * 0.72 + 0.52, -0.009, 0.31, 0.46, i % 2 ? 0xb79464 : 0xc8b38c, 0.06 * i);
-      for (let i = 0; i < 5; i++) b.box(Math.sin(i) * 0.52, hi * 0.72 + 0.25, 0.033, 0.089, 0.08, 0.014, { ...cloth(0x50483d), rz: 0.74 * i });
+      // One roll of names at the gate, two overlapping surveys at the scar.
+      const ledger = kind === 'courier_ledger';
+      for (const x of [-.46,.46]) {
+        b.beam(x,-.14,.012,x,.97,-.07,.061,wood);
+        b.beam(x,.03,-.52,x,.71,-.08,.042,wood);
+        b.cyl(x,.925,-.068,.059,.063,.055,{color:PAL.brass,surf:S.METAL,ground:null});
+      }
+      for (let i=0;i<4;i++) b.box(0,.347+i*.138,-.049,1.19,.135,.085,wood);
+      b.box(0,.328,.012,1.25,.08,.109,wood);
+      b.beam(-.61,.948,-.007,.61,.948,-.007,.032,{...wood,round:true});
+      const sheet={color:0xb79861,color2:0xf3dbab,surf:S.BONE,ground:null};
+      const ink={color:0x47362c,surf:S.WOOD,ground:null};
+      for (const x of [-.26,.26]) {
+        b.box(x,.43,.016,.479,.472,.011,sheet);
+        b.beam(x-.25,.9,.028,x+.25,.9,.028,.024,{...sheet,round:true});
+        for(const side of [-1,1]) b.cyl(x+side*.15,.938,.019,.01,.01,.071,{color:PAL.rope,surf:S.CLOTH,ground:null,seg:6,rx:Math.PI});
+        if(ledger) {
+          for(let i=0;i<8;i++) {
+            const h=.828-i*.049;
+            const missing=x>0&&i===5;
+            const length=missing ? .34:.155+.093*Math.sin(i*8+x);
+            b.box(x-.168+length*.5,h,.028,length,missing ? .013:.007,.005,missing?{...ink,color:PAL.madder}:ink);
+            if(!missing)for(let j=0;j<3;j++)b.box(x+.09+j*.033,h,.028,.007,.02,.006,{...ink,rz:-.37});
+          }
+        }else{
+          for(let i=0;i<2;i++) {
+            let last=.59;
+            for(let j=1;j<=15;j++) {
+              const next=.608+.083*Math.sin(.34*j-i*.3)+.035*Math.cos(1.15*j)+Math.max(0,x)*.34*i;
+              b.beam(x-.199+.026*(j-1),last,.028,x-.199+.026*j,next,.028,.008,{...ink,color:i?PAL.madder:ink.color});
+              last=next;
+            }
+          }
+          for(let j=-1;j<=1;j++)b.box(x+j*.129,.478,.028,.009,.153,.005,ink);
+        }
+      }
+      b.cyl(.433,.497,.03,.039,.042,.018,{color:PAL.madder,surf:S.CLOTH,seg:9,rx:Math.PI/2});
     } else if (kind === 'plain_flag') {
       b.beam(0, -0.26, 0, 0.12, 3.1, -0.21, 0.065, { ...wood, round: true });
       b.beam(-0.36, 2.79, -0.21, 0.88, 2.92, -0.20, 0.027, wood);
-      rag(b, 0.28, 2.87, -0.20, 0.95, 1.28, 0xc1ad8d, 0.40);
+      const banner = sheetGeo(V(-.24,2.80,-.16),V(.79,2.914,-.16),V(1.12,1.93,.47),V(.106,1.48,-.08),
+        15,13,{sag:.07,scallop:.021});
+      const p=banner.getAttribute('position');
+      for(let i=0;i<p.count;i++){
+        const u=(i%16)/15,v=Math.floor(i/16)/13;
+        p.setZ(i,p.getZ(i)+(.044+.032*v)*Math.sin(u*19+v*1.33)+.038*v*Math.sin(u*31-v));
+      }
+      banner.computeVertexNormals();
+      b.add(banner,null,{...cloth(0xe2c89a),sway:(_x,h)=>.46*Math.max(0,2.8-h)});
+      for(let i=0;i<15;i++){
+        const j=13*16+i, t=i===14 ? .057 : .024;
+        b.beam(p.getX(j),p.getY(j)+.026,p.getZ(j)+.008,p.getX(j+1)-.014,p.getY(j+1)+t,p.getZ(j+1)+.008,.009,
+          {...cloth(0x7a5640),sway:(_x,h)=>.46*Math.max(0,2.8-h)});
+      }
+      banner.dispose();
     } else if (kind === 'aerie_nest') {
       lineNest(b);
     } else if (kind === 'vigil_bell') {
@@ -247,7 +293,7 @@ export function buildRoadStory(parent: THREE.Object3D, events: Happenings | null
   const landmarks = scenes.markers.filter(mark => mark.model !== 'rubbing_wall').map((mark) => {
     const model = landmark(mark.model);
     model.position.set(mark.x, A.h(mark.x, mark.z) + 0.061, mark.z);
-    model.rotation.y = 0.74;
+    model.rotation.y = mark.model === 'race_notches' ? -Math.PI / 2 : .74;
     model.visible = false;
     parent.add(model);
     return { mark, model };
