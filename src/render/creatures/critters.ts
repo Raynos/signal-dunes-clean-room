@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { echoShell, EB, NOTE_Y as EY } from './echoShell';
 import { wardFinish } from './wardFinish';
 import { vaultWarden, WardenArm } from './vaultWarden';
+import { StoneFeet } from './stoneFeet';
 import { stormFinish } from './stormFinish';
 import { StormSkin, stormglass } from './stormglass';
 import { Skitter } from './skitter';
@@ -504,13 +505,17 @@ function buildBrute(kind: BruteKind, v: Variant): BeastModel {
 class Brute extends Critter {
   private readonly heart?:THREE.Bone;
   private readonly current?:THREE.Vector4;
+  private readonly stoneFeet?:StoneFeet;
   private readonly ward?:WardenArm;
   private readonly ribs:{side:number;shutter:THREE.Bone;fault:THREE.Bone}[]=[];
   constructor(model: BeastModel, scale: number, seed: number) {
     super(model, scale, seed);
     const joint=(name:string)=>this.bones[model.rig.names.indexOf(name)];
     this.heart=joint('stoneHeart');
-    if(this.heart)this.current=stormFinish(this.mesh.material as THREE.MeshStandardMaterial);
+    if(this.heart){
+      this.current=stormFinish(this.mesh.material as THREE.MeshStandardMaterial);
+      this.stoneFeet=new StoneFeet(this.bones,this.bones[BB.hips]);
+    }
     if(joint('ward')){
       this.ward=new WardenArm(this.bones,BB);
       wardFinish(this.mesh.material as THREE.MeshStandardMaterial);
@@ -528,7 +533,11 @@ class Brute extends Critter {
       this.ward.pose(this.pose,dt);
     }
     // posed() consumes the live arc origin and open facet before draw.
-    if(this.heart)this.mesh.updateWorldMatrix(true,true);
+    if(this.heart){
+      if(this.pose.dead<0 && this.pose.action!=='down' && this.pose.action!=='getup')
+        this.stoneFeet!.set(dt,this.spd,this.pose.strafe,this.scale);
+      this.mesh.updateWorldMatrix(true,true);
+    }
   }
   protected poseBones(dt: number) {
     const p = this.pose, T = this.t, a = p.action, t = p.actionT;

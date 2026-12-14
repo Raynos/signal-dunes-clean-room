@@ -2,6 +2,7 @@
 // weight of the arms. Lightning gathers between the two prongs of a fist.
 // When the load falls, the opposite set of ribs slides off its crystal.
 import { Float32BufferAttribute } from 'three';
+import { stoneAnkle } from './stoneFeet';
 import { splitCrown } from './stormCrown';
 import { Geo, RigDef, R, mixc, hash, type V3, type Skin, type BeastModel } from './beastKit';
 
@@ -186,16 +187,26 @@ export function stormglass(g:StormSkin, rig:RigDef, b:Bind, v:Cut) {
     g.rock(at(1.098,1.05,-.439),.061,.069,.061,43+side,c.core,fist,{radial:6,glow:.92});
 
     // Wide feet taper into the heel. Splits continue through the shin.
+    const foot=rig.bone('foot_'+tag,knee,stoneAnkle(side));
     g.rock(at(.41,1,.01),.264,.398,.276,33+side,c.basalt,thigh,{radial:7,col1:c.dark});
     splinter(at(.343,1.245,-.104),at(.531,.784,-.239),.182,thigh);
     g.rock(at(.42,.66,-.04),.169,.16,.167,42+side,c.cut,knee,{radial:6,glow:.031});
-    g.rock(at(.43,.354,-.02),.286,.346,.303,37+side,c.dark,knee,{radial:7});
+    g.rock(at(.43,.429,.004),.259,.286,.214,37+side,c.dark,knee,{radial:7,jitter:.15});
     for(let j=0;j<3;j++){
       const x=.246+j*.186;
-      splinter(at(x,.226,-.247),at(x+.036,.628+(j===1 ? .178 : .032),-.296),.129,knee,j===1 ? .067 : 0);
-      splinter(at(x,.21,-.194),at(x+.015,.08,-.541+(j===1?0:.073)),.122,knee,0,.81);
+      splinter(at(x,.31,-.138),at(x+.036,.628+(j===1 ? .178 : .032),-.267),.115,knee,j===1 ? .067 : 0);
+      splinter(at(x,.21,-.194),at(x+.015,.08,-.541+(j===1?0:.073)),.122,foot,0,.81);
     }
-    g.rock(at(.433,.114,-.059),.35,.124,.399,43+side,c.dark,knee,{radial:8,col1:c.basalt});
+    // A worn flat sole and bevel. The shin is cut back behind it. An
+    // ellipsoid pivots on its lowest vertex and sinks as the knee bends.
+    g.tube([
+      R(at(.43,0,-.065),.253,.299,c.dark,foot,0,3.13),
+      R(at(.43,.042,-.065),.321,.362,c.basalt,foot,0,3.17),
+      R(at(.43,.134,-.065),.348,.387,c.dark,foot,0,3),
+      R(at(.43,.251,-.065),.245,.26,c.basalt,foot),
+      R(at(.43,.327,-.065),.196,.173,c.dark,foot)
+    ],{side:[1,0,0],radial:9,cap0:0,cap1:.18,flat:true,
+      disp:(j,t)=>[.019*Math.sin(t*2+side),j?.014*Math.cos(3*t+j):0,.021*Math.sin(3*t+side)]});
   }
   const mat:BeastModel['mat']={kind:'basalt', detail:2.74, detailAmt:.31, dustY:.21, glow:storm?[1.6,6,9]:crown?[7.55,1.7,4.7]:[7.4,3.8,1.21],
     glowBase:.49,glowPower:.76};
