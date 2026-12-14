@@ -1,7 +1,7 @@
 {
-  "revision": "c021d8265efa6e3f2bc308e877a86625761d2b0c",
+  "revision": "7654b0ca3d28845ff373e09158be54768c7974ed",
   "clean": true,
-  "passed": 1392,
+  "passed": 1399,
   "failures": 0,
   "skipped": 0,
   "files": {
@@ -21,6 +21,7 @@
     "test/cantor-spacing.test.ts": 15,
     "test/cantor.test.ts": 12,
     "test/carried.test.ts": 2,
+    "test/carrion.test.ts": 1,
     "test/choir-art.test.ts": 11,
     "test/choir-release.test.ts": 3,
     "test/choir-stairs.test.ts": 33,
@@ -58,7 +59,7 @@
     "test/grounding-rod.test.ts": 3,
     "test/halite.test.ts": 2,
     "test/hoofbeats.test.ts": 3,
-    "test/hunts.test.ts": 55,
+    "test/hunts.test.ts": 61,
     "test/keeper-hoist.test.ts": 3,
     "test/kite-migration.test.ts": 1,
     "test/lash-line.test.ts": 1,

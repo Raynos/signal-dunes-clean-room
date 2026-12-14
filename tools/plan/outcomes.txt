@@ -141,8 +141,8 @@ R13|O|Complete the handoff against the exact candidate and obtain owner sign-off
 # Next ten|The next breadth pass requested on 14 December. These upgrades overlap the work above. A done item here requires the new behavior and a recorded check.
 B01|D|Keep both bodies visible through the forced second lock at the axle|src/entities/cameraArm.ts|docs/look/critic/r45/README.md|118 of 118 checks on each layout. The minimum torso distance exceeded 6.6 m.
 B02|D|Distinguish Greyfin’s real turn from the echo with a new physical cue on the shelf|src/render/creatures/critters.ts|docs/look/critic/r45/README.md|Jaw tracks the opening. The shelf player kept 270 health and the control lost 102.
-B03|O|Show which flank answers Marrowjaw and when the howl can be cut short|||Compare the interrupted and completed call.
-B04|O|Frame Mother Carrion’s committed dive against the Skull and the escape through the eye|||Compare a swing and a stationary landing.
+B03|D|Show which flank answers Marrowjaw and when the howl can be cut short|src/enemies/brains/hound.ts|docs/look/critic/r46/README.md|Interrupting at tick 96 scattered both partners and saved 46 health on three layouts.
+B04|D|Frame Mother Carrion’s committed dive against the Skull and the escape through the eye|src/enemies/brains/flyer.ts|docs/look/critic/r46/README.md|The crossing cleared 7 m and avoided 121 damage. Nearest sampled wing or body vertex to the camera stayed at least 82 cm away.
 B05|O|Read Old Longhorn’s break and the exposed side at the salt pillar|||Compare the two horns after impact.
 B06|O|Read Deadeye Vane’s safe crossing from the shade at the rim|||Check the pause, cover and open lane.
 B07|O|Show the three Listener replies leading into Heartstone’s opening|||Read the order and vulnerable beat without the HUD.
