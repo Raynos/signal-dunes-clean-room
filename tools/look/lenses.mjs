@@ -154,7 +154,8 @@ async function auditCover(){
       let different=false;
       for(let j=0;j<3;j++) {
         const a=all.values[k+j],b=cropped.values[k+j];
-        if((a&0x7c00)===0x7c00 || (b&0x7c00)===0x7c00)throw Error('Non-finite scene colour');
+        if((a&0x7c00)===0x7c00 || (b&0x7c00)===0x7c00 || (initial.values[k+j]&0x7c00)===0x7c00)
+          throw Error('Non-finite scene colour at '+[k/4%w,h-1-Math.floor(k/4/w),'rgb'[j]]+' on tick '+start);
         if(a===b)continue;
         const delta=Math.abs(decode(a)-decode(b));
         if(delta) {

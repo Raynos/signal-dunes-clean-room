@@ -315,6 +315,40 @@ export class MeshBuilder {
     this.tube(rings, { radial, cap0: dome, cap1: dome });
   }
 
+  // A row can taper down to a point. Its last triangle has zero area,
+  // yet a distant skin can pick any one of those coincident stitches as
+  // the tip of a real triangle. Share the nearest connected normal, never
+  // one from a separate layer of the coat or the other side of a lid.
+  private finishTips(g: THREE.BufferGeometry): void {
+    const n = g.getAttribute('normal').array, p = g.getAttribute('position').array;
+    const links = new Map<number, number>();
+    for (let i = 0; i < n.length; i += 3)
+      if (n[i] === 0 && n[i+1] === 0 && n[i+2] === 0) links.set(i,-1);
+    if (!links.size) return;
+    const distance = (a:number,b:number) =>
+      (p[a]-p[b])**2 + (p[a+1]-p[b+1])**2 + (p[a+2]-p[b+2])**2;
+    const indices = g.index!.array;
+    while (links.size) {
+      for (let i=0; i<indices.length; i++) {
+        const a = 3*indices[i];
+        if (n[a] || n[a+1] || n[a+2]) continue;
+        const base = i-i%3;
+        let nearest = links.get(a)!;
+        for (let j=base; j<base+3; j++) {
+          const b = 3*indices[j];
+          if (!links.has(b) && (nearest < 0 || distance(a,b) < distance(a,nearest))) nearest=b;
+        }
+        links.set(a,nearest);
+      }
+      const size = links.size;
+      for (const [a,b] of links) if (b>=0) {
+        n[a]=n[b]; n[a+1]=n[b+1]; n[a+2]=n[b+2];
+        links.delete(a);
+      }
+      if (links.size===size) break; // An entirely unused or collapsed panel.
+    }
+  }
+
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
@@ -328,6 +362,7 @@ export class MeshBuilder {
       g.userData.street = this.fin.length < 65536 ? new Uint16Array(this.street) : new Uint32Array(this.street);
     }
     g.computeVertexNormals();
+    this.finishTips(g);
     return g;
   }
 }

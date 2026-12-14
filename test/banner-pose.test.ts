@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { Vector3, Mesh, Ray } from 'three';
-import { makeHumanEnemy, HumanVisual } from '../src/render/humans';
+import { NPCS } from '../src/world/cast';
+import { makeNpc, makeHumanEnemy, HumanVisual } from '../src/render/humans';
+import { reducedSkin } from '../src/render/crowd';
 import { gesture, RuskPose } from '../src/combat/duelPose';
 
 it('keeps the captain’s chased shins outside both boot fronts, even on the simpler skin',()=>{
@@ -196,4 +198,24 @@ it('carries the cut end on the true tip and leaves a hole right through the clot
     expect(flutter).toBeGreaterThan(1.3);
     expect(signal).toBeGreaterThan(2.1);
   } finally { v.dispose(); }
+});
+
+// At a 14 mm footprint, Rusk's embroidered rays and the eyelids of the
+// waiting residents used to replace the face of a stitch with a zero normal.
+it.each(['captain_rusk',...NPCS.map(p=>p.id).filter(id=>id!=='board')])(
+  'keeps unit normals on every visible stitch of %s at all six distances',id=>{
+  const actor=(id==='captain_rusk' ? makeHumanEnemy(id) : makeNpc(id)) as HumanVisual;
+  try {
+    const g=actor.body.mesh.geometry;
+    const n=g.getAttribute('normal');
+    for(const cell of [0,.014,.028,.059,.123,.236]){
+      const index=(cell?reducedSkin(g,cell):g).index!.array;
+      const invalid=new Set<number>();
+      for(const i of index){
+        const size=n.getX(i)**2+n.getY(i)**2+n.getZ(i)**2;
+        if(!(size>.99&&size<1.01))invalid.add(i);
+      }
+      expect([...invalid],cell+' m').toEqual([]);
+    }
+  } finally {actor.dispose();}
 });
