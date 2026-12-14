@@ -24,3 +24,18 @@ pnpm exec vite preview --host 127.0.0.1 --port 5496 --strictPort
 # In a second terminal
 node tools/look/touch/boot.mjs --exercise --url http://127.0.0.1:5496/ --session sd-arrival-check
 ```
+
+## T05 · Keep the water in the skins
+
+![The clock at the pen, dry bowl, west shoulder, arch gate, low saddle and return to the tracked quest](course.jpg)
+
+[8baaf1d](https://github.com/Raynos/signal-dunes-clean-room/commit/8baaf1d) repairs three failed cases. Dismounting or getting thrown left a timed run active. Continue could restore two gates with a fresh clock. The [retry tests](../../../../test/dry-run.test.ts) now interrupt the second gate by timeout, death, stepping down, being thrown and reloading quest data. Each gives a single mounted restart on Patience, zero credited gates and 100 seconds at rest. Loading a finished lap keeps the hand-in.
+
+At first, the Roost stayed on screen throughout the lap. A straight line out of the pool led up a loose face and the apparently clear eastern alternative stalled too. [f5fcbb8](https://github.com/Raynos/signal-dunes-clean-room/commit/f5fcbb8) gives the timed ride the compass, points around the western bank at (−134, 82), and returns through the south gate on the west side of the forge. The four scoring circles still accept shortcuts. The previous objective returns at the pen.
+
+The collision test steered at a trot to the next suggested point at the HUD update interval. It finished in 73.10, 70.87 and 76.45 seconds at 30, 60 and 120 Hz. The separate browser take starts with a prepared level 6 character, dismounts, selects Retry in the pause menu and uses stick and gallop along a scripted line. All three riders were mounted at the finish. The saved times were 67.65 seconds on desktop, 66.62 in landscape and 66.65 in portrait. The rider still owes Hask a conversation.
+
+```sh
+pnpm exec vitest run test/dry-run.test.ts
+node tools/look/lenses.mjs --session sd-lap --views p,l,d --pair --profile play/dry-run
+```
