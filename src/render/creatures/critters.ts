@@ -6,6 +6,7 @@ import { echoShell, EB, NOTE_Y as EY } from './echoShell';
 import { wardFinish } from './wardFinish';
 import { vaultWarden, WardenArm } from './vaultWarden';
 import { stormglass } from './stormglass';
+import { Skitter } from './skitter';
 import { Beast, Geo, R, RigDef, bump, cachedModel, ease, hash, lerp, mixc, ramp, sat, shadec, sstep, type BeastModel, type Skin, type V3 } from './beastKit';
 
 export interface CritterOpts { rare?: boolean; elite?: boolean; scale?: number; seed?: number }
@@ -67,40 +68,11 @@ function crawlerRig(): RigDef {
   return g;
 }
 
-function buildCrawler(kind: CrawlerKind, v: Variant): BeastModel {
+function buildCrawler(kind: Exclude<CrawlerKind,'skitter'>, v: Variant): BeastModel {
   const g = new Geo();
   const U = (i: number) => CB.leg0 + i * 2, L = (i: number) => CB.leg0 + i * 2 + 1;
   let mat: BeastModel['mat'];
-  if (kind === 'skitter') {
-    const C = v === 'rare' ? { shell: 0xd9a93a, dark: 0x7a5216, belly: 0xf0d890, leg: 0x8a5a1a, tip: 0x3a2408 }
-      : v === 'elite' ? { shell: 0xd8d0c0, dark: 0x6a6054, belly: 0xb8ae9c, leg: 0x8a8070, tip: 0x2a241e }
-        : { shell: 0xa8683a, dark: 0x4a2618, belly: 0xd8b888, leg: 0x7a4426, tip: 0x24120c };
-    // abdomen: banded teardrop shell
-    const ab: [number, number, number, number][] = [[-0.02, 0.33, 0.17, 0.12], [0.1, 0.37, 0.27, 0.18], [0.26, 0.4, 0.31, 0.22], [0.42, 0.39, 0.27, 0.2], [0.54, 0.35, 0.17, 0.13], [0.62, 0.31, 0.06, 0.05]];
-    g.tube(ab.map(([z, y, rx, ry], i) => R([0, y, z], rx, ry, i % 2 ? C.shell : mixc(C.shell, C.dark, 0.45), CB.abd)), { radial: 12, under: C.belly, cap0: 0.3, cap1: 0.6 });
-    // thorax + wedge head
-    g.tube([R([0, 0.31, 0.02], 0.17, 0.12, C.shell, CB.body), R([0, 0.32, -0.14], 0.2, 0.13, mixc(C.shell, C.dark, 0.3), CB.body), R([0, 0.31, -0.3], 0.16, 0.11, C.shell, [CB.body, CB.head, 0.5])], { radial: 10, under: C.belly, cap0: -1, cap1: -1 });
-    g.tube([R([0, 0.31, -0.28], 0.15, 0.1, C.shell, CB.head), R([0, 0.3, -0.4], 0.16, 0.085, mixc(C.shell, C.dark, 0.5), CB.head), R([0, 0.28, -0.52], 0.09, 0.05, C.dark, CB.head)], { radial: 10, under: C.belly, cap0: -1, cap1: 0.6 });
-    for (const s of [-1, 1]) {
-      for (let e = 0; e < 3; e++) g.blob([s * (0.075 + e * 0.028), 0.345 - e * 0.012, -0.42 + e * 0.045], 0.016, 0.014, 0.016, 0xffb040, CB.head, 5, 3, { glow: () => 1 });
-      g.limb([[s * 0.06, 0.27, -0.5], [s * 0.14, 0.25, -0.6], [s * 0.11, 0.24, -0.7], [s * 0.03, 0.24, -0.74]], 0.032, 0.006, C.dark, s < 0 ? CB.mandL : CB.mandR, { radial: 6, col1: C.tip, cap0: 0.5 });
-      // antennae
-      g.limb([[s * 0.05, 0.36, -0.46], [s * 0.12, 0.5, -0.62], [s * 0.2, 0.52, -0.8]], 0.008, 0.003, C.dark, CB.head, { radial: 4 });
-    }
-    // ridge spikes
-    for (let i = 0; i < 5; i++) {
-      const z = 0.08 + i * 0.11, y = 0.52 + Math.sin((i + 0.6) / 5 * Math.PI) * 0.08;
-      g.shard([0, y - 0.04, z], [0, y + 0.1 + (i === 2 ? 0.05 : 0), z + 0.09], 0.03, C.dark, CB.abd, { sides: 3, col1: C.tip, flatX: 0.6 });
-    }
-    if (v === 'elite') for (let i = 0; i < 6; i++) g.shard([(hash(i) - 0.5) * 0.4, 0.5, 0.15 + i * 0.07], [(hash(i) - 0.5) * 0.7, 0.72, 0.25 + i * 0.07], 0.025, 0xf0e8d8, CB.abd, { sides: 3 });
-    for (let i = 0; i < 6; i++) {
-      const h = legHip(i), k = legKnee(i), f = legFoot(i);
-      g.limb([h, [(h[0] + k[0]) / 2, (h[1] + k[1]) / 2 + 0.04, (h[2] + k[2]) / 2], k], 0.05, 0.036, C.leg, U(i), { radial: 6, cap0: 0.5, cap1: 0.5 });
-      g.blob(k, 0.045, 0.045, 0.045, C.dark, L(i), 6, 4);
-      g.limb([k, [lerp(k[0], f[0], 0.55), lerp(k[1], f[1], 0.5), lerp(k[2], f[2], 0.5)], f], 0.036, 0.006, C.leg, L(i), { radial: 6, col1: C.tip, cap0: 0.5 });
-    }
-    mat = { kind: 'shell', glow: v === 'elite' ? [7, 1.2, 0.6] : [5, 2.4, 0.5], glowBase: 0.8, glowPower: 1.2, detail: 7, detailAmt: 0.25, dustY: 0.14 };
-  } else if (kind === 'glassling') {
+  if (kind === 'glassling') {
     const pal = v === 'rare' ? [0xff8ad0, 0x8ae8ff, 0xfff08a, 0xb89aff] : v === 'elite' ? [0xffffff, 0xc8f0ff, 0xa0d8ff, 0xe8f8ff] : [0x8adccc, 0x6ac0b8, 0xe8c080, 0xb0e8d8];
     const col = (i: number) => pal[i % pal.length];
     // a core and a crown of shards leaning back
@@ -209,6 +181,7 @@ class Crawler extends Critter {
 const CRAWL_SCALE: Record<CrawlerKind, number> = { skitter: 0.82, glassling: 0.9, torspawn: 1.5 };
 export function makeCrawler(kind: CrawlerKind, o: CritterOpts = {}): Beast {
   const v = variantOf(o);
+  if(kind==='skitter')return new Skitter(v,CRAWL_SCALE.skitter*(o.scale??1)*(v==='elite'?2.3:v==='rare'?1.15:1),o.seed??1);
   const model = cachedModel(`${kind}:${v}`, () => buildCrawler(kind, v));
   return new Crawler(model, CRAWL_SCALE[kind] * (o.scale ?? 1) * (v === 'elite' ? 2.3 : v === 'rare' ? 1.15 : 1), o.seed ?? 1, kind === 'torspawn');
 }

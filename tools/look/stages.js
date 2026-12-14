@@ -4188,3 +4188,62 @@ MEDIA_SHOTS.push({
     return {x,z,y};
   }
 });
+
+// The four actual members of the opening quest, before the first strike.
+// No teleport, levelling, weather override or reset of the road population.
+const atAxle=g=>g.actors.list.filter(a=>a.tag==='ms01_skitters'&&a.alive)
+  .sort((a,b)=>a.pos.distanceToSquared(g.motor.pos)-b.pos.distanceToSquared(g.motor.pos));
+MEDIA_SHOTS.push({
+  id:'play/axle',natural:true,keep:true,shake:true,
+  sequence:[1,42,74,96,120,138,154,169,185,202,217,236,250,264,283,306],
+  async setup(M,A){
+    const g=A.g;
+    if(!await M.until(()=>atAxle(g).length===4,90))throw Error('Missing pack');
+    this.start=g.time.frame;
+    this.hits=[];
+    g.events.on('combat:hit',({target,amount})=>{
+      if(target===g.player)this.hits.push([g.time.frame-this.start,amount]);
+    });
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start;
+      g.input.virtualMove(0,f>=42 && g.motor.pos.z>217.6?.72:0);
+      const e=atAxle(g).find(e=>e.mode==='combat');
+      if(e&&!g.combat.lockTarget)g.combat.lockOn(e);
+    });
+  },
+  async take(frame,M,A) {
+    const g=A.g;
+    const n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    const pack=atAxle(g);
+    if(frame===42 && (this.hits.length || pack.some(e=>e.mode!=='idle')))throw Error('Hostile before leaving spawn');
+    if(frame===306 && !pack.some(e=>e.mode==='combat'))throw Error('No approach');
+    return {frame,hp:g.rpg.hp,hits:this.hits,feet:g.motor.pos,locked:g.combat.lockTarget?.id,
+      pack:pack.map(e=>({id:e.id,pos:e.pos,yaw:e.yaw,mode:e.mode,attack:e.atk?.id,
+        phase:e.atkPh,act:e.pose.action,t:e.pose.actionT,tele:e.pose.telegraph}))};
+  }
+});
+
+MEDIA_SHOTS.push({
+  id:'proof/scavenger',natural:true,hud:false,
+  sequence:['side','mouth','back','brow','crowd'],
+  async setup(M,A){
+    const g=A.g;
+    if(!await M.until(()=>atAxle(g).length===4,90))throw Error('Missing pack');
+    this.subject=atAxle(g)[0];
+    g.paused=true;
+  },
+  async take(key,M,A){
+    const e=this.subject;
+    const [side,y,forward,look,focus,fov]={
+      side:[1.47,.83,1.12,.26,0,32],mouth:[.37,.27,1.43,.25,.22,30],
+      back:[-.73,.95,-1.34,.31,-.1,33],brow:[-.11,1.03,1.54,.29,.16,32],crowd:[-.41,1.31,3.13,.36,0,49],
+    }[key];
+    const local=(x,y,d)=>[e.pos.x+x*Math.cos(e.yaw)-d*Math.sin(e.yaw),e.pos.y+y,
+      e.pos.z-x*Math.sin(e.yaw)-d*Math.cos(e.yaw)];
+    M.cam({pos:local(side,y,forward),at:local(0,look,focus),fov});
+    await M.step(2);
+    return {key,pos:e.pos,yaw:e.yaw,act:e.pose.action,t:e.pose.actionT};
+  },
+});
