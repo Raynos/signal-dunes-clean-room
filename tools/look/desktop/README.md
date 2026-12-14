@@ -55,3 +55,9 @@ The `band` records sample live expanding rings while riding. Gap is the signed h
 The late transfer trace adds a `flight` entry on samples after release near the moving body. Eye, camera quaternion and field are the actual rendered view. Each section contains the xyz centre, xyz forward tangent and radius. A negative gap to a sphere is an approximation to a skin overlap. Confirm the angle in the image and check the rig mesh separately.
 
 On the way back to Ysolde, a nearby rim can be nearly 40 m above the return path. The shared observation's `d` is horizontal. Both pilots now limit the vertical search for an ordinary cliff to 34 m and continue toward the route's lower stage if the top is too high. The game makes the actual selection from the hand. The mountain's longer casts have their own driver. The Chapter IV return test at `a2d6a07` paused at (−105.57, −5.56, −186.05). With this change the same session reached Ysolde by three casts on the next approach.
+
+## Moving limbs
+
+Use `--memory uzur --ram-view` to record the riding intervals. The observer takes a sample after rendering each active mounted frame. It looks up the current mount and boss each time because entering a memory can replace them. The short rays at boot and normal eye height test the moving rock hulls. The near ray starts at the actual camera and follows its view out to 18 m. A hit beside a planted foot can be entirely legitimate. An origin inside the stone needs a closer look.
+
+The `mounted` row includes pose, joint angles and the first six Singer sections when near a limb or an obstruction. Check adjacent frames against the simulation clock. The physics world can be one placement behind the visible rig. Check both placements in a reproduction. The observer holds 360 samples at a time and reports any overflow at `mounted-end`. It leaves the requested look and mount controls alone.

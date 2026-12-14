@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { opening, firstRoad } from './opening.mjs';
+import { watchRam } from './ram-view.mjs';
 import { Finale } from './finale.mjs';
 import { Desktop, delay, distance, bearing, angle } from './desktop.mjs';
 const {values:o}=parseArgs({options:{
@@ -8,7 +9,7 @@ const {values:o}=parseArgs({options:{
   session:{type:'string',default:'signal-dunes-desktop'},
   until:{type:'string',default:'warden'},
   seconds:{type:'string',default:'300'},
-  memory:{type:'string'},opening:{type:'boolean'},fresh:{type:'boolean'},reload:{type:'boolean'},
+  'ram-view':{type:'boolean'},memory:{type:'string'},opening:{type:'boolean'},fresh:{type:'boolean'},reload:{type:'boolean'},
 }});
 if(o.memory){
   if(o.fresh||o.opening||!['rusk','cantor','uzur','relay'].includes(o.memory))throw Error('A memory needs an earned completion and rusk, cantor, uzur or relay.');
@@ -18,6 +19,7 @@ let d=await Desktop.open(o);
 if(o.opening)d=await opening(d,o);
 const firstCheck=o.opening?firstRoad(d).then(()=>null,e=>e):null;
 const finale=new Finale(d);
+const drain=o['ram-view']?await watchRam(d):null;
 let stopping=false,entered=false,mounted=false,uzurStart;
 process.on('SIGINT',()=>{stopping=true;});
 const waypoints=raw=>raw.map(([x,z])=>({x,z}));
@@ -45,6 +47,7 @@ try{
     await delay(71);
     const s=await d.read();
     if(!s||s.title)continue;
+    if(drain&&d.ready('ram-samples',1)){await drain(false);d.mark('ram-samples');}
     if(o.memory){
       if(!s.memory)throw Error('Continue from an earned completion before attempting a memory.');
       const {run,last}=s.memory;
@@ -148,7 +151,7 @@ try{
   d.log('stop',state,true);
   await d.shot('stop-'+(state.step??state.panel??'open'));
   await d.checkpoint('stop-'+(state.step??state.panel??'open'));
-}finally{try{await d.pause();}finally{d.page.close();}}
+}finally{try{await d.pause();if(drain)await drain(true);}finally{d.page.close();}}
 
 async function eat(s,id){
   await d.release();
