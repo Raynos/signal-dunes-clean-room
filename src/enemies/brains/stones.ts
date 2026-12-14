@@ -95,6 +95,7 @@ function ground(e:Enemy) {
   G.audio?.play('golem_slam',{x:s.joint.x,y:s.joint.y,z:s.joint.z,vol:0.84});
   shake(0.38,s.joint.x,s.joint.y,s.joint.z,0.24);
   if(ctx.pAir<2.1 && (along(s.origin,s.joint,2.54) || Math.hypot(ctx.px-s.joint.x,ctx.pz-s.joint.z)<2.13+ctx.pRadius)) strike(e);
+  fxBeam('prism_fuse',s.joint.x,s.joint.y,s.joint.z,s.origin.x,s.origin.y,s.origin.z);
 }
 
 function breathe(e:Enemy,dt:number) {
@@ -204,6 +205,7 @@ export const stonesBrain:Brain={
         beam(s.joint,s.tip);
         fx('shock',s.tip.x,s.tip.y,s.tip.z,0.79);
         if(ctx.pAir<1.22 && along(s.joint,s.tip,2.72))strike(e);
+        fxBeam('prism_fork',s.joint.x,s.joint.y,s.joint.z,s.tip.x,s.tip.y,s.tip.z);
       }
     }
   },

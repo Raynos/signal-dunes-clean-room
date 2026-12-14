@@ -4313,3 +4313,45 @@ MEDIA_SHOTS.push({
     return {key,id:e.enemyId,pos:e.pos,side,open,triangles:v.mesh.geometry.index.count/3};
   }
 });
+
+// Take a hit on purpose. The overhead take follows the same simulation
+// with its camera lifted to check the edges of both committed lanes.
+for(const above of [false,true])MEDIA_SHOTS.push({
+  id:above?'proof/fused':'play/stand-glass',hour:'noon',keep:true,shake:!above,
+  sequence:[91,120,153,157,165,172,178,186,206,232,276,314,400,465,528],
+  async setup(M,A){
+    const g=A.g;
+    A.level(11,false);
+    A.story('main_06_third_voice:cores');
+    if(g.singer.mode==='called')g.singer.dismiss();
+    A._weather=A._mood=null;
+    g.weather.override=g.weather.preview=null;
+    g.weather.hour=12;g.weather.apply(0);
+    A.place(208,217,0);g.cam.snap(0,-.1);
+    await M.frames(35);
+    const hits=this.hits=[],fuses=this.fuses=[];
+    this.target=A.spawn('prism_tyrant',208,210,{level:11,rank:'elite',aggro:true,yaw:Math.PI});
+    if(!await M.freezeWhen(()=>true,6))throw Error('No Tyrant at the salt mark');
+    this.start=g.time.frame;
+    g.events.on('combat:hit',h=>{
+      if(h.target===g.player)hits.push([g.time.frame-this.start,h.amount]);
+    });
+    g.events.on('fx:spawn',e=>{
+      if(e.kind==='prism_fuse'||e.kind==='prism_fork')
+        fuses.push([g.time.frame-this.start,e.kind,e.x,e.z,e.tx,e.tz]);
+    });
+    if(above){
+      const y=g.terrain.heightAt(208,217);
+      M.cam({pos:[215,y+11,219],at:[206,y,215.3],fov:52});
+    }
+  },
+  async take(frame,M,A){
+    const g=A.g,e=this.target;
+    const n=frame+this.start-g.time.frame;
+    if(n>0)await M.step(n);
+    const m=g.fx.fusedSalt.mesh;
+    if(frame===528 && (this.hits.length!==1||this.fuses.length!==2||m.visible))throw Error('Unexpected scar timing '+JSON.stringify({hits:this.hits,paths:this.fuses,visible:m.visible,age:g.fx.fusedSalt.age,phase:e.atkPh,health:g.player.hp}));
+    return {frame,hits:this.hits,paths:this.fuses,mark:e.bs.joint.toArray(),endpoint:e.bs.tip.toArray(),
+      origin:e.bs.origin.toArray(),health:g.player.hp,triangles:m.visible?m.geometry.drawRange.count/3:0};
+  }
+});

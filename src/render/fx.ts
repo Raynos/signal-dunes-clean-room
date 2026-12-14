@@ -16,6 +16,7 @@ import { BreakFragments } from './breakFragments';
 import { CantorFloor } from './cantorFloor';
 import { SignalChord } from './signalChord';
 import { GroundShock } from './groundShock';
+import { FusedSalt } from './fusedSalt';
 import { StrikeLines } from './strikeLines';
 import { DiveShadows } from './diveShadow';
 import { BannerContact } from './bannerContact';
@@ -601,6 +602,7 @@ export class Fx {
   readonly cantorFloor = new CantorFloor(G.scene);
   readonly chord = new SignalChord(G.scene);
   readonly groundShock = new GroundShock(G.scene);
+  readonly fusedSalt = new FusedSalt(G.scene);
   readonly strikeLines = new StrikeLines(G.scene);
   readonly diveShadows = new DiveShadows(G.scene);
   readonly bannerContact = new BannerContact(G.scene);
@@ -971,6 +973,10 @@ export class Fx {
         break;
       case 'sky_fork':
         this.strikeLines.weather(x,y,z);
+        break;
+      case 'prism_fuse':
+      case 'prism_fork':
+        if(e.tx!==undefined && e.tz!==undefined)this.fusedSalt.add(kind==='prism_fork',x,z,e.tx,e.tz);
         break;
       case 'prism_arc':
       case 'echo_cord':
@@ -1430,6 +1436,7 @@ export class Fx {
       this.diveShadows.update();
       this.bannerContact.update();
       this.strikeLines.update(dt);
+      this.fusedSalt.update(dt);
       this.groundShock.update();
       this.cantorFloor.update(G.dungeon?.cantor);
       this.mountainSignal.update(G.uzur,dt);
