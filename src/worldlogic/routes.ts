@@ -1,7 +1,7 @@
 import type { GrapplePoint } from '../combat/grapplePoints';
 import { COMBAT_TUNING } from '../combat/tuning';
 import { G } from '../core/g';
-import { catmullRom2 } from '../core/math';
+import { angleDelta, catmullRom2 } from '../core/math';
 import { raycastWorld } from '../core/physics';
 import { groundBelow, isOpenGround, reachFrom } from '../core/openGround';
 import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
@@ -14,7 +14,7 @@ import { watchChuteSpine } from '../world/dressing/watchChute';
 import { ERG_RUNOUT, RAZOR_RIDE_STOP, RAZOR_TRAIL, RAZOR_WAYMARKS, THREADNEEDLE_EAST_ARC, THREADNEEDLE_TRAVERSE, razorTrailDistance, threadneedleTraverseDistance } from '../world/razorTrail';
 import { PULPIT_HOIST } from '../world/pulpitHoist';
 import {
-  MARROW_ACCESS, MARROW_BONE_LINE, SPIRE_ACCESSES, SPIRE_PLATFORM_RISE, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess,
+  MARROW_ACCESS, MARROW_BONE_LINE, SPIRE_ACCESSES, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess,
 } from '../world/spireAccess';
 import { ROOST, ROOST_LEE_DECKS, ROOST_LEE_HALF_WIDTH, ROOST_LEE_LIP, ROOST_LEE_TOE, roostLeeDistance, roostLeePoint } from '../world/roostDescent';
 import { MIRROR_RADIUS, WELL_RADIUS, waterLevel } from '../world/waterLevel';
@@ -429,7 +429,7 @@ export class Routes {
 
   private finishRoute(from: RoutePoint, final: RoutePoint, path: RoutePoint[], blocked: boolean, action?: RoutePoint): RouteView {
     const close = (p: RoutePoint) => p.name === 'Line up with Hask’s gate' ? dist2(from,p) < .65
-      : p.id === 'cradle_draw' ? dist2(from, p) < .75
+      : p.id === 'cradle_draw' || p.id === 'spire_rim' ? dist2(from, p) < .75
       : p.id === 'razor_waymark' || p.id === 'razor_downhill' ? dist2(from,p) < 2.25
       : p.id === 'threadneedle_traverse' || p.id === 'threadneedle_arc' || p.id === 'well_tread' ? dist2(from,p) < .9
       : p.name === 'Climb the windward shoulder' && p.z < 86
@@ -544,9 +544,22 @@ export class Routes {
   }
 
   private cradleApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[] } | null {
-    if (dist2(final, POI.singers_cradle) > 6 || from.x > -115 || from.z < -131 || from.z >= 31) return null;
+    if (dist2(final, POI.singers_cradle) > 6 || from.x > -115 || from.z < -136 || from.z >= 31) return null;
     const path: RoutePoint[] = [];
     let last = from;
+    // From the steps, keep the plinth on the right until the west
+    // bank opens. Cutting into the eastern gully triggers another slide.
+    if (from.z < -116 && from.x > -136) {
+      const bends=[[-121.5,-131.65],[-126.5,-131.25],[-133.4,-127.7],[-137.8,-120.2]];
+      for(const [x,z] of bends){
+        if (from.x<x+.8 && (from.x<-123 || from.z<z+1.2)) continue;
+        const turn={...point(x,z,'Go around the foot of the stair'),id:'cradle_draw'};
+        const leg=this.surfacePath(last,turn,mounted);
+        if(!leg)return null;
+        path.push(...leg);
+        last=turn;
+      }
+    }
     for (const edge of CRADLE_DRAW) {
       // Both narrow bends must be passed before stepping out below the slip face.
       if (from.z > edge.z + .3 || dist2(from, edge) < .75) continue;
@@ -597,14 +610,56 @@ export class Routes {
 
   private onSpireDais(from: RoutePoint, access: SpireAccess): boolean {
     const lift = from.y - this.spireHeight(access);
-    return dist2(from, access.centre) < 6.6 && lift > -0.5 && lift < 1.65;
+    return dist2(from, access.centre) < 6.6 && lift > -0.5 && lift < 2.52;
+  }
+
+  /** The centre is solid, as is the key socket on the upper step. Walk
+   * out onto the clear rim before turning toward either the key or stair. */
+  private spireRim(from: RoutePoint, access: SpireAccess, face=access.face): RoutePoint[] {
+    const {centre}=access;
+    const start=Math.atan2(from.x-centre.x,from.z-centre.z);
+    const turn=angleDelta(start,face);
+    const radius=dist2(from,centre);
+    const height=this.spireHeight(access);
+    const rim=(a:number)=>({
+      ...point(centre.x+5.51*Math.sin(a),centre.z+5.51*Math.cos(a),'Follow the outer ring of the Spire',height),
+      id:'spire_rim',
+    });
+    const path:RoutePoint[]=[];
+    if(radius<4.4 && Math.abs(turn)>.25)path.push(rim(start));
+    // Keep each chord outside the socket, even when cutting a corner.
+    for(let d=.81;d<Math.abs(turn)-.17;d+=.81) path.push(rim(start+Math.sign(turn)*d));
+    return path;
   }
 
   private spireDescent(from: RoutePoint, final: RoutePoint): RoutePoint[] | null {
-    const access = SPIRE_ACCESSES.find(v => dist2(final, v.centre) > 7.2 && this.onSpireDais(from, v));
-    if (!access) return null;
-    const top = point(access.top.x, access.top.z, 'Leave by the lantern stair', this.spireHeight(access));
-    return [top, point(access.foot.x, access.foot.z, 'Return to open ground')];
+    for (const access of SPIRE_ACCESSES) {
+      if (dist2(final,access.centre)<=7.2 || dist2(from,access.centre)>access.outer+.5) continue;
+      const {face,centre,outer,stairRise}=access;
+      const height=this.spireHeight(access);
+      const foot=point(access.foot.x,access.foot.z,'Return to open ground');
+      if (this.onSpireDais(from,access)) {
+        if (access===MARROW_ACCESS && dist2(final,POI.singers_cradle)<6) {
+          // The lantern stair empties into a steep-sided hollow on the
+          // wrong side of the hill. Step down the western courses into
+          // the long, open draw, in sight of the first trail cairn.
+          const edge=point(-132.58,-114.85,'Take the west rim toward the Cradle',height);
+          const bearing=Math.atan2(edge.x-centre.x,edge.z-centre.z);
+          return [...this.spireRim(from,access,bearing),edge,point(-137.5,-112,'Step down onto the ash')];
+        }
+        const top=point(access.top.x,access.top.z,'Leave by the lantern stair',height);
+        return [...this.spireRim(from,access),top,foot];
+      }
+      // Keep following the solid stair all the way down. The grid
+      // sits below the treads and its first ray can strike a riser.
+      const dx=from.x-centre.x, dz=from.z-centre.z;
+      const along=dx*Math.sin(face)+dz*Math.cos(face);
+      const lateral=dx*Math.cos(face)-dz*Math.sin(face);
+      if (along<6.3 || along>outer+.42 || Math.abs(lateral)>SPIRE_STAIR_WIDTH*.54) continue;
+      const tread=height-.1-(along-6.3)*stairRise/SPIRE_STAIR_DEPTH;
+      if (from.y>tread-.54 && from.y<tread+1.6) return [foot];
+    }
+    return null;
   }
 
   private pulpitDescent(from: RoutePoint, final: RoutePoint): { path: RoutePoint[]; board: RoutePoint; onDeck: boolean } | null {
@@ -643,7 +698,7 @@ export class Routes {
     if (!access) return null;
     const summit = this.spireHeight(access);
     const socket = point(access.keyLanding.x, access.keyLanding.z, final.name, summit + 0.17);
-    if (this.onSpireDais(from, access)) return { path: [socket] };
+    if (this.onSpireDais(from, access)) return { path: [...this.spireRim(from,access),socket] };
     const foot = point(access.foot.x, access.foot.z, 'Reach the lantern stair');
     const top = point(access.top.x, access.top.z, 'Climb the lantern stair to the socket', summit);
     const dx = from.x - access.centre.x, dz = from.z - access.centre.z;
@@ -675,6 +730,11 @@ export class Routes {
       if (d > 8) turn = t < .5 ? i - 1 : i;
     }
     if (!returning && from.x > marks[0].x + 1.6) turn = 0;
+    // The low basin and the pale stakes are separated by a thin slip
+    // face. A line back to the nearest post can be uphill on loose sand
+    // for just one stride, enough to trigger a slide on every attempt.
+    // Rejoin at the pennant on the open floor instead.
+    if (returning && !mounted && from.z >= 48 && from.x > (from.z > 77 ? -150 : -158.5)) turn = 3;
     if (returning && turn < endIndex) turn = endIndex;
     const lastMark = returning ? endIndex : marks.length - 1;
     if (turn !== lastMark && dist2(from,marks[turn]) < 2.5) turn += dir;

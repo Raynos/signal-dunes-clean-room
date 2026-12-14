@@ -144,13 +144,16 @@ describe('route service', () => {
   });
 
   test.each([
-    [-143, -117, 60],
-    [-175.7, -9.9, 60],
-    [-164.512639, 4.590981, 30],
-    [-164.512639, 4.590981, 60],
-  ])('walks from %s, %s to the real first Caller socket at %s Hz', (x, z, hz) => {
+    [-143, -117, 60, undefined],
+    [-175.7, -9.9, 60, undefined],
+    [-164.512639, 4.590981, 30, undefined],
+    [-164.512639, 4.590981, 60, undefined],
+    [-128.99, -115.87, 30, -2.36],
+    [-125.7, -118.4, 60, -2.37],
+    [-121.9, -127.2, 60, -6.83],
+  ] as const)('walks from %s, %s to the real first Caller socket at %s Hz', (x, z, hz, y) => {
     const previous = {...G};
-    const d = new Duel(x, z, 7, [], hz);
+    const d = new Duel(x, z, 7, [], hz, 22, y);
     G.story = new Story();
     const routes = G.routes = new Routes();
     const registry = G.interact = new Interactables();
