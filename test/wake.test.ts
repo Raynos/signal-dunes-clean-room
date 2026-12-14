@@ -45,6 +45,17 @@ function frame(dt: number) {
 }
 
 describe('the visible cut',()=>{
+  it('can release a completed Singer trough once and take shelter there',()=>{
+    const w=field.prepare({...straight,kind:'singer',width:10,height:1.45,linger:3.8,crossRoad:true})!;
+    expect(w.tip).toBe(w.length);
+    expect(w.contacted).toBe(true);
+    expect(field.launch(w)).toBe(w);
+    expect(field.sample(-222,128,wakeSample()).sheltered).toBe(true);
+    field.update(4);
+    expect(field.list).toHaveLength(0);
+    expect(field.launch(w)).toBeNull();
+    expect(field.sample(-222,128,wakeSample()).sheltered).toBe(false);
+  });
   it('keeps the committed path cold until release and starts its clock exactly once',()=>{
     const w=field.prepare(straight)!;
     for(let i=0;i<60;i++)field.update(1/60);

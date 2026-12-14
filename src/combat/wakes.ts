@@ -112,6 +112,7 @@ export class Wake {
   private grain = 0;
   private spill = 0;
   private opposite = false;
+  private ready = true;
 
   constructor(readonly cut: Cut) {
     this.dx = -Math.sin(cut.yaw);
@@ -171,7 +172,16 @@ export class Wake {
     this.cut.lease?.finish();
   }
 
+  // A Singer deposits its whole trough at once. Its cutting edge has
+  // already expired on the first frame, while the shelter is still new.
+  claim() {
+    if (!this.ready) return false;
+    this.ready = false;
+    return true;
+  }
+
   dispose() {
+    this.ready = false;
     if (!this.contacted) this.finishContact();
   }
 
@@ -317,7 +327,7 @@ export class WakeField {
   }
 
   launch(next: Wake | null) {
-    if (!next || next.contacted || this.list.includes(next)) return null;
+    if (!next?.claim()) return null;
     const { cut } = next;
     if (next.length < 0.6) {
       next.dispose();
