@@ -6,6 +6,8 @@ import { G } from '../../core/g';
 import { resonator } from '../../render/resonator';
 import { addStaticGeometry } from '../../core/physics';
 import { ERG_REST, KESH_REST } from '../../worldlogic/sites';
+import { sinkOpen } from '../sinkMouth';
+import { sinkScreen } from './sinkStair';
 import { sinkRim } from './sink';
 import { groundingRod } from './groundingRod';
 import { ERG_ACCESS, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
@@ -323,10 +325,14 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
   }
   for (const { x, z, height } of CRADLE_CAIRNS) cairn(A, x, z, height, PAL.cream);
   const group = A.finish(parent);
+  const props=group.getObjectByName('sites:props') as THREE.Mesh<THREE.BufferGeometry,THREE.Material>;
+  const screen=sinkScreen(A,props.material);
   group.traverse((o) => { (o as THREE.Mesh).frustumCulled = false; });
+  group.add(screen);
 
   return {
     update(dt: number) {
+      screen.visible=sinkOpen();
       G.fx?.wheelDrift(spokes.x, spokes.z, dt);
       for (const s of lit) s.update(!!G.story?.spireLit?.(s.id),dt,G.time.now,G.camera?.position,!!G.ui?.settings?.reduceMotion,
         G.ui?.settings?.flash,G.worldState?.lesson?.foundationExposed);

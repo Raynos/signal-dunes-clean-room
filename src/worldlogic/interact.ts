@@ -5,6 +5,7 @@
 // Anyone may add objects (props agents, the dungeon, the boss): `add` is an upsert by id, so a
 // later add of the same id updates position/prompt/handlers in place.
 
+import { onSinkScreen } from '../world/sinkMouth';
 import { G } from '../core/g';
 import { raycastWorld } from '../core/physics';
 
@@ -103,7 +104,10 @@ export class Interactables {
     if (Math.abs(py - e.gy) > Math.max(DY, r * 0.75)) return -1;
     const d = Math.sqrt(d2);
     let cos = 1;
-    if (d > 0.05) cos = (dx * fx + dz * fz) / d;
+    // Over the screen the latch is underfoot even if we turned as we
+    // braked. Keep the usual facing test outside and between the gates.
+    const hatch=(e.kind==='dungeon_enter'||e.kind==='dungeon_resume') && onSinkScreen(px,pz);
+    if (d > 0.05 && !hatch) cos = (dx * fx + dz * fz) / d;
     // A nearby required speaker can turn to greet you on a narrow approach.
     const required = e.requiredTalk?.() === true;
     if (d > (required ? 1.95 : 1.1) && cos < -0.15) return -1;

@@ -2928,3 +2928,25 @@ MEDIA_SHOTS.push({
     return info;
   }
 });
+
+// Two chapter saves, one north-bank mark. Test both sides of the
+// four-Voice threshold without touching either render switch.
+MEDIA_SHOTS.push({
+  id:'proof/sink-seal',hour:'golden',keep:true,sequence:['buried','dust','exposed','east'],
+  async setup(M,A){ A.level(14,false); },
+  async take(key,M,A){
+    const g=A.g,open=key!=='buried';
+    if(key==='buried'||key==='dust')A.story(open?'main_08_undercroft:descend':'main_07_hollow_banner:climb');
+    if(g.singer.mode==='called')g.singer.dismiss();
+    if(key==='exposed')await M.step(164);
+    const [x,z]=key==='east'?[68,96.5]:[65,91.4];
+    const yaw=A.face(x,z,65,96.5);
+    A.place(x,z,yaw);g.cam.snap(yaw,-.627);
+    await M.step(18);
+    const cover=g.scene.getObjectByName('Sink • open stair');
+    const sand=g.terrainMesh.material.uniforms.uSinkOpen.value;
+    const gate=g.interact.get('sink_descend');
+    if(cover?.visible!==open||!!sand!==open||!!gate.enabled()!==open)throw Error('Sink surface and route disagree at '+key);
+    return {open,sand,cover:cover.visible,inside:g.dungeon.inside,pos:g.motor.pos.toArray()};
+  }
+});

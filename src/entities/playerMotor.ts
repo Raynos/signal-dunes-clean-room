@@ -21,6 +21,7 @@ import type { GameEvents } from '../core/events';
 import type { SurfaceKind } from '../world/height';
 import { GROUPS_PLAYER, QUERY_WORLD, raycastWorld } from '../core/physics';
 import { NO_PROGRESS, NoProgressWatch } from '../core/unstuck';
+import { onSinkScreen } from '../world/sinkMouth';
 import { PLAY_HALF } from '../world/zone';
 import {
   HERO, UNDER_LAND, bodyPenetrated, embeddedAt, findOpenGround, groundBelow, inUndercroft, isOpenGround, landAt, meshAround,
@@ -571,7 +572,11 @@ export class PlayerMotor implements PlayerMotorApi {
         const a = turnToward(yawOf(hx, hz), yawOf(dx, dz), T.overspeedTurn * h);
         hx = -Math.sin(a); hz = -Math.cos(a);
       }
-      const ns = Math.max(ts, sp - T.overspeedDecel * (m > T.deadzone ? 1 : 1.6) * h);
+      // Let go over the iron and the sole catches on the grate. Hold
+      // the stick or surf through to keep the velocity of the bank.
+      const stop=m<=T.deadzone && !this.slideHeld && onSinkScreen(this.pos.x,this.pos.z);
+      const bleed=stop?T.skidDecel:T.overspeedDecel*(m>T.deadzone?1:1.6);
+      const ns = Math.max(ts, sp-bleed*h);
       v.x = hx * ns; v.z = hz * ns;
     } else {
       const tx = dx * ts, tz = dz * ts;
@@ -1269,7 +1274,7 @@ export class PlayerMotor implements PlayerMotorApi {
       if (hit.surface === 'heightfield' && Math.abs(hit.y - th) < 0.35) {
         // On the terrain: use the smooth analytic normal, not the heightfield facet.
         terrain.normalAt(ox, oz, this.gN, 0.6);
-        this._surface = terrain.surfaceAt(ox, oz);
+        this._surface = onSinkScreen(ox,oz)?'rock':terrain.surfaceAt(ox, oz);
         this.gLoose = this._surface === 'sand' || this._surface === 'ash';
       } else {
         this.gN.set(hit.nx, hit.ny, hit.nz);

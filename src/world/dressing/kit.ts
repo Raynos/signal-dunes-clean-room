@@ -563,6 +563,16 @@ ${market ? 'uniform sampler2D uMarket; uniform float uMarketBase; uniform vec3 u
     dustK = 0.25;
   } else if (st < 5.5) {
     // metal: dark diffuse and a hard sun glint
+    if(vPUv.x>1023.) {
+      // Water once drained over these rails. Old copper shows through
+      // only along the edges of the screen and the polished footholds.
+      vec4 pit=texture2D(uNoiseTex,(wp.xz+wp.y*vec2(.38,.17))*6.7+nB.rb*.143);
+      float oxide=smoothstep(.53,.68,pit.r*.41+nA.r*.28+.31*nB.g);
+      float mottle=smoothstep(.23,.73,.63*pit.g+.37*nB.b);
+      c=mix(c,vec3(.018,.081,.069),oxide*.94);
+      c*=.37+.58*mottle;
+      c+=smoothstep(.67,.79,pit.b*.59+nB.r*.41)*vec3(.072,.04,.023)*vPUv.y;
+    }
     c *= 0.7 + 0.4 * nB.r;
     float sp = pow(max(dot(reflect(-Vw, wN), uSunDir), 0.0), 22.0);
     totalEmissiveRadiance += (0.4 + c * 2.0) * uSunColor * sp * 0.45;

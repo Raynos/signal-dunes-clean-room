@@ -9,6 +9,7 @@ import { ReliefBounds } from '../render/reliefBounds';
 import { RED_ROAD } from '../render/redRoad';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { GRID_N, rawHeight, type TerrainData } from './height';
+import { SINK_MOUTH } from './sinkMouth';
 import { POOL, TOWN, ZONE_HALF } from './zone';
 
 const FAR_N = 384;
@@ -205,6 +206,7 @@ const VERT = /* glsl */ `
 ${HEIGHT_FN}
 uniform vec3 uCenter;     // snapped level centre (x, z) + cell size in .y
 uniform float uCell;
+uniform float uSinkOpen;
 uniform sampler2D uTracks;
 uniform float uTrackDepth;
 uniform vec4 uTrackRect;  // centre x, centre z, size, enabled
@@ -222,6 +224,13 @@ void main() {
   xz = mix(xz, coarse, k);
 
   float h = terrainHeight(xz);
+  // Keep collision and wind on the original bed. The openwork cover
+  // follows that same half-metre survey. Withdraw only the sand below it.
+  if(uSinkOpen>.5 && uCell<1.1) {
+    vec2 r=xz-vec2(${SINK_MOUTH.x.toFixed(2)},${SINK_MOUTH.z.toFixed(2)});
+    float d=dot(r,r);
+    if(d<9.)h-=7.4*(1.-smoothstep(4.,8.4,d));
+  }
   float o = max(abs(xz.x), abs(xz.y)) - 250.0;
   vOutside = smoothstep(-1.0, 6.0, o);
   vFarN = vec3(0.0, 1.0, 0.0);
@@ -663,6 +672,7 @@ export class TerrainMesh {
       uSleeperScarCount: { value: 0 },
       uCenter: { value: new THREE.Vector3() },
       uCell: { value: 1 },
+      uSinkOpen: { value: 0 },
       uColSand: { value: srgb(0xc69a6a) },
       uColSandLight: { value: srgb(0xdcb888) },
       uColAsh: { value: srgb(0x574a4c) },
@@ -750,7 +760,8 @@ export class TerrainMesh {
   }
 
   /** Re-centre the clipmap rings on the camera. */
-  update(camPos: THREE.Vector3) {
+  update(camPos: THREE.Vector3, sinkOpen=false) {
+    this.material.uniforms.uSinkOpen.value=Number(sinkOpen);
     for (const lv of this.levels) {
       const snap = lv.cell * 2;
       lv.center.set(Math.floor(camPos.x / snap) * snap, 0, Math.floor(camPos.z / snap) * snap);

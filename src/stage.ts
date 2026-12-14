@@ -8,6 +8,7 @@ import { TerrainData } from './world/height';
 import { initRenderer } from './render/renderer';
 import { makeNoiseTexture } from './render/textures';
 import { TerrainMesh, TerrainShadowBaker } from './world/terrainMesh';
+import { sinkOpen } from './world/sinkMouth';
 import { PLAYER_START } from './world/zone';
 import { prepareGeology } from './render/geology';
 import { buildLandforms } from './world/landforms';
@@ -170,7 +171,7 @@ export async function bootStage(): Promise<Stage> {
       stage.camera(dt, rawDt);
     }
     sleeper.update(dt, tm.now);
-    tmesh.update(camera.position);
+    tmesh.update(camera.position,sinkOpen());
     rs.shadowFocus.copy(view.on || !stage.camera ? camera.position : stage.focus);
     updateAtmosphere(dt,tm.now);
     shadowBaker.update(G.renderer);
