@@ -136,3 +136,36 @@ it('subdivides an overhead chop and keeps a bounded trace through the turn',()=>
   expect(longest).toBeLessThan(.38);
   expect(mesh.geometry.drawRange.count/3).toBeLessThan(400);
 });
+
+it('draws both sides of the duel in one mesh and drops the pennant when the captain recovers',()=>{
+  const {trail,tick,tipL,tipR,mesh}=blade(true);
+  const saved=G.threats;
+  const grip=new Vector3(.36,1.52,0),tip=new Vector3(2.64,1.5,-1.36);
+  const captain={id:201,eliteId:'captain_rusk',alive:true,mounted:false,
+    atkPh:2,atk:{id:'rusk_feint'},bs:{grip,tip}};
+  G.threats={duel:captain};
+  const p=new Vector3();
+  const seen=(end:Vector3)=>{
+    for(let i=0;i<mesh.geometry.drawRange.count;i++){
+      const j=mesh.geometry.index!.getX(i);
+      if(p.fromBufferAttribute(mesh.geometry.attributes.position,j).distanceTo(end)<.00001)return true;
+    }
+    return false;
+  };
+  try{
+    tick();
+    const a=tipR.getWorldPosition(new Vector3()),b=tipL.getWorldPosition(new Vector3());
+    tip.set(1.4,1.5,-2.4);
+    tick();
+    expect(mesh.visible).toBe(true);
+    expect([a,b,tip].map(seen)).toEqual([true,true,true]);
+    G.combat={action:null} as any;
+    tip.set(-1.64,1.1,-1.69);
+    trail.update(1/60);
+    expect(mesh.visible).toBe(true);
+    expect(seen(tip)).toBe(true);
+    captain.atkPh=3;
+    trail.update(1/60);
+    expect(mesh.visible).toBe(false);
+  }finally{G.threats=saved;}
+});

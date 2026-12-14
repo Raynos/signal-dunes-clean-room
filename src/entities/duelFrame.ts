@@ -10,6 +10,7 @@ const centre = new THREE.Vector3();
 export class DuelFrame {
   weight = 0;
   extra = 0;
+  orbit = 0;
   private yawVel = 0;
   private manual = 0;
   private choosing = false;
@@ -21,7 +22,7 @@ export class DuelFrame {
   private side = 1;
 
   reset() {
-    this.weight = this.manual = this.yawVel = this.extra = 0;
+    this.weight = this.manual = this.yawVel = this.extra = this.orbit = 0;
     this.contact=undefined;
     this.correction=0;
     this.choosing=false;
@@ -37,6 +38,7 @@ export class DuelFrame {
     if (!enabled) {
       this.weight = damp(this.weight,0,12,dt);
       this.extra = damp(this.extra,0,8,dt);
+      this.orbit = damp(this.orbit,0,10,dt);
       this.yawVel = 0;
       this.id = -1;
       this.correction=0;
@@ -76,7 +78,15 @@ export class DuelFrame {
     const near = 1-smoothstep(2,8,range);
     this.contact=follow>0 ? rider.castFocus : undefined;
     const width=this.contact ? 1.54*(1-smoothstep(.54,1,G.camera.aspect))*follow : 0;
-    this.extra = damp(this.extra,1.12+Math.min(1.8,enemy.radius*.46)+near*.72+width,6,dt);
+    // A shoulder fills the view straight through the captain's low step.
+    // Close the arm and look across that line once both feet are down.
+    // Keep the player's steering yaw, the mounted catch and the fall intact.
+    const inside=rider.eliteId==='captain_rusk' && !rider.mounted && !pose?.unseat &&
+      c.stance==='melee' ? (1-smoothstep(2.65,5.8,range))*follow : 0;
+    const normal=1.12+Math.min(1.8,enemy.radius*.46)+near*.72+width;
+    const landscape=smoothstep(.72,1.35,G.camera.aspect);
+    this.orbit=damp(this.orbit,inside*shoulderSide*(reduced?.18:.39),reduced?3.6:5,dt);
+    this.extra = damp(this.extra,normal-(normal+.65-.61*landscape)*inside,6,dt);
     if (follow<.001) { this.yawVel = 0; return; }
     const land = smoothstep(.72,1.35,G.camera.aspect);
     const flank = shoulderSide*Math.min(.42+.24*spread,Math.atan2(.76+land*.72+(1.56-.72*land)*spread,range*.77+.75));

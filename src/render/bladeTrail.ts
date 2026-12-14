@@ -11,7 +11,8 @@ const steps=8;
 const bands=[0,.49,.68,.724,.768,.86,.947,.977,1];
 const levels=[0,.038,.085,.235,.079,.167,.32,.84,0];
 const gleam=[0,.1,.22,.5,1,.5,.22,.1,0];
-const rows=N*2*steps;
+// Two hands and the captain can cross the same draw.
+const rows=N*3*steps;
 const per=bands.length;
 const hand=new Vector3(),tip=new Vector3(),direction=new Vector3();
 const half=new Vector3(),arc=new Vector3();
@@ -48,6 +49,9 @@ class Edge {
   take(grip:Object3D,end:Object3D,now:number,dt:number){
     grip.getWorldPosition(hand);
     end.getWorldPosition(tip);
+    this.record(hand,tip,now,dt);
+  }
+  record(hand:Vector3,tip:Vector3,now:number,dt:number) {
     if(hand.distanceToSquared(tip)<.025){this.count=0;return;}
     const prev=this.at(0);
     const dist=tip.distanceTo(prev.tip);
@@ -70,6 +74,8 @@ export class BladeTrail {
   private readonly index=new BufferAttribute(new Uint16Array(rows*(per-1)*6),1).setUsage(DynamicDrawUsage);
   private readonly right=new Edge();
   private readonly left=new Edge();
+  private readonly banner=new Edge();
+  private captain=-1;
   private previous='';
   private prior=0;
   private now=0;
@@ -97,16 +103,50 @@ export class BladeTrail {
     const c=G.combat,a=c?.action,rig=G.playerRig;
     const m=this.mesh;
     const id=a?.id??'',kit=c?.weaponClass;
-    if (!rig?.tipR || !a || c.stance!=='melee' || G.titleActive || !G.player?.alive ||
-        G.paused || G.input?.gameplayEnabled===false ||
-        !/^(scim_|spear_|dag_|maul_)/.test(id) || id.endsWith('_charge') ||
-        id==='maul_juggernaut' || id==='maul_roar' || id==='dag_fan') {
+    if (G.titleActive || !G.player?.alive || G.paused || G.input?.gameplayEnabled===false) {
       this.previous='';
+      this.banner.count=0;
       m.visible=false;
       return;
     }
+    const swing=rig?.tipR && a && c.stance==='melee' &&
+      /^(scim_|spear_|dag_|maul_)/.test(id) && !id.endsWith('_charge') &&
+      id!=='maul_juggernaut' && id!=='maul_roar' && id!=='dag_fan';
+    const e=G.threats?.duel;
+    const sweep=e?.eliteId==='captain_rusk' && e.alive && !e.mounted &&
+      (e.atkPh===2||e.atkPh===1 && e.actT>.93) &&
+      (e.atk?.id==='rusk_feint'||e.atk?.id==='rusk_heel');
+    if(!swing)this.previous='';
+    if(!sweep)this.banner.count=0;
+    if(!sweep&&!swing){m.visible=false;return;}
     if(dt<=0)return;
     this.now+=dt;
+    this.v=this.k=0;
+    this.lit=false;
+    const shortTime=G.ui?.settings?.reduceMotion?.61:1;
+    const brightness=.42+.58*(G.ui?.settings?.flash??1);
+    if(sweep) {
+      if(this.captain!==e.id||dt>.092)this.banner.count=0;
+      this.captain=e.id;
+      // The cut describes an arc over the ducking courier. A low
+      // thrust carries only a line of light across the road.
+      this.banner.record(e.bs.grip,e.bs.tip,this.now,dt);
+      const high=e.atk.id==='rusk_feint';
+      this.paint(this.banner,(high?.104:.082)*shortTime,high?3.23:1.25,high?.5:1,
+        brightness,1.74,.51,.091);
+    }
+    if(swing && a)this.weapon(dt,id,a,kit,shortTime,brightness);
+    m.visible=this.lit && this.k>0;
+    if(!m.visible)return;
+    m.geometry.setDrawRange(0,this.k);
+    this.upload(this.pos,this.v);
+    this.upload(this.col,this.v);
+    this.upload(this.index,this.k);
+  }
+
+  private weapon(dt:number,id:string,a:NonNullable<typeof G.combat.action>,kit:string|null,
+                 shortTime:number,brightness:number) {
+    const c=G.combat,rig=G.playerRig;
     if(id!==this.previous || a.t<this.prior || dt>.092)this.left.count=this.right.count=0;
     this.previous=id;
     this.prior=a.t;
@@ -117,21 +157,12 @@ export class BladeTrail {
       this.right.take(rig.handR,rig.tipR,this.now,dt);
       if(short)this.left.take(rig.handL,rig.tipL,this.now,dt);
     }
-    const duration=(maul?.13:short?.073:.101)*(G.ui?.settings?.reduceMotion?.61:1);
-    const brightness=.42+.58*(G.ui?.settings?.flash??1);
+    const duration=(maul?.13:short?.073:.101)*shortTime;
     const thrust=spear && id!=='spear_sweep';
     const root=thrust?1:maul?.66:spear?.76:short?.14:.32;
     const distanceLimit=maul?2.95:short?1:thrust?1.26:2.25;
-    this.v=this.k=0;
-    this.lit=false;
     this.paint(this.right,duration,distanceLimit,root,brightness,maul?1.34:1.08,maul?.62:.86,maul?.24:.57);
     if(short)this.paint(this.left,duration,distanceLimit,root,brightness,.61,.97,1.12);
-    m.visible=this.lit && this.k>0;
-    if(!m.visible)return;
-    m.geometry.setDrawRange(0,this.k);
-    this.upload(this.pos,this.v);
-    this.upload(this.col,this.v);
-    this.upload(this.index,this.k);
   }
 
   private upload(attr:BufferAttribute,count:number){

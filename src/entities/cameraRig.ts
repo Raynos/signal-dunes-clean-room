@@ -351,7 +351,7 @@ export class CameraRig implements CameraRigApi {
     const shY = noise2(tn, 7.7, 92) * sh * 0.045;
     const shR = noise2(tn, 13.1, 93) * sh * 0.07;
 
-    const yaw = this.yaw + this.low.yaw + this.kickY + shY;
+    const yaw = this.yaw + this.low.yaw + this.duel.orbit*(1-e) + this.kickY + shY;
     const requested = clamp(this.pitch + this.low.pitch + this.kickP + shP, -1.5, 1.5);
     const crossing = m.state==='grapple' && G.singer?.mode==='boss' ? G.uzur?.shoulder?.transfer?.landing : undefined;
     const pitch = this.singerView.pitch(requested,yaw,m.pos,G.singer,this.dist,dt,crossing);

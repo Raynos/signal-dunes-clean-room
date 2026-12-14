@@ -388,3 +388,33 @@ test.each([[.41,30],[402/874,60],[.59,120],[1.92,60]])('holds the marked glass a
     (G.motor as PlayerMotor).dispose();
   }
 });
+
+test.each([.46,1.6,2.16])('keeps two distinct shoulders in a close gate exchange at aspect %f',aspect=>{
+  const {target,combat,rig}=stage(aspect);
+  Object.assign(combat,{stance:'melee'});
+  Object.assign(target,{eliteId:'captain_rusk',mounted:true,radius:.49});
+  target.pos.set(0,.01,-1.81);
+  G.motor.strafe=true;
+  rig.snap(0,-.22);
+  const frame=()=>{
+    for(let k=0;k<90;k++)rig.update(1/60);
+    const left=new THREE.Vector3(0,1.26,0).project(G.camera);
+    const right=target.aimPoint(new THREE.Vector3()).project(G.camera);
+    const hood=new THREE.Vector3(0,1.75,0).project(G.camera);
+    const sole=new THREE.Vector3(0,0,0).project(G.camera);
+    return {span:Math.abs(right.x-left.x),size:hood.y-sole.y,
+      edge:Math.max(Math.abs(right.x),Math.abs(left.x),Math.abs(hood.y),Math.abs(sole.y)),yaw:rig.yaw};
+  };
+  const before=frame();
+  Object.assign(target,{mounted:false});
+  const onFoot=frame();
+  if(process.env.LENS_TRACE)console.log('Separation',aspect,before,onFoot);
+  expect(onFoot.span).toBeGreaterThan(before.span*1.45);
+  expect(onFoot.size).toBeGreaterThan(before.size*1.28);
+  expect(onFoot.edge).toBeLessThan(.85);
+  expect(onFoot.yaw).toBeCloseTo(before.yaw,3);
+  combat.aimingLash=true;
+  const aim=frame();
+  expect(aim.yaw).toBeCloseTo(onFoot.yaw,3);
+  expect(aim.size).toBeLessThan(onFoot.size*.8);
+});
