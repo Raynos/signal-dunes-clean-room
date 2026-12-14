@@ -32,3 +32,15 @@ The Loft also exposed an aim cue that stayed red against stone. `d00298a` checke
 ## Replay
 
 Use the [desktop journey instructions](../../../../tools/look/desktop/README.md) with `--fresh --until ending --seconds 3600` on a clean profile. Read the game ledger and inspect the final `save`, the highest motor rescue count and every `stop` in the trace. Continue to test touch, physical devices and a new player's tactics independently.
+
+## A gap under the stone
+
+The first desktop run found an almost solid frame near a rear leg. The rematches found another crossing during the vent. At +153.279 to +153.408 in the first rematch, the right forearm enclosed the normal eye for five sampled frames and the boots for two of them. The arm was already at full lift. [Compare the recorded pose and the new lift](vent.jpg) at +153.363. The top pair looks along the same aim at normal eye height. Backface culling makes the inside of the rock hard to see. Look at the lower pair for the elbow dropping through the Singer on the left and the space it now leaves on the right.
+
+These are reconstructions of six measured front segments and one mountain pose. The tail beyond them follows the tangent. The [physics check](../../../../test/limb-clearance.test.ts) tests boot, eye and lens at 30, 60 and 120 Hz, compares the chest transform, then takes the crossing to the map edge. The second rematch, before the change, sampled 2,595 mounted frames and found no overlap. Neither rematch established a cause for the first rear-leg frame.
+
+## A rest in sight
+
+[On the old approach and the new one](wayfarer.jpg), the left image of each pair has the original position and the right has the water flag. Both use the game lens in the portrait browser tier. The flame was visible over the crest before the fire bed appeared. The pilot ran past its use radius before qualifying for the checkpoint. After losing a fight to a Dust Jackal in the wash, the courier had to cross from Lastwater again, keeping credit for the six guards.
+
+The new shallow path goes by the water skin. The arrival circle reaches the near side of the fire at 48 m from the spire. Combat and nearby enemies still block rest. On the next chapter's east rim the chart sampled sand at 22 m while the courier stood on rock at 34 m. The new [Roost walk](../../../../test/roost-descent.test.ts) checks that approach at three frame rates. The western descent also exposed a rendering crash during Kite Migration. The flock now takes fog without requesting a light loop from its unlit shaders. Reproduce these views with `proof/vent`, `proof/wayfarer` and `proof/migration`.
