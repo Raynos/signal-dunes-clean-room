@@ -10,6 +10,7 @@
 
 import { G } from '../core/g';
 import { registerSave } from '../rpg/save';
+import { fieldFinds } from './finds';
 import { Interactables } from './interact';
 import { QuestGate } from './questGate';
 import { Npcs } from './npcs';
@@ -64,6 +65,7 @@ let dressPractice: ((dt: number) => void) | null = null;
 let dressStoryWork: ((dt: number) => void) | null = null;
 let dressRoadStory: ((dt: number) => void) | null = null;
 let dressKiteMigration: (() => void) | null = null;
+let finds:ReturnType<typeof fieldFinds>|null=null;
 let dressSleeperScar: ((dt: number) => void) | null = null;
 
 export function initWorldLogic(): WorldLogic {
@@ -168,6 +170,11 @@ export function updateWorldLogic(dt: number): void {
   const camel = G.camels?.target ?? null;
   const mountBusy = !!(G.camels?.riding || G.singer?.hasPlayer || G.singer?.riding);
   const act = canAct() && !mountBusy;
+  // The completed world, including the underground rooms, gets its
+  // first physics step before resolving high shelves or buried finds.
+  if(!finds&&G.collectibles?.list&&G.physics&&G.terrain)
+    finds=fieldFinds(G.collectibles,w.interact);
+  finds?.(dt);
   w.interact.active = act;
   w.interact.onlyMemory = !!w.trials.current;
   let best = w.interact.pick();

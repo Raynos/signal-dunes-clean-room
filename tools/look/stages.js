@@ -4733,3 +4733,38 @@ for(const help of [true,false])MEDIA_SHOTS.push({
       aftermath:g.happenings.aftermath[0]?.outcome,active:g.happenings.active?.id,initial:this.initial,tracked:this.storyId()};
   },
 });
+
+// Walk from the ridge down to the first buried cache. Press interact
+// only on its live prompt, then pass over the same patch again.
+MEDIA_SHOTS.push({
+  id:'play/cache-lee',hour:'golden',keep:true,
+  sequence:[8,42,88,126,155,181,201,225,245,269,285,309,330,368,428,470,510,545],
+  async setup(M,A){
+    const g=A.g;
+    A.story('main_03_first_voice');
+    A.place(-30,168,0);g.cam.snap(0,-.18);
+    await M.frames(12);
+    this.start=g.time.frame;
+    this.bag=[];this.uses=[];
+    this.before=g.rpg.gold;
+    g.events.on('world:collect',p=>this.bag.push([g.time.frame-this.start,p.id]));
+    g.events.on('world:interact',p=>this.uses.push([g.time.frame-this.start,p.id]));
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start,p=g.motor.pos;
+      const sought=g.interact.get('cache_01')??{x:-30,z:150};
+      if(g.interact.nearest?.id==='cache_01')this.offer??=f;
+      const target=f<276?sought:f<384?{x:-30,z:159}:sought;
+      const a=A.face(p.x,p.z,target.x,target.z)-g.cam.yaw;
+      const k=Math.hypot(target.x-p.x,target.z-p.z)>.99?.8:0;
+      g.input.virtualMove(-Math.sin(a)*k,Math.cos(a)*k);
+      g.input.virtualPress('interact',!!this.offer&&f===this.offer+19);
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    return {frame,at:g.motor.pos.toArray(),nearest:g.interact.nearest?.id,offer:this.offer,bag:this.bag,uses:this.uses,
+      registered:g.interact.has('cache_01'),gold:g.rpg.gold-this.before,found:g.collectibles.isFound('cache_01')};
+  },
+});
