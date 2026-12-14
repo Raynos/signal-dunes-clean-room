@@ -16,7 +16,7 @@ import { buildPulpitHoist } from './pulpitHoist';
 import { buildErgHaulway } from './ergHaulway';
 import { makeWater } from './water';
 import { crown, outcrop } from './fulgurite';
-import { fossilRib, spineJoint } from './fossil';
+import { fang, fossilRib, palate, spineJoint } from './fossil';
 import { firstSightPennant } from './wreckShelters';
 
 const BONE = 0xe2d8c0, BONE_D = 0xa89c84;
@@ -36,10 +36,14 @@ function wormgrave(A: Area) {
     fossilRib(A, sk.x + Math.cos(a) * r, sk.z - Math.sin(a) * r, a + Math.PI, 15 + (i % 2) * 3, 8.5, 2.4, 80+i, i===0?16:0, true);
     for (let k = 0; k < 5; k++) {
       const ta = a + (k - 2) * 0.22, tr = r - 2.2, tx = sk.x + Math.cos(ta) * tr, tz = sk.z - Math.sin(ta) * tr, ty = A.h(tx, tz);
-      b.cyl(tx, ty - 0.5, tz, 0.05, 0.42, 2.2 + (k % 2) * 0.9, { seg: 5, color: BONE, surf: S.BONE, ground: ty, rz: Math.cos(ta) * 0.25, rx: Math.sin(ta) * 0.25 });
+      const tooth=fang(i*5+k,2.44+.88*(k%2)+.19*Math.sin(i+3*k));
+      b.add(tooth,M(tx,ty,tz,ta+Math.PI,0,.08*Math.cos(ta)),{surf:S.BONE,ground:ty,ao:.42,shadowLevel:0});
+      tooth.dispose();
     }
   }
-  b.cyl(sk.x, A.h(sk.x, sk.z) - 1.2, sk.z, 3.4, 4.6, 2.4, { seg: 9, color: BONE_D, color2: BONE, surf: S.BONE, ground: A.h(sk.x, sk.z) });
+  const roof=palate(),floor=A.h(sk.x,sk.z);
+  b.add(roof,M(sk.x,floor,sk.z),{surf:S.BONE,ground:floor,ao:.45,shadowLevel:0});
+  roof.dispose();
   // The Rib Walk: an avenue of ribs with the spine's knuckles down the middle
   const rw = POI.rib_walk, dir = Math.atan2(POI.spire_wormgrave.x - rw.x, POI.spire_wormgrave.z - rw.z);
   const fx = Math.sin(dir), fz = Math.cos(dir), sx = Math.cos(dir), sz = -Math.sin(dir);

@@ -556,18 +556,20 @@ ${market ? 'uniform sampler2D uMarket; uniform float uMarketBase; uniform vec3 u
       // On Singer fossils U winds an integral number of times around
       // the bone. V follows its length, including the inside of fractures.
       vec2 grain=vec2(vPUv.x-2048.,vPUv.y);
-      vec4 field=texture2D(uNoiseTex,grain*vec2(1.,.074)+.046*nB.gb);
-      vec4 cortex=texture2D(uNoiseTex,grain*vec2(6.,.44)+.09*field.ga);
+      vec4 field=texture2D(uNoiseTex,grain*vec2(1.,.38)+.16*nA.gb+.035*nB.gb);
+      vec4 cortex=texture2D(uNoiseTex,grain*vec2(4.,1.25)+.075*field.ga);
       float seam=field.r+.23*nB.a+.05*cortex.g;
       float aa=min(.095,fwidth(seam));
       float fissure=(1.-smoothstep(.005,.014+aa,abs(seam-.61)))
         *smoothstep(.32,.54,field.a)*(1.-smoothstep(.032,.095,aa));
-      float grit=smoothstep(.56,.71,cortex.b)*smoothstep(.4,.56,field.b);
+      float grit=smoothstep(.56,.71,cortex.b)*smoothstep(.35,.62,field.b);
+      float chalk=smoothstep(.41,.66,nB.b+.31*(field.g-.5));
       float film=smoothstep(.41,.73,nA.g+.3*(nB.a-.5));
       vec3 oxide=mix(vec3(.38,.196,.096),vec3(.86,.69,.5),field.g);
-      c *= mix(vec3(1.09,1.08,1.06),oxide,film*.72);
-      c *= 1.+.7*(cortex.r-.5)+.4*(field.g-.5)-.51*grit;
-      c=mix(c,vec3(.052,.025,.018),fissure*.8);
+      c *= mix(vec3(1.04,1.04,1.09),oxide,film*.8);
+      c=mix(c,c*vec3(1.04,1.14,1.31),chalk);
+      c *= .97+.47*(cortex.r-.5)+.53*(field.g-.5)-.45*grit;
+      c=mix(c,vec3(.052,.025,.018),fissure*.61*smoothstep(.29,.57,nA.a));
     }
     dustK = 0.8;
   } else if (st < 4.5) {

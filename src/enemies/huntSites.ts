@@ -3,7 +3,9 @@
 import { Vector3, type Object3D } from 'three';
 import { G } from '../core/g';
 import { addStaticGeometry } from '../core/physics';
-import { Area, DUST, M, S, boulder, curve, sheetGeo, tubeGeo } from '../world/dressing/kit';
+import { loomPanel } from '../world/dressing/shelter';
+import { Area, DUST, M, S, boulder, curve, tubeGeo } from '../world/dressing/kit';
+import { socketBrow } from '../world/dressing/fossil';
 import { PAL } from '../world/dressing/furniture';
 import { postSpacing, registerTrestles } from '../world/trestles';
 import { stageDeck } from '../world/dressing/redStandard';
@@ -95,21 +97,61 @@ function ribs(a: Area) {
 function socket(a: Area) {
   const b = a.props, { x, z, h } = EYE;
   const y = a.h(x, z);
+  const arch: Vector3[] = [];
   for (const side of [-1, 1]) {
     const bone = curve([[side * 4.7, -1.4, -0.8], [side * 3.4, h - 1.3, -0.44],
       [side * 3.25, h + 2.45, -0.13], [side * 2.2, h + 4.3, 0], [0, h + 4.8, 0.3]], 13);
     const g = tubeGeo(bone, t => 1.36 - 0.75 * t, 9, { caps: true });
     const m = M(x, y, z);
-    b.add(g, m, { color: 0x96806c, color2: 0xf3e1ba, surf: S.BONE, ground: y });
+    arch.push(...(side===-1 ? bone : bone.slice(0,-1).reverse()));
     addStaticGeometry(g, m);
+    g.dispose();
   }
-  b.box(x, y + h - 0.83, z, 6.35, 0.83, 2.16, { color: 0x85634b, color2: 0xe8d9ba, surf: S.BONE, taper: 0.13 });
+  const shell = socketBrow(arch);
+  b.add(shell, M(x,y,z), { surf:S.BONE, ground:y, ao:.48, shadowLevel:0 });
+  shell.dispose();
+  // A split landing board bound across the opening under the lash ring.
+  for(let k=-2;k<=2;k++)b.box(x,y+h-.54,z+k*.42,6.36+.13*Math.cos(k*2.8),.54,.411,
+    {color:0x5d3f33,color2:k%2?0xb2835e:0x966e51,surf:S.WOOD,taper:.018});
+  b.box(x,y+h-.84,z,6.01,.32,1.74,{color:0x342222,color2:0x83533c,surf:S.WOOD});
+  for(const side of [-1,1]){
+    for(const k of [-1,0,1])b.box(x+side*(2.12+k*.155),y+h-.9,z,.13,.94,2.18,
+      {color:k?0x874028:0x382429,color2:k?0xcc8a47:0x664137,surf:S.CLOTH,rz:k*.1});
+    const truss=curve([[x+side*3.45,y+h-2.33,z+.44],[x+side*2.82,y+h-1.44,z-.02],
+      [x+side*1.2,y+h-.63,z-.54]],6);
+    b.add(tubeGeo(truss,t=>.2-.082*t,7,{caps:true}),null,{color:0x5b3936,color2:0x88674d,surf:S.WOOD});
+  }
   a.solid(x, y + h - 0.4, z, 2.94, 0.4, 1.02);
   for (let k = -2; k <= 2; k++) b.box(x + k * 0.156, y + h - 0.87, z, 0.126, 0.92, 2.23,
     { color: 0x6e3621, color2: 0xf0b352, surf: S.CLOTH, rz: k * 0.04 });
-  b.add(sheetGeo(new Vector3(x - 0.3, y + h, z - 1.17), new Vector3(x + 0.3, y + h, z - 1.17),
-    new Vector3(x + 0.59, y + h - 2.3, z - 1.4), new Vector3(x + 0.1, y + h - 2.8, z - 1.34), 2, 6,
-    { sag: 0.09, stripes: [0xe88932, 0xb44423, 2] }), null, { double: true, surf: S.CLOTH, sway: 0.14 });
+  // The same double loop points out the landing from both sides.
+  for(const side of [-1,1]){
+    for(let i=-1;i<=1;i+=2){
+      const loop=Array.from({length:21},(_,j)=>{
+        const a=Math.PI*j/10;
+        return new Vector3(x+side*2.16+.074*i+.083*Math.sin(a),
+          y+h-.404+.57*Math.cos(a), z+1.172*Math.sin(a));
+      });
+      b.add(tubeGeo(loop,.044,6),null,{color:0x45241d,color2:0xac682b,surf:S.WOOD,ground:null});
+    }
+    const at=(u:number,v:number):[number,number,number]=>{
+      const wave=Math.sin(u*12+v*2.2)*(.036+.063*v);
+      const split=Math.max(0,1-2*Math.abs(u-.5));
+      const fray=v**7*(.51*split+.102*Math.sin(22.5*u));
+      return [x+.93*(u-.5)*(1-.17*v)+.41*v*v,
+        y+h+.04-2.85*v+.28*u*v+fray,
+        z+side*(1.15+wave+.38*v*v+.078*Math.sin(v*6))];
+    };
+    const flag=loomPanel(16,20,at);
+    b.add(flag,null,{double:true,surf:S.FLY,color:0xf39127,dye:0xab301d,ground:null,
+      sway:(_x,Y)=>.15*Math.max(0,y+h-Y),shadowLevel:1});
+    flag.dispose();
+  }
+  const loop=Array.from({length:29},(_,j)=>{
+    const a=Math.PI*j/14;
+    return new Vector3(x+.28*Math.cos(a),y+h+.125+.282*Math.sin(a),z-.52);
+  });
+  b.add(tubeGeo(loop,.058,7),null,{color:0x7c4117,color2:0xffc453,surf:S.METAL,ground:null});
 }
 
 function pillars(a: Area) {

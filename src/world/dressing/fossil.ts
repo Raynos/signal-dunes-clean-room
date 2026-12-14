@@ -176,3 +176,82 @@ export function dryingRack(A:Area,x:number,z:number,seed:number) {
     g.dispose();
   }
 }
+
+// The socket is also a climbing hold. Follow the exact centre of the
+// original solid at every ring, with a shallow brow above the inner lip.
+export function socketBrow(points:THREE.Vector3[]) {
+  const shell=new Shell(),c=new THREE.Color(),n=24;
+  const tangent=new THREE.Vector3(),u=new THREE.Vector3();
+  const rows=points.length-1;
+  let length=0;
+  for(let j=0;j<=rows;j++){
+    const p=points[j],t=1-Math.abs(2*j/rows-1),side=Math.tanh(j-rows/2);
+    if(j)length+=p.distanceTo(points[j-1]);
+    tangent.subVectors(points[Math.min(j+1,rows)],points[Math.max(j-1,0)]).normalize();
+    u.set(tangent.y,-tangent.x,0).normalize();
+    const r=1.36-.75*t;
+    for(let i=0;i<=n;i++){
+      const a=tau*i/n;
+      const lip=(.5+.5*Math.sin(a+.25+side*.22*t))**8;
+      const furrow=(.5+.5*Math.cos(4*a+.84*Math.sin(6*t)))**6;
+      const scar=.5+.5*Math.sin(6*a+4*t+side);
+      const enamel=.5+.5*Math.cos(a-.6*side);
+      const flare=Math.exp(-(((t-.71)/.17)**2));
+      const d=r*(1+.12*Math.exp(-(((t-.97)/.08)**2))+.045*Math.sin(3*a+5*t)+.046*Math.sin(9*a+.44*j)-.14*furrow+.18*lip*flare);
+      const dx=d*Math.cos(a)*(1+.22*flare);
+      const dz=d*Math.sin(a);
+      const joint=.69*Math.max(0,1-Math.abs(t-.49)*6);
+      c.copy(ivory).lerp(ochre,.23+.21*scar-.19*enamel);
+      c.lerp(varnish,.35*furrow+.19*(1-lip)+.41*joint+.12*(1-scar));
+      c.multiplyScalar(.92+.19*flare+.055*Math.cos(3.6*j+side));
+      shell.add(p.x+u.x*dx,p.y+u.y*dx,p.z+dz,i/n*6,length+.13*lip,c);
+    }
+  }
+  return shell.finish(n,rows,sequence(rows,2),[...sequence(rows-2,4),rows]);
+}
+
+// A fan of split roots, a flared gum, a band of exposed enamel and
+// a cutting edge. Every fourth crown has snapped off above the gum.
+export function fang(seed:number,h:number) {
+  const shell=new Shell(),c=new THREE.Color(),n=12,phase=seed*2.39;
+  const snapped=seed%4===1, bend=.55+.16*Math.cos(phase);
+  const rings=[[0,.24],[.12,.53],[.21,.49],[.26,.52],[.31,.42],[.39,.4],
+    [.5,.36],[.64,.31],[.74,.24],[.85,.16],[.93,.086],[1,.009]];
+  for(let j=0;j<rings.length;j++){
+    let [t,r]=rings[j];
+    if(snapped&&j>7){
+      t=[.693,.714,.694,.62][j-8];r=[.27,.21,.15,.009][j-8];
+    }
+    const f=bend*t*t*t*h;
+    for(let i=0;i<=n;i++){
+      const a=tau*i/n,lobe=Math.cos(a*3+phase+.86*t);
+      const d=r*(1+.12*lobe+.045*Math.sin(6*a-4*t+phase));
+      const facet=Math.cos(a)*d;
+      const scar=.4*Math.cos(2*a+phase)+.38*Math.sin(a*5)+.22*Math.cos(a*3);
+      const y=t*h-.55-.61*facet*t*t+.085*scar*(snapped&&j>7?1.6:1-t);
+      c.copy(j<=3?ochre:ivory).lerp(varnish,
+        (j<=3?.54:.11)+.063*lobe+.096*Math.cos(a+phase)+.21*(j===4?1:0));
+      if(snapped&&j>=9)c.lerp(varnish,(j-9)*.39);
+      shell.add(f+facet,y,.59*d*Math.sin(a)+.19*t*t*Math.cos(phase),i/n*2,t*h,c);
+    }
+  }
+  return shell.finish(n,11,[0,2,3,5,7,9,11],[0,3,6,8,11]);
+}
+
+export function palate(){
+  const shell=new Shell(),c=new THREE.Color(),n=48;
+  const rim=[[4.57,-.93],[4.21,.12],[3.82,.25],[3.68,.39],[3.14,.56],
+    [2.73,.46],[2.4,.28],[2.22,.31],[2.0,.18],[1.52,-.18],[1.18,-.94]];
+  for(let j=0;j<rim.length;j++){
+    const [r,h]=rim[j];
+    for(let i=0;i<=n;i++){
+      const a=tau*i/n,cut=Math.cos(8*a+.4*r),hollow=Math.max(0,cut)**3;
+      const chip=.5*Math.sin(5*a)+.32*Math.sin(11*a+2*r)+.18*Math.cos(19*a);
+      const d=r*(1+.08*chip-.08*hollow);
+      c.copy(ochre).lerp(ivory,.52+.18*chip);
+      c.lerp(varnish,.2+.23*hollow+.32*(1-h));
+      shell.add(d*Math.cos(a),h+h*.48*chip+.13*Math.sin(2*a)-.21*hollow,d*Math.sin(a),i/n*14,4.4-r,c);
+    }
+  }
+  return shell.finish(n,10,[0,1,3,4,6,8,10],[0,2,4,7,10]);
+}
