@@ -138,3 +138,62 @@ it.each([30,60,120])('keeps the captain, pennant and hand together while falling
     }
   }finally{v.dispose();}
 });
+
+it('carries the cut end on the true tip and leaves a hole right through the cloth',()=>{
+  const v=makeHumanEnemy('captain_rusk',{elite:true}) as HumanVisual;
+  const staff=v.root.getObjectByName('captain · pennant') as Mesh;
+  const flag=v.root.getObjectByName('Red Gate · the cut end') as Mesh;
+  try {
+    let end=0;
+    staff.traverse(o=>{
+      if(!(o instanceof Mesh))return;
+      const g=o.geometry;
+      g.computeBoundingBox();
+      end=Math.max(end,-g.boundingBox!.min.z);
+    });
+    expect(end).toBeCloseTo(staff.userData.reach,5);
+    const geo=flag.geometry,pos=geo.attributes.position,idx=geo.index!;
+    // A closed band with one outer boundary and one open centre.
+    const edges=new Map<number,number>();
+    for(let i=0;i<idx.count;i+=3)for(let j=0;j<3;j++){
+      const a=idx.getX(i+j),b=idx.getX(i+(j+1)%3);
+      const key=Math.min(a,b)*pos.count+Math.max(a,b);
+      edges.set(key,(edges.get(key)??0)+1);
+    }
+    expect(pos.count-edges.size+idx.count/3).toBe(0);
+    expect(Math.max(...edges.values())).toBe(2);
+    expect(flag.castShadow).toBe(true);
+    const point=new Vector3(),pin=new Vector3(),last=new Vector3(),eye=new Vector3();
+    let low=1e3,reach=0,flutter=0,signal=0;
+    const p=v.pose;
+    for(let i=0;i<=156;i++){
+      const t=i/60;
+      Object.assign(p,{beat:'rusk_feint',mounted:false,action:t<1.66?'windup':'attack3',
+        actionT:t/2.6,dead:-1,overreach:t>=2.03});
+      if(t<1.66)gesture(p,1,t/1.66);
+      else if(t<2.03)gesture(p,2,(t-1.66)/.37);
+      else gesture(p,3,(t-2.03)/2.86);
+      v.root.position.set(187+.64*t,-4,-3);
+      v.root.rotation.y=.42+t*.4;
+      v.update(1/60);
+      v.root.updateMatrixWorld(true);
+      staff.localToWorld(pin.set(0,0,-1.632));
+      let seams=0;
+      for(let k=0;k<pos.count;k++){
+        flag.localToWorld(point.fromBufferAttribute(pos,k));
+        low=Math.min(low,point.y+4);
+        reach=Math.max(reach,pin.distanceTo(point));
+        staff.worldToLocal(eye.copy(point));
+        if(Math.abs(eye.x)+Math.abs(eye.y)<.001 && eye.z< -1.41 && eye.z> -1.86)seams++;
+      }
+      if(seams<12)throw Error('Lost a pin at '+i);
+      if(i===85)last.copy(point);
+      if(i===104)flutter=point.distanceTo(last);
+      if(i===90)signal=pin.y+4;
+    }
+    expect(low).toBeGreaterThan(.019);
+    expect(reach).toBeLessThan(1.02);
+    expect(flutter).toBeGreaterThan(1.3);
+    expect(signal).toBeGreaterThan(2.1);
+  } finally { v.dispose(); }
+});

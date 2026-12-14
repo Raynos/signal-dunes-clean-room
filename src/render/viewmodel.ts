@@ -592,7 +592,7 @@ function buildDagger(k: Kit, t: Trim) {
 const woodGrain = (i: number, a: number, base: number) =>
   _c.set(base).lerp(new THREE.Color(WALNUT_DK), (0.5 + 0.5 * Math.sin(a * 5 + i * 0.6) * Math.sin(a * 2 + i * 0.23 + 1)) * 0.7).getHex();
 
-function buildPolearm(k: Kit, cls: string, t: Trim) {
+function buildPolearm(k: Kit, cls: string, t: Trim, hollow = false) {
   const len = cls === 'lance' ? 2.9 : cls === 'javelin' ? 1.5 : 2.1, back = cls === 'lance' ? 1.0 : len * 0.36, tip = -(len - back);
   const wood = cls === 'lance' ? LACQUER : 0x6a4428;
   const shaft: number[][] = [];
@@ -613,12 +613,17 @@ function buildPolearm(k: Kit, cls: string, t: Trim) {
     const zz = z + 0.035 - i * 0.014;
     k.sweep(alongZ([[zz + 0.006, 0.0172, t.grip], [zz, 0.0186, t.gripDk], [zz - 0.006, 0.0172, t.grip]]), 10, MATTE, { capA: false, capB: false });
   }
-  if (cls !== 'javelin') {
+  if (hollow) {
+    for (const at of [-1.831,-1.764,-1.496,-1.43]) {
+      k.sweep(alongZ([[at+.024,.017,t.gripDk],[at+.014,.023,t.trim],[at,.021,t.trim],[at-.008,.017,t.gripDk]]),10,METAL);
+    }
+  } else if (cls !== 'javelin') {
     // a horsehair tassel and a pennon under the head
     k.put(new THREE.ConeGeometry(0.03, 0.2, 9, 1, true), MATTE, RED, 0, -0.09, tip + 0.09, Math.PI, 0, 0);
     k.box(0.003, 0.15, 0.085, MATTE, t.trim === GOLD ? INDIGO : GOLD, 0, -0.1, tip + 0.19, 0.12, 0, 0);
   }
   if (cls === 'lance') k.put(new THREE.ConeGeometry(0.07, 0.2, 14), METAL, t.trim, 0, 0, -0.16, Math.PI / 2, 0, 0);
+  return -tip+.05+hl;
 }
 
 function buildMaul(k: Kit, t: Trim) {
@@ -681,11 +686,12 @@ export function makeHeldWeapon(cls: string, rarity = 0): THREE.Mesh | null {
   const key = `${cls}:${rarity}`;
   if (!heldCache.has(key)) {
     const k = new Kit(), t = TRIMS[Math.max(0, Math.min(TRIMS.length - 1, rarity | 0))];
-    let ok = true;
+    let ok = true,reach=0;
     switch (cls) {
       case 'scimitar': buildScimitar(k, t); break;
       case 'daggers': buildDagger(k, t); break;
       case 'spear': case 'lance': case 'javelin': buildPolearm(k, cls, t); break;
+      case 'captain-lance': reach=buildPolearm(k,'lance',t,true); break;
       case 'maul': case 'hammer': buildMaul(k, t); break;
       case 'club': buildClub(k); break;
       case 'staff': buildStaff(k); break;
@@ -700,6 +706,7 @@ export function makeHeldWeapon(cls: string, rarity = 0): THREE.Mesh | null {
       default: ok = false;
     }
     const proto = ok ? k.mesh() : null;
+    if(proto && reach)proto.userData.reach=reach;
     // Third-person fittings can use their exact mesh bounds. Keep the
     // independent eye-space arms out of world-space culling.
     proto?.traverse((m) => { m.castShadow = true; m.frustumCulled = true; });

@@ -17,6 +17,7 @@ import { TravelerGear, travelerOutfit } from './travelers';
 import { pourWater } from './fennPose';
 import { poseTraveler } from './travelerGestures';
 import { BannerPose } from './bannerPose';
+import { GatePennant } from './gatePennant';
 import { PulpitKey } from './pulpitKey';
 import { poseResident, residentLook } from './residents';
 import { FieldHandProp } from './fieldPerformances';
@@ -199,6 +200,7 @@ export class HumanVisual implements CreatureVisual {
   private readonly fieldProp?: FieldHandProp;
   private readonly leftPorter: boolean;
   private readonly banner?:BannerPose;
+  private readonly pennant?:GatePennant;
   private readonly key?:PulpitKey;
 
   constructor(outfit: Outfit, o: HumanOpts = {}) {
@@ -249,12 +251,12 @@ export class HumanVisual implements CreatureVisual {
     this.cls = o.weapon ?? null;
     this.idle = o.idle ?? null;
     if (this.cls) {
-      this.weapon = makeWeapon(this.cls);
+      this.weapon = makeWeapon(o.captain?'captain-lance':this.cls);
       if(o.captain){
         this.banner=new BannerPose();
         this.key=new PulpitKey(this.body);
         this.weapon.name='captain · pennant';
-        this.weapon.userData.reach=2.24;
+        this.pennant=new GatePennant(this.root,this.weapon);
       }
       this.weapon.position.set(0, -0.075, -0.02);
       (this.cls==='bow'?this.body.bones.handL:this.body.bones.handR).add(this.weapon);
@@ -298,6 +300,7 @@ export class HumanVisual implements CreatureVisual {
     this.anim.update(dt, d);
     if(this.banner)this.banner.update(p,this.body,this.anim,this.weapon!,this.root,this.scale);
     else if(p.mounted&&p.dead<0)this.anim.sitOnCamel(1,this.scale);
+    this.pennant?.update(dt,p.mounted);
     this.key?.update(p);
     if (this.resident === 'fenn' && a === 'work' && p.gesture === 'pour_cups') pourWater(this.anim, d.actionT);
     this.traveler?.update(p, dt);
@@ -323,6 +326,7 @@ export class HumanVisual implements CreatureVisual {
     this.traveler?.dispose();
     this.fieldProp?.dispose();
     this.key?.dispose();
+    this.pennant?.dispose();
     this.body.dispose();
     this.root.removeFromParent();
   }
