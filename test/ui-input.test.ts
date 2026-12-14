@@ -245,6 +245,13 @@ describe('touch combat and guidance', () => {
     expect(soundBearing(-2.4, 'left')).toBe('behind');
     expect(soundBearing(2.04, 'behind')).toBe('behind');
   });
+  it('keeps Swap in reach on calling sand below the moving mountain', () => {
+    for (const ranged of [false, true]) {
+      const pads = touchPads({ ...ready, ranged, singerFight: true, context: true });
+      expect([...pads].sort()).toEqual(['alt', 'attack', 'dodge', 'heal', 'jump', 'skill1', 'swap']);
+    }
+    expect(touchPads({ ...ready, singerFight: true, context: true, bow: false }).has('swap')).toBe(false);
+  });
   it('keeps the attack, evasion and jump pads within the seven-pad combat limit', () => {
     expect([...touchPads(ready)].sort()).toEqual(['alt', 'attack', 'dodge', 'heal', 'jump', 'skill1', 'swap']);
     expect(touchPads({ ...ready, context: true }).has('swap')).toBe(false);

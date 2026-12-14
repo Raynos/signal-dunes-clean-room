@@ -375,6 +375,16 @@
   --portrait-skill-width: min(54vw, 225px, calc((100vw - var(--sal) - var(--sar)) * .54));
 }
 .sd-ui[data-layout="portrait"] .w-prompt, .sd-ui[data-layout="portrait"][data-stance="ranged"] .w-prompt { bottom: var(--portrait-action-clearance); }
+/* The centre is the point of aim. The Caller can stay on screen
+   through a full draw, so reserve space for the reticle and its ring. */
+.sd-ui[data-layout="portrait"][data-boss="1"] .w-prompt.calling {
+  left: calc(12px + var(--sal)); right: auto; max-width: min(155px, calc(50vw - 54px - var(--sal) - var(--sar)));
+  transform: none; padding-inline: 8px; transition-property: opacity; text-wrap: balance;
+}
+.sd-ui[data-layout="portrait"][data-boss="1"][data-lefty="1"] .w-prompt.calling {
+  left: auto; right: calc(12px + var(--sar));
+}
+.sd-ui[data-layout="portrait"][data-boss="1"] .w-prompt.calling .pic { display: none; }
 .sd-ui[data-layout="portrait"] .w-prompt[data-action="alt"],
 .sd-ui[data-layout="portrait"][data-ride="singer"] .w-prompt[data-action="jump"] {
   top: 50%; bottom: auto; left: 65%; max-width: min(61vw, 255px);
@@ -398,12 +408,12 @@
   top: auto; bottom: calc(11rem + var(--sab)); left: 50%; max-width: min(350px, max(128px, calc(100vw - 2 * var(--arc-keepout))));
 }
 .sd-ui[data-layout="landscape"]:not([data-memory]):not(:has(.w-event:not([hidden])))
-  .w-prompt:is([data-action="alt"], [data-action="jump"]) {
+  .w-prompt:is([data-action="alt"], [data-action="jump"], .calling) {
   top: calc(152px + var(--sat)); bottom: auto; left: calc(14px + var(--sal)); right: auto;
   max-width: min(31vw, 246px); transform: none;
 }
 .sd-ui[data-layout="landscape"][data-lefty="1"]:not([data-memory]):not(:has(.w-event:not([hidden])))
-  .w-prompt:is([data-action="alt"], [data-action="jump"]) {
+  .w-prompt:is([data-action="alt"], [data-action="jump"], .calling) {
   left: auto; right: calc(14px + var(--sar));
 }
 @media (min-width: 780px) and (orientation: landscape) {
@@ -531,14 +541,14 @@
     max-width: min(127px, calc((100vw - var(--landscape-boss-width)) / 2 - 21px - max(var(--sal), var(--sar))));
   }
   .sd-ui[data-layout="landscape"][data-memory] .w-tracker .memory-track { padding-inline: 7px; }
-  .sd-ui[data-layout="landscape"][data-memory] .w-prompt:is([data-action="alt"], [data-action="jump"]) {
+  .sd-ui[data-layout="landscape"][data-memory] .w-prompt:is([data-action="alt"], [data-action="jump"], .calling) {
     top: calc(122px + var(--sat)); bottom: auto; left: calc(14px + var(--sal)); right: auto;
     max-width: var(--memory-action-width); transform: none; transition-property: opacity;
   }
-  .sd-ui[data-layout="landscape"][data-memory][data-lefty="1"] .w-prompt:is([data-action="alt"], [data-action="jump"]) {
+  .sd-ui[data-layout="landscape"][data-memory][data-lefty="1"] .w-prompt:is([data-action="alt"], [data-action="jump"], .calling) {
     left: auto; right: calc(14px + var(--sar));
   }
-  .sd-ui[data-layout="landscape"][data-memory]:has(.w-prompt.on.actionable:is([data-action="alt"], [data-action="jump"])) .w-combat-cues {
+  .sd-ui[data-layout="landscape"][data-memory]:has(.w-prompt.on.actionable:is([data-action="alt"], [data-action="jump"], .calling)) .w-combat-cues {
     --cue-keepout: calc(var(--memory-action-width) + 20px + max(var(--sal), var(--sar)));
     width: min(168px, max(68px, calc(100vw - 2 * var(--cue-keepout))));
   }
@@ -557,6 +567,12 @@
   top: calc(114px + var(--sat)); bottom: auto;
   width: min(520px, max(128px, calc(100vw - 2 * var(--cue-keepout))));
   display: flex; align-items: start; justify-content: center;
+}
+.sd-ui[data-layout="landscape"][data-boss="1"]:has(.w-prompt.on.actionable) .w-combat-cues {
+  top: calc(120px + var(--sat));
+}
+.sd-ui[data-layout="landscape"][data-boss="1"]:not([data-memory]) .w-prompt.calling {
+  top: calc(172px + var(--sat)); bottom: auto; transition-property: opacity;
 }
 .sd-ui[data-layout="landscape"]:has(.w-event:not([hidden])):has(.w-prompt.on.actionable) .w-combat-cues {
   --event-clearance: calc(min(30vw, 232px) + 18px + max(var(--sal), var(--sar)));

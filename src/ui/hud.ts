@@ -429,6 +429,7 @@ export class Hud {
       this.promptText = p.text ?? '';
       this.promptOptionsT = 0;
       this.promptF.set('actionable', isEssentialPrompt(action, this.promptText, site));
+      this.promptF.set('calling', action === 'interact' && /plant the Caller/.test(this.promptText));
       this.promptF.set('riding-leap', action === 'jump' && !!G.singer?.riding);
       this.trackerDirty = true;
       this.promptF.set('on', !!p.text);
@@ -772,7 +773,10 @@ export class Hud {
     const ranged = this.stance === 'ranged';
     const ride = G.singer?.hasPlayer ? 'singer' : G.camels?.riding ? 'camel' : null;
     const boss = G.boss;
-    const singerFight = !!(ride === 'singer' && G.singer?.riding && boss?.active && boss.id === 'sleeper' && (boss.phase === 1 || boss.phase === 2));
+    // Both feet on the sand and a settled saddle allow a ranged shot.
+    // Keep the hook and climb quiet until the rider has control.
+    const singerFight = !!((!ride || G.singer?.riding) && boss?.active && boss.id === 'sleeper' &&
+      (boss.phase === 1 || boss.phase === 2));
     const desktop = this.ui.layout === 'desktop';
     const essential = this.prompt.classList.contains('actionable');
     const teach = !desktop && !ride && this.ui.settings.hints && r.level <= 2;

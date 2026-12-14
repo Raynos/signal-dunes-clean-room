@@ -33,7 +33,9 @@ export function touchPads(state: TouchState): ReadonlySet<TouchPad> {
   }
   pads.add('attack');
   if (state.whip || state.ranged) pads.add('alt');
-  if (state.bow && !state.context) pads.add('swap');
+  // The Caller occupies the separate prompt over the arc. After a fall
+  // it can be offered on the very patch of sand used to shoot a core.
+  if (state.bow && (!state.context || state.singerFight)) pads.add('swap');
   if (state.water) pads.add('heal');
   if (state.skill && (state.danger || state.ranged)) pads.add('skill1');
   else if (!state.danger) pads.add('slide');
