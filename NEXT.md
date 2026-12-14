@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[The square at noon and midnight](docs/look/critic/r32/day.jpg) · [Four directions](docs/look/critic/r32/guide.jpg) · [Taking and claiming a notice](docs/look/critic/r32/stamp.jpg) · [26 return paths](docs/look/critic/r32/README.md) · [Phone rendering counts](docs/look/critic/r32/budget.json) · [Public photographs](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#latest)
+
+Through `e0a17c7` follow the Razor pennant to the pale stake or leave Marrow by the west collar. In Lastwater the street carries the current nine notices and their payout seals. A clean checkout passed 1,234 tests in 131 files, type checking and production bundling with the 5,286.92 kB kit warning. All 12,000 phone frames of the ten routes met both rendering limits. Market landscape has 19,846 triangles to spare. Leave physical device and independent play open.
+
+## The Roost, Marrow and the Loft
+
 [Underfoot in three rooms](docs/look/critic/r31/field.jpg) · [Before and after at the pots](docs/look/critic/r31/pots.jpg) · [Where the climb went wrong](docs/look/critic/r31/README.md) · [Public photographs](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#latest)
 
 Through `554e66a` replay the third Erg catch, Rib Walk retry, Marrow hold, guarded windlass and both Choir turns. The [world stamp](docs/SAVES.md#the-world-stamp) changed at `1005203`. The [portrait run on the earlier build](docs/look/critic/r31/README.md#one-build-from-new-to-the-ledger) took 48m 51s with three deaths and one Unstuck. A clean checkout at `554e66a` passed 1,197 tests in 129 files, TypeScript and bundling with the 5,284.31 kB kit warning. All ten phone sequences met the draw and triangle limits at `860f2c2` using the shared contact lighting. Check on physical devices and keep the independent playtest open.

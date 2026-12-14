@@ -31,3 +31,14 @@ pnpm exec vitest run --maxWorkers=1 test/return-paths.test.ts test/routes.test.t
 pnpm exec vitest run --maxWorkers=1 test/lastwater-square.test.ts test/firelight.test.ts test/progression.test.ts
 node tools/look/lenses.mjs --session square --out shots/square --views d,p --profile --pair proof/square proof/posted
 ```
+
+## Repeating the full ten
+
+[Every phone crossing](budget.json) on a clean checkout of `e0a17c7`. The highest draw count was **160** in the landscape shoulder climb at tick 16. The busiest geometry frame was the landscape market at tick 179 with **651,154** submitted triangles. Both are within the provisional 184 and 671,000 limits, including the pool, shadow refresh and post pass. The market has less than 3% triangle headroom.
+
+All 12,000 ticks advanced. Switching the dune visibility test off and on at 320 poses changed zero of 449,725,440 compared pixels. It removed work at 130 poses. These are paired renders on an M5 Max, 402 × 874 and 874 × 402 at device pixel ratio 2. Check sustained frame times and heat on real phones. The full suite passed 1,234 tests across 131 files. TypeScript and production bundling passed with a 5,286.92 kB kit warning.
+
+```sh
+node tools/look/lenses.mjs --session crossings --out shots/crossings --views p,l --pair --profile --audit-dunes reel/
+node tools/look/crossing-budget.mjs shots/crossings
+```
