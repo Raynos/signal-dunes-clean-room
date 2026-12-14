@@ -114,3 +114,42 @@ it.each([30,60,120])('a missed Loft landing can be climbed back without earning 
     expect(dungeon.doorOpen('door3')).toBe(false);
   }finally{reset();d.close();}
 });
+
+it.each([30,60,120])('a drawn bow reaches an Echo across the open gallery at %i Hz', hz => {
+  const d = new Duel(58,156,13,['bow_horn'],hz,22,-67.98);
+  const impacts: string[] = [];
+  try {
+    dungeon.inside = true;
+    dungeon.room = dungeon.layout.rooms.find(room=>room.id==='loft')!;
+    G.events.on('fx:projectileEnd', e=>impacts.push(e.hit));
+    const target = d.spawn({ id:'echo', tag:'uc_loft', x:74, y:-68, z:156, level:12 });
+    target.startBusy('study','idle',8);
+    d.combat.setStance('ranged',true);
+    d.frame(5);
+    d.hold('attack',true);
+    for(let n=0;n<hz*1.1;n++) {
+      target.aimPoint(d.aim);
+      d.frame();
+    }
+    d.hold('attack',false);
+    d.frame(hz);
+    expect(impacts).toEqual(['actor']);
+    expect(d.dealt).toBeGreaterThan(0);
+  } finally { d.close(); }
+});
+
+it('the filled side of the Choir stair still stops a shot below the sand', () => {
+  const d = new Duel(58,156,13,['bow_horn'],60,22,-67.98);
+  try {
+    dungeon.inside = true;
+    const stops:{ hit:string; z:number }[] = [];
+    G.events.on('fx:projectileEnd', e=>stops.push({hit:e.hit,z:e.z}));
+    G.projectiles.spawn({ kind:'arrow',owner:d.player,hostile:false,
+      x:58,y:-66.5,z:156,vx:0,vy:0,vz:-52,gravity:9.8,life:1,radius:.08,
+      hit:{ attacker:d.player, kind:'arrow', amount:100 } });
+    d.frame(20);
+    expect(stops).toHaveLength(1);
+    expect(stops[0].hit).toBe('world');
+    expect(stops[0].z).toBeCloseTo(151,1);
+  } finally { d.close(); }
+});

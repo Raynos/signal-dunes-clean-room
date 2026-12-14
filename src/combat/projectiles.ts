@@ -236,7 +236,9 @@ export class Projectiles {
         if (h.hit) { worldT = h.t; worldHit = true; }
       } catch { /* physics not ready */ }
     }
-    if (!worldHit && G.terrain) {
+    // The dune is a roof in the Undercroft. Its heightfield is above
+    // the whole shot. Only the actual room solids can stop it there.
+    if (!worldHit && G.terrain && !G.dungeon?.inside) {
       const ex = _o.x + dx, ey = _o.y + dy, ez = _o.z + dz;
       const gy = G.terrain.heightAt(ex, ez);
       if (ey < gy) {
