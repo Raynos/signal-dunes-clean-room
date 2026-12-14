@@ -813,3 +813,7 @@ At `d252d79`, [the bank and the load](look/critic/r41/README.md) show 545,955 tr
 ### Feeding at the axle
 
 §§4.11–4.12, 7.10, 8.2–8.4, 9.1b. The four smallest hunters have a work pose supplied by the opening quest. The body ignores it. The eyes are inside the face and the first glint is the attack flash. On the actual animal nearest the axle, inspect overlapping rust-coloured shell, ivory rims, recessed eyes, folding jaw and dark feet. Aim for five thousand triangles in one skin. Compare the still feeding group and the first windup on the wide and portrait lenses. Keep the clock and hit distances unchanged.
+
+### Two clicks beside the axle · §§8.2, 9.2–9.3
+
+[The plating and jaws](look/critic/r42/shell.jpg) · [The first bite](look/critic/r42/rail.jpg) · [Jumping the first rush](look/critic/r42/cut.jpg) · [Checks](look/critic/r42/README.md). At `c8e91ed` the rust shell raises both arms, shuts its jaws twice and sets a line across 5.5 m of open sand. The first visible cut has 61 ticks of anticipation. Turn by the salt wagon and the nearer skitter can bite instead. Review the last close turn with a deliberate lock on the next enemy.

@@ -1,0 +1,279 @@
+{
+  "commit": "c8e91ed",
+  "ticksPerSecond": 60,
+  "takes": [
+    {
+      "id": "axle",
+      "view": "p",
+      "attack": "bite",
+      "enemy": 80,
+      "start": 201,
+      "tellTicks": 37,
+      "centre": 0.3446,
+      "hp": 105,
+      "hits": [
+        [
+          239,
+          8,
+          80
+        ],
+        [
+          379,
+          7,
+          81
+        ]
+      ],
+      "peak": [
+        137,
+        441001
+      ]
+    },
+    {
+      "id": "loose-axle",
+      "view": "p",
+      "attack": "bite",
+      "enemy": 80,
+      "start": 201,
+      "tellTicks": 37,
+      "centre": 0.4743,
+      "hp": 105,
+      "hits": [
+        [
+          239,
+          8,
+          80
+        ],
+        [
+          382,
+          7,
+          81
+        ]
+      ],
+      "peak": [
+        129,
+        441001
+      ]
+    },
+    {
+      "id": "first-rut",
+      "view": "p",
+      "attack": "axle_cut",
+      "enemy": 82,
+      "start": 179,
+      "tellTicks": 61,
+      "centre": 0.3215,
+      "hp": 112,
+      "hits": [
+        [
+          270,
+          8,
+          82
+        ]
+      ],
+      "span": 5.5,
+      "peak": [
+        126,
+        441001
+      ]
+    },
+    {
+      "id": "hop-rut",
+      "view": "p",
+      "attack": "axle_cut",
+      "enemy": 82,
+      "start": 179,
+      "tellTicks": 61,
+      "centre": 0.3215,
+      "hp": 120,
+      "hits": [],
+      "span": 5.5,
+      "lift": 245,
+      "peak": [
+        126,
+        441001
+      ]
+    },
+    {
+      "id": "axle",
+      "view": "l",
+      "attack": "bite",
+      "enemy": 80,
+      "start": 204,
+      "tellTicks": 37,
+      "centre": 0.3459,
+      "hp": 105,
+      "hits": [
+        [
+          242,
+          8,
+          80
+        ],
+        [
+          397,
+          7,
+          81
+        ]
+      ],
+      "peak": [
+        174,
+        605164
+      ]
+    },
+    {
+      "id": "loose-axle",
+      "view": "l",
+      "attack": "bite",
+      "enemy": 80,
+      "start": 200,
+      "tellTicks": 37,
+      "centre": 0.5925,
+      "hp": 105,
+      "hits": [
+        [
+          238,
+          8,
+          80
+        ],
+        [
+          395,
+          7,
+          81
+        ]
+      ],
+      "peak": [
+        174,
+        606420
+      ]
+    },
+    {
+      "id": "first-rut",
+      "view": "l",
+      "attack": "axle_cut",
+      "enemy": 82,
+      "start": 179,
+      "tellTicks": 61,
+      "centre": 0.3969,
+      "hp": 112,
+      "hits": [
+        [
+          270,
+          8,
+          82
+        ]
+      ],
+      "span": 5.5,
+      "peak": [
+        172,
+        601073
+      ]
+    },
+    {
+      "id": "hop-rut",
+      "view": "l",
+      "attack": "axle_cut",
+      "enemy": 82,
+      "start": 179,
+      "tellTicks": 61,
+      "centre": 0.3969,
+      "hp": 120,
+      "hits": [],
+      "span": 5.5,
+      "lift": 245,
+      "peak": [
+        176,
+        601073
+      ]
+    },
+    {
+      "id": "axle",
+      "view": "d",
+      "attack": "bite",
+      "enemy": 80,
+      "start": 204,
+      "tellTicks": 37,
+      "centre": 0.3459,
+      "hp": 105,
+      "hits": [
+        [
+          242,
+          8,
+          80
+        ],
+        [
+          397,
+          7,
+          81
+        ]
+      ],
+      "peak": [
+        159,
+        599020
+      ]
+    },
+    {
+      "id": "loose-axle",
+      "view": "d",
+      "attack": "bite",
+      "enemy": 80,
+      "start": 200,
+      "tellTicks": 37,
+      "centre": 0.5925,
+      "hp": 105,
+      "hits": [
+        [
+          238,
+          8,
+          80
+        ],
+        [
+          395,
+          7,
+          81
+        ]
+      ],
+      "peak": [
+        159,
+        599028
+      ]
+    },
+    {
+      "id": "first-rut",
+      "view": "d",
+      "attack": "axle_cut",
+      "enemy": 82,
+      "start": 181,
+      "tellTicks": 61,
+      "centre": 0.3969,
+      "hp": 112,
+      "hits": [
+        [
+          272,
+          8,
+          82
+        ]
+      ],
+      "span": 5.5,
+      "peak": [
+        158,
+        598878
+      ]
+    },
+    {
+      "id": "hop-rut",
+      "view": "d",
+      "attack": "axle_cut",
+      "enemy": 82,
+      "start": 179,
+      "tellTicks": 61,
+      "centre": 0.3969,
+      "hp": 120,
+      "hits": [],
+      "span": 5.5,
+      "lift": 245,
+      "peak": [
+        163,
+        598878
+      ]
+    }
+  ]
+}

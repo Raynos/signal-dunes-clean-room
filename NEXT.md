@@ -4,6 +4,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Two clicks](docs/look/critic/r42/cut.jpg) · [The rail](docs/look/critic/r42/rail.jpg) · [Feeding](docs/look/critic/r42/shell.jpg) · [Twelve approaches](docs/look/critic/r42/README.md)
+
+Try the short rush along the right side of the wreck at `c8e91ed`. Jump as the creature breaks forward, step sideways after the second click or stagger it. At the wagon stay on the same side for a bite. The second close turn can push the camera in tight. Check the lock with a hand on the screen.
+
 [What Hask lost](docs/look/critic/r41/pack.jpg) · [Running across the sand](docs/look/critic/r41/flight.jpg) · [Walking into the hunt](docs/look/critic/r41/hunt.jpg) · [What the ridge hides](docs/look/critic/r41/README.md) · [Twenty takes](docs/look/critic/r41/budget.json)
 
 At `d252d79` the close and long arcs stay inside the phone rendering limits on the western turn. All ten routes passed in both phone layouts. The whole build passed 1,344 tests, type checking and bundling with a warning on the 5,294.09 kB kit. Check the trial on physical phones and with a new player. Watch for the scavenger between the dropped jug and the shell.
