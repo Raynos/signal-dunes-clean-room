@@ -323,6 +323,10 @@ export class QuestSystem {
     for (const k of Object.keys(st.seen)) if (k.startsWith('s')) delete st.seen[k];
     emit('quest:step', { id: st.id, step: idx, title: step.title });
     runActions(step.onStart, this.ctx(st));
+    // Chapter ten awards no step XP. A change of scene still needs to survive
+    // page-hide, independently of loot, effects or a later talk. The initial
+    // step can be created on the title screen before Continue has loaded.
+    if (idx > 0 && !d.transient) G.rpg?.requestSave?.();
     this.dirty = true;
     this.schedule(st.id);
   }
@@ -722,9 +726,11 @@ export class QuestSystem {
     const st = this.states.get(questId);
     if (!st || st.status !== 'active') return false;
     const o = this.objs(st, 's')[index];
-    if (!o || o.type !== 'talk' || !this.talkOpen(st, index)) return false;
+    if (!o || o.type !== 'talk' || this.objDone(st, 's', index) || !this.talkOpen(st, index)) return false;
     this.setProg(st, 's', index, 1);
     this.flush();
+    // Each speaker is a separate return point, even midway through a step.
+    if (!this.defs.get(questId)?.transient) G.rpg?.requestSave?.();
     return true;
   }
 
@@ -1197,7 +1203,15 @@ export class QuestSystem {
       const s = d.steps[step];
       if (s.timeLimit) st.stepTime = 0;
       s.objectives.forEach((o, i) => { if (o.type === 'defend' || o.type === 'wait') st.prog[i] = 0; });
-      if (st.status === 'active') st.stepTime = 0;
+      if (st.status === 'active') {
+        st.stepTime = 0;
+        // The mountain resumes the eight quiet seconds where it left off.
+        // Keep the journal in time with it, even across several interruptions.
+        const quiet = s.objectives[0];
+        if (d.id === 'main_10_long_signal' && s.id === 'victory' && quiet?.type === 'wait') {
+          st.stepTime = st.prog[0] = Math.min(quiet.seconds, Math.max(0, Number(q.prog?.[0]) || 0));
+        }
+      }
       this.states.set(d.id, st);
       if (dd.v === 1 && d.kind === 'main' && d.chapter && d.chapter < 10) {
         const done = st.status === 'done';
