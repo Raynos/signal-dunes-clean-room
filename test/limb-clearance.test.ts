@@ -1,5 +1,5 @@
 import { beforeAll,afterAll,it,expect } from 'vitest';
-import { Scene,Vector3 } from 'three';
+import { Quaternion,Scene,Vector3 } from 'three';
 import { G } from '../src/core/g';
 import { initPhysics } from '../src/core/physics';
 import { SleeperRig } from '../src/entities/sleeperRig';
@@ -10,6 +10,7 @@ import poses from './limb-poses.json';
 import { KnuckleRoll } from '../src/boss/knuckleRoll';
 import { ZONE_HALF } from '../src/world/zone';
 import strikes from './knuckle-poses.json';
+import vent from './saddle-vent.json';
 
 let u:UzurTor;
 beforeAll(async()=>{
@@ -94,7 +95,9 @@ it('keeps the lifting rock inside the zone on either flank',()=>{
     }
     return d;
   }
-  for(const s of [...poses,...strikes])for(const axis of ['x','z'] as const)for(const sign of [-1,1]){
+  const pass=vent[3];
+  const venting={...pass,tag:'vent foreR',pos:pass.p,crest:pass.head};
+  for(const s of [...poses,...strikes,venting])for(const axis of ['x','z'] as const)for(const sign of [-1,1]){
     const [pitch,yaw,roll]=s.angles;
     const pose=s.pose as FullPose;
     copyPose(f,pose);
@@ -193,4 +196,52 @@ it('keeps the wrist moving through break and the next marked wind-up',()=>{
     if(i>0)expect(now.distanceTo(old)).toBeLessThan(2);
     old.copy(now);
   }
+});
+
+// At +153.279 through +153.408 the forearm was fully lifted, but the
+// rock silhouette still enclosed the rider for five consecutive frames.
+it('clears the lens and both boots when the mountain vents over a rider',()=>{
+  const sk=u.skel,f=newPose(),lift=new LimbClearance();
+  const p=new Vector3(),head=new Vector3(),eye=new Vector3();
+  const dir=new Vector3(),lens=new Vector3();
+  let overlap=0,boot=0;
+  const sync=()=>{
+    sk.root.updateMatrixWorld(true);
+    u['syncColliders'](1/60);
+    G.physics.step();
+  };
+  for (const v of vent) {
+    const [pitch,yaw,roll]=v.angles;
+    const set=(original=true)=>{
+      copyPose(f,v.pose as FullPose);
+      // The observer saw the finished pose. At full weight the solver
+      // replaces both pitches. Start the additive roll at its rest angle.
+      if(!original)f.armR[2]=.12;
+      sk.applyPose(f);
+      sk.place(...v.root as [number,number,number],yaw,pitch,roll);
+    };
+    set();sync();
+    p.fromArray(v.p);head.fromArray(v.head);
+    eye.copy(p);eye.y+=1.63;
+    dir.set(0,0,-1).applyQuaternion(new Quaternion().fromArray(v.q));
+    lens.copy(eye);lens.x+=dir.x*.1;lens.z+=dir.z*.1;
+    if(solid(eye,'foreR'))overlap++;
+    if(solid(p,'foreR'))boot++;
+    const chest=sk.bones.chest.matrixWorld.clone();
+    for (const hz of [30,60,120]){
+      set(false);
+      lift.reset();
+      lift.weight[1]=1;
+      lift.solve(sk,f,p,head,1/hz);
+      sync();
+      expect(sk.bones.chest.matrixWorld.equals(chest)).toBe(true);
+      expect(solid(p),'boot at '+v.frame).toBeUndefined();
+      expect(solid(eye),'eye at '+v.frame).toBeUndefined();
+      expect(solid(lens),'lens at '+v.frame).toBeUndefined();
+      const closest=G.physics.projectPoint(lens,true,undefined,undefined,undefined,undefined,c=>u['plateOf'].has(c.handle))!;
+      expect(lens.distanceTo(new Vector3().copy(closest.point))).toBeGreaterThan(.4);
+    }
+  }
+  expect(overlap).toBe(5);
+  expect(boot).toBe(2);
 });

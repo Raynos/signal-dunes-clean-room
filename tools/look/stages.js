@@ -573,6 +573,70 @@ MEDIA_SHOTS.push({
   },
 });
 
+// A full-weight recoil during the vent at +153.363 s. Hold the aim
+// fixed at normal eye height in both views. Continue the unrecorded
+// part of the tail along the tangent of the sixth segment.
+MEDIA_SHOTS.push({
+  id:'proof/vent',hour:'golden',keep:true,
+  sequence:['closed','open','cross','lift'],
+  async setup(M,A){
+    const g=A.g,u=g.uzur;
+    this.row=(await import('/test/saddle-vent.json')).default[3];
+    const r=this.row;
+    A.place(r.p[0],r.p[2]);
+    g.rpg.grantXp(999999);
+    g.rpg.addItem('bow_banner');g.rpg.equip('bow_banner');
+    g.combat.setStance('ranged',true);
+    u.restore({state:'awake',broken:u.cores.slice(0,4).map(c=>c.def.id),
+      x:r.root[0],z:r.root[2],yaw:r.angles[1]});
+    u.startFight();
+    await M.frames(4);
+    g.singer.suspended=true;
+    g.motor.setExternal(true);
+    u.phase=2;u.move=r.move;u.moveT=0;
+    g.paused=true;
+  },
+  async take(key,M,A){
+    const g=A.g,T=g.THREE,u=g.uzur,m=g.motor,s=g.singer,r=this.row;
+    const lifted=key==='open'||key==='lift',side=key==='cross'||key==='lift';
+    s.mode='riding';s.speed=r.speed;s.bank=r.bank;
+    s.headPos.fromArray(r.head);
+    s.segments.forEach(({pos,dir},i)=>{
+      const last=s.segments[i-1];
+      if(i<r.sections.length)pos.fromArray(r.sections[i]);
+      else pos.copy(last.pos).addScaledVector(last.dir,-s.segLen);
+      if(last)dir.subVectors(last.pos,pos).normalize();
+    });
+    s.segments[0].dir.copy(s.segments[1].dir);
+    s.heading=Math.atan2(-s.segments[0].dir.x,-s.segments[0].dir.z);
+    m.pos.fromArray(r.p);m.yaw=s.heading;
+    g.stage.focus.copy(m.pos);
+    [u.pitch,u.yaw,u.roll]=r.angles;
+    u.root.fromArray(r.root);
+    Object.assign(u.final,structuredClone(r.pose));
+    if(lifted)u.final.armR[2]=.12;
+    u.skel.applyPose(u.final);
+    u.place();
+    if(lifted){
+      u.recoil.reset();
+      u.recoil.weight[1]=1;
+      u.recoil.solve(u.skel,u.final,m.pos,s.headPos,1/60);
+      u.place();
+    }
+    u.syncCores();u.syncRig();
+    g.cam.fpBlend=side?0:1;
+    for(let j=0;j<15;j++)g.playerRig.update(1/60);
+    const dir=new T.Vector3(0,0,-1).applyQuaternion(new T.Quaternion().fromArray(r.q));
+    const eye=m.pos.clone().add(new T.Vector3(.1*dir.x,1.63,.1*dir.z));
+    if(side){
+      const from=m.pos.clone().add(new T.Vector3(-18,4,16));
+      M.cam({pos:from.toArray(),at:m.pos.clone().add(new T.Vector3(3,2,3)).toArray(),fov:57});
+    }else M.cam({pos:eye.toArray(),at:eye.clone().add(dir).toArray(),fov:M.v==='p'?66:r.fov});
+    await M.step(5);
+    return {t:r.t,feet:m.pos,elbow:u.skel.point('foreR',0,0,0,new T.Vector3()),eye,dir,lifted};
+  },
+});
+
 // Same right-rib landing and eye from the desktop memory at +112.712 s.
 // Compare the recorded wake to the turn under the moving weight, then look
 // alongside the passing dorsal plates. Only the local pose is reconstructed.

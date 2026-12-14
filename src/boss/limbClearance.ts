@@ -36,7 +36,7 @@ function lift(sk:BossSkeleton,f:FullPose,i:number,k:number){
   const p=f[upper][0],q=f[lower][0];
   // A ram folds the chest another twelve metres. Open the elbow to
   // the outside here, or a breaching rider strikes the shoulder itself.
-  const fold=1-smoothstep(39,46,f.hipY);
+  const fold=1-smoothstep(39,51,f.hipY);
   const dp=(i<2?2.26+fold*.51-p:.53)*k,dq=(i<2?1.4-fold*.45-q:-.87)*k;
   const roll=f[upper][2],dr=i<2?fold*k*(i===0?-.4:.4):0;
   const limit=Math.max(extent(sk,i),ZONE_HALF-(i<2?21:28));
