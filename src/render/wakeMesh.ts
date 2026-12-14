@@ -63,10 +63,15 @@ function sandMaterial() {
       if(vCrest.z>1.5) {
         // The rising wall is still dark with pressure until it breaks.
         float exposed=smoothstep(-.23,.68,vCrest.y);
-        vec3 occluded=uColSand * (uAmbSky*.92+uSunColor*.14);
-        col=mix(col,occluded,.75*raised*(1.-exposed));
+        float cutting=step(2.5,vCrest.z);
+        vec3 occluded=uColSand*(uAmbSky*(.92-.32*cutting)+uSunColor*(.14-.067*cutting));
+        col=mix(col,occluded,(.75+.05*cutting)*raised*(1.-exposed));
         col=mix(col, uColSand * (uAmbSky+.37*uSunColor),.61*raised*exposed);
-        col += uColSandLight * (uSunColor*.45 + uAmbSky) * raised * exposed * .08;
+        // The underside of an overhanging fold, just before the sand
+        // collapses. Narrow interruptions let light through the torn rim.
+        float hollow=1.-smoothstep(-1.31,-.48,vCrest.y+.28*(grit.r-.5));
+        col*=1.-hollow*raised*.64*cutting;
+        col += uColSandLight * (uSunColor*(.45+.37*cutting) + uAmbSky) * raised * exposed * (.08+(.063+.16*fleck)*cutting);
       }
       col += (col + uColSandLight * atmoAmbient(vec3(0.,1.,0.))) * ridge * (.08+fleck*.36);
       if(vCrest.z < -.5) col *= vec3(.68,.82,1.06);

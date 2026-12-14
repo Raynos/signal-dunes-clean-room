@@ -228,3 +228,76 @@ describe('the back of the cut', () => {
     } finally { G.terrain.surfaceAt = surface; }
   });
 });
+
+describe('the spray above a cut', () => {
+  function rig() {
+    const scene = new THREE.Scene();
+    const renderer = new WakeMesh(scene);
+    const stones = scene.getObjectByName('Wake • thrown crust') as THREE.InstancedMesh;
+    const mist = scene.getObjectByName('Wake • loose grains') as THREE.Points;
+    return { renderer, stones, mist };
+  }
+
+  it.each(['shell','fin'] as const)('throws %s grit on both sides at the same instant at three display rates', kind => {
+    const { renderer, stones, mist } = rig();
+    const sample = [];
+    for (const rate of [30,60,120]) {
+      const w = field.cut({ ...straight, kind, width: 3.15, height: 1.1 })!;
+      for (let j = 0; j < rate / 2; j++) field.update(1 / rate);
+      renderer.update(field);
+      const sides = [0,0];
+      const trace = () => Array.from(stones.instanceMatrix.array.slice(0, 16 * stones.count));
+      const m = new THREE.Matrix4(), p = new THREE.Vector3();
+      expect(stones.visible).toBe(true);
+      for (let i=0;i<stones.count;i++) {
+        stones.getMatrixAt(i,m);
+        p.setFromMatrixPosition(m);
+        expect(p.y).toBeGreaterThan(G.terrain.heightAt(p.x,p.z));
+        const dx = p.x - w.cut.x;
+        if (Math.abs(dx)>w.frontWidth*.5) sides[Number(dx>0)]++;
+      }
+      expect(Math.min(...sides)).toBeGreaterThan(6);
+      const first = trace();
+      expect(first.every(Number.isFinite)).toBe(true);
+      sample.push([first,mist.geometry.drawRange.count]);
+      renderer.update(field);
+      expect(trace()).toEqual(first);
+      field.update(.12);
+      renderer.update(field);
+      expect(trace()).not.toEqual(first);
+      field.update(1.4);
+      renderer.update(field);
+      expect(stones.visible).toBe(false);
+      expect(stones.count).toBe(0);
+      field.clear();
+    }
+    expect(sample[0]).toEqual(sample[1]);
+    expect(sample[1]).toEqual(sample[2]);
+  });
+
+  it('keeps the twin ripple harmless and hides the fans on reduced motion', () => {
+    const { renderer, stones, mist } = rig();
+    field.cut({...straight,kind:'echo',bend:1.8});
+    field.update(.39);
+    renderer.update(field);
+    expect(stones.visible).toBe(false);
+    field.cut(straight);
+    field.update(.34);
+    renderer.update(field);
+    const full = mist.geometry.drawRange.count;
+    expect(stones.visible).toBe(true);
+    const ui=G.ui;
+    try {
+      G.ui={settings:{reduceMotion:true}};
+      renderer.update(field);
+      expect(stones.visible).toBe(false);
+      expect(mist.geometry.drawRange.count).toBeLessThan(full*.72);
+      expect(renderer.mesh.visible).toBe(true);
+      expect(mist.visible).toBe(true);
+    } finally { G.ui=ui; }
+    field.clear();
+    renderer.update(field);
+    expect(stones.visible).toBe(false);
+    expect(mist.visible).toBe(false);
+  });
+});

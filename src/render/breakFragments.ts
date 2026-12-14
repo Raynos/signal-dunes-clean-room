@@ -18,7 +18,7 @@ type FragmentSource = keyof typeof pigments;
 
 // A lenticular flake with one long edge and a dark underside. The same
 // fracture becomes a thin splinter of crystal or a thicker wedge of stone.
-function splinter() {
+export function splinter() {
   const rim = [[-.63,-.39],[.18,-.54],[1,.03],[-.09,.52],[-.77,.31],[-.82,-.08]];
   const pos:number[]=[], color:number[]=[];
   const bed = rim.map(([x,z])=>new Vector3(x,0,z));
