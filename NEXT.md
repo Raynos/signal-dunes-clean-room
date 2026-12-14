@@ -4,6 +4,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Silk in the wind](docs/look/critic/r38/silk.jpg) · [Over the western bank](docs/look/critic/r38/turn.jpg) · [12 riding frames](docs/look/critic/r38/wind.jpg) · [The route test](docs/look/critic/r38/README.md)
+
+The revision through `fd3b6ae` passed all 1,310 tests in a detached checkout, type checking and bundling with a warning on the 5,293.77 kB kit. The route over the bank at `22502b1` has six wind kites. Keep an eye on the shoulder of the dune in the turn. Check whether a player reads that line without the compass.
+
 [One game from the wreck](docs/look/critic/r37/road.jpg) · [Crown to credits](docs/look/critic/r37/ending.jpg) · [The western bank](docs/look/critic/r37/ascent.jpg) · [Control and ride checks](docs/look/critic/r37/README.md)
 
 On `ce7a72f` the assisted portrait campaign reached the ledger in 36m 03s with four deaths and two pilot pauses. All four readings matched across credits and Continue. On `bd2b9dd` try the first dive and steer while the nose is still rising. With `fd3b6ae` Swap stays available on calling sand after a fall. Repeat both changes in one game and test them on a physical phone.
