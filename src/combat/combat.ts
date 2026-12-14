@@ -355,6 +355,7 @@ export class Combat implements CombatApi {
     if (!this.acting && live) this.tryBuffered();
 
     if (this._stance === 'ranged') this.updateRanged(dt, live);
+    if (!this.aimingLash) this.lash.endTap();
     this.updateLashChoice(live && this._stance !== 'ranged' && m.state !== 'external' && m.state !== 'grapple');
 
     this.inferLook(dt);
@@ -561,6 +562,7 @@ export class Combat implements CombatApi {
       }
       if (inp.pressed('alt') && G.motor.state !== 'external' && !G.singer?.hasPlayer) {
         this.aimingLash = true;
+        this.lash.beginTap();
         this.lashHold = 0;
       }
       if (this.aimingLash && inp.held('alt')) {
@@ -1433,6 +1435,7 @@ export class Combat implements CombatApi {
     this.bufT = this.charge = this.dodgeBuf = this.swapHeld = 0;
     this.swapHolsterDone = true;
     this.aimingLash = false;
+    this.lash.endTap();
     this.selected = this.casting = null;
     this.lash.choice = this.grappleCandidate = null;
     this.lashHint = '';

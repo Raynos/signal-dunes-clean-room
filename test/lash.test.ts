@@ -103,6 +103,29 @@ describe('lash choice and release', () => {
     remove();
     expect(lash.valid(shot,'flight')).toBe(false);
   });
+  it.each([
+    ['tap',4,true],['hold',10,false],['retire',4,false],['steer',4,false],['cancel',4,false],['ground',4,false],
+  ] as const)('checks the shown joint through a short press and landing · %s', (mode,frames,catchable) => {
+    let catches=0, high=mode!=='ground', open=true;
+    const pos=new THREE.Vector3(0,1.6,-5);
+    combat.addAnchor({ id:'plate',pos,label:'Plate',canThrow:()=>high,available:()=>open,
+      catch:()=>{ catches++;return true; } });
+    tick();
+    expect(combat.lashHint==='Plate').toBe(high);
+    down=held='alt';
+    tick();
+    high=false;
+    if(mode==='retire')open=false;
+    if(mode==='steer')pos.x=22;
+    if(mode==='cancel')combat.cancelInput();
+    tick(frames-1);
+    expect(combat.lashHint==='Plate').toBe(catchable);
+    expect(catches).toBe(0);
+    held=''; up='alt';
+    tick(22);
+    expect(catches).toBe(catchable?1:0);
+    expect(combat.lashHint).not.toBe('Plate');
+  });
   it('tracks the live grip through lift, even when it ceases to be a candidate for a new cast',()=>{
     const grip=new THREE.Vector3(0,1.6,-5);
     const landing=grip.clone().addScalar(.5);

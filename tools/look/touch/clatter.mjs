@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { closeSession } from '../../media/cdp.mjs';
 import { Phone, delay } from './phone.mjs';
 
-const [origin='http://127.0.0.1:5462/', out='shots/cut', views='pl', rounds='1']=process.argv.slice(2);
+const [origin='http://127.0.0.1:5462/', out='shots/cut', views='pl', rounds='1', approach='together']=process.argv.slice(2);
 const directory=resolve(out),session='sd-break-'+process.pid;
 let phone,page;
 
@@ -98,9 +98,16 @@ async function take(tag,v,n){
     if(!stick||!jump||!dodge||!lash||!attack)throw Error('Missing pad '+JSON.stringify({stick,jump,dodge,lash,attack}));
     controls={stick,jump,dodge,lash,attack};
     await until('pass.dive && G.time.now-pass.dive>=.104');
-    await phone.press(jump,268);
-    await until('pass.dive && G.time.now-pass.dive>=.394');
     const l={id:1,x:stick.x,y:stick.y},r={id:2,x:dodge.x,y:dodge.y};
+    if(approach==='steer'){
+      const j={id:2,x:jump.x,y:jump.y};
+      await phone.start([l,j]);
+      await delay(144);
+      await phone.move([{...l,y:l.y+(stick.radius||56)},j]);
+      await delay(96);
+      await phone.release();
+    } else await phone.press(jump,268);
+    await until('pass.dive && G.time.now-pass.dive>=.394');
     await phone.start([l,r]);
     await delay(15);
     await phone.move([{...l,y:l.y+(stick.radius||56)},{...r,y:r.y+24}]);
@@ -122,7 +129,7 @@ async function take(tag,v,n){
   const down=result.contacts.filter(c=>c[1]==='pointerdown');
   const cue=down.some(c=>c[5] && /\bb-jump\b/.test(c[4]) && /\bwake\b/.test(c[4]));
   const ok=result.jumps===2&&!!result.boost&&result.latch===1&&result.broken===2&&!result.hits&&cue;
-  const row={tag,lefty,ok,cue,controls,failure,...result,trace,warnings:phone.audioWarnings.slice()};
+  const row={tag,lefty,approach,ok,cue,controls,failure,...result,trace,warnings:phone.audioWarnings.slice()};
   writeFileSync(resolve(directory,tag+'.json'),JSON.stringify(row));
   console.log(tag,JSON.stringify({ok,failure,moves:result.moves,inputs:[...new Set(trace.flatMap(t=>t.held))]}));
   return row;

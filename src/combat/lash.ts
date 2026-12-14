@@ -69,6 +69,22 @@ export class LashAim {
   readonly anchors = new Map<string, LashAnchor>();
   choice: LashChoice | null = null;
   private readonly actorGrip = new THREE.Vector3();
+  private tapped?: LashAnchor;
+  private tapEnd = 0;
+
+  /** Keep the take-off condition the player saw when pressing Lash through
+   * one quick tap. Range, aim, obstruction and the joint itself stay live. */
+  beginTap() {
+    const a = this.choice?.anchor;
+    this.tapped = a?.canThrow ? a : undefined;
+    this.tapEnd = G.time.now + .12;
+  }
+
+  endTap() { this.tapped = undefined; }
+
+  private ready(a: LashAnchor) {
+    return !a.canThrow || a.canThrow() || (this.tapped === a && G.time.now <= this.tapEnd);
+  }
 
   add(a: LashAnchor) {
     this.anchors.set(a.id, a);
@@ -77,7 +93,7 @@ export class LashAim {
 
   valid(c: LashChoice, phase: 'cast' | 'flight' = 'cast') {
     if (c.anchor) return this.anchors.get(c.anchor.id) === c.anchor && (c.anchor.available?.() ?? true)
-      && (phase === 'flight' || (c.anchor.canThrow?.() ?? true));
+      && (phase === 'flight' || this.ready(c.anchor));
     if (c.actor) return isPlayerTarget(c.actor, false) && canFocus(c.actor);
     return !!c.lip?.enabled;
   }
@@ -129,7 +145,7 @@ export class LashAim {
 
     if (grappleRange > 0) for (const a of this.anchors.values()) {
       const p = a.pos;
-      if ((a.available && !a.available()) || (a.canThrow && !a.canThrow())) continue;
+      if ((a.available && !a.available()) || !this.ready(a)) continue;
       if (Math.hypot(p.x - hand.x, p.z - hand.z) > (a.range ?? grappleRange) || p.y - hand.y > (a.maxRise ?? T.grappleMaxRise)) continue;
       const ang = angle(origin, aim, p);
       const edge = Math.atan2(a.radius ?? 0.8, origin.distanceTo(p));
@@ -140,6 +156,7 @@ export class LashAim {
       selected = previous?.anchor === a ? previous : { kind: 'custom', label: a.label, pos: p, anchor: a };
       score = cost;
     }
+    if (selected?.anchor !== this.tapped) this.endTap();
     this.choice = selected;
     return selected;
   }
