@@ -30,6 +30,11 @@ export class Skitter extends Beast {
     const {pose:p,bones:b,t:T}=this;
     const a=p.action, t=p.actionT;
     const load=a==='windup', striking=a==='attack'||a==='attack2'||a==='leap';
+    // The rush has two separate jaw closures. At the second click the
+    // back tips up, both front claws spread and the rear four feet brace.
+    const rush=load && p.beat==='axle_cut';
+    const snap=rush ? bump(t,0,.027,.117)+bump(t,.18,.241,.35) : 0;
+    const fan=rush ? bump(t,.14,.46,1.055) : 0;
     const fallen=p.dead>=0?ramp(p.dead,0,.38):a==='down'?1:0;
     const move=ramp(this.spd,.07,1.2);
     const pitch=p.pitch*(1-p.buried);
@@ -46,17 +51,17 @@ export class Skitter extends Beast {
     const sway=.025*Math.sin(T*2.23)+.046*move*Math.sin(this.phase*6.28);
     const dip=a==='hit'||a==='stagger'?1-t:0;
     const push=this.brace, strike=this.bite, look=this.listen;
-    const tilt=pitch+sway+.18*look+.57*push-.27*strike-.136*feed-.21*this.dig;
+    const tilt=pitch+sway+.085*fan-.061*snap+.18*look+.57*push-.27*strike-.136*feed-.21*this.dig;
     const body=b[chest];
     body.position.y+=.009*Math.sin(T*2.1)+.029*look+.09*push-.008*feed+.022*chew
       +.045*strike-.086*dip-.066*fallen;
     body.position.z+=.066*push-.139*strike+.062*dip;
     body.rotation.set(tilt,.034*chew,Math.PI*.9*fallen+.046*Math.sin(6.28*this.phase)*move);
-    b[head].rotation.set(.18*look-.065*push-.072*feed+.12*chew+.12*p.aimPitch,
+    b[head].rotation.set(.084*fan-.136*snap+.18*look-.065*push-.072*feed+.12*chew+.12*p.aimPitch,
       .35*p.aimYaw+.131*this.feed*Math.sin(t*6.28),-.04*chew);
-    b[tail].rotation.set(-.42*(tilt-pitch)-.14*push+.045*Math.sin(2.37*T),sway*.86,0);
+    b[tail].rotation.set(-.34*fan-.42*(tilt-pitch)-.14*push+.045*Math.sin(2.37*T),sway*.86,0);
     for(const {side:s,jaw,whisker} of cheeks) {
-      const opening=.111+.039*Math.sin(T*4.1)+.23*look+.58*push+.19*feed-.36*chew-.13*strike;
+      const opening=.111+.28*fan-.45*snap+.039*Math.sin(T*4.1)+.23*look+.58*push+.19*feed-.36*chew-.13*strike;
       b[jaw].rotation.set(.063*chew,-s*opening,.033*s*feed);
       b[whisker].rotation.set(.16*Math.sin(6.35*T+s*4)+.341*look+.12*feed-.31*push,
         s*(.135*Math.cos(4.3*T+s)+.27*feed-.17*look+.32*push),.07*s);
@@ -72,8 +77,8 @@ export class Skitter extends Beast {
       stepCycle(this.phase+.5*(pair+(side>0?1:0)),duty,step);
       const front=pair===0;
       const reach=front?.26*strike-.082*push:0;
-      const lift=front?.34*push+.081*look+.071*chew+.114*strike:0;
-      tip.set(foot[0]+right*step.f*stride,0,foot[2]-forward*step.f*stride-reach)
+      const lift=front?.34*push+.17*fan+.081*look+.071*chew+.114*strike:0;
+      tip.set(foot[0]+(front?.20*fan*side:0)+right*step.f*stride,0,foot[2]-forward*step.f*stride-reach)
         .applyMatrix4(this.body.matrixWorld);
       const plant=!lift && !step.y && !p.buried && !fallen && !strike;
       if(plant && leg.down && tip.distanceToSquared(leg.plant)<.052*this.scale*this.scale)tip.copy(leg.plant);

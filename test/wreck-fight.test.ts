@@ -102,3 +102,51 @@ test.each(hulls)('a lone pursuer can round both ends and both sides of the $name
     } finally { d.close(); }
   }
 });
+
+test.each([30,60,120])('the two clicks leave time to clear the same cut at %i Hz', hz=>{
+  for(const response of ['stand','jump','step','interrupt']) {
+    const d=new Duel(10.4,217.3,1,[],hz);
+    try {
+      const e=d.spawner.spawnGroup('skitter',4,9,208,9,{level:1,tag:WRECK})[2];
+      const marks:{yaw:number,length:number,span:number,id:number}[]=[];
+      let cancelled=0, touched=0;
+      G.events.on('fx:telegraph',t=>{
+        if (t.wake) marks.push({yaw:t.yaw!,length:t.r,span:t.dur,id:t.wake});
+      });
+      G.events.on('fx:cutInterrupted',({id})=>{ if(id===marks[0]?.id) cancelled++; });
+      G.events.on('combat:hit',({target})=>{ if(target===d.player) touched++; });
+      d.until(()=>!!marks.length,3);
+      const mark=marks[0];
+      expect(e.atk?.id).toBe('axle_cut');
+      expect(mark.span).toBeGreaterThan(.57);
+      expect(mark.length).toBeGreaterThan(5.5);
+      expect(G.wakes.list).toHaveLength(0);
+      if(response==='interrupt'){
+        e.react('down',1.3);
+        expect(cancelled).toBe(1);
+        d.frame(Math.round(.66*hz));
+        expect(G.wakes.list.some(w=>w.id===mark.id)).toBe(false);
+        expect(touched).toBe(0);
+        continue;
+      }
+      if(response==='step') d.walk(1,0);
+      d.until(()=>G.wakes.list.some(w=>w.id===mark.id),1);
+      const cut=G.wakes.list.find(w=>w.id===mark.id)!;
+      expect(cut.cut.yaw).toBe(mark.yaw);
+      expect(cut.cut.kind).toBe('shallow');
+      expect(cut.length+.84).toBeCloseTo(mark.length,5);
+      d.walk(0,0);
+      let gap=0;
+      for(let i=0;i<hz*.86;i++){
+        d.hold('jump',response==='jump'&&i/hz>=.15&&i/hz<.42);
+        d.frame();
+        if (e.atkPh!==2)continue;
+        gap=Math.max(gap,Math.hypot(e.pos.x-cut.cut.x-cut.tip*cut.dx,e.pos.z-cut.cut.z-cut.tip*cut.dz));
+      }
+      expect(touched,response).toBe(response==='stand'?1:0);
+      expect(gap).toBeLessThan(.14);
+      expect(cut.tip).toBe(cut.length);
+      expect(e.atkPh).toBe(3);
+    } finally { d.close(); }
+  }
+});

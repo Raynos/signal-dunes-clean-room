@@ -2,10 +2,11 @@
 // glass, splits when Prism), Torspawn (curled rock that gets up; slams; Heartstone explodes).
 
 import { G } from '../../core/g';
+import type { Wake } from '../../combat/wakes';
 import type { AttackDef, Brain, Enemy } from '../enemy';
-import { WRECK } from '../director';
+import { inView, WRECK } from '../director';
 import { addHazard } from '../hazards';
-import { ctx, fx, rnd, telegraph } from '../util';
+import { ctx, fx, rnd, telegraph, warnCut } from '../util';
 import { wreckTravel } from '../wreck';
 import { attack, disengage, engage, looseSand, reachOf, spawnNear } from './common';
 
@@ -17,6 +18,19 @@ const POUNCE = attack({
   id: 'pounce', windup: 0.5, active: 0.45, recover: 0.75, action: 'leap', range: 0.8, arc: 2.2, mult: 1.15,
   kind: 'slash', knockback: 4, pStagger: 0.6, lunge: 5.0, hitDelay: 0.2, weapon: 'pounce', lockAt: 0.6,
 });
+// The first clear run at the wreck teaches the same line the player
+// will meet in the Erg. There is room to jump, sidestep or interrupt.
+const AXLE = attack({
+  id: 'axle_cut', windup: 1.01, lockAt: .38, active: .57, action: 'leap', recover: 1.14,
+  noHit: true, mult: 1, kind: 'slash', knockback: 2, pStagger: .3, weapon: 'pounce',
+});
+const RUN = 5.5;
+
+function openingLine(e: Enemy, range: number) {
+  const x=ctx.px-e.pos.x, z=ctx.pz-e.pos.z, d=Math.hypot(x,z);
+  return d>3.55 && d<=range && Math.abs(e.pos.y-ctx.py)<1.35 && inView(e) &&
+    wreckTravel(e.pos.x,e.pos.z,ctx.px,ctx.pz,e.radius)>=1-.32/d;
+}
 /** Burst out of the sand under / beside the player. */
 const AMBUSH = attack({
   id: 'ambush', windup: 0.55, active: 0.3, recover: 0.6, windupAction: 'burrow', action: 'emerge', range: 0,
@@ -43,6 +57,9 @@ interface S {
   sleeper: boolean;
   waitT: number;
   emergeRate: number;
+  cut?: Wake | null;
+  tried?: boolean;
+  touched?: boolean;
 }
 
 function st(e: Enemy): S {
@@ -118,6 +135,13 @@ export const crawlerBrain: Brain = {
       fx('stone_chips', e.pos.x, e.groundY + 0.4, e.pos.z, 0.8);
       return true;
     }
+    if (e.tag===WRECK && G.wakes) {
+      // Give the skitter with a clear run the first turn. Leave the nearby
+      // ones braced at the axle while the others look for a way round.
+      const close = Math.hypot(ctx.px-e.pos.x,ctx.pz-e.pos.z) < 3.55;
+      e.startBusy('alert','alert',openingLine(e,8.3) ? .46 : close ? .74 : 1.02);
+      return true;
+    }
     // Buried skitters skip the alert: the first you see of them is the sand bursting.
     return s.under;
   },
@@ -155,7 +179,9 @@ export const crawlerBrain: Brain = {
     const reach = reachOf(e, main);
     const clear = e.tag !== WRECK ||
       wreckTravel(e.pos.x,e.pos.z,ctx.px,ctx.pz,e.tdist > reach ? e.radius : .23) === 1;
-    if (clear && !tor && !e.token && e.canAttack() && e.tdist > 3.5 && e.tdist < 7 && rnd() < dt * 0.8) {
+    if (e.tag === WRECK && !s.tried && G.wakes && e.canAttack() &&
+        openingLine(e,RUN) && e.startAttack(AXLE)) return;
+    if (e.tag !== WRECK && !tor && !e.token && e.canAttack() && e.tdist > 3.5 && e.tdist < 7 && rnd() < dt * 0.8) {
       if (e.startAttack(POUNCE)) return;
     }
     const r = engage(e, 'melee', clear ? reach : -1, run, dt);
@@ -180,6 +206,29 @@ export const crawlerBrain: Brain = {
 
   attackEvent(e, a, ev) {
     const s = st(e);
+    if (a === AXLE) {
+      if (ev === 'commit') {
+        const x = e.pos.x, z = e.pos.z;
+        const span = wreckTravel(x,z,x-Math.sin(e.atkYaw)*RUN,z-Math.cos(e.atkYaw)*RUN,e.radius);
+        s.touched = false;
+        s.cut = G.wakes.prepare({
+          source:e.id, kind:'shallow', x, z, yaw:e.atkYaw, length:RUN*span, speed:RUN/a.active,
+          width:1.32, height:.38, linger:1.9, onContact(){ s.touched=true; },
+        });
+        warnCut(s.cut ?? null,e.windupDur(a)-e.atkT);
+      } else if (ev === 'active') {
+        s.tried = true;
+        s.cut = G.wakes.launch(s.cut ?? null);
+        e.ghost = true;
+        fx('sand_puff',e.pos.x,e.groundY,e.pos.z,.71);
+      } else if (ev === 'interrupt' || ev === 'recover') {
+        if (ev === 'interrupt' && s.cut) G.events.emit('fx:cutInterrupted',{id:s.cut.id});
+        s.cut?.dispose();
+        s.cut = null;
+        e.vel.x = e.vel.z = 0;
+      }
+      return;
+    }
     if (a === AMBUSH && ev === 'active') {
       s.under = false;
       s.emergeRate = 1 / 0.25;
@@ -191,18 +240,32 @@ export const crawlerBrain: Brain = {
     if (a === ROCKSLAM && ev === 'active') fx('stone_chips', e.atkX, e.groundY, e.atkZ, 1);
     if (a === POUNCE && ev === 'active') {
       fx('sand_puff', e.pos.x, e.groundY, e.pos.z, 0.6);
-      const length = a.lunge!;
-      const span = e.tag !== WRECK ? 1 : wreckTravel(e.pos.x,e.pos.z,
-        e.pos.x-Math.sin(e.atkYaw)*length,e.pos.z-Math.cos(e.atkYaw)*length,e.radius);
       if (isSkitter(e)) G.wakes?.cut({
         source: e.id, kind: 'shallow', x: e.pos.x, z: e.pos.z, yaw: e.atkYaw,
-        length: length * span, speed: length * e.atkSpeed / a.active, width: 1.5, height: 0.24, linger: 1.6,
+        length: a.lunge!, speed: a.lunge! * e.atkSpeed / a.active, width: 1.5, height: 0.24, linger: 1.6,
       });
     }
   },
 
+  attackTick(e, a, phase, dt) {
+    if (a !== AXLE || phase !== 2) return;
+    const s=st(e), w=s.cut;
+    if (!w) { e.endActive(); return; }
+    if (s.touched) {
+      s.touched=false;
+      if (wreckTravel(e.pos.x,e.pos.z,ctx.px,ctx.pz,.14)===1)
+        e.hitPlayer(a.mult,a.kind,a.knockback,a.pStagger,w.dx,w.dz);
+    }
+    const speed=(w.tip-w.previous)/dt;
+    e.moveDir(e.atkYaw,speed);
+    e.vel.x=e.wantX;
+    e.vel.z=e.wantZ;
+    if(w.tip>=w.length) e.endActive();
+  },
+
   tick(e, dt) {
     const s = st(e);
+    if (e.tag===WRECK) e.pose.beat=e.atk?.id;
     const target = s.under ? 1 : 0;
     const rate = s.emergeRate * dt;
     e.buried = e.buried < target ? Math.min(target, e.buried + rate) : Math.max(target, e.buried - rate);

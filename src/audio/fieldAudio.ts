@@ -17,6 +17,7 @@ const prism: Tell = ['tell_prism', 'Glass gathering a charge', 91];
 const draw: Tell = ['tell_draw', 'A weapon drawn taut', 91];
 
 const BY_KIND: Record<string, Tell> = {
+  axle_cut: ['tell_axle', 'Two clicks before the rush', 49],
   shell_cut: shell, shell_rake: claw, shell_buckle: ['tell_buckle', 'Shell flexing under pressure', 84],
   fin_charge: fin, fin_fork: fin, fin_return: ['tell_fin', 'The fin turns under the sand', 77],
   rusk_pass: hoof, rusk_hook: ['tell_saddle', 'An iron hook shifts in the saddle', 77],

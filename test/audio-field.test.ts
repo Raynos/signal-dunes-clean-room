@@ -19,7 +19,7 @@ function activity(data: Float32Array, sampleRate: number) {
 
 describe('positional battle audio', () => {
   it('assigns distinct authored tells to hunt decisions and ordinary creatures', () => {
-    const ids = ['shell_cut', 'fin_charge', 'rusk_pass', 'rusk_feint', 'stoop', 'charge', 'prism_charge', 'deadeye_glint', 'listener_pulse', 'pulses', 'ring'];
+    const ids = ['axle_cut', 'shell_cut', 'fin_charge', 'rusk_pass', 'rusk_feint', 'stoop', 'charge', 'prism_charge', 'deadeye_glint', 'listener_pulse', 'pulses', 'ring'];
     const tells = ids.map((id) => threatTell(id));
     expect(new Set(tells.map(([sound]) => sound)).size).toBe(ids.length);
     for (const [sound, caption, range] of tells) {

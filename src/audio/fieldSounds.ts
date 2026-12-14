@@ -32,6 +32,14 @@ function cue(dur: number, ref: number, r: Recipe['r']): Recipe {
 }
 
 export const FIELD_SOUNDS: Record<string, Recipe> = {
+  tell_axle: cue(.71,7,(s)=>{
+    for(const at of [0,.22]){
+      knock(s,at,at?632:477,.046,.94);
+      grit(s,at+.011,at?2230:1610,.041,.62);
+    }
+    scrape(s,.285,.24,s.rr(1220,1440),.63);
+    brush(s,.284,.38,1840,415,.91);
+  }),
   tell_claw: cue(.39, 7, (s) => {
     scrape(s, 0, .102, s.rr(1640, 1900), .98);
     scrape(s, .094, .17, s.rr(1820, 2220), .73);
