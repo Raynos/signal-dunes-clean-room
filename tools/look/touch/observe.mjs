@@ -119,6 +119,8 @@ export function observe() {
           ? mountain.skel.point('chest', c.index === 4 ? -16 : 16, 40, -29.5, player.clone()) : null;
         if (station) station.y = g.terrain.heightAt(station.x, station.z);
         return { ...point(pos), id: c.def.id, d: distance(pos), health: c.frac, open: c.exposed, planted: mountain.planted[c.index],
+          // Include only the lift already granted for this particular target.
+          assistedPitch: g.combat.aim.target === c ? g.combat.aim.ballisticLift(g.cam.aimOrigin,72,9.8) : 0,
           contact: c.index < 4 ? point(mountain.contacts[c.index]) : null, station: point(station), draw: screen(pos) };
       }),
       ledges: mountain.phase >= 2 ? mountain.shoulder.beds.filter((b) => b.active).map((b) => {

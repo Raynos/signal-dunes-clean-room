@@ -1247,7 +1247,11 @@ function bowArc(core, origin, sample, seconds = 0) {
   const speed2 = 72 * 72, gravity = 9.8;
   const determinant = speed2 * speed2 - gravity * (gravity * span * span + 2 * height * speed2);
   const lift = determinant > 0 ? (speed2 - Math.sqrt(determinant)) / gravity - height : 0;
-  const point = { x: core.x, y: core.y + Math.max(0, lift), z: core.z };
+  // Do not lift the reticle a second time while tracking an assisted core.
+  // Keep the normal unaided arc for other targets and the motion lead below.
+  const rise = core.assistedPitch && span > 0
+    ? Math.tan(Math.atan2(height + lift, span) - core.assistedPitch) * span - height : lift;
+  const point = { x: core.x, y: core.y + Math.max(0, rise), z: core.z };
   if (!sample || seconds < .035 || seconds > .32) return point;
   const dx = core.x - sample.x, dy = core.y - sample.y, dz = core.z - sample.z;
   if (Math.hypot(dx, dy, dz) > 1.5) return point;
