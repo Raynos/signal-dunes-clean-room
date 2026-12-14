@@ -49,3 +49,22 @@ test('snapping a ring replaces the old bounds and keeps a sharp peak on the peri
   relief.fit(b,2300,2240,32);
   expect(b.max.y).toBeCloseTo(3.05);
 });
+
+test('the stationary camera bounds both the sealed and drained screen and only the affected rings', async () => {
+  const {SINK_MOUTH:m}=await import('../src/world/sinkMouth');
+  const survey = new Float32Array(129*129).fill(-25);
+  const relief = new ReliefBounds(survey,survey,250,1536,m);
+  const b = new Box3(new Vector3(-1.1,0,-1.1),new Vector3(11.1,0,11.1));
+  for(const cell of [.5,1]) {
+    relief.fit(b,m.x,m.z,cell);
+    expect(b.min.y).toBeCloseTo(-25.05-m.depth);
+    expect(b.max.y).toBeCloseTo(-24.95);
+    // Only the edge of the padded tile intersects the moving footprint.
+    relief.fit(b,m.x+Math.sqrt(m.edgeSq)+cell,m.z,cell);
+    expect(b.min.y).toBeCloseTo(-25.05-m.depth);
+    relief.fit(b,m.x+Math.sqrt(m.edgeSq)+cell*1.2,m.z,cell);
+    expect(b.min.y).toBeCloseTo(-25.05);
+  }
+  relief.fit(b,m.x,m.z,2);
+  expect(b.min.y).toBeCloseTo(-25.05);
+});

@@ -53,10 +53,12 @@ class Survey {
   }
 }
 
+type Depression = Readonly<{x:number; z:number; depth:number; edgeSq:number; maxCell:number}>;
+
 export class ReliefBounds {
   private land: Survey;
   private horizon: Survey;
-  constructor(zone: ArrayLike<number>, horizon: ArrayLike<number>, private half: number, farHalf: number) {
+  constructor(zone: ArrayLike<number>, horizon: ArrayLike<number>, private half: number, farHalf: number, private drop?: Depression) {
     this.land = new Survey(zone,Math.sqrt(zone.length),half);
     this.horizon = new Survey(horizon,Math.sqrt(horizon.length),farHalf);
   }
@@ -72,5 +74,12 @@ export class ReliefBounds {
     if (Math.max(-l,r,-n,s)>=this.half) this.horizon.include(box,l,r,n,s);
     box.min.y -= .05; // heel tracks depress the surface by at most 8 mm
     box.max.y += .05;
+    // The sand can drain with a stationary camera. Fit once for both states,
+    // including morph padding, only on the rings displaced by the shader.
+    const d=this.drop;
+    if (d && cell<=d.maxCell) {
+      const dx=Math.max(l-d.x,0,d.x-r), dz=Math.max(n-d.z,0,d.z-s);
+      if(dx*dx+dz*dz<=d.edgeSq) box.min.y-=d.depth;
+    }
   }
 }

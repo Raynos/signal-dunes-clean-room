@@ -8,6 +8,8 @@ export const SINK_MOUTH={
   x:DUNGEON.entrance.x+1,
   z:DUNGEON.entrance.z+.5,
   grate:2.31,
+  // Clipmap displacement and the fixed terrain visibility envelope.
+  depth:7.4, edgeSq:8.4, maxCell:1,
 };
 
 export function sinkOpen(){

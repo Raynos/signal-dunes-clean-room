@@ -226,10 +226,11 @@ void main() {
   float h = terrainHeight(xz);
   // Keep collision and wind on the original bed. The openwork cover
   // follows that same half-metre survey. Withdraw only the sand below it.
-  if(uSinkOpen>0. && uCell<1.1) {
+  if(uSinkOpen>0. && uCell<=${SINK_MOUTH.maxCell.toFixed(1)}) {
     vec2 r=xz-vec2(${SINK_MOUTH.x.toFixed(2)},${SINK_MOUTH.z.toFixed(2)});
     float d=dot(r,r);
-    if(d<9.)h-=7.4*(1.-smoothstep(4.,8.4,d))*smoothstep(.038*d,.674+.038*d,uSinkOpen);
+    const float edgeSq=${SINK_MOUTH.edgeSq.toFixed(2)};
+    if(d<edgeSq)h-=${SINK_MOUTH.depth.toFixed(2)}*(1.-smoothstep(4.,edgeSq,d))*smoothstep(.038*d,.674+.038*d,uSinkOpen);
   }
   float o = max(abs(xz.x), abs(xz.y)) - 250.0;
   vOutside = smoothstep(-1.0, 6.0, o);
@@ -697,7 +698,7 @@ export class TerrainMesh {
     const ring = makeGrid(M, 31);
     const tables = skipCut('rings') ? null : [full,ring].map(g => tilesFor(g,10,1.1));
     const relief = tables && !skipCut('relief') && new ReliefBounds(
-      t.heights, this.textures.far.image.data!, ZONE_HALF, FAR_HALF
+      t.heights, this.textures.far.image.data!, ZONE_HALF, FAR_HALF, SINK_MOUTH
     );
     const levelCount = 7;
     for (let l = 0; l < levelCount; l++) {
