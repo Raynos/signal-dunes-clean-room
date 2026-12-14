@@ -4043,22 +4043,25 @@ MEDIA_SHOTS.push({
 function driveBank(shot,g) {
   const {stage,input,events,time,combat,motor}=g;
   const e=shot.enemy,track=shot.track=[];
-  let cut=Infinity,hop=Infinity,offer=Infinity,cast=Infinity,strike=Infinity,jumps=0;
+  let cut=Infinity,hop=Infinity,offer=Infinity,cast=Infinity,strike=Infinity,jumps=0,released=Infinity;
+  const early=shot.steer;
+  events.on('player:grapple',e=>{if(e.phase==='release')released=time.now;});
   const note=(what)=>track.push([time.frame-shot.start,what]);
-  events.on('player:wakeCatch',()=>{note('ride');hop=time.now+.163;});
+  events.on('player:wakeCatch',()=>{note('ride');hop=time.now+(early ? .183:.163);});
   events.on('player:jump',()=>{note('jump');jumps++;});
   stage.update.push(dt=>{
     if(dt<=0)return;
     if(e.atk?.id==='shell_cut' && e.atkPh===2 && cut===Infinity) {cut=time.now;note('cut');}
     const t=time.now, age=t-cut;
-    const slide=age>=.424 && t<hop;
-    input.virtualMove(0,slide&&!motor.fromWake?-1:0);
+    const slide=age>=(early ? .45:.424) && t<hop;
+    const steer=early&&age>=.33&&age<.42;
+    input.virtualMove(0,(steer||slide)&&!motor.fromWake?-1:0);
     input.virtualPress('slide',slide);
-    input.virtualPress('jump',(age>=.123&&age<.417)||(t>=hop&&t-hop<.053));
+    input.virtualPress('jump',(age>=(early ? .15:.123)&&age<.417)||(t>=hop&&t-hop<.053));
     if(combat.lashHint==='Shell seam' && jumps===2 && offer===Infinity){offer=t;note('offer');}
-    if(t-offer>=.12 && cast===Infinity){cast=t;shot.choices.push([time.frame-shot.start,combat.lashHint]);}
-    input.virtualPress('alt',cast===t);
-    if(t-cast>=.49 && strike===Infinity)strike=t;
+    if(t-offer>=(early ? .216:.12) && cast===Infinity){cast=t;shot.choices.push([time.frame-shot.start,combat.lashHint]);}
+    input.virtualPress('alt',cast===t||(early&&t>cast&&t-cast<.081));
+    if((early?t-released>=.15:t-cast>=.49) && strike===Infinity)strike=t;
     input.virtualPress('attack',t===strike);
   });
 }
@@ -4092,4 +4095,52 @@ MEDIA_SHOTS.push({
     return {...sample,frame,ready,caption:caption?.textContent,track:this.track,jump:b.getAttribute('aria-label'),pad:[box.x,box.y,box.width,box.height],
       air:m.pos.y-g.terrain.heightAt(m.pos.x,m.pos.z),hint:g.combat.lashHint};
   },
+});
+
+MEDIA_SHOTS.push({
+  ...MEDIA_SHOTS.find(s=>s.id==='play/back-cut'),
+  id:'play/long-cut',steer:true,
+  sequence:[146,154,160,164,168,172,176,180,184,188,192,196,200,206,210,215,220,225,230,238,246,256,274],
+});
+
+// Approach Clatter from the eastern bank. No lock until the animal notices
+// the player. Leave the handoff to the ordinary fight camera.
+MEDIA_SHOTS.push({
+  id:'play/scrape',hour:'golden',shake:true,keep:true,
+  sequence:[12,60,100,134,165,190,210,237,265,288,312,347,374,395],
+  async setup(M,A){
+    const g=A.g;
+    A.story('main_03_first_voice:report');
+    g.quests.track('main_03_first_voice',false);
+    seedCombatRolls(g.rpg);
+    A.level(5);
+    const x=-195,z=131,yaw=A.face(x,z,-222,128);
+    A.place(x,z,yaw);
+    g.cam.snap(yaw,-.205);
+    g.spawner.setSuppressed(false);
+    await M.frames(14);
+    const e=g.spawner.spawnElite('old_clatter');
+    if(!e?.visual)throw Error('No Old Clatter');
+    this.enemy=e;
+    if(!g.bounties.accept('old_clatter'))throw Error('No notice');
+    clearReelSetupNotices(g);
+    this.start=g.time.frame;
+    this.hits=[];
+    g.events.on('combat:hit',e=>{if(e.target===g.player)this.hits.push([g.time.frame-this.start,e.amount]);});
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const run=g.motor.pos.x>-213.9;
+      g.input.virtualMove(0,run?.76:0);
+      if(e.mode==='combat' && !g.combat.lockTarget)g.combat.lockOn(e);
+      g.input.virtualPress('jump',e.atk?.id==='shell_cut'&&e.atkPh===2);
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,e=this.enemy;
+    const n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    const at=(x,z,y=0)=>e.pos.clone().set(x,g.terrain.heightAt(x,z)+y,z).project(g.camera).toArray();
+    return {frame,hit:this.hits,feet:g.motor.pos,enemy:e.pos,mode:e.mode,attack:e.atk?.id,locked:!!g.combat.lockTarget,
+      shell:at(e.pos.x,e.pos.z,1),retry:at(-205,130),satchel:at(-207,127.3,.31),salt:at(-215,132,.12)};
+  }
 });

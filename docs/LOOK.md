@@ -797,3 +797,7 @@ Two failures in testing. During a rush the spindle stepped along the body direct
 ### The second jump
 
 §§9.5–9.7, 10.12. The catch currently sounds like an ordinary landing, with loose sand under the boot. Make it possible to hear the instant the slope carries you. Keep Jump in place and put a bright crest under its chevrons only while another press adds height. Compare both hands, both orientations and desktop. Check against a plain launch and the spent slope, including the silent and reduced motion cases.
+
+### Where Hask turned back
+
+§§4.7–4.9, 5.2, 8.2, 8.4. In the attempted break at Clatter the view over the animal is almost bare. Start from the real approach east of the scrape. Let one abandoned pack, its load and the turn in a fresh trail give the attack a direction. Make it possible to arrive from the near and far sides. Keep the first jump, the drop from the Razor, the ridge and the shell token clear. Compare the usual walk from the retry and the unassisted camera through both breaks. Keep the belly of the fight empty.
