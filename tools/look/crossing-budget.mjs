@@ -2,11 +2,13 @@
 // two frozen redraws have independent counters. Only compare like with like.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import assert from 'node:assert/strict';
 
 const root = process.argv[2];
 assert(root, 'Usage: node tools/look/crossing-budget.mjs shots/road');
-const read = file => JSON.parse(readFileSync(join(root,'reel',file+'.json'),'utf8'));
+const archive = root.endsWith('.json.gz') ? JSON.parse(gunzipSync(readFileSync(root)).toString()) : null;
+const read = file => archive ? archive[file] : JSON.parse(readFileSync(join(root,'reel',file+'.json'),'utf8'));
 const caps = [184, 671000];
 const desktop = process.argv.includes('--desktop');
 const desktopCaps = [600, 2650000];
