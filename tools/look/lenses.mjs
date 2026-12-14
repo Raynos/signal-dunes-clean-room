@@ -55,6 +55,7 @@ function clearReelSetupNotices(g) {
   hud.toasts.textContent = '';
   hud.loot.textContent = '';
   hud.log?.replaceChildren();
+  window.__startReelSound?.();
 }
 const shotFile = [file('shots'),stages,clearReelSetupNotices.toString(),reels].join('\n');
 const shots = Function('window', shotFile+';return MEDIA_SHOTS;')({});
@@ -224,13 +225,15 @@ try {
       await p.viewport(w,h,dpr);
       await p.open(new URL('?'+q,base).href);
       await p.eval(inject);
+      if(sound)await p.eval('window.__startReelSound=('+startReelSound.toString()+');void 0');
       await p.eval('MEDIA.start('+JSON.stringify(shot.id)+',"'+v+'",{fast:true,real:3}),MEDIA.ready',80000);
       await p.eval('('+meter.toString()+')('+draws+')');
       const reel=shot.id.startsWith('reel/');
       if(reel)await p.eval('('+recordRun.toString()+')()');
       const status=await p.eval('MEDIA.done',120000);
       if(status!=='done') throw Error(await p.eval('MEDIA.error'));
-      if(sound)await p.eval('('+startReelSound.toString()+')()',30000);
+      if(sound && !await p.eval('!!window.__endReelSound && !__media.frameError && MEDIA.cur.start === G.time.frame'))
+        throw Error('Missed sound prelude: '+await p.eval('__media.frameError'));
       if(!hud&&!pair) await p.eval('MEDIA_ADAPTER.trailer.hud(false)');
       const data=await p.eval('('+report.toString()+')()');
       if(!legacy && (data.quality.isMobile!==(tier==='phone') || data.quality.tier!==(tier==='phone'?2:3))) throw Error('Tier mismatch: '+JSON.stringify(data.quality));

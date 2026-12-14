@@ -74,6 +74,7 @@
     queue: [], nextId: 1,
     /** the fixed clock's time now, in ms */
     now() { return (H.t0 ?? 0) + H.frame * H.step; },
+    wallDelay(ms) { return new Promise(resolve => T.setTimeout(resolve, ms)); },
     seed(n) { s = n | 0; },
     freeze() { H.frozen = true; },
     thaw() { H.frozen = false; kick(); },
@@ -109,7 +110,13 @@
   };
 
   let pending = false;
-  const pump = (real) => {
+  const pump = async (real) => {
+    // An offline sound graph can step ahead of this frame. Keep the
+    // pending flag set so only one pump can own the graph.
+    if (!H.frozen && H.beforeFrame) {
+      try { await H.beforeFrame(); }
+      catch (e) { H.beforeFrame = null; H.frameError = String(e); console.error('media clock', e); }
+    }
     pending = false;
     if (H.frozen) return;
     if (H.t0 === null) H.t0 = real ?? performance.now();
