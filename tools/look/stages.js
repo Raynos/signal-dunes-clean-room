@@ -3044,3 +3044,44 @@ for(const role of ['echo','echo_discord','warden','warden_gilded'])MEDIA_SHOTS.p
     return {pose:beat,action,side,tris:v.mesh.geometry.index.count/3};
   },
 });
+
+// Look out from the foot of the Loft staircase. Keep the quest's own
+// spawn positions, AI, weapons and ordinary chase camera for this pass.
+MEDIA_SHOTS.push({
+  id:'play/loft',hour:'night',keep:true,shake:true,
+  sequence:[8,36,64,90,117,145,172,210,241,270,312,350],
+  async setup(M,A){
+    const g=A.g,d=g.dungeon,i=g.input;
+    const x=71.85,z=148.52,yaw=A.face(x,z,68,157);
+    A.place(x,z,yaw,-67.92);
+    g.cam.snap(yaw,-.26);
+    g.quests.deserialize({v:2,quests:[{id:'main_08_undercroft',stepId:'loft',status:'active'}]});
+    d.state.chords[0]=d.state.chords[1]=true;
+    d.state.cleared.hall=d.state.cleared.stair=true;
+    d.signals.counterweight.set(2);
+    duelKit(A,13);
+    const group=this.group=g.spawner.scripted.filter(e=>e.tag==='uc_loft'&&e.alive);
+    if(group.length!==5)throw Error('Expected a full Loft, found '+group.length);
+    clearReelSetupNotices(g);
+    this.start=g.time.frame;
+    const e=group.find(e=>e.enemyId==='warden_gilded');
+    if(!e)throw Error('No Gilded Warden');
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start;
+      if(f>=33&&f<110&&!g.combat.lockTarget)g.combat.lockOn(e);
+      i.virtualMove(f>102&&f<181?1:0,f<85?1:f>180&&f<208?.85:0);
+      i.virtualPress('dash',f>=110&&f<119);
+      i.virtualPress('attack',f>74&&f%29<8);
+      i.virtualPress('skill1',f>=195&&f<200);
+    });
+    await M.frames(4);
+  },
+  async take(f,M,A){
+    const g=A.g,n=f-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    return {action:g.combat.action,player:g.motor.pos,hp:g.rpg.hp,room:g.dungeon.room?.id,
+      safe:g.threats.safe,boss:g.boss?.active,dialog:g.dialog?.isOpen,cleared:g.dungeon.state.cleared.loft,
+      lock:g.combat.lockTarget?.enemyId,guards:this.group.map(e=>[e.enemyId,e.pos,e.hp,e.atk?.id,e.atkPh,e.mode])};
+  }
+});

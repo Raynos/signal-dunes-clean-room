@@ -326,14 +326,17 @@ function rampShapes(rp: Ramp, floorBelow: number, out: Shape[]): void {
     cx: (rp.x0 + rp.x1) / 2 - nx * T / 2, cy: (rp.y0 + rp.y1) / 2 - ny * T / 2, cz: (rp.z0 + rp.z1) / 2 - nz * T / 2,
     hx: rp.w / 2, hy: T / 2, hz: len / 2, yaw, pitch,
   });
-  const N = 4;
+  // Keep the top of every support inside the sloping slab. Four
+  // supports left a person-sized recess below the last Loft steps.
+  const cover = T * .15;
+  const N = Math.max(4, Math.ceil(Math.abs(dy) / (T - cover)));
   for (let i = 0; i < N; i++) {
     const t0 = i / N, t1 = (i + 1) / N;
     const ya = rp.y0 + dy * t0, yb = rp.y0 + dy * t1;
-    const top = Math.min(ya, yb) - T;
+    const top = Math.min(ya, yb) - cover;
     if (top <= floorBelow + 0.05) continue;
     const xa = rp.x0 + dx * t0, xb = rp.x0 + dx * t1, za = rp.z0 + dz * t0, zb = rp.z0 + dz * t1;
-    const hw = rp.w / 2;
+    const hw = rp.w / 2 - .015;
     const ax = Math.abs(dx) > Math.abs(dz);
     out.push(box(`${rp.id}_sup${i}`, rp.room, 'support', 'stone_block',
       ax ? Math.min(xa, xb) : (xa + xb) / 2 - hw, floorBelow, ax ? (za + zb) / 2 - hw : Math.min(za, zb),
@@ -348,8 +351,9 @@ const RAMPS: (Ramp & { floorBelow: number })[] = [
   { id: 'ramp_echo', x0: 76, y0: -38, z0: 144, x1: 52, y1: -54, z1: 144, w: 4, steps: 32, room: 'stair', floorBelow: -54 },
   // Choir Loft: door 2 landing (-54) down along the north wall.
   { id: 'ramp_loft', x0: 48, y0: -54, z0: 149, x1: 70, y1: -68, z1: 149, w: 4, steps: 28, room: 'loft', floorBelow: -68 },
-  // Chamber, flight 1: from door 3 at the loft's east end down the east wall.
-  { id: 'ramp_flight1', x0: 89, y0: -68, z0: 162, x1: 89, y1: -77, z1: 172, w: 6, steps: 18, room: 'chamber', floorBelow: -86 },
+  // Flight 1 begins on the far side of door 3. The Loft floor
+  // includes a metre of stone under the gate, out to z = 163.
+  { id: 'ramp_flight1', x0: 89, y0: -68, z0: 163, x1: 89, y1: -77, z1: 172, w: 6, steps: 18, room: 'chamber', floorBelow: -86 },
   // Chamber, flight 2: along the south wall to the floor.
   { id: 'ramp_flight2', x0: 86, y0: -77, z0: 174, x1: 74, y1: -86, z1: 174, w: 4, steps: 18, room: 'chamber', floorBelow: -86 },
 ];
