@@ -507,7 +507,7 @@ class Brute extends Critter {
   private readonly current?:THREE.Vector4;
   private readonly stoneFeet?:StoneFeet;
   private readonly ward?:WardenArm;
-  private readonly ribs:{side:number;shutter:THREE.Bone;fault:THREE.Bone}[]=[];
+  private readonly ribs:{side:number;shutter:THREE.Bone;fault:THREE.Bone;grip:THREE.Bone[]}[]=[];
   constructor(model: BeastModel, scale: number, seed: number) {
     super(model, scale, seed);
     const joint=(name:string)=>this.bones[model.rig.names.indexOf(name)];
@@ -521,7 +521,8 @@ class Brute extends Critter {
       wardFinish(this.mesh.material as THREE.MeshStandardMaterial);
     }
     if(this.heart)for(const [side,tag] of [[-1,'l'],[1,'r']] as const)
-      this.ribs.push({side,shutter:joint('shutter_'+tag),fault:joint('fault_'+tag)});
+      this.ribs.push({side,shutter:joint('shutter_'+tag),fault:joint('fault_'+tag),
+        grip:[0,1,2,3].map(i=>joint('grip_'+tag+i)).filter(Boolean)});
     this.sinkDepth = 1.2;
     this.snap = 13;
   }
@@ -576,6 +577,7 @@ class Brute extends Critter {
       const open=live?(p.opening??0):0;
       const charge=active ? a==='windup'?ramp(t,0,.52):a==='slam'?1-ramp(t,.09,.42):0 : 0;
       this.current!.set(active,open,charge,T);
+      if(this.ribs[0]?.grip.length){lo+=.107;ro+=.107;}
       // Lead with the loaded arm. The opposite elbow hangs outboard
       // so there is room to read the gap when the charge is spent.
       if(active && (a==='windup'||a==='slam')){
@@ -595,7 +597,22 @@ class Brute extends Critter {
       this.heart.position.z-=.215*open;
       this.heart.rotation.y=T*.38+open*.55;
       this.heart.scale.setScalar(.82+.24*open+.044*Math.sin(T*5.8));
-      for(const {side,shutter,fault} of this.ribs){
+      for(const {side,shutter,fault,grip} of this.ribs){
+        // Open the loaded hand at the mark, then make a fist as the
+        // bolt falls. The prongs stay fixed around the conductor.
+        for(let j=0;j<grip.length;j++){
+          const hold=.27+.067*Math.sin(T*1.86+side+j*.78);
+          const lead=.024*(2-j);
+          let curl=hold-.44*open;
+          if(active===side){
+            if(a==='windup')curl=hold-.765*ramp(t,.21+lead,.44+lead)+1.44*ramp(t,.746+lead,.966+lead);
+            if(a==='slam')curl=.93-1.36*ramp(t,.104+lead,.448+lead);
+          }
+          if(!live)curl=.54;
+          const spread=(.18-curl)*.238;
+          if(j===3)grip[j].rotation.set(.24*curl,side*.44*curl,side*(.213*curl-spread*.39));
+          else grip[j].rotation.set(-curl,side*(j-1)*.092,side*(j-1)*spread);
+        }
         const crack=open*(side===active ? .15 : 1);
         // Rotate the tips up and stow them with the shoulder. Folding
         // only outward leaves the entire weak face behind its own door.

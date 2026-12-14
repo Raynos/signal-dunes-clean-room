@@ -4,11 +4,11 @@ import { Geo, R, hash, mixc, type V3, type Skin } from './beastKit';
 
 const coke=0x252231, plum=0x4d3e55, stone=0x726478;
 const copper=0xc17e43, rim=0xf0c489, crust=0xefe3bc, blue=0x2e7074;
-type Splinter=(a:V3,b:V3,r:number,bone:Skin,heat?:number,flat?:number)=>void;
+export type Splinter=(a:V3,b:V3,r:number,bone:Skin,heat?:number,flat?:number)=>void;
 
 // Cut a scale with a ridge down the centre. Its thick shaded back can
 // turn into the light when the shoulder rises or the mask turns.
-function scale(g:Geo, bone:Skin, a:V3, b:V3, w:number, thick:number, color:number, chip:number, yaw=0){
+export function scale(g:Geo, bone:Skin, a:V3, b:V3, w:number, thick:number, color:number, chip:number, yaw=0){
   const at=(k:number):V3=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
   g.tube([
     R(a,w*.33,thick*.48,coke,bone),

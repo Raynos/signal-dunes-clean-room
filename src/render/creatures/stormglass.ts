@@ -2,6 +2,7 @@
 // weight of the arms. Lightning gathers between the two prongs of a fist.
 // When the load falls, the opposite set of ribs slides off its crystal.
 import { Float32BufferAttribute } from 'three';
+import { mantle, stoneClaw } from './stormLimbs';
 import { stoneAnkle } from './stoneFeet';
 import { splitCrown } from './stormCrown';
 import { Geo, RigDef, R, mixc, hash, type V3, type Skin, type BeastModel } from './beastKit';
@@ -150,7 +151,7 @@ export function stormglass(g:StormSkin, rig:RigDef, b:Bind, v:Cut) {
       const f=j/5, wave=Math.sin(f*Math.PI),length=(storm?1.09:crown?1:.78);
       const end=at(.77+length*(.37+.47*wave+.17*f),2.66+length*(.68-.42*f+.11*wave)+.051*side,.88-1.11*f);
       const root=at(.57+.297*f,2.35,.45-.65*f);
-      splinter(root,end,.158+.048*wave,cap,.049+.034*wave,.96);
+      splinter(root,end,.158+.048*wave,cap,crown && (j===0||j===3||j===5)?0:.049+.034*wave,.96);
       if(j===1||j===4) splinter(at(.93+.2*wave,2.78,.67-f),
         [end[0]+side*.19,end[1]+.123,end[2]+.103],.063,cap,.24);
     }
@@ -173,14 +174,19 @@ export function stormglass(g:StormSkin, rig:RigDef, b:Bind, v:Cut) {
     splinter(at(.79,2.33,-.004),at(1.174,1.649,-.129),.206,arm);
     g.rock(at(1.02,1.596,0),.21,.181,.21,97+side,c.cut,fist,{radial:7,glow:.026});
     g.rock(at(1.036,1.06,-.09),.372,.576,.42,25+side,c.dark,fist,{radial:8,stacks:5,col1:c.basalt});
-    for(let j=0;j<5;j++){
-      const a=(j-2)*.73, x=Math.cos(a),z=Math.sin(a);
-      splinter(at(1.02+.19*x,.801,-.072+.247*z),
-        at(1.17+.408*x,1.632+.18*x,-.059+.458*z),.155,fist,j%2 ? .068 : .014);
-    }
-    for(let j=0;j<3;j++){
-      const x=.818+j*.203;
-      splinter(at(x,1.035,-.177),at(x+.054,.397+(j===1?0:.092),-.284),.149,fist,.035);
+    if(crown){
+      mantle(g,side,cap,arm,knee,splinter);
+      stoneClaw(g,rig,side,fist,splinter);
+    }else{
+      for(let j=0;j<5;j++){
+        const a=(j-2)*.73, x=Math.cos(a),z=Math.sin(a);
+        splinter(at(1.02+.19*x,.801,-.072+.247*z),
+          at(1.17+.408*x,1.632+.18*x,-.059+.458*z),.155,fist,j%2 ? .068 : .014);
+      }
+      for(let j=0;j<3;j++){
+        const x=.818+j*.203;
+        splinter(at(x,1.035,-.177),at(x+.054,.397+(j===1?0:.092),-.284),.149,fist,.035);
+      }
     }
     splinter(at(.84,1.35,-.28),at(1.038,1.046,-.463),.063,fist,.24);
     splinter(at(1.354,1.329,-.188),at(1.134,1.079,-.461),.065,fist,.24);

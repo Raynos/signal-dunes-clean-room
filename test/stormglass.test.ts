@@ -41,3 +41,29 @@ test.each(['base','rare','elite'])('%s stormglass keeps its fracture and circuit
     expect(read()).toEqual([0,0,0]);
   } finally {v.dispose();}
 });
+
+test.each([-1,1])('the marked hand opens at the fork, closes at the strike and releases on its own side %i',side=>{
+  const v=makeBrute('golem',{elite:true});
+  const lead=side>0?'r':'l';
+  const still=side>0?'l':'r';
+  const pose=(action:'windup'|'slam',t:number)=>{
+    Object.assign(v.pose,{beat:'prism_charge',action,actionT:t,side});
+    for(let i=0;i<20;i++)v.update(1/60);
+  };
+  const angle=(tag:string,i:number)=>v.bones.find(b=>b.name==='grip_'+tag+i)!.rotation.x;
+  try{
+    expect(v.mesh.geometry.index!.count/3).toBeLessThan(16_000);
+    pose('windup',.53);
+    for(const i of [0,1,2]){
+      expect(angle(lead,i)).toBeGreaterThan(.31);
+      expect(angle(still,i)).toBeLessThan(-.13);
+    }
+    pose('windup',.992);
+    for(const i of [0,1,2])expect(angle(lead,i)).toBeLessThan(-.77);
+    pose('slam',.61);
+    for(const i of [0,1,2]){
+      expect(angle(lead,i)).toBeGreaterThan(.29);
+      expect(angle(still,i)).toBeLessThan(-.13);
+    }
+  } finally {v.dispose();}
+});
