@@ -178,3 +178,103 @@ it.each([30,60,120])('can cut the inside turn on both passes through the chamber
     expect(d.rpg.hp).toBe(d.rpg.maxHp);
   } finally { d.close(); }
 });
+
+it.each([30,60,120])('comes down the long stair instead of slamming into the filled side at %i Hz', hz=>{
+  const d = new Duel(59.6,151.56,13,[],hz,22,-67.98);
+  try {
+    dungeon.inside = true;
+    dungeon.room = dungeon.layout.rooms.find(room=>room.id==='loft')!;
+    const e = d.spawn({ id:'warden',x:62,z:147.5,y:-62.91,level:12,tag:'uc_loft',scripted:true });
+    e.aggro(false);
+    let highest=0, falseTells=0;
+    for(let i=0;i<hz*15 && d.received===0;i++){
+      d.frame();
+      highest=Math.max(highest,e.pos.x);
+      if(e.atk && Math.abs(e.pos.y-d.motor.pos.y)>3.2)falseTells++;
+    }
+    expect(falseTells).toBe(0);
+    expect(highest).toBeGreaterThan(68);
+    expect(d.received).toBeGreaterThan(0);
+  } finally { d.close(); }
+});
+
+it.each([30,60,120])('keeps an Echo at hover height when it turns across the upper edge at %i Hz', hz=>{
+  const d = new Duel(54,158,13,[],hz,22,-67.98);
+  try {
+    dungeon.inside = true;
+    dungeon.room = dungeon.layout.rooms.find(room=>room.id==='loft')!;
+    const e = d.spawn({id:'echo',x:50.2,z:150.995,y:-55.4,level:12,tag:'uc_loft',scripted:true});
+    e.aggro(false);
+    let gap=0,furthest=0;
+    for(let i=0;i<hz*12 && d.player.alive;i++){
+      d.frame();
+      const p=e.pos;
+      const h=raycastWorld(p.x,p.y,p.z,0,-1,0,25);
+      gap=Math.max(gap,h.hit?p.y-h.y:25);
+      furthest=Math.max(furthest,p.z);
+    }
+    expect(gap).toBeLessThan(1.5);
+    expect(furthest).toBeLessThan(162);
+  } finally { d.close(); }
+});
+
+it.each([30,60,120])('recovers a displaced Echo over the Loft tiles without skating to the next room at %i Hz',hz=>{
+  const d = new Duel(54,158,13,[],hz,22,-67.98);
+  try {
+    dungeon.inside = true;
+    dungeon.room = dungeon.layout.rooms.find(room=>room.id==='loft')!;
+    const e = d.spawn({id:'echo',x:50.2,z:150.995,y:-55.4,level:12,tag:'uc_loft',scripted:true});
+    // Begin just beyond the lip. A missed ground cast used to leave
+    // the old height in force all the way out above the next arena.
+    e.pos.z = 151.1;
+    e.aggro(false);
+    let fall=0, furthest=0, old=e.groundY, airborneTell=false;
+    for(let i=0;i<hz*6;i++){
+      d.frame();
+      fall = Math.max(fall,(old-e.groundY)*hz);
+      old = e.groundY;
+      furthest = Math.max(furthest,e.pos.z);
+      if(e.atk && e.groundY>-66)airborneTell=true;
+    }
+    expect(e.groundY).toBeCloseTo(-68,1);
+    expect(airborneTell).toBe(false);
+    expect(fall).toBeLessThan(27);
+    expect(furthest).toBeLessThan(162);
+  } finally { d.close(); }
+});
+
+it.each([30,60,120])('a Warden can chase back up to the door at the top of the Loft at %i Hz', hz=>{
+  const d = new Duel(51,149,13,[],hz,22,-55.86);
+  try {
+    dungeon.inside = true;
+    dungeon.room = dungeon.layout.rooms.find(room=>room.id==='loft')!;
+    const e = d.spawn({id:'warden',x:57,z:154,y:-68,level:12,tag:'uc_loft',scripted:true});
+    e.aggro(false);
+    let falseTells=0;
+    for(let i=0;i<hz*20 && !d.received;i++){
+      d.frame();
+      if(e.atk && Math.abs(e.pos.y-d.motor.pos.y)>3.2)falseTells++;
+    }
+    expect(falseTells).toBe(0);
+    expect(d.received).toBeGreaterThan(0);
+    expect(e.pos.y).toBeGreaterThan(-59);
+  } finally { d.close(); }
+});
+
+it.each([30,60,120])('an Echo follows the turn at the head of the Echoing Stair at %i Hz',hz=>{
+  const d = new Duel(67,138,13,[],hz,22,-53.98);
+  try {
+    dungeon.inside = true;
+    dungeon.room = dungeon.layout.rooms.find(room=>room.id==='stair')!;
+    const e = d.spawn({id:'echo',x:79,z:134,y:-38,level:12,tag:'uc_stair',scripted:true});
+    e.aggro(false);
+    let furthest=79;
+    for(let i=0;i<hz*22 && !e.atk;i++){
+      d.frame();
+      furthest=Math.min(furthest,e.pos.x);
+    }
+    expect(furthest).toBeLessThan(53);
+    expect(e.groundY).toBeCloseTo(-54,1);
+    expect(e.atk).toBeTruthy();
+  } finally { d.close(); }
+});

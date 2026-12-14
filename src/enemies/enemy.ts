@@ -17,6 +17,7 @@ import { MASSIFS } from '../world/zone';
 import { enemyStats, type EnemyStats, type Rank } from '../rpg/enemyStats';
 import { levelDeltaMult } from '../rpg/curves';
 import { POISE_DECAY } from '../rpg/combatMath';
+import { galleryStair, turnGallery } from './gallery';
 import { climbMarrow, marrowBlocked, marrowCover, marrowFloor, underMarrow } from './marrow';
 import { MARROW_HOLD, inView, onFirstRoad, protectedRide, readingDialogue, sleepingHunt, WRECK } from './director';
 import { abortToken, releaseToken, tryToken, type TokenKind } from './tokens';
@@ -869,6 +870,7 @@ export class Enemy extends Actor {
         this.faceYaw = this.tyaw;
         return;
       }
+      if (this.groundMode === 'ray' && turnGallery(this)) return;
       if (this.tag === MARROW_HOLD && climbMarrow(this, ctx.px, ctx.pz)) return;
       this.brain.fight(this, dt);
     } else {
@@ -1188,7 +1190,9 @@ export class Enemy extends Actor {
       return;
     }
     // Stuck somewhere illegal (knocked into it, spawned on a ledge): let it walk out.
-    if (!this.canStand(x, z, x, z)) {
+    // There is no walkable surface to leave by in midair. A missed
+    // tread must never grant permission to pass through a parapet.
+    if (!galleryStair(this) && !this.canStand(x, z, x, z)) {
       this.pos.x = x + mx;
       this.pos.z = z + mz;
       return;
@@ -1252,28 +1256,35 @@ export class Enemy extends Actor {
     return gy > this.groundY - 2.5 && gy < this.groundY + 1.0;
   }
 
-  private rayGround(x: number, z: number, fromY: number): number {
+  private rayGround(x: number, z: number, fromY: number, depth = 8): number {
     if (!G.physics) return this.groundY;
-    let h = raycastWorld(x, fromY, z, 0, -1, 0, 8);
-    if (!h.hit) h = raycastWorld(x + 0.002, fromY, z + 0.002, 0, -1, 0, 8);
-    return h.hit ? h.y : this.groundY - 9;
+    let h = raycastWorld(x, fromY, z, 0, -1, 0, depth);
+    if (!h.hit) h = raycastWorld(x + 0.002, fromY, z + 0.002, 0, -1, 0, depth);
+    return h.hit ? h.y : -Infinity;
   }
 
   snapGround(dt = 0): void {
+    let y = this.groundY;
+    let canFall = false;
     if (this.groundMode === 'ray') {
-      const gy = this.rayGround(this.pos.x, this.pos.z, this.groundY + 1.2);
-      if (gy > this.groundY - 8) this.groundY = gy;
+      const stair = galleryStair(this);
+      // Search down to this gallery's tiles, never the arena one storey below.
+      const depth = stair ? Math.max(1.4, this.groundY + 1.4 - stair.y1) : 8;
+      const gy = this.rayGround(this.pos.x, this.pos.z, this.groundY + 1.2, depth);
+      if (Number.isFinite(gy)) y = gy;
+      canFall = !!stair;
     } else if (G.terrain) {
-      let y = this.surf(this.pos.x, this.pos.z);
-      // Follow the small treads. A knock off the high side takes time to land.
-      if (this.tag === MARROW_HOLD && !this.flyer && dt > 0 && (this.bs.dropSpeed || this.groundY - y > .45)) {
-        const speed = (this.bs.dropSpeed ?? 0) + 24 * dt;
-        const falling = this.groundY - speed * dt;
-        this.bs.dropSpeed = falling > y ? speed : 0;
-        y = Math.max(y, falling);
-      }
-      this.groundY = y;
+      y = this.surf(this.pos.x, this.pos.z);
+      canFall = this.tag === MARROW_HOLD && !this.flyer;
     }
+    // Follow the small treads. A knock off the high side takes time to land.
+    if (canFall && dt > 0 && (this.bs.dropSpeed || this.groundY - y > .45)) {
+      const speed = (this.bs.dropSpeed ?? 0) + 24 * dt;
+      const falling = this.groundY - speed * dt;
+      this.bs.dropSpeed = falling > y ? speed : 0;
+      y = Math.max(y, falling);
+    }
+    this.groundY = y;
     this.pos.y = this.groundY + this.altitude;
   }
 
