@@ -17,6 +17,7 @@ function flag(key) {
 const legacy = flag('v1'), hud = flag('hud'), full = flag('full'), probe = flag('profile');
 // --pair captures the HUD and the clean view with no intervening tick.
 const pair = flag('pair');
+const draws = flag('draws');
 // --motion retains 300 evenly spaced 30 fps frames per ten-second reel.
 // Named checkpoints may fall on odd ticks and still get their exact pair.
 const motion = flag('motion');
@@ -65,7 +66,7 @@ const init = 'window.__MEDIA_OPTS='+JSON.stringify(adapter.init)+';\n'+file('ini
 
 // Count what actually reached the driver, including shadow, post, terrain bake, reflection.
 // The hook is installed on a review page only and has no impact on the production frame.
-function meter() {
+function meter(detail=false) {
   const r=G.renderer, post=G.render.post, info=r.info.render;
   let shadow=false, frame=-1, sample;
   const orig=r.renderBufferDirect, map=r.shadowMap, drawShadow=map.render;
@@ -87,6 +88,13 @@ function meter() {
     const pass=shadow?'shadow':rt===post.sceneTarget?'scene':scene===post.quadScene?'post':rt?.texture?.name||'aux';
     const name = object.userData?.family || object.name || geo.name || mat.name || object.parent?.name ||
       (object.isSkinnedMesh?'skin':object.isInstancedMesh?'instance':mat.type) + (geo.index?.count || geo.attributes.position?.count || '');
+    if(detail && pass!=='post'){
+      const names=[];
+      for(let p=object;p&&p!==scene;p=p.parent)if(p.name)names.push(p.name);
+      const centre=new G.THREE.Vector3().setFromMatrixPosition(object.matrixWorld);
+      const item={pass,name,chain:names,id:object.id,kind:object.type,mat:mat.type,at:centre.toArray().map(n=>+n.toFixed(2)),calls,tris};
+      (sample.draws??=[]).push(item);
+    }
     for(const pair of [sample.total, sample.passes[pass]??=[0,0], sample.groups[pass+' '+name]??=[0,0]]) {
       pair[0]+=calls; pair[1]+=tris;
     }
@@ -174,7 +182,7 @@ try {
       await p.open(new URL('?'+q,base).href);
       await p.eval(inject);
       await p.eval('MEDIA.start('+JSON.stringify(shot.id)+',"'+v+'",{fast:true,real:3}),MEDIA.ready',80000);
-      await p.eval('('+meter.toString()+')()');
+      await p.eval('('+meter.toString()+')('+draws+')');
       const reel=shot.id.startsWith('reel/');
       if(reel)await p.eval('('+recordRun.toString()+')()');
       const status=await p.eval('MEDIA.done',120000);
@@ -213,7 +221,7 @@ try {
             }
           }
           rolls.push({beat,...frame,camera:exposure.camera,total:exposure.total,
-            ...(probe?{passes:exposure.passes,groups:exposure.groups}:{})});
+            ...(probe?{passes:exposure.passes,groups:exposure.groups}:{}),...(draws?{draws:exposure.draws}:{})});
         }
         data.sequence=rolls;
         if(reel){
