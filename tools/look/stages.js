@@ -4105,12 +4105,14 @@ MEDIA_SHOTS.push({
 
 // Approach Clatter from the eastern bank. No lock until the animal notices
 // the player. Leave the handoff to the ordinary fight camera.
-MEDIA_SHOTS.push({
-  id:'play/scrape',hour:'golden',shake:true,keep:true,
-  sequence:[12,60,100,134,165,190,210,237,265,288,312,347,374,395],
+// The later fixture puts the spire-lighting breach and the hunt onto
+// the same clock. Normal travel from the spire takes time.
+for(const breach of [false,true])MEDIA_SHOTS.push({
+  id:breach?'play/late-scrape':'play/scrape',hour:'golden',shake:true,keep:true,
+  sequence:[12,60,84,100,117,134,150,165,190,210,237,265,288,312,347,374,395],
   async setup(M,A){
     const g=A.g;
-    A.story('main_03_first_voice:report');
+    A.story(breach?'main_03_first_voice:report':'main_03_first_voice:razor');
     g.quests.track('main_03_first_voice',false);
     seedCombatRolls(g.rpg);
     A.level(5);
@@ -4121,7 +4123,12 @@ MEDIA_SHOTS.push({
     await M.frames(14);
     const e=g.spawner.spawnElite('old_clatter');
     if(!e?.visual)throw Error('No Old Clatter');
+    // Both are ordinary spawn headings. Face away for the quiet approach
+    // and toward the path for the breach that can compete with the tell.
+    e.yaw=breach?-2.11:1.17;
     this.enemy=e;
+    this.crossed=false;
+    this.jump=false;
     if(!g.bounties.accept('old_clatter'))throw Error('No notice');
     clearReelSetupNotices(g);
     this.start=g.time.frame;
@@ -4129,10 +4136,12 @@ MEDIA_SHOTS.push({
     g.events.on('combat:hit',e=>{if(e.target===g.player)this.hits.push([g.time.frame-this.start,e.amount]);});
     g.stage.update.push(dt=>{
       if(dt<=0)return;
-      const run=g.motor.pos.x>-213.9;
+      const run=g.motor.pos.x>-215.91;
       g.input.virtualMove(0,run?.76:0);
       if(e.mode==='combat' && !g.combat.lockTarget)g.combat.lockOn(e);
-      g.input.virtualPress('jump',e.atk?.id==='shell_cut'&&e.atkPh===2);
+      const cut=e.atk?.id==='shell_cut'&&e.atkPh===2;
+      g.input.virtualPress('jump',cut);
+      if(cut&&!g.motor.grounded)this.jump=true;
     });
   },
   async take(frame,M,A){
@@ -4140,7 +4149,42 @@ MEDIA_SHOTS.push({
     const n=this.start+frame-g.time.frame;
     if(n>0)await M.step(n);
     const at=(x,z,y=0)=>e.pos.clone().set(x,g.terrain.heightAt(x,z)+y,z).project(g.camera).toArray();
-    return {frame,hit:this.hits,feet:g.motor.pos,enemy:e.pos,mode:e.mode,attack:e.atk?.id,locked:!!g.combat.lockTarget,
-      shell:at(e.pos.x,e.pos.z,1),retry:at(-205,130),satchel:at(-207,127.3,.31),salt:at(-215,132,.12)};
+    const w=g.singer;
+    const scavenger=g.scene.getObjectByName('Scavenger at the pannier');
+    if(!e.alive || !e.root.parent)throw Error('Hunt streamed out');
+    const small=scavenger?.visible?scavenger.position.clone().project(g.camera):null;
+    if(small && frame>=134 && small.z<1 && small.z>0 && Math.abs(small.x)<.9 && Math.abs(small.y)<.75)this.crossed=true;
+    if(frame===395 && (!this.crossed || !this.jump || this.hits.length || g.combat.lockTarget!==e || g.threats.duel!==e))
+      throw Error('Scrape handoff failed '+JSON.stringify({mode:e.mode,attack:e.atk?.id,
+        locked:g.combat.lockTarget?.name,duel:g.threats.duel?.name,hits:this.hits,scavenger:this.crossed,jump:this.jump}));
+    return {frame,hit:this.hits,feet:g.motor.pos,enemy:e.pos,mode:e.mode,attack:e.atk?.id,locked:g.combat.lockTarget===e,
+      scavenger:small?.toArray()??null,jump:this.jump,
+      yaw:e.yaw,face:e.tyaw,radius:e.aggroR,dist:e.tdist,rise:e.tdy,duel:g.threats.duel?.name,
+      singer:{mode:w.mode,head:w.headPos,heading:w.heading,depth:w.depthGoal},
+      shell:at(e.pos.x,e.pos.z,1),retry:at(-205,130),satchel:at(-207.4,127.52,.31),salt:at(-215,132,.12)};
+  }
+});
+
+// Study the joins in the fallen pack. Return to play/scrape for scale and
+// visibility while walking into the hunt.
+MEDIA_SHOTS.push({
+  id:'proof/pannier',hour:'golden',sequence:['near','lid','hill','low','trail'],
+  async setup(M,A){
+    A.place(-202,133);
+    await M.frames(6);
+    A.g.paused=true;
+  },
+  async take(key,M,A){
+    const g=A.g,x=-207.4,z=127.52,y=g.terrain.heightAt(x,z);
+    const [dx,dy,dz,u,h,v,fov]={
+      near:[2.51,2.08,.63,0,.29,0,35],
+      lid:[.88,3.3,-.02,0,.36,0,31],
+      hill:[1.65,1.81,-1.9,0,.37,0,34],
+      low:[-2.86,.44,.82,0,.32,0,34],
+      trail:[.43,3.71,3.33,-1.31,-.38,.34,34],
+    }[key];
+    M.cam({pos:[x+dx,y+dy,z+dz],at:[x+u,y+h,z+v],fov});
+    await M.step(2);
+    return {x,z,y};
   }
 });

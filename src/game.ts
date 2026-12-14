@@ -20,6 +20,7 @@ import { Fx } from './render/fx';
 import { installVisuals } from './render/visuals';
 import { escortVisual } from './render/escortVisual';
 import { Tracks } from './render/tracks';
+import { scrapeTrail } from './render/scrapeTrail';
 import { PlayerWeapons } from './render/humans';
 import { campfires } from './render/firebed';
 import { SingerVisual } from './render/singerVisual';
@@ -54,6 +55,7 @@ export async function startGame(stage: Stage) {
   G.fx = fx;
   const tracks = new Tracks();
   G.tracks = tracks;
+  const scavenger = scrapeTrail(G.scene,tracks);
   const weapons = new PlayerWeapons(playerRig);
   const singerVis = new SingerVisual();
   const wagon = escortVisual();
@@ -153,6 +155,7 @@ export async function startGame(stage: Stage) {
     hearths(G.camera.position,G.time.now);
     saltKites(G.camera.position,G.time.now);
     tracks.update(dt);
+    scavenger(dt);
     G.terrainMesh.contact(playerRig);
     weapons.update(rawDt);
     playerRig.clearLens();
