@@ -519,8 +519,12 @@ async function step(s) {
     return;
   }
   if (s.step === 'call') {
-    if (s.requirement?.kind === 'flag') await plantCaller(s);
-    else await hookSinger(s);
+    // Continue can leave the courier in the courtyard well beyond
+    // the local sand search. Walk the same compass out of the gate.
+    if (s.requirement?.kind !== 'flag') await hookSinger(s);
+    else if (!s.singerCallerHere && s.route?.next && dist(s, s.route.next) > .7)
+      await drive(s, s.route.next, 420);
+    else await plantCaller(s);
     return;
   }
   if (s.step === 'saltcutters' && s.singer === 'riding') {
@@ -567,7 +571,7 @@ async function step(s) {
     else await delay(200);
     return;
   }
-  if (s.quest === 'main_08_undercroft' && !s.inside) {
+  if ((s.quest === 'main_08_undercroft' || s.step === 'climb_out') && !s.inside) {
     const next = s.route?.next ?? s.pin;
     if (s.step === 'tremor' && next) {
       if (s.windlass && Math.abs(s.y-s.windlass.y) < 3 && dist(s,s.windlass) < 35) {
@@ -584,7 +588,7 @@ async function step(s) {
       return;
     }
     const entry = s.reachedLanding && s.pin?.y < s.reachedLanding.y + 2 ? 'sink_resume' : 'sink_descend';
-    if (s.nearby.some(option => option.id === entry) && await enterSink(s, entry)) return;
+    if ((s.prompt?.id === entry || s.nearby.some(option => option.id === entry)) && await enterSink(s, entry)) return;
     if (next) { await drive(s, next, 660, dist(s, next) > 8 ? 'dash' : ''); return; }
   }
   if (s.mountain && ['legs', 'chest', 'crown'].includes(s.step)) {
