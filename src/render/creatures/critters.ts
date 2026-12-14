@@ -3,6 +3,8 @@
 // Bone rule: rotation.x > 0 tips a forward-pointing part nose-up and swings a hanging limb forward.
 import * as THREE from 'three';
 import { echoShell, EB, NOTE_Y as EY } from './echoShell';
+import { wardFinish } from './wardFinish';
+import { vaultWarden, WardenArm } from './vaultWarden';
 import { stormglass } from './stormglass';
 import { Beast, Geo, R, RigDef, bump, cachedModel, ease, hash, lerp, mixc, ramp, sat, shadec, sstep, type BeastModel, type Skin, type V3 } from './beastKit';
 
@@ -516,52 +518,27 @@ function buildBrute(kind: BruteKind, v: Variant): BeastModel {
   if (kind === 'golem') {
     ({mat,points:contacts}=stormglass(g,rig,BB,v));
   } else {
-    const C = v === 'rare' ? { m: 0xd8b04a, dark: 0x6a4e1a, trim: 0xf4e4b0, verd: 0xe8d8a0, eye: 0xffffff }
-      : { m: 0x9a7a46, dark: 0x4a3a24, trim: 0xc8a868, verd: 0x4f8f80, eye: 0xa0fff0 };
-    const X: V3 = [1, 0, 0];
-    // torso: narrow waist flaring to a broad cuirass
-    g.tube([R([0, 1.2, 0], 0.34, 0.26, C.dark, BB.hips, 0, 3), R([0, 1.45, 0], 0.3, 0.24, C.dark, BB.hips, 0, 3), R([0, 1.75, 0], 0.4, 0.3, C.m, [BB.hips, BB.chest, 0.6], 0, 3), R([0, 2.15, 0], 0.66, 0.42, C.m, BB.chest, 0, 3.5), R([0, 2.5, 0], 0.7, 0.4, C.trim, BB.chest, 0, 3.5), R([0, 2.62, 0], 0.4, 0.3, C.dark, BB.chest, 0, 3)], { radial: 12, side: X, cap0: 0.3, cap1: 0.3, color: (_i, a, col) => (Math.abs(Math.cos(a)) > 0.93 ? mixc(col, C.verd, 0.6) : null) });
-    g.box([0, 2.2, -0.42], 0.035, 0.26, 0.02, C.eye, BB.chest, { glow: 1 });
-    g.box([0, 2.3, -0.42], 0.2, 0.03, 0.02, C.eye, BB.chest, { glow: 1 });
-    // tassets
-    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.52; g.box([Math.sin(a) * 0.38, 1.02, Math.cos(a) * 0.3], 0.17, 0.26, 0.035, i % 2 ? C.m : C.trim, BB.hips, { taper: 0.35, rot: new THREE.Euler(0, a, 0) }); }
-    // casque: tall, with a visor slit and a crest
-    g.tube([R([0, 2.62, -0.08], 0.2, 0.2, C.dark, BB.head), R([0, 2.78, -0.1], 0.26, 0.27, C.m, BB.head, 0, 2.6), R([0, 2.98, -0.1], 0.25, 0.26, C.m, BB.head, 0, 2.6), R([0, 3.14, -0.08], 0.16, 0.18, C.trim, BB.head), R([0, 3.26, -0.04], 0.05, 0.07, C.trim, BB.head)], { radial: 10, side: X, cap0: -1, cap1: 0.6 });
-    g.box([0, 2.88, -0.365], 0.17, 0.022, 0.02, C.eye, BB.head, { glow: 1 });
-    g.box([0, 3.16, 0.04], 0.025, 0.24, 0.26, C.verd, BB.head, { taper: 0.5 });
-    for (const s of [-1, 1]) {
-      const aU = s < 0 ? BB.alU : BB.arU, aL = s < 0 ? BB.alL : BB.arL, lU = s < 0 ? BB.llU : BB.lrU, lL = s < 0 ? BB.llL : BB.lrL;
-      // layered pauldron
-      for (let k = 0; k < 3; k++) g.blob([s * (0.86 + k * 0.07), 2.56 - k * 0.13, 0], 0.34 - k * 0.03, 0.14, 0.36 - k * 0.03, k % 2 ? C.trim : C.m, [BB.chest, aU, 0.6], 9, 4);
-      g.tube([R([s * 0.94, 2.36, 0], 0.17, 0.17, C.dark, aU, 0, 3), R([s * 0.99, 1.95, 0], 0.16, 0.16, C.dark, aU, 0, 3), R([s * 1.02, 1.62, 0], 0.13, 0.13, C.dark, [aU, aL, 0.5], 0, 3)], { radial: 8, side: X, cap0: 0.4, cap1: -1 });
-      g.tube([R([s * 1.02, 1.62, 0], 0.15, 0.15, C.m, aL, 0, 3), R([s * 1.02, 1.3, -0.02], 0.2, 0.2, C.m, aL, 0, 3.5), R([s * 1.02, 0.98, -0.04], 0.19, 0.19, C.trim, aL, 0, 3.5), R([s * 1.02, 0.78, -0.06], 0.16, 0.18, C.dark, aL, 0, 3)], { radial: 8, side: X, cap0: 0.4, cap1: 0.5 });
-      g.tube([R([s * 0.38, 1.3, 0], 0.2, 0.2, C.dark, lU, 0, 3), R([s * 0.4, 1.0, 0], 0.22, 0.22, C.m, lU, 0, 3), R([s * 0.42, 0.68, -0.04], 0.17, 0.17, C.dark, [lU, lL, 0.5], 0, 3)], { radial: 8, side: X, cap0: 0.4, cap1: -1 });
-      g.blob([s * 0.42, 0.68, -0.2], 0.13, 0.15, 0.08, C.trim, lL, 7, 4);
-      g.tube([R([s * 0.42, 0.68, -0.04], 0.17, 0.17, C.m, lL, 0, 3), R([s * 0.43, 0.4, -0.02], 0.2, 0.2, C.m, lL, 0, 3.5), R([s * 0.43, 0.14, -0.02], 0.16, 0.16, C.dark, lL, 0, 3)], { radial: 8, side: X, cap0: -1, cap1: -1 });
-      g.box([s * 0.44, 0.07, -0.12], 0.19, 0.07, 0.32, C.dark, lL, { taper: 0.2 });
-    }
-    // right arm: a glaive blade along the forearm. left: a tower shield
-    g.shard([1.02, 1.5, -0.24], [1.02, -0.25, -0.3], 0.16, C.trim, BB.arL, { sides: 4, flatX: 0.18, belly: 0.25, col1: 0xf4f0e0 });
-    g.box([1.02, 1.42, -0.24], 0.03, 0.03, 0.02, C.eye, BB.arL, { glow: 1 });
-    g.box([-1.06, 1.15, -0.26], 0.42, 0.66, 0.045, C.m, BB.alL, { taper: 0.25 });
-    g.box([-1.06, 1.15, -0.31], 0.3, 0.5, 0.02, C.dark, BB.alL, { taper: 0.25 });
-    g.box([-1.06, 1.22, -0.335], 0.05, 0.32, 0.012, C.eye, BB.alL, { glow: 1 });
-    mat = { kind: 'metal', glow: v === 'rare' ? [9, 8, 5] : [1.6, 8, 6.5], glowBase: 0.9, glowPower: 2, detail: 6, detailAmt: 0.3, dustY: 0.5 };
+    ({mat,points:contacts}=vaultWarden(g,rig,BB,v==='rare'));
   }
   return {
     geometry: g.build(), rig, mat,
-    points: { ...contacts, center: [BB.chest, [0, 0.3, 0]], head: [BB.head, [0, 0.15, -0.1]], weak: contacts.weak??[BB.chest, [0, 0.35, -0.55]], back: [BB.chest, [0, 0.5, 0.5]], muzzle: [BB.chest, [0, 0.35, -0.7]], handR: [BB.arL, [0, -0.85, -0.1]], handL: [BB.alL, [0, -0.85, -0.1]] },
+    points: { ...contacts, center: [BB.chest, [0, 0.3, 0]], head: [BB.head, [0, 0.15, -0.1]], weak: contacts.weak??[BB.chest, [0, 0.35, -0.55]], back: [BB.chest, [0, 0.5, 0.5]], muzzle: [BB.chest, [0, 0.35, -0.7]], handR: [BB.arL, [0, -0.85, -0.1]], handL: contacts.handL??[BB.alL, [0, -0.85, -0.1]] },
     radius: 1.25, height: 3.2,
   };
 }
 
 class Brute extends Critter {
   private readonly heart?:THREE.Bone;
+  private readonly ward?:WardenArm;
   private readonly ribs:{side:number;shutter:THREE.Bone;fault:THREE.Bone}[]=[];
   constructor(model: BeastModel, scale: number, seed: number) {
     super(model, scale, seed);
     const joint=(name:string)=>this.bones[model.rig.names.indexOf(name)];
     this.heart=joint('stoneHeart');
+    if(joint('ward')){
+      this.ward=new WardenArm(this.bones,BB);
+      wardFinish(this.mesh.material as THREE.MeshStandardMaterial);
+    }
     if(this.heart)for(const [side,tag] of [[-1,'l'],[1,'r']] as const)
       this.ribs.push({side,shutter:joint('shutter_'+tag),fault:joint('fault_'+tag)});
     this.sinkDepth = 1.2;
@@ -569,6 +546,11 @@ class Brute extends Critter {
   }
   protected override animate(dt:number) {
     super.animate(dt);
+    if(this.ward){
+      // A hit test may read the animated heart before the next render.
+      this.mesh.updateWorldMatrix(true,false);
+      this.ward.pose(this.pose,dt);
+    }
     // posed() consumes the live arc origin and open facet before draw.
     if(this.heart)this.mesh.updateWorldMatrix(true,true);
   }

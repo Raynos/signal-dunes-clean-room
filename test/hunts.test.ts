@@ -662,6 +662,39 @@ describe('Deadeye Vane above the Kestrel rim', () => {
 });
 
 describe('the gilded shield', () => {
+  it('aims the animated fan along the live block direction and the weak volume at the opened socket',()=>{
+    d=new Duel(208,217,11);
+    const old=G.visuals;
+    const visual=makeBrute('warden',{rare:true});
+    G.visuals={enemy:()=>visual} as typeof G.visuals;
+    try{
+      const e=d.spawn({id:'warden_gilded',x:208,z:210,yaw:Math.PI});
+      const point=(name:string)=>{
+        const q=new Vector3();
+        expect(visual.point(name,q)).toBe(true);
+        return q;
+      };
+      d.until(()=>e.pose.beat==='ward_guard');
+      d.motor.teleport(212,G.terrain.heightAt(212,215),215);
+      d.frame(6);
+      const yaw=e.yaw+e.pose.side!;
+      const guard=point('guard').sub(e.pos).setY(0).normalize();
+      expect(guard.dot(new Vector3(-Math.sin(yaw),0,-Math.cos(yaw)))).toBeGreaterThan(.9999);
+      expect(point('grip').distanceTo(point('handL'))).toBeLessThan(.02);
+      d.motor.teleport(208,G.terrain.heightAt(208,207),207);
+      d.until(()=>e.atkPh===3 && e.atk?.id==='slam',30);
+      d.frame(9);
+      expect(e.weak?.active).toBe(true);
+      const core=point('weak');
+      expect(core.distanceTo(e.weak!.center)).toBeLessThan(.001);
+      expect(core.distanceTo(e.pos)).toBeLessThan(2.75);
+      expect(point('guard').y).toBeLessThan(core.y-.4);
+      expect(point('grip').distanceTo(point('handL'))).toBeLessThan(.017);
+    }finally{
+      G.visuals=old;
+    }
+  });
+
   it('stops the frontal approach, allows the rear approach and drops after a slam', () => {
     d=new Duel(208,217,11);
     const e=d.spawn({id:'warden_gilded',x:208,z:210,yaw:Math.PI});
