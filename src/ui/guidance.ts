@@ -50,6 +50,17 @@ export function waypointRange(from: { x: number; y: number; z: number }, target:
   return Math.hypot(target.x - from.x, target.y - from.y, target.z - from.z);
 }
 
+/** The traced line may end at the first unverified slope or a closed
+ * door. Its length alone can badly understate the distance to the pin. */
+export function chartDistance(route:RouteView, from?:{x:number;z:number}) {
+  const mapped = Math.round(route.distance);
+  if (!route.blocked) return mapped + ' m by route';
+  const part = mapped > 0 ? mapped + ' m mapped' : 'No route mapped';
+  if (!from || route.final.floor !== 'surface') return part;
+  const direct = Math.round(Math.hypot(route.final.x-from.x,route.final.z-from.z));
+  return direct + ' m away · ' + part;
+}
+
 export function routeInstruction(pin: Pin | undefined, route: RouteView | undefined): string | undefined {
   if (!pin || !route) return;
   const name = route.next.name;

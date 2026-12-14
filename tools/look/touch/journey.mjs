@@ -172,7 +172,10 @@ try {
       bestDistance = Infinity;
     }
     const pursuit = s.mountain?.cores.filter(core => core.open).map(core => core.d) ?? [];
-    const distance = lookingForScout && s.scout && !s.boss ? dist(s, s.scout) : s.route?.distance ?? Math.min(...pursuit);
+    // The compass can measure the next safe segment first. On the Erg
+    // return that segment is only 44 m of a 253 m trip back to Per.
+    const routeDistance = s.route?.blocked && s.pin ? Math.max(s.route.distance,dist(s,s.pin)) : s.route?.distance;
+    const distance = lookingForScout && s.scout && !s.boss ? dist(s, s.scout) : routeDistance ?? Math.min(...pursuit);
     if (distance < bestDistance - 4.5) {
       bestDistance = distance;
       progressAt = Date.now();

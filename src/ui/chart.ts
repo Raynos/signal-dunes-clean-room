@@ -3,7 +3,7 @@ import { FLOORS, charted, showsRamp, showsTurn, floorAt as snapFloor, type Floor
 import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
 import { BIOMES, PLAYER_START, ZONE_HALF, ZONE_SIZE, type PoiDef } from '../world/zone';
 import { esc } from './dom';
-import { floorName, routeTo, type Pin, type RouteView } from './guidance';
+import { chartDistance, floorName, routeTo, type Pin, type RouteView } from './guidance';
 import { icon } from './icons';
 import type { UI } from './index';
 import { drawIcon } from './zoneMap';
@@ -235,18 +235,20 @@ export class Chart {
     if (!target) return;
     const p = this.pin;
     const route = this.route;
+    const routeRange = route ? chartDistance(route,G.motor?.pos) : '';
+    const partial = route?.blocked && route.path.length ? '<small>The route ends short of the pin.</small>' : '';
     const finalName = route?.final.name ?? this.ui.chartPin?.label ?? '';
     const tracked = !!this.ui.chartPin;
     const manual = tracked ? '<button type="button" class="chart-pin secondary" data-act="map-clear">Clear map pin</button>' : '';
     if (!p) {
-      const readout = route ? `<p class="route-readout">${icon('next')}${Math.round(route.distance)} m · ${esc(floorName(route.final.floor))}</p>${route.next.name !== finalName ? `<small>${esc(route.next.name)}</small>` : ''}` : '';
+      const readout = route ? `<p class="route-readout">${icon('next')}${esc(routeRange)} · ${esc(floorName(route.final.floor))}</p>${partial}${route.next.name !== finalName ? `<small>${esc(route.next.name)}</small>` : ''}` : '';
       target.innerHTML = finalName ? `<h3>${esc(finalName)}</h3>${readout}${manual}` : '';
       return;
     }
     const band = G.routes?.levelBand?.(p.x, p.z);
     const levels = p.floor !== 'surface' ? 'Under the Dunes' : p.level ? `Level ${p.level}` : band?.min ? `Levels ${band.min}–${band.max}` : '';
-    const distance = route ? `${Math.round(route.distance)} m by route` : G.motor ? `${Math.round(Math.hypot(G.motor.pos.x - p.x, G.motor.pos.z - p.z))} m away` : '';
-    target.innerHTML = `<h3>${esc(p.name)}</h3><p>${[levels, distance].filter(Boolean).map(esc).join(' · ')}</p>${p.blurb ? `<small>${esc(p.blurb)}</small>` : ''}${route?.blocked ? '<small>Route ends at a closed passage.</small>' : ''}<button type="button" class="chart-pin" data-act="map-pin">${icon('p_quest')} Track this place</button>${manual}`;
+    const distance = route ? routeRange : G.motor ? `${Math.round(Math.hypot(G.motor.pos.x - p.x, G.motor.pos.z - p.z))} m away` : '';
+    target.innerHTML = `<h3>${esc(p.name)}</h3><p>${[levels, distance].filter(Boolean).map(esc).join(' · ')}</p>${p.blurb ? `<small>${esc(p.blurb)}</small>` : ''}${partial}<button type="button" class="chart-pin" data-act="map-pin">${icon('p_quest')} Track this place</button>${manual}`;
   }
 
   setFloor(floor: string) {

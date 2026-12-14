@@ -3,7 +3,7 @@ import { G } from '../src/core/g';
 import { Input } from '../src/core/input';
 import { skillGesture, slideGesture } from '../src/core/inputGestures';
 import { groundTravelFollow } from '../src/entities/cameraRig';
-import { distinctPins, routeInstruction, waypointRange } from '../src/ui/guidance';
+import { chartDistance, distinctPins, routeInstruction, waypointRange } from '../src/ui/guidance';
 import { enqueueNotice, isEssentialPrompt, soundBearing, threatBand, touchPads, type Notice } from '../src/ui/hudPolicy';
 
 const ready = { danger: true, ride: null, singerFight: false, whip: true, bow: true, ranged: false, skill: true, water: true, call: true, context: false } as const;
@@ -281,6 +281,17 @@ describe('touch combat and guidance', () => {
     expect(routeInstruction(pin, route)).toBe('Take the striped gate to the sand chute');
     expect(routeInstruction(pin, { ...route,blocked:true })).toBeUndefined();
     expect(routeInstruction(pin, { ...route,next:{ ...next,name:'Follow the path' } })).toBeUndefined();
+  });
+
+  it('distinguishes a partial way down from the whole road back to Per',()=>{
+    const final={x:-16,y:-12.975,z:-6,name:'Speak with Per Onnoway',floor:'surface'};
+    const next={x:-145.93,y:47.11,z:160.58,name:'Follow the open ground'};
+    const route={final,next,blocked:true,path:[next],distance:44.58};
+    const from={x:-171.76,z:193.7};
+    expect(chartDistance(route,from)).toBe('253 m away · 45 m mapped');
+    expect(chartDistance({...route,path:[],distance:0},from)).toBe('253 m away · No route mapped');
+    expect(chartDistance({...route,final:{...final,floor:'loft'}},from)).toBe('45 m mapped');
+    expect(chartDistance({...route,distance:303.8,blocked:false},from)).toBe('304 m by route');
   });
 
   it('folds repeated notices and gives a warning precedence over rewards', () => {
