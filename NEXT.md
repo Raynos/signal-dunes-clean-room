@@ -4,6 +4,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Two moving ribs](docs/look/critic/r35/across.jpg) · [One closing window](docs/look/critic/r35/vent.jpg) · [Hold still or step out](docs/look/critic/r35/rain.jpg) · [Measured shots](docs/look/critic/r35/README.md)
+
+Through `1a2a437` aim for the pale centre across the open chest. Watch the blue drain from the tips. On the sand move when the stones rise. The close view now keeps the held reticle clear. Test whether someone new recognises the end of the opening and steps free on hearing the lift.
+
 [Two clean crossings](docs/look/critic/r34/step-wide.jpg) · [Rusk in the new lens](docs/look/critic/r34/step.jpg) · [Six approaches to the same fight](docs/look/critic/r34/README.md) · [Singer on the southern bank](docs/look/critic/r33/README.md)
 
 Through `b8f06d8` wait out the false shoulder. The pennant snaps high or the heel stamps low. Slide under the first and jump over the second. The scripted route won without damage at 30, 60 and 120 Hz. Test with someone learning it by sound alone and again with the sound muted.
@@ -14,7 +18,7 @@ Through `e0a17c7` follow the Razor pennant to the pale stake or leave Marrow by 
 
 [New to the waking mountain](docs/look/critic/r32/road.jpg) · [Fighting from the ribs](docs/look/critic/r32/fall.jpg) · [The earned record](docs/look/critic/r32/README.md#a-single-save-from-the-wreck-to-the-fall)
 
-The assisted portrait run on `554e66a` finished in one game with six pilot pauses, six deaths, no Unstuck and no mid-run reload. The level 15 ledger survived credits and a fresh Continue. One control conflict prompted `0428a04`. Check the first frame after the left rib catches and the aim across to the right core.
+The assisted portrait run on `554e66a` finished in one game with six pilot pauses, six deaths, no Unstuck and no mid-run reload. The level 15 ledger survived credits and a fresh Continue. One control conflict prompted `0428a04`. The [replay of the far core](docs/look/critic/r35/README.md) isolates a further problem on that rib.
 
 ## The Roost, Marrow and the Loft
 

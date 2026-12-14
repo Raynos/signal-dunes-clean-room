@@ -709,3 +709,7 @@ Two tests in `test/combat-quiet.test.ts` put an Echo behind a block, bring it in
 #### Over the low step, under the crosscut
 
 [Same six approaches on one kit](critic/r34/README.md) · [Frame by frame](critic/r34/step-wide.jpg). The original close lock in the browser lost 150 health where a centred aim cleared the cut. The motor crossed its hard-ground stall speed on the contact tick. The new short tuck under drag ends at 280 ms, release, braking or a stop. It adds no invulnerability. A slide started 150 ms early still loses. A 210 ms answer to the final accent wins at 30, 60 and 120 Hz. The two earlier taps are unchanged. The third sound is cloth high or a heel low. Check the caption at the stumble, the low posture and the four-sided opening in the new pennant. Listen with the music on and verify that the grunt, metal and foot sounds stay distinct.
+
+#### The far heart and the lift
+
+[Measured across both ribs](critic/r35/README.md) · [Stand or step](critic/r35/rain.jpg). Separate the driver's extra compensation from the real lip of stone across the high line. Keep the original angle bonus, gravity and damage. Through `1a2a437`, all 42 alternating releases hit, and either surviving core sounds the charge. The repeat from the sand struck both crystals on one opening. Stepping out after the lift avoided the fall at full health in all three views. The final 97 checks of the mountain, route, sound and stone passed, as did type checking.
