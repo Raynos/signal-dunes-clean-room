@@ -214,9 +214,10 @@ export function fxDir(kind: string, x: number, y: number, z: number, dx: number,
   G.events.emit('fx:spawn', { kind, x, y, z, dx, dy, dz, scale });
 }
 
-export function fxBeam(kind: string, x: number, y: number, z: number, tx: number, ty: number, tz: number): void {
+export function fxBeam(kind: string, x: number, y: number, z: number, tx: number, ty: number, tz: number,
+  conductor?: GameEvents['fx:spawn']['conductor']): void {
   if (!G.events) return;
-  G.events.emit('fx:spawn', { kind, x, y, z, tx, ty, tz });
+  G.events.emit('fx:spawn', { kind, x, y, z, tx, ty, tz, conductor });
 }
 
 /** Counters for tests / the debug overlay. */

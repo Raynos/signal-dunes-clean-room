@@ -53,8 +53,8 @@ export function listeners(): Knot[] {
 function line(a:Knot, b:Knot, w:number, t:number) {
   telegraph('line',a.x,a.z,Math.hypot(b.x-a.x,b.z-a.z),t,yawTo(b.x-a.x,b.z-a.z),{w});
 }
-function beam(a:Knot,b:Knot,echo=false) {
-  fxBeam(echo?'echo_cord':'prism_arc',a.x,a.y,a.z,b.x,b.y+0.18,b.z);
+function beam(a:Knot,b:Knot,source:'palm'|'ground'|'echo'='ground') {
+  fxBeam(source==='echo'?'echo_cord':'prism_arc',a.x,a.y,a.z,b.x,b.y+0.18,b.z,source==='palm'?a:undefined);
 }
 function along(a:Knot,b:Knot,w:number) {
   return segClosest(ctx.px,ctx.pz,a.x,a.z,b.x,b.z).d < w/2+ctx.pRadius;
@@ -83,12 +83,12 @@ function light(e:Enemy) {
   telegraph('circle',s.joint.x,s.joint.z,2.13,dur);
   line(s.origin,s.joint,2.54,dur);
   line(s.joint,s.tip,2.72,dur+0.31);
-  beam(s.hand,s.joint);
+  beam(s.hand,s.joint,'palm');
 }
 
 function ground(e:Enemy) {
   const s=state(e);
-  beam(s.hand,s.joint);
+  beam(s.hand,s.joint,'palm');
   beam({x:s.joint.x,y:s.joint.y+12,z:s.joint.z},s.joint);
   fx('shock',s.joint.x,s.joint.y,s.joint.z,1.2);
   fx('glass_shards',s.joint.x,s.joint.y,s.joint.z,0.86);
@@ -109,14 +109,14 @@ function breathe(e:Enemy,dt:number) {
   G.audio?.play('hit_stone',{x:p.x,y:p.y+2,z:p.z,vol:0.82,pitch:0.7+s.stage*0.17});
   const when = dur-e.atkT+(s.stage-1)*0.68;
   line(p,s.tip,2.5,Math.max(when,dt));
-  beam({x:p.x,y:p.y+6.7,z:p.z},p,true);
+  beam({x:p.x,y:p.y+6.7,z:p.z},p,'echo');
 }
 
 function echo(e:Enemy) {
   const s=state(e);
   if(s.fired>=s.order.length || e.atkT < s.fired*0.68) return;
   const p=s.posts[s.order[s.fired++]];
-  beam({x:p.x,y:p.y+1.8,z:p.z},s.tip,true);
+  beam({x:p.x,y:p.y+1.8,z:p.z},s.tip,'echo');
   for(let j=0;j<=7;j++){
     const t=j/7,x=p.x+(s.tip.x-p.x)*t,z=p.z+(s.tip.z-p.z)*t;
     fx('sand_puff',x,G.terrain.heightAt(x,z),z,0.7+0.4*t);
@@ -195,7 +195,7 @@ export const stonesBrain:Brain={
       else if((s.next-=dt)<=0) {
         s.next=0.21;
         fx('spark',s.hand.x,s.hand.y,s.hand.z,0.36+e.actT*0.33);
-        if(e.actT>0.45)beam(s.hand,s.joint);
+        if(e.actT>0.45)beam(s.hand,s.joint,'palm');
       }
     } else if(phase===2) {
       if(a===PULSE)echo(e);

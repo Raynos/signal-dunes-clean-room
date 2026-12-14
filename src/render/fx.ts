@@ -838,7 +838,7 @@ export class Fx {
 
   // ---- events ----
 
-  spawn(kind: string, x: number, y: number, z: number, e: { dx?: number; dy?: number; dz?: number; tx?: number; ty?: number; tz?: number; yaw?: number; scale?: number; color?: number } = {}) {
+  spawn(kind: string, x: number, y: number, z: number, e: Partial<GameEvents['fx:spawn']> = {}) {
     const s = e.scale ?? 1;
     const dx = e.dx ?? 0, dy = e.dy ?? 0, dz = e.dz ?? 0;
     const hasC = e.color !== undefined;
@@ -895,7 +895,11 @@ export class Fx {
       case 'prism_arc':
       case 'echo_cord':
         if (e.tx !== undefined && e.ty !== undefined && e.tz !== undefined) {
-          this.strikeLines.add(kind==='echo_cord', x,y,z,e.tx,e.ty,e.tz);
+          this.strikeLines.add(kind==='echo_cord', x,y,z,e.tx,e.ty,e.tz,e.conductor);
+          if(kind==='prism_arc'&&y-e.ty>11&&!G.ui?.settings?.reduceMotion&&(G.ui?.settings?.flash??1)>0){
+            this.flash(e.tx,e.ty+.16,e.tz,1.17,1.18,2.76,6.4,.21);
+            this.sparks(e.tx,e.ty,e.tz,17,.55,2.05,5.85,10,0,.69,0);
+          }
         }
         break;
       case 'cantor_counter':

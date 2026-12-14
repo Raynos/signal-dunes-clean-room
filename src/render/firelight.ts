@@ -18,18 +18,30 @@ masks.magFilter = masks.minFilter = THREE.LinearFilter;
 masks.needsUpdate = true;
 export const FIRE_LIGHT = {
   uHearth: {value:points},
+  // The channel is short lived and has no baked occlusion texture.
+  uDischarge: {value:new THREE.Vector4(0,0,0,0)},
   uFireRange: {value:masks},
   uHearthCount: {value:0},
   uOilCount: {value:0},
 };
 
 export const HEARTH_PARS = /* glsl */ `
+uniform vec4 uDischarge;
 uniform vec4 uHearth[${slots}];
 uniform sampler2D uFireRange;
 uniform int uHearthCount;
 uniform int uOilCount;
 vec3 firelight(vec3 p, vec3 n){
   vec3 light = vec3(0.);
+  if(uDischarge.w>0.){
+    vec3 toArc=uDischarge.xyz-p;
+    float d2=dot(toArc,toArc);
+    if(d2<25.){
+      float fall=1.-smoothstep(1.,25.,d2);
+      float face=clamp(.19+.81*dot(n,toArc)*inversesqrt(.04+d2),0.,1.);
+      light+=vec3(.28,.68,1.41)*(fall*face*uDischarge.w/(d2+.74));
+    }
+  }
   for(int k=0;k<${slots};k++){
     if(k>=uHearthCount+uOilCount) break;
     bool lamp=k>=uHearthCount;

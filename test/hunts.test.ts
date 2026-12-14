@@ -549,8 +549,15 @@ describe('lightning glass and the Listeners', () => {
         expect(visual.point(name,p),name).toBe(true);
         return p.clone();
       };
-      let commit:Vector3|undefined;
+      let commit:Vector3|undefined, arcs=0;
       G.events.on('fx:telegraph',t=>{if(t.shape==='circle')commit=e.bs.origin.clone();});
+      G.events.on('fx:spawn',t=>{
+        if(t.kind!=='prism_arc'||!t.conductor)return;
+        expect(t.conductor).toBe(e.bs.hand);
+        expect(t.tx).toBe(e.bs.joint.x);
+        expect(t.tz).toBe(e.bs.joint.z);
+        arcs++;
+      });
       d.until(()=>!!commit);
       const side=e.pose.side!, lit=side>0?'r':'l', far=side>0?'l':'r';
       const hand=point('conductor_'+lit);
@@ -565,6 +572,7 @@ describe('lightning glass and the Listeners', () => {
       d.until(()=>e.atkPh===3);
       expect(e.bs.origin.distanceTo(commit!)).toBeLessThan(.001);
       expect(e.castFocus).toBeUndefined();
+      expect(arcs).toBeGreaterThan(1);
       expect(e.bs.hand.distanceTo(hand)).toBeGreaterThan(1);
       expect(d.received).toBe(0);
       d.frame(Math.ceil(hz*.45));

@@ -135,6 +135,8 @@ export interface GameEvents {
     dx?: number; dy?: number; dz?: number;
     /** Target point for beams / tracers. */
     tx?: number; ty?: number; tz?: number;
+    /** Optional moving origin of a discharge. The grounded end stays fixed. */
+    conductor?: Readonly<Vec3Like>;
     yaw?: number; scale?: number; color?: number;
   };
   /**
