@@ -1,0 +1,168 @@
+{
+  "size": [
+    402,
+    874
+  ],
+  "input": "assisted native touch",
+  "chapters": {
+    "main_01_dead_air": {
+      "utc": "2026-12-14T02:22:51.974Z",
+      "level": 1
+    },
+    "main_02_lastwater": {
+      "utc": "2026-12-14T02:23:42.392Z",
+      "level": 2
+    },
+    "main_03_first_voice": {
+      "utc": "2026-12-14T02:25:17.947Z",
+      "level": 3
+    },
+    "main_04_bones": {
+      "utc": "2026-12-14T02:34:53.692Z",
+      "level": 5
+    },
+    "main_05_undertow": {
+      "utc": "2026-12-14T02:47:17.982Z",
+      "level": 7
+    },
+    "main_06_third_voice": {
+      "utc": "2026-12-14T02:49:36.558Z",
+      "level": 9
+    },
+    "main_07_hollow_banner": {
+      "utc": "2026-12-14T02:57:40.388Z",
+      "level": 11
+    },
+    "main_08_undercroft": {
+      "utc": "2026-12-14T03:00:42.330Z",
+      "level": 13
+    },
+    "main_09_mountain_walks": {
+      "utc": "2026-12-14T03:12:15.813Z",
+      "level": 14
+    },
+    "main_10_long_signal": {
+      "utc": "2026-12-14T03:12:48.311Z",
+      "level": 15
+    }
+  },
+  "ledger": {
+    "level": 15,
+    "elapsed": 2897.127557720009,
+    "deaths": 2,
+    "roadSaves": 0,
+    "shards": 0,
+    "tablets": 0,
+    "vistas": 5,
+    "caches": 0,
+    "hunts": 0,
+    "sideStories": 0,
+    "oldSalt": false
+  },
+  "recordChecks": 4,
+  "builds": [
+    "4522a06",
+    "676ca7e"
+  ],
+  "continued": [
+    "2026-12-14T02:41:27.337Z",
+    "2026-12-14T02:44:52.305Z",
+    "2026-12-14T03:03:02.671Z",
+    "2026-12-14T03:24:34.765Z"
+  ],
+  "deaths": [
+    [
+      "spire_fight",
+      "Felled by Dust Jackal"
+    ],
+    [
+      "cores",
+      "Felled by Fulgurite Golem"
+    ]
+  ],
+  "stops": [
+    [
+      "2026-12-14T02:26:26.164Z",
+      "No quest progress across 52 seconds at razor: Climb to the Razor's Edge."
+    ],
+    [
+      "2026-12-14T02:31:08.034Z",
+      "No quest progress across 52 seconds at spire_fight: Expose the buried keyway."
+    ],
+    [
+      "2026-12-14T02:36:34.399Z",
+      "No quest progress across 52 seconds at ysolde: Speak with Kite-Mother Ysolde."
+    ],
+    [
+      "2026-12-14T02:37:49.391Z",
+      "No quest progress across 52 seconds at barbs: Collect barbs from nests or the defended Rib Walk."
+    ],
+    [
+      "2026-12-14T02:44:10.953Z",
+      "Input.dispatchTouchEvent: Session with given id not found."
+    ],
+    [
+      "2026-12-14T03:01:50.653Z",
+      "No quest progress across 52 seconds at tremor: Speak with Per Onnoway."
+    ],
+    [
+      "2026-12-14T03:07:01.364Z",
+      "No quest progress across 52 seconds at loft: Clear the Choir Loft."
+    ],
+    [
+      "2026-12-14T03:20:01.689Z",
+      "The mount cannot leap off for the next approach."
+    ]
+  ],
+  "supervisedPauses": [
+    "Glasslings",
+    "Singer south of Lastwater"
+  ],
+  "unstuckTaps": [
+    [
+      85.68,
+      -66,
+      163.62
+    ],
+    [
+      74,
+      -68,
+      156
+    ]
+  ],
+  "cantor": {
+    "ringJumpInputs": 2,
+    "freeArmLashInputs": 4
+  },
+  "ledges": [
+    "rib_r",
+    "cleft_r",
+    "cheek_r",
+    "brow_r",
+    "shoulder_r",
+    "saddle_r",
+    "gap"
+  ],
+  "firstEnding": "2026-12-14T03:23:49.396Z",
+  "credits": [
+    {
+      "action": "finished roll",
+      "area": "Lastwater",
+      "position": [
+        -11.51,
+        -13.02,
+        52.4
+      ]
+    },
+    {
+      "action": "button",
+      "area": "Redwall",
+      "position": [
+        167.33,
+        -4.46,
+        -15.74
+      ]
+    }
+  ],
+  "continuedStop": "rest_pulpit_delivery"
+}

@@ -19,3 +19,15 @@ node tools/look/lenses.mjs --views l,p,d --pair --profile --audit-dunes proof/wo
 ```
 
 Nine poses at each size, zero differing scene pixels. The peak landscape shot used 184 draws and 575,968 triangles. Portrait peaked at 134 draws and 414,070 triangles. These counts cover the fixed views only.
+
+## What the ledger leaves out
+
+[Ending, credits and reopened ledger](ledger.jpg) · [Route and interruptions](touch.json)
+
+The ledger reads **48m 17s**, level 15, two falls, five vistas and zero wagons saved. The complete character went from New to the final dialogue. The pilot saw the same values on first completion and after the credit roll, then again on Continue and after closing the credits early. The recorded journey time excludes pauses. The two recorded deaths were a Dust Jackal after the Erg guards and a Fulgurite Golem at Glass. An Unstuck return inside the Loft does not count as a death.
+
+This run started on `4522a06` and resumed on `676ca7e` after the Kite Migration shader failure. The same profile survived that restart, a browser disconnect near Marrow and a return to the top of the windlass. The pilot needed new approaches at the camel pen, the Erg keyway, Ysolde's ledge, the three golems and the west side of Lastwater. The change from legs to chest briefly owns the camera and hides the leap control. The pilot now waits for the deck to return.
+
+* The windlass came back up when the landing filled with pursuers from the approach. Continue cleared the patrol. In `ee7f76d` ground pursuit expires after a sustained vertical escape. Mounted enemies now check the width of their bodies against the cliff and steer home. The occupied landing still sends a rider back up.
+* The pilot cleared the Loft parapet from the high landing with just one of five kills. It reached the locked bronze gate from the wrong side. Two taps on Unstuck returned it to the last checkpoint. In `4d8ca64` the gate lifts from below, then shuts after the player crosses. The Cantor sleeps until the real third chord. The new route passed at 30, 60 and 120 Hz in the motor tests.
+* The first credits ended beside Imra in Lastwater. Continue loaded the previous rest at the foot of the Pulpit. The illustrated ledger is identical at both locations. The position in the trace is the reliable evidence of the discrepancy.
