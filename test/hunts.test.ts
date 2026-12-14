@@ -469,6 +469,25 @@ describe('the answering howl', () => {
     expect(pack.every((h:any)=>!h.alive)).toBe(true);
   });
 
+  it.each([30,60,120])('the open flank answers first while its partner waits at %i Hz',hz=>{
+    d=new Duel(-202.5,-196,8,undefined,hz);
+    const e=d.spawn({id:'marrowjaw',x:-206,z:-206,yaw:Math.PI});
+    e.aimPoint(d.aim);
+    d.until(()=>e.busy==='howl',3.2);
+    const [west,east]=e.bs.listeners;
+    expect(e.bs.answer).toBe(east);
+    d.frame(Math.ceil(hz*.9));
+    expect(east.pose.beat).toBe('pack_answer');
+    expect(west.pose.beat).not.toBe('pack_answer');
+    expect(e.pose.side).toBe(-1);
+    d.until(()=>e.buffT>0);
+    expect(west.cooldown).toBeGreaterThan(1);
+    expect(e.bs.answer).toBeUndefined();
+    d.until(()=>!!(east.atk||west.atk),2.5);
+    expect(east.atk?.id).toBe('leap');
+    expect(west.atk).toBeFalsy();
+  });
+
   it('a completed Pale Howler call gives two real answers under the same attack cap', () => {
     d = new Duel(-209,-201,8);
     const e = d.spawn({id:'jackal_pale',x:-206,z:-206,yaw:Math.PI});

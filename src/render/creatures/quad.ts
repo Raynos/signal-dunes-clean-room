@@ -290,6 +290,18 @@ export class Quad extends Beast {
       default:
         break;
     }
+    if(hound && p.beat==='pack_answer' && p.dead<0){
+      // Lift the muzzle to answer, then gather low for the first leap.
+      const f=p.opening??0;
+      const up=bump(f,.35,.56,.72),brace=sstep(.65,.91,f);
+      c[C.pitch]+=.16*up-.14*brace;
+      c[C.neck]+=.73*up-.29*brace;
+      c[C.head]+=.42*up+.31*brace;
+      c[C.jaw]=.84*up+.14*brace;
+      c[C.y]+=H*(.041*up-.145*brace);
+      c[C.ear]=1-2*brace;
+      c[C.tail]+=.52*brace;
+    }
     if (camel && a !== 'sit' && this.lastAct === 'getup' && this.prevAct === 'sit') {
       // rising from the couch: haunches first
       const f = 1 - ramp(t, 0.35, 1.0), r = 1 - ramp(t, 0.0, 0.6);

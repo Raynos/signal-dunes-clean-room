@@ -622,6 +622,10 @@
 .w-lock-bracket i:last-child { right: 4px; border-width: 1px 2px 1px 0; }
 .w-grap span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 125px; padding: 2px 4px; color: #fff0d7; background: #172433dc; font: 650 11px/1.3 system-ui, sans-serif; text-align: center; }
 .w-grap span:empty { display: none; }
+/* Keep the swelling pouch visible at the centre of the locked bracket. */
+.w-grap[data-throat]::before { animation: none; box-shadow: none; border: 0; }
+.w-grap[data-throat] svg { position: absolute; bottom: calc(100% + 3px); filter: drop-shadow(0 1px 2px #181321); }
+.w-grap[data-throat] span { top: calc(100% + 4px); }
 .sd-ui[data-lash-lesson] .w-grap[data-first-load] span { display: none; }
 .sd-ui[data-lash-lesson] .w-grap[data-first-load]::before { animation: none; background: #e3c18c22; }
 .sd-ui .b-alt.lesson-ready .face { border-color: #f0ce95; box-shadow: 0 0 0 2px #e6b8744d, inset 0 0 0 1px #f4dea33d; }

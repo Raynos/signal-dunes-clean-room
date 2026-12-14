@@ -34,6 +34,8 @@ interface S {
   side: number;
   callCD: number;
   caller?: Enemy;
+  answer?: Enemy;
+  answered?: boolean;
   listeners?: Enemy[];
   dispose?: () => void;
 }
@@ -71,12 +73,20 @@ function divided(e: Enemy) {
 function scatter(e: Enemy) {
   const s = st(e);
   for (const h of s.listeners ?? []) if (h.alive) h.despawn();
-  s.listeners = undefined;
+  s.listeners = s.answer = undefined;
 }
 
 function howl(e: Enemy) {
   const s = st(e);
   s.howled = true;
+  // Pick the clear flank once. Going round a rib during the howl can
+  // spoil that line without silently handing the lunge to the other dog.
+  s.answer=undefined;
+  for(const h of s.listeners??[]) {
+    if(!h.alive || h.mode!=='combat' || h.atk || h.reactA || divided(h))continue;
+    if(!s.answer || st(h).side===s.side)s.answer=h;
+  }
+  s.answered=false;
   s.callCD = e.isElite ? 9.1 : 14;
   disengage(e);
   e.startBusy('howl', 'taunt', e.isElite ? 2.15 : 1.62);
@@ -87,6 +97,7 @@ function howl(e: Enemy) {
 
 function cutShort(e: Enemy) {
   if (e.busy !== 'howl') return false;
+  st(e).answer=undefined;
   e.react('down', e.isElite ? 2.7 : 1.65);
   e.exposedT = e.isElite ? 3.35 : 1.7;
   for (const h of st(e).listeners ?? []) {
@@ -198,8 +209,16 @@ export const houndBrain: Brain = {
     }
     if (!e.summoned && !e.isElite) spawnNear('jackal', 2, e.pos.x - e.fwdX * 10, e.pos.z - e.fwdZ * 10, 4, e);
     if (e.isElite) {
+      const s=st(e);
       e.cooldown = 0;
-      st(e).side *= -1;
+      if(s.answer?.alive) {
+        e.cooldown=.6;
+        for(const h of s.listeners??[])if(h.alive){
+          h.cooldown=h===s.answer ? 0 : Math.max(h.cooldown,1.1);
+        }
+      }
+      s.answer=undefined;
+      s.side *= -1;
     }
     fx('dust_ring', e.pos.x, e.groundY, e.pos.z, 1);
   },
@@ -228,6 +247,19 @@ export const houndBrain: Brain = {
       e.moveTo(ctx.px + (ax / d) * 7, ctx.pz + (az / d) * 7, e.stats.run * 0.8, 1);
       return;
     }
+    if(s.caller?.busy==='howl' && st(s.caller).answer===e) {
+      // Gather beside the caller, facing into the opening. Keep a
+      // visible separation between the throat and the answering head.
+      disengage(e);
+      const a=s.caller;
+      const dx=e.pos.x-a.pos.x,dz=e.pos.z-a.pos.z;
+      const rx=Math.cos(a.yaw),rz=-Math.sin(a.yaw);
+      const flank=(dx*rx+dz*rz<0?-1:1)*2.56;
+      const x=a.pos.x+a.fwdX*2.6+rx*flank,z=a.pos.z+a.fwdZ*2.6+rz*flank;
+      e.moveTo(x,z,e.stats.run*.83,.61);
+      e.facePlayer(7);
+      return;
+    }
     if (s.caller && (s.caller.busy === 'howl' || e.cooldown > 0)) {
       disengage(e);
       e.ring(6.5, e.stats.run * 0.85, 0, ctx.yaw + s.side * 1.85);
@@ -254,13 +286,26 @@ export const houndBrain: Brain = {
 
   tick(e, dt) {
     const s = st(e);
+    if(s.caller) {
+      const a=s.caller;
+      const listening=a.busy==='howl' && st(a).answer===e && !e.atk && !e.reactA && !divided(e);
+      e.pose.beat=listening?'pack_answer':undefined;
+      e.pose.opening=listening?Math.min(1,a.busyT/a.busyDur):0;
+      if(listening && !st(a).answered && a.busyT>=1.19){
+        st(a).answered=true;
+        G.audio?.play('jackal_growl',{x:e.pos.x,y:e.pos.y,z:e.pos.z,pitch:1.34,vol:.94});
+        fx('sand_puff',e.pos.x+e.fwdX*.28,e.groundY,e.pos.z+e.fwdZ*.28,.67);
+      }
+    }
     if (!e.isElite && !e.rare) return;
     if (e.mode === 'return' && s.listeners) scatter(e);
     s.callCD -= dt;
     const swelling = e.busy === 'howl';
     e.weakOpen = swelling || e.exposedT > 0 || e.atkPh === 3;
     e.pose.beat = swelling ? 'pack_call' : e.atk?.id;
-    e.pose.side = s.side;
+    const h=s.answer;
+    e.pose.side = swelling && h?.alive
+      ? Math.sign((h.pos.x-e.pos.x)*Math.cos(e.yaw)-(h.pos.z-e.pos.z)*Math.sin(e.yaw)) : 0;
     e.pose.opening = swelling ? Math.min(1, e.busyT * 2.2) : +e.weakOpen;
     if (swelling) e.facePlayer(3);
   },

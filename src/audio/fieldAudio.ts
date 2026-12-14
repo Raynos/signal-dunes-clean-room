@@ -24,8 +24,8 @@ const BY_KIND: Record<string, Tell> = {
   rusk_heel: ['tell_saddle', 'Rusk draws his heel back', 70],
   rusk_feint: ['tell_rusk_feint', 'Rusk draws breath and shuts his guard', 77],
   rusk_return: ['tell_saddle', 'Rusk shifts his weight', 77],
-  stoop: wing, dive: wing, swoop: wing, pack_pounce: ['tell_snort', 'A pack growl gathers', 70],
-  charge: snort, recharge: snort,
+  stoop: wing, dive: wing, swoop: wing, pack_pounce: ['tell_hound', 'A pack growl gathers', 70],
+  snap: ['tell_hound', 'A jackal snaps its jaws', 70], charge: snort, recharge: snort,
   prism_charge: prism, listener_pulse: ['tell_listener', 'A hollow pulse from the Listeners', 105],
   deadeye_glint: ['tell_glint', 'The rifle lock clicks twice', 112],
   aimshot: ['tell_glint', 'A rifle bolt closes', 104],
@@ -35,7 +35,7 @@ const BY_KIND: Record<string, Tell> = {
 };
 
 const BY_BODY: Record<string, Tell> = {
-  crawler: claw, hound: snort, flyer: wing, humanoid: hand, shooter: draw, rider: hoof,
+  crawler: claw, hound: ['tell_hound', 'A jackal gathers to leap', 70], flyer: wing, humanoid: hand, shooter: draw, rider: hoof,
   brute: stone, charger: snort, burrower: fin, caster: prism,
 };
 

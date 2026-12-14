@@ -477,6 +477,7 @@ export class WorldUI {
     const choice = (G.combat as Combat | undefined)?.lash.choice;
     const firstLoad = choice?.anchor?.id === 'nettle_load';
     this.grap.toggleAttribute('data-first-load', firstLoad);
+    this.grap.toggleAttribute('data-throat',!!choice?.anchor?.id.startsWith('throat_'));
     if (firstLoad && this.ui.root.hasAttribute('data-lash-lesson')) this.lessonGrip = { x:this.sx, y:this.sy };
     this.grappleLabel.set(hint);
     const tf = `translate3d(${this.sx.toFixed(1)}px,${this.sy.toFixed(1)}px,0)`;

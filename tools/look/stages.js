@@ -4384,3 +4384,51 @@ MEDIA_SHOTS.push({
     return {...sample,orbit:this.orbit.splice(0)};
   },
 });
+
+// Take the same place across the rib twice. Either let the answer through
+// or tap the actual lash button while the raised throat is offered.
+for(const cut of [false,true])MEDIA_SHOTS.push({
+  id:cut?'play/short-howl':'play/long-howl',hour:'golden',shake:true,keep:true,
+  sequence:[12,39,53,68,84,92,96,102,120,143,163,179,208,238,252,270],
+  async setup(M,A){
+    const g=A.g,x=-202.5,z=-196;
+    seedCombatRolls(g.rpg);
+    A.level(8,false);
+    g.rpg.heal(g.rpg.maxHp);
+    if(!g.rpg.equipped.whip){g.rpg.addItem('whip_drover');g.rpg.equip('whip_drover');}
+    const yaw=A.face(x,z,-206,-206);
+    A.place(x,z,yaw);
+    g.cam.snap(yaw,-.14);
+    await M.frames(16);
+    this.start=g.time.frame;
+    const e=this.enemy=A.spawn('marrowjaw',-206,-206,{yaw:Math.PI,level:8,aggro:true});
+    if(!e?.visual)throw Error('Marrowjaw missing');
+    await M.frames(3);
+    if(!g.combat.lockOn(e))throw Error('No lock');
+    this.events=[];
+    g.events.on('combat:hit',h=>{if(h.target===g.player)this.events.push([g.time.frame-this.start,h.amount,h.attacker?.id]);});
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const n=g.time.frame-this.start;
+      if(e.busy==='howl')this.began??=n;
+      if(g.combat.lashHint==='Silence')this.offer??=n;
+      const press=cut&&!this.tap&&this.offer&&n-this.offer>=36&&g.combat.lashHint==='Silence';
+      if(press)this.tap=n;
+      g.input.virtualPress('alt',!!press);
+      if(e.exposedT>0)this.cutAt??=n;
+      if(e.buffT>0)this.answered??=n;
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,e=this.enemy;
+    const n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    const pack=(e.bs.listeners??[]).map(h=>({p:h.pos.toArray(),beat:h.pose.beat,act:h.pose.action,
+      back:h.bs.backoff,side:h.bs.side,atk:h.atk?.id}));
+    if(frame===120 && (cut ? !this.cutAt || !pack.every(h=>h.back>2) : !pack.some(h=>h.beat==='pack_answer')))throw Error('Wrong pack response '+JSON.stringify(pack));
+    if(frame===270 && (cut ? this.answered || this.events.length : !this.answered))throw Error('Wrong call outcome');
+    return {frame,pack,hp:g.rpg.hp,hint:g.combat.lashHint,hits:this.events,call:this.began,offer:this.offer,
+      tap:this.tap,cut:this.cutAt,answer:this.answered,busy:e.busy,side:e.pose.side,mouth:e.weak?.center.toArray(),
+      pose:e.pose.action,signal:e.pose.beat,pos:e.pos.toArray()};
+  },
+});

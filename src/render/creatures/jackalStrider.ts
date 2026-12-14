@@ -1,6 +1,7 @@
 // Dust Jackal (hound) and Horned Strider (charger): geometry and proportions.
 
 import { Geo, R, cachedModel, mixc, shadec, sstep, type BeastModel, type Ring, type V3 } from './beastKit';
+import { jawMantle, Marrowjaw } from './marrowjaw';
 import { QB, Quad, quadLeg, quadRig, spineSkin, type QuadSpec } from './quad';
 
 // ---------------------------------------------------------------------------------------------
@@ -96,7 +97,9 @@ function buildJackal(v: JackalVariant): BeastModel {
       g.shard([0, y - 0.02, z], [0, y + h, z + 0.07 + h * 0.4], 0.02, C.mane, z < -0.33 ? QB.neck2 : spineSkin(S, z), { sides: 3, col1: pale ? 0xe8e2d4 : 0x6a5a4a, flatX: 0.5 });
     }
   }
+  const rig=quadRig(S);
   if (v === 'marrowjaw') {
+    jawMantle(g,rig);
     // skull plate over the snout, tusks, a collar of ribs
     g.tube([
       R([0, 0.812, -0.55], 0.062, 0.03, 0xd8cdb4, QB.head),
@@ -116,7 +119,7 @@ function buildJackal(v: JackalVariant): BeastModel {
     for (const s of [-1, 1]) g.blob([s * 0.05, 0.813, -0.604], 0.009, 0.009, 0.01, 0xff5030, QB.head, 5, 3, { glow: () => 1 });
   }
   return {
-    geometry: g.build(), rig: quadRig(S),
+    geometry: g.build(), rig,
     mat: { kind: 'hide', glow: pale ? [6, 1.2, 0.5] : [4.5, 2.6, 0.7], glowBase: 0.7, glowPower: 1.2, detail: 5, detailAmt: 0.3, dustY: 0.16 },
     points: { center: [QB.body, [0, 0, 0]], head: [QB.head, [0, 0, -0.08]], weak: [QB.head, [0, 0, -0.08]], back: [QB.body, [0, 0.12, 0]], muzzle: [QB.head, [0, -0.02, -0.28]] },
     radius: 0.5, height: 1.0,
@@ -126,7 +129,8 @@ function buildJackal(v: JackalVariant): BeastModel {
 export function makeJackal(o: { rare?: boolean; elite?: boolean; scale?: number; seed?: number }): Quad {
   const v: JackalVariant = o.elite ? 'marrowjaw' : o.rare ? 'pale' : 'base';
   const model = cachedModel(`jackal:${v}`, () => buildJackal(v));
-  return new Quad(model, JACKAL, (o.scale ?? 1) * (o.elite ? 1.5 : o.rare ? 1.12 : 1), o.seed ?? 1);
+  const Actor=o.elite?Marrowjaw:Quad;
+  return new Actor(model, JACKAL, (o.scale ?? 1) * (o.elite ? 1.5 : o.rare ? 1.12 : 1), o.seed ?? 1);
 }
 
 // ---------------------------------------------------------------------------------------------

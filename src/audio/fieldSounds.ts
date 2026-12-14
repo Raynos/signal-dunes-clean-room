@@ -82,6 +82,13 @@ export const FIELD_SOUNDS: Record<string, Recipe> = {
     scrape(s, .29, .16, 910, .89);
     knock(s, .42, 520, .078, 1);
   }),
+  tell_hound: cue(.43, 10, (s) => {
+    // A short bark falling into the scrape of the hind feet.
+    s.voice({at:0,dur:.29,f0:E.pts(0,194,.043,357,.24,133),a:E.ahr(.014,.053,.21),
+      v0:[615,1150,2380],v1:[461,901,1680],vowel:E.lin(0,1,.18),breath:.28,rough:.43});
+    brush(s,.089,.25,1630,580,.64);
+    grit(s,.145,1020,.036,.6);
+  }),
   tell_snort: cue(.59, 10, (s) => {
     const half = E.ahr(.008, .14, .33);
     s.voice({ at: .045, dur: .49, f0: E.pts(0, 156, .09, 189, .38, 117), a: half, v0: [370, 1040, 1850], v1: [580, 1280, 2340], vowel: E.lin(0, .75, .32), breath: .46, rough: .32 });
