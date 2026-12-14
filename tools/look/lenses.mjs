@@ -117,32 +117,68 @@ function meter(detail=false) {
 async function auditCover(){
   const {renderer:r,render:{post},scene,camera,time}=G;
   const rt=post.sceneTarget, {width:w,height:h}=rt;
+  // WebGL copies raw RGBA16F bytes into the pixel pack buffer. A float32
+  // view would fuse adjacent channels and skip every other blue sample.
+  if(rt.texture.type!==G.THREE.HalfFloatType || rt.texture.format!==G.THREE.RGBAFormat)
+    throw Error('Expected RGBA16F scene colour');
   const saved=structuredClone(window.__sample);
   const gl=r.getContext();
   const start=time.frame;
-  const read=async show=>{
+  const read=async (show,display=false)=>{
     camera.userData.showBehindDunes=show;
     const [calls,tris]=window.__sample.total;
     post.render(scene,camera,0,time.now);
-    const values=await r.readRenderTargetPixelsAsync(rt,0,0,w,h,new Float32Array(w*h*4));
+    // On a difference, repeat both masks and compare the actual output
+    // *before* yielding the drawing buffer back to the browser.
+    let output;
+    if(display){
+      if(r.getRenderTarget())throw Error('Expected final canvas pass');
+      output=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);
+      gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,output);
+      if(!output.some((x,i)=>i%4!==3&&x>0))throw Error('Empty graded readback');
+    }
+    const values=await r.readRenderTargetPixelsAsync(rt,0,0,w,h,new Uint16Array(w*h*4));
     if(gl.getError()!==gl.NO_ERROR || !values.some((x,i)=>i%4!==3&&x>0))throw Error('Empty scene readback');
     if(time.frame!==start)throw Error('Cover audit needs a frozen pose');
     const end=window.__sample.total;
-    return {values,cost:[end[0]-calls,end[1]-tris]};
+    return {values,cost:[end[0]-calls,end[1]-tris],output};
   };
   try {
-    const all=await read(true), cropped=await read(false);
-    let changed=0,peak=0;
+    // First measure redraw drift without changing the mask. A control
+    // difference forces a fourth and fifth draw under the two masks.
+    const initial=await read(true), all=await read(true), cropped=await read(false);
+    let changed=0,peak=0,first,control=0;
+    const decode=G.THREE.DataUtils.fromHalfFloat;
     for(let k=0;k<all.values.length;k+=4){
+      if(initial.values[k]!==all.values[k]||initial.values[k+1]!==all.values[k+1]||initial.values[k+2]!==all.values[k+2])control++;
       let different=false;
       for(let j=0;j<3;j++) {
-        const delta=Math.abs(all.values[k+j]-cropped.values[k+j]);
-        if(!Number.isFinite(delta))throw Error('Non-finite scene colour');
-        if(delta){different=true;peak=Math.max(peak,delta)}
+        const a=all.values[k+j],b=cropped.values[k+j];
+        if((a&0x7c00)===0x7c00 || (b&0x7c00)===0x7c00)throw Error('Non-finite scene colour');
+        if(a===b)continue;
+        const delta=Math.abs(decode(a)-decode(b));
+        if(delta) {
+          first??={x:k/4%w,y:h-1-Math.floor(k/4/w),channel:'rgb'[j],full:decode(a),cropped:decode(b)};
+          different=true;
+          peak=Math.max(peak,delta);
+        }
       }
       if(different)changed++;
     }
-    return {full:all.cost,cropped:cropped.cost,pixels:w*h,changed,peak};
+    let repeat;
+    if(changed||control){
+      const a=await read(true,true),b=await read(false,true);
+      const count=(one,two)=>{
+        let n=0;
+        for(let i=0;i<one.length;i+=4)
+          if(one[i]!==two[i] || one[i+1]!==two[i+1] || one[i+2]!==two[i+2])n++;
+        return n;
+      };
+      repeat={full:count(all.values,a.values),cropped:count(cropped.values,b.values),
+        beforeGrade:count(a.values,b.values),display:count(a.output,b.output)};
+    }
+    const failed=changed>0 || !!(repeat && Object.values(repeat).some(n=>n!==0));
+    return {format:'RGBA16F',full:all.cost,cropped:cropped.cost,pixels:w*h,control,changed,peak,first,repeat,failed};
   }finally{
     delete camera.userData.showBehindDunes;
     Object.assign(window.__sample,saved);
@@ -275,7 +311,7 @@ try {
             }
           }
           const cover=auditDunes?await p.eval('('+auditCover.toString()+')()',30000):null;
-          if(cover?.changed)console.warn('Cover difference',name,beat,cover);
+          if(cover?.changed||cover?.control)console.warn('Cover difference',name,beat,cover);
           rolls.push({beat,...frame,camera:exposure.camera,total:exposure.total,...(cover?{cover}:{}),
             ...(probe?{passes:exposure.passes,groups:exposure.groups}:{}),...(draws?{draws:exposure.draws}:{})});
         }
@@ -303,7 +339,7 @@ try {
       }
       if(auditDunes && !shot.sequence){
         data.cover=await p.eval('('+auditCover.toString()+')()',30000);
-        if(data.cover.changed)console.warn('Cover difference',name,data.cover);
+        if(data.cover.failed||data.cover.control)console.warn('Cover difference',name,data.cover);
       }
       if(timeTiles){
         const {tileProbe}=await import('./tile-probe.mjs');
@@ -334,7 +370,7 @@ try {
       write(join(out,'lenses.json'),JSON.stringify(summaries));
       console.log(name, total.join('/'),JSON.stringify(passes),notes.join(' '));
       if(errors.length)throw Error(errors.join('\n'));
-      if(auditDunes && (data.cover?.changed || data.sequence?.some(frame=>frame.cover.changed)))throw Error('Lost visible pixels in dune audit');
+      if(auditDunes && (data.cover?.failed || data.sequence?.some(frame=>frame.cover.failed)))throw Error('Scene colour differs in dune audit');
     }catch(e){console.error('FAILED',name,String(e).slice(0,800));failed++;}
     await ab(session,'get','url');
   }
