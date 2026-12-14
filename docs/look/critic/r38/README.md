@@ -33,3 +33,15 @@ pnpm exec vitest run --maxWorkers=1 test/salt-kites.test.ts test/singer-bank.tes
 node tools/look/lenses.mjs --session salt --out shots/wind --views p,l,d --profile --pair play/salt-run reel/cradle
 node tools/look/lenses.mjs --session silk --out shots/silk --views d,p --profile --pair proof/salt-silk
 ```
+
+## On the ground again
+
+![First Sight before the peg moved, then the same crossing from the first wagon](sight.jpg)
+
+The first route passed every budget check and left the line of the sixth kite across the most important shot in the first chapter. At `bf9b80f` the last knot is tied east of the caravan. The wreck, the Salt Road and the turn at the saddle now keep the line clear of the player and the camera. Compare ticks 0, 300, 390, 480 and 580 on foot. Recheck the other end of the line on the Singer.
+
+![Holding Surge, running empty, a dive and a vault back to the ground](breath.jpg)
+
+On `90a8779` Dive and Surge have their own symbols. The full ring buys about five seconds of thrust. Use the last sliver or release early. After depletion a countdown replaces the arrow, and a held press resumes at the quarter mark. The Dive timer originally froze mid-vault and held on to 2.53 seconds of recovery while the rider was on foot. It now runs with the Singer. A landing after the timer runs out still has to reach sand. The [input test](../../../../test/singer-bank.test.ts) covers the last sliver, hold, restart, dive, launch and time on foot.
+
+`play/one-breath` prepares the saddle and delays the two automatic launches. In portrait, landscape and desktop the displayed values followed the mount, both timers cleared on leap and Dive recovered before a new mount. This test deliberately holds Surge off the route. Use it to read the controls. The [ride](wind.jpg) above follows all four credits.
