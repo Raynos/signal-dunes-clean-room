@@ -3379,3 +3379,31 @@ MEDIA_SHOTS.push({
       progress:d.chordProgress[2],complete:d.state.chords[2]};
   }
 });
+
+// Look down both arms of the market, with the live courier and walkers.
+// The plan view is for spotting leaks at the bank. Use reel/market for play.
+MEDIA_SHOTS.push({
+  id:'proof/square',hour:'golden',story:'main_03_first_voice:report',
+  sequence:['load','turn','cord','edge','trade','plan','zenith','lamps','return'],
+  async setup(M,A) {
+    await MS.lens(M,A,[-8.2,3,28],[-9,2,16],{fov:54,hero:[-8,20]});
+  },
+  async take(key,M,A) {
+    const g=A.g;
+    if(key==='zenith')await A.hour('noon');
+    if(key==='lamps')await A.hour('night');
+    const road=[[-7.94,1.78,26.15],[-5.4,.94,14.2],63];
+    const shots={
+      load:[[-7.36,.92,24.67],[-7.14,.34,23.49],49],
+      turn:road,cord:[[-7.24,1.91,26.82],[-8.74,2.26,25.38],50],
+      edge:[[-10.36,1.44,19.64],[-4.2,.55,13.4],57],
+      trade:[[.04,1.96,8.66],[-8.24,.49,18.2],64],
+      plan:[[-4.71,4.78,15.88],[-4.61,.01,14.33],81],
+      zenith:road,lamps:road,return:[[-5.2,1.9,8.24],[-7.14,1.3,23.7],60],
+    };
+    const [p,a,f]=shots[key], level=([x,y,z])=>[x,y+g.terrain.heightAt(x,z),z];
+    const pos=level(p),at=level(a),fov=f*(M.v==='p'?1.24:1);
+    M.cam({pos,at,fov});await M.step(4);
+    return {pos,at,fov,hero:g.motor.pos.toArray()};
+  },
+});

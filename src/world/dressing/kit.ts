@@ -8,6 +8,7 @@ import { avoid, openSight } from './sightline';
 export { markSightline } from './sightline';
 import { finishGrove } from './dateGrove';
 import { pavingSurface } from './pavingSurface';
+import { woodSurface } from './woodSurface';
 import type { MarketShade } from './marketShade';
 import { ceramicSurface } from './ceramicSurface';
 import { rammedEarthSurface } from './rammedEarthSurface';
@@ -530,12 +531,7 @@ ${market ? 'uniform sampler2D uMarket; uniform float uMarketBase; uniform vec3 u
     float course = smoothstep(0.42, 0.5, abs(fract(wp.y * 3.2) - 0.5));
     c = mix(c, c * vec3(0.78, 0.66, 0.56) * (1.0 - 0.35 * course), plasterGap * 0.7);
   } else if (st < 1.5) {
-    // wood: grain along v, sun-bleached on top
-    float gr = texture2D(uNoiseTex, vec2(vPUv.x * 1.9, vPUv.y * 0.09)).r;
-    float gr2 = texture2D(uNoiseTex, vec2(vPUv.x * 7.0, vPUv.y * 0.3)).g;
-    c *= 0.6 + 0.55 * gr + 0.25 * gr2;
-    c = mix(c, vec3(dot(c, vec3(0.4))) * vec3(1.1, 1.02, 0.9), 0.25 * max(wN.y, 0.0));
-    dustK = 0.7;
+    ${woodSurface}
   } else if (st < 2.5 && vPUv.x>=1023.) {
     ${pavingSurface}
   } else if (st < 2.5) {
