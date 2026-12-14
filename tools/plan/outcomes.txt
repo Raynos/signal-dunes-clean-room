@@ -1,0 +1,151 @@
+# 0 · Establish evidence|Build plan §§2 and 5. Capture the baseline and prove how the image will be compared.
+E01|D|Record the V1 camera set and renderer counts before changing geometry|tools/look/lenses.mjs|docs/look/baseline/counts-v1.json|Original build 080ac79 stays reachable in Git.
+E02|D|Capture the unattended opening failure at level one|tools/look/idle.mjs|docs/LOOK.md|The original player took a hit at 3.38 s.
+E03|D|Set an explicit render tier independently of the desktop capture viewport|src/render/renderer.ts|test/quality.test.ts|Both overrides and legacy selection passed.
+E04|D|Compare daylight choices on the same cameras|src/render/atmosphere.ts|docs/LOOK.md|The register records the three trials and the chosen light.
+E05|D|Keep the sun anchored and distinguish near and distant casters|src/render/sunDepth.ts|test/sun.test.ts|Shadow centre and direct light checks passed.
+E06|D|Simplify distant cliffs without dropping their silhouette or changing physics|src/render/geology.ts|test/geology.test.ts|Near, far, shadow and collision checks passed.
+E07|D|Compare occluded and full geometry at the same gameplay tick|src/render/duneSight.ts|docs/look/critic/r41/README.md|Matched images and implementation cost recorded.
+E08|P|Reconcile the whole runtime inventory with weaknesses, owners and proof|src/world/cast.ts|docs/look/ui-inventory.md|UI and audio have specific inventories. A single reconciled world, equipment and actor list is missing.
+E09|P|Reproduce every R1 repair case on the preserved base and the candidate|tools/look/road.mjs|docs/LOOK.md|Individual failures are recorded. A complete matched set for the 13 contracts is still due.
+
+# 1 · White shell|Game plan §§3–4 and build plan §3. One safe start, one complete fight and the systems it teaches.
+W01|D|Keep all four feeding skitters passive until provoked or approached and allow one commitment|src/enemies/director.ts|test/threats.test.ts|Pack reservation and initial feeding both passed.
+W02|D|Make cart cover stop a bite after the attacker commits|src/enemies/wreck.ts|test/wreck-fight.test.ts|Both ends of all three carts and a late sidestep were checked.
+W03|D|Teach the shallow cut with two clicks and a jump at the axle|src/enemies/brains/crawler.ts|docs/look/critic/r42/README.md|Standing cost 8 health. Jumping left 120 in all three layouts.
+W04|D|Keep reservations through the last projectile or delayed ground contact|src/enemies/tokens.ts|test/threats.test.ts|An obsolete contact cannot release a newer reservation.
+W05|D|Keep one leading hit and the same supporting surface across overlap and recenter|src/combat/wakes.ts|test/wake.test.ts|The upper strip carries the player. Reverse entry has no boost.
+W06|D|Offer the embedded claw until the creature retracts it|src/enemies/brains/clatter.ts|test/clatter.test.ts|The grip retires on return.
+W07|D|Finish Old Clatter three ways|src/enemies/brains/clatter.ts|test/clatter.test.ts|Ground, lash and bow wins passed in simulation.
+W08|D|Use a jump, slide, bank jump and lash to take a plate with touch controls|src/combat/lash.ts|docs/look/critic/r40/README.md|The assisted touch runs keep misses visible as well as successes.
+W09|D|Keep the displayed lash endpoint through small aim changes and cancel unspent casts at menus|src/combat/lash.ts|test/lash.test.ts|A centred ledge, a rider and a plate have separate checks.
+W10|D|Count a real dodge once while rejecting a wide miss|src/combat/evade.ts|test/evade.test.ts|Strider and projectile cases passed.
+W11|D|Move the courier through a crossing cut and put the vault and slam back on support|src/combat/footwork.ts|test/footwork.test.ts|Scimitar, knives, spear and maul share the check.
+W12|D|Carry the courier’s hands, feet, cloth and face through a turn and a moving climb|src/entities/humanoidAnim.ts|test/courier.test.ts|Grip, sole, eyes, scarf and Heart placement passed.
+W13|P|Keep the target and courier readable through a full close orbit against cover|src/entities/cameraArm.ts|docs/look/critic/r42/README.md|The second turn at the axle still crowds the courier. See B01.
+W14|P|Demonstrate that a new player can explain the bank and find a different rematch route|src/combat/wakes.ts|docs/look/critic/r40/README.md|There are multiple scripted answers. Independent discovery is still open.
+
+# 2 · Home and the road|Game plan §§5, 7 and 9. Chapters I and II, daily work and the first public emergency.
+H01|D|Keep the title clear of the spire, hood and boots across aspect ratios|src/entities/titleLens.ts|test/titleLens.test.ts|The framing matrix passed.
+H02|P|Show a real loading scene, accept input during startup and recover from failed boot|src/main.ts|docs/look/ui.md|The loading experience exists. Cold, warm and forced failure on the candidate still need a single record.
+H03|D|Chapter I. Return to Imra without routing bystanders into combat|src/worldlogic/routes.ts|test/routes.test.ts|The opening path and Imra approach passed.
+H04|D|Chapter II. Take the guide from Rahe to Nettle and recover it after an interruption|src/worldlogic/life.ts|test/life.test.ts|Bayu recovers the job after conversation.
+H05|D|Show a working pool and a delivery while four workers move at least five metres|src/worldlogic/life.ts|test/life.test.ts|The worker and water delivery test passed.
+H06|D|Pour from Fenn’s hand only when the jug reaches the cup|src/render/fennPose.ts|test/pour.test.ts|A missed cup and upright jug stay dry.
+H07|D|Read the four routes, working lamps and changing bounty notices in the market|src/world/dressing/town.ts|docs/look/critic/r32/README.md|Day and night views and a claimed notice are recorded.
+H08|D|Reflect a moving figure at the water and clear it when the figure leaves|src/world/dressing/poolReflection.ts|test/reflected-pool.test.ts|The current skeleton and the following empty frame were checked.
+H09|D|Cancel held actions across menus, remapping and disconnection|src/core/input.ts|test/ui-input.test.ts|No stale charged release on the checked boundaries.
+H10|P|Reach the watch-post, range, shop and pen unassisted while retaining the tracked route|src/worldlogic/routes.ts|docs/look/critic/r18/README.md|A first visit by an agent and assisted journeys exist. A fresh player on the candidate is still due.
+H11|P|Finish all four town entrances and trade prompts in a moving crowd|src/worldlogic/interact.ts|test/routes.test.ts|Route checks exist. Exercise all vendor approaches from both sides of traffic.
+H12|P|Turn, speak and return every resident to interrupted work within the specified timing|src/worldlogic/life.ts|test/life.test.ts|Brask returns to the counter. The timing survey across the cast is incomplete.
+H13|P|Verify chart, aim toggles, moving target and tracking changes on both touch layouts|src/ui/screens.ts|docs/look/ui.md|Several browser paths pass. The complete rotation and moving-target matrix is due.
+H14|P|Recognize, join and change the outcome of a public rescue on first sight|src/quests/caravanEvent.ts|test/aftermath.test.ts|The state changes are tested. Sight recognition and physical intervention need wider play.
+
+# 3 · The whole west|Game plan §§5–7. Cross the Erg, reach Marrow and ride the Singer.
+T01|D|Outrun a runner at a trot and slide along a rail without a combat unseat|src/mounts/camel.ts|test/mounted-road.test.ts|Patience gathers for the gallop and braces at a wall.
+T02|D|Ride the Bone Road to the Razor and take either downhill exit|src/world/razorTrail.ts|test/razor-road.test.ts|The ride and dismount passed at three simulation rates.
+T03|D|Earn the Threadneedle launch once after a deliberate slide|src/quests/journey.ts|test/progression.test.ts|The arch grants credit only on the slide route.
+T04|P|Test side entries, halfway starts, early launches, failed landings and clean runouts on every major face|src/entities/playerMotor.ts|test/razor-road.test.ts|The Razor is covered in part. No survey of every major face yet.
+T05|P|Retry Dry Run mounted after death, timeout, dismount, save and Continue|src/quests/journey.ts|docs/look/story.md|The race and ride gate exist. Verify the complete retry matrix.
+T06|D|Chapter III. Pull to the Erg by all three rings and release an interrupted catch|src/world/ergHaulway.ts|test/erg-haulway.test.ts|The real lash and deck approach passed.
+T07|D|Restore the surviving Erg guards and teach Signal Burst from the first Voice|src/quests/questSystem.ts|test/progression.test.ts|Resume and legacy Voice cases passed.
+T08|D|Turn Greyfin at the shelf while the false ripple goes through|src/enemies/brains/burrower.ts|docs/look/critic/r39/README.md|The shelf and open-sand control have separate captures.
+T09|D|Split Marrowjaw’s flank and cut the answering howl short with the lash|src/enemies/brains/hound.ts|test/hunts.test.ts|The summoned pair backs off when the howl breaks.
+T10|D|Escape Mother Carrion’s committed dive through the eye socket|src/enemies/brains/flyer.ts|test/hunts.test.ts|The swing avoids the hit. The stationary control takes damage.
+T11|D|Chapter IV. Cross the Roost, descend the hoist and reach the Marrow socket|src/world/roostDescent.ts|test/roost-descent.test.ts|East approach, west decks and dry lantern stair passed in simulation.
+T12|D|Defend Marrow through the watch change without losing a live wave|src/quests/questSystem.ts|test/marrow-defence.test.ts|Both orders of approach passed with and without the first Voice.
+T13|D|Chapter V. Board from multiple approaches and credit the first climb outside the old Cradle marker|src/mounts/singer.ts|test/singer-landing.test.ts|Boarding approaches and the climb credit passed. See also the missed-call retry in the progression suite.
+T14|D|Steer, dive, breach and refill a breath on the moving saddle|src/mounts/singer.ts|test/singer-bank.test.ts|The rider returns to one surface ride.
+T15|D|Suppress ambient combat while the rider boards and returns control|src/enemies/director.ts|test/threats.test.ts|The threat director protects the interval from call through handback.
+T16|D|Read the bend from the saddle while the kite tails move in the wind|src/world/dressing/saltKites.ts|docs/look/critic/r38/README.md|The route has six fixed-length wind kites. The view from First Sight was checked again.
+T17|P|Follow a full western collecting route, voluntary dismount and return to the wreck with normal input|src/mounts/singer.ts|docs/look/critic/r37/README.md|The campaign passes through the west. A continuous optional circuit remains.
+
+# 4 · Storm and stone|Game plan §§4–6. Chapters VI and VII, the five eastern hunts and the remaining combat checks.
+S01|D|Chapter VI. Set any one of three Glass conductors and keep the chosen branch across a reload|src/quests/questSystem.ts|test/progression.test.ts|The strike arrives at the selected end.
+S02|D|Connect the conductor core to both arms in the world|src/world/glassCircuit.ts|test/glass-circuit.test.ts|All three branches are traced.
+S03|D|Break one of Old Longhorn’s horns and leave the other shoulder protected|src/enemies/brains/charger.ts|test/hunts.test.ts|Both sides passed.
+S04|D|Step across the Prism Tyrant’s fork to expose the far side|src/enemies/brains/stones.ts|test/hunts.test.ts|The fist, committed point and opened side passed at three rates.
+S05|D|See the lifted hand, closing fist and exposed core through the gameplay camera|src/render/creatures/beasts.ts|docs/look/critic/r43/README.md|The three layouts show the four stages.
+S06|D|Escape Deadeye Vane’s release by taking shade or swinging across the roof|src/enemies/brains/shooter.ts|test/hunts.test.ts|Two glints, exposed control and roof crossing passed.
+S07|D|Open Heartstone on the returned chord from three different Listeners|src/enemies/brains/stones.ts|test/hunts.test.ts|The echo sequence opens the stone.
+S08|D|Chapter VII. Win against Captain Rusk from the saddle catch or by bow|src/enemies/brains/rusk.ts|test/hunts.test.ts|Both wins, fleeing, the shelf intercept and the real unseat passed.
+S09|D|Use the hoof rhythm in the duel after the fall and punish a premature roll|src/enemies/brains/rusk.ts|test/gate-duel.test.ts|The early and reactive approaches have distinct results.
+S10|D|Restore the High Spire descent at a stable stop|src/worldlogic/pulpitHoist.ts|test/roost-descent.test.ts|The approach and interrupted windlass passed.
+S11|D|Give Signal Burst its actual earned reach and keep a closed vent immune|src/combat/combat.ts|test/signal-burst.test.ts|Unearned, released and cancelled casts passed.
+S12|P|Prove every mastery test for the eight kits in earned gear|src/rpg/moves.ts|test/footwork.test.ts|Melee displacement is covered. Finish the moving target and interruption cases in live play.
+S13|P|Pass by, engage, flee, lose, return and win every named hunt on one build|src/enemies/director.ts|test/hunts.test.ts|All nine have collision-checked returns. The full live matrix is incomplete.
+S14|P|Navigate a storm and both service shifts while keeping the east road open|src/worldlogic/weather.ts|docs/look/critic/r30/README.md|The Glass climb has evidence. Repeat both directions with the service routes.
+
+# 5 · A dungeon and a mountain|Game plan §§5–6. Chapters VIII through X, from the bronze gate to a playable ending.
+M01|D|Chapter VIII. Travel in both directions on the Choir stair and recover a missed landing|src/dungeon/floors.ts|test/choir-stairs.test.ts|A fall cannot skip a chord.
+M02|D|Lower the chimes once in the Hall, Stair and Loft and restore their position on Continue|src/dungeon/dungeon.ts|test/choir-release.test.ts|All three rooms passed.
+M03|D|Keep the first slain Loft guard and the first Stair Discord dead after a reload|src/quests/questSystem.ts|test/progression.test.ts|Both Loft orders and a legacy checkpoint passed.
+M04|D|Show four currents reaching the silent socket and keep the mural in reach|src/render/greatMural.ts|test/choir-art.test.ts|Measured against the chamber and actual chimes.
+M05|D|Jump the Cantor’s travelling hymn and interrupt the Echo to change the next lane|src/boss/cantor.ts|test/cantor.test.ts|The floor, reverse response and walking route passed.
+M06|D|Catch the unattended arm above the beam and open the chest on the missing fifth beat|src/boss/cantor.ts|test/cantor.test.ts|The real lash and final movement retry passed.
+M07|D|Let the player reread the mural without advancing the story twice|src/quests/questSystem.ts|test/progression.test.ts|Closing it early and rereading both passed.
+M08|D|Chapter IX. Preserve a valid early call as the mountain wakes|src/quests/questSystem.ts|test/progression.test.ts|The early rider advances after the watch.
+M09|D|Use a Singer trough at the wheel line and keep an evacuation wreck recoverable|src/quests/aftermath.ts|test/aftermath.test.ts|The early ground win, missed evacuation and delayed rescue passed.
+M10|D|Chapter X. Move off a marked fall while stationary ranged play loses|src/boss/uzurTor.ts|test/uzur.test.ts|The hit stays on the old footprint. Both stationary loadouts died.
+M11|D|Break the rear stance from below and use an actual front bank or a moving ram|src/boss/uzurTor.ts|test/uzur.test.ts|Approach speed and the interval after collision are checked.
+M12|D|Board either released rib and reach the two chest lines as the body moves|src/boss/shoulder.ts|test/uzur.test.ts|Both sides passed at multiple rates.
+M13|D|Dive through the ring or take cover in the lee and retain control on the other side|src/boss/signalSweep.ts|test/uzur.test.ts|The open hit and protected crossings differ.
+M14|D|Reach the summit gap from both long and high routes|src/boss/crown.ts|test/uzur.test.ts|Four combinations of starting side and height passed.
+M15|D|Reach the Heart in one life by two simulated ranged routes|src/boss/uzurTor.ts|test/uzur-route.test.ts|Both runs start at Pilgrim. Earned input proof is a separate check.
+M16|D|Keep the journal on the falling mountain and hold the subsequent silence|src/quests/questSystem.ts|test/progression.test.ts|A mid-fall completion cannot skip the quiet beat.
+M17|D|Complete the ten chapters in earned gear and return to Lastwater on an assisted run|src/game.ts|docs/look/critic/r37/README.md|One portrait game with four deaths, two pilot stops and a manual swap. No save edit.
+M18|P|Play from intercept to the Heart on earned gear without death, intervention or reload|src/boss/uzurTor.ts|docs/look/critic/r37/README.md|The recorded pilot needed help under the chest.
+M19|P|Restore every interruption through the finale and pay all three epilogue speakers exactly once|src/quests/questSystem.ts|test/progression.test.ts|Crown, scout, fall and mural checks exist. Finish the separate hand-in reload cases.
+M20|O|Let a fresh player solve the dungeon muted and recognize the same climb from First Sight|||Needs independent observation.
+
+# 6 · Live here|Game plan §§7 and 9. Optional roads, save integrity, consequences and reasons to come back.
+L01|D|Let a late rescue improve wagon condition and save the road|src/quests/caravanEvent.ts|test/aftermath.test.ts|Late entry and a saved result passed.
+L02|D|Recover a lost wagon after Continue, walk the crew home and pay once|src/quests/aftermath.ts|test/aftermath.test.ts|A rescued crew and a previously missed call were tested separately.
+L03|D|Let the next shift clear an ignored call and suspend calls for the evacuation|src/quests/happenings.ts|test/aftermath.test.ts|The road recovered without a second failure.
+L04|D|Warn before Glassfall and keep only cooled strikes as salvage on Continue|src/quests/happenings.ts|test/aftermath.test.ts|Hot and unstruck pieces are excluded.
+L05|P|Finish and revisit Sandstorm Front, Singer Surfaces, Kite Migration and Raider Toll|src/quests/happenings.ts|test/roost-descent.test.ts|The flock starts in its own clearing. Record each invitation, interrupted route and aftermath.
+L06|D|Hear real reports from local adventurers and get six named replies|src/worldlogic/social.ts|test/life.test.ts|Position, moving marks and stale reply checks passed.
+L07|D|Restore the clock after a story hold|src/worldlogic/weather.ts|test/life.test.ts|Daylight blends back to the running clock.
+L08|D|Have the last rope follow the loan, the rescue and the reunion on reload|src/worldlogic/sideScenes.ts|test/string.test.ts|A late return changes the last rope.
+L09|P|Resolve The Dry Run, Gut and Glass and The Proving Contract in one earned game|src/quests/content/sideQuests.ts|test/progression.test.ts|Start, movement, timeout return and material credit have tests. All three hand-ins still need live proof.
+L10|P|Revisit Water Runs Downhill, The Lost String and Count the Cutters before and after the ending|src/quests/content/sideQuests.ts|test/string.test.ts|The last rope is covered. The complete before and after set is missing.
+L11|O|Revisit A Hole in the Flag and Kite Eggs and see both personal debts resolved|||Capture the changed dialogue or action in both stories.
+L12|O|Finish Rubbings, The Vigil, The Courier and Stakes Do Not Walk before and after the fall|||Verify the late versions, the quiet Vigil and the four lasting changes.
+L13|D|Keep 40 shards, 12 tablets, 8 vistas and 20 caches and record the Hidden Pool lead|src/quests/content/collectibles.ts|test/progression.test.ts|The set totals and one secret leading to another passed.
+L14|P|Find each kind without guidance and play the assembled Voice fragment|src/quests/collectibles.ts|test/progression.test.ts|The set is present. Test the natural leads and the playback on a collected save.
+L15|D|Award real evade and wake credit and prevent duplicate bounty payment|src/quests/bounties.ts|test/progression.test.ts|The hostile source, physical support and material turn-in are checked.
+L16|P|Exercise all eight rotating contracts and the nine repeat clauses with visible rewards|src/quests/bounties.ts|test/progression.test.ts|Individual clauses pass. Complete the rotation and inspect repeat rewards on the courier.
+L17|D|Charge only for successful crafts and protect earned equipment when all slots are full|src/rpg/crafting.ts|test/progression.test.ts|Recipe, pickup and material proofs passed.
+L18|D|Reach level 15 on required chapter grants before the final payout|src/quests/xp.ts|test/memories.test.ts|The first nine chapters suffice. See M17 for an earned run.
+L19|P|Compare actual prices, earnings and upgrade pace for three levels of exploration|src/rpg/shops.ts|docs/look/story.md|The two earned ledgers omit the completionist route.
+L20|D|Preserve progress across changed terrain and leave a newer save untouched|src/rpg/save.ts|test/save.test.ts|The stamp mismatch discards stale placement.
+L21|D|Keep real inventory and the ending on memory win, defeat, exit and interrupted Continue|src/rpg/trials.ts|test/memories.test.ts|The original resources and attempt count survive.
+L22|D|Finish the three-boss relay from an earned wall under one drink budget|src/rpg/trials.ts|docs/look/story.md|The recorded second attempt used one drink. A cold Continue kept the clear.
+L23|P|Audit rare variants, ordinary enemy jobs and every remaining incidental animation|src/world/cast.ts|docs/LOOK.md|Selected subjects have close and moving proof. The full ledger is due.
+
+# 7 · Independent release review|Build plan §7 and game plan §§8–10. Release requires independent evidence and owner sign-off.
+R01|D|Record all ten named moments through the gameplay lens with paired HUD and clean views|tools/look/lenses.mjs|docs/look/critic/r26/README.md|Ten consecutive 10 s takes in a prepared, silent reel.
+R02|P|Hold the 184 draw and 671k triangle phone limits, and the 600 draw and 2.65M desktop limits across stress routes|src/render/renderer.ts|docs/look/critic/r41/README.md|Per-route readings exist. Repeat the whole matrix at the release revision.
+R03|P|Keep the courier and threat readable on at least 95% of locked frames with no in-solid lens|src/entities/cameraArm.ts|test/melee-lens.test.ts|Separate encounters pass. The full route score and exception review are missing.
+R04|P|Verify hand and foot contact, fall damage and safe landings across all supports|src/entities/playerMotor.ts|test/courier.test.ts|Pose checks cover a subset. Measure the rest and inspect the 25 m fall.
+R05|P|Audit the mix, each sound ID, muted cues, first gesture and interrupted playback on the release routes|src/game.ts|test/audio-playback.test.ts|Audio gesture and restore checks passed. Listening on hardware remains.
+R06|P|Compare the shell, well and hill against registered targets, noon orbits and ordinary play|src/render/atmosphere.ts|docs/LOOK.md|Studies and comparisons exist. Finish same-build moving and still comparisons.
+R07|P|Walk every road both ways and review notice spacing, interactions and random ordinary clips|src/world/zone.ts|docs/look/story.md|Sampled routes exist. Review intervals and both directions across all roads.
+R08|O|Finish a fresh independent desktop game in earned gear on the release revision|||Include death, retries, phase restores, ending, saved return and postgame.
+R09|O|Finish a fresh game on a real phone in both orientations with a person playing|||Check first-touch audio, simultaneous actions, rotation, recovery and return.
+R10|O|Profile after 20 minutes on device, including heat, frame times, stalls, memory and input delay|||Browser draw counts alone cannot settle this.
+R11|O|Observe five new players on muted threats, repeat attempts and voluntary rematches|||Record real predictions, discoveries, misses and changed approach.
+R12|O|Pass two consecutive blind visual rounds and merge two independent reads of all 56 review criteria|||Keep the severity record and unresolved findings.
+R13|O|Complete the handoff against the exact candidate and obtain owner sign-off|||Only the owner can close this.
+
+# Next ten|The next breadth pass requested on 14 December. These upgrades overlap the work above. A done item here requires the new behavior and a recorded check.
+B01|O|Keep both bodies visible through the forced second lock at the axle|||Replay the close turn in portrait, landscape and desktop.
+B02|O|Distinguish Greyfin’s real turn from the echo with a new physical cue on the shelf|||Compare a stopped turn and an unprotected crossing.
+B03|O|Show which flank answers Marrowjaw and when the howl can be cut short|||Compare the interrupted and completed call.
+B04|O|Frame Mother Carrion’s committed dive against the Skull and the escape through the eye|||Compare a swing and a stationary landing.
+B05|O|Read Old Longhorn’s break and the exposed side at the salt pillar|||Compare the two horns after impact.
+B06|O|Read Deadeye Vane’s safe crossing from the shade at the rim|||Check the pause, cover and open lane.
+B07|O|Show the three Listener replies leading into Heartstone’s opening|||Read the order and vulnerable beat without the HUD.
+B08|O|Make a live intervention visibly change the threatened caravan before the reward|||Compare a rescue and a loss on the road.
+B09|O|Add a world cue that leads the eye to a hidden find before its prompt|||Check approach, discovery and return.
+B10|O|Show earned mastery knots on the lash and keep them through Continue|||Compare a fresh lash and earned repeats after a reload.

@@ -1,6 +1,6 @@
 # Signal Dunes V2 | The Long Signal
 
-**Master plan · 13 December 2026 · proposed against `080ac79` · [build in progress](REMASTER-PLAN.md)**
+**Master plan · 13 December 2026 · proposed against `080ac79` · [build in progress](REMASTER-PLAN.md) · [progress by outcome](V2-PROGRESS.md)**
 
 Jake's target is **9.5/10**. His first priority is **action combat and boss mastery, with traversal as a combat skill**. The picture has to be extraordinary in motion. Those are the decisions from this conversation. The designs, names for new moves, tuning numbers and milestones below are proposals. [The build and remaster plan](REMASTER-PLAN.md) gives the work order, evidence and failure rules.
 
@@ -306,4 +306,4 @@ Seven combat pads maximum. Lock is direct selection. On the crown replace an una
 
 A person starts at level 1 and reaches the end in earned gear. They can tell someone how they beat a fight, name a person they helped and recognize the hill's missing silhouette. Another player can take a different route, make different mistakes and tell a different story. The simplest road home has the same care as the most expensive fight.
 
-The technical release gates, reference comparisons, independent review and device proof are in the [build plan](REMASTER-PLAN.md). The [research notes](V2-RESEARCH.md) show why a collection of individually successful features has repeatedly fallen short. The next action on an authorized build is baseline capture, then the white shell fight. No V2 features have been implemented by this planning pass.
+The technical release gates, reference comparisons, independent review and device proof are in the [build plan](REMASTER-PLAN.md). The [research notes](V2-RESEARCH.md) show why a collection of individually successful features has repeatedly fallen short. Use the [progress board](V2-PROGRESS.md) to check the implemented features, the evidence for each and the outstanding work.

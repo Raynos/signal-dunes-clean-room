@@ -1,6 +1,6 @@
 # Signal Dunes V2 | Build and remaster plan
 
-**Build active · source baseline `080ac79` · plan `e209813` · orders 0–1 with later systems in parallel.** Read the [master plan](V2-PLAN.md) for the intended game. [Research](V2-RESEARCH.md) explains the five sibling comparisons, boss studies, ten clips and two published builds. Apply the [room note](REMASTER.md), [graphics bible](HOW-TO-GRAPHICS-BIBLE.md) and [remaster skill](../.claude/skills/remaster-room/SKILL.md) to the work.
+**Build active · source baseline `080ac79` · plan `e209813` · [progress across all eight work orders](V2-PROGRESS.md).** Read the [master plan](V2-PLAN.md) for the intended game. [Research](V2-RESEARCH.md) explains the five sibling comparisons, boss studies, ten clips and two published builds. Apply the [room note](REMASTER.md), [graphics bible](HOW-TO-GRAPHICS-BIBLE.md) and [remaster skill](../.claude/skills/remaster-room/SKILL.md) to the work.
 
 **Build goal and stop rule, 13 December.** Build the V2 master plan through completion, including the full graphics remaster and traversal combat. Protect the last **10% of weekly Codex usage** under the revised goal. Check the current weekly meter throughout the work. Consolidate branches, tests, evidence and handoff notes early enough to pause when reported usage reaches 90%. At that point stop work, leave unfinished items identified and wait for the owner's direction. A pause does not constitute sign-off.
 

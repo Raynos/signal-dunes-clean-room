@@ -1,6 +1,6 @@
 # Signal Dunes V2 · active build
 
-Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REMASTER-PLAN.md), [look and proof register](docs/LOOK.md), [combat notes](docs/look/combat.md), [world systems](docs/look/story.md) and [UI checks](docs/look/ui.md). The V1 report below is retained for its escape and save regressions. V2 is under construction.
+Start with [verified outcomes and the next ten](docs/V2-PROGRESS.md). Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REMASTER-PLAN.md), [look and proof register](docs/LOOK.md), [combat notes](docs/look/combat.md), [world systems](docs/look/story.md) and [UI checks](docs/look/ui.md). The V1 report below is retained for its escape and save regressions. V2 is under construction.
 
 ## Latest playable checkpoint
 
