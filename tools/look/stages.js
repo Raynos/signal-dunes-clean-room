@@ -3411,3 +3411,31 @@ MEDIA_SHOTS.push({
     return {pos,at,fov,hero:g.motor.pos.toArray()};
   },
 });
+
+// Board state proof. The kill is staged with an oversized hit, so these
+// frames are only evidence for the posters and the reward transaction.
+MEDIA_SHOTS.push({
+  id:'proof/posted',hour:'night',story:'main_03_first_voice:report',
+  sequence:['offered','active','ready','done'],
+  async setup(M,A){
+    A.level(5,false);
+    await MS.lens(M,A,[2.12,1.47,13.4],[2,1.42,12],{fov:53,hero:[2,14.51]});
+  },
+  async take(key,M,A){
+    const g=A.g,id='old_clatter',board=g.bounties;
+    if(key==='active'&&!board.accept(id)) throw Error('Cannot take Clatter notice');
+    if(key==='ready'){
+      const e=g.spawner.spawnElite(id);
+      e.takeDamage({attacker:g.player,kind:'arrow',amount:100000});
+    }
+    if(key==='done'&&(!board.turnIn(id)||board.turnIn(id)))throw Error('Payment count');
+    const y=g.terrain.heightAt(2,12);
+    const pos=[2.14,y+1.42,13.32],at=[2,y+1.48,12],fov=M.v==='p'?64:57;
+    M.cam({pos,at,fov});
+    await M.step(34);
+    const state=board.list().find(b=>b.id===id)?.state;
+    const post=g.scene.getObjectByName('Lastwater • witness notices');
+    if(state!==key||!post?.visible)throw Error('Expected '+key+' got '+state+' visible '+post?.visible);
+    return {pos,at,fov,state,version:post.material.map.version};
+  },
+});

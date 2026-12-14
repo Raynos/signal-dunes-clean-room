@@ -2,6 +2,8 @@ import { MeshBasicMaterial, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Area, Batch, S } from '../src/world/dressing/kit';
 import { bundles, KITCHEN, gateKitchen } from '../src/world/dressing/gateKitchen';
+import { noticeLabel, noticePages } from '../src/world/dressing/notices';
+import { ELITE_BOUNTIES } from '../src/quests/content/bounties';
 import { waterCourt } from '../src/world/dressing/lastwaterCourt';
 import { TerrainData } from '../src/world/height';
 import { POOL } from '../src/world/zone';
@@ -127,4 +129,45 @@ it('drops two working lamps above the court and releases the whole mast at the n
     }
     expect(b.icount/3).toBeLessThan(15000);
   }finally{mesh.geometry.dispose();mat.dispose();}
+});
+
+it('pins every elite on both faces, above the wood and inside the rails',()=>{
+  const a=new Area('street',101), old=new Area('street',101);
+  const g=noticePages(a);
+  try{
+    const {position:p,normal:n,uv}=g.attributes;
+    const seen=[new Set<number>(),new Set<number>()];
+    let width=0, bottom=3, top=0, clearance=1, facing=1;
+    for(let i=0;i<p.count;i++){
+      const side=p.getZ(i)>0?1:0;
+      const col=Math.floor(uv.getX(i)*3), row=Math.floor((1-uv.getY(i))*3);
+      seen[side].add(col+row*3);
+      width=Math.max(width,Math.abs(p.getX(i)));
+      bottom=Math.min(bottom,p.getY(i));
+      top=Math.max(top,p.getY(i));
+      clearance=Math.min(clearance,Math.abs(p.getZ(i)));
+      facing=Math.min(facing,n.getZ(i)*(2*side-1));
+    }
+    const all=new Set(ELITE_BOUNTIES.map((_,i)=>i));
+    expect(all.size).toBe(9);
+    expect(seen).toEqual([all,all]);
+    expect(width).toBeLessThan(1.09);
+    expect(bottom).toBeGreaterThan(.79);
+    expect(top).toBeLessThan(2.165);
+    expect(clearance).toBeGreaterThan(.052);
+    expect(facing).toBeGreaterThan(.67);
+    expect(g.index!.count/3).toBe(1728);
+    for(let i=0;i<45;i++)old.rng();
+    expect(a.rng()).toBe(old.rng());
+    expect(a.props.rng()).toBe(old.props.rng());
+  }finally{g.dispose();}
+});
+
+it('prints the unlock requirement until the hunt opens, then the payment state',()=>{
+  const b=ELITE_BOUNTIES.find(r=>r.id==='old_clatter')!;
+  expect(noticeLabel('locked',b.minLevel)).toBe('LV 2');
+  expect(noticeLabel('offered',b.minLevel)).toBe('OPEN');
+  expect(noticeLabel('active',b.minLevel)).toBe('TAKEN');
+  expect(noticeLabel('ready',b.minLevel)).toBe('CLAIM');
+  expect(noticeLabel('done',b.minLevel)).toBe('PAID');
 });

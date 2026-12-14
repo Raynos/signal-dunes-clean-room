@@ -13,12 +13,13 @@ import { catmullRom2, noise2 } from '../../core/math';
 import { WELL_RADIUS } from '../waterLevel';
 import { LASTWATER_REST, MASSIFS, POOL, ROADS, TOWN } from '../zone';
 import { massifD } from '../height';
-import { Area, Batch, M, S, DUST, boxGeo, curve, latheGeo, sheetGeo, tubeGeo } from './kit';
+import { Area, Batch, S, DUST, curve, latheGeo, sheetGeo, tubeGeo } from './kit';
 import {
   PAL, awning, banner, barrel, bunting, campfire, cart, crate, fence, goods, house, ladder, lampPost, lanternBody,
   palm, pot, potCluster, rack, rug, signpost, stall, trough,
 } from './furniture';
 import { gateKitchen, KITCHEN } from './gateKitchen';
+import { bountyBoard } from './notices';
 import { waterCourt } from './lastwaterCourt';
 import { wellSteps } from './wellSteps';
 import { sowBank } from './reedBed';
@@ -156,21 +157,7 @@ export function buildTown(parent: THREE.Object3D): Area {
       bunting(b,P[i].x,P[i].y-drop[i],P[i].z,P[j].x,P[j].y-drop[j],P[j].z,r,{ knot,hang:courtLamp });
     }
   }
-  // bounty board
-  {
-    const y0 = A.h(2, 12);
-    b.frame(2, y0, 12, 0, () => {
-      for (const sx of [-1, 1]) b.cyl(sx * 1.15, -0.3, 0, 0.06, 0.075, 2.9, { color: PAL.woodDark, surf: S.WOOD, seg: 6, ground: y0 });
-      b.box(0, 0.75, 0, 2.3, 1.5, 0.08, { color: PAL.woodPale, surf: S.WOOD, ground: null });
-      b.box(0, 2.38, 0, 2.9, 0.07, 0.75, { color: PAL.wood, surf: S.WOOD, ground: null, rx: 0.18 });
-      for (let i = 0; i < 9; i++) {
-        const px = -0.9 + (i % 5) * 0.45 + (r() - 0.5) * 0.1, py = 0.95 + Math.floor(i / 5) * 0.62 + (r() - 0.5) * 0.1;
-        b.add(boxGeo(0.3 + r() * 0.1, 0.4 + r() * 0.1, 0.012), M(px, py, -0.05, 0, 0, (r() - 0.5) * 0.25), { color: i === 2 ? PAL.madder : [0xe6d8b8, 0xd8c8a0, 0xcbb88c][i % 3], surf: S.CLOTH, ground: null, sway: 0.02 });
-      }
-      oilLantern(b, 1.15, 2.05, -0.2, 1.06, true);
-    });
-    A.solid(2, y0 + 1.1, 12, 1.2, 1.1, 0.1);
-  }
+  bountyBoard(A, parent);
   wellHead(A, masonry);
   waterCourt(A, b);
   // town signpost and notice cairn at the plaza crossing
