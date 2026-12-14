@@ -31,3 +31,20 @@ This run started on `4522a06` and resumed on `676ca7e` after the Kite Migration 
 * The windlass came back up when the landing filled with pursuers from the approach. Continue cleared the patrol. In `ee7f76d` ground pursuit expires after a sustained vertical escape. Mounted enemies now check the width of their bodies against the cliff and steer home. The occupied landing still sends a rider back up.
 * The pilot cleared the Loft parapet from the high landing with just one of five kills. It reached the locked bronze gate from the wrong side. Two taps on Unstuck returned it to the last checkpoint. In `4d8ca64` the gate lifts from below, then shuts after the player crosses. The Cantor sleeps until the real third chord. The new route passed at 30, 60 and 120 Hz in the motor tests.
 * The first credits ended beside Imra in Lastwater. Continue loaded the previous rest at the foot of the Pulpit. The illustrated ledger is identical at both locations. The position in the trace is the reliable evidence of the discrepancy.
+
+### Returning home
+
+At `3b709c0` the conversation with Imra saves Lastwater once. A fresh portrait run of the epilogue from an earned desktop checkpoint ended at (−11.54, 50.87) by the gate. The credit roll left the player there. Continue found the town stop (−8.00, 14.00). The button in the reopened credits kept the same place and all four readings of the record matched. The earlier [portrait save](touch.json) opened in Redwall at (167.33, −15.74) with the correct “Resume journey” action. The old save format cannot tell which camp was chosen after the ending. The fix leaves that decision alone. A test walks through completion, another camp, a duplicate completion event, Continue and both screens.
+
+## Through the moving lens
+
+[Per-take numbers](budget.json) · [Earlier silent film](../r26/crossings.mp4)
+
+On `63787ad` every one of the ten prepared crossings ran for 600 ticks in portrait and again in landscape. Zero camera holds and zero errors. The maxima over all 12,000 ticks were 160 draws on the moving shoulder and 638,809 triangles at Old Clatter. The phone thresholds are 184 and 671,000 respectively. These are submits and geometry counts. The clock is fixed so the run gives no frame-rate estimate.
+
+320 frozen poses also had the two additional renders described above. All 449,725,440 scene pixels matched exactly. The sand hid enough to skip at least one draw in 130 poses. The rest provide a control, including the chamber underground. In the file, `peak` and `at` give the maximum calls and triangles on ordinary ticks and the first tick of each maximum. `saved` sums the two differences over the frozen pairs in each take. No added redraw enters a gameplay tick.
+
+```sh
+node tools/look/lenses.mjs --views p,l --pair --profile --audit-dunes --out shots/budget reel/
+node tools/look/crossing-budget.mjs shots/budget
+```

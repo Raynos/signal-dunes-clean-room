@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[The full assisted portrait run](docs/look/critic/r30/README.md) · [The final climb](docs/look/critic/r30/last-climb.jpg) · [The ribs and socket](docs/look/critic/r30/wormgrave.jpg) · [All ten scenes in both orientations](docs/look/critic/r30/budget.json)
+
+The phone layout reached the ledger from New in 48m 17s of journey time with two deaths, several pauses and a rescue. The [log](docs/look/critic/r30/touch.json) identifies the two builds and the interruptions. The fixes need another continuous playthrough. The current windlass and Loft changes passed **1,136 tests in 126 files** on a clean `d880c64` checkout. Type checking and bundling passed with the 5,284.29 kB kit warning. At `3b709c0` the ending and save change passed 82 checks and type checking, a fresh ending, Continue and a previous postgame save. Keep independent players, phone GPU and long hot-device checks open.
+
+## First desktop journey
+
 [From New to the ledger](docs/look/critic/r29/README.md) · [Fourteen gameplay frames](docs/look/critic/r29/trip.jpg) · [Six difficult views](docs/look/critic/r29/lost.jpg) · [The gold grip](docs/look/critic/r29/cap.jpg) · [The fifth socket](docs/look/critic/r29/fifth.jpg) · [Cooling stone](docs/look/critic/r29/cool.jpg) · [Room compass](docs/look/critic/r29/compass.jpg)
 
 The supervised desktop playthrough on `a2d6a07` reached all ten chapters with one pause for a driver correction at the Roost. Level 15, 24m 05s, no deaths or automatic rescues and one wagon sheltered. A clean checkout through `660249a` passed 1,082 tests across 119 files and the production build including type checks. The 5,280.51 kB kit still raises a size warning. Later changes stop the ranged target indicator at the wall, cool the crown under the player's hand and put the proper floor on the compass. Check the Echo and its guard, then replay the full journey on touch.
