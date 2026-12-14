@@ -2,6 +2,7 @@
 // weight of the arms. Lightning gathers between the two prongs of a fist.
 // When the load falls, the opposite set of ribs slides off its crystal.
 import { Float32BufferAttribute } from 'three';
+import { splitCrown } from './stormCrown';
 import { Geo, RigDef, R, mixc, hash, type V3, type Skin, type BeastModel } from './beastKit';
 
 type Bind = Record<'hips'|'chest'|'head'|'alU'|'arU'|'alL'|'arL'|'llU'|'lrU'|'llL'|'lrL',number>;
@@ -99,7 +100,8 @@ export function stormglass(g:StormSkin, rig:RigDef, b:Bind, v:Cut) {
   ],{radial:6,side:[1,0,0],flat:true,cap1:.16});
   g.rock([0,2.74,-.194],.285,.261,.301,13,c.dark,b.head,{radial:9,col1:c.basalt,jitter:.12});
   // A single split visor cut under a hood. The crown has a broken tine.
-  splinter([0,3.04,-.19],[0,2.76,-.56],.116,b.head,.06,.71);
+  if(crown)splitCrown(g,b.head,splinter);
+  else splinter([0,3.04,-.19],[0,2.76,-.56],.116,b.head,.06,.71);
   for (const side of [-1,1]){
     const left=side<0,tag=left?'l':'r';
     const arm=left?b.alU:b.arU,fist=left?b.alL:b.arL;
@@ -152,14 +154,16 @@ export function stormglass(g:StormSkin, rig:RigDef, b:Bind, v:Cut) {
         [end[0]+side*.19,end[1]+.123,end[2]+.103],.063,cap,.24);
     }
     splinter(at(.35,2.37,.31),at(.58,3.21,.94),.172,b.chest,.09);
-    splinter(at(.13,2.83,-.296),at(.387,2.896,-.472),.123,b.head,0,.66);
-    splinter(at(.029,2.725,-.487),at(.24,2.795,-.449),.031,b.head,.98);
-    splinter(at(.18,2.72,-.38),at(.09,2.535,-.54),.076,b.head);
-    const height=(crown ? .79 : storm ? .55 : .38)*(left ? .82 : 1);
-    splinter(at(.06,2.86,-.093),at(.445,2.94+height,.18),.147,b.head,.161);
-    if(crown||storm){
-      splinter(at(.234,3.023,-.012),at(.691,3.21+height*.247,.041),.094,b.head,.19);
-      splinter(at(.12,2.93,0),at(.15,3.35+height*.25,.029),.062,b.head,.21);
+    if(!crown){
+      splinter(at(.13,2.83,-.296),at(.387,2.896,-.472),.123,b.head,0,.66);
+      splinter(at(.029,2.725,-.487),at(.24,2.795,-.449),.031,b.head,.98);
+      splinter(at(.18,2.72,-.38),at(.09,2.535,-.54),.076,b.head);
+      const height=(storm ? .55 : .38)*(left ? .82 : 1);
+      splinter(at(.06,2.86,-.093),at(.445,2.94+height,.18),.147,b.head,.161);
+      if(storm){
+        splinter(at(.234,3.023,-.012),at(.691,3.21+height*.247,.041),.094,b.head,.19);
+        splinter(at(.12,2.93,0),at(.15,3.35+height*.25,.029),.062,b.head,.21);
+      }
     }
 
     // The palm is a fork. The discharge starts in the small hot gap
