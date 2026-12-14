@@ -16,10 +16,14 @@ export class DuelFrame {
   private saddleLift = 0;
   private id = -1;
   private aim = new THREE.Vector3();
+  private contact?: THREE.Vector3;
+  private correction=0;
   private side = 1;
 
   reset() {
     this.weight = this.manual = this.yawVel = this.extra = 0;
+    this.contact=undefined;
+    this.correction=0;
     this.choosing=false;
     this.saddleLift=0;
     this.id = -1;
@@ -35,6 +39,8 @@ export class DuelFrame {
       this.extra = damp(this.extra,0,8,dt);
       this.yawVel = 0;
       this.id = -1;
+      this.correction=0;
+      this.contact=undefined;
       return;
     }
     const hold = (c as {aimingLash?:boolean}).aimingLash || m.state === 'grapple';
@@ -43,6 +49,7 @@ export class DuelFrame {
     this.choosing=!!hold;
     if (this.id !== enemy.id) {
       this.id = enemy.id;
+      this.correction=0;
       this.manual = this.yawVel = this.saddleLift = 0;
       this.side = Math.sign(shoulderSide) || 1;
     }
@@ -67,7 +74,9 @@ export class DuelFrame {
     delta.subVectors(this.aim,m.pos);
     const range = Math.hypot(delta.x,delta.z);
     const near = 1-smoothstep(2,8,range);
-    this.extra = damp(this.extra,1.12+Math.min(1.8,enemy.radius*.46)+near*.72,6,dt);
+    this.contact=follow>0 ? rider.castFocus : undefined;
+    const width=this.contact ? 1.54*(1-smoothstep(.54,1,G.camera.aspect))*follow : 0;
+    this.extra = damp(this.extra,1.12+Math.min(1.8,enemy.radius*.46)+near*.72+width,6,dt);
     if (follow<.001) { this.yawVel = 0; return; }
     const land = smoothstep(.72,1.35,G.camera.aspect);
     const flank = shoulderSide*Math.min(.42+.24*spread,Math.atan2(.76+land*.72+(1.56-.72*land)*spread,range*.77+.75));
@@ -88,7 +97,10 @@ export class DuelFrame {
   // Limit the finishing correction by the projected size of the frame. Let the player
   // inspect a hook or pick a different target without the lock stealing the reticle.
   compose(origin: THREE.Vector3, heading: THREE.Vector3, fov: number, dt: number) {
-    if (this.id<0 || this.choosing || this.manual>0 || dt<=0) return;
+    if (this.id<0 || this.choosing || this.manual>0 || dt<=0) {
+      if(this.choosing||this.manual>0)this.correction=0;
+      return;
+    }
     const m = G.motor;
     const wide = Math.tan(fov*Math.PI/360)*G.camera.aspect;
     const y = Math.atan2(-heading.x,-heading.z);
@@ -100,7 +112,21 @@ export class DuelFrame {
     const pan = clamp(angleDelta(y,Math.atan2(-centre.x,-centre.z)),-share,share);
     const tilt = clamp(Math.atan2(centre.y,Math.hypot(centre.x,centre.z))-p,-.26,.25);
     const factor = this.weight * (1-smoothstep(0,.32,this.manual));
-    const yaw = y+pan*factor;
+    // A sidestep changes the bearing of the charged ground faster than
+    // that of the caster. Use the spare side of the frame, never the
+    // steering yaw. Release the ground again as the ribs open.
+    const base=y+pan*factor;
+    let correction=0;
+    if(this.contact){
+      const dx=this.contact.x-origin.x,dz=this.contact.z-origin.z;
+      const bearing=angleDelta(base,Math.atan2(-dx,-dz));
+      const margin=Math.atan(wide*.655);
+      const share=Math.atan(Math.min(.24,wide*.48));
+      correction=clamp(bearing-clamp(bearing,-margin,margin),-share,share)*
+        (1-smoothstep(.99,1.42,Math.abs(bearing)));
+    }
+    this.correction=damp(this.correction,correction,this.contact?13:7,dt);
+    const yaw = base+this.correction*factor;
     const pitch = p+tilt*factor*.84;
     heading.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
   }

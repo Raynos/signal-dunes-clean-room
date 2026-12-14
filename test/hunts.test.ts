@@ -555,6 +555,7 @@ describe('lightning glass and the Listeners', () => {
       const side=e.pose.side!, lit=side>0?'r':'l', far=side>0?'l':'r';
       const hand=point('conductor_'+lit);
       expect(hand.distanceTo(e.bs.hand)).toBeLessThan(.001);
+      expect(e.castFocus).toBe(e.bs.joint);
       expect(hand.y).toBeGreaterThan(point('conductor_'+far).y+1);
       const seam=()=>point('lip_l').distanceTo(point('lip_r'));
       const closed=seam();
@@ -563,6 +564,7 @@ describe('lightning glass and the Listeners', () => {
       d.walk(0,0);
       d.until(()=>e.atkPh===3);
       expect(e.bs.origin.distanceTo(commit!)).toBeLessThan(.001);
+      expect(e.castFocus).toBeUndefined();
       expect(e.bs.hand.distanceTo(hand)).toBeGreaterThan(1);
       expect(d.received).toBe(0);
       d.frame(Math.ceil(hz*.45));

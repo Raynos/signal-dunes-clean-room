@@ -76,6 +76,7 @@ function light(e:Enemy) {
   const d=clamp(e.tdist,2.35,13);
   s.joint.set(e.pos.x+x*d,e.pos.y,e.pos.z+z*d);
   s.joint.y=G.terrain.heightAt(s.joint.x,s.joint.z);
+  e.castFocus=s.joint;
   s.tip.set(s.joint.x+x*3.8-z*s.side*4.1,e.pos.y,s.joint.z+z*3.8+x*s.side*4.1);
   s.tip.y=G.terrain.heightAt(s.tip.x,s.tip.z);
   const dur=e.windupDur(e.atk!)-e.atkT;
@@ -166,6 +167,7 @@ export const stonesBrain:Brain={
 
   attackEvent(e,a,ev) {
     const s=state(e);
+    if(ev==='recover'||ev==='interrupt'||ev==='end'||ev==='windup')e.castFocus=undefined;
     if(ev==='windup') {
       s.index++;
       s.side*=-1;

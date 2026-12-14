@@ -300,6 +300,8 @@ export class Enemy extends Actor {
   trackable = false;
   saddleOpen = true;
   lashSocket?: THREE.Vector3;
+  /** Fixed ground contact worth keeping in a locked frame until impact. */
+  castFocus?: THREE.Vector3;
 
   deadT = -1;
 

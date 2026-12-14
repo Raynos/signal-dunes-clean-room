@@ -71,7 +71,7 @@ const cradle={
 
 const glass={
   id:'reel/glass',hour:'noon',keep:true,shake:true,
-  sequence:[0,36,68,101,126,150,165,190,225,240,270,310,390,501,600],
+  sequence:[0,36,68,101,126,150,165,177,182,190,225,240,270,310,390,501,600],
   async setup(M,A){
     const g=A.g, i=g.input;
     A.level(11,false);
@@ -124,7 +124,7 @@ const glass={
       if(this.events.some(x=>x[1]==='courier'&&x[2]>0))throw Error('Caught by a branch');
     }
     return {frame,events:this.events,mode:e.mode,singer:g.singer.mode,hero:g.motor.pos.toArray(),arm:e.pose.side,enemy:e.pos.toArray(),
-      joint:e.bs.joint.toArray(),branch:e.bs.tip.toArray(),chips:g.fx.fragments.mesh.count,cast:e.atkPh,open:e.weakOpen,health:g.player.hp};
+      hand:e.bs.hand.toArray(),joint:e.bs.joint.toArray(),branch:e.bs.tip.toArray(),chips:g.fx.fragments.mesh.count,cast:e.atkPh,open:e.weakOpen,health:g.player.hp};
   },
 };
 

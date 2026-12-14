@@ -355,3 +355,36 @@ test.each([.46,1.6,2.16])('keeps the feet in frame through a mounted draw and re
     }
   }finally{G.camels=old;}
 });
+
+test.each([[.41,30],[402/874,60],[.59,120],[1.92,60]])('holds the marked glass and the moving caster on a sidestep at aspect %f and %i Hz',(aspect,hz)=>{
+  for(const sign of [-1,1]){
+    const {rig,target,look}=stage(aspect);
+    const hand=new THREE.Vector3(),torso=new THREE.Vector3(),mark=new THREE.Vector3(0,.12,0);
+    const caster=Object.assign(target,{castFocus:undefined as THREE.Vector3|undefined});
+    caster.pos.set(0,.01,-7);
+    rig.snap(0,-.1);
+    const dt=1/hz;
+    let ground=0,body=0,player=0;
+    for(let j=-hz;j<=hz*1.3;j++){
+      const u=Math.min(1,Math.max(0,j*dt-.07)),a=u*.87;
+      if(j===0)caster.castFocus=mark;
+      G.motor.pos.set(sign*Math.sin(a)*7,.01,Math.cos(a)*7-7);
+      rig.update(dt);
+      if(j<hz*.6)continue;
+      ground=Math.max(ground,Math.abs(hand.copy(mark).project(G.camera).x));
+      body=Math.max(body,Math.abs(caster.aimPoint(torso).project(G.camera).x));
+      player=Math.max(player,Math.abs(hand.copy(G.motor.pos).setY(1.12).project(G.camera).x));
+    }
+    if(process.env.LENS_TRACE)console.log({aspect,sign,ground,body,player});
+    expect(ground).toBeLessThan(.92);
+    expect(body).toBeLessThan(.68);
+    expect(player).toBeLessThan(.72);
+    const yaw=rig.yaw;
+    look.yaw=.16*sign;
+    rig.update(dt);
+    expect(rig.yaw-yaw).toBeCloseTo(.16*sign,5);
+    const aim=G.camera.getWorldDirection(hand);
+    expect(angleDelta(Math.atan2(-aim.x,-aim.z),rig.yaw)).toBeCloseTo(0,5);
+    (G.motor as PlayerMotor).dispose();
+  }
+});
