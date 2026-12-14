@@ -4592,3 +4592,64 @@ for(const path of ['high','shaded','open'])MEDIA_SHOTS.push({
       pull:this.pull,pos:e.pos.toArray(),high:this.high,state:this.state};
   },
 });
+
+// The three seats share one committed contact. Leave it on the last call.
+for(const move of [true,false])MEDIA_SHOTS.push({
+  id:move?'play/leave-chord':'play/stand-chord',hour:'golden',keep:true,shake:true,
+  sequence:[12,38,68,86,101,115,126,137,151,180,196,211,226,239,251,266,279,291,305,325,356,397],
+  async setup(M,A){
+    const g=A.g;
+    seedCombatRolls(g.rpg);
+    A.level(14,false);g.rpg.heal(g.rpg.maxHp);
+    const yaw=A.face(70,-148,62,-148);
+    A.place(70,-148,yaw);
+    g.cam.snap(yaw,-.13);
+    await M.frames(14);
+    this.start=g.time.frame;
+    this.calls=[];this.replies=[];this.hits=[];
+    g.events.on('combat:hit',h=>{if(h.target===g.player)this.hits.push([g.time.frame-this.start,h.amount]);});
+    const e=this.enemy=A.spawn('heartstone',62,-148,{level:14,yaw:-Math.PI/2,aggro:true});
+    if(!e?.visual)throw Error('Missing Heartstone');
+    await M.frames(2);
+    if(!g.combat.lockOn(e))throw Error('No lock');
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start,s=e.bs;
+      if(s.stage>this.calls.length)this.calls.push([f,s.order[s.stage-1]]);
+      if(s.fired>this.replies.length)this.replies.push([f,s.order[s.fired-1]]);
+      if(e.weak?.active)this.weak??=f;
+      g.input.virtualMove(move&&s.stage===3&&f<this.calls[2][0]+35?1:0,0);
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,e=this.enemy,s=e.bs;
+    const n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    const bones=e.visual.bones;
+    const up=[0,1,2].filter(i=>bones.find(b=>b.name==='bell'+i).scale.y>.1);
+    const core=bones.find(b=>b.name==='heart');
+    const height=core.scale.y;
+    const centre=core.getWorldPosition(e.pos.clone());
+    if(up.length!==s.stage-s.fired||height>.1!==!!e.weak?.active||
+        e.weak?.active&&centre.distanceTo(e.weak.center)>.001)throw Error('Chord drifted at '+frame);
+    if(frame===397 && (this.replies.length!==3||this.weak<=this.replies[2][0]||!this.weak||
+        this.hits.length!==+!move||this.replies.some(([f,n],j)=>n===5||n!==this.calls[j][1]||f<this.calls[j][0])))
+      throw Error('Bad chord '+JSON.stringify([this.replies,this.weak,this.calls,this.hits]));
+    return {frame,hp:g.rpg.hp,at:g.motor.pos.toArray(),hits:this.hits,calls:this.calls,replies:this.replies,up,height,
+      x:e.pos.x,z:e.pos.z,stage:s.stage,fired:s.fired,phase:e.atkPh,mark:s.tip.toArray(),
+      weak:this.weak,opening:e.weak?.center.toArray()};
+  },
+});
+
+// Staged inspection views, separate from the locked approach above.
+for(const close of [true,false])MEDIA_SHOTS.push({
+  ...MEDIA_SHOTS.find(s=>s.id==='play/stand-chord'),
+  id:close?'proof/heart-crown':'proof/listener-row',shake:false,
+  sequence:[34,82,97,109,119,133,151,184,200,245,283,330],
+  async setup(M,A){
+    await MEDIA_SHOTS.find(s=>s.id==='play/stand-chord').setup.call(this,M,A);
+    const e=this.enemy,p=e.bs.posts[1];
+    M.cam(close?{pos:[68,e.groundY+2.22,-145.77],at:[62,e.groundY+1.66,-148],fov:38}:
+      {pos:[74,p.y+5.31,-155],at:[p.x,p.y+5.24,p.z+1.1],fov:39});
+  },
+});

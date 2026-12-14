@@ -4,7 +4,8 @@ import { G } from '../src/core/g';
 import { Vector3, ShaderMaterial } from 'three';
 import { Area } from '../src/world/dressing/kit';
 import { gateSpalls } from '../src/world/dressing/redStandard';
-import { makeBrute } from '../src/render/creatures/critters';
+import { listenerVoice } from '../src/world/listenerSeats';
+import { makeCrawler, makeBrute } from '../src/render/creatures/critters';
 import { Actor } from '../src/entities/actor';
 import { SIGNAL_BURST } from '../src/rpg/moves';
 import { SPIRE_IDS } from '../src/world/zone';
@@ -661,6 +662,48 @@ describe('lightning glass and the Listeners', () => {
       expect(e.pose.side).toBe(-side);
       expect(e.weak!.active).toBe(false);
       expect(seam()).toBeLessThan(closed+.06);
+    }finally{G.visuals=old;}
+  });
+
+  it.each([30,60,120])('raises and retires each vane in the order heard across three chords at %i Hz',hz=>{
+    d=new Duel(70,-148,14,undefined,hz);
+    const old=G.visuals;
+    const visual=makeCrawler('torspawn',{elite:true});
+    G.visuals={enemy:()=>visual} as typeof G.visuals;
+    try{
+      const e=d.spawn({id:'heartstone',x:62,z:-148,yaw:-Math.PI/2});
+      const points:Vector3[]=[];
+      G.events.on('fx:spawn',h=>{if(h.kind==='listener_eye')points.push(new Vector3(h.x,h.y,h.z));});
+      const bone=(name:string)=>visual.bones.find(b=>b.name===name)!;
+      const bells=()=>[0,1,2].map(i=>bone('bell'+i).scale.y>.1);
+      for(const order of [[0,1,2],[6,4,3],[2,3,4]]){
+        d.until(()=>e.atkPh===1);
+        expect(e.bs.order).toEqual(order);
+        expect(bells()).toEqual([false,false,false]);
+        expect(bone('heart').scale.y).toBeLessThan(.01);
+        for(const j of [0,1,2]){
+          d.until(()=>e.bs.stage===j+1);
+          expect(bells()).toEqual([0,1,2].map(i=>i<=j));
+          const id=order[j],p=e.bs.posts[id];
+          expect(p.fallen).toBe(false);
+          expect(points.shift()!.distanceTo(listenerVoice(id,p.y).eye)).toBeLessThan(.001);
+        }
+        for(const j of [0,1,2]){
+          d.until(()=>e.bs.fired===j+1);
+          expect(bells()).toEqual([0,1,2].map(i=>i>j));
+          const id=order[j];
+          expect(points.shift()!.distanceTo(listenerVoice(id,e.bs.posts[id].y).cup)).toBeLessThan(.001);
+          expect(e.weak?.active).toBe(false);
+        }
+        d.until(()=>e.atkPh===3);
+        d.frame(Math.round(hz*.3));
+        const core=bone('heart').getWorldPosition(new Vector3());
+        expect(bone('heart').scale.y).toBe(1);
+        expect(e.weak?.active).toBe(true);
+        expect(core.distanceTo(e.weak!.center)).toBeLessThan(.001);
+        d.rpg.heal(d.rpg.maxHp);
+      }
+      expect(points).toHaveLength(0);
     }finally{G.visuals=old;}
   });
 

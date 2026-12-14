@@ -8,9 +8,11 @@ import { MIRROR_RADIUS, mirrorLevel } from '../waterLevel';
 import { biomeWeights, massifTopY, roadDistance, surveyHeightAt } from '../height';
 import { CLIMBS, climbFoot } from '../climbs';
 import { raycastWorld } from '../../core/physics';
-import { Area, M, S, DUST, curve, cylGeo, sheetGeo, tubeGeo } from './kit';
+import { Area, M, S, DUST, curve, sheetGeo, tubeGeo } from './kit';
 import { PAL, banner, cairn, campfire, fence, goods, lanternBody, palm, rack, reeds, signpost, tent } from './furniture';
 import { buildRoostDescent } from './roostDescent';
+import { listenerSeat } from '../listenerSeats';
+import { listenerMask } from './listenerMasks';
 import { underGate } from './redStandard';
 import { buildPulpitHoist } from './pulpitHoist';
 import { buildErgHaulway } from './ergHaulway';
@@ -142,13 +144,10 @@ function kestrelHold(A: Area) {
 
 /** Seven great seated figures, heads turned to the mountain, each with a bronze ear-horn. */
 function listeners(A: Area) {
-  const b = A.props, c = POI.listeners, t = POI.the_sleeper;
-  const face = Math.atan2(t.x - c.x, t.z - c.z);
+  const b = A.props, c = POI.listeners;
   for (let i = 0; i < 7; i++) {
-    const off = (i - 3) * 0.33, d = 15 + Math.abs(i - 3) * 1.2;
-    const x = c.x - Math.sin(face + off) * d + Math.sin(face) * 6, z = c.z - Math.cos(face + off) * d + Math.cos(face) * 6, y = A.h(x, z);
-    const h = 9 + (i % 3) * 1.6 + (i === 3 ? 3 : 0), fallen = i === 5;
-    b.frame(x, y, z, face + off * 0.5, () => {
+    const {x,z,yaw,fallen,h}=listenerSeat(i),y=A.h(x,z);
+    b.frame(x, y, z, yaw, () => {
       if (fallen) {
         b.box(0, -0.6, 0, 3.4, 3.2, 3.0, { color: 0x8a7a66, color2: 0xa8957a, surf: S.STONE, taper: 0.2, ground: y });
         b.box(2.5, -0.3, 3.5, 2.2, 2.2, 2.4, { color: 0xa8957a, surf: S.STONE, rz: 1.2, ry: 0.5, ground: y });
@@ -159,10 +158,10 @@ function listeners(A: Area) {
       b.box(0, 2.5 + h * 0.55, -0.4, 1.9, 2.3, 1.9, { color: 0xb0a084, surf: S.STONE, taper: 0.15, rx: 0.14, rz: 0.18, ground: null }); // head, tilted to listen
       b.box(0, 2.9 + h * 0.55, 0.55, 1.5, 0.22, 0.2, { color: 0x1a1410, surf: S.VOID, rx: 0.14, rz: 0.18, ground: null }); // eye slit
       for (const s of [-1, 1]) b.box(s * 1.7, 2.3, 1.1, 1.0, 1.1, 2.6, { color: 0xa8957a, surf: S.STONE, ground: null }); // hands on knees
-      // the ear-horn
-      b.add(cylGeo(1.5, 0.25, 1.9, 12, true), M(-1.75, 3.6 + h * 0.55, -0.3, 0, 0, Math.PI / 2 + 0.3), { color: 0x8a6a3a, color2: 0x4f8f80, surf: S.METAL, double: true, ground: null });
+      listenerMask(b,i,h);
+
     });
-    A.solid(x, y + (fallen ? 1 : 4), z, 2, fallen ? 1.6 : 5, 1.8, face + off * 0.5);
+    A.solid(x, y + (fallen ? 1 : 4), z, 2, fallen ? 1.6 : 5, 1.8, yaw);
   }
   cairn(A, c.x, c.z, 1.6, PAL.cream);
 }

@@ -1232,6 +1232,11 @@ export class Fx {
             hasC ? _c.r * 3 : 3, hasC ? _c.g * 3 : 2.3, hasC ? _c.b * 3 : 0.9, 1, GLOW, 0, 1.5);
         }
         break;
+      case 'listener_eye':
+        this.glow.add(x,y,z,0,0,0,.57,.48,1.67,4.3,1.46,.52,1,GLOW,0,0);
+        for(let j=0;j<s;j++)
+          this.glow.add(x,y+.35+j*.5,z,0,.32,0,.92,.21,.084,2.56,1.32,.55,1,GLOW,0,0);
+        break;
       case 'shade_chime':
         for(let k=0;k<13;k++){
           const u=Math.cos(k*2.4),v=Math.sin(k*2.4);

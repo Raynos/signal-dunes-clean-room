@@ -109,7 +109,7 @@ export class StrikeLines {
       if(Number.isFinite(h)&&Math.abs(h!-mid.y)<3)mid.y=Math.max(mid.y,h!+.42);
       mid.y+=Math.sin(Math.PI*u)*(.22+Math.sin(20*u-now*8)*.22);
       const note=Math.max(0,1-Math.abs(u-now*1.5)*3);
-      const w=(.092+note*.17)*(.36+pulse*.62);
+      const w=(.063+note*.101)*(.36+pulse*.62);
       for(let j=0;j<4;j++){
         const r=echoOffsets[j]*w;
         this.pos.setXYZ(this.vertices,mid.x+side.x*r,mid.y+side.y*r,mid.z+side.z*r);

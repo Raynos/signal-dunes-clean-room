@@ -308,6 +308,9 @@ export interface CreaturePose {
   /** Permanently lost plates as a bit mask, and the instantaneous opening of a joint. */
   broken?: number;
   opening?: number;
+  /** Number of raised voices and returned notes at the Listeners. */
+  called?: number;
+  replied?: number;
   /** Current job and timed gesture, separate from movement and look-at. */
   task?: string;
   gesture?: string;

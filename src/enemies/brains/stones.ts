@@ -3,7 +3,7 @@
 import { Vector3 } from 'three';
 import { G } from '../../core/g';
 import { clamp, segClosest } from '../../core/math';
-import { POI } from '../../world/zone';
+import { listenerSeat, listenerVoice } from '../../world/listenerSeats';
 import type { Brain, Enemy } from '../enemy';
 import { ctx, fx, fxBeam, shake, telegraph, yawTo } from '../util';
 import { attack } from './common';
@@ -40,13 +40,9 @@ const isHeart = (e: Enemy)=>e.eliteId==='heartstone';
 
 // Same centre, angular spacing, offset and fallen seat as world/dressing/setpieces.
 export function listeners(): Knot[] {
-  const c = POI.listeners, t = POI.the_sleeper;
-  const face = Math.atan2(t.x - c.x,t.z - c.z);
   return Array.from({length:7}, (_,i)=>{
-    const off=(i-3)*0.33, d=15+Math.abs(i-3)*1.2;
-    const x=c.x-Math.sin(face+off)*d+Math.sin(face)*6;
-    const z=c.z-Math.cos(face+off)*d+Math.cos(face)*6;
-    return {x,z,y:G.terrain.heightAt(x,z),fallen:i===5};
+    const {x,z,fallen}=listenerSeat(i);
+    return {x,z,y:G.terrain.heightAt(x,z),fallen};
   });
 }
 
@@ -104,27 +100,39 @@ function breathe(e:Enemy,dt:number) {
   // Foot dust and one engraved line remain while the next one is selected.
   const dur=e.windupDur(PULSE);
   if (s.stage>=s.order.length || e.atkT < dur*(0.22+s.stage*0.17)) return;
-  const p=s.posts[s.order[s.stage++]];
-  fx('dust_ring',p.x,p.y,p.z,1.25);
-  fx('stone_chips',p.x,p.y+2.7,p.z,0.67);
-  G.audio?.play('hit_stone',{x:p.x,y:p.y+2,z:p.z,vol:0.82,pitch:0.7+s.stage*0.17});
+  const i=s.order[s.stage++];
+  const {eye,cup}=listenerVoice(i,s.posts[i].y);
+  fx('dust_ring',cup.x,G.terrain.heightAt(cup.x,cup.z),cup.z,1.25);
+  fx('stone_chips',cup.x,cup.y,cup.z,.67);
+  G.audio?.play('hit_stone',{...cup,vol:0.82,pitch:0.7+s.stage*0.17});
   const when = dur-e.atkT+(s.stage-1)*0.68;
-  line(p,s.tip,2.5,Math.max(when,dt));
-  beam({x:p.x,y:p.y+6.7,z:p.z},p,'echo');
+  line(s.posts[i],s.tip,2.5,Math.max(when,dt));
+  beam(eye,cup,'echo');
+  fx('listener_eye',eye.x,eye.y,eye.z,s.stage);
 }
 
 function echo(e:Enemy) {
   const s=state(e);
   if(s.fired>=s.order.length || e.atkT < s.fired*0.68) return;
-  const p=s.posts[s.order[s.fired++]];
-  beam({x:p.x,y:p.y+1.8,z:p.z},s.tip,'echo');
+  const i=s.order[s.fired++];
+  const p=s.posts[i];
+  const {cup}=listenerVoice(i,p.y);
+  // Keep the original line through the seat. The ringing cup projects
+  // onto that line just beyond its base, regardless of approach angle.
+  const dx=s.tip.x-p.x,dz=s.tip.z-p.z;
+  const t=Math.min(.8,2.58/Math.max(.01,Math.hypot(dx,dz)));
+  const x=p.x+dx*t,z=p.z+dz*t;
+  const toe={x,y:G.terrain.heightAt(x,z)+.19,z};
+  beam(cup,toe,'echo');
+  beam(toe,s.tip,'echo');
+  fx('listener_eye',cup.x,cup.y,cup.z,s.fired);
   for(let j=0;j<=7;j++){
     const t=j/7,x=p.x+(s.tip.x-p.x)*t,z=p.z+(s.tip.z-p.z)*t;
     fx('sand_puff',x,G.terrain.heightAt(x,z),z,0.7+0.4*t);
   }
   fx('shock',s.tip.x,s.tip.y,s.tip.z,0.64);
   shake(0.26,s.tip.x,s.tip.y,s.tip.z,0.18);
-  G.audio?.play('rock_break',{x:p.x,y:p.y+1.8,z:p.z,vol:0.6,pitch:0.8+s.fired*0.11});
+  G.audio?.play('rock_break',{...cup,vol:0.6,pitch:0.8+s.fired*0.11});
   if(ctx.pAir<1.06 && along(p,s.tip,2.5)) strike(e);
 }
 
@@ -216,6 +224,10 @@ export const stonesBrain:Brain={
     e.pose.beat=e.atk?.id;
     e.pose.side=s.side;
     e.pose.opening=+e.weakOpen;
+    if(isHeart(e)){
+      e.pose.called=e.atk===PULSE?s.stage:0;
+      e.pose.replied=e.atk===PULSE?s.fired:0;
+    }
   },
   posed(e) {
     const s=state(e);

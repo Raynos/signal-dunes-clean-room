@@ -9,6 +9,7 @@ import { StoneFeet } from './stoneFeet';
 import { stormFinish } from './stormFinish';
 import { StormSkin, stormglass } from './stormglass';
 import { carrion } from './carrion';
+import { heartstone, poseHeartstone, HEART } from './heartstone';
 import { greyfin } from './greyfin';
 import { Skitter } from './skitter';
 import { Beast, Geo, R, RigDef, bump, cachedModel, ease, hash, lerp, mixc, ramp, sat, shadec, sstep, type BeastModel, type Skin, type V3 } from './beastKit';
@@ -75,6 +76,7 @@ function crawlerRig(): RigDef {
 function buildCrawler(kind: Exclude<CrawlerKind,'skitter'>, v: Variant): BeastModel {
   const g = new Geo();
   const U = (i: number) => CB.leg0 + i * 2, L = (i: number) => CB.leg0 + i * 2 + 1;
+  const rig=crawlerRig(), heart=kind==='torspawn'&&v==='elite';
   let mat: BeastModel['mat'];
   if (kind === 'glassling') {
     const pal = v === 'rare' ? [0xff8ad0, 0x8ae8ff, 0xfff08a, 0xb89aff] : v === 'elite' ? [0xffffff, 0xc8f0ff, 0xa0d8ff, 0xe8f8ff] : [0x8adccc, 0x6ac0b8, 0xe8c080, 0xb0e8d8];
@@ -110,7 +112,8 @@ function buildCrawler(kind: Exclude<CrawlerKind,'skitter'>, v: Variant): BeastMo
       g.blob([s * 0.08, 0.34, -0.55], 0.03, 0.02, 0.03, 0xffb060, CB.head, 5, 3, { glow: () => 1 });
       g.rock([s * 0.09, 0.22, -0.6], 0.045, 0.04, 0.09, 61 + s, C.dark, s < 0 ? CB.mandL : CB.mandR, { col1: C.dark });
     }
-    if (v !== 'base') {
+    if (heart) heartstone(g,rig,CB.body);
+    else if (v !== 'base') {
       g.blob([0, 0.56, 0.22], 0.15, 0.13, 0.17, 0xff5020, CB.abd, 8, 5, { glow: () => 1 });
       for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.shard([Math.cos(a) * 0.13, 0.5, 0.22 + Math.sin(a) * 0.15], [Math.cos(a) * 0.2, 0.74, 0.22 + Math.sin(a) * 0.22], 0.045, C.dark, CB.abd, { sides: 4 }); }
     }
@@ -124,8 +127,8 @@ function buildCrawler(kind: Exclude<CrawlerKind,'skitter'>, v: Variant): BeastMo
     mat = { kind: 'rock', glow: v === 'base' ? [7, 2.2, 0.4] : [9, 1.2, 0.4], glowBase: 0.7, glowPower: 1.8, detail: 5, detailAmt: 0.4, dustY: 0.1 };
   }
   return {
-    geometry: g.build(), rig: crawlerRig(), mat,
-    points: { center: [CB.body, [0, 0.05, 0]], head: [CB.head, [0, 0, -0.12]], weak: [CB.abd, [0, 0.12, 0.2]], back: [CB.abd, [0, 0.25, 0.2]], muzzle: [CB.head, [0, -0.02, -0.25]] },
+    geometry: g.build(), rig, mat,
+    points: { center: [CB.body, [0, 0.05, 0]], head: [CB.head, [0, 0, -0.12]], weak: heart?[HEART,[0,0,0]]:[CB.abd, [0, 0.12, 0.2]], back: [CB.abd, [0, 0.25, 0.2]], muzzle: [CB.head, [0, -0.02, -0.25]] },
     radius: 0.55, height: 0.7,
   };
 }
@@ -135,6 +138,13 @@ class Crawler extends Critter {
     super(model, scale, seed);
     this.sinkDepth = 0.5;
     this.snap = heavy ? 14 : 24;
+  }
+  override point(name:string,out:THREE.Vector3){
+    if(this.bones[HEART]&&name==='weak'){
+      this.bones[HEART].getWorldPosition(out);
+      return true;
+    }
+    return super.point(name,out);
   }
   protected poseBones(dt: number) {
     const p = this.pose, T = this.t, a = p.action, t = p.actionT;
@@ -177,6 +187,14 @@ class Crawler extends Critter {
       lift += (y * 1.6 - pitch * LEG_Z[pair] * 2.2) * (1 - curl);
       this.rot(CB.leg0 + i * 2, 0, sweep * s, lift * s);
       this.rot(CB.leg0 + i * 2 + 1, 0, 0, (knee - lift * 0.55) * s);
+    }
+    if(b[HEART]){
+      if(p.dead<0&&p.action==='down'){
+        b[CB.body].rotation.set(.075,0,0);
+        b[CB.body].position.y=CH-.105;
+        b[CB.head].rotation.x=-.34;
+      }
+      poseHeartstone(b,p);
     }
     this.body.position.y -= p.buried * this.height * 1.15;
   }
