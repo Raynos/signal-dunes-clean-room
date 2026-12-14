@@ -4,6 +4,12 @@ Start with [verified outcomes and the next ten](docs/V2-PROGRESS.md). Read the [
 
 ## Latest playable checkpoint
 
+[The threatened caravan](docs/look/critic/r48/wagon.jpg) · [Three hidden finds](docs/look/critic/r48/finds.jpg) · [The clerk’s thread](docs/look/critic/r48/threads.jpg) · [Repeat the checks](docs/look/critic/r48/README.md)
+
+Free the trace and follow the wagon to the wheel. Search the cut south of Lastwater for a strip of cloth. Bring the clerk proof of a contract’s skill clause and cast for the eye ledge after Continue.
+
+[Old Longhorn, Vane and Heartstone](docs/look/critic/r47/README.md) · [The three replies](docs/look/critic/r47/answer.jpg)
+
 [The answer from the right](docs/look/critic/r46/call.jpg) · [Through the eye](docs/look/critic/r46/eye.jpg) · [Wormgrave replays](docs/look/critic/r46/README.md)
 
 Split Marrowjaw’s pack around the rib, then listen for the higher voice. Give Mother Carrion enough time to mark the ground before crossing on the lash.
@@ -194,6 +200,8 @@ The first [hand and Heart pass](docs/LOOK.md#the-fifth-note) follows a moving so
 The [boots, wet hem and moving sand](docs/LOOK.md#salt-and-water) pass also corrects the Hidden Pool’s surface and deep return checks at `3b8d885`. The wide road lens has only 14,634 triangles of room left in the phone budget. Check mid-distance people before adding more skin. Current terrain, water and clothing remain in progress. Compare the ordinary play camera as well as hero close-ups. The first Erg guard group was cleared on the ongoing touch route. 310 tests and the production build passed.
 
 ## Bible: what was wrong or missing
+
+Seeing a staged pickup did not prove the object existed on the road. At `3be014c` the ordinary approach gained the missing field path. At `434d20e` the field check began exercising every location, and `bc6b228` added a second browser page to keep and inspect a real saved reward. A fresh screenshot alone cannot catch either failure.
 
 - At `15d13f6` a hole can open beneath the grate while the camera stays still. A terrain box built from the original relief at the last camera snap must include the lowest position the shader can reach. Bound only the affected cells and share limits between the CPU and shader. See [the moving lip](docs/LOOK.md#keep-the-bottom-of-the-cut-in-view).
 
