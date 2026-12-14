@@ -4,6 +4,8 @@ import { Vector3, Vector4 } from 'three';
 // radius on the floor, RGB irradiance. A shaft hits a given patch of
 // floor irrespective of the viewer. Mount the physical oculus at its
 // far end. The long well descends past the open edge of the Loft.
+// Warm light from the rim falls across the tread in the supply room.
+export const supplyWell={base:[29.86,-86,171.524,6.8],slope:[-.2,.07,1.79,1.41],light:[1.51,1.17,.69]} as const;
 export const apertures=[
   {base:[64.71,-38,108.3,11],slope:[-.44,.184,4.74,2.99],light:[.62,.86,1.12]},
   {base:[75.42,-38,120.56,11],slope:[.265,.23,2.86,1.85],light:[1.03,.502,.164]},
@@ -12,6 +14,7 @@ export const apertures=[
   {base:[65.35,-86,171.491,34],slope:[-.264,-.146,5.197,2.54],light:[.615,1.014,1.124]},
   {base:[57.06,-86,163.24,17],slope:[.43,-.26,3.15,1.692],light:[1.187,.624,.279]},
   {base:[74.75,-86,164.219,17],slope:[.377,-.309,2.447,1.78],light:[.77,.494,.213]},
+  supplyWell,
 ] as const;
 
 const n=apertures.length;

@@ -136,7 +136,7 @@ const sink={
     A.level(15,false);
     A.story('main_09_mountain_walks:climb_out');
     if(g.singer.mode==='called')g.singer.dismiss();
-    g.dungeon.state.cantorDead=true;
+    restoreKeeperRoom(g);
     resumeSky(A,17.1);
     const rope=g.dungeon.layout.points.exit_shortcut;
     A.place(rope.x+1.7,rope.z,Math.PI/2,rope.y+.06);

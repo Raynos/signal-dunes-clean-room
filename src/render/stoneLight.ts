@@ -210,6 +210,11 @@ void main() {
     spec=.52;
     bump*=.215;
     extra=note.rgb*(.39+note.w*2.14)*(.664+.53*polish);
+  } else if(m==14) {
+    float strand=sin(vW.y*93.+(vW.x+vW.z)*18.+gritK*3.);
+    albedo=mix(vec3(.24,.126,.058),vec3(.808,.591,.311),.42+.19*strand+.29*polish);
+    bump*=1.67;
+    rough=.87;
   } else if(m==8) {
     float strip=texture2D(uNoiseTex,uv*vec2(2.91,.275)).r;
     albedo=mix(vec3(.134,.066,.035),vec3(.315,.16,.088),strip);

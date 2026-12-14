@@ -2778,3 +2778,81 @@ for(const [index,side] of ['west','east','south'].entries())MEDIA_SHOTS.push({
     return {side,via,grounded,tip:this.tip,strokes:this.strokes.slice(),status:g.quests.status('main_06_third_voice')};
   },
 });
+
+// Use the real load hook to set the same colliders as a player returning
+// with the Heart. A raw cantorDead assignment only opens the visible door.
+function restoreKeeperRoom(g){
+  g.dungeon.load({...g.dungeon.state,cantorDead:true,chords:[true,true,true],
+    doors:{door1:true,door2:true,door3:true},cleared:{hall:true,stair:true,loft:true}});
+}
+
+// Walk through the open supply door from the Cantor's side. Test both
+// the legibility of the rope across the room and the real use prompt.
+MEDIA_SHOTS.push({
+  id:'proof/keeper-walk',hour:'golden',keep:true,story:'main_09_mountain_walks:climb_out',
+  sequence:[0,26,52,78,106,135,160,190,225,270,320],
+  async setup(M,A){
+    const g=A.g;
+    A.level(15,false);A.story(this.story);
+    restoreKeeperRoom(g);
+    const {exit_shortcut:p,supply_door:d}=g.dungeon.layout.points;
+    A.place(d.x+4.6,d.z,Math.PI/2,d.y+.06);
+    g.cam.snap(Math.PI/2,-.04);
+    await M.frames(38);
+    if(!g.dungeon.inside)throw Error('Missing Cantor chamber');
+    if(!await M.freezeWhen(()=>true,6))throw Error('Cannot pause at door');
+    this.start=g.time.frame;this.rope=p;this.stop=undefined;
+    g.stage.update.push(dt=>{
+      const f=g.time.frame-this.start;
+      if(dt<=0||f>320)return;
+      const pos=g.motor.pos;
+      if(pos.x<p.x+2.15)this.stop??=f;
+      const a=A.face(pos.x,pos.z,p.x+1,p.z)-g.cam.yaw;
+      const k=this.stop===undefined?1:0;
+      g.input.virtualMove(-Math.sin(a)*k,Math.cos(a)*k);
+      const age=f-this.stop;
+      g.input.virtualPress('interact',age>=20&&age<25);
+    });
+  },
+  async take(t,M,A){
+    const g=A.g;
+    await M.step(Math.max(0,t-g.time.frame+this.start));
+    const pos=g.motor.pos,inside=g.dungeon.inside;
+    if(t===320&&(inside||!this.stop||!g.story.has('undercroft_escaped_with_heart')))
+      throw Error('Failed supply crossing at '+pos.toArray().join(', '));
+    return {pos:pos.toArray(),inside,stop:this.stop,state:g.uzur.state,age:g.uzur.stateT};
+  }
+});
+
+MEDIA_SHOTS.push({
+  id:'proof/keeper-mark',hour:'golden',keep:true,story:'main_09_mountain_walks:climb_out',
+  sequence:['room','read','rim'],
+  async setup(M,A){
+    const g=A.g;
+    A.level(15,false);A.story(this.story);
+    restoreKeeperRoom(g);
+    const p=g.dungeon.layout.points.supply_bed;
+    A.place(p.x+.77,p.z+1.316,.18,p.y+.06);
+    g.cam.snap(.18,-.275);
+    await M.frames(55);
+    this.found=false;
+    this.off=g.events.on('ui:toast',e=>{if(e.text?.includes('fine blue dust'))this.found=true;});
+  },
+  async take(key,M,A){
+    const g=A.g;
+    if(key==='read'){
+      g.input.virtualPress('interact',true);
+      await M.step(3);
+      g.input.virtualPress('interact',false);
+      await M.step(18);
+      this.off();
+      if(!this.found)throw Error('Keeper mark missed at '+g.motor.pos.toArray().join(', '));
+    }else if(key==='rim'){
+      const p=g.dungeon.layout.points.exit_rope;
+      A.place(p.x+.78,p.z+1.7,.21,p.y+.06);
+      g.cam.snap(.21,-.12);
+      await M.step(37);
+    }
+    return {found:this.found,pos:g.motor.pos.toArray(),inside:g.dungeon.inside};
+  }
+});

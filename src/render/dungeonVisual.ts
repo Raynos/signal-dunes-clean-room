@@ -9,8 +9,9 @@ import { balanceHouses, hangingHand } from './balanceHouse';
 import { greatMural } from './greatMural';
 import { foot, resonator } from './acousticMetal';
 import { heartCut } from '../entities/heartStone';
-import { apertureLight, apertures } from './galleryLight';
+import { apertureLight, apertures, supplyWell } from './galleryLight';
 import { GalleryDust } from './galleryDust';
+import { keeperHoist } from './keeperHoist';
 import { oculus } from './oculus';
 import { stoneLight } from './stoneLight';
 import { VOICE_COLOR } from '../dungeon/signals';
@@ -163,7 +164,9 @@ export class DungeonVisual {
       if (s.kind === 'box') { const x = s as BoxShape; b.box(x.cx, x.cy, x.cz, x.hx, x.hy, x.hz, x.yaw, x.pitch, m); }
       else { const c = s as CylShape; b.cyl(c.cx, c.cy, c.cz, c.r, c.hh, m, c.mat === 'signal_glass' ? 8 : 14, c.mat === 'signal_glass' ? c.r * 0.72 : c.r); }
     }
-    apertures.forEach(({base},i)=>oculus(base[1]===L.arena.y?choir:b,i));
+    apertures.forEach((port,i)=>{
+      if(port!==supplyWell)oculus(port.base[1]===L.arena.y?choir:b,i);
+    });
     this.dust=new GalleryDust(L);
     this.root.add(this.dust.mesh);
     const hand=new Builder();
@@ -204,8 +207,12 @@ export class DungeonVisual {
     });
     this.choir.add(new THREE.Mesh(choir.build(),this.mat));
     this.root.add(this.choir);
-    const rope = L.points.exit_rope;
-    if (rope) { b.cyl(rope.x, rope.y + 5, rope.z, 0.05, 5, MAT_ID.wood, 5); b.cyl(rope.x, rope.y + 0.25, rope.z, 0.22, 0.25, MAT_ID.wood, 6, 0.3); }
+    for(const p of [L.points.exit_rope,L.points.exit_shortcut]){
+      const room=L.rooms.find(r=>r.id===p.room)!;
+      const line=new THREE.Mesh(keeperHoist(p,room.ceilY),this.mat);
+      line.name=p.id;
+      (p.room==='supply'?this.choir:this.root).add(line);
+    }
     const mesh = new THREE.Mesh(b.build(), this.mat);
     mesh.frustumCulled = false;
     this.root.add(mesh);
