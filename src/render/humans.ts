@@ -281,6 +281,7 @@ export class HumanVisual implements CreatureVisual {
     d.mode = mode;
     if (mode === 'dead') d.modeT = p.dead;
     d.speed = mode === 'ride' ? 0 : p.speed;
+    d.turn = p.turn ?? 0;
     d.moveX = p.strafe; d.moveF = Math.sqrt(Math.max(0, 1 - p.strafe * p.strafe));
     d.aimPitch = p.aimPitch; d.lookYaw = p.aimYaw; d.lookPitch = p.aimPitch;
     d.weapon = this.cls ?? this.idle;

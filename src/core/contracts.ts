@@ -261,6 +261,8 @@ export type CreatureAction =
 export interface CreaturePose {
   /** Horizontal speed, m/s. Drives the locomotion cycle and its rate. */
   speed: number;
+  /** Angular speed of a planted turn, in radians per second. */
+  turn?: number;
   /** Local strafe: -1 moving left of facing .. +1 right (humanoids side-stepping). */
   strafe: number;
   action: CreatureAction;

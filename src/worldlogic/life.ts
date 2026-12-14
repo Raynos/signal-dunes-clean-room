@@ -291,7 +291,7 @@ export class LastwaterLife {
     const work = Object.entries(CAST);
     const [id, job] = work[this.castCursor++ % work.length];
     const npc = this.npcs.get(id);
-    if (!npc || G.dialog?.npcId === id || (id === 'imra' && !G.story?.has('imra_at_lastwater'))) return;
+    if (!npc || G.dialog?.npcId === id || npc.reaction.startsWith('receive_') || (id === 'imra' && !G.story?.has('imra_at_lastwater'))) return;
     const previous = this.castIndex.get(id) ?? -1;
     const returning = job.returnRoad && G.story?.has('sleeper_defeated');
     const workStop = job.stop && (id !== 'brask' || G.story?.has('met_onnoway'));

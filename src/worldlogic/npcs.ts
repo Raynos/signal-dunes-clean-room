@@ -66,6 +66,9 @@ export class Npc extends Actor {
   reaction = '';
   private reactT = 0;
   private actT = 0;
+  private workTime = 0;
+  private workGesture = '';
+  private returning = 0;
   private barkCd = 8 + Math.random() * 10;
   private wasNear = false;
   private page: DialogView | null = null;
@@ -110,9 +113,14 @@ export class Npc extends Actor {
     const m = G.motor;
     const talking = G.dialog?.npcId === this.def.id;
     const page: DialogView | null = talking ? G.dialog?.current ?? null : null;
-    if (!talking) this.path.walk(this, dt, 1.45);
-    if (this.reactT > 0) this.reactT = Math.max(0, this.reactT - dt);
-    else this.reaction = '';
+    const before = this.yaw;
+    this.reactT = Math.max(0, this.reactT - dt);
+    if (!this.reactT) this.reaction = '';
+    // A quick exit from the menu still leaves enough time to take the item.
+    const accepting = this.reaction.startsWith('receive_');
+    const engaged = talking || accepting;
+    this.returning = engaged ? .52 : Math.max(0, this.returning - dt);
+    if (!engaged) this.path.walk(this, dt, 1.45);
     let want = this.restYaw;
     let near = false;
     const habit = FIELD_HABITS[this.def.id];
@@ -127,7 +135,7 @@ export class Npc extends Actor {
       const dx = m.pos.x - this.pos.x, dz = m.pos.z - this.pos.z;
       const d2 = dx * dx + dz * dz;
       near = d2 < FACE_R * FACE_R && Math.abs(m.pos.y - this.pos.y) < 4;
-      if ((near && !work) || talking) want = Math.atan2(-dx, -dz);
+      if (engaged || (near && !attention && !this.task && !fieldWork)) want = Math.atan2(-dx, -dz);
       // Bark once as the player walks up (not while talking).
       const inBark = d2 < BARK_R * BARK_R;
       this.barkCd -= dt;
@@ -136,17 +144,28 @@ export class Npc extends Actor {
     }
     // Turn the body only so far; the head (aimYaw) does the rest.
     const d = angleDelta(this.yaw, want);
-    const bodyTurn = Math.abs(d) > 0.9 || talking || work ? want : this.yaw;
-    if (!this.path.moving || talking) this.yaw = dampAngle(this.yaw, bodyTurn, talking ? 7.2 : 3, dt);
+    if (engaged || (this.returning && !this.path.moving)) {
+      // Let the gaze lead. Cap a full turn from behind so the first frame
+      // cannot spin the whole rig through the courier.
+      const arc = d * (1 - Math.exp(-11 * dt));
+      this.yaw += clamp(arc, -9.8 * dt, 9.8 * dt);
+    } else if (!this.path.moving && (Math.abs(d) > .9 || attention || fieldWork)) {
+      this.yaw = dampAngle(this.yaw, want, 3, dt);
+    }
     const p = this.body?.pose as JobPose | undefined;
     if (p) {
       const walking = this.path.moving;
       const wounded = this.def.id === 'imra' && !G.story?.has('imra_at_lastwater');
       const job = wounded ? 'steady_wreck' : this.task || fieldWork;
       const gesture = this.reaction || (talking ? (page?.speaker === this.name ? page.gesture ?? '' : 'listen_to_courier') : walking ? '' : job);
-      p.speed = talking ? 0 : this.path.pace;
+      p.speed = engaged ? 0 : this.path.pace;
+      p.turn = dt > 0 && this.returning ? angleDelta(before, this.yaw) / dt : 0;
       p.strafe = 0;
-      p.aimYaw = near || talking || attention ? clamp(angleDelta(this.yaw, want) * 0.86, -0.8, 0.8) : 0;
+      const offset = angleDelta(this.yaw, want);
+      // The head has its own follow-through. Settle the eyes before the
+      // shoulders arrive, particularly on a long turn from behind.
+      p.aimYaw = this.returning ? Math.sign(offset) * clamp((Math.abs(offset) - .39) * .47, 0, .8)
+        : near || attention ? clamp(offset * .86, -.8, .8) : 0;
       p.aimPitch = !near && !talking && lookout ? habit?.elevation ?? 0 : 0;
       if (page?.gesture === 'show_wreck_cart') {
         const dx = this.pos.x - WRECK_WATER_CART.x, dz = this.pos.z - WRECK_WATER_CART.z;
@@ -156,14 +175,25 @@ export class Npc extends Actor {
       }
       p.task = walking ? (this.def.id === 'fenn' ? 'carry_jug' : 'moving') : job;
       p.progress = this.reaction ? 1 - this.reactT / 2 : 0;
-      const act: CreatureAction = talking ? 'talk' : walking ? 'idle' : this.def.id === 'pilgrim' ? 'sit' : job ? 'work' : (IDLE[this.def.id] ?? 'idle');
+      const act: CreatureAction = engaged ? 'talk' : walking ? 'idle' : this.def.id === 'pilgrim' ? 'sit' : job ? 'work' : (IDLE[this.def.id] ?? 'idle');
       if (p.action !== act || p.gesture !== gesture || page !== this.page) {
         p.action = act;
         this.actT = 0;
       }
       this.page = page;
       p.gesture = gesture;
-      this.actT += dt;
+      if (!engaged && !walking && !this.reaction && job) {
+        if (this.workGesture !== job) {
+          this.workGesture = job;
+          this.workTime = 0;
+        }
+        // Keep the interrupted stroke. Do not pour or strike off-axis.
+        if (!this.returning || Math.abs(angleDelta(this.yaw, want)) < .12) this.workTime += dt;
+        this.actT = this.workTime;
+      } else {
+        this.actT += dt;
+        if (walking && !engaged) this.workGesture = '';
+      }
       p.actionT = (this.actT % 4) / 4;
       p.taskTime = this.actT;
     }
@@ -173,9 +203,7 @@ export class Npc extends Actor {
   }
 
   faceHero(): void {
-    const m = G.motor;
-    if (!m) return;
-    this.yaw = Math.atan2(this.pos.x - m.pos.x, this.pos.z - m.pos.z);
+    // Set the speaking pose before the camera cut. Turn on live frames.
     this.update(0);
   }
 
