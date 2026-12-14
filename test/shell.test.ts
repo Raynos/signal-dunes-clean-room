@@ -130,6 +130,19 @@ test.each([30,60,120])('both valves leave the last intact hinge and settle on th
       const i=c.bones.findIndex(b=>b.name===name);
       const bind=c.bones[i].matrixWorld.clone().multiply(c.mesh.skeleton.boneInverses[i]);
       const v=panel.geometry.attributes.position;
+      // A broken valve must carry its teeth and every attached growth.
+      // Match referenced vertices rather than the packed skin's unused
+      // copies for hard edges. Both carry the same growth coordinates.
+      const src=c.mesh.geometry, skin=src.attributes.skinIndex;
+      const onBone=new Set<number>();
+      for(let j=0;j<src.index!.count;j++){
+        const k=src.index!.getX(j);
+        if(skin.getX(k)===i)onBone.add(k);
+      }
+      expect(v.count).toBe(onBone.size);
+      const coords=src.attributes.valve;
+      const sourceUV=Array.from(onBone,k=>[coords.getX(k),coords.getY(k),coords.getZ(k)]).flat();
+      expect(Array.from(panel.geometry.attributes.valve.array)).toEqual(sourceUV);
       c.pose.broken=s>0?2:1;
       root.position.x+=.17;
       c.update(dt);root.updateMatrixWorld(true);
