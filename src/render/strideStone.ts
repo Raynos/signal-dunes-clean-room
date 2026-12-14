@@ -82,7 +82,11 @@ export class StrideStone {
     this.mat.uniforms.uLocalTex.value=1;
     this.mat.uniforms.uVeinGlow.value=.08;
     for(let i=0;i<6;i++)this.fan.push(chip(this.mat,i,true));
-    for(let i=0;i<7*6;i++)this.stone.push(chip(this.mat,i));
+    for(let i=0;i<7*6;i++){
+      const piece=chip(this.mat,i);
+      piece.geometry.computeBoundingSphere();
+      this.stone.push(piece);
+    }
     this.group.add(...this.fan,...this.stone);
     this.group.visible=false;
     rig.root.add(this.group);
@@ -124,20 +128,26 @@ export class StrideStone {
     }
     for(const h of u.hazards.list){
       if(h.fxKind!=='stone_chips' || h.active || used>=this.stone.length)continue;
+      // Rise from the rim of the marked footprint. A stone lifted along
+      // its axis would travel through the waiting archer's head twice.
+      // The large piece leads. Its five splinters follow on separate arcs.
       const p=clamp01(h.t/h.delay);
+      const seed=h.x*.071+h.z*.23;
+      const drop=clamp01((p-.72)/.28);
       for(let i=0;i<6;i++){
         const m=this.stone[used++];
         m.visible=true;
-        const a=TAU*i/5+.18*p;
-        const crag=i===0;
-        const r=crag?0:h.r*.74+Math.sin(i*.31+h.x);
-        const rise=clamp01(p/.68);
-        const drop=clamp01((p-.72)/.28);
-        const y=(.42+(crag?8.64:2.37+.92*Math.sin(i))*rise*(2-rise))*(1-drop*drop);
+        const drift=Math.sin(i*7.83+seed);
+        const rise=clamp01((p-.03*i)/(.68-.03*i));
+        const lift=rise*(2-rise)*(1-drop*drop);
+        const a=seed+TAU*i/6+.13*drift+.24*lift;
+        const r=h.r*(.79-.14*lift+.035*drift);
         const x=h.x+Math.sin(a)*r,z=h.z+Math.cos(a)*r;
+        const y=.24+(i===0?8.81:4.74+1.71*drift)*lift;
         m.position.set(x,G.terrain.heightAt(x,z)+y,z);
         m.rotation.set(.4*p+a,p*3+2*i,2.8*p+a);
-        m.scale.setScalar(clamp01(p*6));
+        const radius=i===0?1.02:.48+.17*drift;
+        m.scale.setScalar(radius*clamp01(rise*4)/m.geometry.boundingSphere!.radius);
       }
     }
     for(let i=used;i<this.stone.length;i++)this.stone[i].visible=false;

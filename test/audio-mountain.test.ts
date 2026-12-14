@@ -8,6 +8,7 @@ describe('Uzur-Tor audio presentation', () => {
     expect(voices).toEqual(['uzur_spire_erg', 'uzur_spire_marrow', 'uzur_spire_glass', 'uzur_spire_high']);
     expect(mountainCue('uzur_spire', 5)).toBeUndefined();
     expect(mountainCue('uzur_wake')).toBeUndefined();
+    expect(mountainCue('uzur_rockfall')).toEqual(['uzur_lift','Stones rise around you']);
     expect(mountainCue('uzur_heart')?.[0]).toBe('voice_heart');
     for (const id of MOUNTAIN_WARM) expect(SFX[id]).toBeTruthy();
   });

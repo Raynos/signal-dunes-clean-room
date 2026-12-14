@@ -1391,7 +1391,7 @@ for(const phase of [2,3])MEDIA_SHOTS.push({
 // follow a real release. Retain both HUD and clean exposures.
 for(const side of [-1,1])MEDIA_SHOTS.push({
   id:'proof/heart-'+(side<0?'left':'right'),hour:'golden',keep:true,side,
-  sequence:['arrival','draw','centre','air','impact','reset'],
+  sequence:['arrival','draw','centre','air','impact','reset','drain','seal','fuel'],
   async setup(M,A){
     const g=A.g,u=g.uzur;
     const pull=M.shots.find(s=>s.id==='proof/rib');
@@ -1426,12 +1426,98 @@ for(const side of [-1,1])MEDIA_SHOTS.push({
     if(key==='air'){A.hold('attack',false);await M.step(12);}
     if(key==='impact')await M.step(13);
     if(key==='reset')await M.step(18);
+    if(key==='drain')await M.step(Math.max(1,Math.round((13.22-u.moveT)*60)));
+    if(key==='seal')await M.step(33);
+    if(key==='fuel')await M.step(95);
     const rig=g.sleeperRig;
     const seen=key==='draw'||key==='centre'
       ?await silhouette(g,rig.cores[c.index].facets,rig.stone[0].mesh,true):undefined;
     return {at:g.cam.aimOrigin,core:c.center,proj:c.center.clone().project(g.camera),move:u.move,t:u.moveT,
       on:u.supportId,stance:g.combat.stance,ads:g.combat.ads,charge:g.combat.charge,hp:c.hp,aim:g.combat.aim.target?.name,
-      seen,ends:this.ends,device:g.input.device,player:g.player.hp};
+      seen,pressure:rig.cores[c.index].pressure,open:c.exposed,source:u.sweep.source,
+      ends:this.ends,device:g.input.device,player:g.player.hp};
+  }
+});
+
+// Both sockets are still whole. Use the approach from the sand and
+// follow one full draw to each side without changing the starting spot.
+for(const escape of [false,true])MEDIA_SHOTS.push({
+  id:escape?'proof/heart-escape':'proof/heart-floor',hour:'golden',keep:true,
+  sequence:['stand','left','one','right','two','rise','hang','fall','spent'],
+  async setup(M,A){
+    const g=A.g,u=g.uzur;
+    g.rpg.grantXp(999999);
+    g.rpg.addItem('bow_horn');g.rpg.equip('bow_horn');
+    A.place(-75,-81,0);
+    u.restore({state:'awake',broken:u.cores.slice(0,4).map(c=>c.def.id),x:-25,z:-137,yaw:Math.PI/2});
+    u.startFight();
+    if(!await M.until(()=>u.move==='vent'&&u.moveT>.5,540))throw Error('No chest opening');
+    const p=u.skel.point('chest',0,44,-29.5,g.motor.pos.clone());
+    g.motor.teleport(p.x,g.terrain.heightAt(p.x,p.z)+.12,p.z);
+    this.points=[];
+    g.events.on('fx:projectileEnd',e=>this.points.push(e.hit));
+    let call=-1;
+    g.events.on('fx:spawn',e=>{if(e.kind==='uzur_rockfall')call=g.time.frame;});
+    const T=g.THREE,ray=new T.Raycaster(),hits=[],sight=new T.Vector3();
+    this.fall=[];
+    g.stage.late.push(()=>{
+      const eye=g.camera.position,drop=u.loose;
+      if(!drop||!g.cam.fpBlend||!u.hazards.list.length)return;
+      const seen=[];
+      const falling=drop.stone.filter(m=>m.visible);
+      let gap=99,nearest=99;
+      for(const m of falling){
+        m.updateWorldMatrix(true,false);
+        gap=Math.min(gap,m.position.distanceTo(eye));
+      }
+      for(const x of [-.13,0,.13])for(const y of [-.16,0,.16]){
+        ray.set(eye,sight.set(x,y,-1).applyQuaternion(g.camera.quaternion).normalize());
+        hits.length=0;
+        for(const m of falling)m.raycast(ray,hits);
+        for(const h of hits)nearest=Math.min(nearest,h.distance);
+        seen.push(hits.length>0);
+      }
+      const h=u.hazards.list.filter(h=>h.fxKind==='stone_chips').sort((a,b)=>Math.hypot(a.x-eye.x,a.z-eye.z)-Math.hypot(b.x-eye.x,b.z-eye.z))[0];
+      this.fall.push([g.time.frame,u.moveT,gap,nearest,seen.filter(Boolean).length,seen[4],h&&h.t/h.delay,h&&Math.hypot(h.x-eye.x,h.z-eye.z),g.player.hp]);
+    });
+    g.stage.update.push(()=>{
+      if(escape&&call>=0){
+        const since=g.time.frame-call;
+        const run=since>=14&&since<96;
+        g.input.virtualMove(run?1:0,0);
+        g.input.virtualPress('dash',run);
+      }
+      const dir=u.cores[4].center.clone().lerp(u.cores[5].center,this.side??.5).sub(g.cam.aimOrigin);
+      if(g.input.device!=='touch')dir.y+=dir.lengthSq()*.000945;
+      g.cam.yaw=Math.atan2(-dir.x,-dir.z);
+      g.cam.pitch=Math.asin(dir.y/dir.length());
+    });
+    clearReelSetupNotices(g);
+    await M.frames(40);
+  },
+  async take(key,M,A){
+    const g=A.g,u=g.uzur;
+    if(key==='left'){
+      this.side=0;
+      g.combat.setStance('ranged',true);
+      await M.step(26);
+      A.hold('alt',true);await M.step(5);A.hold('alt',false);
+    }
+    if(key==='left'||key==='right'){
+      this.side=key==='left'?0:1;
+      A.hold('attack',true);await M.step(57);
+    }
+    if(key==='one'||key==='two'){
+      A.hold('attack',false);await M.step(43);
+    }
+    if(key==='rise')await M.step(17);
+    if(key==='hang')await M.step(34);
+    if(key==='fall')await M.step(32);
+    if(key==='spent'){
+      g.combat.setStance('melee',true);this.side=.5;await M.step(25);
+    }
+    return {at:g.motor.pos,t:u.moveT,move:u.move,ground:g.motor.grounded,on:u.supportId,charge:g.combat.charge,
+      hp:u.cores.slice(4).map(c=>c.hp),fall:this.fall.splice(0),ends:this.points,device:g.input.device,player:g.player.hp};
   }
 });
 

@@ -332,6 +332,7 @@ function mountain(e: Vec3Like & { kind: string; scale?: number }): void {
       resolveMusic(true);
       break;
     case 'uzur_vent':
+    case 'uzur_rockfall':
     case 'uzur_lift':
       engine()?.focusCue(clamp((e.scale ?? 1) * .68, .72, 3.4));
       break;
@@ -342,7 +343,9 @@ function mountain(e: Vec3Like & { kind: string; scale?: number }): void {
   play(id, e, vol, pitch);
   if (text) {
     const storyShot = e.kind === 'uzur_heart' || e.kind === 'uzur_fall' || S.t < S.bossWakeUntil;
-    caption(text, e, storyShot ? 'scene' : 'danger');
+    // The warning encircles the player. A compass bearing to the old
+    // footprint can flip sides on the very step that clears the fall.
+    caption(text, e.kind==='uzur_rockfall'?undefined:e, storyShot ? 'scene' : 'danger');
   }
 }
 

@@ -86,3 +86,41 @@ test('the fused cracks on the moving beds remain darker than their lips and the 
   expect(m).toBeGreaterThan(.25*width*height);
   expect(deep/n).toBeLessThan(high/m-25);
 });
+
+test('raises warning stones around the old footprint without crossing the eye',async()=>{
+  const {G}=await import('../src/core/g');
+  const {UzurTor}=await import('../src/boss/uzurTor');
+  const {StrideStone,crownSeat}=await import('../src/render/strideStone');
+  const before=G.terrain,rig=new SleeperRig(),u=new UzurTor();
+  const fall=new StrideStone(rig,crownSeat(rig));
+  const x=-106.4,z=-136.34;
+  const floor=(a:number,b:number)=>-8.64+.25*(a-x)-.11*(b-z);
+  G.terrain={heightAt:floor} as typeof G.terrain;
+  try{
+    u.state='fight';u.phase=2;
+    const danger=u.hazards.add({shape:'circle',x,z,floorY:floor(x,z),r:5,delay:1.6,life:0,
+      src:u.body,dmg:.2,percent:true,level:15,kind:'crush',fxKind:'stone_chips'});
+    const stones=rig.root.getObjectByName('Uzur • loose plates')!;
+    let clear=99,high=0;
+    for(let i=0;i<=192;i++){
+      danger.t=i/120;
+      rig.root.position.set(15+i*.12,11,-139);
+      rig.root.rotation.y=i*.004;
+      fall.update(u);
+      rig.root.updateMatrixWorld(true);
+      const group=stones.children.filter(c=>c.visible) as THREE.Mesh[];
+      expect(group).toHaveLength(6);
+      for(const m of group){
+        const sphere=m.geometry.boundingSphere!.clone().applyMatrix4(m.matrixWorld);
+        const a=sphere.center;
+        clear=Math.min(clear,Math.hypot(a.x-x,a.z-z)-sphere.radius);
+        high=Math.max(high,a.y-floor(a.x,a.z));
+      }
+    }
+    expect(clear).toBeGreaterThan(1.7);
+    expect(high).toBeGreaterThan(8);
+    danger.active=true;
+    fall.update(u);
+    expect(stones.visible).toBe(false);
+  }finally{fall.dispose();G.terrain=before;}
+});

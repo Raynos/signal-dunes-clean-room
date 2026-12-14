@@ -1324,6 +1324,7 @@ export class UzurTor {
       if(Math.max(Math.abs(x),Math.abs(z))>PLAY_HALF-2)continue;
       const fy=G.terrain.heightAt(x,z);
       const d=A.delay+i*.17;
+      if(i===0)fx('uzur_rockfall',x,fy,z,d);
       telegraph('circle',x,z,A.r,d);
       this.hazards.add({
         shape:'circle',x,z,floorY:fy,onTerrain:true,r:A.r,delay:d,life:0,src:this.body,dmg:A.dmg,percent:true,

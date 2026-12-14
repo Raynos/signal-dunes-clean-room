@@ -15,6 +15,7 @@ export function mountainCue(kind: string, scale = 1): Cue | undefined {
     case 'uzur_core': return [index <= 2 ? 'uzur_core_front' : index <= 4 ? 'uzur_core_rear' : 'uzur_core_chest', 'A core breaks and fragments fall', side];
     case 'uzur_charge': return ['uzur_charge', 'The chest begins to charge', side];
     case 'uzur_vent': return ['uzur_vent', 'Pressure escapes through the seam'];
+    case 'uzur_rockfall': return ['uzur_lift', 'Stones rise around you'];
     case 'uzur_lift': return ['uzur_lift', 'Stone lifts underfoot'];
     case 'uzur_roar': return ['boss_roar', 'Uzur-Tor draws breath and roars'];
     case 'uzur_braced': return ['uzur_braced', 'The line takes your weight'];
