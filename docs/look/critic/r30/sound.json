@@ -1,0 +1,403 @@
+{
+  "build": "a94cbea",
+  "capture": "e7d73c9",
+  "rate": 48000,
+  "channels": 2,
+  "fps": 30,
+  "ticksPerSecond": 60,
+  "seconds": 100,
+  "voices": 711,
+  "takes": {
+    "wreck": {
+      "peaks": [
+        111,
+        431399
+      ],
+      "prelude": 1,
+      "leadSamples": 96,
+      "peak": 0.8353,
+      "rms": 0.1199,
+      "voices": 143,
+      "score": [
+        [
+          0,
+          "explore"
+        ]
+      ],
+      "examples": [
+        [
+          387,
+          "discover",
+          6.45
+        ],
+        [
+          387,
+          "signal_ping",
+          6.75
+        ]
+      ]
+    },
+    "market": {
+      "peaks": [
+        123,
+        472072
+      ],
+      "prelude": 1,
+      "leadSamples": 96,
+      "peak": 0.7225,
+      "rms": 0.1123,
+      "voices": 118,
+      "score": [
+        [
+          0,
+          "town"
+        ]
+      ],
+      "examples": [
+        [
+          274,
+          "discover",
+          4.56733
+        ],
+        [
+          408,
+          "work_pour",
+          6.802
+        ],
+        [
+          588,
+          "work_pour",
+          9.802
+        ]
+      ]
+    },
+    "razor": {
+      "peaks": [
+        120,
+        376321
+      ],
+      "prelude": 1,
+      "leadSamples": 96,
+      "peak": 0.9253,
+      "rms": 0.1766,
+      "voices": 89,
+      "score": [
+        [
+          0,
+          "explore"
+        ]
+      ],
+      "examples": [
+        [
+          57,
+          "slide_start",
+          0.95133
+        ],
+        [
+          87,
+          "slide_start",
+          1.45
+        ],
+        [
+          275,
+          "discover",
+          4.58333
+        ],
+        [
+          278,
+          "launch",
+          4.634
+        ],
+        [
+          292,
+          "slide_start",
+          4.86867
+        ],
+        [
+          330,
+          "launch",
+          5.50067
+        ]
+      ]
+    },
+    "clatter": {
+      "peaks": [
+        121,
+        518650
+      ],
+      "prelude": 2,
+      "leadSamples": 96,
+      "peak": 0.964,
+      "rms": 0.1623,
+      "voices": 64,
+      "score": [
+        [
+          0,
+          "elite"
+        ]
+      ],
+      "examples": [
+        [
+          36,
+          "tell_shell",
+          0.60133
+        ],
+        [
+          182,
+          "whip_latch",
+          3.03333
+        ],
+        [
+          211,
+          "clatter_shell_break",
+          3.51867
+        ],
+        [
+          231,
+          "grapple_land",
+          3.852
+        ],
+        [
+          413,
+          "tell_buckle",
+          6.884
+        ]
+      ]
+    },
+    "cradle": {
+      "peaks": [
+        104,
+        538162
+      ],
+      "prelude": 853,
+      "leadSamples": 96,
+      "peak": 0.93,
+      "rms": 0.2627,
+      "voices": 25,
+      "score": [
+        [
+          0,
+          "explore"
+        ],
+        [
+          120,
+          "singer"
+        ]
+      ],
+      "examples": [
+        [
+          9,
+          "singer_hook",
+          0.15133
+        ],
+        [
+          463,
+          "singer_breach",
+          7.71667
+        ]
+      ]
+    },
+    "glass": {
+      "peaks": [
+        114,
+        368983
+      ],
+      "prelude": 1,
+      "leadSamples": 96,
+      "peak": 0.9434,
+      "rms": 0.1597,
+      "voices": 72,
+      "score": [
+        [
+          0,
+          "storm"
+        ],
+        [
+          2,
+          "elite"
+        ]
+      ],
+      "examples": [
+        [
+          46,
+          "tell_prism",
+          0.76733
+        ],
+        [
+          158,
+          "prism_ground",
+          2.634
+        ],
+        [
+          492,
+          "tell_prism",
+          8.202
+        ]
+      ]
+    },
+    "gate": {
+      "peaks": [
+        120,
+        410055
+      ],
+      "prelude": 2,
+      "leadSamples": 96,
+      "peak": 0.9212,
+      "rms": 0.1413,
+      "voices": 99,
+      "score": [
+        [
+          0,
+          "explore"
+        ],
+        [
+          34,
+          "elite"
+        ]
+      ],
+      "examples": [
+        [
+          9,
+          "discover",
+          0.15067
+        ],
+        [
+          35,
+          "tell_hoof",
+          0.58533
+        ],
+        [
+          209,
+          "rusk_fall",
+          3.484
+        ],
+        [
+          235,
+          "rusk_land",
+          3.91867
+        ],
+        [
+          394,
+          "tell_rusk_feint",
+          6.56667
+        ]
+      ]
+    },
+    "cantor": {
+      "peaks": [
+        65,
+        321226
+      ],
+      "prelude": 202,
+      "leadSamples": 96,
+      "peak": 0.8465,
+      "rms": 0.1311,
+      "voices": 29,
+      "score": [
+        [
+          0,
+          "boss_final"
+        ]
+      ],
+      "examples": [
+        [
+          0,
+          "voice_erg",
+          0.00133
+        ],
+        [
+          44,
+          "voice_marrow",
+          0.73467
+        ],
+        [
+          87,
+          "voice_glass",
+          1.452
+        ],
+        [
+          130,
+          "voice_high",
+          2.16667
+        ]
+      ]
+    },
+    "sink": {
+      "peaks": [
+        90,
+        450269
+      ],
+      "prelude": 1,
+      "leadSamples": 96,
+      "peak": 0.6317,
+      "rms": 0.1272,
+      "voices": 45,
+      "score": [
+        [
+          0,
+          "dungeon"
+        ],
+        [
+          40,
+          "boss_wake"
+        ]
+      ],
+      "examples": [
+        [
+          111,
+          "uzur_slab",
+          1.85
+        ]
+      ]
+    },
+    "shoulder": {
+      "peaks": [
+        128,
+        430740
+      ],
+      "prelude": 2,
+      "leadSamples": 96,
+      "peak": 0.9358,
+      "rms": 0.2342,
+      "voices": 27,
+      "score": [
+        [
+          0,
+          "boss_final"
+        ]
+      ],
+      "examples": [
+        [
+          183,
+          "whip_latch",
+          3.052
+        ],
+        [
+          276,
+          "grapple_land",
+          4.60133
+        ],
+        [
+          339,
+          "whip_latch",
+          5.652
+        ],
+        [
+          402,
+          "grapple_land",
+          6.7
+        ],
+        [
+          427,
+          "whip_latch",
+          7.11867
+        ],
+        [
+          483,
+          "grapple_land",
+          8.052
+        ]
+      ]
+    }
+  }
+}

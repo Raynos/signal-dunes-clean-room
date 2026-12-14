@@ -1,5 +1,26 @@
 # A climb on glass
 
+**[Watch all ten crossings in stereo](ten.mp4)** · [Contact sheet](ten.jpg) · [Music and cue times](sound.json) · [Inputs and voice starts](traces.tar.gz)
+
+![Same tick, with controls on the left](ten.jpg)
+
+100 seconds, ten chapters. Left and right show the same exposure under the gameplay camera. The bars below record actions, the two circles movement and look. The chapter setup is staged. From there play runs on the real simulation and the real sound graph driven at 60 ticks a second. See [how it was recorded](../../../../tools/look/sound/README.md#ten-crossings). This is a recording at fixed time. An ordinary player and device can have quite different timing.
+
+| Start | Follow the sound |
+|---|---|
+| 0:00 | A string crosses the wreck. Listen for First Sight at 6.45 seconds. |
+| 0:10 | A worker pours from a water skin. At 9.53 seconds the courier steps into the well. |
+| 0:20 | The slide breaks off, starts again and launches under the arch. |
+| 0:30 | The lash goes out on tick 172. It catches on 182 and the plate breaks on 211. |
+| 0:40 | On tick 120 the Singer takes up the tune. Listen for the blow of the breach on 463. |
+| 0:50 | The storm gives way to the duel. The charge reaches the glass on 158. |
+| 1:00 | The hoof warning comes before contact. Rusk lands on 235. |
+| 1:10 | The four notes begin on 0, 44, 87 and 130. The chest opens on 205 with no fifth strike. |
+| 1:20 | The sound of the vault falls away. Listen for a slab shearing off on 111. |
+| 1:30 | Three latches on 183, 339 and 427. The prompt to plant the Heart appears within reach. |
+
+The earlier [silent version](../r26/README.md) hid a problem. Clatter was playing the Singer tune and the road score stayed on as Rusk charged. Quest actions pinned them until another action overrode the choice. Now a phrase from the story can lead an encounter and the live fight takes over. The first note of the Cantor's crescendo was missing from the earliest recording because the recorder started after that frame. The graph now runs during the lead-in. Every strike was present in the final take.
+
 [Five frames of the last climb](last-climb.jpg) · [The old and new Wormgrave](wormgrave.jpg)
 
 ## The final ascent

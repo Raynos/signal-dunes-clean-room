@@ -71,7 +71,7 @@ function validate(id){
     // A single gain for the entire film leaves headroom for AAC. Fade
     // only at the cuts to prevent clicks. No changes to timing or mix.
     for(let i=0;i<sound.samples;i++) {
-      const scale=10**(-1.5/20)*Math.min(1,i/240,(sound.samples-1-i)/960);
+      const scale=10**(-3.5/20)*Math.min(1,i/240,(sound.samples-1-i)/960);
       for(const j of [8*i,8*i+4]) pcm.writeFloatLE(pcm.readFloatLE(j)*scale,j);
     }
     return {id,path,trace,actions,pcm};
@@ -164,7 +164,7 @@ try{
       '-filter_complex_threads','2','-filter_complex',
       '[0:v][1:v]hstack=inputs=2,scale=in_range=full:out_range=tv,format=yuv420p[game];'+
       '[2:v]format=yuv420p[key];[game][key]vstack=inputs=2:shortest=1,setsar=1[v]',
-      '-map','[v]','-an','-c:v','libx264','-threads','3','-preset','fast','-crf',stereo?'22':'26',out);
+      '-map','[v]','-an','-c:v','libx264','-threads','3','-preset',stereo?'medium':'fast','-crf',stereo?'24':'26',out);
     table.push('file '+basename(out));
     metadata.push('[CHAPTER]','TIMEBASE=1/1000','START='+i*10000,'END='+(i+1)*10000,'title='+title);
     console.log(id,part.actions.join(' '));
@@ -185,7 +185,13 @@ try{
     assert.equal(Number(audio.sample_rate),48000);
     assert.equal(Number(audio.start_time),0);
     assert.equal(Number(audio.duration),10*shots.length);
-    console.log('Verified stereo track',audio.duration);
+    const pcm=exec('ffmpeg',['-loglevel','error','-nostdin','-i',film,'-map','0:a:0','-f','f32le','-'],
+      {maxBuffer:shots.length*48000*10*8+65536});
+    assert.equal(pcm.length,shots.length*48000*10*8,'Decoded audio duration');
+    let peak=0;
+    for(let n=0;n<pcm.length;n+=4)peak=Math.max(peak,Math.abs(pcm.readFloatLE(n)));
+    assert(peak>.01 && peak<1,'Decoded peak '+peak);
+    console.log('Verified stereo track',audio.duration,'decoded peak',peak.toFixed(3));
   }
   const probe=JSON.parse(exec('ffprobe',['-v','error','-select_streams','v:0','-count_frames','-show_streams',
     '-show_chapters','-print_format','json',film],{encoding:'utf8'}));
