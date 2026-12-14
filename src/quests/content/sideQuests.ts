@@ -2,6 +2,7 @@
 // plus two "found" quests that start when you touch something in the world.
 
 import type { QuestDef } from '../types';
+import { G } from '../../core/g';
 import { interact, talk } from './mainQuest';
 import { foundXp, sideGold } from '../xp';
 import { DRY_RUN } from '../../world/dryRun';
@@ -10,6 +11,16 @@ import { onTop } from '../runtime';
 // ---------------------------------------------------------------------------------------------
 // Lastwater cast
 // ---------------------------------------------------------------------------------------------
+
+const anotherRun = () => (G.quests?.completions('side_dry_run') ?? 0) > 0;
+function hasksTime(): string {
+  const last = Number(G.story?.get('dry_run_last'));
+  const best = Number(G.story?.get('dry_run_best'));
+  // Older saves retained only the best time. A repeat may have been slower.
+  if (!(last > 0 && last <= 100)) return 'Under a hundred. I lost count when you went through the arch. On purpose, I assume.';
+  if (best > 0 && last > best) return `${last.toFixed(2)} seconds. You’ve done it in ${best.toFixed(2)}. Patience remembers.`;
+  return `${last.toFixed(2)} seconds. I counted twice. Patience says I’m slow.`;
+}
 
 const dryRun: QuestDef = {
   id: 'side_dry_run', kind: 'side', level: 4, region: 'erg', giver: 'hask',
@@ -21,7 +32,8 @@ const dryRun: QuestDef = {
     pages: [
       ['You’ve had your first ride. Now let’s see if you can keep the water in the skins.'],
       ['There is a run the drovers do. Dry Sister, through Threadneedle, back to my pen. Under a hundred breaths.'],
-      ['Make it, and I have a saddle I have been saving for someone who deserves it.'],
+      { s: 'hask', t: () => anotherRun() ? 'You’ve got the saddle. This time it’s your name against the chalk.' :
+        'Make it, and I have a saddle I have been saving for someone who deserves it.' },
     ],
     accept: 'Hold my water.',
     decline: 'Another day.',
@@ -52,8 +64,9 @@ const dryRun: QuestDef = {
       journal: 'You made the run. Hask is pretending he is not impressed.',
       objectives: [
         talk('hask', [
-          ['Ninety-something. I lost count when you went through the arch. On purpose, I assume.'],
-          ['Here. The saddle. It was my father\'s. Patience never let him use it either.'],
+          { s: 'hask', t: hasksTime },
+          { s: 'hask', t: () => anotherRun() ? 'Same line tomorrow? I’ll bring more chalk.' :
+            'Here. The saddle. It was my father’s. Patience never let him use it either.' },
         ], { prompt: 'The run is done.' }),
       ],
     },

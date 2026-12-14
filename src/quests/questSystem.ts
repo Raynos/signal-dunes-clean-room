@@ -346,7 +346,10 @@ export class QuestSystem {
     if (d.id === 'side_dry_run' && step.id === 'run') {
       const run = Math.round(st.stepTime * 100) / 100;
       const best = Number(G.story?.get('dry_run_best')) || Infinity;
-      if (run > 0 && run < best) G.story?.set('dry_run_best', run);
+      if (run > 0) {
+        G.story?.set('dry_run_last', run);
+        if (run < best) G.story?.set('dry_run_best', run);
+      }
       G.story?.set('dry_run_retry', false);
       G.rpg?.requestSave?.();
     }

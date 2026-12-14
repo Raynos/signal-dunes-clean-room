@@ -129,8 +129,9 @@ export type Action =
 /**
  * One dialogue node: 1–4 lines, each <= 140 characters. A bare string/array is spoken by the NPC
  * whose conversation it is; `s` names another speaker ('you' for the player, or an npc id).
+ * Dynamic lines are resolved once when the conversation opens.
  */
-export type Page = string | string[] | { s: string; t: string | string[]; gesture?: string };
+export type Page = string | string[] | { s: string; t: string | string[] | (() => string); gesture?: string };
 
 export interface ScriptChoice {
   text: string;

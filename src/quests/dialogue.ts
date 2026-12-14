@@ -179,7 +179,8 @@ export class Dialogue {
     return (list ?? []).map((pg) => {
       if (typeof pg === 'string') return { speaker: speakerName(npc), text: pg };
       if (Array.isArray(pg)) return { speaker: speakerName(npc), text: pg.join('\n') };
-      return { speaker: speakerName(pg.s), text: Array.isArray(pg.t) ? pg.t.join('\n') : pg.t, gesture:pg.gesture };
+      const line = typeof pg.t === 'function' ? pg.t() : pg.t;
+      return { speaker: speakerName(pg.s), text: Array.isArray(line) ? line.join('\n') : line, gesture:pg.gesture };
     });
   }
 

@@ -3,6 +3,7 @@ import { G } from '../src/core/g';
 import { QuestSystem } from '../src/quests/questSystem';
 import { Story } from '../src/quests/story';
 import { Journey } from '../src/quests/journey';
+import { Dialogue } from '../src/quests/dialogue';
 import { SIDE_QUESTS } from '../src/quests/content/sideQuests';
 import { Camels } from '../src/mounts/camels';
 import { Routes } from '../src/worldlogic/routes';
@@ -131,3 +132,42 @@ it.each([30,60,120])('can trot the HUD bends to all four gates on a single mount
     expect(j.raceBest).toBeGreaterThan(30);
   }finally{close();}
 },30000);
+
+it('Hask reads the finished lap after Continue and gives the saddle only once',()=>{
+  const {c,d,q,gate,close}=pen();
+  const dialog=new Dialogue();
+  const lap=(duration:number)=>{
+    d.motor.vel.x=6;
+    q.update(duration-4);
+    for(let i=0;i<4;i++)gate(i);
+    c.dismount('step');
+    G.story.deserialize(G.story.serialize());
+    q.deserialize(q.serialize());
+    expect(q.currentStep(id)?.id).toBe('paid');
+    expect(dialog.start('hask')).toBe(true);
+    const at=dialog.current!.choices.findIndex(choice=>choice.text==='The run is done.');
+    expect(at).toBeGreaterThanOrEqual(0);
+    dialog.choose(at);
+    expect(dialog.current?.text).toContain(duration.toFixed(2));
+    const line=dialog.current!.text;
+    dialog.advance();
+    const prize=dialog.current!.text;
+    dialog.advance();
+    dialog.close();
+    expect(q.status(id)).toBe('done');
+    return {line,prize};
+  };
+  try{
+    expect(lap(66.62).prize).toContain('father’s');
+    const gold=G.rpg.gold;
+    expect(G.rpg.countItem('camel_saddle')).toBe(1);
+    expect(q.start(id)).toBe(true);
+    expect(c.restartRace()).toBe(true);
+    const repeat=lap(72.19);
+    expect(repeat.line).toContain('66.62');
+    expect(repeat.prize).not.toContain('saddle');
+    expect(G.rpg.gold).toBe(gold);
+    expect(G.rpg.countItem('camel_saddle')).toBe(1);
+    expect(q.completions(id)).toBe(2);
+  }finally{close();}
+});
