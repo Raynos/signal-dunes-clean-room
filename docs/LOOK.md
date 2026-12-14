@@ -672,3 +672,9 @@ Ten paired checks also covered the rim, keeper walk, keeper mark, Cantor and Sin
 The screen follows the bed even where the sand has slumped. Wide openings on the first pass left a boot over empty air. Woven straps now cross beneath the main spokes and the old copper shows through at worn edges. Releasing movement lets the sole catch on the iron. Keep pushing through to carry speed. The latch remains usable in every facing on the screen. Outside, turn back to use it.
 
 `proof/sink-seal` samples the same north-bank mark in Chapters VII and VIII and checks the cover, sand and interaction agree. The opening burst still hides most of the iron for a moment. Both `proof/sink-step` takes stopped at the grate with the prompt on tick 145, then arrived on the real landing by 220. With the grate filling the view, a near shadow and colour pass added 29,944 submitted triangles in two calls. The return from below stays at 89 / 449,707 and 141 / 615,743. The iron is behind the camera. Forty focused checks passed, including the released, through and buried crossings at three rates.
+
+### Through the iron
+
+[The first break from the same mark in late light](look/critic/r28/drain.jpg). §§8.2, 9.2. The previous dust burst hid the opening. The terrain now withdraws from the centre out over 1.21 s. Heavier grains leave the bank on a short arc and the finer dust falls through the bars. A saved return has no first quake. Reduced motion skips both the withdrawal and the spray.
+
+`proof/sink-seal` jumps chapters at the mark to show the cue. The draw fraction at the three samples was 0, .154 and 1. The first cloud fit the existing particle pass, adding 82 triangles at the middle landscape frame with no new draw. Both `proof/sink-step` runs stopped over the screen and continued to the landing. 38 focused checks passed.

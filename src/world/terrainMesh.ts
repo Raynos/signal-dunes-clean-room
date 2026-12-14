@@ -226,10 +226,10 @@ void main() {
   float h = terrainHeight(xz);
   // Keep collision and wind on the original bed. The openwork cover
   // follows that same half-metre survey. Withdraw only the sand below it.
-  if(uSinkOpen>.5 && uCell<1.1) {
+  if(uSinkOpen>0. && uCell<1.1) {
     vec2 r=xz-vec2(${SINK_MOUTH.x.toFixed(2)},${SINK_MOUTH.z.toFixed(2)});
     float d=dot(r,r);
-    if(d<9.)h-=7.4*(1.-smoothstep(4.,8.4,d));
+    if(d<9.)h-=7.4*(1.-smoothstep(4.,8.4,d))*smoothstep(.038*d,.674+.038*d,uSinkOpen);
   }
   float o = max(abs(xz.x), abs(xz.y)) - 250.0;
   vOutside = smoothstep(-1.0, 6.0, o);
@@ -760,8 +760,8 @@ export class TerrainMesh {
   }
 
   /** Re-centre the clipmap rings on the camera. */
-  update(camPos: THREE.Vector3, sinkOpen=false) {
-    this.material.uniforms.uSinkOpen.value=Number(sinkOpen);
+  update(camPos: THREE.Vector3, sinkDraw=0) {
+    this.material.uniforms.uSinkOpen.value=sinkDraw;
     for (const lv of this.levels) {
       const snap = lv.cell * 2;
       lv.center.set(Math.floor(camPos.x / snap) * snap, 0, Math.floor(camPos.z / snap) * snap);

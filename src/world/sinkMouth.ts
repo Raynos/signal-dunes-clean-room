@@ -1,3 +1,4 @@
+import { smoothstep } from '../core/math';
 import { G } from '../core/g';
 import { DUNGEON } from './zone';
 
@@ -16,4 +17,10 @@ export function sinkOpen(){
 export function onSinkScreen(x:number,z:number){
   const m=SINK_MOUTH;
   return (x-m.x)**2+(z-m.z)**2<=m.grate*m.grate && sinkOpen();
+}
+
+/** Continue goes straight to the exposed stair. Only the actual cue
+ * pulls the edge of the sand down through the screen. */
+export function sinkDraw(open:boolean,age:number,quiet=false){
+  return !open?0:quiet?1:smoothstep(0,1.21,age);
 }

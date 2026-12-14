@@ -3,7 +3,7 @@ import { G } from '../src/core/g';
 import { Story } from '../src/quests/story';
 import { Interactables } from '../src/worldlogic/interact';
 import { DUNGEON_SITES } from '../src/worldlogic/sites';
-import { SINK_MOUTH as m,onSinkScreen } from '../src/world/sinkMouth';
+import { SINK_MOUTH as m,onSinkScreen,sinkDraw } from '../src/world/sinkMouth';
 import { Duel } from './duel';
 import { buildWorld } from './world';
 
@@ -60,4 +60,15 @@ it.each([30,60,120])('the iron catches a released slide and lets a held slide th
       }else expect(far,report).toBeGreaterThan(101);
     }finally{d.close();}
   }
+});
+
+it('sheds sand only on the first quake, settles on resume and respects reduced motion',()=>{
+  expect(sinkDraw(false,1)).toBe(0);
+  expect(sinkDraw(true,0)).toBe(0);
+  expect(sinkDraw(true,.31)).toBeGreaterThan(.1);
+  expect(sinkDraw(true,.31)).toBeLessThan(sinkDraw(true,.62));
+  expect(sinkDraw(true,1.21)).toBe(1);
+  expect(sinkDraw(true,Infinity)).toBe(1);
+  expect(sinkDraw(true,0,true)).toBe(1);
+  expect(sinkDraw(false,Infinity,true)).toBe(0);
 });

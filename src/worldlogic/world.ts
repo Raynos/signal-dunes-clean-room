@@ -458,8 +458,7 @@ export class WorldScript {
         this.shake(0.3, 1.5);
         break;
       case 'sink_opens':
-        this.poiFx('the_sink', 'sand_burst', 4, 0);
-        this.poiFx('the_sink', 'dust_ring', 4, 0);
+        this.poiFx('the_sink','sink_draw',1,0);
         this.shake(0.5, 2.5);
         break;
       case 'undercroft_quake':

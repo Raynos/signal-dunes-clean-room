@@ -8,6 +8,7 @@ import { G } from '../core/g';
 import type { GameEvents } from '../core/events';
 import { gateWidth, gateZ } from '../combat/gatePass';
 import { U, ATMO_PARS } from './atmosphere';
+import { SINK_MOUTH } from '../world/sinkMouth';
 import { MountainSignal } from './mountainSignal';
 import { SummitFall } from './summitFall';
 import { kickDust, soleSide, CHIP, SCUFF } from './footDust';
@@ -546,6 +547,7 @@ const _z = new THREE.Vector3(0, 0, -1);
 function rnd(a: number, b: number) { return a + Math.random() * (b - a); }
 
 export class Fx {
+  sinkStart=-Infinity;
   readonly dust = new ParticleBatch(2600, false);
   readonly glow = new ParticleBatch(1400, true);
   private arcs: Timed[] = [];
@@ -844,6 +846,31 @@ export class Fx {
     const hasC = e.color !== undefined;
     if (hasC) _c.setHex(e.color!);
     switch (kind) {
+      case 'sink_draw': {
+        // The exposed throat takes the heavy grains straight down. Dust
+        // breaks off the bank in short arcs, leaving holes over the latches.
+        this.sinkStart=G.time.now;
+        if(G.ui?.settings?.reduceMotion)break;
+        const {x:sx,z:sz}=SINK_MOUTH, sand=this.sand;
+        const n=Math.round(186*(G.quality?.particles??1));
+        for(let i=0;i<n;i++){
+          const a=i*2.4001,u=Math.sin(a),v=Math.cos(a);
+          const r=rnd(2.4,4.7);
+          const px=sx+u*r,pz=sz+v*r;
+          const py=G.terrain.heightAt(px,pz);
+          const speed=rnd(2.73,5.96);
+          const vx=-u*speed+v*.72,vz=-v*speed-u*.72;
+          if(i%4===0){
+            this.dust.add(px,py+.072,pz,vx*.78,rnd(.04,1.18),vz*.78,rnd(.72,1.13),
+              rnd(.076,.22),rnd(.47,1.06),sand.r,sand.g*.8,sand.b*.71,rnd(.19,.47),PUFF,6.7,.39);
+          }else{
+            const w=rnd(.014,.078);
+            this.dust.add(px,py+.058,pz,vx,rnd(.31,1.33),vz,rnd(.9,1.38),
+              w,w*.47,sand.r*.91,sand.g*.73,sand.b*.6,.92,CHIP,12,.069,.01);
+          }
+        }
+        break;
+      }
       case 'pool_entry': {
         // Launch from the plane. A low fan falls back on the wash while a
         // few finer drops separate above it, in the existing lit batch.
