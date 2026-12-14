@@ -119,6 +119,9 @@ export class Collectibles {
     const d = this.defs.get(id);
     if (!d || this.found.has(id)) return false;
     this.found.add(id);
+    // A max-level find can give neither XP nor loot. The map, journal
+    // and learned Voices still need to survive an immediate page hide.
+    G.rpg?.requestSave?.();
     const lvl = playerLevel();
     const src = `collect:${d.kind}`;
     switch (d.kind) {

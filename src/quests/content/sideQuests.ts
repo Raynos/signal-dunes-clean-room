@@ -1,7 +1,7 @@
 // Side quests: one or more in every biome, from the Lastwater cast and the people out in the sand,
 // plus two "found" quests that start when you touch something in the world.
 
-import type { QuestDef } from '../types';
+import type { DefendWave, QuestDef } from '../types';
 import { G } from '../../core/g';
 import { interact, talk } from './mainQuest';
 import { foundXp, sideGold } from '../xp';
@@ -275,6 +275,8 @@ const lostString: QuestDef = {
   ],
 };
 
+const fallen = () => !!G.story?.has('sleeper_defeated');
+
 const rubbings: QuestDef = {
   id: 'side_rubbings', kind: 'side', level: 3, region: 'zone', giver: 'onnoway',
   title: 'Rubbings',
@@ -283,7 +285,8 @@ const rubbings: QuestDef = {
   offer: {
     pages: [
       ['There are tablets out there in the old script. Echo Tablets. I have rubbings of two.'],
-      ['Find them, rub them, bring me the paper. The wall only tells me half. The tablets might tell the rest.'],
+      { s: 'onnoway', t: () => fallen() ? 'I need a copy that can travel. Bring me the marks on paper. The next town might have a wall like ours.' :
+        'Find them, rub them, bring me the paper. The wall only tells me half. The tablets might tell the rest.' },
     ],
     accept: 'I will look.',
     decline: 'Later.',
@@ -309,7 +312,9 @@ const rubbings: QuestDef = {
         { type: 'flag', flag: 'collect:tablet', min: 8, text: 'Find Echo Tablets' },
         talk('onnoway', [
           ['Eight. And here: "never four without five". Four spires, and they knew it.'],
-          ['There is no fifth spire. I have walked the whole zone. There is no fifth spire.'],
+          { s: 'onnoway', t: () => G.story?.has('truth_known') || fallen() ?
+            'I counted towers. The fifth mark was underneath the paper all along. Hold it against the light.' :
+            'There is no fifth spire. I have walked the whole zone. There is no fifth spire.' },
         ], { prompt: 'More rubbings.' }),
       ],
       onComplete: [{ do: 'gold', amount: 120 }],
@@ -460,16 +465,23 @@ const kiteEggs: QuestDef = {
   ],
 };
 
+const vigilWaves: DefendWave[] = [
+  { at: 0, enemy: 'torspawn', count: 2 },
+  { at: 18, enemy: 'torspawn', count: 3 },
+  { at: 38, enemy: 'torspawn_heart', count: 1, rank: 'rare' },
+  { at: 40, enemy: 'torspawn', count: 2 },
+];
 const vigil: QuestDef = {
   id: 'side_vigil', kind: 'side', level: 13, region: 'sleeper', giver: 'pilgrim',
   title: 'The Vigil',
-  summary: 'The Listening Pilgrim says the mountain breathes once a year. Sit a night with the stones and hear it.',
+  summary: 'The Listening Pilgrim kept watch for twenty years. Spend one night together among the stones.',
   requires: { done: 'main_06_third_voice', level: 11 },
   offer: {
     pages: [
-      { s: 'pilgrim', t: ['The stones lean toward the mountain. They are listening. So am I.'], gesture: 'show_stones' },
+      { s: 'pilgrim', t: () => fallen() ? 'Look where the stones lean now. I had to move my mat.' : 'The stones lean toward the mountain. They are listening. So am I.', gesture: 'show_stones' },
       { s: 'pilgrim', t: ['It breathed. Once a year, my mother said. I heard it three times in a month before the Voices changed.'], gesture: 'cup_ear' },
-      { s: 'pilgrim', t: ['Sit the night with me. Things come down off the slopes in the dark. I am not a fighter.'], gesture: 'hush' },
+      { s: 'pilgrim', t: () => fallen() ? 'Sit with me one last night. I keep waking to listen for something that’s gone.' :
+        'Sit the night with me. Things come down off the slopes in the dark. I am not a fighter.', gesture: 'hush' },
     ],
     accept: 'I will sit with you.',
     decline: 'Not tonight.',
@@ -484,20 +496,17 @@ const vigil: QuestDef = {
     },
     {
       id: 'hold', title: 'The Long Night', setPiece: true,
-      journal: 'Rock falls off the mountain, and gets up again.',
+      journal: 'Stay inside the ring of stones with the Pilgrim. No one should have to keep this watch alone.',
       objectives: [{
-        type: 'defend', seconds: 60, at: { x: 62, z: -148, r: 16 }, text: 'Keep the Pilgrim safe until it breathes',
-        waves: [
-          { at: 0, enemy: 'torspawn', count: 2 },
-          { at: 18, enemy: 'torspawn', count: 3 },
-          { at: 38, enemy: 'torspawn_heart', count: 1, rank: 'rare' },
-          { at: 40, enemy: 'torspawn', count: 2 },
-        ],
+        type: 'defend', at: { x: 62, z: -148, r: 16 },
+        get text() { return fallen() ? 'Stay with the Pilgrim in the quiet' : 'Keep the Pilgrim safe until it breathes'; },
+        get seconds() { return fallen() ? 12 : 60; },
+        get waves() { return fallen() ? undefined : vigilWaves; },
       }],
     },
     {
-      id: 'breath', title: 'It Breathes', setPiece: true,
-      journal: 'The stones hum. Stay long enough to hear what the slope gives back.',
+      id: 'breath', title: 'Between the Stones', setPiece: true,
+      journal: 'Stay long enough to hear what the slope gives back.',
       onStart: [{ do: 'cue', id: 'mountain_breath' }],
       objectives: [{ type: 'wait', seconds: 6, text: 'Listen' }],
     },
@@ -506,7 +515,7 @@ const vigil: QuestDef = {
       journal: 'The night is over. The Pilgrim has not moved.',
       objectives: [
         talk('pilgrim', [
-          { s: 'pilgrim', t: ['You felt it. In your teeth. In the stones.'], gesture: 'cup_ear' },
+          { s: 'pilgrim', t: () => fallen() ? 'There. For the first time in twenty years I heard a cricket finish its song.' : 'You felt it. In your teeth. In the stones.', gesture: 'cup_ear' },
           { s: 'pilgrim', t: ['Take my bell. Ring it here and listen to what comes back.'], gesture: 'offer_bell' },
         ], { prompt: 'The Vigil is done.', choices: [
           { text: 'The slope breathed.', tag: 'quest', when: { noFlag: 'sleeper_defeated' }, pages: [{ s: 'pilgrim', t: ['Mountains do not breathe. I have sat here twenty years, telling myself that.'], gesture: 'hush' }] },
@@ -537,7 +546,9 @@ const sealedLetter: QuestDef = {
         talk('rahe', [
           ['Where did you find him? ...By the Younger Sister. He always cut that corner.'],
           ['Mardin. Courier for the Red Road posts. Twenty years old.'],
-          ['"The Banner means to close the Red Road. A toll on every load." Of course they do.'],
+          { s: 'rahe', t: () => G.story?.has('rusk_defeated') || fallen() ?
+            'He knew where the first toll would be. There’s a thumbprint on the map, right where we found their gate.' :
+            '"The Banner means to close the Red Road. A toll on every load." Of course they do.' },
           ['I will add him to the count. Thank you for bringing him in. Most people bring nothing.'],
         ], { prompt: 'A courier\'s satchel.' }),
       ],
@@ -564,7 +575,7 @@ const survey: QuestDef = {
     },
     {
       id: 'cache', title: 'The Surveyor\'s Cache',
-      journal: 'Every stake is nearer the mountain than the map says. The surveyor\'s cache is marked by a cairn.',
+      journal: 'The old survey puts the ridge forty paces beyond the stakes. Look for the surveyor’s cache under a cairn.',
       objectives: [interact('survey_cache', 'Open the surveyor\'s cache', 58, -214)],
       onComplete: [
         { do: 'toast', text: 'His last note: "Stake three is forty paces nearer than my father\'s survey. Stakes do not walk."', kind: 'info' },

@@ -13,6 +13,11 @@ import { hollowStandard, looseEgg } from '../src/world/dressing/roostClutch';
 import { SideScenes } from '../src/worldlogic/sideScenes';
 import { Interactables } from '../src/worldlogic/interact';
 import { Routes } from '../src/worldlogic/routes';
+import { WorldScript } from '../src/worldlogic/world';
+import { QuestGate } from '../src/worldlogic/questGate';
+import { Weather } from '../src/worldlogic/weather';
+import { Discovery } from '../src/worldlogic/discovery';
+import { sleepingHunt } from '../src/enemies/director';
 
 const final = 'main_10_long_signal';
 const cast = ['rahe', 'onnoway', 'imra'];
@@ -328,5 +333,123 @@ for (const after of [false,true]) {
     expect(visit().markers).toEqual(['hull_full_cistern','imra_lead_rope','jun_tally']);
     expect(completed).toEqual([water,cutters,string]);
     for(const id of ['charm_wellstone','spear_saltcutter','charm_caravan_coin']) expect(G.rpg.countItem(id),id).toBe(1);
+  });
+}
+
+function reply(npc:string,label:string) {
+  expect(G.dialog.start(npc)).toBe(true);
+  const i=G.dialog.current!.choices.findIndex(c=>c.text===label);
+  expect(i,label).toBeGreaterThanOrEqual(0);
+  G.dialog.choose(i);
+  const line=G.dialog.current!.text;
+  G.dialog.close();
+  return line;
+}
+
+for(const after of [false,true]) {
+  const when = after ? 'after the fall' : 'before the fall';
+  it('lays twelve rubbings, the old survey and Mardin’s letter side by side ' + when,()=>{
+    town(after);
+    const q = 'side_rubbings';
+    expect(accept('onnoway','Rubbings')).toContain(after?'travel':'paper');
+    const tablets=G.collectibles.list('tablet');
+    expect(tablets).toHaveLength(12);
+    for(const [i,prompt] of ['I have rubbings.','More rubbings.','The last rubbings.'].entries()) {
+      for(const t of tablets.slice(4*i,4*i+4)) expect(G.collectibles.collect(t.id)).toBe(true);
+      resume();
+      expect(G.collectibles.counts().tablet.have).toBe(4*i+4);
+      expect(G.quests.currentStep(q)?.id).toBe(['four','eight','twelve'][i]);
+      talkThrough('onnoway',prompt);
+      resume();
+      expect(G.quests.isDone(q)).toBe(i===2);
+    }
+    expect(reply('onnoway','All twelve on one sheet?')).toContain(after?'vibrates':'Four notes');
+    site('found_courier');
+    resume();
+    expect(G.rpg.countItem('sealed_letter')).toBe(1);
+    talkThrough('rahe','A courier\'s satchel.');
+    resume();
+    expect(G.rpg.countItem('sealed_letter')).toBe(0);
+    expect(reply('rahe','Can I see Mardin’s line?')).toContain(after?'sister':'numbers');
+    site('found_survey_pack');
+    for(const n of [3,1,2]) {
+      site('survey_stake_'+n);
+      resume();
+    }
+    expect(G.quests.currentStep('found_survey')?.id).toBe('cache');
+    site('survey_cache');
+    resume();
+    expect(reply('pilgrim','Do you remember the surveyor?')).toContain(after?'mat':'rope');
+    const v=visit();
+    expect(v.markers).toEqual(['onnoway_rubbing_board','rahe_courier_name','surveyor_scar']);
+    const lines:string[]=[];
+    G.events.on('ui:toast',e=>lines.push(e.text));
+    v.use('onnoway_voice_fragment');
+    v.use('courier_ledger');
+    v.use('survey_rubbing');
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain(after?'Heart':'…');
+    expect(lines[1]).toContain('Mardin');
+    expect(lines[2]).toContain(after?'old shadow':'forty paces');
+    site('found_courier');
+    site('found_survey_pack');
+    expect(completed).toEqual([q,'found_sealed_letter','found_survey']);
+    expect(G.rpg.countItem('surveyors_glass')).toBe(1);
+    expect(G.rpg.countItem('charm_listener')).toBe(1);
+  });
+
+  it('keeps the Vigil, hears the slope and comes back for the bell ' + when,()=>{
+    town(after);
+    const q='side_vigil';
+    expect(accept('pilgrim','The Vigil')).toContain(after?'one last night':'slopes');
+    site('listeners_vigil');
+    expect(G.quests.currentStep(q)?.id).toBe('hold');
+    G.motor.pos.set(62,0,-148);
+    G.quests.update(4);
+    expect(saveGame()).toBe(true);
+    resume();
+    G.motor.pos.set(62,0,-148);
+    const old={spawner:G.spawner,audio:G.audio};
+    const spawns:string[]=[],fx:string[]=[],sounds:string[]=[],shakes:number[]=[];
+    G.spawner={spawnGroup:(id:string,count:number)=>{
+      spawns.push(...Array<string>(count).fill(id));return [];
+    }} as unknown as typeof G.spawner;
+    G.audio={play:(id:string)=>sounds.push(id)} as unknown as typeof G.audio;
+    const gate=new QuestGate(),weather=new Weather();
+    const world=new WorldScript(new Interactables(),gate,weather,new Discovery());
+    try {
+      G.events.on('fx:spawn',e=>fx.push(e.kind));
+      G.events.on('camera:shake',e=>shakes.push(e.amount));
+      weather.apply(0);
+      expect(weather.base).toBe('night');
+      expect(sleepingHunt('heartstone')).toBe(true);
+      for(let i=0;i<(after?12:60)*4-1;i++)G.quests.update(.25);
+      expect(G.quests.currentStep(q)?.id).toBe('hold');
+      expect(spawns).toHaveLength(after?0:8);
+      expect(spawns.filter(id=>id==='torspawn_heart')).toHaveLength(after?0:1);
+      G.quests.update(.25);
+      expect(G.quests.currentStep(q)?.id).toBe('breath');
+      expect(fx).toEqual(after?['sand_puff']:['signal']);
+      expect(shakes).toEqual(after?[]:[.35]);
+      G.quests.update(6.1);
+      expect(G.quests.currentStep(q)?.id).toBe('dawn');
+      expect(sleepingHunt('heartstone')).toBe(true);
+      talkThrough('pilgrim','The Vigil is done.');
+      expect(G.quests.isDone(q)).toBe(true);
+      expect(sleepingHunt('heartstone')).toBe(false);
+      weather.apply(0);
+      expect(weather.base).not.toBe('night');
+      resume();
+      expect(visit().markers).toEqual(['pilgrim_bell']);
+      sounds.length=0;
+      visit().use('ring_vigil_bell');
+      expect(sounds).toEqual(after?['town_chime']:['town_chime','town_chime']);
+      expect(completed).toEqual([q]);
+    } finally {
+      world.dispose();
+      weather.dispose();
+      gate.dispose();
+      Object.assign(G,old);
+    }
   });
 }

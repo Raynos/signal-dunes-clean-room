@@ -2,6 +2,7 @@
 // Quest conversations live with their quests (mainQuest.ts, sideQuests.ts).
 
 import type { Cond, NpcScript } from '../types';
+import { G } from '../../core/g';
 
 // Story states, most advanced first.
 const AFTER: Cond = { flag: 'sleeper_defeated' };
@@ -33,6 +34,12 @@ export const NPC_SCRIPTS: NpcScript[] = [
     ],
     again: 'Anything else? The count does not keep itself.',
     topics: [
+      {
+        id: 'mardin', text: 'Can I see Mardin’s line?', when: { done: 'found_sealed_letter' },
+        pages: [{s:'rahe',t:() => G.story?.has('sleeper_defeated') ?
+          'See that little hook? His sister put it there when she brought the last post bag through. She has his road now.' :
+          'The posts used to be numbers. I wrote his name out long. It takes up a line, and I can spare a line.'}],
+      },
       {
         id: 'count', text: 'What is the count?',
         pages: [
@@ -218,6 +225,12 @@ export const NPC_SCRIPTS: NpcScript[] = [
     again: 'What else would you know?',
     topics: [
       {
+        id: 'paper', text: 'All twelve on one sheet?', when: { done: 'side_rubbings' },
+        pages: [{s:'onnoway',t:() => G.story?.has('sleeper_defeated') ?
+          'Run your finger along the fifth line. The paper vibrates. Even a copy remembers.' :
+          'Put your ear to it. Four notes, and a space wide enough for one more.'}],
+      },
+      {
         id: 'wall', text: 'What is on your wall?',
         pages: [
           ['A carving from under the well-house. Old script. The builders called themselves Hymnwrights.'],
@@ -359,6 +372,7 @@ export const NPC_SCRIPTS: NpcScript[] = [
   {
     npc: 'pilgrim',
     greet: [
+      { when: { done:'side_vigil', flag:'sleeper_defeated' }, say: 'One bell is enough now. We can sit here and hear it all the way to the end.', gesture: 'cup_ear' },
       { when: AFTER, say: 'The stones are leaning again. All of them. Toward where it lies now.', gesture: 'show_stones' },
       { when: WALKS, say: 'The stones are standing straight.', gesture: 'show_stones' },
       { when: { done: 'side_vigil' }, say: 'You heard it too. I am glad. It is lonely, being the only one.', gesture: 'cup_ear' },
@@ -367,8 +381,14 @@ export const NPC_SCRIPTS: NpcScript[] = [
     again: 'Listen.',
     topics: [
       {
+        id: 'stakes', text: 'Do you remember the surveyor?', when: { done: 'found_survey' },
+        pages: [{s:'pilgrim', t:() => G.story?.has('sleeper_defeated') ?
+          'He put a stake beside my mat. The mat’s over there now. The stake’s still here.' :
+          'He came back with a longer rope every spring. In the end he left them here. I use them to tie down the tent.', gesture:'show_stones'}],
+      },
+      {
         id: 'stones', text: 'Why do the stones lean?',
-        pages: [{ s: 'pilgrim', t: ['Someone set them leaning toward the mountain, long ago. So they would know if it moved.'], gesture: 'show_stones' }, { s: 'pilgrim', t: ['It has not moved. It breathes. That is a different thing. I hope.'], gesture: 'hush' }],
+        pages: [{ s: 'pilgrim', t: ['Someone set them leaning toward the mountain, long ago. So they would know if it moved.'], gesture: 'show_stones' }, { s: 'pilgrim', t: () => G.story?.has('sleeper_awake') ? 'I watched the first one shift. Grains of sand fell out of a crack and rolled up the hill.' : 'It has not moved. It breathes. That is a different thing. I hope.', gesture: 'hush' }],
       },
     ],
     barks: [{ lines: ['Shh.', 'Do you hear it?', 'Once a year, my mother said.'] }],
