@@ -9,6 +9,7 @@ import { ERG_REST, KESH_REST } from '../../worldlogic/sites';
 import { sinkOpen } from '../sinkMouth';
 import { sinkScreen } from './sinkStair';
 import { sinkRim } from './sink';
+import { dryingRack } from './fossil';
 import { groundingRod } from './groundingRod';
 import { ERG_ACCESS, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
 import { POI, ROADS } from '../zone';
@@ -230,11 +231,7 @@ function smallSite(A: Area, it: { id: string; kind: string; x: number; y: number
       break;
     case 'burn': banner(A, x, z, 7, 0x8f1f1a, { accent: 0x1c1512, yaw: i, len: 3.4, width: 1.6 }); break;
     case 'stake': b.beam(x, y - 0.3, z, x + 0.1, y + 1.7, z, 0.07, { color: PAL.woodPale, surf: S.WOOD, ground: y }); b.box(x + 0.1, y + 1.3, z, 0.5, 0.3, 0.02, { color: PAL.madder, surf: S.CLOTH, double: true, sway: 0.6, ground: null }); break;
-    case 'cut': {
-      for (const s of [-1, 1]) b.beam(x + s * 1.6, y - 0.4, z, x + s * 1.9, y + 3.2, z, 0.2, { color: PAL.bone, surf: S.BONE, t2: 0.08, ground: y });
-      b.beam(x - 1.85, y + 2.9, z, x + 1.85, y + 2.9, z, 0.045, { color: 0xd8a070, surf: S.CLOTH, glow: 0.3, ground: null });
-      break;
-    }
+    case 'cut': dryingRack(A,x,z,i); break;
     case 'take':
       if (it.id.startsWith('kite_egg')) {
         for (let k = 0; k < 9; k++) { const a = k * 0.7; b.beam(x + Math.sin(a) * 0.7, y + 0.1, z + Math.cos(a) * 0.7, x + Math.sin(a + 2.2) * 0.75, y + 0.28, z + Math.cos(a + 2.2) * 0.75, 0.05, { color: PAL.frondDead, surf: S.WOOD, ground: null }); }

@@ -1021,6 +1021,45 @@ MEDIA_SHOTS.push({
   }
 });
 
+// The old seventh vertebra filled a close fight at +360.53 s.
+// The opening two ground positions come from the desktop journey.
+// The other angles inspect the rib tips, jaws, shelter and far skyline.
+MEDIA_SHOTS.push({
+  id:'proof/wormgrave',hour:'golden',keep:true,
+  sequence:['picker','marrow','seam','avenue','rim','jaw','palate','hull','grave'],
+  async setup(M,A){
+    const g=A.g;
+    A.story('main_04_bones:barbs');
+    A.place(-149.35,-151.43,8.62);
+    M.cam({yaw:8.62,pitch:-.24});
+    g.combat.setStance('melee',true);
+    this.guard=A.spawn('bonepicker',-152,-149.14,{level:5,yaw:-.83,aggro:false});
+    await M.frames(3);
+  },
+  async take(key,M,A){
+    const g=A.g,port=M.v==='p';
+    const h=(x,z,up)=>[x,g.terrain.heightAt(x,z)+up,z];
+    const spots={
+      seam:[h(-147.6,-152.3,1.75),h(-150,-150,.26),port?55:40],
+      avenue:[h(-164.6,-171.5,2.6),h(-136,-130,9),port?78:52],
+      rim:[[-104.53,35.8,-196.54],h(-154,-158,6),port?51:34],
+      jaw:[h(-160,-178,5),h(-182,-172,5),port?62:53],
+      palate:[h(-182,-175,2.2),h(-179,-165,7),port?84:64],
+      hull:[h(-67,-112,2.55),h(-52,-112,3.3),port?72:54],
+      grave:[h(-135,-194,26),h(-158,-156,7),port?70:49],
+    };
+    if(key==='marrow'){
+      A.place(-154.47,-154.06,A.face(-154.47,-154.06,-128,-118));
+      M.cam({yaw:A.face(-154.47,-154.06,-128,-118),pitch:.026});
+    }else if(spots[key]){
+      const [pos,at,fov]=spots[key];
+      M.cam({pos,at,fov});
+    }
+    await M.step(key==='marrow'?19:6);
+    return {p:g.motor.pos,guard:this.guard?.pos,stance:g.combat.stance};
+  },
+});
+
 // The directional change on the old southeast approach was less
 // than a second before the player ran past the save at full speed.
 MEDIA_SHOTS.push({

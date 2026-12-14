@@ -16,6 +16,7 @@ import { buildPulpitHoist } from './pulpitHoist';
 import { buildErgHaulway } from './ergHaulway';
 import { makeWater } from './water';
 import { crown, outcrop } from './fulgurite';
+import { fossilRib, spineJoint } from './fossil';
 import { firstSightPennant } from './wreckShelters';
 
 const BONE = 0xe2d8c0, BONE_D = 0xa89c84;
@@ -26,21 +27,13 @@ function rng(seed: number) {
   return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-/** A great curved bone from a foot on the ground, arcing up and inward. */
-function rib(A: Area, x: number, z: number, yaw: number, h: number, reach: number, thick: number, color = BONE) {
-  const b = A.props, y = A.h(x, z);
-  const pts = curve([[0, -1.5, 0], [0.15 * reach, h * 0.45, 0], [0.5 * reach, h * 0.9, 0], [reach, h, 0], [reach * 1.25, h * 0.86, 0]], 12);
-  b.add(tubeGeo(pts, (t) => thick * (1 - t * 0.72) * (0.85 + 0.3 * Math.sin(t * 3.1)), 7, { flat: 0.6, caps: true }), M(x, y, z, yaw), { color: BONE_D, color2: color, surf: S.BONE, ground: y, ao: 0.35, tint: 0.08 });
-  A.post(x, y - 1, z, Math.min(h, 4), thick * 0.8);
-}
-
 function wormgrave(A: Area) {
   const b = A.props;
   // The Skull: four jaw blades of a Singer, half sunk, big enough to shelter in
   const sk = POI.the_skull;
   for (let i = 0; i < 4; i++) {
     const a = i * (Math.PI / 2) + 0.5, r = 10.5;
-    rib(A, sk.x + Math.cos(a) * r, sk.z - Math.sin(a) * r, a + Math.PI, 15 + (i % 2) * 3, 8.5, 2.4);
+    fossilRib(A, sk.x + Math.cos(a) * r, sk.z - Math.sin(a) * r, a + Math.PI, 15 + (i % 2) * 3, 8.5, 2.4, 80+i, i===0?16:0, true);
     for (let k = 0; k < 5; k++) {
       const ta = a + (k - 2) * 0.22, tr = r - 2.2, tx = sk.x + Math.cos(ta) * tr, tz = sk.z - Math.sin(ta) * tr, ty = A.h(tx, tz);
       b.cyl(tx, ty - 0.5, tz, 0.05, 0.42, 2.2 + (k % 2) * 0.9, { seg: 5, color: BONE, surf: S.BONE, ground: ty, rz: Math.cos(ta) * 0.25, rx: Math.sin(ta) * 0.25 });
@@ -53,17 +46,19 @@ function wormgrave(A: Area) {
   for (let i = -6; i <= 6; i++) {
     const cx = rw.x + fx * i * 5.2, cz = rw.z + fz * i * 5.2, k = 1 - Math.abs(i) / 9;
     const h = 7 + k * 6, w = 5 + k * 3.2;
-    if (i % 5 !== 3) rib(A, cx + sx * w, cz + sz * w, Math.atan2(-sz, -sx) * -1 + Math.PI, h, w * 0.95, 0.75 + k * 0.5);
-    if (i % 4 !== 2) rib(A, cx - sx * w, cz - sz * w, Math.atan2(-sz, -sx) * -1, h * 0.94, w * 0.95, 0.75 + k * 0.5);
-    const y = A.h(cx, cz);
-    b.cyl(cx, y - 0.7, cz, 0.9 + k * 0.5, 1.2 + k * 0.6, 1.5, { seg: 7, color: BONE_D, color2: BONE, surf: S.BONE, ground: y, ry: dir, tint: 0.1 });
+    const drift=.18*Math.sin(i*1.67),size=.75+k*.5;
+    if (i % 5 !== 3) fossilRib(A,cx+sx*w,cz+sz*w,dir+Math.PI+.1+drift,h*(1+.08*Math.cos(2*i)),
+      w*.94,size,2*i+30,i===-4?10:i===2?16:0);
+    if (i % 4 !== 2) fossilRib(A,cx-sx*w,cz-sz*w,dir-.06+drift,h*(.93+.071*Math.cos(i*1.87+.92)),
+      w*.88,size,2*i+31,i===-1?14:i===5?8:0);
+    spineJoint(A,cx,cz,dir,i,.79+.3*k);
   }
   // The Hull: a ribcage shored up into a shelter
   const hu = POI.the_hull;
   for (let i = -3; i <= 3; i++) {
     const cx = hu.x + i * 3.1, k = 1 - Math.abs(i) / 5;
-    rib(A, cx, hu.z + 6.5 * k + 1.5, -Math.PI / 2, 6.5 * k + 2, 6 * k + 1.2, 0.6, 0xd4c8ae);
-    rib(A, cx, hu.z - 6.5 * k - 1.5, Math.PI / 2, 6.5 * k + 2, 6 * k + 1.2, 0.6, 0xd4c8ae);
+    fossilRib(A,cx,hu.z+6.5*k+1.5, Math.PI/2,6.5*k+2,6*k+1.2,.6,50+2*i);
+    fossilRib(A,cx,hu.z-6.5*k-1.5,-Math.PI/2,6.5*k+2,6*k+1.2,.6,51+2*i);
   }
   const hy = A.h(hu.x, hu.z);
   for (let i = -2; i < 2; i++) {

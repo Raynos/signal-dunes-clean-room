@@ -552,6 +552,23 @@ ${market ? 'uniform sampler2D uMarket; uniform float uMarketBase; uniform vec3 u
     float line = texture2D(uNoiseTex, vec2(vPUv.x * 2.3, vPUv.y * 0.05)).b;
     c *= 0.9 + 0.2 * line;
     c = mix(c, c * vec3(0.72, 0.62, 0.5), smoothstep(0.55, 0.75, nA.a) * 0.5);
+    if (vPUv.x>=2047.) {
+      // On Singer fossils U winds an integral number of times around
+      // the bone. V follows its length, including the inside of fractures.
+      vec2 grain=vec2(vPUv.x-2048.,vPUv.y);
+      vec4 field=texture2D(uNoiseTex,grain*vec2(1.,.074)+.046*nB.gb);
+      vec4 cortex=texture2D(uNoiseTex,grain*vec2(6.,.44)+.09*field.ga);
+      float seam=field.r+.23*nB.a+.05*cortex.g;
+      float aa=min(.095,fwidth(seam));
+      float fissure=(1.-smoothstep(.005,.014+aa,abs(seam-.61)))
+        *smoothstep(.32,.54,field.a)*(1.-smoothstep(.032,.095,aa));
+      float grit=smoothstep(.56,.71,cortex.b)*smoothstep(.4,.56,field.b);
+      float film=smoothstep(.41,.73,nA.g+.3*(nB.a-.5));
+      vec3 oxide=mix(vec3(.38,.196,.096),vec3(.86,.69,.5),field.g);
+      c *= mix(vec3(1.09,1.08,1.06),oxide,film*.72);
+      c *= 1.+.7*(cortex.r-.5)+.4*(field.g-.5)-.51*grit;
+      c=mix(c,vec3(.052,.025,.018),fissure*.8);
+    }
     dustK = 0.8;
   } else if (st < 4.5) {
     // cloth: weave, sun shining through
