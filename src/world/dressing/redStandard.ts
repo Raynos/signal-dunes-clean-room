@@ -97,7 +97,7 @@ const planks=[0x875432,0x70432d,0x925c3c,0x603b29,0x855a39];
 
 /** The four legs and the roof use the existing hunt solid. The bright
  * rising ring sits on the grapple point shared by the two pass stages. */
-export function stageDeck(b:Batch,h:number,rand:()=>number){
+export function stageDeck(b:Batch,h:number,rand:()=>number,pass=false){
   for(let i=0;i<12;i++){
     const x=-1.815+.33*i, reach=1.325+rand()*.06, skew=(rand()-.5)*.046;
     plank(b,[x-skew,h-.085,-reach],[x+skew,h-.085,reach],[0,1,0],.327,.17,planks[i%5],9183+i*43,i%5===2 ? .216 : 0);
@@ -116,21 +116,22 @@ export function stageDeck(b:Batch,h:number,rand:()=>number){
     b.beam(x,.41,-halfDepth,x,h-.273,halfDepth,.078,timber);
     b.beam(x,.41,halfDepth,x,h-.273,-halfDepth,.078,timber);
     b.beam(x,h-.95,-.92,x,h-.192,-1.447,.081,cap);
-    b.beam(x,h-.789,-1.27,x,h-.216,-1.27,.024,iron);
+    if(pass)gateShoe(b,x,h);
+    else if(side===1)b.beam(x,h-.789,-1.27,x,h-.216,-1.27,.024,iron);
   }
   for(let i=0;i<5;i++){
     const x=(i-2)*.748;
     const len=i===2?1.31:.43+rand()*.51;
     b.frame(x,h-.116,-1.44,PI,()=>{
       if(i===2)hollowBanner(b,.744,len,1.7,.24);
-      else gateRibbon(b,.65,len,i*.74,i%2===0?wine:madder,.23);
+      else gateRibbon(b,.65,pass&&i===0?.28:len,i*.74,i%2===0?wine:madder,.23);
     });
   }
   const grip=new THREE.TorusGeometry(.134,.034,6,16);
   b.add(grip,M(0,h+.16,-.73),{...brass,glow:.105});
   grip.dispose();
   for(const s of [-1,1])b.beam(s*.19,h-.01,-.73,s*.082,h+.073,-.73,.043,brass);
-  oilLantern(b,1.63,h-1.217,-1.28,1.23,true);
+  if(!pass)oilLantern(b,1.63,h-1.217,-1.28,1.23,true);
 }
 
 /** The old high line remains visible on the mesa. These lower ropes
@@ -215,4 +216,35 @@ function screeBanks(A: Area) {
       }
     }
   });
+}
+
+// Two larger, double-wicked cages hang from the ends of the road-facing
+// beam. Keep their oil high and clear of the hem. Use the same lights on
+// stone and cloth as on the faces passing between the two trestles.
+function gateShoe(b:Batch,x:number,h:number){
+  const z=-postSpacing.halfDepth;
+  const y=h-.19;
+  // The inner lamp tucks behind the short hem. Its mate sits on the
+  // extended beam, clear of the shelf and the standing lash sightline.
+  const arm=-1.3,hook=x<0?-1.36:2.12;
+  const base=h-(x<0?1.04:.93);
+  const cage={...iron,cutaway:true};
+  b.beam(x,y,z,hook,y,arm,.105,{...cap,cutaway:true});
+  b.beam(x,h-.98,z,hook,y,arm,.067,cage);
+  b.beam(hook,y+.058,arm,hook,base+.346*1.51,arm,.023,cage);
+  b.cyl(hook,y+.023,arm,.021,.061,.087,{...brass,seg:7,cutaway:true});
+  oilLantern(b,hook,base,arm,1.51,true,3.58);
+
+  // A socket of beaten iron set in a chipped stone shoe. The sloping
+  // bank buries each rear post. The near sockets sit just above the road.
+  b.cyl(x,-.19,z,.259,.321,.279,{surf:S.STONE,color:0x6d3523,color2:0xb57448,ao:.68,seg:7,ry:.32*x,ground:null});
+  b.cyl(x,.077,z,.206,.251,.127,{...iron,seg:8});
+  b.cyl(x,.186,z,.172,.204,.237,{...iron,seg:8});
+  for(const v of [.139,.381]){
+    b.cyl(x,v,z,v<.2?.24:.187,v<.2?.243:.193,.032,{...brass,seg:8});
+  }
+  for(let j=-1;j<=1;j++){
+    const angle=j*PI/4;
+    b.beam(x,.256,z,x+.214*sin(angle),.256,z-.214*cos(angle),.028,{...brass,round:true,close:true});
+  }
 }

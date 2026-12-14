@@ -189,7 +189,7 @@ function shade(a: Area, p: Post) {
       b.beam(side * 1.63, h - 1.22, -0.92, side * 1.63, h - 0.23, 0.38, 0.15, { color: PAL.wood, surf: S.WOOD });
       b.beam(-1.9, h - 0.26, side * 0.92, 1.9, h - 0.26, side * 0.92, 0.19, { color: PAL.woodDark, surf: S.WOOD });
     }
-    stageDeck(b,h,a.rng);
+    stageDeck(b,h,a.rng,GATES.includes(p));
   });
   a.solid(x, y + h - 0.13, z, 1.97, 0.13, 1.31, yaw);
 }

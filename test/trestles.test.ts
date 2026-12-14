@@ -1,4 +1,7 @@
-import { Vector3 as V } from 'three';
+import { Vector3 as V, Vector4 } from 'three';
+import { Batch } from '../src/world/dressing/kit';
+import { stageDeck } from '../src/world/dressing/redStandard';
+import { OilSpill, FIRE_LIGHT } from '../src/render/firelight';
 import { expect, it } from 'vitest';
 import { GATES, SHADES } from '../src/enemies/huntSites';
 import { postSpacing, registerTrestles, trestleReach } from '../src/world/trestles';
@@ -44,4 +47,36 @@ it('stays clear of the actual Red Gate brace on the charge and still passes unde
   const depth=new V(Math.sin(yaw),0,Math.cos(yaw));
   expect(trestleReach(world,center,depth,6)).toBe(6);
   expect(trestleReach(world,center.addScaledVector(axis,postSpacing.halfWidth-.12),axis,6)).toBe(6);
+});
+
+it.each(GATES)('keeps the two pools fixed as the road darkens at $x',({x,z,yaw,h})=>{
+  const b=new Batch();
+  b.frame(x,0,z,yaw,()=>stageDeck(b,h,()=>.5,true));
+  const wicks=b.oilWicks!;
+  expect(wicks).toHaveLength(2);
+  const origin=new V(x,0,z);
+  for(const [k,w] of wicks.entries()){
+    const local=new V(w.x,w.y,w.z).sub(origin).applyAxisAngle(new V(0,1,0),-yaw);
+    expect(local.x).toBeCloseTo(k===0?-1.36:2.12);
+    expect(local.z).toBeCloseTo(-1.30);
+    expect(local.y).toBeGreaterThan(2.34);
+    expect(local.y).toBeLessThan(h-.6);
+    expect(Math.abs(w.z+2)).toBeGreaterThan(3);
+  }
+  // Sort the smaller wall cup into the nearest slot, then past both
+  // gate lamps. Only the energy should change at the start of dusk.
+  const lamp=new OilSpill([...wicks,new Vector4(x+8,2,z,1.71)],(x,y,z,_a,_b,_c,t)=>
+    ({x,y,z,t,nx:0,ny:1,nz:0,hit:false}));
+  const cup=new V(x+8,2,z);
+  for(let k=0;k<3;k++)lamp.update(cup,k,1);
+  const spread=()=>FIRE_LIGHT.uOilSpread.value.toArray().slice(0,FIRE_LIGHT.uOilCount.value);
+  expect(spread()).toEqual([0,1,1]);
+  lamp.update(origin,3,1);
+  const p=FIRE_LIGHT.uHearth.value[2].w;
+  expect(spread()).toEqual([1,1,0]);
+  lamp.update(origin,3,.15);
+  expect(spread()).toEqual([1,1,0]);
+  expect(FIRE_LIGHT.uHearth.value[2].w).toBeCloseTo(.15*p);
+  lamp.update(origin,3,0);
+  expect(spread()).toEqual([]);
 });

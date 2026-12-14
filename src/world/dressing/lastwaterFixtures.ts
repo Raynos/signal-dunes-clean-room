@@ -7,12 +7,12 @@ const rope = { ...timber, color: 0xad875b, color2: 0xcdab75, close: true };
 const tau = 2 * Math.PI;
 
 /** The amber shade sits inside a frame with an open crown and six caged faces. */
-export function oilLantern(b: Batch, x: number, y: number, z: number, s: number, detail: boolean) {
+export function oilLantern(b: Batch, x: number, y: number, z: number, s: number, detail: boolean, power = s) {
   const nodes = 6;
   const cage = { ...bronze, cutaway: true };
   const wick = new THREE.Vector4(x, y + .127 * s, z, 1);
   if (b.xf) wick.applyMatrix4(b.xf);
-  wick.w = s;
+  wick.w = power;
   (b.oilWicks ??= []).push(wick);
   b.cyl(x, y - .015 * s, z, .105 * s, .064 * s, .058 * s, { ...cage, seg: nodes });
   b.cyl(x, y + .040 * s, z, .089 * s, .086 * s, .174 * s, {

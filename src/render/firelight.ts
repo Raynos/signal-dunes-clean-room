@@ -23,6 +23,7 @@ export const FIRE_LIGHT = {
   uFireRange: {value:masks},
   uHearthCount: {value:0},
   uOilCount: {value:0},
+  uOilSpread: {value:new THREE.Vector4(0,0,0,0)},
 };
 
 export const HEARTH_PARS = /* glsl */ `
@@ -31,6 +32,7 @@ uniform vec4 uHearth[${slots}];
 uniform sampler2D uFireRange;
 uniform int uHearthCount;
 uniform int uOilCount;
+uniform vec4 uOilSpread;
 vec3 firelight(vec3 p, vec3 n){
   vec3 light = vec3(0.);
   if(uDischarge.w>0.){
@@ -48,7 +50,12 @@ vec3 firelight(vec3 p, vec3 n){
     int i=lamp ? k-uHearthCount+${campSlots} : k;
     vec3 d=p-uHearth[i].xyz;
     float r2=dot(d,d);
-    if(r2 >= (lamp ? 23.04 : ${range*range}))continue;
+    // The two high-output gate lamps throw a broad pool across the
+    // charge. A larger effective source softens the hot spot under it.
+    // Use the wick size before flicker, dusk or distance dim the light.
+    float broad=lamp ? uOilSpread[i-${campSlots}] : 0.;
+    float reach=lamp?4.8+1.87*broad:${range};
+    if(r2>=reach*reach)continue;
     float r=sqrt(max(.0001,r2));
     vec3 ray=d/r;
     float row=clamp(asin(clamp(ray.y,-1.,1.))/3.14159265+.5,.5/${rows}.,1.-.5/${rows}.);
@@ -57,11 +64,11 @@ vec3 firelight(vec3 p, vec3 n){
     float depth=texture2D(uFireRange,uv).r*${range};
     float bias=.074+.019*r2;
     float vis=1.-smoothstep(depth+bias,depth+bias+.14+.038*r,r);
-    float envelope=1.-smoothstep(lamp ? 1.25 : 2.1,lamp ? 4.8 : ${range},r);
+    float envelope=1.-smoothstep(lamp ? 1.25+1.27*broad : 2.1,reach,r);
     float wrap=clamp((dot(n,-ray)+.27)*.86,0.,1.);
     // A small bounce survives under an arm. Starve the blue channel
     // close to the bed, keep the core itself pale.
-    float energy=vis*envelope*(.08+.92*wrap)*uHearth[i].w/(r2+.46);
+    float energy=vis*envelope*(.08+.92*wrap)*uHearth[i].w/(r2+.46+3.41*broad);
     if(lamp){
       // Light through the amber panes. The brass foot leaves a softer,
       // dimmer spot straight below, with six broad lobes around it.
@@ -132,7 +139,9 @@ export class OilSpill {
         wick.depth=bakeEmber(wick.pos,this.cast);
         baked=true;
       }
-      const i=campSlots+FIRE_LIGHT.uOilCount.value++;
+      const slot=FIRE_LIGHT.uOilCount.value++;
+      const i=campSlots+slot;
+      FIRE_LIGHT.uOilSpread.value.setComponent(slot,smoothstep(1.8,3.5,wick.power));
       if(this.active[i]!==wick) {
         shadowBytes.set(wick.depth,i*arc*rows);
         this.active[i]=wick;

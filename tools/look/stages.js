@@ -173,6 +173,50 @@ function duelKit(A,level) {
   }
   r.heal(r.maxHp);
 }
+// Where a new light matters most, from the moving camera to the moving
+// head. Enclose the cage and its cap in a short capsule. Keep the extrema
+// of the whole interval, including the ticks between photographed poses.
+function gateClearance(g,r,start){
+  const wicks=[];
+  g.scene.traverse(o=>{
+    for(const w of o.userData.oilWicks??[]){
+      if(Math.abs(w.z+2)>7 || w.x<177 || w.x>203)continue;
+      if(wicks.some(p=>Math.hypot(p.x-w.x,p.z-w.z)<.01))continue;
+      wicks.push(w);
+    }
+  });
+  const lamps=wicks.map(p=>({
+    point:r.pos.clone().set(p.x,p.y,p.z),
+    lo:p.y-.242,hi:p.y+.327,
+  }));
+  const result={lamps:lamps.length,samples:0,covered:0,closest:99,frame:null};
+  const head=r.pos.clone(),ray=head.clone(),pin=head.clone();
+  g.stage.late.push(()=>{
+    if(!r.visual?.body || r.dead)return;
+    const eye=g.camera.position;
+    r.visual.body.bones.head.getWorldPosition(head);
+    ray.subVectors(head,eye);
+    const across=ray.x**2+ray.z**2;
+    let nearest=99;
+    for(const {point:p,lo,hi} of lamps){
+      // Closest of the infinite cylinder and either end cap.
+      for(const y of [null,lo,hi]){
+        const t=((p.x-eye.x)*ray.x+(p.z-eye.z)*ray.z+(y===null?0:(y-eye.y)*ray.y))/
+          Math.max(.00001,y===null?across:ray.lengthSq());
+        pin.copy(eye).addScaledVector(ray,Math.min(1,Math.max(0,t)));
+        nearest=Math.min(nearest,Math.hypot(pin.x-p.x,pin.z-p.z,Math.max(lo-pin.y,0,pin.y-hi))-.196);
+      }
+    }
+    result.samples++;
+    if(nearest<=0)result.covered++;
+    if(nearest<result.closest){
+      result.closest=nearest;
+      result.frame=g.time.frame-start;
+    }
+  });
+  return result;
+}
+
 // The low, standing answer at the west gate in the night rematch.
 // Run to the foot of the post, keep the captain locked and wait for
 // his exposed saddle. All movement after staging uses the input API.
@@ -181,6 +225,7 @@ MEDIA_SHOTS.push({
   sequence:[15,60,102,162,184,202,214,218,227,238,242,249,255,263,268,278,294,318,357,401,443,512],
   async setup(M,A){
     const g=A.g,c=g.combat,m=g.motor,i=g.input;
+    if(!this.reel){A.story(this.story);g.singer.dismiss();}
     A.level(15,false);
     for(const id of ['scimitar_longsignal','bow_banner','whip_thundercrack','garb_bannerbreaker']){
       g.rpg.addItem(id);g.rpg.equip(id);
@@ -193,6 +238,10 @@ MEDIA_SHOTS.push({
     const r=this.rider=A.spawn('captain_rusk',190,-2,{level:12,yaw:Math.PI/2,aggro:true,rank:'elite',leash:34,tag:this.reel?'gate':'memory_rusk'});
     this.start=g.time.frame;
     const calls=this.calls=[];
+    if(!this.reel){
+      clearReelSetupNotices(g);
+      this.lights=gateClearance(g,r,this.start);
+    }
     let lock=false,braced=false,pulled=false;
     g.events.on('fx:spawn',ev=>{
       if(/^rusk|sand_burst|slide_stop/.test(ev.kind))calls.push([g.time.frame-this.start,ev.kind,ev.y]);
@@ -217,7 +266,7 @@ MEDIA_SHOTS.push({
     if(n>0)await M.step(n);
     return {clock:g.time.now,action:e.atk?.id,beat:e.pose.beat,stage:e.atkPh,rider:e.pos,
       camel:e.mounted,foot:e.groundY,fall:e.bs.fall,cuirass:e.lashSocket,player:g.motor.pos,
-      view:[g.cam.yaw,g.cam.pitch],arm:g.cam.arm.reach,eye:g.camera.position,calls:this.calls};
+      view:[g.cam.yaw,g.cam.pitch],arm:g.cam.arm.reach,eye:g.camera.position,calls:this.calls,lights:this.lights};
   },
 });
 
@@ -3650,6 +3699,7 @@ MEDIA_SHOTS.push({
     clearReelSetupNotices(g);
     let lock=false,last='',mounted=true,pulled=false;
     let high=-10,low=-10;
+    this.lights=gateClearance(g,e,start);
     this.contacts=[];
     const pin=m.pos.clone(),line=pin.clone(),point=pin.clone();
     g.events.on('fx:spawn',ev=>{
@@ -3709,6 +3759,6 @@ MEDIA_SHOTS.push({
     return {frame,clock:g.time.now,action:e.atk?.id,stage:e.atkPh,t:e.actT,hp:e.hp,max:e.maxHp,
       crossing:e.bs.crossing,rider:e.pos,player:g.motor.pos,life:g.rpg.hp,state:g.motor.state,
       arm:g.cam.arm.reach,eye:g.camera.position,face:screen(e.visual.body.bones.head.getWorldPosition(e.pos.clone())),
-      tip:screen(e.bs.tip),calls:this.calls,contacts:this.contacts};
+      tip:screen(e.bs.tip),calls:this.calls,contacts:this.contacts,lights:this.lights};
   },
 });
