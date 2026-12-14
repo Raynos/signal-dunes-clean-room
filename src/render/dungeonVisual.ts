@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { Builder, MAT_ID } from './undercroftStone';
-import { BELL_TAG, bellRail, PIVOT_Y, singingBell, STRIKE_Y } from './chimeRail';
+import { BELL_TAG, bellOcclusion, bellRail, PIVOT_Y, singingBell, STRIKE_Y } from './chimeRail';
 import { balanceHouses, hangingHand } from './balanceHouse';
 import { greatMural } from './greatMural';
 import { foot, resonator } from './acousticMetal';
@@ -125,7 +125,8 @@ export class DungeonVisual {
   private lids: { mesh: THREE.Mesh; id: string; k: number }[] = [];
   private chimeBase = 0;
   private notes:THREE.Vector4[]=[];
-  private bells:(THREE.Mesh|null)[]=[];
+  private bells:(THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>|null)[]=[];
+  private bellCentre=new THREE.Vector3();
   private frameRooms:THREE.Group[]=[];
   private fixedSeats:THREE.Mesh[]=[];
   private tilt=new Float32Array(26);
@@ -290,6 +291,13 @@ export class DungeonVisual {
       this.root.add(base);
       this.lids.push({ mesh: lid, id: c.id, k: 0 });
     }
+    // Only the swinging row can cross the player or the camera. The
+    // floor seats, stone, chains above the pulleys and doors stay opaque.
+    const hanging=(cut:number)=>new THREE.ShaderMaterial({
+      vertexShader:VERT, fragmentShader:stoneLight, uniforms:{...this.mat.uniforms,uCut:{value:cut}},
+      defines:{ HANGING_CHIMES:1 },
+    });
+    const beam=hanging(-1);
     for(const chord of [1,2,3]){
       const rack=new Builder(),room=new THREE.Group();
       const fixed=new Builder();
@@ -299,7 +307,7 @@ export class DungeonVisual {
       this.root.add(sockets);
       this.fixedSeats.push(sockets);
       room.name='Sounding board '+chord;
-      room.add(new THREE.Mesh(rack.build(),this.mat));
+      room.add(new THREE.Mesh(rack.build(),beam));
       this.frameRooms.push(room);
       this.root.add(room);
     }
@@ -309,7 +317,7 @@ export class DungeonVisual {
       if(c.voice==='fifth'){ this.bells.push(null);return; }
       const cast=new Builder();
       singingBell(cast,c,BELL_TAG+i);
-      const bell=new THREE.Mesh(cast.build(),this.mat);
+      const bell=new THREE.Mesh(cast.build(),hanging(0));
       bell.name=c.id;
       bell.position.set(c.x,c.y+PIVOT_Y,c.z);
       this.frameRooms[c.chord-1].add(bell);
@@ -437,10 +445,10 @@ export class DungeonVisual {
       const done=st.chords[c.chord-1]||c.order<D.chordProgress[c.chord-1];
       const age=note?.id===c.id?note.age:10;
       const strike=age<1.5?Math.exp(-age*3.8)*(1-age/1.5):0;
-      const k=this.chimeBase+i,cur=this.lvl[k];
+      const k=this.chimeBase+i,cur=this.notes[i].w;
       const height=this.frameRooms[c.chord-1].position.y;
       const tgt=(height>.3?0:done?.72:.035)+strike*2.04*(G.ui?.settings?.flash??1);
-      this.notes[i].w=this.lvl[k]=cur+(tgt-cur)*Math.min(1,dt*(tgt>cur?22:6));
+      this.notes[i].w=cur+(tgt-cur)*Math.min(1,dt*(tgt>cur?22:6));
       // Yield to a passing shoulder. The chimes hang at the exact
       // interaction coordinates and remain free to swing on their pins.
       const dx=c.x-p.x,dz=c.z-p.z;
@@ -455,6 +463,12 @@ export class DungeonVisual {
         this.tilt[kz]+=step*this.impulse[kz];
       }
       h.rotation.set(-this.tilt[kz]+strike*.175*Math.sin(age*13),0,this.tilt[kx]);
+      const centre=this.bellCentre.set(0,1.46-PIVOT_Y,0).applyQuaternion(h.quaternion).add(h.position);
+      centre.y+=height;
+      const cut=bellOcclusion(listener,p,centre);
+      h.visible=cut<1;
+      h.material.uniforms.uCut.value=cut;
+      this.lvl[k]=this.notes[i].w*(1-cut);
     }
     const chords = (st.chords[0] ? 1 : 0) + (st.chords[1] ? 1 : 0) + (st.chords[2] ? 1 : 0);
     this.mat.uniforms.uGlass.value = 0.35 + chords * 0.22;

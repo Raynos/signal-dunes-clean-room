@@ -746,3 +746,7 @@ Two failures in testing. During a rush the spindle stepped along the body direct
 ### Under the Singer’s crown
 
 [The broken shelf, ribs and socket](look/critic/r30/wormgrave.jpg) · [Last climb](look/critic/r30/last-climb.jpg) · [Dune audit](look/critic/r30/README.md#through-the-moving-lens). §§1.4, 4.7, 5.2. Replace the cut cylinders in the near jaw with weathered ends and visible cavities. Give the socket one continuous arch, the grip a small woven marker and the tooth a shoulder and root. The ring and landing stay put. The shadow of a walker beyond a dune can still be visible. Test the camera pass against a row of the actual sand mesh and leave the caster alone. Nine poses in three sizes and 320 additional poses in the crossings matched with and without the test. See [the peak calls and triangles on all routes](look/critic/r30/budget.json).
+
+### Leave the next bell in sight
+
+[Same courier and lens under the beam](look/critic/r30/under-beam.jpg) · [All 13 stops](look/critic/r30/README.md#when-the-chime-is-behind-you). §§4.7, 9.5b. Aiming along the Loft rail at pitch −0.14 put the metalwork across the entire view. The first cutaway left isolated parts and their bloom in the foreground. Measure the swing at the body of each bell. Withdraw that casting and its glow together when it crosses the courier. Keep its lit seat and the next casting. Only the hanging pieces use the extra shader variant. The repeated camera coordinates, ordered interactions, 28 tests and type check passed.

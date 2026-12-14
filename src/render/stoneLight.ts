@@ -15,6 +15,9 @@ uniform vec3 uFacing;
 uniform vec3 uNote;
 uniform vec4 uChime[13];
 uniform float uQuiet;
+#ifdef HANGING_CHIMES
+  uniform float uCut;
+#endif
 varying vec3 vW, vN, vLight, vRay;
 varying float vMat, vShade;
 
@@ -357,5 +360,21 @@ void main() {
   col=col*ao+extra*mix(1.,ao,.54);
   float mist=1.-exp(-dist*.011);
   col=mix(col,vec3(.014,.019,.024),mist);
+  #ifdef HANGING_CHIMES
+    // Cut the continuous beam locally. The casting and its glow each
+    // yield as a whole. One screen sample covers all nested surfaces.
+    float hide=uCut;
+    if(uCut<0.) {
+      vec3 sight=uLantern-cameraPosition;
+      float reach=length(sight);
+      vec3 axis=sight/max(reach,.001);
+      float depth=dot(vW-cameraPosition,axis);
+      float radial=length(vW-cameraPosition-axis*depth);
+      float behind=1.-smoothstep(reach-.76,reach-.05,depth);
+      hide=max(1.-smoothstep(.83,1.8,dist),behind*(1.-smoothstep(.69,1.29,radial)));
+    }
+    float grainAtPixel=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));
+    if(grainAtPixel<hide)discard;
+  #endif
   gl_FragColor=vec4(max(vec3(.0),col),1.);
 }`;

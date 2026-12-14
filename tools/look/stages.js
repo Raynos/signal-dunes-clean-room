@@ -3291,3 +3291,91 @@ MEDIA_SHOTS.push({
       step:g.quests.currentStep('main_08_undercroft').id,height:d.signals.rackHeight(2,!!d.state.cleared.loft)};
   }
 });
+
+// Walk through the hanging bells, looking down the axis of the beam.
+// Start with a cleared room. Strike each socket through its own prompt.
+for(const chord of [1,2,3]) MEDIA_SHOTS.push({
+  id:'play/chimes-'+chord,hour:'night',keep:true,
+  sequence:[0,18,33,48,64,80,96,112,128,144,160,178,196,216,236,258,280],
+  async setup(M,A){
+    const g=A.g,d=g.dungeon,i=g.input;
+    const row=this.row=d.layout.chimes.filter(c=>c.chord===chord);
+    if(!row.length)throw Error('No sockets');
+    A.story('main_08_undercroft:chord'+chord);
+    for(let k=0;k<3;k++){
+      d.state.chords[k]=k<chord-1;
+      d.state.cleared[['hall','stair','loft'][k]]=k<chord;
+    }
+    d.signals.counterweight.set(chord-1);
+    const {x,y,z}=row[0],yaw=-Math.PI/2;
+    A.place(x-1.22,z,yaw,y+.08);
+    g.cam.snap(yaw,-.14);
+    await M.frames(32);
+    A.clear();
+    clearReelSetupNotices(g);
+    this.start=g.time.frame+2;
+    const struck=this.struck=[];
+    g.events.on('world:interact',({id})=>{
+      if(id.startsWith('uc_chime_'))struck.push([g.time.frame-this.start,id]);
+    });
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start,p=g.motor.pos;
+      const target=row[struck.length];
+      i.virtualPress('interact',!!target&&Math.hypot(target.x-p.x,target.z-p.z)<1.04);
+      i.virtualMove(0,f>0 && p.x<row.at(-1).x+1.14?.72:0);
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,d=g.dungeon,n=frame-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    const h=g.motor.pos.clone();h.y+=1.36;
+    if(M.hold || g.view.on) throw Error('A chime needs the free gameplay orbit');
+    if(frame===this.sequence.at(-1) && (!d.state.chords[chord-1] ||
+      this.struck.length!==this.row.length || this.struck.some(([,id],k)=>id!==this.row[k].id))) {
+      throw Error('Missed a chime in gallery '+chord);
+    }
+    return {frame,player:g.motor.pos,eye:g.camera.position,screen:h.project(g.camera),
+      notes:this.struck,armed:d.chimeEnabled(chord-1),complete:d.state.chords[chord-1],
+      progress:d.chordProgress[chord-1],room:d.room?.id,hold:!!M.hold||!!g.view.on,
+      next:g.quests.currentStep('main_08_undercroft')?.id};
+  }
+});
+
+// Angles from the portrait journey. The body settles on the current
+// floor and the unheld orbit chooses the eye, including arm compression.
+MEDIA_SHOTS.push({
+  id:'proof/loft-axis',hour:'night',keep:true,
+  sequence:['first','second','third','fourth','empty','leaving','reverse','side'],
+  async setup(M,A){
+    A.story('main_08_undercroft:chord3');
+    const d=A.g.dungeon;
+    d.state.cleared.loft=true;
+    d.state.chords[0]=d.state.chords[1]=true;
+    d.state.chords[2]=false;
+    d.signals.counterweight.set(2);
+    this.row=d.layout.chimes.filter(c=>c.chord===3);
+    A.place(61.84,151.88,-2.273,-67.92);
+    await M.frames(40);
+    A.clear();
+    clearReelSetupNotices(A.g);
+  },
+  async take(beat,M,A){
+    const g=A.g,d=g.dungeon;
+    const [x,z,yaw]={
+      first:[61.842,151.877,-2.273], second:[67.009,152.044,-1.703],
+      third:[70.176,151.876,-1.632], fourth:[73.27,151.949,-1.615],
+      empty:[77.308,151.975,-1.595], leaving:[78.6,152.01,-1.66],
+      reverse:[69.8,152.04,1.65], side:[69.81,158.74,0],
+    }[beat];
+    A.place(x,z,yaw,-67.92);
+    g.cam.snap(yaw,-.14);
+    const ix=this.sequence.indexOf(beat);
+    await M.step(14);
+    const s=this.row[ix];
+    if(s)g.events.emit('world:interact',{id:s.id,kind:'chime',x:s.x,y:s.y,z:s.z});
+    await M.step(10);
+    return {player:g.motor.pos,eye:g.camera.position,hold:!!M.hold||!!g.view.on,
+      progress:d.chordProgress[2],complete:d.state.chords[2]};
+  }
+});

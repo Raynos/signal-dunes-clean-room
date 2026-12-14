@@ -1,5 +1,5 @@
 import {expect,test} from 'vitest';
-import {BELL_TAG,bellRail,PIVOT_Y,singingBell} from '../src/render/chimeRail';
+import {BELL_TAG,bellOcclusion,bellRail,PIVOT_Y,singingBell} from '../src/render/chimeRail';
 import {answerDust,GalleryDust} from '../src/render/galleryDust';
 import {apertures} from '../src/render/galleryLight';
 import {oculus,OCULUS} from '../src/render/oculus';
@@ -227,5 +227,22 @@ test('the sockets stay in the floor while the castings travel clear of a chase c
     expect(bottom(fixed)-c.y).toBeCloseTo(.006,3);
     expect(bottom(rack)-c.y).toBeGreaterThan(2);
     expect(fixed.mat.includes(BELL_TAG+L.chimes.indexOf(c))).toBe(true);
+  }
+});
+
+test('a low orbit clears intervening bells while retaining the next chime and the raised row',()=>{
+  for(const side of [-1,1]){
+    const eye={x:70-5.46*side,y:-64.7,z:152+side*.44}, feet={x:70,y:-68,z:152};
+    const cut=(x:number,z=152,y=-66.54)=>bellOcclusion(eye,feet,{x:70+x*side,y,z});
+    expect(cut(-4)).toBe(1);
+    expect(cut(-1)).toBe(1);
+    expect(cut(.75)).toBe(0);
+    expect(cut(4)).toBe(0);
+    expect(cut(-2,155)).toBe(0);
+    expect(cut(-4,152,-60.84)).toBe(0);
+    const ramp=Array.from({length:160},(_,k)=>cut(-1+k*.01));
+    expect(ramp.some(p=>p>0 && p<1)).toBe(true);
+    for(let i=1;i<ramp.length;i++)expect(Math.abs(ramp[i]-ramp[i-1])).toBeLessThan(.03);
+    expect(bellOcclusion(eye,eye,eye)).toBe(1);
   }
 });

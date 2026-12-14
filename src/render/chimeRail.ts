@@ -1,3 +1,5 @@
+import {smoothstep} from '../core/math';
+import type {Vec3Like} from '../core/events';
 import type {ChimeSlot,UndercroftLayout} from '../dungeon/layout';
 import {Relief} from './embossing';
 import {VOICE_GLYPH} from './voiceGlyph';
@@ -7,6 +9,20 @@ const B=M.bronze, G=M.gilt, S=M.carved, T=M.jade, D=M.lapis, N=M.cavity;
 export const BELL_TAG=16;
 export const PIVOT_Y=3.17;
 export const STRIKE_Y=1.19;
+// Keep the whole casting together as it passes the lens. The row can
+// be nearly parallel to the view, with several bells in front of the
+// courier. Keep the next bell on the far side of the player.
+export function bellOcclusion(eye:Vec3Like,feet:Vec3Like,centre:Vec3Like) {
+  const dx=feet.x-eye.x,dy=feet.y+1.42-eye.y,dz=feet.z-eye.z;
+  const reach=Math.max(.001,Math.hypot(dx,dy,dz));
+  const a=centre.x-eye.x,b=centre.y-eye.y,c=centre.z-eye.z;
+  const close=1-smoothstep(.58,1.04,Math.hypot(a,c,Math.max(0,Math.abs(b)-.86)));
+  const t=(a*dx+b*dy+c*dz)/(reach*reach);
+  if(t<=0||t>=1)return close;
+  const across=Math.hypot(a-dx*t,c-dz*t,Math.max(0,Math.abs(b-dy*t)-.95));
+  return Math.max(close,(1-smoothstep(.69,1.11,across))*smoothstep(.03,.66,(1-t)*reach));
+}
+
 const pigments:Record<string,number>={erg:M.ochre,marrow:B,glass:T,high:D,fifth:N};
 const TAU=Math.PI*2;
 

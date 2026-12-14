@@ -48,3 +48,11 @@ On `63787ad` every one of the ten prepared crossings ran for 600 ticks in portra
 node tools/look/lenses.mjs --views p,l --pair --profile --audit-dunes --out shots/budget reel/
 node tools/look/crossing-budget.mjs shots/budget
 ```
+
+## When the chime is behind you
+
+![Four angles under the row, before and after](under-beam.jpg)
+
+The top four images reproduce the obstruction at the second through fifth Loft notes. The bottom four show the same inputs to the orbit with the cutaway. `proof/loft-axis` places the player at recorded positions, steps the ordinary orbit and supplies the strike events. All eight tested portrait poses had identical player and camera coordinates across the two builds. The rail dissolves locally across the view. The pendulum and its own glow yield together. The socket under it keeps its light.
+
+`play/chimes-1` through `play/chimes-3` start each gallery cleared and take movement and interaction input from there. At all three sizes the Hall rang on ticks 7, 62, 118 and 174. The Echoing Stair rang on 7, 63, 117 and 172. The Loft rang on 7, 62, 117, 170, then opened on 225 at the silent socket. Every take advanced its quest without a camera hold. Phone maxima across the sampled views of the walks were 89 draws and 348,641 triangles.
