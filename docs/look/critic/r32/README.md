@@ -1,0 +1,33 @@
+# Across the water court
+
+[Noon and midnight](day.jpg) · [Four courses](court.jpg) · [Water case](case.jpg) · [Gate kitchen](kitchen.jpg) · [Turn by the well](guide.jpg) · [Bounty board](board.jpg) · [Collecting the 140](stamp.jpg) · [Route timings](return.json)
+
+![The same crossing in sun and under the lamps](day.jpg)
+
+Stand at Fenn’s end of the square and look toward the Warden. Each row starts at `554e66a`. At right, `e0a17c7` uses the same camera, time of day and route through town. The inlaid wheel leads toward the pool at the left and the noticeboard at the right. A tile can sit up to 3.6 cm above the local ground, with a buried skirt. There is no new step in the collision surface. The street still needs a stronger sense of traffic around the edges and the dark part of the square loses the courier’s face at night.
+
+The [case](case.jpg) and [court](court.jpg) compare the plain floor and boxes with the changes through `21831af`. The [kitchen](kitchen.jpg) pairs the old sacks at the gate with `c83708d`. Ash and coals go under the kettle. The three sacks use separate ground samples beyond the fire stones. The shade masts and oil lamps at `ce9210d` share the town’s near-camera cutaway and the existing four local lamp slots. The two dropped lamps are on the actual strings. The nearer of the two casts an amber patch onto the faced stones.
+
+## A hunt the street remembers
+
+![The reverse of the board in the afternoon and at night](board.jpg)
+
+The board faced the wrong way for a player approaching from the well. One plank now carries each course of the back, with nine paper notices pinned to each side under a woven hood. Both copies use the actual reward, the same witness drawing as the open notice and the level at which the hunt unlocks. The new [sign arms](guide.jpg) point at Rahe, Hask, the well head and Fenn. A single 576 × 896 colour texture covers the posters and eight enamel faces. One nearby draw handles the printing. The backing, pegs, lamps, cords and wood are in the street batch. The lettered fingers yield with their supports if the camera crosses them.
+
+![The live Clatter seal reads Open, Taken, Claim and Paid](stamp.jpg)
+
+`proof/posted` is a staged check on `5c7302e`. Set the player to level five, take the real Old Clatter notice, defeat a spawned Clatter with one oversized hit and claim the reward. The second claim must fail. Both phone portrait and desktop caught all four changes, with the texture version advancing once per transition. Check the seal at the bottom right of the central sheet. The signpost addition on `e0a17c7` shares this texture. The bounty check does not evaluate combat.
+
+## Two wrong turns during the campaign
+
+[Twenty-six steering runs](return.json) at 30 and 60 Hz. At each sample hold the indicated heading for 0.41 s or 0.24 s near a turn, rounded to a frame. No extra jump or corrective steering. Compare the navigation on `ce9210d` with `348c25c`.
+
+- On the Razor the nearest pale stake is up a thin bank. The slope triggers a slide back to the same place. From (−154.6, 60.1) the old route was still trying at 22 s. The revised route follows the basin to the Bone Road pennant, reaching the test line near camp in 9.73 s and 9.85 s. Mounted riders keep the existing surveyed line.
+- After the Marrow defence a player can be two metres above the stair landing on the narrow collar. The compass used the terrain underneath. Follow the outside course and take the west rim down to the ash. From (−128.99, −115.87) the player cleared the test line in 4.43 s and 4.12 s. If already on the steps, stay on them to the bottom and go around the foot. Three longer runs used the quest system through the first Caller interaction.
+- The first 18 tests produced 14 failures, including intermittent blocked directions. Six more tests start in and around the eastern hollow and two on the dismount shelf. All 26 finished in under 13 s with full health and no blocked directions. Together with the longer routes, existing Erg and mounted regressions, 92 focused checks passed. These are controller timings on a built world. The same trips still need human checks.
+
+```sh
+pnpm exec vitest run --maxWorkers=1 test/return-paths.test.ts test/routes.test.ts test/razor-road.test.ts test/erg-route.test.ts
+pnpm exec vitest run --maxWorkers=1 test/lastwater-square.test.ts test/firelight.test.ts test/progression.test.ts
+node tools/look/lenses.mjs --session square --out shots/square --views d,p --profile --pair proof/square proof/posted
+```

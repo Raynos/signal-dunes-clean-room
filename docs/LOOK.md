@@ -758,3 +758,5 @@ Two failures in testing. During a rush the spindle stepped along the body direct
 ### The centre of Lastwater
 
 §§4.7, 5.2, 8.2. At the turn from Fenn’s counter the lovely clay gives way to three visibly stacked blocks, bare poles and a square of uninterrupted brown. Read a working well from the material nearest the player. Compare the centre of `reel/market` from either side of the pole, the return through town and the first 30 seconds of travel. Preserve the walkable line, no new solid obstacles, clean water silhouette and open faces on both phone layouts.
+
+[The revised crossing](look/critic/r32/day.jpg) · [Two-sided notices at night](look/critic/r32/board.jpg) · [Paid seal](look/critic/r32/stamp.jpg) · [Direction post](look/critic/r32/guide.jpg) · [Checks and conditions](look/critic/r32/README.md). Through `e0a17c7` the inlaid wheel, lower oil lamps, wrapped poles, slatted water cases and the kitchen are in the live town. The board shares nine silhouette drawings with the hand-held notices. Check the arm cutaway and the courier's face after dusk. Keep the heat and independent phone gates open.

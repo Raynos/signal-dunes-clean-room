@@ -48,6 +48,8 @@
 
 **Across every crossing, 14 December.** [Underfoot](look/critic/r31/README.md) pairs the market, wash and Cantor with their depth signal. A single change in the colour pipeline reached all ten sequences. The 12,000 sampled ticks in both orientations met their draw and triangle caps. The longer portrait journey uncovered problems the short sequences missed, including arrows stopped as soon as they left the bow and a fall through the last landing. Repeat the revised route from New with the guards live.
 
+**The market turn, 14 December.** [Lastwater](look/critic/r32/README.md) now has four fired paths from the well, real directions from the sign and changing marks on all nine elite notices. The [return trials](look/critic/r32/return.json) cover the two turns that failed in the touch campaign. Test the relief of the first slip face on foot, departure from the upper Marrow collar and the full route back to the paid notice.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.
