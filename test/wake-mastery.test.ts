@@ -71,6 +71,7 @@ test.each([[30,.46],[60,.46],[120,2.17]])('carry speed through the seam at %i Hz
       results.push(row);
       if (grid) console.log('Mastery',JSON.stringify(row));
       expect(row.hits).toBe(0);
+      expect(row.cast).toBe(row.boost);
       if (row.cast) {
         expect(row.extent).toBeLessThan(1);
         expect(row.jumps).toBe(2);
@@ -78,10 +79,9 @@ test.each([[30,.46],[60,.46],[120,2.17]])('carry speed through the seam at %i Hz
         expect(row.latches).toBe(1);
         expect(row.breaks).toBe(2);
       }
-      // The last press is too far down the bank for a boost.
-      if (jump===.183 && slide===.42) expect(row.boost).toBe(false);
-      if (slide===.24 && release===.117) expect(row.cast).toBe(true);
+      // Late slide entries reach the falling flank after the useful crest.
+      expect(row.boost).toBe(jump<.183 || slide<.36);
     }
   }
-  expect(results.filter(r=>r.breaks).length).toBeGreaterThanOrEqual(grid ? 26 : 5);
+  expect(results.filter(r=>r.breaks).length).toBe(grid ? 30 : 5);
 }, 60_000);

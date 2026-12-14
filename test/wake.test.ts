@@ -202,11 +202,13 @@ describe('the back of the cut', () => {
     for (let i = 0; i < 6; i++) frame(1 / 60);
     expect(w.spent).toBe(true);
     expect(motor.vel.z).toBeLessThan(-6);
+    expect(motor.canHopWake).toBe(true);
     jump = true;
     frame(1 / 60);
     expect(motor.state).toBe('air');
     expect(motor.vel.y).toBeGreaterThan(5);
     expect(motor.fromWake).toBe(true);
+    expect(motor.canHopWake).toBe(false);
     G.time.now+=2;
     expect(motor.fromWake).toBe(false);
   });

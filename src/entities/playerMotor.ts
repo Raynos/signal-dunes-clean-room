@@ -196,6 +196,11 @@ export class PlayerMotor implements PlayerMotorApi {
   /** Remains live for the flight and the first landing strike. */
   private boostedUntil=0;
   get fromWake() { return this.boostedUntil>(G.time?.now??0); }
+  /** One hop on a caught crest, including the brief lift after the lip lets go. */
+  get canHopWake() {
+    return this.wakeClock>0 && (this._state==='slide' ||
+      (this._state==='air' && this.launched && !this.jumped && this._airTime<this.tuning.wakeHopGrace));
+  }
   private wakeClock = 0;
   private gHit = false;
   get ridingWake() { return this.bank.id !== 0 && this._grounded; }
@@ -426,7 +431,7 @@ export class PlayerMotor implements PlayerMotorApi {
       this.endGrapple();
       return;
     }
-    if (s === 'ground' || this.coyoteOk()) {
+    if (s === 'ground' || this.coyoteOk() || (s === 'air' && this.canHopWake)) {
       if (this.jumpBuf > 0) {
         if (this.launched) this.slideHop();
         else this.doJump();

@@ -171,6 +171,8 @@ export interface PlayerMotorApi {
   readonly invulnerable: boolean;
   /** The feet are supported by a live sand wake. */
   readonly ridingWake?: boolean;
+  /** The caught crest can still add lift to the next jump. */
+  readonly canHopWake?: boolean;
   /** World-space desired move direction this frame (x,z), length 0..1. */
   readonly intent: { x: number; z: number };
   /** Lean/turn rate (rad/s) while sliding, for the visuals. */

@@ -45,6 +45,8 @@ export const PLAYER_MOTOR_TUNING = {
   /** Upward velocity multiplier when jump is released early. */
   jumpCut: 0.69,
   coyoteTime: 0.10,
+  /** Time to move a thumb from the slide flick to Jump if the bank lifts it first. */
+  wakeHopGrace: 0.25,
   jumpBuffer: 0.12,
   airAccel: 20,
   maxFall: 55,
