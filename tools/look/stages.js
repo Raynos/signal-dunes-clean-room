@@ -3762,3 +3762,32 @@ MEDIA_SHOTS.push({
       tip:screen(e.bs.tip),calls:this.calls,contacts:this.contacts,lights:this.lights};
   },
 });
+
+// Inspect the painted toll on both cut faces and the contact with the
+// travelling line. Fixed views, separate from the actual duel above.
+MEDIA_SHOTS.push({
+  id:'proof/toll',hour:'golden',
+  sequence:['loaded','taken','shoe','loft','kneel','pass','lantern','coals'],
+  async setup(M,A){
+    A.clear();A.god(true);
+    A.place(190,-2,-Math.PI/2);
+    await M.frames(9);
+  },
+  async take(key,M,A){
+    const g=A.g,portrait=g.camera.aspect<.8;
+    const [from,to,fov]=({
+      loaded:[[182.39,1.53,-5.75],[182.81,2.37,1.65],36],
+      taken:[[199.07,-1.51,1.49],[198.83,-1.26,-7.57],31],
+      shoe:[[184.1,-3.27,-3.05],[182.71,-3.58,-6.49],35],
+      loft:[[179.67,1.88,-7.93],[181,-.52,-6.82],52],
+      kneel:[[184.8,-3.37,-4.34],[182.47,-.59,1.45],61],
+      pass:[[176.15,-2.64,-2.45],[188.71,-1.39,-2.13],58],
+      lantern:[[183.86,-2.83,-2.5],[180.97,-2.22,-6.13],48],
+      coals:[[198.05,-2.89,-1.2],[200.44,-2.06,2.65],53],
+    })[key];
+    if(key==='lantern')await A.hour('night');
+    M.cam({pos:from,at:to,fov:portrait?fov*1.68:fov});
+    await M.step(6);
+    return {key,sky:g.weather.base};
+  }
+});

@@ -7,6 +7,7 @@ import { addStaticGeometry } from '../core/physics';
 import { MASSIFS, ARCHES } from './zone';
 import { northRange } from './northRange';
 import { saltRange } from './saltRange';
+import { tollFrieze } from './toll';
 import { buildMassifGeometry, buildArchGeometry, makeRockMaterial, ROCK_PALETTES } from './rocks';
 
 const IDENT = new THREE.Matrix4();
@@ -21,10 +22,16 @@ export function buildLandforms(): Landforms {
   group.name = 'landforms';
   const mats = {
     red: makeRockMaterial(ROCK_PALETTES.red),
+    gate: makeRockMaterial(ROCK_PALETTES.red,{toll:tollFrieze()}),
     tan: makeRockMaterial(ROCK_PALETTES.tan),
     ash: makeRockMaterial(ROCK_PALETTES.ash),
   };
-  const paletteFor = (id: string) => (id === 'kite_roost' ? mats.ash : id === 'farseer' || id === 'lastwater_rock' ? mats.tan : mats.red);
+  function paletteFor(id: string) {
+    if (id.startsWith('butte_gate_')) return mats.gate;
+    if (id === 'kite_roost') return mats.ash;
+    if (id === 'farseer' || id === 'lastwater_rock') return mats.tan;
+    return mats.red;
+  }
 
   for (const m of MASSIFS) {
     const geo = buildMassifGeometry(m, G.terrain);
@@ -38,7 +45,7 @@ export function buildLandforms(): Landforms {
   }
   for (const a of ARCHES) {
     const geo = buildArchGeometry(a, G.terrain);
-    const mesh = new THREE.Mesh(geo, a.id === 'red_gate' ? mats.red : mats.tan);
+    const mesh = new THREE.Mesh(geo, a.id === 'red_gate' ? mats.gate : mats.tan);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.name = a.id;

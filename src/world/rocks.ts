@@ -6,6 +6,7 @@ import { lowerWatchRim } from './watchRun';
 import { CLIMBS, climbFoot } from './climbs';
 import { bakeLedgeLight } from '../render/ledge';
 import { LEDGES, sandstone } from '../render/sandstone';
+import { TOLL_PAINT } from './toll';
 import { RED_ROAD } from '../render/redRoad';
 import { U, ATMO_PARS } from '../render/atmosphere';
 import { mulberry32, noise2, fbm2, ridged2, smoothstep, clamp01, lerp, type Rng } from '../core/math';
@@ -95,6 +96,9 @@ precision highp float;
 #include <shadowmask_pars_fragment>
 ${ATMO_PARS}
 ${RED_ROAD}
+#ifdef PASS_WALL
+  uniform sampler2D uToll;
+#endif
 ${LEDGES}
 uniform sampler2D uNoiseTex;
 uniform vec3 uDark;
@@ -182,6 +186,7 @@ void main() {
   // normal variation there even where the slope mask is saturated.
   float gravel = clamp(.70*(grit.y-.5)+.42*(nMid.r-.5)+.36*(nHi.b-.5)+.42*(nFine.g-.5),-.42,.51);
   dustC = mix(dustC,vec3(.254,.114,.061)*(.92+gravel)*(.57+.54*cavity),narrows);
+  ${TOLL_PAINT}
   alb = mix(alb,dustC,dustK);
   Nd = normalize(mix(Nd,N,dustK*(.74-.49*narrows)));
   // Open faces pick up cooler sky. Suppress both the ground bounce and
@@ -308,7 +313,7 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-export function makeRockMaterial(p: RockPalette, opts: { groundShadow?: boolean; side?: THREE.Side } = {}): THREE.ShaderMaterial {
+export function makeRockMaterial(p: RockPalette, opts: { groundShadow?: boolean; side?: THREE.Side; toll?: THREE.Texture } = {}): THREE.ShaderMaterial {
   const mat = new THREE.ShaderMaterial({
     vertexShader: ROCK_VERT,
     fragmentShader: ROCK_FRAG,
@@ -331,6 +336,12 @@ export function makeRockMaterial(p: RockPalette, opts: { groundShadow?: boolean;
     fog: false,
     side: opts.side ?? THREE.FrontSide,
   });
+  if(opts.toll){
+    const paint=opts.toll;
+    mat.defines.PASS_WALL=1;
+    mat.uniforms.uToll={value:paint};
+    mat.addEventListener('dispose',()=>paint.dispose());
+  }
   Object.assign(mat.defaultAttributeValues,{aHollow:[0,0],aDust:[0],aTexOff:[0,0,0]});
   return mat;
 }
