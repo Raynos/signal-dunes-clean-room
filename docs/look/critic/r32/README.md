@@ -42,3 +42,20 @@ All 12,000 ticks advanced. Switching the dune visibility test off and on at 320 
 node tools/look/lenses.mjs --session crossings --out shots/crossings --views p,l --pair --profile --audit-dunes reel/
 node tools/look/crossing-budget.mjs shots/crossings
 ```
+
+## A single save from the wreck to the fall
+
+[First nine chapters](road.jpg) · [The last core and the return](fall.jpg) · [Dated record](touch.json)
+
+![From Salt Road to the stone waking above the basin](road.jpg)
+
+One fresh game on `554e66a`, before the square and navigation changes above. The pilot read state for direction and timing, then drove native touch input at 402 × 874. No warping, item grants, invulnerability, Unstuck or reload between New and the first ending. In-game time was 2,619.915 s. The ledger displays 43m 39s. The run took 48m 42s on the wall clock, including six stops to correct the pilot. Six deaths. No wagon saved. The sky at the right of the second row is the first slab leaving the mountain.
+
+1. The report to Per and the last nest near Rib Walk each took a correction. Two deaths to the Bonepickers left four and then five barbs in hand. A Dust Jackal killed the courier at the Erg Spire.
+2. On Glass the pilot kept fighting at an available lever. It also pursued a Strider on the way to Kesh. After the two stops it activated the conductor, unseated Rusk, won the duel, leapt through the Pulpit and caught the windlass. The Gilded Warden and the Cantor each took a life. The Cantor died on the second attempt.
+3. The Singer broke the rear leg cores and the pilot fired from the saddle. After a circuit without a useful hit, the pilot stopped and changed to a dismount and shots on foot. Uzur-Tor killed the courier with one front core still active. The broken cores stayed broken.
+4. On the rib, the Caller prompt took the Swap position just as the pilot tried to draw. The sixth pause ends there. After resuming, shots from the left rib shattered the right core. The courier reached the crown with 443 health left. The shots often passed into the stone before finding a clear angle. Revisit the view from the rib.
+
+![Breaking a core from the saddle, a defeat, the rising stones and the end record](fall.jpg)
+
+The credits rolled and the record reopened. A full reload of the same profile and Continue reached Lastwater, replayed the ending record and returned from the credits. All four records matched exactly at level 15, six vistas and six deaths. A separate fix at `0428a04` refuses to plant the Caller from a perch high over loose sand, including the last frame of a catch. The pilot now waits for Swap on a moving rib. Replay that change in a new campaign. Independent play and handheld timing remain open.

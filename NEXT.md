@@ -8,6 +8,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 Through `e0a17c7` follow the Razor pennant to the pale stake or leave Marrow by the west collar. In Lastwater the street carries the current nine notices and their payout seals. A clean checkout passed 1,234 tests in 131 files, type checking and production bundling with the 5,286.92 kB kit warning. All 12,000 phone frames of the ten routes met both rendering limits. Market landscape has 19,846 triangles to spare. Leave physical device and independent play open.
 
+[New to the waking mountain](docs/look/critic/r32/road.jpg) · [Fighting from the ribs](docs/look/critic/r32/fall.jpg) · [The earned record](docs/look/critic/r32/README.md#a-single-save-from-the-wreck-to-the-fall)
+
+The assisted portrait run on `554e66a` finished in one game with six pilot pauses, six deaths, no Unstuck and no mid-run reload. The level 15 ledger survived credits and a fresh Continue. One control conflict prompted `0428a04`. Check the first frame after the left rib catches and the aim across to the right core.
+
 ## The Roost, Marrow and the Loft
 
 [Underfoot in three rooms](docs/look/critic/r31/field.jpg) · [Before and after at the pots](docs/look/critic/r31/pots.jpg) · [Where the climb went wrong](docs/look/critic/r31/README.md) · [Public photographs](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#latest)
