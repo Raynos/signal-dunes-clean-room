@@ -129,10 +129,12 @@ try {
   const begin = Date.now();
   let pending = '';
   let progressAt = Date.now(), lastRoadHit = 0;
+  let previousPanel;
   const lowestLife = new Map();
   let bestDistance = Infinity;
   let reached = false;
   while (!interrupted && Date.now() - begin < Number(options.seconds) * 1000) {
+    await phone.checkSession();
     const s = await read();
     if (!s) throw new Error('The live page stopped providing state.');
     if (options['rotate-at'] && s.step === options['rotate-at'] && !s.panel && !rotatedForStory) {
@@ -159,7 +161,11 @@ try {
     const stage = [s.quest, s.step, s.objective, s.panel, s.level, s.area, s.boss?.phase].join('/');
     const damage = killProgress(s);
     const progress = [s.quest, s.step, s.objective, s.objectiveProgress, s.boss?.phase, s.boss?.hp, s.mountain?.support, damage, routeAdvances].join('/');
-    if (progress !== pending) {
+    // A camp can be on the other side of the zone. Measure the new
+    // attempt from there, not from the last metre before a death.
+    const rising = previousPanel === 'death' && s.panel !== 'death';
+    previousPanel = s.panel;
+    if (rising || progress !== pending) {
       pending = progress;
       progressAt = Date.now();
       bestDistance = Infinity;
@@ -635,6 +641,12 @@ async function step(s) {
   if (s.step === 'light' && s.quest === 'main_07_hollow_banner' && s.pin) {
     const goal = dist(s, s.pin) < 9 ? s.pin : s.route?.next ?? s.pin;
     if (!await useNearby(s, 'spire_redwall')) await drive(s, goal, 555, 'dash');
+    return;
+  }
+  // A previous camp can be south of Threadneedle. Break pursuit
+  // on the return road instead of chasing the same Strider for a mile.
+  if (s.step === 'barbs' && s.z > -95 && s.y < 17 && s.route?.next) {
+    await drive(s, s.route.next, 605, s.grounded ? 'dash' : '');
     return;
   }
   if (s.step === 'cantor' && s.cantor && target) { await fightCantor(s, target); return; }

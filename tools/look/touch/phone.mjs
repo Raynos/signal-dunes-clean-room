@@ -34,7 +34,16 @@ export class Phone {
       else await cli('open', 'about:blank');
       endpoint = await cli('get', 'cdp-url');
     }
-    return new Phone(await connect(endpoint.split('\n').pop().trim()), directory);
+    const phone = new Phone(await connect(endpoint.split('\n').pop().trim()), directory);
+    // Long passages use the socket directly. Also keep the owning
+    // browser session active without touching the page or the controls.
+    let nextPing = Date.now() + 45000;
+    phone.checkSession = async () => {
+      if (Date.now() < nextPing) return;
+      await cli('get', 'cdp-url');
+      nextPing = Date.now() + 45000;
+    };
+    return phone;
   }
 
   async rotate(orientation, size) {
