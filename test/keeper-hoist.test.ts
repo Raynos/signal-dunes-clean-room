@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { Vector3 } from 'three';
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { keepersRest } from '../src/render/keepersRest';
 import { UNDERCROFT_LAYOUT as L } from '../src/dungeon/layout';
 import { apertures } from '../src/render/galleryLight';
 import { keeperHoist } from '../src/render/keeperHoist';
@@ -33,4 +34,29 @@ it.each([L.points.exit_rope,L.points.exit_shortcut])('the taut line reaches from
   if(p.id==='exit_shortcut')expect(apertures.some(({base:[x,y,z,h],slope:[a,b]})=>
     Math.hypot(x+a*h-p.x,z+b*h-p.z,y+h-room.ceilY)<.001)).toBe(true);
   geo.dispose();
+});
+
+it('leaves the blue dust just in sight at the front of the pillow without resting the flame on the bed',()=>{
+  const bed=L.shapes.find(s=>s.id==='keeper_blanket'),bowl=L.shapes.find(s=>s.id==='keeper_bowl');
+  const lamp=L.lights.find(l=>l.room==='supply'&&l.kind==='brazier')!;
+  if(bed?.kind!=='box'||bowl?.kind!=='cyl')throw Error('Missing supply bed');
+  const geo=keepersRest(bed,bowl,lamp);
+  const mesh=new Mesh(geo,new MeshBasicMaterial());
+  const mat=geo.attributes.aMat, pos=geo.attributes.position;
+  const eye=new Vector3(bowl.cx+.12,bowl.cy+2.61,bowl.cz+4.71);
+  const dust=new Vector3(bowl.cx,bed.cy+bed.hy+.182,bowl.cz+.141);
+  const hits=new Raycaster(eye,dust.sub(eye).normalize()).intersectObject(mesh);
+  expect(mat.getX(hits[0].face!.a)).toBe(M.dust);
+  const v=new Vector3();
+  let high=-Infinity,light=Infinity;
+  for(let j=0;j<pos.count;j++){
+    v.fromBufferAttribute(pos,j);
+    if(v.y<bed.cy+.8)high=Math.max(high,v.y);
+    else light=Math.min(light,v.y);
+  }
+  expect(light-high).toBeGreaterThan(.68);
+  expect(geo.index!.count/3).toBeLessThan(7500);
+  expect(pos.array.every(Number.isFinite)).toBe(true);
+  geo.dispose();
+  mesh.material.dispose();
 });

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 
-export const MAT_ID = { stone_block: 0, carved: 1, sand_floor: 2, bronze: 3, signal_glass: 4, mural: 5, rubble: 6, stair: 7, wood: 8, gilt: 9, lapis: 10, ochre: 11, cavity: 12, jade: 13, hemp: 14 };
+export const MAT_ID = { stone_block: 0, carved: 1, sand_floor: 2, bronze: 3, signal_glass: 4, mural: 5, rubble: 6, stair: 7, wood: 8, gilt: 9, lapis: 10, ochre: 11, cavity: 12, jade: 13, hemp: 14, cover: 15,
+  // The chimes occupy 16 through 28. Ceiling apertures start at 32.
+  pillow: 30, dust: 31 };
 
 export class Builder {
   shade: number[] = []; pos: number[] = []; nor: number[] = []; mat: number[] = []; idx: number[] = [];

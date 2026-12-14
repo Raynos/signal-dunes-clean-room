@@ -2835,6 +2835,7 @@ MEDIA_SHOTS.push({
     A.place(p.x+.77,p.z+1.316,.18,p.y+.06);
     g.cam.snap(.18,-.275);
     await M.frames(55);
+    clearReelSetupNotices(g);
     this.found=false;
     this.off=g.events.on('ui:toast',e=>{if(e.text?.includes('fine blue dust'))this.found=true;});
   },

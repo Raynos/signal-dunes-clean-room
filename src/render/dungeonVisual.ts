@@ -11,6 +11,7 @@ import { foot, resonator } from './acousticMetal';
 import { heartCut } from '../entities/heartStone';
 import { apertureLight, apertures, supplyWell } from './galleryLight';
 import { GalleryDust } from './galleryDust';
+import { keepersRest } from './keepersRest';
 import { keeperHoist } from './keeperHoist';
 import { oculus } from './oculus';
 import { stoneLight } from './stoneLight';
@@ -69,7 +70,7 @@ void main() {
 }`;
 const SPRITE_FRAG = /* glsl */ `
 precision highp float;
-uniform float uTime;
+uniform float uTime,uFlameMotion;
 varying vec2 vUv; varying vec3 vCol; varying float vKind; varying float vSeed;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
@@ -80,12 +81,26 @@ void main() {
     float d = length(vUv - 0.5) * 2.0;
     a = pow(max(0.0, 1.0 - d), 2.2);
   } else if (vKind < 1.5) {
-    vec2 p = vUv;
-    float nz = vnoise(vec2(p.x * 4.0 + vSeed * 9.0, p.y * 3.0 - uTime * 2.6)) * 0.6 + vnoise(vec2(p.x * 9.0, p.y * 6.0 - uTime * 4.2 + vSeed)) * 0.4;
-    float w = (1.0 - p.y) * 0.42 * (0.7 + 0.5 * nz);
-    float body = smoothstep(w, w * 0.3, abs(p.x - 0.5 + (nz - 0.5) * 0.18 * p.y));
-    a = body * smoothstep(1.0, 0.25, p.y + (1.0 - nz) * 0.35) * smoothstep(0.0, 0.08, p.y);
-    col = mix(col, col * vec3(1.6, 1.3, 0.8) + vec3(0.6, 0.45, 0.2), body * (1.0 - p.y) * 0.8);
+    // An uneven bed of coals, two torn outer tongues and a white centre.
+    // Advect each layer up the brazier. The front edge breaks before
+    // the tip so the outline keeps changing even in the short wall lamps.
+    float y=vUv.y,t=uTime*uFlameMotion+vSeed*13.;
+    float x=vUv.x-.5;
+    float q=vnoise(vec2(5.*x+t*.28,4.*y-1.86*t));
+    float r=vnoise(vec2(11.*x+q*1.4,6.1*y-3.04*t));
+    float f=vnoise(vec2(x*18.+r*1.45,11.*y-3.74*t));
+    float h=y+.136*(r-.5)+.115*(f-.5);
+    float sway=(.122*sin(4.12*t-6.*y)+.32*(q-.5))*y;
+    float edge=abs(x-sway)*1.9+h*.68+.39*(.54-r)+.12*(.5-f);
+    float gas=1.-smoothstep(.36,.53,edge);
+    float a1=abs(x+.198-.11*y-.16*(q-.5))+.25*h;
+    float a2=abs(x-.22-.126*(r-.5))+.28*h;
+    float wick=1.-smoothstep(.078,.19,min(a1,a2)+.064*(.5-f));
+    float heat=(1.-smoothstep(.05,.384,edge))*smoothstep(.67,.96,.98-y*.74+.31*q);
+    float base=smoothstep(.0,.065,y)*(1.-smoothstep(.79,.99,y))*(1.-smoothstep(.421,.495,abs(x)));
+    a=base*clamp(gas+wick*.79,0.,1.);
+    col=vCol*(mix(vec3(1.28,.42,.09),vec3(1.38,1.26,1.35),heat)+.29*wick);
+    col+=vCol.r*vec3(.04,.18,.337)*heat*heat;
   } else {
     float x = abs(vUv.x - 0.5) * 2.0;
     float dust = 0.75 + 0.25 * vnoise(vec2(vUv.x * 7.0, vUv.y * 5.0 + uTime * 0.12));
@@ -149,6 +164,7 @@ export class DungeonVisual {
     this.choir.name='Choir • metal and enamel';
     for (const s of L.shapes) {
       if (s.role === 'ramp' || s.role === 'door') continue;
+      if(s.id==='keeper_blanket'||s.id==='keeper_bowl')continue;
       if(s.kind==='cyl'&&s.mat==='signal_glass'){
         resonator(s.room==='chamber'?choir:b,s);
         continue;
@@ -187,7 +203,15 @@ export class DungeonVisual {
     }
     // dressing: brazier stands, signal shards, column bases and capitals under the glass, rope
     L.lights.forEach((l) => {
-      if (l.kind === 'brazier') {
+      if(l.kind==='brazier'&&l.room==='supply'){
+        const bed=L.shapes.find(s=>s.id==='keeper_blanket');
+        const bowl=L.shapes.find(s=>s.id==='keeper_bowl');
+        if(bed?.kind==='box'&&bowl?.kind==='cyl'){
+          const rest=new THREE.Mesh(keepersRest(bed,bowl,l),this.mat);
+          rest.name='Blue dust under the pillow';
+          this.choir.add(rest);
+        }
+      } else if (l.kind === 'brazier') {
         const fy = this.floorUnder(l.x, l.y, l.z);
         b.cyl(l.x, (fy + l.y - 0.5) / 2, l.z, 0.14, (l.y - 0.5 - fy) / 2, MAT_ID.bronze, 6);
         b.cyl(l.x, fy + 0.12, l.z, 0.55, 0.12, MAT_ID.bronze, 8, 0.3);
@@ -312,7 +336,7 @@ export class DungeonVisual {
     sg.setAttribute('aColor', new THREE.Float32BufferAttribute(K, 3));
     sg.setIndex(IX);
     this.sprites = new THREE.ShaderMaterial({
-      vertexShader: SPRITE_VERT, fragmentShader: SPRITE_FRAG, uniforms: { uTime: U.uTime, uLvl: { value: this.lvl } },
+      vertexShader: SPRITE_VERT, fragmentShader: SPRITE_FRAG, uniforms: { uTime: U.uTime, uLvl: { value: this.lvl }, uFlameMotion: {value:1} },
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide,
     });
     const sm = new THREE.Mesh(sg, this.sprites);
@@ -350,11 +374,14 @@ export class DungeonVisual {
     if (!this.root.visible) return;
 
     const t = G.time.now;
+    const flames=G.ui?.settings?.reduceMotion?0:1;
+    this.sprites.uniforms.uFlameMotion.value=flames;
+    const flicker=flames*(G.ui?.settings?.flash??1);
     let nearI = -1, nearD = 1e9;
     for (let i = 0; i < this.L.lights.length && i < MAXL; i++) {
       const l = this.L.lights[i];
       let k = D.lightLevel(i) * l.intensity;
-      if (l.kind === 'brazier') k *= 0.86 + 0.1 * Math.sin(t * 9 + i * 2.1) + 0.06 * Math.sin(t * 23 + i);
+      if (l.kind === 'brazier') k *= 0.86 + flicker*(0.1 * Math.sin(t * 9 + i * 2.1) + 0.06 * Math.sin(t * 23 + i));
       else if (l.kind === 'signal') k *= 0.85 + 0.15 * Math.sin(t * 1.7 + i);
       else if (l.kind === 'crack') k *= 0.5;
       this.lcol[i].setHex(l.color).multiplyScalar(k * 1.15);

@@ -203,6 +203,31 @@ void main() {
     spec=.52;
     bump*=.25;
     extra=uLeak[place]*aperture*(.94+.35*grain)*(1.-.61*uQuiet);
+  } else if(m==31) {
+    albedo=mix(vec3(.017,.105,.48),vec3(.016,.37,.89),polish);
+    extra=vec3(.009,.117,.514)*(.81+gritK*.62)+vec3(.23,.49,.63)*chip;
+    bump*=.45;
+    rough=.85;
+  } else if(m==15||m==30) {
+    vec2 lines=vec2(vW.x,vW.y+.984*vW.z);
+    vec2 fibre=sin(lines*vec2(571.,419.));
+    float lint= clamp(.5+.21*gritK+.26*spall.r+.12*fibre.x*fibre.y*nearFade,0.,1.);
+    albedo=mix(vec3(.066,.103,.164),vec3(.166,.261,.33),lint);
+    if(m==15){
+      float repeatX=abs(fract(lines.x*.65)-.5);
+      float hem=1.-smoothstep(.049,.059,abs(repeatX-.307));
+      float thread=1.-smoothstep(.008,.021,abs(repeatX-.412));
+      float pick=abs(fract(lines.y*6.8)-.5)*.042;
+      float cut=1.-smoothstep(.009,.018,abs(repeatX-.305)-pick);
+      albedo=mix(albedo,vec3(.77,.127,.056),hem);
+      albedo=mix(albedo,vec3(.84,.53,.277),max(thread,cut));
+    }else{
+      albedo=vec3(.792,.603,.359)*(.59+.49*lint);
+      albedo*=1.-.57*step(.444,abs(vW.x-33.));
+    }
+    bump*=.67;
+    rough=.91;
+    spec=.026;
   } else if(m>=16) {
     vec4 note=uChime[clamp(m-16,0,12)];
     albedo=mix(vec3(.005,.021,.031),note.rgb,.187);
