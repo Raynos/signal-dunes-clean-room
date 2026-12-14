@@ -684,3 +684,9 @@ The screen follows the bed even where the sand has slumped. Wide openings on the
 [The break at 3, 4, 5 and 6 seconds](look/critic/r28/fall.jpg). §§8.2, 9.2. The chips hung like beads against the sky. The largest now release sand from their ballistic paths every .128 s. Inherit the speed at departure, then lose it to drag and the local wind. Three samples through each packet give the sun a broken, brighter edge. The first take overlit that rim and made the fragments look like comets. Narrower wakes keep the eye and empty sky readable as the body rises. Fade at the near lens and clear on a reset or reduced motion.
 
 On `reel/sink` a single extra transparent draw peaked at 764 triangles among the photographed frames. This also costs texture reads and blending in the overlapping dust. The highest whole-frame samples across 600 ticks were 90 / 449,805 portrait and 142 / 616,033 landscape. Both retained player control. Tests compare the same release positions at 30, 60 and 120 Hz.
+
+### Breaking the shoulder into shale
+
+[At rest, in the fold, on the catch and up to the crown](look/critic/r28/shale.jpg). §§4.3, 8.2. Watch the bright paint on the tread and the square grid in the top row. The released skin now breaks around 169 seeds. Warp the partings twice, chip the lip at two sizes and lay thin salt seams across them. Use the deepest cuts in that same relief for the blue light. The first take lost the signal, the second lit almost every footprint. Give the light to the vertical faces and let it rise with compression. The flash control scales the change. The live grip and the brace keep priority.
+
+A single 512² RGBA map with mips costs another 1.33 MiB. Replacing the sediment sampler on these blocks freed three noise reads in the vein pass. No extra draw calls. In `reel/shoulder` both takes crossed in 600 ticks with no holds and 535 health. Peak submissions were 128 / 412,787 and 162 / 560,750. The stone and lens suites passed 43 checks.

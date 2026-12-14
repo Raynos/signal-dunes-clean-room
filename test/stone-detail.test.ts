@@ -70,3 +70,19 @@ test('a moving hand changes camera cuts without changing the shadow proxy, piece
   expect(query(330)).toBe(dormant);
   expect(shell.mesh.visible).toBe(true);
 });
+
+test('the fused cracks on the moving beds remain darker than their lips and the summit shares its map',async()=>{
+  const {releasedShale}=await import('../src/render/faultStone');
+  const map=releasedShale();
+  expect(releasedShale()).toBe(map);
+  const {data,width,height}=map.image;
+  expect(width*height).toBe(512*512);
+  let n=0,m=0,deep=0,high=0;
+  for(let i=0;i<data!.length;i+=4){
+    if(data![i+2]<132){n++;deep+=data![i+3];}
+    if(data![i+2]>219){m++;high+=data![i+3];}
+  }
+  expect(n).toBeGreaterThan(.02*width*height);
+  expect(m).toBeGreaterThan(.25*width*height);
+  expect(deep/n).toBeLessThan(high/m-25);
+});

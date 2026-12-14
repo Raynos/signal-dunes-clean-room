@@ -207,24 +207,16 @@ void main() {
   // ---- signal veins (emissive) ----
   if (uVeinGlow > 0.001) {
     #ifdef RELEASED_BED
-      // Sample a continuous fracture through the whole block. Face-weighted
-      // projection here used to make independent luminous triangles on
-      // each chipped bevel. The carrier and its hairline splits use the
-      // same coordinates on both faces of every joint.
-      vec2 slip=vec2(tp.x+.46*tp.y, tp.z-.83*tp.y);
-      vec4 stone=texture2D(uNoiseTex,slip*.051);
-      vec4 cut=texture2D(uNoiseTex,vec2(tp.y-tp.z*.52,tp.x+tp.z*.76)*.103);
-      vec4 scab=texture2D(uNoiseTex,slip*.291+.22*cut.gr);
-      float ridge=stone.a-.53 + .48*(cut.g-.5)+.19*(scab.b-.49);
-      float runout=stone.r-.48 + .29*(cut.b-.5);
-      float hot=1.-smoothstep(.034,.17,abs(runout));
-      float stem=1.-smoothstep(.003,.023,abs(ridge));
-      float splinter=1.-smoothstep(.001,.009,abs(ridge+runout*.29+cut.a*.21-.093));
-      float quartz=hot*(stem+.37*splinter);
-      float rim=1.-smoothstep(.018,.062,abs(ridge));
-      float strength= .71+.23*sin(uTime*1.3 + tp.y*.39 +cut.b*3.2);
-      col *= 1.-.41*rim*hot;
-      col += uVein*uVeinGlow*(.6*rim*hot+quartz*strength*7.3)*(.46+scab.a);
+      // The high walls and worn tread get their light from the same
+      // deep parts of the new fault. Leave the rest of the face dark
+      // enough for the grip or the active brace to win at a glance.
+      float opening=1.-smoothstep(.37,.67,mainSeam.x);
+      float salt=1.-smoothstep(.24,.51,chip.x);
+      float bright=smoothstep(.34,.67,nLo.b*.68+nMid.r*.32);
+      float current=.59+.24*sin(uTime*1.34+tp.y*.41+nMid.r*3.2);
+      float hot=(opening+.37*salt)*(.19+.81*bright)*current*(.36+steep*1.54);
+      col*=1.-.41*opening;
+      col+=uVein*uVeinGlow*hot*(6.35+4.33*nHi.a);
     #else
     float v1 = abs(tri(tp, bw, 0.045).a - 0.5);
     float v2 = abs(tri(tp, bw, 0.016).r - 0.5);

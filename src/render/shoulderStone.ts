@@ -7,6 +7,7 @@ import type { Combat } from '../combat/combat';
 import type { SleeperRig } from '../entities/sleeperRig';
 import type { Shoulder, Stratum } from '../boss/shoulder';
 import { makeRockMaterial, ROCK_PALETTES } from '../world/rocks';
+import { releasedShale } from './faultStone';
 import { StoneBatch } from './stoneBatch';
 
 type V=THREE.Vector3;
@@ -299,6 +300,7 @@ export class ShoulderStone {
     this.group.name='Uzur • released beds';
     rig.bones.chest.add(this.group);
     this.mat.defines.RELEASED_BED=1;
+    this.mat.uniforms.uBeds.value=releasedShale();
     this.mat.uniforms.uRefuge={value:new THREE.Vector4(0,0,0,0)};
     this.mat.uniforms.uLocalTex.value=1;
     this.mat.uniforms.uFacet.value=.48;
@@ -328,6 +330,9 @@ export class ShoulderStone {
       f.visible=b.active && s.fold>0 && b.side!==0;
       f.rotation.x=1.85-1.69*s.fold;
     }
+    // Compression lifts the light through the cracks with the fold.
+    // The grip and brace remain the brightest blue on the quiet bed.
+    this.mat.uniforms.uVeinGlow.value=.12+.075*s.fold*(G.ui?.settings?.flash??1);
     const ledge=s.support ?? s.transfer;
     const refuge=this.mat.uniforms.uRefuge.value as THREE.Vector4;
     if (ledge?.side) {
