@@ -4,6 +4,10 @@ Start with [verified outcomes and the next ten](docs/V2-PROGRESS.md). Read the [
 
 ## Latest playable checkpoint
 
+[The turn and the bite](docs/look/critic/r45/README.md) · [Two tracks in the salt](docs/look/critic/r44/README.md)
+
+Try the short downward lock at the wreck, then let the decoy cross the shelf in front of Greyfin. Look for the opening under the raised brow. The new camera and hinge passed their targeted browser and rate checks. Both are part of the [current ten](docs/V2-PROGRESS.md#next-ten).
+
 [The broken crown](docs/look/critic/r43/mask.jpg) · [Inside the hinges](docs/look/critic/r43/open.jpg) · [Crossing the fork](docs/look/critic/r43/fork.jpg) · [What carries the storm](docs/look/critic/r43/README.md)
 
 At `2e350cd` the Tyrant spreads the hand that carries the bolt and makes a fist as the charge breaks. Step across to the other side. Try to catch the exposed gold core in the shadow under the arm. The three layouts reached the opening at full health. Test the turn on glass with flash disabled.
