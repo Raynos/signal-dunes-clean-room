@@ -16,6 +16,22 @@ beforeEach(() => {
 afterEach(() => d?.close());
 
 describe('Old Clatter at the Razor', () => {
+  it('takes the mark off the sand when the dive is interrupted before release', () => {
+    const marked: number[] = [], removed: number[] = [];
+    G.events.on('fx:telegraph', t => { if (t.wake) marked.push(t.wake); });
+    G.events.on('fx:cutInterrupted', t => removed.push(t.id));
+    d.until(() => marked.length > 0);
+    const prepared = c.bs.wake;
+    expect(G.wakes.list).toHaveLength(0);
+    expect(prepared.id).toBe(marked[0]);
+    c.interruptAttack();
+    expect(removed).toEqual(marked);
+    expect(c.bs.wake).toBeNull();
+    expect(G.wakes.launch(prepared)).toBeNull();
+    expect(G.wakes.list).toHaveLength(0);
+    expect(d.received).toBe(0);
+  });
+
   it('tracks a runner, then locks the exact edge and only hits once', () => {
     const marks:{x:number;z:number;r:number;w?:number;yaw?:number}[]=[];
     G.events.on('fx:telegraph',t=>{if(t.wake)marks.push(t);});

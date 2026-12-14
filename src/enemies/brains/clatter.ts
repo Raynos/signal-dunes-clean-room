@@ -39,7 +39,6 @@ interface Shell {
   landing: Vector3;
   other: HitZone;
   wake: Wake | null;
-  length: number;
   hit: boolean;
   hooked: boolean;
   ringDir: number;
@@ -105,7 +104,7 @@ export const clatterBrain: Brain = {
     const s: Shell = e.bs = {
       side: 1, broken: 0, hits: [0, 0, 0], fractured: 0, last: null, taps: 0, claw: new Vector3(),
       landing: new Vector3(), other: { ...e.weak!, active: false, center: new Vector3() },
-      wake: null, length: LENGTH, hit: false, hooked: false, ringDir: 1,
+      wake: null, hit: false, hooked: false, ringDir: 1,
     };
     e.zones.push(s.other);
     const combat = G.combat as Combat | undefined;
@@ -166,16 +165,16 @@ export const clatterBrain: Brain = {
       s.last = a;
     }
     if (ev === 'commit' && a === CUT) {
-      s.length = runout(e, e.atkYaw);
-      if (s.length > 0.6) warnCut(e.pos.x,e.pos.z,e.atkYaw,s.length,WIDTH,e.windupDur(a)-e.atkT);
-    }
-    if (ev === 'active' && a === CUT) {
-      e.ghost = true;
-      s.wake = G.wakes?.cut({
-        source: e.id, kind: 'shell', x: e.pos.x, z: e.pos.z, yaw: e.atkYaw, length: s.length,
+      s.wake = G.wakes?.prepare({
+        source: e.id, kind: 'shell', x: e.pos.x, z: e.pos.z, yaw: e.atkYaw, length: runout(e, e.atkYaw),
         width: WIDTH, height: 1.1, speed: LENGTH / CUT.active,
         onContact() { s.hit = true; },
       }) ?? null;
+      warnCut(s.wake, e.windupDur(a) - e.atkT);
+    }
+    if (ev === 'active' && a === CUT) {
+      e.ghost = true;
+      s.wake = G.wakes?.launch(s.wake) ?? null;
     }
     if (ev === 'recover' && a === RAKE) {
       const p = s.claw;
@@ -187,6 +186,7 @@ export const clatterBrain: Brain = {
     }
     if (ev === 'end') e.cooldown = 0.3;
     if (ev === 'interrupt' || ev === 'recover') {
+      if (ev === 'interrupt' && s.wake) G.events?.emit('fx:cutInterrupted', { id: s.wake.id });
       s.wake?.dispose();
       s.wake = null;
       e.buried = 0;

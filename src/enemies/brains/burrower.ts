@@ -138,19 +138,21 @@ export const burrowerBrain: Brain = {
         echo(e, -1.85);
         echo(e, 1.85);
       }
-      warnCut(e.pos.x,e.pos.z,e.atkYaw,s.length,e.isElite?3.1:2.55,e.windupDur(a)-e.atkT);
-    }
-    if (ev === 'active') {
-      e.ghost = true;
-      s.charge = G.wakes?.cut({
+      s.charge = G.wakes?.prepare({
         source: e.id, kind: 'fin', x: e.pos.x, z: e.pos.z, yaw: e.atkYaw, length: s.length,
         width: e.isElite ? 3.1 : 2.55, height: e.isElite ? 1.12 : 0.78,
         speed: e.isElite ? 17.5 : 14.8, linger: e.isElite ? 3.4 : 2.5,
         onContact: () => { s.contact = true; },
       }) ?? null;
+      warnCut(s.charge, e.windupDur(a) - e.atkT);
+    }
+    if (ev === 'active') {
+      e.ghost = true;
+      s.charge = G.wakes?.launch(s.charge) ?? null;
       fx('sand_burst', e.pos.x, e.groundY, e.pos.z, 0.95);
     }
     if (ev === 'recover' || ev === 'interrupt') {
+      if (ev === 'interrupt' && s.charge) G.events?.emit('fx:cutInterrupted', { id: s.charge.id });
       s.charge?.dispose();
       s.charge = null;
       s.under = false;

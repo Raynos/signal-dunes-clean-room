@@ -577,7 +577,7 @@ export class Screens {
   private fieldClue(name: string): string {
     if (/Clatter/i.test(name)) return 'When the pale claw lodges, the lash has a short opening. The back of its cut carries you uphill.';
     if (/Pale Howler/i.test(name)) return 'The pale throat swells before it calls. Break the call before the pack closes.';
-    if (/Gilt Finback|Greyfin/i.test(name)) return 'Watch the split track. Firm ground stops the sand from carrying the false fin.';
+    if (/Gilt Finback|Greyfin/i.test(name)) return 'Watch the split track. The false ripple crosses stone. The real fin turns and bares its jaw.';
     if (/Gilded Warden/i.test(name)) return 'The hinged shield declares its protected side. Cross behind it when it plants.';
     if (/Ray|Carrion/i.test(name)) return 'Read the shadow under the dive. Moving sideways lets the wing pass before it climbs.';
     if (/Rusk/i.test(name)) return 'His lance declares the lane. At the end of a pass the rider can be caught with the lash.';

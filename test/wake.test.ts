@@ -45,6 +45,17 @@ function frame(dt: number) {
 }
 
 describe('the visible cut',()=>{
+  it('keeps the committed path cold until release and starts its clock exactly once',()=>{
+    const w=field.prepare(straight)!;
+    for(let i=0;i<60;i++)field.update(1/60);
+    expect(w.tip).toBe(0);
+    expect(field.list).toHaveLength(0);
+    expect(field.launch(w)).toBe(w);
+    field.update(.1);
+    expect(w.tip).toBeCloseTo(1.6,7);
+    expect(field.launch(w)).toBeNull();
+    expect(field.list).toHaveLength(1);
+  });
   for(const [kind,width] of [['shell',3.15],['fin',2.55],['fin',3.1]] as const){
     it(`shows both edges that can catch a foot, ${kind} at ${width} m`,()=>{
       const mark=wakeWarning(straight.x,straight.z,straight.yaw,straight.length,width);

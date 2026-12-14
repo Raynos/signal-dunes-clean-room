@@ -151,9 +151,10 @@ export interface GameEvents {
     shape: 'circle' | 'cone' | 'line'; x: number; z: number; r: number; dur: number;
     yaw?: number; arc?: number; w?: number; hostile?: boolean;
     pass?: { tx: number; tz: number; bend: number };
-    wake?: boolean;
+    wake?: number;
     sound?: { reverse: boolean; floor?: number };
   };
+  'fx:cutInterrupted': { id: number };
   /** A projectile in flight (arrows, bolts, spines, glass shards). The renderer draws it until `fx:projectileEnd`. */
   'fx:projectile': { id: number; kind: string; x: number; y: number; z: number; vx: number; vy: number; vz: number; gravity: number; hostile: boolean };
   'fx:projectileEnd': { id: number; x: number; y: number; z: number; hit: 'actor' | 'world' | 'none' };

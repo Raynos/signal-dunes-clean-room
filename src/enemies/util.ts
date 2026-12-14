@@ -4,6 +4,7 @@
 
 import { G } from '../core/g';
 import { wakeWarning } from '../combat/wakeFootprint';
+import type { Wake } from '../combat/wakes';
 import type { GameEvents } from '../core/events';
 import type { GatePass } from '../combat/gatePass';
 import type { Actor } from '../entities/actor';
@@ -226,14 +227,16 @@ export const fxStats = { telegraphs: 0, byShape: { circle: 0, cone: 0, line: 0 }
 
 /** One committed shell or fin. The fan of sand left behind is wider
  * than the cut. The mark shows where the moving edge can touch a foot. */
-export function warnCut(x:number,z:number,yaw:number,length:number,width:number,time:number){
-  const mark=wakeWarning(x,z,yaw,length,width);
-  telegraph('line',mark.x,mark.z,mark.length,time,yaw,{w:mark.width,wake:true});
+export function warnCut(wake: Wake | null, time: number) {
+  if (!wake || wake.length < 0.6) return;
+  const { x, z, yaw } = wake.cut;
+  const mark = wakeWarning(x, z, yaw, wake.length, wake.frontWidth);
+  telegraph('line', mark.x, mark.z, mark.length, time, yaw, { w: mark.width, wake: wake.id });
 }
 
 export function telegraph(
   shape: 'circle' | 'cone' | 'line', x: number, z: number, r: number, dur: number,
-  yaw?: number, extra?: { arc?: number; w?: number; wake?: boolean; pass?: GatePass; sound?: GameEvents['fx:telegraph']['sound'] },
+  yaw?: number, extra?: { arc?: number; w?: number; wake?: number; pass?: GatePass; sound?: GameEvents['fx:telegraph']['sound'] },
 ): void {
   fxStats.telegraphs++;
   fxStats.byShape[shape]++;
@@ -243,7 +246,7 @@ export function telegraph(
     ...(yaw !== undefined ? { yaw } : {}),
     ...(extra?.arc !== undefined ? { arc: extra.arc } : {}),
     ...(extra?.w !== undefined ? { w: extra.w } : {}),
-    ...(extra?.wake ? { wake: true } : {}),
+    ...(extra?.wake ? { wake: extra.wake } : {}),
     ...(extra?.pass ? { pass: extra.pass } : {}),
     ...(extra?.sound ? { sound: extra.sound } : {}),
   });

@@ -302,12 +302,23 @@ export class WakeField {
     G.events?.on('boss:defeated', () => this.clear());
   }
 
-  cut(cut: Cut) {
+  /** Resolve slope, rock and width once at commitment. The bank does not
+   * reach the field, the motor or the renderer until the body dives. */
+  prepare(cut: Cut) {
     if (!Number.isFinite(cut.x + cut.z + cut.yaw + cut.length) || cut.length < 0.35) {
       cut.lease?.finish();
       return null;
     }
-    const next = new Wake(cut);
+    return new Wake(cut);
+  }
+
+  cut(cut: Cut) {
+    return this.launch(this.prepare(cut));
+  }
+
+  launch(next: Wake | null) {
+    if (!next || next.contacted || this.list.includes(next)) return null;
+    const { cut } = next;
     if (next.length < 0.6) {
       next.dispose();
       if (G.terrain.surfaceAt(cut.x, cut.z) === 'salt') G.events?.emit('fx:spawn', {

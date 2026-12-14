@@ -312,7 +312,7 @@ interface Timed {
   t: number;
   dur: number;
   on: boolean;
-  warning?: { x: number; z: number; r: number; yaw: number; shape: string; hostile: boolean; wake?: boolean; width: number };
+  warning?: { x: number; z: number; r: number; yaw: number; shape: string; hostile: boolean; wake?: number; width: number };
 }
 
 function makeArcGeometry(): THREE.BufferGeometry {
@@ -668,6 +668,12 @@ export class Fx {
     const ev = G.events;
     ev.on('fx:spawn', (e) => this.spawn(e.kind, e.x, e.y, e.z, e));
     ev.on('fx:telegraph', (e) => this.telegraph(e));
+    ev.on('fx:cutInterrupted', ({ id }) => {
+      for (const t of this.tgs) if (t.on && t.warning?.wake === id) {
+        t.on = false;
+        t.mesh.visible = false;
+      }
+    });
     ev.on('fx:projectile', (e) => this.shotStart(e));
     ev.on('fx:projectileEnd', (e) => this.shotEnd(e));
     ev.on('player:footstep', (e) => {

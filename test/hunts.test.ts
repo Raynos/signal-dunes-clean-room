@@ -46,11 +46,21 @@ describe('Greyfin and the real wake', () => {
 
   it('the projected echo goes over a hard strip while the true fin turns and opens its jaw', () => {
     d = new Duel(-64, 203, 7);
+    const marks: { r: number; w?: number; wake?: number }[] = [];
+    G.events.on('fx:telegraph', t => { if (t.wake) marks.push(t); });
     const e = d.spawn({ id: 'greyfin', x: -64, z: 196, yaw: Math.PI });
     e.aimPoint(d.aim);
     d.until(() => G.wakes.list.length > 0);
     const echo = G.wakes.list[0];
+    expect(marks).toHaveLength(1);
+    expect(marks[0].r).toBeLessThan(echo.length - 2);
+    expect(G.wakes.list).toHaveLength(1);
     d.until(() => e.atkPh === 3);
+    const front = G.wakes.list.find((w: { cut: { kind: string } }) => w.cut.kind === 'fin');
+    expect(front.clipped).toBe(true);
+    expect(marks[0].wake).toBe(front.id);
+    expect(marks[0].r).toBeCloseTo(front.length + .84, 7);
+    expect(marks[0].w).toBeCloseTo(front.frontWidth + .56, 7);
     if(process.env.DUEL_TRACE) console.log('turn',d.motor.pos,e.pos,e.atkYaw,e.bs.turn,G.wakes.list.map((w:any)=>[w.cut.kind,w.length,w.clipped,w.contacted]));
     expect(e.bs.turn).toBe(true);
     expect(echo.length).toBeGreaterThan(8);
