@@ -5,6 +5,7 @@ import { BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute,
   InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { mulberry32 } from '../core/math';
 import { G } from '../core/g';
+import { SummitDust } from './summitDust';
 import { atmo } from './atmosphere';
 
 const capacity=124;
@@ -55,6 +56,7 @@ export class SummitFall {
   readonly mesh=new InstancedMesh(flake(),atmo(new MeshStandardMaterial({
     vertexColors:true,roughness:.93,metalness:0,
   }),{terrainShadow:false,rim:.29}),capacity);
+  readonly dust=new SummitDust();
   private slots=Array.from({length:capacity},()=>new Spall());
   private readonly matrix=new Matrix4();
   private readonly rot=new Quaternion();
@@ -97,8 +99,9 @@ export class SummitFall {
 
   update(dt:number){
     const m=this.mesh;
-    if(!this.used&&!m.count)return;
-    if(G.dungeon?.inside || G.uzur?.state==='dormant')this.used=0;
+    const reset=!!G.dungeon?.inside || G.uzur?.state==='dormant';
+    const quiet=!!G.ui?.settings?.reduceMotion;
+    if(reset)this.used=0;
     for(let i=0;i<this.used;){
       const b=this.slots[i],t=b.age+=dt;
       const p=this.p.copy(b.start).addScaledVector(b.velocity,t);
@@ -108,9 +111,11 @@ export class SummitFall {
         this.slots[this.used]=b;
         continue;
       }
+      if(!quiet)this.dust.trail(b.start,b.velocity,gravity,b.scale.x,t,dt);
       this.rot.setFromAxisAngle(b.axis,b.angle+b.spin*t);
       m.setMatrixAt(i++,this.matrix.compose(p,this.rot,b.scale));
     }
+    this.dust.update(dt,G.camera?.position,reset||quiet);
     m.count=this.used;
     m.visible=!!this.used;
     if(m.visible)m.instanceMatrix.needsUpdate=true;

@@ -678,3 +678,9 @@ The screen follows the bed even where the sand has slumped. Wide openings on the
 [The first break from the same mark in late light](look/critic/r28/drain.jpg). §§8.2, 9.2. The previous dust burst hid the opening. The terrain now withdraws from the centre out over 1.21 s. Heavier grains leave the bank on a short arc and the finer dust falls through the bars. A saved return has no first quake. Reduced motion skips both the withdrawal and the spray.
 
 `proof/sink-seal` jumps chapters at the mark to show the cue. The draw fraction at the three samples was 0, .154 and 1. The first cloud fit the existing particle pass, adding 82 triangles at the middle landscape frame with no new draw. Both `proof/sink-step` runs stopped over the screen and continued to the landing. 38 focused checks passed.
+
+### Sand follows the broken summit
+
+[The break at 3, 4, 5 and 6 seconds](look/critic/r28/fall.jpg). §§8.2, 9.2. The chips hung like beads against the sky. The largest now release sand from their ballistic paths every .128 s. Inherit the speed at departure, then lose it to drag and the local wind. Three samples through each packet give the sun a broken, brighter edge. The first take overlit that rim and made the fragments look like comets. Narrower wakes keep the eye and empty sky readable as the body rises. Fade at the near lens and clear on a reset or reduced motion.
+
+On `reel/sink` a single extra transparent draw peaked at 764 triangles among the photographed frames. This also costs texture reads and blending in the overlapping dust. The highest whole-frame samples across 600 ticks were 90 / 449,805 portrait and 142 / 616,033 landscape. Both retained player control. Tests compare the same release positions at 30, 60 and 120 Hz.

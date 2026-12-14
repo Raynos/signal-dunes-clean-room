@@ -583,7 +583,7 @@ export class Fx {
 
   constructor() {
     const scene = G.scene;
-    scene.add(this.dust.mesh, this.glow.mesh,this.summit.mesh,this.fragments.mesh);
+    scene.add(this.dust.mesh, this.glow.mesh,this.summit.mesh,this.summit.dust.mesh,this.fragments.mesh);
 
     const arcGeo = makeArcGeometry();
     for (let i = 0; i < 10; i++) {
