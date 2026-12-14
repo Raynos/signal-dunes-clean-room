@@ -4355,3 +4355,29 @@ for(const above of [false,true])MEDIA_SHOTS.push({
       origin:e.bs.origin.toArray(),health:g.player.hp,triangles:m.visible?m.geometry.drawRange.count/3:0};
   }
 });
+
+// Repeat the clockwise retreat from R42 on every viewport. Only select
+// the pack's initial circling direction. Keep the AI, collisions and lock.
+MEDIA_SHOTS.push({
+  ...MEDIA_SHOTS.find(s=>s.id==='play/axle'),id:'proof/axle-turn',
+  sequence:[250,283,306,326,338,350,357,364,378,397,412],
+  async setup(M,A){
+    await MEDIA_SHOTS.find(s=>s.id==='play/axle').setup.call(this,M,A);
+    const g=A.g;
+    for(const e of atAxle(g))e.bs.ringDir=-1;
+    this.orbit=[];
+    g.stage.late.push(()=>{
+      const f=g.time.frame-this.start,e=g.combat.lockTarget;
+      if(f<295||!e)return;
+      const body=g.motor.pos.clone(),face=e.pos.clone();
+      body.y+=1.05;face.y+=.31;
+      const span=g.camera.position.distanceTo(body);
+      body.project(g.camera);face.project(g.camera);
+      this.orbit.push([f,e.id,span,body.x,body.y,face.x,face.y]);
+    });
+  },
+  async take(frame,M,A){
+    const sample=await MEDIA_SHOTS.find(s=>s.id==='play/axle').take.call(this,frame,M,A);
+    return {...sample,orbit:this.orbit.splice(0)};
+  },
+});

@@ -398,7 +398,8 @@ export class CameraRig implements CameraRigApi {
       (lerp(T.shoulderPortrait, T.shoulderLandscape, land) + overhead*lerp(.13,.33,land));
     _anchor.copy(this.pivot);
     _anchor.y += lift;
-    const rise = this.arm.solve(_piv,_anchor,_f,_r,shoulder,this.dist,dt,_p,settle?tow:0);
+    const rise = this.arm.solve(_piv,_anchor,_f,_r,shoulder,this.dist,dt,_p,settle?tow:0,
+      !mounted && !fol && !this.adsOn && !(G.combat as {aimingLash?:boolean})?.aimingLash ? this.duel.weight*(1-e) : 0);
     // When the ground forces the orbit shorter, keep looking up at the
     // selected handhold. The sightline, aim ray and pick cone stay together.
     if (rise > .001) _f.applyAxisAngle(_r,-rise*(1-e)*(1-smoothstep(-.13,.07,pitch)));

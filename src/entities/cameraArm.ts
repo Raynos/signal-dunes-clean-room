@@ -88,7 +88,7 @@ export class CameraArm {
   }
 
   solve(origin: THREE.Vector3, anchor: THREE.Vector3, forward: THREE.Vector3, right: THREE.Vector3,
-    shoulder: number, reach: number, dt: number, out: THREE.Vector3, tow = 0) {
+    shoulder: number, reach: number, dt: number, out: THREE.Vector3, tow = 0, duel = 0) {
     const c = G.camera;
     const corners = c.near * Math.hypot(1,Math.tan(c.fov*Math.PI/360)*Math.hypot(1,c.aspect));
     const r = Math.max(.22,Math.ceil(corners*20)/20);
@@ -105,6 +105,16 @@ export class CameraArm {
     const start = this.start;
     this.place(out,1,0);
     const overBank=tow>0&&G.motor&&G.terrain ? tow*towClearance(G.motor.pos,out,G.terrain) : 0;
+    // At a low lock the lens is looking down over the hood. A cast
+    // directly from the sternum grazes a waist-high rail at the start
+    // of its sweep and retracts the entire arm. Travel to the eye first.
+    // The short vertical leg must clear the same ball as the orbit.
+    const lift=duel*smoothstep(.12,.42,-forward.y)*Math.min(.49,r+.2);
+    if(lift>.001 && reach>2 && !this.blocked(start)) {
+      candidate.copy(start);
+      candidate.y+=lift;
+      start.y+=this.free(start,candidate);
+    }
     const full = start.distanceTo(out);
     let best = this.free(start,out);
     let tilt = 0, side = 1;
