@@ -4535,3 +4535,60 @@ for(const side of [-1,1])MEDIA_SHOTS.push({
       weak:e.weak?.active,opening:e.weak?.center.toArray()};
   },
 });
+
+// Vane's two glints. Follow the grip from the approach, wait underneath,
+// or stay in the open lane. Start all three on foot with the same health.
+for(const path of ['high','shaded','open'])MEDIA_SHOTS.push({
+  id:'play/'+path+'-rim',hour:'golden',keep:true,shake:true,
+  sequence:[9,23,38,49,73,89,102,111,120,124,133,145,155,164,169,181,190,214,263,301,332],
+  async setup(M,A){
+    const g=A.g;
+    const high=path==='high',walk=path==='shaded';
+    const x=walk?206.3:path==='open'?214:208,z=walk?71.51:high?73:68;
+    seedCombatRolls(g.rpg);
+    A.level(12,false);g.rpg.heal(g.rpg.maxHp);
+    g.rpg.addItem('whip_drover');g.rpg.equip('whip_drover');
+    const hook=g.grapplePoints.list.find(p=>p.src==='rim_shade');
+    const yaw=high?A.face(x,z,hook.pos.x,hook.pos.z)-.146:walk?-.495:A.face(x,z,214,60);
+    A.place(x,z,yaw);g.cam.snap(yaw,high?.21:-.17);
+    await M.frames(14);
+    this.start=g.time.frame;
+    this.glints=[];this.hits=[];this.state=[];this.high=0;this.bells=[];this.lengths=[];
+    g.events.on('fx:telegraph',t=>{if(t.shape==='line')this.lengths.push(t.r);});
+    g.events.on('fx:spawn',p=>{
+      if(p.kind==='glint')this.glints.push(g.time.frame-this.start);
+      if(p.kind==='shade_chime')this.bells.push(g.time.frame-this.start);
+    });
+    g.events.on('combat:hit',h=>{if(h.target===g.player)this.hits.push([g.time.frame-this.start,h.amount]);});
+    g.events.on('player:grapple',ev=>this.state.push([g.time.frame-this.start,ev.phase]));
+    const e=this.enemy=A.spawn('deadeye_vane',214,60,{level:12,aggro:true});
+    if(!e?.visual)throw Error('Missing Vane');
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start;
+      const ok=g.combat.lashHint==='Ledge';
+      if(ok)this.offer??=f;
+      const cast=high&&ok&&!this.pull&&e.atkPh===1&&e.actT>.65;
+      if(cast)this.pull=f;
+      if(e.atkPh===2)this.release??=f;
+      if(e.weak?.active)this.weak??=f;
+      g.input.virtualMove(0,walk&&this.glints.length&&f>this.glints[0]+12&&g.motor.pos.z>68.48?.82:0);
+      g.input.virtualPress('alt',!!cast);
+      this.high=Math.max(this.high,g.motor.pos.y-hook.pos.y);
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,e=this.enemy;
+    const n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    if(frame===332 && (this.glints.length!==2||this.weak<=this.release||!this.weak||
+        this.hits.length!==+(path==='open') || e.bs.shots!==+(path!=='shaded') ||
+        this.bells.length!==+(path==='shaded') || this.lengths.length!==1 ||
+        (path==='shaded'&&this.lengths[0]>9.5) || (path==='high'&&(!this.pull||this.high<.16))))
+      throw Error('Crossing failed '+JSON.stringify([this.glints,this.hits,this.weak,this.lengths,this.bells,this.pull,this.high,e.bs]));
+    return {frame,hp:g.rpg.hp,at:g.motor.pos.toArray(),grip:g.combat.lashHint,offer:this.offer,
+      lengths:this.lengths,bells:this.bells,glints:this.glints,hits:this.hits,shots:e.bs.shots,cover:e.bs.covered,behind:e.bs.behind,
+      phase:e.atkPh,release:this.release,weak:this.weak,side:e.bs.side,relocate:e.bs.relocT,
+      pull:this.pull,pos:e.pos.toArray(),high:this.high,state:this.state};
+  },
+});

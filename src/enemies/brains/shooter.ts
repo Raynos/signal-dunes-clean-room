@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { G } from '../../core/g';
 import { raycastWorld } from '../../core/physics';
 import type { Brain, Enemy } from '../enemy';
-import { SHADES } from '../huntSites';
+import { SHADES, onShadeRug, shadeEntry } from '../../world/trestles';
 import { fireAt } from '../shots';
 import { tryToken } from '../tokens';
 import { ctx, fx, rnd, rndRange, telegraph } from '../util';
@@ -40,6 +40,7 @@ interface S {
   postT: number;
   lockY?: number;
   covered?: boolean;
+  shelter?: typeof SHADES[number];
   behind?: boolean;
   side?: number;
 }
@@ -76,8 +77,7 @@ function checkLos(e: Enemy): boolean {
 // Test the same rotated roof that casts the shadow, below the boards only.
 export function inShade(x:number,y:number,z:number) {
   for (const p of SHADES) {
-    const dx = x-p.x, dz = z-p.z, a = Math.cos(p.yaw), b = Math.sin(p.yaw);
-    if (Math.abs(a*dx-b*dz) > 2.11 || Math.abs(b*dx+a*dz) > 1.42) continue;
+    if (!onShadeRug(p,x,z)) continue;
     if (y + 0.45 < G.terrain.heightAt(p.x,p.z) + p.h) return p;
   }
 }
@@ -187,17 +187,20 @@ export const shooterBrain: Brain = {
   attackEvent(e, a, ev) {
     const s = st(e);
     if (a !== AIMSHOT && a !== GLINT) return;
-    if (ev === 'windup') fx('glint', e.pos.x, e.pos.y + e.height * 0.85, e.pos.z, 1);
+    if (ev === 'windup') fx('glint', e.pos.x, e.pos.y + e.height * 0.85, e.pos.z, a===GLINT?1.72:1);
     if (ev === 'commit') {
       // Locked: the line shows where the round is going.
       muzzle(e, _o);
       const len = Math.hypot(e.atkX - _o.x, e.atkZ - _o.z) + 6;
       const remain = Math.max(0.2, e.windupDur(a) - e.atkT);
-      telegraph('line', e.pos.x, e.pos.z, len, remain, e.yaw, { w: 0.6 });
+      const roof=a===GLINT?inShade(ctx.px,ctx.py,ctx.pz):undefined;
+      const stop=roof?shadeEntry(roof,e.pos.x,e.pos.z,ctx.px,ctx.pz):len;
+      if(stop>.25)telegraph('line', e.pos.x, e.pos.z, stop, remain, e.yaw, { w: 0.6 });
       s.lockY = ctx.py + ctx.pHeight * 0.6;
-      s.covered = a===GLINT && !!inShade(ctx.px,ctx.py,ctx.pz);
+      s.covered = !!roof;
+      s.shelter = roof;
       if (a===GLINT) {
-        fx('glint', _o.x,_o.y,_o.z,1.4);
+        fx('glint', _o.x,_o.y,_o.z,2.5);
         G.audio?.play('hit_armor',{x:_o.x,y:_o.y,z:_o.z,vol:0.5,pitch:1.7});
       }
     }
@@ -209,6 +212,14 @@ export const shooterBrain: Brain = {
           // Lose the trace. The delayed second glint can still be beaten by
           // arriving under the roof before release, even after lock.
           e.act='block';
+          const roof=s.shelter??inShade(ctx.px,ctx.py,ctx.pz);
+          if(roof) {
+            const {x,z,yaw,h}=roof, floor=G.terrain.heightAt(x,z);
+            fx('shade_chime',x,floor+.16,z);
+            const at={x:x+1.32*Math.sin(yaw),y:floor+h-.69,z:z+1.32*Math.cos(yaw)};
+            G.audio?.play('glass_tinkle',{...at,pitch:1.31,vol:.6});
+            G.ui?.hud?.caption?.('The shade bells ring',at,'signal');
+          }
           fx('sand_puff',e.pos.x,e.groundY,e.pos.z,0.57);
           return;
         }

@@ -1232,7 +1232,18 @@ export class Fx {
             hasC ? _c.r * 3 : 3, hasC ? _c.g * 3 : 2.3, hasC ? _c.b * 3 : 0.9, 1, GLOW, 0, 1.5);
         }
         break;
+      case 'shade_chime':
+        for(let k=0;k<13;k++){
+          const u=Math.cos(k*2.4),v=Math.sin(k*2.4);
+          this.glow.add(x+.74*u,y,z+.74*v,.24*u,1.1+.23*(k%4),.24*v,
+            .42+.12*(k%3),.054,.013,.51,1.59,1.68,.86,STREAK,.9,.3,.81);
+        }
+        break;
       case 'glint':
+        if(s>1) {
+          this.glow.add(x,y,z,0,0,0,.31,.16*s,.31*s,4.8,3.7,2.1,1,GLOW,0,0);
+          for(const u of [-1,1])this.glow.add(x,y,z,1.45*u,.28*u,0,.21,.045,.007,4,3,1.7,1,STREAK,0,2,.8);
+        }
         this.glow.add(x, y, z, 0, 0, 0, 0.5, 0.02, 0.3 * s, hasC ? _c.r * 3 : 3, hasC ? _c.g * 3 : 2.6, hasC ? _c.b * 3 : 1.6, 0.9, GLOW, 0, 0);
         break;
       case 'signal_gather':

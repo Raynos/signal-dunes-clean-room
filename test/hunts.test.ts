@@ -700,13 +700,22 @@ describe('Deadeye Vane above the Kestrel rim', () => {
     addHuntGrips();
     const e=d.spawn({id:'deadeye_vane',x:214,z:60});
     e.aimPoint(d.aim);
-    let glints=0;
-    G.events.on('fx:spawn',p=>{if(p.kind==='glint')glints++;});
+    let glints=0,bells=0;
+    const lines:number[]=[];
+    G.events.on('fx:telegraph',t=>{if(t.shape==='line')lines.push(t.r);});
+    G.events.on('fx:spawn',p=>{
+      if(p.kind==='glint')glints++;
+      if(p.kind==='shade_chime')bells++;
+    });
     d.until(()=>e.atkPh===3);
     d.frame(4);
     if(process.env.DUEL_TRACE)console.log('rim',covered,e.pos,d.player.pos,glints,d.received,e.bs);
     expect(e.atk?.id).toBe('deadeye_glint');
     expect(glints).toBe(2);
+    expect(bells).toBe(covered?1:0);
+    expect(lines).toHaveLength(1);
+    if(covered)expect(lines[0]).toBeLessThan(9);
+    else expect(lines[0]).toBeGreaterThan(9);
     expect(e.weak!.active).toBe(true);
     expect(e.bs.shots).toBe(covered?0:1);
     expect(d.received===0).toBe(covered);

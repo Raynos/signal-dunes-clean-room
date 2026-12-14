@@ -4,7 +4,7 @@ import { stageDeck } from '../src/world/dressing/redStandard';
 import { OilSpill, FIRE_LIGHT } from '../src/render/firelight';
 import { expect, it } from 'vitest';
 import { GATES, SHADES } from '../src/enemies/huntSites';
-import { postSpacing, registerTrestles, trestleReach } from '../src/world/trestles';
+import { onShadeRug, shadeEdge, shadeEntry, postSpacing, registerTrestles, trestleReach } from '../src/world/trestles';
 
 it.each([...GATES,...SHADES])('keeps the lens clear at both braced ends of the stage at $x, $z',({x,z,h,yaw})=>{
   const world={},y=-4;
@@ -79,4 +79,23 @@ it.each(GATES)('keeps the two pools fixed as the road darkens at $x',({x,z,yaw,h
   expect(FIRE_LIGHT.uHearth.value[2].w).toBeCloseTo(.15*p);
   lamp.update(origin,3,0);
   expect(spread()).toEqual([]);
+});
+
+it.each(SHADES)('stops every approach at the last stitch under the shade at $x',roof=>{
+  const {x,z,yaw}=roof;
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const {halfWidth:w,halfDepth:h}=shadeEdge;
+  expect(onShadeRug(roof,x+w*c-.001*c,z-w*s+.001*s)).toBe(true);
+  expect(onShadeRug(roof,x+(w+.001)*c,z-(w+.001)*s)).toBe(false);
+  expect(onShadeRug(roof,x+(h+.001)*s,z+(h+.001)*c)).toBe(false);
+  expect(shadeEntry(roof,x,z,x,z)).toBe(0);
+  for(let i=0;i<36;i++){
+    const a=i*Math.PI/18;
+    const ox=x+11*Math.sin(a),oz=z+11*Math.cos(a);
+    const tx=x+.75*Math.sin(2*a),tz=z-.38*Math.cos(3*a);
+    const len=Math.hypot(tx-ox,tz-oz),entry=shadeEntry(roof,ox,oz,tx,tz);
+    const inside=(d:number)=>onShadeRug(roof,ox+(tx-ox)*d/len,oz+(tz-oz)*d/len);
+    expect(inside(entry-.006)).toBe(false);
+    expect(inside(entry+.006)).toBe(true);
+  }
 });

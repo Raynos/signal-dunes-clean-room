@@ -1,4 +1,4 @@
-import { GATES, postSpacing } from '../world/trestles';
+import { GATES, SHADES, shadeEdge, postSpacing } from '../world/trestles';
 
 // On the Red Road, wheel dust and the low talus are ground from
 // the same wall. Use one footprint on both independently lit meshes.
@@ -32,5 +32,25 @@ export const TRESTLE_BED=/* glsl */`
     alb=mix(alb,vec3(.119,.047,.028)*(.57+.74*n3.g),powder);
     alb*=1.-.22*cover-.11*scour;
     alb*=1.-.79*(1.-smoothstep(.24,.51,socket));
+  }
+  // Salt and pebbles break through an old indigo runner pegged under
+  // each shade. The last pale stitch is the extent of actual cover.
+  if(wp.x>204.&&wp.x<226.&&wp.z>61.&&wp.z<72.){
+    vec2 seat=wp.x<215. ? ${local(SHADES[0])} : ${local(SHADES[1])};
+    vec2 hem=vec2(${shadeEdge.halfWidth},${shadeEdge.halfDepth})-abs(seat);
+    float edge=min(hem.x,hem.y);
+    if(edge>-.36){
+      float grain=(grains.a-.5)*.091+(gravel.b-.5)*.047;
+      float lip=edge+grain;
+      float wear=smoothstep(.24,.57,n3.b*.49+grains.g*.61+gravel.b*.28);
+      float stitch=abs(fract(1.76*seat.x)-.5)+abs(fract(1.76*seat.y)-.5);
+      float motif=1.-smoothstep(.025,.113,abs(stitch-.34));
+      float pale=1.-smoothstep(.018,.043,min(abs(lip-.068),abs(lip-.278)));
+      float fringe=smoothstep(.26,.68,gravel.a)*smoothstep(-.09,.074,lip);
+      vec3 indigo=mix(vec3(.024,.082,.125),vec3(.025,.23,.256),.67*motif+.29*gravel.a);
+      vec3 yarn=mix(indigo,vec3(.72,.49,.23),max(pale,motif*(1.-smoothstep(.192,.3,edge))));
+      alb*=1.-.21*smoothstep(-.36,.012,lip);
+      alb=mix(alb,yarn*(.79+.4*n3.g),(.73+.25*wear)*max(fringe,smoothstep(-.02,.018,lip)));
+    }
   }
 `;

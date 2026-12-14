@@ -132,7 +132,22 @@ export function stageDeck(b:Batch,h:number,rand:()=>number,pass=false){
   grip.dispose();
   for(const s of [-1,1])b.beam(s*.19,h-.01,-.73,s*.082,h+.073,-.73,.043,brass);
   if(pass)gatePlate(b,h);
-  else oilLantern(b,1.63,h-1.217,-1.28,1.23,true);
+  else {
+    oilLantern(b,1.63,h-1.217,-1.28,1.23,true);
+    // Two indigo pennants and the little bells on the approach side.
+    // Keep the central throw clear from both sides of the road.
+    b.beam(-1.84,h-.19,1.32,1.84,h-.19,1.32,.068,cap);
+    for(const side of [-1,1]){
+      b.frame(side*1.37,h-.18,1.34,0,()=>gateRibbon(b,.68,1.09,side*1.6,0x176676,.22));
+      for(let k=0;k<3;k++){
+        const x=side*(.65+.12*k),y=h-.59-.086*(k%2);
+        b.beam(x,h-.19,1.32,x,y,1.32,.014,cord);
+        b.cyl(x,y-.13,1.32,.037,.076,.139,{...brass,seg:8});
+        b.cyl(x,y-.16,1.32,.082,.082,.034,{...brass,seg:8});
+        b.cyl(x,y-.186,1.32,.029,.021,.046,{...iron,seg:6});
+      }
+    }
+  }
 }
 
 /** The old high line remains visible on the mesa. These lower ropes
