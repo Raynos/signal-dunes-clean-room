@@ -1,0 +1,722 @@
+{
+  "build": "a2d6a07",
+  "pilotFix": "f48e1ec",
+  "format": "Assisted desktop journey, 1280 × 800. Stops include a supervised pause at the Roost. Values use simulation seconds.",
+  "world": "dea19675e15f5f68",
+  "completed": {
+    "level": 15,
+    "elapsed": 1445.7768153995119,
+    "deaths": 0,
+    "roadSaves": 1,
+    "shards": 0,
+    "tablets": 0,
+    "vistas": 5,
+    "caches": 0,
+    "hunts": 0,
+    "sideStories": 0,
+    "oldSalt": false
+  },
+  "events": {
+    "shot": 233,
+    "move": 5906,
+    "mouse": 1350,
+    "new": 1,
+    "step": 142,
+    "save": 144,
+    "frame": 3281,
+    "key": 2526,
+    "choice": 240,
+    "stuck": 34,
+    "shoulder": 10,
+    "arch-kick": 1,
+    "arrow": 161,
+    "climb": 9,
+    "stop": 2,
+    "reverse": 17,
+    "marrow-burst": 1,
+    "hook": 2,
+    "haul": 4,
+    "pull": 1,
+    "unseated": 1,
+    "fourth-voice": 1,
+    "echo": 1,
+    "food": 4,
+    "loft-burst": 1,
+    "cantor": 51,
+    "hymn-jump": 1,
+    "hand": 3,
+    "silent-burst": 1,
+    "caller": 1,
+    "road": 9,
+    "wagon": 1,
+    "core": 62,
+    "ram": 5,
+    "band": 81,
+    "shelter": 1,
+    "leap": 1,
+    "flight": 271,
+    "cast": 8,
+    "land": 7
+  },
+  "stops": [
+    {
+      "sim": 430.22,
+      "panel": null,
+      "rest": "rest_roost",
+      "x": -105.57,
+      "y": -5.56,
+      "z": -186.05
+    },
+    {
+      "sim": 1446.34,
+      "panel": "ending",
+      "rest": "rest_lastwater",
+      "x": -11.04,
+      "y": -13.01,
+      "z": 49.73
+    }
+  ],
+  "gear": {
+    "first": {
+      "melee": "scimitar_worn",
+      "whip": null,
+      "ranged": null,
+      "garb": "garb_wraps",
+      "charm": null
+    },
+    "last": {
+      "melee": "scimitar_longsignal",
+      "whip": "whip_thundercrack",
+      "ranged": "bow_banner",
+      "garb": "garb_bannerbreaker",
+      "charm": null
+    }
+  },
+  "motorRescues": 0,
+  "movementRetries": {
+    "practice": 1,
+    "barbs": 24,
+    "light": 1,
+    "tremor": 1,
+    "loft": 7
+  },
+  "food": [
+    {
+      "id": "date_bread",
+      "found": true,
+      "used": true,
+      "before": 203,
+      "after": 300
+    },
+    {
+      "id": "date_bread",
+      "found": true,
+      "used": false,
+      "before": 211,
+      "after": 211
+    },
+    {
+      "id": "date_bread",
+      "found": true,
+      "used": true,
+      "before": 211,
+      "after": 308
+    },
+    {
+      "id": "salt_cake",
+      "found": true,
+      "used": true,
+      "before": 485,
+      "after": 485
+    }
+  ],
+  "rusk": [
+    {
+      "x": 180.98436051986226,
+      "z": -6.5642403772286,
+      "credited": true,
+      "health": 3809,
+      "hp": 410
+    }
+  ],
+  "cantor": [
+    [
+      1133.71,
+      "3/fight/crescendo//true",
+      4965,
+      423
+    ],
+    [
+      1147.29,
+      "3/fight/crescendo//true",
+      2867,
+      423
+    ],
+    [
+      1159.02,
+      "3/fight/crescendo//true",
+      1492,
+      423
+    ],
+    [
+      1171,
+      "3/fight/crescendo//true",
+      251,
+      355
+    ]
+  ],
+  "road": [
+    {
+      "sim": 1232.6608007996576,
+      "wagon": {
+        "status": "saved",
+        "seconds": 12.343206000000794,
+        "centre": {
+          "x": -22,
+          "z": -86
+        },
+        "sheltered": true
+      },
+      "x": -28.01413986746487,
+      "z": -82.31114303408538,
+      "hp": 535,
+      "water": 3
+    }
+  ],
+  "coresAtRescue": {
+    "sim": 1232.6608007996576,
+    "life": [
+      9000,
+      9000,
+      6500,
+      6500,
+      12500,
+      12500
+    ],
+    "hp": 535,
+    "water": 3,
+    "rams": 0,
+    "aim": ""
+  },
+  "climb": [
+    [
+      1348.91,
+      "cast",
+      "rib_l",
+      535
+    ],
+    [
+      1355.62,
+      "cast",
+      "rib_l",
+      535
+    ],
+    [
+      1358.11,
+      "land",
+      "rib_l",
+      535
+    ],
+    [
+      1375.81,
+      "cast",
+      "cleft_l",
+      535
+    ],
+    [
+      1377.51,
+      "land",
+      "cleft_l",
+      535
+    ],
+    [
+      1377.77,
+      "cast",
+      "cheek_l",
+      535
+    ],
+    [
+      1379.37,
+      "land",
+      "cheek_l",
+      535
+    ],
+    [
+      1379.92,
+      "cast",
+      "brow_l",
+      535
+    ],
+    [
+      1381.17,
+      "land",
+      "brow_l",
+      535
+    ],
+    [
+      1381.42,
+      "cast",
+      "shoulder_l",
+      535
+    ],
+    [
+      1383.66,
+      "land",
+      "shoulder_l",
+      535
+    ],
+    [
+      1384.16,
+      "cast",
+      "saddle_l",
+      535
+    ],
+    [
+      1385.65,
+      "land",
+      "saddle_l",
+      535
+    ],
+    [
+      1385.8,
+      "cast",
+      "gap",
+      535
+    ],
+    [
+      1387.17,
+      "land",
+      "gap",
+      535
+    ]
+  ],
+  "timelineFields": [
+    "seconds",
+    "step",
+    "level",
+    "hp",
+    "water"
+  ],
+  "steps": [
+    [
+      0.67,
+      "wreck",
+      1,
+      120,
+      3
+    ],
+    [
+      6.11,
+      "imra",
+      1,
+      120,
+      3
+    ],
+    [
+      14.3,
+      "first_sight",
+      1,
+      120,
+      3
+    ],
+    [
+      16.67,
+      "last_well",
+      1,
+      120,
+      3
+    ],
+    [
+      39.71,
+      "warden",
+      2,
+      145,
+      3
+    ],
+    [
+      51.46,
+      "nettle",
+      2,
+      145,
+      3
+    ],
+    [
+      59.21,
+      "load",
+      2,
+      145,
+      3
+    ],
+    [
+      59.51,
+      "rock",
+      2,
+      145,
+      3
+    ],
+    [
+      62.09,
+      "brask",
+      2,
+      145,
+      3
+    ],
+    [
+      79.87,
+      "practice",
+      2,
+      145,
+      3
+    ],
+    [
+      97.19,
+      "archivist",
+      2,
+      145,
+      3
+    ],
+    [
+      107.72,
+      "camel",
+      3,
+      170,
+      3
+    ],
+    [
+      122.37,
+      "mount",
+      3,
+      170,
+      3
+    ],
+    [
+      123.17,
+      "razor",
+      3,
+      170,
+      3
+    ],
+    [
+      172.65,
+      "surf",
+      3,
+      170,
+      3
+    ],
+    [
+      176.66,
+      "spire_fight",
+      3,
+      170,
+      3
+    ],
+    [
+      239.79,
+      "light",
+      4,
+      152,
+      3
+    ],
+    [
+      241.14,
+      "report",
+      4,
+      152,
+      3
+    ],
+    [
+      282.73,
+      "roost",
+      5,
+      240,
+      3
+    ],
+    [
+      313.03,
+      "ysolde",
+      5,
+      240,
+      3
+    ],
+    [
+      325.21,
+      "barbs",
+      5,
+      240,
+      3
+    ],
+    [
+      443.94,
+      "marrow",
+      6,
+      265,
+      3
+    ],
+    [
+      462.21,
+      "hold",
+      6,
+      265,
+      3
+    ],
+    [
+      537.13,
+      "cradle",
+      7,
+      290,
+      3
+    ],
+    [
+      560.42,
+      "caller",
+      7,
+      290,
+      3
+    ],
+    [
+      563.32,
+      "hook",
+      8,
+      315,
+      3
+    ],
+    [
+      587.4,
+      "ride",
+      8,
+      315,
+      3
+    ],
+    [
+      607.71,
+      "saltcutters",
+      8,
+      315,
+      3
+    ],
+    [
+      616.35,
+      "jun",
+      9,
+      360,
+      3
+    ],
+    [
+      628.62,
+      "cores",
+      9,
+      360,
+      3
+    ],
+    [
+      666.97,
+      "rig",
+      9,
+      320,
+      3
+    ],
+    [
+      680.32,
+      "conductors",
+      10,
+      385,
+      3
+    ],
+    [
+      710.39,
+      "strike",
+      10,
+      385,
+      3
+    ],
+    [
+      716.89,
+      "kesh",
+      11,
+      410,
+      3
+    ],
+    [
+      735.04,
+      "rusk",
+      11,
+      410,
+      3
+    ],
+    [
+      793.55,
+      "gate",
+      11,
+      410,
+      3
+    ],
+    [
+      797.69,
+      "climb",
+      11,
+      410,
+      3
+    ],
+    [
+      803.45,
+      "light",
+      12,
+      435,
+      3
+    ],
+    [
+      806.82,
+      "tremor",
+      12,
+      460,
+      3
+    ],
+    [
+      851.17,
+      "sink",
+      13,
+      485,
+      3
+    ],
+    [
+      867.85,
+      "descend",
+      13,
+      485,
+      3
+    ],
+    [
+      870.15,
+      "hall",
+      13,
+      485,
+      3
+    ],
+    [
+      890.16,
+      "chord1",
+      13,
+      351,
+      2
+    ],
+    [
+      896.38,
+      "stair",
+      13,
+      353,
+      2
+    ],
+    [
+      959.75,
+      "chord2",
+      13,
+      211,
+      0
+    ],
+    [
+      977.4,
+      "loft",
+      13,
+      485,
+      0
+    ],
+    [
+      1039.3,
+      "chord3",
+      13,
+      434,
+      0
+    ],
+    [
+      1052.07,
+      "cantor",
+      13,
+      485,
+      0
+    ],
+    [
+      1171.92,
+      "mural",
+      13,
+      355,
+      0
+    ],
+    [
+      1177.82,
+      "heart",
+      13,
+      355,
+      0
+    ],
+    [
+      1178.37,
+      "climb_out",
+      14,
+      510,
+      3
+    ],
+    [
+      1183.09,
+      "it_walks",
+      14,
+      510,
+      3
+    ],
+    [
+      1193.03,
+      "call",
+      14,
+      510,
+      3
+    ],
+    [
+      1209.43,
+      "legs",
+      15,
+      535,
+      3
+    ],
+    [
+      1291.27,
+      "chest",
+      15,
+      535,
+      3
+    ],
+    [
+      1375.04,
+      "crown",
+      15,
+      535,
+      3
+    ],
+    [
+      1387.79,
+      "fall",
+      15,
+      535,
+      3
+    ],
+    [
+      1398.92,
+      "victory",
+      15,
+      535,
+      3
+    ],
+    [
+      1406.95,
+      "epilogue",
+      15,
+      535,
+      3
+    ],
+    [
+      1446.26,
+      "ending",
+      15,
+      535,
+      3
+    ]
+  ]
+}

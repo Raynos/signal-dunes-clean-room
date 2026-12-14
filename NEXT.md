@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[From New to the ledger](docs/look/critic/r29/README.md) · [Fourteen gameplay frames](docs/look/critic/r29/trip.jpg) · [Six difficult views](docs/look/critic/r29/lost.jpg) · [The gold grip](docs/look/critic/r29/cap.jpg) · [The fifth socket](docs/look/critic/r29/fifth.jpg) · [Cooling stone](docs/look/critic/r29/cool.jpg) · [Room compass](docs/look/critic/r29/compass.jpg)
+
+The supervised desktop playthrough on `a2d6a07` reached all ten chapters with one pause for a driver correction at the Roost. Level 15, 24m 05s, no deaths or automatic rescues and one wagon sheltered. A clean checkout through `660249a` passed 1,082 tests across 119 files and the production build including type checks. The 5,280.51 kB kit still raises a size warning. Later changes stop the ranged target indicator at the wall, cool the crown under the player's hand and put the proper floor on the compass. Check the Echo and its guard, then replay the full journey on touch.
+
+## The Sink and the climbing shoulder
+
 [The cry above the basin](docs/look/critic/r28/cry.jpg) · [Lighting the rim](docs/look/critic/r28/rim.jpg) · [Sun above the landing](docs/look/critic/r28/threshold.jpg) · [Stopping over the stair](docs/look/critic/r28/stair.jpg) · [Through the iron](docs/look/critic/r28/drain.jpg) · [Falling summit](docs/look/critic/r28/fall.jpg) · [Shoulder fold](docs/look/critic/r28/shale.jpg)
 
 At `a2d6a07` a clean checkout passed **1,075 tests in 118 files**, type checking and production bundling. The kit warning is 5,279.92 kB. A fresh assisted keyboard journey on that build reached the Marrow approach after a stop and resume at the Roost. See [the corrected climb](tools/look/desktop/README.md). Through `15d13f6` the additional shale, camera and stair checks passed in their focused suites. Replay `proof/sink-seal proof/sink-step reel/sink reel/shoulder` using the [capture tool](docs/look/critic/r26/README.md). The two ten-second routes have separate starts. Check the Heart on the player’s own ascent, then the return to Lastwater. Keep the physical phone and independent gates open.

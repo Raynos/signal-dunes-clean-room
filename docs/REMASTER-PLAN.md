@@ -42,6 +42,8 @@
 
 **The two final crossings.** [Brake on the screen](look/critic/r28/stair.jpg), [watch the upper beds break](look/critic/r28/fall.jpg) and [cross the shoulder](look/critic/r28/shale.jpg). A clean checkout through the summit at `a2d6a07` passed 1,075 tests in 118 files, TypeScript and production bundling. The kit warning is 5,279.92 kB. Through `15d13f6` the later focused checks include the static camera above a moving floor. Both crossings retained 600 ticks of control in each layout. The fresh campaign stopped below the Roost on the way back to Ysolde, then reached Marrow with the corrected test driver. Account for every such resumption in the route report.
 
+**The journey home on one build.** The [assisted desktop playthrough](look/critic/r29/README.md) on `a2d6a07` reached the ledger at level 15 with no deaths, no automatic rescues and a sheltered evacuation. One pause changed the pilot at the Roost. A separate checkout at `660249a` passed 1,082 tests across 119 files, type checking and bundling. The 5,280.51 kB warning remains. Check the [missed sightlines](look/critic/r29/lost.jpg), [Heart and stone](look/critic/r29/cool.jpg) and [Undercroft survey](look/critic/r29/compass.jpg) on the combined build. Repeat on touch. Keep hardware performance and outside judgment open.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.
