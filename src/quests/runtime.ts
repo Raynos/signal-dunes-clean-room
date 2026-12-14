@@ -347,7 +347,7 @@ export function runAction(a: Action, ctx: ActionCtx): void {
       }
       break;
     case 'mood': emit('world:timeOfDay', { mood: a.mood }); s?.set('mood', a.mood); break;
-    case 'music': G.audio?.setMusic?.(a.state, 2); break;
+    case 'music': emit('story:music', { state: a.state }); break;
     case 'start': G.quests?.start(a.quest); break;
     case 'shop': emit('shop:open', { shop: a.shop }); break;
     case 'ui': emit('ui:open', { panel: a.panel }); break;

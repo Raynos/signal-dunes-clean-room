@@ -56,6 +56,7 @@ const S = {
   musicTimer: 0,
   thunderTimer: 8,
   lastMusic: '' as MusicState | '',
+  phrase: null as { state: MusicState; until: number } | null,
   slide: null as LoopHandle | null,
   rumble: null as LoopHandle | null,
   beam: null as LoopHandle | null,
@@ -612,6 +613,21 @@ export function installAudioDirector(): void {
   on('quest:step', () => play('quest_progress'));
   on('quest:completed', () => play('quest_complete'));
   on('quest:failed', () => play('ui_error', null, 1, 0.8));
+  // A story action can lead the movement or weather that earns a score.
+  // Never pin the mixer until the next quest action. A player may spend
+  // an hour hunting between hearing the Singer and reporting to Onnoway.
+  on('story:music', ({ state }) => {
+    const length = state === 'singer' ? 12 : state === 'combat' ? 5 : state === 'storm' ? 4 : 0;
+    S.phrase = length ? { state, until: S.t + length } : null;
+    // The live phase, wake, Heart and settling dust own the boss timeline.
+    resolveMusic(true);
+  });
+  on('story:jump', () => {
+    S.spireCues.length = 0;
+    S.spireIgnited.clear();
+    S.phrase = null;
+    resolveMusic(true);
+  });
   on('story:cue', (e) => {
     if (e.id === 'sleeper_wakes') {
       beginWake();
@@ -895,17 +911,22 @@ function wantedMusic(): [MusicState, number] {
   const t = S.t;
   if (G.titleActive) return ['title', 1.25];
   if (t < S.victoryFrom) return ['none', .12];
-  if (t < S.victoryUntil) return ['victory', 3];
+  if (t < S.victoryUntil && !S.inCombat) return ['victory', 3];
   if (t < S.bossWakeUntil) return ['boss_wake', .14];
   const cantor = G.dungeon?.cantor;
   if (cantor?.engaged) return [cantor.phase >= 3 ? 'boss_final' : 'boss', .75];
-  if (G.boss?.active) return [S.bossFinal ? 'boss_final' : 'boss', 1.2];
+  if (G.boss?.active) {
+    // The second movement begins as the chest opens, including on Continue.
+    const final = G.boss.id === 'sleeper' ? G.boss.phase >= 2 : S.bossFinal;
+    return [final ? 'boss_final' : 'boss', 1.2];
+  }
   if (S.riding === 'singer') return ['singer', 4];
   if (S.inCombat || t - S.combatEnded < 4) {
     const elite = S.elites.size > 0 || (!!S.happening && S.inCombat);
     return [elite ? 'elite' : 'combat', S.inCombat ? 0.6 : 4];
   }
   if (inDungeon()) return ['dungeon', 4];
+  if (S.phrase && t < S.phrase.until) return [S.phrase.state, 1.25];
   if ((S.weather === 'storm' || S.weather === 'lightning') && S.weatherI > 0.45) return ['storm', 4];
   if (/storm/i.test(S.happening)) return ['storm', 4];
   const p = playerPos();

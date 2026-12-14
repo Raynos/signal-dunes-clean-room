@@ -76,6 +76,7 @@ export function debugJump(ref: string): boolean {
       if (a.do === 'spawn' && a.tag && !keep.has(a.tag) && (d.id !== def.id || q.status(d.id) !== 'active')) G.spawner?.despawnTag?.(a.tag);
     }
   }
+  G.events?.emit('story:jump', {});
   G.events?.emit('ui:toast', { text: `Jumped to ${def.title}: ${def.steps[index]?.id ?? ''}`, kind: 'info' });
   return q.status(def.id) === 'active' && q.stepIndex(def.id) === index;
 }

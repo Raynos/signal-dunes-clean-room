@@ -1,6 +1,7 @@
 // Typed global event bus. Systems talk to each other through this, never by reaching into
 // each other's internals. Add new events to `GameEvents` (keep it alphabetical per section).
 
+import type { MusicState } from './contracts';
 import type { SurfaceKind } from '../world/height';
 
 export interface Vec3Like {
@@ -83,6 +84,9 @@ export interface GameEvents {
   'story:flag': { flag: string; value: number | boolean | string };
   /** A scripted moment the world/cinematics layer should play (e.g. 'sleeper_wakes', 'spire_ignite:spire_erg'). */
   'story:cue': { id: string; arg?: string };
+  'story:music': { state: MusicState };
+  /** Instant jump finished applying the actions of all skipped chapters. */
+  'story:jump': {};
 
   // --- world -------------------------------------------------------------------------------
   'world:interact': { id: string; kind: string };
