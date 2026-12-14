@@ -1,0 +1,354 @@
+{
+  "caps": [
+    184,
+    671000
+  ],
+  "ticks": 12000,
+  "holds": 0,
+  "poses": 320,
+  "pixels": 449725440,
+  "changed": 0,
+  "fewerDraws": 133,
+  "takes": [
+    {
+      "take": "wreck-p",
+      "peak": [
+        115,
+        438860
+      ],
+      "at": [
+        268,
+        279
+      ],
+      "poses": 15,
+      "fewerDraws": 0,
+      "saved": [
+        0,
+        0
+      ]
+    },
+    {
+      "take": "wreck-l",
+      "peak": [
+        149,
+        581485
+      ],
+      "at": [
+        267,
+        255
+      ],
+      "poses": 15,
+      "fewerDraws": 7,
+      "saved": [
+        36,
+        16760
+      ]
+    },
+    {
+      "take": "market-p",
+      "peak": [
+        123,
+        495435
+      ],
+      "at": [
+        184,
+        168
+      ],
+      "poses": 15,
+      "fewerDraws": 6,
+      "saved": [
+        30,
+        15806
+      ]
+    },
+    {
+      "take": "market-l",
+      "peak": [
+        146,
+        651172
+      ],
+      "at": [
+        175,
+        179
+      ],
+      "poses": 15,
+      "fewerDraws": 12,
+      "saved": [
+        80,
+        54374
+      ]
+    },
+    {
+      "take": "razor-p",
+      "peak": [
+        127,
+        387756
+      ],
+      "at": [
+        310,
+        145
+      ],
+      "poses": 15,
+      "fewerDraws": 13,
+      "saved": [
+        244,
+        220068
+      ]
+    },
+    {
+      "take": "razor-l",
+      "peak": [
+        151,
+        477705
+      ],
+      "at": [
+        81,
+        81
+      ],
+      "poses": 15,
+      "fewerDraws": 9,
+      "saved": [
+        277,
+        176793
+      ]
+    },
+    {
+      "take": "clatter-p",
+      "peak": [
+        129,
+        532366
+      ],
+      "at": [
+        510,
+        518
+      ],
+      "poses": 15,
+      "fewerDraws": 6,
+      "saved": [
+        200,
+        121592
+      ]
+    },
+    {
+      "take": "clatter-l",
+      "peak": [
+        121,
+        654926
+      ],
+      "at": [
+        232,
+        231
+      ],
+      "poses": 15,
+      "fewerDraws": 10,
+      "saved": [
+        256,
+        151574
+      ]
+    },
+    {
+      "take": "cradle-p",
+      "peak": [
+        105,
+        542238
+      ],
+      "at": [
+        11,
+        16
+      ],
+      "poses": 15,
+      "fewerDraws": 12,
+      "saved": [
+        64,
+        68946
+      ]
+    },
+    {
+      "take": "cradle-l",
+      "peak": [
+        136,
+        632537
+      ],
+      "at": [
+        11,
+        11
+      ],
+      "poses": 15,
+      "fewerDraws": 13,
+      "saved": [
+        94,
+        82377
+      ]
+    },
+    {
+      "take": "glass-p",
+      "peak": [
+        114,
+        370103
+      ],
+      "at": [
+        129,
+        130
+      ],
+      "poses": 17,
+      "fewerDraws": 16,
+      "saved": [
+        91,
+        55644
+      ]
+    },
+    {
+      "take": "glass-l",
+      "peak": [
+        141,
+        538845
+      ],
+      "at": [
+        140,
+        140
+      ],
+      "poses": 17,
+      "fewerDraws": 16,
+      "saved": [
+        206,
+        116068
+      ]
+    },
+    {
+      "take": "gate-p",
+      "peak": [
+        121,
+        412998
+      ],
+      "at": [
+        485,
+        488
+      ],
+      "poses": 15,
+      "fewerDraws": 7,
+      "saved": [
+        27,
+        30590
+      ]
+    },
+    {
+      "take": "gate-l",
+      "peak": [
+        143,
+        542120
+      ],
+      "at": [
+        486,
+        485
+      ],
+      "poses": 15,
+      "fewerDraws": 6,
+      "saved": [
+        45,
+        45374
+      ]
+    },
+    {
+      "take": "cantor-p",
+      "peak": [
+        65,
+        321156
+      ],
+      "at": [
+        283,
+        321
+      ],
+      "poses": 18,
+      "fewerDraws": 0,
+      "saved": [
+        0,
+        0
+      ]
+    },
+    {
+      "take": "cantor-l",
+      "peak": [
+        66,
+        347180
+      ],
+      "at": [
+        283,
+        323
+      ],
+      "poses": 18,
+      "fewerDraws": 0,
+      "saved": [
+        0,
+        0
+      ]
+    },
+    {
+      "take": "sink-p",
+      "peak": [
+        92,
+        453181
+      ],
+      "at": [
+        245,
+        133
+      ],
+      "poses": 20,
+      "fewerDraws": 0,
+      "saved": [
+        0,
+        0
+      ]
+    },
+    {
+      "take": "sink-l",
+      "peak": [
+        143,
+        620850
+      ],
+      "at": [
+        379,
+        162
+      ],
+      "poses": 20,
+      "fewerDraws": 0,
+      "saved": [
+        0,
+        0
+      ]
+    },
+    {
+      "take": "shoulder-p",
+      "peak": [
+        131,
+        438226
+      ],
+      "at": [
+        92,
+        80
+      ],
+      "poses": 15,
+      "fewerDraws": 0,
+      "saved": [
+        0,
+        0
+      ]
+    },
+    {
+      "take": "shoulder-l",
+      "peak": [
+        166,
+        574834
+      ],
+      "at": [
+        16,
+        78
+      ],
+      "poses": 15,
+      "fewerDraws": 0,
+      "saved": [
+        0,
+        0
+      ]
+    }
+  ]
+}
