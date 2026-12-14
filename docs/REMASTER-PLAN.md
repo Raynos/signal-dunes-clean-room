@@ -38,6 +38,8 @@
 
 **Through the marked joint.** The second pass on the [ten crossings](V2-PLAN.md#portrait-proof-reel) follows [the road at a run](look/critic/r28/bells.jpg), [Clatter's shell](look/critic/r28/chips.jpg), the Gate under a moving lens, [the contact at the heel](look/critic/r28/heels.jpg) and [the Glass fork](LOOK.md#the-live-channel--211-9293). At `2d5da20` all 1,049 tests in 111 files, type checking and bundling passed together in a detached checkout. The kit warning is 5,279.38 kB. Continue refining the working spire and the endgame crossings. Check the routes and stops on a candidate build before independent review.
 
+**From the third Voice to the supply room.** [Ground the west branch](look/critic/r28/wire.jpg), [answer the four hands](look/critic/r28/voices.jpg) and [walk to the rope](look/critic/r28/keeper.jpg). A clean checkout of `930951b` passed all 1,065 checks in 114 files, TypeScript and a production build. The kit is 5,279.38 kB. Recheck the last two crossings at the rim and shoulder, plus the complete ascent from the player’s own save.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.

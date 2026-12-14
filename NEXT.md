@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Four answers on the wet floor](docs/look/critic/r28/voices.jpg) · [The keeper’s hoist](docs/look/critic/r28/keeper.jpg) · [Under the pillow](docs/look/critic/r28/bed.jpg) · [Grounding the east rod](docs/look/critic/r28/rod.jpg) · [The live circuit](docs/look/critic/r28/wire.jpg) · [Weather](docs/look/critic/r28/storm.jpg)
+
+Through `930951b`, a clean checkout passed **1,065 tests in 114 files**, type checking and production bundling. The kit warning remains at 5,279.38 kB. To follow the escape in both phone layouts, run `reel/cantor proof/keeper-walk reel/sink` with the [capture tool](docs/look/critic/r26/README.md). Each stage has a prepared start. There is still a fade at the climb. Continue through the wake and the moving shoulder as one playable route. Keep the real-device and independent gates open.
+
+## Before the spire and the two climbs
+
 [The live fork](docs/look/critic/r28/fork.jpg) · [Keeping the mark onscreen](docs/look/critic/r28/charge.jpg) · [Rusk through the braces](docs/look/critic/r28/gate.jpg) · [Boot tracks](docs/look/critic/r28/heels.jpg) · [Under Clatter’s brow](docs/look/critic/r28/nacre.jpg) · [The worn road](docs/look/critic/r28/stones.jpg) · [Racing silks](docs/look/critic/r28/bells.jpg)
 
 A clean checkout at `2d5da20` passed all **1,049 tests in 111 files**, TypeScript and the production bundle. The 5,279.38 kB kit still raises a size warning. Recheck the portrait sidestep, Rusk’s rolling counter and the plunge from the crest by hand. Repeat the campaign on one build, including the old-world Continue cases below. The [ten crossings](docs/V2-PLAN.md#portrait-proof-reel) are the breadth priority. Keep staged close studies separate from movement and combat under ordinary input. Physical phones and outside review are open.
