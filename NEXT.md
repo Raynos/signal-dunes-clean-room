@@ -4,6 +4,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Ten crossings in stereo](docs/look/critic/r30/ten.mp4) · [Chapter sheet](docs/look/critic/r30/ten.jpg) · [The chime cutaway](docs/look/critic/r30/under-beam.jpg)
+
+The `a94cbea` build moves from road to fight music when the player commits. The [film](docs/look/critic/r30/README.md) has 3,000 paired frames with the exact stick inputs and all four opening notes of the Cantor. At `2e0eeb6` the whole bell and its glow yield in the foreground. All 13 stops advanced the quest at the same tick in the three layouts. Repeat the earned route on that build.
+
 [The full assisted portrait run](docs/look/critic/r30/README.md) · [The final climb](docs/look/critic/r30/last-climb.jpg) · [The ribs and socket](docs/look/critic/r30/wormgrave.jpg) · [All ten scenes in both orientations](docs/look/critic/r30/budget.json)
 
 The phone layout reached the ledger from New in 48m 17s of journey time with two deaths, several pauses and a rescue. The [log](docs/look/critic/r30/touch.json) identifies the two builds and the interruptions. The fixes need another continuous playthrough. The current windlass and Loft changes passed **1,136 tests in 126 files** on a clean `d880c64` checkout. Type checking and bundling passed with the 5,284.29 kB kit warning. At `3b709c0` the ending and save change passed 82 checks and type checking, a fresh ending, Continue and a previous postgame save. Keep independent players, phone GPU and long hot-device checks open.
