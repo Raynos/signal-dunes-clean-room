@@ -37,7 +37,7 @@ H08|D|Reflect a moving figure at the water and clear it when the figure leaves|s
 H09|D|Cancel held actions across menus, remapping and disconnection|src/core/input.ts|test/ui-input.test.ts|No stale charged release on the checked boundaries.
 H10|P|Reach the watch-post, range, shop and pen unassisted while retaining the tracked route|src/worldlogic/routes.ts|docs/look/critic/r18/README.md|A first visit by an agent and assisted journeys exist. A fresh player on the candidate is still due.
 H11|P|Finish all four town entrances and trade prompts in a moving crowd|src/worldlogic/interact.ts|test/routes.test.ts|Route checks exist. Exercise all vendor approaches from both sides of traffic.
-H12|P|Turn, speak and return every resident to interrupted work within the specified timing|src/worldlogic/life.ts|test/life.test.ts|Brask returns to the counter. The timing survey across the cast is incomplete.
+H12|D|Turn, speak and return every resident to interrupted work within the specified timing|src/worldlogic/npcs.ts|test/speakers.test.ts|All eleven speakers at 30, 60 and 120 Hz. Measured eye motion, head and chest by half a second, cancellation, hand-in and the paused stroke.
 H13|P|Verify chart, aim toggles, moving target and tracking changes on both touch layouts|src/ui/screens.ts|docs/look/ui.md|Several browser paths pass. The complete rotation and moving-target matrix is due.
 H14|P|Recognize, join and change the outcome of a public rescue on first sight|src/quests/caravanEvent.ts|test/aftermath.test.ts|The state changes are tested. Sight recognition and physical intervention need wider play.
 
@@ -95,7 +95,7 @@ M15|D|Reach the Heart in one life by two simulated ranged routes|src/boss/uzurTo
 M16|D|Keep the journal on the falling mountain and hold the subsequent silence|src/quests/questSystem.ts|test/progression.test.ts|A mid-fall completion cannot skip the quiet beat.
 M17|D|Complete the ten chapters in earned gear and return to Lastwater on an assisted run|src/game.ts|docs/look/critic/r37/README.md|One portrait game with four deaths, two pilot stops and a manual swap. No save edit.
 M18|P|Play from intercept to the Heart on earned gear without death, intervention or reload|src/boss/uzurTor.ts|docs/look/critic/r37/README.md|The recorded pilot needed help under the chest.
-M19|P|Restore every interruption through the finale and pay all three epilogue speakers exactly once|src/quests/questSystem.ts|test/progression.test.ts|Crown, scout, fall and mural checks exist. Finish the separate hand-in reload cases.
+M19|D|Restore every interruption through the finale and pay all three epilogue speakers exactly once|src/quests/questSystem.ts|test/lastwater-return.test.ts|Phase and scout checks now extend through two interruptions of the silence, every hand-in order, both ropes and one payout on Continue.
 M20|O|Let a fresh player solve the dungeon muted and recognize the same climb from First Sight|||Needs independent observation.
 
 # 6 · Live here|Game plan §§7 and 9. Optional roads, save integrity, consequences and reasons to come back.
@@ -109,7 +109,7 @@ L07|D|Restore the clock after a story hold|src/worldlogic/weather.ts|test/life.t
 L08|D|Have the last rope follow the loan, the rescue and the reunion on reload|src/worldlogic/sideScenes.ts|test/string.test.ts|A late return changes the last rope.
 L09|P|Resolve The Dry Run, Gut and Glass and The Proving Contract in one earned game|src/quests/content/sideQuests.ts|test/progression.test.ts|Start, movement, timeout return and material credit have tests. All three hand-ins still need live proof.
 L10|P|Revisit Water Runs Downhill, The Lost String and Count the Cutters before and after the ending|src/quests/content/sideQuests.ts|test/string.test.ts|The last rope is covered. The complete before and after set is missing.
-L11|O|Revisit A Hole in the Flag and Kite Eggs and see both personal debts resolved|||Capture the changed dialogue or action in both stories.
+L11|D|Revisit A Hole in the Flag and Kite Eggs and see both personal debts resolved|src/world/dressing/roostClutch.ts|docs/look/critic/r50/README.md|Prepared quest events, hand-ins and reloads verify four blue shells, a burned mast, Kesh’s sewn flag and different responses before and after the fall.
 L12|O|Finish Rubbings, The Vigil, The Courier and Stakes Do Not Walk before and after the fall|||Verify the late versions, the quiet Vigil and the four lasting changes.
 L13|D|Keep 40 shards, 12 tablets, 8 vistas and 20 caches and record the Hidden Pool lead|src/quests/content/collectibles.ts|test/progression.test.ts|The set totals and one secret leading to another passed.
 L14|P|Find each kind without guidance and play the assembled Voice fragment|src/worldlogic/finds.ts|test/finds.test.ts|All 72 physical objects resolve and the saved book plays all five voices after the fall. Discovery by an unaided player is still open.
