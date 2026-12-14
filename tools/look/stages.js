@@ -2880,3 +2880,51 @@ MEDIA_SHOTS.push({
     return {pos:g.motor.pos.toArray(),inside:g.dungeon.inside,under:g.U.uUnderground.value};
   }
 });
+
+// Continuous input down the north bank through the real descent prompt.
+// Check that the gallery and its lighting come on only past the crossing.
+MEDIA_SHOTS.push({
+  id:'proof/sink-step',hour:'noon',keep:true,story:'main_08_undercroft:descend',
+  sequence:[0,30,60,90,120,145,170,194,220,248,290,345],
+  async setup(M,A){
+    const g=A.g;
+    A.level(14,false);A.story(this.story);
+    if(g.singer.mode==='called')g.singer.dismiss();
+    A.place(64,75,Math.PI);g.cam.snap(Math.PI,-.32);
+    await M.frames(38);
+    clearReelSetupNotices(g);
+    if(!await M.freezeWhen(()=>true,6))throw Error('North rim checkpoint unavailable');
+    this.start=g.time.frame;
+    const halls=g.scene.getObjectByName('Undercroft • halls')?.parent;
+    if(!halls)throw Error('Missing hall mesh');
+    this.halls=halls;
+    this.arrive=this.enter=undefined;
+    this.prompts=[];
+    g.events.on('ui:prompt',e=>this.prompts.push([g.time.frame-this.start,e.text]));
+    g.stage.update.push(dt=>{
+      const f=g.time.frame-this.start;
+      if(dt<=0||f>345)return;
+      if(g.dungeon.inside)this.enter??=f;
+      const pos=g.motor.pos;
+      const d=Math.hypot(pos.x-65,pos.z-96);
+      if(d<1.85&&g.motor.speed<8)this.arrive??=f;
+      const a=A.face(pos.x,pos.z,65,96)-g.cam.yaw;
+      const brake=pos.z>87&&pos.z<96&&g.motor.speed>10&&g.motor.state==='slide';
+      const k=this.arrive!==undefined?0:brake?-1:1;
+      g.input.virtualMove(-Math.sin(a)*k,Math.cos(a)*k);
+      const t=f-this.arrive;
+      g.input.virtualPress('interact',t>=46&&t<53);
+    });
+  },
+  async take(t,M,A){
+    const g=A.g;
+    const n=t-g.time.frame+this.start;
+    if(n>0)await M.step(n);
+    const y=g.motor.pos.y,inside=g.dungeon.inside,under=g.U.uUnderground.value,draw=this.halls.visible;
+    const info={t,pos:g.motor.pos.toArray(),inside,under,draw,arrive:this.arrive,enter:this.enter,
+      prompt:this.prompts,open:g.story.has('sink_open'),step:g.motor.state,speed:g.motor.speed,active:g.interact.nearest?.id};
+    if(draw!==inside||(!this.enter&&!inside&&y< -21&&under>.01)||t===345&&(!this.enter||!inside||under<.94))
+      throw Error('Surface to stair mismatch '+JSON.stringify(info));
+    return info;
+  }
+});

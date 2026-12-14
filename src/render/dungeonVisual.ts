@@ -240,6 +240,7 @@ export class DungeonVisual {
       (p.room==='supply'?this.choir:this.root).add(line);
     }
     const mesh = new THREE.Mesh(b.build(), this.mat);
+    mesh.name='Undercroft • halls';
     mesh.frustumCulled = false;
     this.root.add(mesh);
 
@@ -363,15 +364,18 @@ export class DungeonVisual {
   update(dt: number) {
     const D = G.dungeon;
     if (!D) return;
-    const p = G.motor.pos, bnd = this.L.bounds;
-    const inBox = p.x > bnd.min.x - 6 && p.x < bnd.max.x + 6 && p.z > bnd.min.z - 6 && p.z < bnd.max.z + 6 && p.y < bnd.max.y + 4;
-    const want = D.inside || inBox ? 1 : 0;
+    // The sunken floor reaches −25 m in open air. Only the actual
+    // crossing puts the courier under stone. Keep the exposure fade
+    // after climbing out without submitting every hall behind the sand.
+    const p=G.motor.pos;
+    const want=D.inside?1:0;
+    const entering=!!want && !this.root.visible;
     this.under += (want - this.under) * Math.min(1, dt * 3);
     if (this.under < 0.002 && !want) this.under = 0;
     U.uUnderground.value = G.titleActive ? 0 : this.under;
-    this.root.visible = this.under > 0 || this.nearSink(p.x, p.z);
-    this.lantern.intensity = 11 * this.under;
-    this.fill.intensity = 0.55 * this.under;
+    this.root.visible=!!want;
+    this.lantern.intensity = 11 * this.under * want;
+    this.fill.intensity = 0.55 * this.under * want;
     this.near.intensity = 0;
     if (!this.root.visible) return;
 
@@ -474,6 +478,8 @@ export class DungeonVisual {
 
     for (const d of this.doors) {
       const open = D.doorOpen(d.id) ? 1 : 0;
+      // Resume at a reached landing with its doors already open.
+      if(entering)d.k=open;
       const moving = Math.abs(open - d.k) > 0.001;
       d.k += Math.sign(open - d.k) * Math.min(Math.abs(open - d.k), dt / 2.2);
       const e = d.k * d.k * (3 - 2 * d.k);
@@ -484,17 +490,13 @@ export class DungeonVisual {
       const ps = D.plateState();
       if (ps === 0) { this.plate.position.y = this.plateY; this.plate.rotation.set(0, 0, 0); }
       else if (ps === 1) { this.plate.position.y = this.plateY + Math.sin(t * 70) * 0.03; this.plate.rotation.z = Math.sin(t * 43) * 0.012; }
+      else if(entering)this.plate.position.y=this.plateY-9;
       else { this.plate.position.y = Math.max(this.plateY - 9, this.plate.position.y - dt * 14); this.plate.rotation.z += dt * 0.6; }
     }
     for (const l of this.lids) {
       const open = st.chests[l.id] ? 1 : 0;
-      l.k += (open - l.k) * Math.min(1, dt * 5);
+      l.k = entering ? open : l.k+(open-l.k)*Math.min(1,dt*5);
       l.mesh.rotation.x = -l.k * 1.25;
     }
-  }
-
-  private nearSink(x: number, z: number): boolean {
-    const s = this.L.surface;
-    return Math.hypot(x - s.x, z - s.z) < 40;
   }
 }
