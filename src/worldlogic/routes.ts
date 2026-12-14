@@ -828,6 +828,24 @@ export class Routes {
     return spine.slice(a).map((p, i) => point(p.x, p.z, i === 0 ? 'Take the sand chute down to Lastwater' : 'Follow the chute', p.y, 'surface'));
   }
 
+  // The east lash lands on the sandstone rim. The sand heightfield
+  // is twelve metres below it. Follow the actual rock to the camp.
+  private acrossRoost(from: Place, goal: RoutePoint): boolean {
+    if (from.y < ROOST.top-2 || Math.abs(goal.y-from.y)>2 ||
+      dist2(from,ROOST)>17 || dist2(goal,ROOST)>17 || !reachFrom(from)(goal)) return false;
+    const count=Math.ceil(dist2(from,goal)/1.25);
+    let y=from.y;
+    for(let i=1;i<=count;i++) {
+      const x=from.x+(goal.x-from.x)*i/count, z=from.z+(goal.z-from.z)*i/count;
+      const ground=groundBelow(x,y+.7,z,1.55);
+      // A short step off the seam can strike the steep edge of
+      // the rock even though both landing surfaces are level.
+      if(!ground || Math.abs(ground.y-y)>.55 || (ground.ny<.72 && ground.y>y+.15)) return false;
+      y=ground.y;
+    }
+    return Math.abs(y-goal.y)<.65;
+  }
+
   private roostDescent(from: RoutePoint, final: RoutePoint): RoutePoint[] | null {
     if (final.y > 29 && dist2(final, ROOST) < 17) return null;
     const run = roostLeeDistance(from.x, from.z);
@@ -979,6 +997,7 @@ export class Routes {
 
   /** Quest pins belong to the object or place. Navigation can end at its usable edge. */
   private destinationPath(from: Place, goal: RoutePoint, wide: boolean): RoutePoint[] | null {
+    if (!wide && this.acrossRoost(from,goal)) return [goal];
     const landing = this.wellLanding(from,goal,wide);
     if (landing) return landing;
     const wet = waterLevel(goal.x, goal.z, G.terrain) > goal.y + 0.4;

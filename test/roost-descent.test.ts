@@ -18,6 +18,33 @@ import { buildWorld } from './world';
 
 beforeAll(buildWorld, 120_000);
 
+it.each([30,60,120])('guides a courier from the eastern lash landing across the Roost at %i Hz',hz=>{
+  // Last grounded position after the portrait pilot caught the rim.
+  const duel=new Duel(-83.3116,-191.7758,5,[],hz,22,33.9956);
+  try {
+    const ysolde={x:-92,y:33.971,z:-198,near:2.65,name:'Speak with Kite-Mother Ysolde'};
+    const fire={x:-89,y:34,z:-195,near:2.6,name:'Rest at the Roost'};
+    const chart=new Routes();
+    const start=duel.motor.pos.clone();
+    expect(chart.routeTo(fire)?.blocked).toBe(false);
+    expect(chart.routeTo(ysolde)?.blocked).toBe(false);
+    for(const to of [ysolde,fire]){
+      for(let n=0;n<6*hz&&duel.motor.pos.distanceTo(to)>to.near-.3;n++){
+        const route=chart.routeTo(to)!;
+        expect(route.blocked).toBe(false);
+        const next=route.next;
+        expect(next.y).toBeGreaterThan(31);
+        duel.aim.set(next.x,next.y+1.1,next.z);
+        duel.walk(0,1);
+        duel.frame(1);
+      }
+      expect(duel.motor.pos.distanceTo(to)).toBeLessThan(to.near);
+      expect(duel.motor.grounded).toBe(true);
+    }
+    expect(duel.motor.pos.distanceTo(start)).toBeGreaterThan(4);
+  }finally{duel.close();}
+});
+
 it.each([30, 60])('crosses the real west hoist decks from the Roost at %i Hz', hz => {
   const origin = { x: -90.24, z: -194.16 };
   const y = groundBelow(origin.x, 36, origin.z, 3)!.y;
