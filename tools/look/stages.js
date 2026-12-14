@@ -4018,7 +4018,10 @@ for(const shelf of [true,false])MEDIA_SHOTS.push({
         (shelf?echo.length-real.length<2:Math.abs(echo.length-real.length)>.001))throw Error('Track mismatch');
     }
     if(frame===224&&(e.bs.turn!==shelf||!e.weak?.active||this.hits.length!==(shelf?0:1)))throw Error('Wrong bank or opening');
-    return {frame,phase:e.atkPh,turn:e.bs.turn,jaw:e.weak?.active,tracks,marks:this.marks,lock:g.combat.lockTarget===e,
+    const maw=e.pos.clone();
+    const socket=e.visual.point('maw',maw);
+    if(frame===224&&(!socket||maw.distanceTo(e.weak.center)>.002))throw Error('Jaw left its volume');
+    return {frame,phase:e.atkPh,turn:e.bs.turn,jaw:e.weak?.active,maw:maw.toArray(),tracks,marks:this.marks,lock:g.combat.lockTarget===e,
       hp:g.rpg.hp,hits:this.hits,feet:g.motor.pos.toArray(),boss:e.pos.toArray()};
   },
 });

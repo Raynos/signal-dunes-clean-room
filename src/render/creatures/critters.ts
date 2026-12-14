@@ -8,6 +8,7 @@ import { vaultWarden, WardenArm } from './vaultWarden';
 import { StoneFeet } from './stoneFeet';
 import { stormFinish } from './stormFinish';
 import { StormSkin, stormglass } from './stormglass';
+import { greyfin } from './greyfin';
 import { Skitter } from './skitter';
 import { Beast, Geo, R, RigDef, bump, cachedModel, ease, hash, lerp, mixc, ramp, sat, shadec, sstep, type BeastModel, type Skin, type V3 } from './beastKit';
 
@@ -385,20 +386,21 @@ function finSkin(z: number): Skin {
 function buildFinback(v: Variant): BeastModel {
   const g = new Geo();
   const C = v === 'rare' ? { back: 0xc8a040, dark: 0x6a4a10, belly: 0xf4e4b0, fin: 0xe8b830, mem: 0xff7a20 }
-    : v === 'elite' ? { back: 0x8a8a84, dark: 0x3a3a38, belly: 0xc8c8c0, fin: 0x5a5a58, mem: 0x9a3028 }
+    : v === 'elite' ? { back: 0x647583, dark: 0x1a2832, belly: 0xc9b799, fin: 0x212633, mem: 0xab3921 }
       : { back: 0xb8946a, dark: 0x5a3e28, belly: 0xecdcbc, fin: 0x8a5a34, mem: 0xd0582a };
   const st: [number, number, number, number][] = [[-1.5, 0.4, 0.1, 0.06], [-1.3, 0.42, 0.3, 0.17], [-0.95, 0.45, 0.42, 0.28], [-0.45, 0.47, 0.5, 0.37], [0.15, 0.46, 0.46, 0.35], [0.7, 0.44, 0.32, 0.26], [1.2, 0.42, 0.18, 0.16], [1.6, 0.42, 0.07, 0.08]];
   g.tube(st.map(([z, y, rx, ry]) => R([0, y, z], rx, ry, C.back, finSkin(z), 0, 2.6)), {
     radial: 14, under: C.belly, cap0: 0.5, cap1: 0.5,
     color: (i, a, col) => (Math.sin(a) > 0.2 && Math.sin(i * 2.1 + Math.cos(a) * 5) > 0.35 ? mixc(col, C.dark, 0.5) : null),
   });
+  if (v==='elite')greyfin(g,SB);
   // armoured brow, eyes, lower jaw, teeth
   g.tube([R([0, 0.54, -1.42], 0.12, 0.03, C.dark, SB.head), R([0, 0.62, -1.2], 0.3, 0.05, C.dark, SB.head), R([0, 0.72, -0.9], 0.36, 0.06, mixc(C.dark, C.back, 0.4), SB.head), R([0, 0.78, -0.62], 0.26, 0.04, C.back, SB.front)], { radial: 8, cap0: 0.3, cap1: 0.3, flat: true });
   g.tube([R([0, 0.3, -0.9], 0.34, 0.1, C.belly, SB.jaw), R([0, 0.3, -1.2], 0.26, 0.07, C.belly, SB.jaw), R([0, 0.33, -1.44], 0.1, 0.04, mixc(C.belly, C.dark, 0.4), SB.jaw)], { radial: 8, cap0: 0.4, cap1: 0.6 });
   for (const s of [-1, 1]) {
     g.blob([s * 0.3, 0.58, -1.08], 0.04, 0.035, 0.045, 0x100c08, SB.head, 6, 4);
     g.blob([s * 0.315, 0.585, -1.085], 0.022, 0.02, 0.025, 0xffb040, SB.head, 5, 3, { glow: () => 1 });
-    for (let i = 0; i < 6; i++) {
+    if(v!=='elite')for (let i = 0; i < 6; i++) {
       const k = i / 5, z = -1.42 + k * 0.42, x = s * (0.08 + k * 0.2);
       g.shard([x, 0.4, z], [x * 1.05, 0.31, z - 0.02], 0.022, 0xf4ecd8, SB.head, { sides: 3 });
       g.shard([x * 0.92, 0.35, z + 0.03], [x * 0.95, 0.44, z + 0.02], 0.02, 0xf4ecd8, SB.jaw, { sides: 3 });
@@ -426,7 +428,17 @@ function buildFinback(v: Variant): BeastModel {
 }
 
 class Finback extends Critter {
-  constructor(model: BeastModel, scale: number, seed: number) {
+  private readonly lower = new THREE.Vector3();
+  override point(name:string,out:THREE.Vector3) {
+    if(name!=='maw' || !this.grey)return super.point(name,out);
+    // The weak volume tracks the bite, even on the first tick after turning.
+    const lo=this.bones[SB.jaw],hi=this.bones[SB.head];
+    lo.updateWorldMatrix(true,false);
+    this.lower.set(0,0,-.405).applyMatrix4(lo.matrixWorld);
+    out.set(0,-.108,-.411).applyMatrix4(hi.matrixWorld).lerp(this.lower,.43);
+    return true;
+  }
+  constructor(model: BeastModel, scale: number, seed: number,private readonly grey:boolean) {
     super(model, scale, seed);
     this.sinkDepth = 0.9;
     this.snap = 14;
@@ -447,10 +459,22 @@ class Finback extends Critter {
     let limp = 0;
     if (p.dead >= 0) { const k = ease(sat(p.dead * 1.4)); roll = 1.45 * k * this.side; jaw = 0.5 * k; limp = k; y = -0.1 * k; arch = 0.15 * k; }
     const sw = (o: number) => Math.sin(ph + o) * w * (1 - limp);
-    this.rot(SB.front, arch * 0.6, sw(0.8) * 0.13, 0);
-    this.rot(SB.head, arch * 0.5, sw(1.5) * 0.1 + p.aimYaw * 0.3, 0);
+    // On a stopped charge the chin rises above the shelf. Turn toward
+    // the sand with the trunk first, keeping the bite open to the rider.
+    const brace=this.grey && p.beat==='fin_turn' && p.dead<0 && (a==='emerge'||a==='down')
+      ? (p.opening??0)*(a==='emerge'?ramp(t,0,.72):1) : 0;
+    const twist=(p.side??1)*brace;
+    if(brace){
+      roll=lerp(roll,-twist*.5,brace);
+      pitch+=.255*brace;
+      arch=lerp(arch,.84,brace);
+      jaw=lerp(jaw,1.13+.06*Math.sin(6*T),brace);
+      y=lerp(y,.204+.016*Math.sin(6*T),brace);
+    }
+    this.rot(SB.front, arch * 0.6, sw(0.8) * 0.13-.19*twist, 0);
+    this.rot(SB.head, arch * 0.5, sw(1.5) * 0.1 + p.aimYaw * 0.3-.155*twist, .17*twist);
     this.rot(SB.jaw, -jaw * 0.8, 0, 0);
-    this.rot(SB.tailA, arch * 0.5, -sw(-0.7) * 0.2, 0);
+    this.rot(SB.tailA, arch * 0.5-.36*brace, -sw(-0.7) * 0.2+.31*twist, 0);
     this.rot(SB.tailB, arch * 0.5, -sw(-1.5) * 0.28, 0);
     this.rot(SB.tailC, arch * 0.3, -sw(-2.3) * 0.34, 0);
     this.bones[SB.body].position.y += y;
@@ -461,7 +485,7 @@ class Finback extends Critter {
 }
 export function makeFinback(o: CritterOpts = {}): Beast {
   const v = variantOf(o);
-  return new Finback(cachedModel(`finback:${v}`, () => buildFinback(v)), (o.scale ?? 1) * (v === 'elite' ? 1.6 : v === 'rare' ? 1.12 : 1), o.seed ?? 1);
+  return new Finback(cachedModel(`finback:${v}`, () => buildFinback(v)), (o.scale ?? 1) * (v === 'elite' ? 1.6 : v === 'rare' ? 1.12 : 1), o.seed ?? 1,v==='elite');
 }
 
 // ---------------------------------------------------------------------------------------------
