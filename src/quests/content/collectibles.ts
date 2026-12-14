@@ -21,8 +21,8 @@ const SHARD_ROWS: Row[] = [
   [-90, 100, 'ground', 'erg', 'At the very end of the long slide off the Razor'],
   [-52, 216, 'ridge_crest', 'erg', 'Crest of the southern dune by the Salt Road'],
   // Wormgrave (8)
-  [-182, -172, 'high', 'wormgrave', 'In the Skull\'s eye socket, where Mother Carrion nests'],
-  [-150, -150, 'high', 'wormgrave', 'On top of the tallest rib on the Rib Walk'],
+  [-182, -166.5, 'high', 'wormgrave', 'In the Skull\'s eye socket, where Mother Carrion nests'],
+  [-148, -151, 'ground', 'wormgrave', 'Beside the broken spine under the tallest ribs of the Rib Walk'],
   [-212, -128, 'ridge_crest', 'wormgrave', 'Crest of the ash dune west of the Skull'],
   [-124, -62, 'ridge_crest', 'wormgrave', 'Crest of the low ash dune by the Bone Road'],
   [-92, -200, 'mesa_top', 'wormgrave', 'On the Kite-Mother\'s butte, behind her shelter'],
@@ -35,7 +35,7 @@ const SHARD_ROWS: Row[] = [
   [176, 172, 'ruin', 'glass', 'At the Glass Spire\'s foot'],
   [208, 210, 'ground', 'glass', 'In the Prism Tyrant\'s circle'],
   [236, 210, 'ridge_crest', 'glass', 'On the dune at the Flats\' far corner'],
-  [102, 104, 'ridge_crest', 'glass', 'Crest of the dune between the Sink and the Flats'],
+  [102, 104, 'ridge_crest', 'glass', 'On the pale salt between the Sink and the Flats'],
   // Redwall (7)
   [130, -62, 'mesa_top', 'redwall', 'On the Pulpit, west edge'],
   [206, -62, 'mesa_top', 'redwall', 'On the northern mesa'],
@@ -51,7 +51,7 @@ const SHARD_ROWS: Row[] = [
   [92, -150, 'ground', 'sleeper', 'In the mountain\'s shadow, behind a fallen slab'],
   // Lastwater and the open sand (5)
   [-36, -14, 'high', 'oasis', 'At the watch-post on Lastwater Rock'],
-  [-22, 20, 'pool', 'oasis', 'At the bottom of the Well-Pool'],
+  [-28, 25, 'pool', 'oasis', 'In the shallows along the southwest bank of the Well-Pool'],
   [6, 40, 'ruin', 'oasis', 'In the old wall behind Brask\'s forge'],
   [56, -66, 'high', 'road', 'On top of Farseer Rock'],
   [-118, 22, 'ground', 'road', 'Under the waymarker on the Bone Road'],

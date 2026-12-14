@@ -4734,15 +4734,16 @@ for(const help of [true,false])MEDIA_SHOTS.push({
   },
 });
 
-// Walk from the ridge down to the first buried cache. Press interact
-// only on its live prompt, then pass over the same patch again.
-MEDIA_SHOTS.push({
-  id:'play/cache-lee',hour:'golden',keep:true,
+// Walk toward the actual find, press only on its live prompt, then
+// leave and pass over the same patch again. Shards work on contact.
+for(const [id,name,x,z] of [['cache_01','cache-lee',-30,150],['tablet_02','first-rubbing',20,168],
+  ['shard_24','salt-shard',102,104]])MEDIA_SHOTS.push({
+  id:'play/'+name,hour:'golden',keep:true,
   sequence:[8,42,88,126,155,181,201,225,245,269,285,309,330,368,428,470,510,545],
   async setup(M,A){
     const g=A.g;
     A.story('main_03_first_voice');
-    A.place(-30,168,0);g.cam.snap(0,-.18);
+    A.place(x,z+18,0);g.cam.snap(0,-.18);
     await M.frames(12);
     this.start=g.time.frame;
     this.bag=[];this.uses=[];
@@ -4752,9 +4753,9 @@ MEDIA_SHOTS.push({
     g.stage.update.push(dt=>{
       if(dt<=0)return;
       const f=g.time.frame-this.start,p=g.motor.pos;
-      const sought=g.interact.get('cache_01')??{x:-30,z:150};
-      if(g.interact.nearest?.id==='cache_01')this.offer??=f;
-      const target=f<276?sought:f<384?{x:-30,z:159}:sought;
+      const sought=g.interact.get(id)??{x,z};
+      if(g.interact.nearest?.id===id)this.offer??=f;
+      const target=f<276?sought:f<384?{x,z:z+9}:sought;
       const a=A.face(p.x,p.z,target.x,target.z)-g.cam.yaw;
       const k=Math.hypot(target.x-p.x,target.z-p.z)>.99?.8:0;
       g.input.virtualMove(-Math.sin(a)*k,Math.cos(a)*k);
@@ -4764,7 +4765,10 @@ MEDIA_SHOTS.push({
   async take(frame,M,A){
     const g=A.g,n=this.start+frame-g.time.frame;
     if(n>0)await M.step(n);
+    const found=g.collectibles.isFound(id),art=g.scene.getObjectByName(id)?.visible;
+    if(frame===545&&(!found||art||this.bag.filter(q=>q[1]===id).length!==1||
+        this.uses.length!==(id.startsWith('shard')?0:1)))throw Error('Missing find '+JSON.stringify([id,found,art,g.motor.pos,this.offer,this.bag,this.uses]));
     return {frame,at:g.motor.pos.toArray(),nearest:g.interact.nearest?.id,offer:this.offer,bag:this.bag,uses:this.uses,
-      registered:g.interact.has('cache_01'),gold:g.rpg.gold-this.before,found:g.collectibles.isFound('cache_01')};
+      registered:g.interact.has(id),gold:g.rpg.gold-this.before,found,art};
   },
 });

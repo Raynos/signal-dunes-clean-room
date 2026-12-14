@@ -1,5 +1,6 @@
 import { G } from '../core/g';
 import { findOpenGround, groundBelow, reachable, type Spot } from '../core/openGround';
+import { EYE } from '../enemies/huntSites';
 import { requestSave } from '../rpg/save';
 import type { Collectibles } from '../quests/collectibles';
 import type { CollectibleDef } from '../quests/types';
@@ -14,7 +15,8 @@ export function findFooting(d:CollectibleDef):Spot|null {
   const under=G.terrain.heightAt(x,z);
   const high=d.place==='mesa_top'||d.place==='high';
   const top=high?groundBelow(x,104,z,145):null;
-  const y=loft?d.y!:(top?.y??under);
+  // A cast from the sky would put the shard on the brow above the socket.
+  const y=loft?d.y!:d.id==='shard_11'?under+EYE.h:(top?.y??under);
   const accept=(p:Spot)=>loft?Math.abs(p.y-y)<1:p.y>under-5&&(!high||p.y>y-4);
   return findOpenGround(x,y,z,6,0,accept)??findOpenGround(x,y,z,11,6.75,accept);
 }
