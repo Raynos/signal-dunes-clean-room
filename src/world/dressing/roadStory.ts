@@ -19,7 +19,12 @@ interface Mark { x: number; z: number; kind: string }
 function geometry(name: string, build: (b: Batch) => void): THREE.Mesh {
   const b = new Batch(309 + name.length * 11);
   build(b);
-  return b.build(makePropMaterial(DUST.sand), name);
+  // Batch freezes transforms for scenery authored directly in world space.
+  // These meshes are authored locally and positioned after construction.
+  // Clones, toll arms and the moving flank flag must inherit that behavior.
+  const mesh = b.build(makePropMaterial(DUST.sand), name);
+  mesh.matrixAutoUpdate = true;
+  return mesh;
 }
 
 function rag(b: Batch, x: number, y: number, z: number, w: number, l: number, tint: number, lean = 0) {

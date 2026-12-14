@@ -4896,3 +4896,34 @@ MEDIA_SHOTS.push({
       gates:row?.objectives[0]?.have,time:row?.timeLeft,visible:g.ui.hud.tracker.textContent,mark:g.journey.raceBest,snap:this.snap};
   },
 });
+
+// Audit the rendered world matrices against the live interaction coordinates.
+// A finished marker list is a placement fixture. It proves no quest completions.
+MEDIA_SHOTS.push({
+  id:'proof/keepsakes', hour:'golden',
+  sequence:['aerie_nest','plain_flag','courier_ledger','race_notches','vigil_bell','survey_rubbing','braided_fall','cutter_spear_rack','old_salt_trace','full_cistern','proved_jezail'],
+  async setup(M,A) {
+    const g=A.g;
+    A.clear();
+    const save=g.quests.serialize();
+    for(const {quest:id} of g.sideScenes.markers){
+      const q=g.quests.def(id);
+      save.quests.push({id,stepId:q.steps.at(-1).id,status:'done',runs:1});
+    }
+    g.quests.deserialize(save);
+    await M.step(95);
+  },
+  async take(key,M,A) {
+    const g=A.g, {x,z,active}=g.sideScenes.markers.find(m=>m.model===key);
+    const mesh=g.scene.getObjectByName(key),y=g.terrain.heightAt(x,z)+.061;
+    A.place(x+3,z-4,0);
+    const [dx,h,dz,focus]=({
+      aerie_nest:[1.23,1.47,.87,.22],plain_flag:[2.7,1.55,3.4,1.81],vigil_bell:[2.4,1.46,3.6,1.59],
+      full_cistern:[2.7,2.62,2.9,.55],
+    })[key]??[1.68,1.55,1.88,.82];
+    M.cam({pos:[x+dx,y+h,z+dz],at:[x,y+focus,z],fov:M.v==='p'?78:47});
+    await M.step(10);
+    const at=mesh.getWorldPosition(g.motor.pos.clone());
+    return {active,visible:mesh.visible,at:at.toArray(),wanted:[x,y,z],gap:at.distanceTo(g.motor.pos.clone().set(x,y,z))};
+  },
+});
