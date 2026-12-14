@@ -3,6 +3,7 @@
 import { Vector3, type Object3D } from 'three';
 import { G } from '../core/g';
 import { addStaticGeometry } from '../core/physics';
+import { droversPack } from '../world/dressing/scrape';
 import { loomPanel } from '../world/dressing/shelter';
 import { Area, DUST, M, S, boulder, curve, tubeGeo } from '../world/dressing/kit';
 import { socketBrow } from '../world/dressing/fossil';
@@ -198,6 +199,9 @@ export function buildHuntSites(parent: Object3D) {
   const erg = new Area('hunts:erg', 712, DUST.sand, 'tan');
   tongue(erg);
   erg.finish(parent);
+  const scrape = new Area('hunts:scrape', 719, DUST.sand);
+  droversPack(scrape);
+  scrape.finish(parent);
   const grave = new Area('hunts:grave', 713, DUST.ash);
   ribs(grave);
   socket(grave);
