@@ -317,6 +317,16 @@ export class Singer extends Actor {
     return this.mode === 'riding';
   }
 
+  /** A short reserve is usable right up to exhaustion. Only after
+   * draining the last drop does the quarter-tank restart apply. */
+  get surgeRecovery(): number {
+    const t=SINGER_TUNING;
+    return this.winded ? Math.max(0,t.staminaResume-this.stamina)/t.staminaRegen : 0;
+  }
+  get diveRecovery(): number { return this.diveCd; }
+  /** A timer can finish in the air. Both inputs need sand again. */
+  get canDrive(): boolean { return this.riding && !this.diveT && !this.ballistic; }
+
   // The first Caller has a known broadside. The approach can guide
   // an idle camera to the catch even when the player faces the disc.
   get cradleShoulder() {
@@ -649,6 +659,8 @@ export class Singer extends Actor {
     this.t += dt;
     this.modeT += dt;
     if (this.ramCd > 0) this.ramCd -= dt;
+    // The Singer recovers even if the rider vaults off into a climb.
+    if (this.diveCd > 0) this.diveCd = Math.max(0, this.diveCd - dt);
     if (this.playerHitCd > 0) this.playerHitCd -= dt;
     if (this.fxT > 0) this.fxT -= dt;
     if (this.breachEvT > 0) this.breachEvT -= dt;
@@ -903,8 +915,7 @@ export class Singer extends Actor {
       }
     }
     // Dive (slide): under for a moment, then launch out.
-    if (this.diveCd > 0) this.diveCd -= dt;
-    if (live && inp.pressed('slide') && this.diveT <= 0 && this.diveCd <= 0 && !this.ballistic) {
+    if (live && inp.pressed('slide') && this.canDrive && !this.diveRecovery) {
       inp.consume('slide');
       this.diveT = T.diveTime;
       this.diveCd = T.diveCooldown + T.diveTime;
@@ -915,7 +926,7 @@ export class Singer extends Actor {
     // drop of stamina fires another surge and another audio onset on
     // every other frame. A held press may resume after a full breath.
     const press = live && inp.held('dash');
-    const wantSurge = press && !this.diveT && !this.ballistic;
+    const wantSurge = press && this.canDrive;
     if (this.stamina <= 0) this.winded = true;
     if (this.stamina >= T.staminaResume) this.winded = false;
     if (wantSurge && !this.surgeHeld && !this.winded && this.stamina >= T.staminaResume) {

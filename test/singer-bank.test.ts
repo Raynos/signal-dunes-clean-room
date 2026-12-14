@@ -138,6 +138,8 @@ it.each([30,60,120])('recovers one full breath with a held Surge at %i Hz', hz =
     s['rideBreachT'] = s['roadLeapCd'] = 25;
     d.hold('dash',true);
     let firstEmpty = 0, resumed = 0, rises = 0, reserve = 0;
+    let lowReady = false, longestWait = 0;
+    expect(s.canDrive).toBe(true);
     for (let tick = 0; tick < 8*hz; tick++) {
       const running = s.surging, before = s.stamina;
       d.frame();
@@ -145,9 +147,13 @@ it.each([30,60,120])('recovers one full breath with a held Surge at %i Hz', hz =
         rises++;
         if (firstEmpty) { resumed = tick; reserve = before; }
       }
+      longestWait = Math.max(longestWait,s.surgeRecovery);
+      if (s.surging && s.stamina > 0 && s.stamina < s.tuning.staminaResume && s.surgeRecovery === 0) lowReady = true;
       if (running && !s.surging && !firstEmpty) firstEmpty = tick;
     }
     expect(firstEmpty/hz).toBeCloseTo(5, 1);
+    expect(lowReady).toBe(true);
+    expect(longestWait).toBeCloseTo(s.tuning.staminaResume/s.tuning.staminaRegen,4);
     expect((resumed-firstEmpty)/hz).toBeCloseTo(s.tuning.staminaResume/s.tuning.staminaRegen,1);
     expect(reserve).toBeGreaterThanOrEqual(s.tuning.staminaResume);
     expect(rises).toBe(2);
@@ -156,7 +162,11 @@ it.each([30,60,120])('recovers one full breath with a held Surge at %i Hz', hz =
     d.frame();
     expect(s.riderDucked).toBe(true);
     expect(s.surging).toBe(false);
+    expect(s.canDrive).toBe(false);
+    expect(s.diveRecovery).toBeCloseTo(s.tuning.diveCooldown+s.tuning.diveTime);
     d.until(() => s['ballistic'],3);
+    expect(s.diveRecovery).toBeCloseTo(s.tuning.diveCooldown,1);
+    expect(s.canDrive).toBe(false);
     expect(s.surging).toBe(false);
     let airborneThrust = 0;
     for (let i = 0; i < hz*5 && s['ballistic']; i++) {
@@ -166,12 +176,42 @@ it.each([30,60,120])('recovers one full breath with a held Surge at %i Hz', hz =
     expect(airborneThrust).toBe(0);
     d.frame();
     expect(s.surging).toBe(true);
+    expect(s.canDrive).toBe(true);
+    expect(s.surgeRecovery).toBe(0);
     expect(punches).toBe(1);
     d.hold('dash',false);
     d.frame();
     d.hold('dash',true);
     d.frame();
     expect(punches).toBe(2);
+  } finally {
+    s.dispose();d.close();G.singer=undefined;
+  }
+},30_000);
+
+it('lets the next dive recover during a vault and the chase on foot',()=>{
+  const d=new Duel(-190,30,8);
+  G.cam.punch=()=>{};
+  const s=G.singer=new Singer();
+  try {
+    d.motor.setExternal(true);
+    s.mode='riding';
+    s['placeHead'](-190,30,Math.PI,false);
+    s['rideBreachT']=s['roadLeapCd']=25;
+    d.tap('slide');
+    d.frame();
+    d.until(()=>s['ballistic'],3);
+    d.hold('jump',true);
+    d.until(()=>!s.hasPlayer,1);
+    expect(s.hasPlayer).toBe(false);
+    expect(s.diveRecovery).toBeGreaterThan(1);
+    const left=s.diveRecovery;
+    s.update(0);
+    expect(s.diveRecovery).toBe(left);
+    for(let i=0;i<60;i++)s.update(1/60);
+    expect(s.diveRecovery).toBeCloseTo(left-1,5);
+    for(let i=0;i<180;i++)s.update(1/60);
+    expect(s.diveRecovery).toBe(0);
   } finally {
     s.dispose();d.close();G.singer=undefined;
   }

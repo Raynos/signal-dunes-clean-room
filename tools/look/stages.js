@@ -3911,3 +3911,52 @@ MEDIA_SHOTS.push({
     return {key,sky:g.weather.base};
   }
 });
+
+// Hold a full tank through recovery without releasing the pad. Suppress
+// the two random launches so the timer can run out on a single reach.
+MEDIA_SHOTS.push({
+  id:'play/one-breath',hour:'golden',story:'main_05_undertow:ride',keep:true,
+  sequence:[16,95,181,276,302,316,372,416,445,480,540,599,635,662,768,855],
+  async setup(M,A){
+    const g=A.g,s=g.singer;
+    await MEDIA_SHOTS.find(v=>v.id==='proof/undertow').setup.call(this,M,A);
+    for(let i=0;i<30&&!s.riding;i++)await M.frames(12);
+    if(!s.riding)throw Error('Missed seat');
+    s.placeHead(-190,30,Math.PI,false);
+    s.rideBreachT=s.roadLeapCd=25;
+    g.cam.snap(Math.PI,-.14);
+    this.start=g.time.frame;
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const elapsed=g.time.frame-this.start;
+      g.input.virtualPress('dash',elapsed<465);
+      g.input.virtualPress('slide',elapsed===468);
+      g.input.virtualPress('jump',elapsed>575&&elapsed<646);
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,s=g.singer;
+    await M.step(Math.max(0,this.start+frame-g.time.frame));
+    const read=key=>{
+      const el=document.querySelector('.btn.b-'+key);
+      return {label:el.getAttribute('aria-label'),state:el.getAttribute('aria-description'),
+        timer:el.querySelector('.cdn').textContent,visible:el.getBoundingClientRect().width>0,
+        arc:Number(el.style.getPropertyValue('--cd'))};
+    };
+    const dash=read('dodge'),slide=read('slide');
+    if(s.riding){
+      if(!dash.visible||!slide.visible||Math.abs(dash.arc-s.stamina)>.0051)throw Error('Missing breath');
+      for(const [pad,wait] of [[dash,s.surgeRecovery],[slide,s.diveRecovery]]){
+        const label=wait>0?'Recovering':s.canDrive?'Ready':'Needs sand';
+        if(pad.state!==label||pad.timer!==(wait>0?(Math.ceil(wait*10)/10).toFixed(1):''))throw Error('Wrong recovery '+JSON.stringify({frame,pad,wait,label}));
+      }
+    }else if(s.hasPlayer||dash.state||slide.state||dash.timer||slide.timer||dash.label==='Surge'||slide.label==='Dive'){
+      throw Error('Riding controls after leap');
+    }
+    if(frame===316&&!s.surgeRecovery)throw Error('No recovery');
+    if(frame===445&&!s.surging)throw Error('Held press failed to resume');
+    if(frame===480&&!s.riderDucked)throw Error('No dive');
+    if(frame===855&&(s.hasPlayer||s.diveRecovery))throw Error('Did not recover on foot');
+    return {frame,dash,slide,riding:s.riding,surging:s.surging,stamina:s.stamina,wait:s.diveRecovery};
+  }
+});

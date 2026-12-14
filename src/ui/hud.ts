@@ -19,6 +19,7 @@ import { floorAt, showsTurn } from '../dungeon/floors';
 import { underMap } from './underMap';
 import { ContextPromptLayout } from './contextPrompt';
 import type { Combat } from '../combat/combat';
+import type { Singer } from '../mounts/singer';
 
 interface Btn {
   el: HTMLElement;
@@ -736,6 +737,18 @@ export class Hud {
     button.el.title = label;
   }
 
+  private ridingTime(b: Btn, seconds: number, surface: boolean, fill: number) {
+    const waiting = seconds > 0;
+    b.f.set('cooling', waiting);
+    b.f.set('aloft', !surface && !waiting);
+    b.cd.set(Math.round(clamp01(fill) * 100) / 100);
+    b.cdn.set(waiting ? (Math.ceil(seconds * 10) / 10).toFixed(1) : '');
+    // Surge can be held down throughout recovery. Keep both controls
+    // responsive when the rider is about to land.
+    const state = waiting ? 'Recovering' : !surface ? 'Needs sand' : 'Ready';
+    if (b.el.getAttribute('aria-description') !== state) b.el.setAttribute('aria-description', state);
+  }
+
   private updateButtons(_dt: number) {
     const r = G.rpg, c = G.combat, inp = G.input, B = this.btn;
     for (let i = 0; i < 3; i++) {
@@ -771,7 +784,23 @@ export class Hud {
     B.alt.f.set('act', this.stance === 'ranged' && (c?.ads ?? 0) > 0.5);
     B.lock.f.set('act', !!c?.lockTarget);
     const ranged = this.stance === 'ranged';
-    const ride = G.singer?.hasPlayer ? 'singer' : G.camels?.riding ? 'camel' : null;
+    const singer: Singer | undefined = G.singer;
+    const ride = singer?.hasPlayer ? 'singer' : G.camels?.riding ? 'camel' : null;
+    if (ride === 'singer' && singer) {
+      const t = singer.tuning;
+      this.ridingTime(B.dodge, singer.surgeRecovery, singer.canDrive, singer.stamina);
+      this.ridingTime(B.slide, singer.diveRecovery, singer.canDrive, singer.diveRecovery / (t.diveTime + t.diveCooldown));
+      B.dodge.f.set('thrust', singer.surging);
+    } else if (this.root.dataset.ride === 'singer') {
+      for (const b of [B.dodge, B.slide]) {
+        b.f.set('cooling', false);
+        b.f.set('aloft', false);
+        b.el.removeAttribute('aria-description');
+        b.cdn.set('');
+        b.cd.set(0);
+      }
+      B.dodge.f.set('thrust', false);
+    }
     const boss = G.boss;
     // Both feet on the sand and a settled saddle allow a ranged shot.
     // Keep the hook and climb quiet until the rider has control.
@@ -789,9 +818,11 @@ export class Hud {
       const pads = touchPads({ danger: this.combatOn, ride, singerFight, whip: this.lashReady, bow: this.rangeReady, ranged,
         skill: this.skillIds.slice(0, 2).some(Boolean) || !!r.ultimateUnlocked, water: !!ws.max,
         call: !!G.camels?.unlocked && !this.promptText, context: essential });
-      for (const [name, b] of Object.entries(B)) b.f.set('on', desktop
+      for (const [name, b] of Object.entries(B)) b.f.set('on', desktop && ride !== 'singer'
         ? (this.combatOn || ranged) && (name !== 'slide' && name !== 'mount' && name !== 'dismount') && (!b.el.classList.contains('off-state') || name === 'heal')
         : pads.has(name as TouchPad));
+      this.setIcon(B.dodge, ride === 'singer' ? 'surge' : 'dodge');
+      this.setIcon(B.slide, ride === 'singer' ? 'dive' : 'slide');
       this.controlLabel(B.dodge, ride === 'singer' ? 'Surge' : ride === 'camel' ? 'Gallop' : 'Dodge or hold to sprint');
       this.controlLabel(B.jump, ride ? 'Hold to leap' : 'Jump');
       this.controlLabel(B.slide, ride === 'singer' ? 'Dive' : 'Slide');

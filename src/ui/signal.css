@@ -1169,3 +1169,33 @@
   font-size: clamp(13px, calc(14px * var(--text-scale, 1)), 19px);
   border-bottom: 1px solid #cfaf7b; background: #141b26ee;
 }
+
+/* Ride commands stay inside the original pair of pads. A tide mark at
+   three o'clock is the amount needed to resume after an empty tank. */
+.sd-ui[data-layout="desktop"][data-ride="singer"] .b-slide { --x: -10.2rem; }
+.sd-ui[data-ride="singer"] :is(.b-slide,.b-dodge) .ic {
+  top: -5px; font-size: clamp(18px, 2rem, 24px);
+}
+.sd-ui[data-ride="singer"] :is(.b-slide,.b-dodge)::after {
+  content: attr(aria-label); position: absolute; bottom: 16%; color: #ffe7bc;
+  font: 690 clamp(9px, calc(9px * var(--text-scale, 1)), 11px)/1 system-ui, sans-serif;
+  letter-spacing: .01em; text-shadow: var(--shadow-t); pointer-events: none;
+}
+.sd-ui[data-ride="singer"] :is(.b-slide,.b-dodge).cooling .cdn {
+  bottom: 10px; font-size: 15px; color: white; font-variant-numeric: tabular-nums;
+}
+.sd-ui[data-ride="singer"] :is(.b-slide,.b-dodge).cooling .ic { opacity: .08; }
+.sd-ui[data-ride="singer"] :is(.b-slide,.b-dodge).aloft .ic { opacity: .4; }
+.sd-ui[data-ride="singer"] :is(.b-slide,.b-dodge).aloft::after { color: #b4bbbd; }
+.sd-ui[data-ride="singer"] .b-dodge .cd {
+  --breath: #bfe9de;
+  opacity: 1; inset: 2px; border-radius: 50%; clip-path: none;
+  background:
+    conic-gradient(transparent 0 87deg, #171f2e 87deg 93deg, transparent 93deg),
+    conic-gradient(var(--breath) calc(var(--cd, 0) * 360deg), #071629cc 0);
+  mask: radial-gradient(circle closest-side, transparent 0 calc(100% - 3px), black calc(100% - 2px));
+}
+.sd-ui[data-ride="singer"] .b-dodge.thrust .cd { --breath: #83f4e5; }
+.sd-ui[data-ride="singer"] .b-dodge.cooling .cd { --breath: #ffb361; }
+.sd-ui[data-ride="singer"] .b-dodge.aloft .cd { --breath: #92a8af; }
+.sd-ui[data-layout="desktop"][data-ride="singer"] :is(.b-slide,.b-dodge)::after { bottom: 22%; }
