@@ -2,8 +2,9 @@
 // the Finback, brutes (fulgurite golem, vault warden) and the Echo. All face -z; left = -x.
 // Bone rule: rotation.x > 0 tips a forward-pointing part nose-up and swings a hanging limb forward.
 import * as THREE from 'three';
+import { echoShell, EB, NOTE_Y as EY } from './echoShell';
 import { stormglass } from './stormglass';
-import { Beast, Geo, R, RigDef, bump, cachedModel, ease, hash, lerp, mixc, ramp, sat, shadec, sstep, type BeastModel, type Ring, type Skin, type V3 } from './beastKit';
+import { Beast, Geo, R, RigDef, bump, cachedModel, ease, hash, lerp, mixc, ramp, sat, shadec, sstep, type BeastModel, type Skin, type V3 } from './beastKit';
 
 export interface CritterOpts { rare?: boolean; elite?: boolean; scale?: number; seed?: number }
 type Variant = 'base' | 'rare' | 'elite';
@@ -667,8 +668,6 @@ export function makeBrute(kind: BruteKind, o: CritterOpts = {}): Beast {
 // Echo: broken rings turning around a note that never stopped
 // ---------------------------------------------------------------------------------------------
 
-const EB = { root: 0, core: 1, ringA: 2, ringB: 3, ringC: 4, top: 5, bot: 6 };
-const EY = 1.0;
 function buildEcho(v: Variant): BeastModel {
   const g = new Geo();
   const rig = new RigDef();
@@ -676,66 +675,60 @@ function buildEcho(v: Variant): BeastModel {
   rig.bone('core', 0, [0, EY, 0]);
   rig.bone('ringA', 1, [0, EY, 0]); rig.bone('ringB', 1, [0, EY, 0]); rig.bone('ringC', 1, [0, EY, 0]);
   rig.bone('top', 1, [0, EY + 0.42, 0]); rig.bone('bot', 1, [0, EY - 0.42, 0]);
-  const C = v === 'base' ? { m: 0x7a6a48, dark: 0x3a3020, core: 0xc0fff4 } : { m: 0x5a3a52, dark: 0x2a1626, core: 0xffc0e8 };
-  g.shard([0, EY - 0.2, 0], [0, EY + 0.2, 0], 0.11, C.core, EB.core, { sides: 6, belly: 0.5, glow: 1, glowTip: 1 });
-  // rings: arcs in three planes, each with gaps
-  const arc = (bone: number, r: number, th: number, plane: 0 | 1 | 2, a0: number, a1: number) => {
-    const n = Math.max(4, Math.round((a1 - a0) * 7));
-    const rings: Ring[] = [];
-    for (let i = 0; i <= n; i++) {
-      const a = lerp(a0, a1, i / n), cs = Math.cos(a) * r, sn = Math.sin(a) * r;
-      const p: V3 = plane === 0 ? [cs, EY, sn] : plane === 1 ? [cs, EY + sn, 0] : [0, EY + cs, sn];
-      const e = Math.min(i, n - i) === 0 ? 0.4 : 1;
-      rings.push(R(p, th * e, th * 1.7 * e, mixc(C.m, C.dark, 0.5 + 0.5 * Math.sin(a * 5)), bone, e < 1 ? 0.9 : 0.12, 3));
-    }
-    g.tube(rings, { radial: 6, cap0: 0.6, cap1: 0.6 });
-    if (v !== 'base') for (let i = 1; i < n; i += 2) { const q = rings[i].p; g.shard(q, [EY * 0 + q[0] * 1.3, EY + (q[1] - EY) * 1.3, q[2] * 1.3], th * 1.2, C.dark, bone, { sides: 3, glowTip: 0.6 }); }
-  };
-  arc(EB.ringA, 0.3, 0.018, 0, 0.2, 2.6); arc(EB.ringA, 0.3, 0.018, 0, 3.2, 5.9);
-  arc(EB.ringB, 0.44, 0.024, 1, 0.5, 2.2); arc(EB.ringB, 0.44, 0.024, 1, 2.7, 4.6); arc(EB.ringB, 0.44, 0.024, 1, 5.0, 6.4);
-  arc(EB.ringC, 0.58, 0.02, 2, 1.0, 3.9); arc(EB.ringC, 0.58, 0.02, 2, 4.5, 6.9);
-  // bell fragments above and below
-  g.shard([0, EY + 0.34, 0], [0, EY + 0.62, 0], 0.07, C.m, EB.top, { sides: 5, belly: 0.25, col1: C.dark, glow: 0.2 });
-  g.shard([0, EY - 0.34, 0], [0, EY - 0.78, 0], 0.06, C.m, EB.bot, { sides: 5, belly: 0.2, col1: C.dark, glowTip: 0.8 });
+  echoShell(g,v!=='base');
   return {
     geometry: g.build(), rig,
-    mat: { kind: 'metal', glow: v === 'base' ? [2, 8, 8.5] : [10, 1.6, 6], glowBase: 1.1, glowPower: 2.2, doubleSide: true },
+    mat: { kind: 'metal', glow: v === 'base' ? [1.1, 6.7, 7] : [8, 1.37, 3.9], glowBase: .77, glowPower: 1.56, detail: 6.8, detailAmt: .35, dustY:0 },
     points: { center: [EB.core, [0, 0, 0]], head: [EB.core, [0, 0, 0]], weak: [EB.core, [0, 0, 0]], back: [EB.core, [0, 0.2, 0]], muzzle: [EB.core, [0, 0, -0.3]] },
     radius: 0.6, height: 1.6,
   };
 }
 class Echo extends Critter {
   private spin = 0;
+  private readonly tint=this.fx.uGlowCol.value.clone();
   constructor(model: BeastModel, scale: number, seed: number) {
     super(model, scale, seed);
     this.sinkDepth = 0.2;
     this.snap = 22;
   }
   protected poseBones(dt: number) {
-    const p = this.pose, T = this.t, a = p.action, t = p.actionT;
-    let rate = 1, grow = 1, wob = 0, y = Math.sin(T * 1.6 + this.seed) * 0.06, core = 1, tilt = 0;
-    switch (a) {
-      case 'windup': case 'aim': { const k = ease(sat(t * 1.6)); rate = 1 + 5 * k; grow = 1 - 0.3 * k; core = 1 + 0.5 * k; break; }
-      case 'cast': case 'shoot': case 'attack': case 'attack2': case 'attack3': { const k = bump(t, 0, 0.18, 0.8); rate = 4; grow = 1 + 0.55 * k; core = 1 + 0.4 * k; tilt = -0.3 * k; break; }
-      case 'taunt': case 'alert': rate = 2.5; grow = 1.15; break;
-      case 'hit': wob = 1 - sat(t); break;
-      case 'stagger': case 'down': wob = 1; rate = 0.3; y -= 0.25; break;
-      default: break;
+    const p=this.pose,t=p.actionT,a=p.action;
+    const gone=p.dead>=0, settle=ramp(p.dead,.08,.67);
+    const ring=p.beat==='echo_ring', volley=p.beat==='echo_pulses';
+    const align=gone?0:ease(sat((p.opening??0)*1.55));
+    // Ring flattens the orbits into a stack. The volley points the stack
+    // straight at the player, then kicks three times as the charges leave.
+    const fire=a==='shoot'?Math.sin((t*3%1)*Math.PI)**2:0;
+    const release=ring&&p.opening===1?bump(t,0,.15,.82):0;
+    const hurt=a==='hit'?1-t:a==='stagger'||a==='down'?1:0;
+    this.spin+=dt*(gone?.68:a==='alert'?2:1+align*2.8);
+    const S=this.spin,T=this.t, wobble=Math.sin(T*32)*.23*hurt;
+    const b=this.bones;
+    const core=gone?1-.975*ramp(p.dead,0,.39):1+align*.29+.13*fire;
+    const radius=gone?1+.17*bump(p.dead,0,.14,.51):1-.12*align+.36*release+.13*fire;
+    // The actor already gives altitude in world metres, including for
+    // the larger Discord. Do not scale the displacement a second time.
+    b[EB.core].position.y+=p.altitude/this.scale+.045*Math.sin(T*1.64+this.seed)*(1-settle)-settle*.89;
+    this.rot(EB.core,0,0,wobble);
+    b[EB.core].scale.setScalar(core);
+    const axis=volley?Math.PI*.5:0;
+    for(let j=0;j<3;j++){
+      const i=EB.ringA+j, h=j-1;
+      const orbit=j===0?.37*Math.sin(S*1.25):j===1?1.32+.56*Math.sin(S*.79):-1.27+.4*Math.cos(S);
+      const pitch=lerp(orbit,axis+.07*h,align)*(1-settle);
+      const yaw=(p.side??1)*S*(j===1?-1.6:1.25+j*.21);
+      // The plane can nod and bank without changing its spin.
+      b[i].rotation.set(pitch,yaw,Math.sin(S*.98+j)*.7*(1-align)*(1-settle),'XZY');
+      b[i].position.y+=(h*(ring?.158:0)*align+.032*(1-j)*settle)/core;
+      b[i].position.z=(h*(volley?.158:0)*align+.064*fire)/core;
+      b[i].scale.setScalar(radius/core);
     }
-    if (p.dead >= 0) { const k = ease(sat(p.dead / 1.1)); rate = 0.2; grow = 1 + 1.6 * k; core = 1 - k; y -= 0.75 * k; wob = 1 - k; }
-    this.spin += dt * rate;
-    const S = this.spin, w = Math.sin(T * 38) * 0.25 * wob;
-    const b = this.bones;
-    b[EB.core].position.y += y + p.altitude;
-    this.rot(EB.core, tilt, S * 1.7, w);
-    b[EB.core].scale.setScalar(Math.max(0.02, core));
-    this.rot(EB.ringA, Math.sin(S * 0.7) * 0.5 + w, S * 1.3, 0);
-    this.rot(EB.ringB, S * 0.9, -S * 1.7 + Math.sin(S * 0.5) * 0.5, w);
-    this.rot(EB.ringC, w, -S * 1.7 + S * 0.35, -S * 0.75);
-    const inv = 1 / Math.max(0.02, core);
-    b[EB.ringA].scale.setScalar(grow * inv); b[EB.ringB].scale.setScalar(grow * inv); b[EB.ringC].scale.setScalar(grow * inv);
-    b[EB.top].position.y += Math.sin(T * 2.1) * 0.04 + (grow - 1) * 0.3; b[EB.bot].position.y -= Math.sin(T * 1.8) * 0.04 + (grow - 1) * 0.3;
-    this.rot(EB.top, 0, -S * 2.2, 0); this.rot(EB.bot, 0, S * 0.6, 0);
+    const axisTurn=(1-settle)*(volley?align:0);
+    b[EB.top].position.y+=.038*Math.sin(T*2.54)+(radius-1)*.23;
+    b[EB.bot].position.y-=.038*Math.sin(T*2.17)+(radius-1)*.23;
+    this.rot(EB.top,axisTurn*.35,-S*2.2,0);
+    this.rot(EB.bot,-axisTurn*.35,S*.75,0);
+    this.fx.uGlowCol.value.copy(this.tint).multiplyScalar(gone?1-ramp(p.dead,.02,.46):1+.21*fire);
   }
 }
 export function makeEcho(o: CritterOpts = {}): Beast {

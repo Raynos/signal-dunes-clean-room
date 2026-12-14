@@ -130,3 +130,22 @@ it.each([false,true])('the live static can be crossed by jumping (%s)',jump=>{
   d.frame(48);
   expect(d.received>0).toBe(!jump);
 });
+
+it('breaking a Discord stops the wave without the full signal bloom',()=>{
+  floor(60);
+  const e=d.spawn({id:'echo_discord',x,z:z-4.8,y,yaw:Math.PI});
+  e.aggro(false);
+  d.until(()=>e.atkPh===1&&e.actT>.71);
+  expect(e.pose.beat).toBe('echo_ring');
+  expect(e.pose.opening).toBeGreaterThan(.66);
+  d.until(()=>hazards.length>0);
+  const fx:string[]=[];
+  G.events.on('fx:spawn',p=>fx.push(p.kind));
+  expect(e.takeDamage({amount:100000,kind:'arrow',attacker:d.player}).killed).toBe(true);
+  expect(fx).toContain('echo_break');
+  expect(fx).toContain('glass_shards');
+  expect(fx).not.toContain('signal');
+  d.frame(3);
+  expect(hazards).toHaveLength(0);
+  expect(d.received).toBe(0);
+});

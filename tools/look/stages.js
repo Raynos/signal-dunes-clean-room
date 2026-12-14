@@ -2950,3 +2950,97 @@ MEDIA_SHOTS.push({
     return {open,sand,cover:cover.visible,inside:g.dungeon.inside,pos:g.motor.pos.toArray()};
   }
 });
+
+// Isolate the turn, the glare of an impact and the release on defeat.
+// These are staged comparisons. Contact is injected at a known tick, and
+// does not count as a combat clear. The intervening attacks run normally.
+for(const role of ['warden','warden_gilded','echo','echo_discord'])MEDIA_SHOTS.push({
+  id:'proof/watch-'+role.replace('_','-'),hour:'night',keep:true,
+  sequence:[20,43,69,88,112,140,158,192,215,242,255,279,300,302,305,309,316,330,348,371],
+  async setup(M,A){
+    duelKit(A,12);
+    const g=A.g, d=g.dungeon;
+    const bell=role.startsWith('echo'), rare=role.includes('_');
+    if(!d.beginCantorMemory())throw Error('Gallery unavailable');
+    d.state.spawned.stair=true;
+    const x=63.8,z=136.9,y=-54,sx=bell?58.3:57;
+    const yaw=A.face(x,z,sx,z);
+    A.place(x,z,yaw,y+.06);
+    g.cam.snap(yaw,-.09);
+    const e=this.guard=A.spawn(role,sx,z,{yaw:yaw+Math.PI,level:12,y,aggro:true,
+      tag:'uc_stair',rank:rare?'rare':'normal'});
+    this.start=g.time.frame;
+    this.calls=[];
+    g.combat.lockOn(e);
+    g.events.on('fx:spawn',ev=>this.calls.push([g.time.frame-this.start,ev.kind,ev.scale]));
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const n=g.time.frame-this.start;
+      g.input.virtualMove(n>63&&n<=135?.75:n>164&&n<=192?-.65:0,0);
+      if(n===300)e.takeDamage({attacker:g.player,amount:100000,kind:'arrow'});
+    });
+    await M.frames(4);
+  },
+  async take(f,M,A){
+    const g=A.g,e=this.guard,n=f-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    if(f>=302&&e.alive)throw Error('Missed staged contact');
+    const b=e.visual;
+    return {action:e.atk?.id,phase:e.atkPh,t:e.atkT,pose:e.pose.action,open:e.pose.opening,
+      bearing:e.pose.side,alive:e.alive,source:e.pos,player:g.motor.pos,
+      tris:b?.mesh?.geometry.index.count/3,calls:this.calls.slice(-3)};
+  },
+});
+
+// Material and pose studies on the stair. The moving takes above verify
+// the same models under the ordinary camera and enemy clock.
+for(const role of ['echo','echo_discord','warden','warden_gilded'])MEDIA_SHOTS.push({
+  id:'proof/close-'+role.replace('_','-'),hour:'night',
+  sequence:role.startsWith('echo')?['orbit','ring','volley','side','release','rest']:
+    ['duty','face','left','right','close','lift','open','reverse','rush','knee'],
+  async setup(M,A){
+    const g=A.g,d=g.dungeon;
+    d.state.spawned.stair=true;
+    A.place(69,132,0,-53.96);
+    await M.step(77);
+    A.clear();
+    const e=this.e=A.spawn(role,59,135,{y:-54,yaw:Math.PI,
+      tag:'uc_stair',level:12,rank:role.includes('_')?'rare':'normal'});
+    if(!e?.visual)throw Error('Guard missing');
+    g.paused=true;
+    e.root.position.set(59,-54,135);
+    e.root.rotation.set(0,Math.PI,0);
+    this.view=(a,r,y,aim,fov=39)=>{
+      const back=M.v==='p'?r*1.96:r;
+      M.cam({pos:[59+Math.sin(a)*back,y-54,135+Math.cos(a)*back],
+        at:[59,aim-54,135],fov:M.v==='p'?fov*1.32:fov});
+    };
+    this.view(-.12,5.84,1.9,1.72);
+    await M.step(3);
+  },
+  async take(key,M,A){
+    const e=this.e,v=e.visual;
+    const note=role.startsWith('echo'),open=key==='open'||key==='knee';
+    const action=note?key==='rest'||key==='release'?'die':key==='orbit'?'idle':'cast':
+      key==='lift'?'windup':key==='rush'?'charge':key==='knee'?'down':'idle';
+    const beat=note?key==='ring'?'echo_ring':key==='volley'||key==='side'?'echo_pulses':undefined:
+      role==='warden'?undefined:open?'ward_lower':'ward_guard';
+    const telegraph=action==='windup'||action==='cast'?.78:0;
+    const side=note?(e.rare?-1:1):key==='left'?-.62:key==='right'?.62:0;
+    Object.assign(v.pose,{action,actionT:.83,telegraph,side,beat,dead:key==='rest'?1:key==='release'?.19:-1,
+      power:e.rare?.35:.25,altitude:note&&key!=='rest'?1.3:0,opening:note?+!!beat:+open});
+    for(let j=0;j<27;j++)v.update(1/60);
+    e.root.updateMatrixWorld(true);
+    if(note) {
+      if(key==='rest')this.view(.42,2.7,1.93,.19,40);
+      else this.view(key==='side'?1.24:-.26,3.23,key==='ring'?3.53:2.18,e.rare?2.5:2.3,40);
+    }else{
+      if(key==='face')this.view(-.25,2.3,2.38,2.48,35);
+      else if(key==='close')this.view(.24,2.9,1.47,1.79,44);
+      else this.view(key==='reverse'?2.57:key==='lift'?.45:.16,key==='lift'?6.7:5.8,
+        key==='knee'?.95:1.38,key==='lift'?2.05:key==='knee'?.95:1.55);
+    }
+    await M.step(2);
+    return {pose:beat,action,side,tris:v.mesh.geometry.index.count/3};
+  },
+});

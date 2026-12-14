@@ -718,3 +718,11 @@ No new draws or samples. This adds arithmetic and a screen derivative to the liv
 [Desktop compass through the Undercroft](look/critic/r29/compass.jpg) · [Route and chart checks](look/ui.md#north-under-the-sink). §10.14. A fresh run showed the dunes under the player all the way to the Heart. Put the current floor in the same circle. Hatched ink outside the stone, stairs in brass, small blue beads on the rail. The west room stays out of sight until the wall opens. See the supply room appear and the old landscape return at the rope.
 
 The floor survey uses the existing 2D canvas at the existing update interval and adds no 3D pass. Six desktop takes completed without a runtime error. The overland arrival at the Warden Hall matched the original frame pixel for pixel. Type checking and 51 focused checks passed.
+
+### A broken note stays down
+
+[Three orbits, two warnings and the fall](look/critic/r29/note.jpg) · [The instant of defeat, five and thirty frames later](look/critic/r29/break.jpg). §§4.10, 9.1, 9.3. The [actual descent](look/critic/r29/lost.jpg) showed a bright blue disc over the Echo. It was the generic signal on death. In its place leave one spark at the socket, twelve falling filaments and the brass rings on the tiles. The red circle under the courier in the comparison is the separate sand fall.
+
+As the bell sounds, the broken hoops settle in the plane of the coming wave. Before three pulses they turn face-on. Give the Discord a second row of backward teeth, a red stone and a reverse turn. Cut the overbright first stone with a retaining strap and alternate dark facets. Keep the hover in world metres on both sizes. Damage, rhythm and reach are unchanged. Defeat cancels the Echo’s wave through the existing reservation.
+
+`play/discord` hopped the wave at 415 HP on both layouts. `proof/watch-echo` and `proof/watch-echo-discord` use normal attack movement followed by a staged finishing hit at tick 300. `proof/close-echo` and `proof/close-echo-discord` are held studies. All ten takes passed. Peak sampled calls and triangles across those takes were 91 and 401,623 in portrait, 99 and 398,904 in landscape. The bodies have 2,648 and 2,768 triangles, each retaining its one skinned mesh. Type checking and 25 tests passed, including both warning planes, settled height, attack cancellation and live pulse timing.

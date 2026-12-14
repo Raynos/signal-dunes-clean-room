@@ -103,7 +103,12 @@ it('keeps the actual Echo cadence live across a string of clean misses',()=>{
   const hp=d.rpg.hp;
   d.player.invulnTime=19;
   let pulses=0;
-  G.events.on('combat:shoot',e=>{ if(e.weapon==='echo_pulse')pulses++; });
+  G.events.on('combat:shoot',ev=>{
+    if(ev.weapon!=='echo_pulse')return;
+    expect(e.pose.beat).toBe('echo_pulses');
+    expect(e.pose.opening).toBeGreaterThan(.88);
+    pulses++;
+  });
   d.frame(520);
   expect(pulses).toBeGreaterThanOrEqual(3);
   expect(d.received).toBe(0);

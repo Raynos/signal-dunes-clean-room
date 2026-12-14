@@ -1050,6 +1050,22 @@ export class Fx {
         this.ring(x, y + 0.08, z, 3.2 * s, 0.45, hasC ? _c.r * 2 : 1.6, hasC ? _c.g * 2 : 1.25, hasC ? _c.b * 2 : 0.8, 0);
         this.ringOfDust(x, y + 0.08, z, (14 + s * 8) | 0, 5 * s + 2, 0.5 * s, 0.42);
         break;
+      case 'echo_break': {
+        // A small instant of light in the socket, then falling filaments.
+        // A second expanding ring looks like another jump request.
+        const r=hasC?_c.r:.15,g=hasC?_c.g:.89,b=hasC?_c.b:1;
+        this.flash(x,y,z,.235,2.2*r,2.2*g,2.2*b,.074);
+        if(!G.ui?.settings?.reduceMotion){
+          for(let j=0;j<12;j++){
+            const a=j*2.4,u=Math.sin(a),v=Math.cos(a);
+            const speed=.96+1.1*Math.sin(j*1.5)**2;
+            this.glow.add(x+.107*u,y+.082*Math.sin(j),z+.107*v,
+              speed*u,1.6+.98*Math.sin(j*1.7),speed*v,.45+.03*(j%5),
+              .023,.003,2.66*r,2.66*g,2.66*b,.95,STREAK,12,.76,.042);
+          }
+        }
+        break;
+      }
       case 'echo_pulse':
         this.ring(x, y + 0.1, z, 4 * s, 0.7, 0.5, 1.3, 2.2, 0.02);
         break;

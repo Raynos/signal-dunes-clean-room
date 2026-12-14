@@ -98,6 +98,11 @@ export const casterBrain: Brain = {
 
   tick(e, dt) {
     const s = e.bs as S;
+    // Both attacks wind up with 'cast'. The body has to tell them apart
+    // before the ring reaches the floor or the three pulses leave.
+    e.pose.beat = e.atk===RING?'echo_ring':e.atk===PULSES?'echo_pulses':undefined;
+    e.pose.opening = e.atkPh===1 ? e.actT : e.atkPh===2 ? 1 : 0;
+    e.pose.side = e.rare ? -1 : 1;
     s.bob += dt;
     e.altitude = 1.3 + Math.sin(s.bob * 1.7) * 0.15;
     if (!e.atk) e.glow = e.mode === 'combat' ? 0.35 : 0.15;
@@ -110,7 +115,11 @@ export const casterBrain: Brain = {
   },
 
   onDeath(e) {
-    fx('signal', e.pos.x, e.pos.y + 0.8, e.pos.z, 1.6);
-    fx('glass_shards', e.pos.x, e.pos.y + 0.8, e.pos.z, 1);
+    // Death cancels the attack. Keep the last note at the broken core
+    // so it cannot be mistaken for a new floor wave.
+    const {x,y,z}=e.pos;
+    const centre=y+e.height*.6;
+    G.events?.emit('fx:spawn',{kind:'echo_break',x,y:centre,z,color:e.rare?0xff779f:0x66f2ff});
+    fx('glass_shards',x,centre,z,.85);
   },
 };
