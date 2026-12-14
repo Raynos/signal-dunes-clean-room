@@ -526,6 +526,9 @@ async function step(s) {
     return;
   }
   if (s.step === 'hold') { await holdMarrow(s); return; }
+  if (s.step === 'tremor' && s.windlass && Math.abs(s.y-s.windlass.y) < 3 && dist(s,s.windlass)<35) {
+    if (await clearWindlass(s)) return;
+  }
   if (s.step === 'tremor' && await useNearby(s, 'pulpit_windlass')) {
     const after = await read();
     if (after.mode === 'external') {
@@ -553,7 +556,12 @@ async function step(s) {
   if (s.quest === 'main_08_undercroft' && !s.inside) {
     const next = s.route?.next ?? s.pin;
     if (s.step === 'tremor' && next) {
-      if (!await useNearby(s, 'npc_onnoway')) await drive(s, next, 725, dist(s, next) > 8 ? 'dash' : '');
+      if (s.windlass && Math.abs(s.y-s.windlass.y) < 3 && dist(s,s.windlass) < 35) {
+        // The route can already be pointing to the landing below us.
+        const top = next.name === 'Leave by the lantern stair' ? next : s.windlass;
+        if (dist(s,top) < .55) await delay(135);
+        else await drive(s,top,dist(s,top) > 5 ? 425 : 200);
+      } else if (!await useNearby(s, 'npc_onnoway')) await drive(s, next, 725, dist(s, next) > 8 ? 'dash' : '');
       return;
     }
     if (s.rider && next?.name === 'Dismount to enter the Sink') {
@@ -649,7 +657,26 @@ async function step(s) {
     await drive(s, s.route.next, 605, s.grounded ? 'dash' : '');
     return;
   }
+  if (s.step === 'cantor' && s.inside && !s.cantor && s.route?.next) {
+    // A sleeping Cantor can be targeted through the stairwell. Stay on
+    // the compass to the foot of both flights before turning to face it.
+    const step = s.x > 85 && s.z > 169 && s.z < 173.45 && s.y < -72 ? {x:88,z:174} : s.route.next;
+    await drive(s, step, dist(s,step) < 4 ? 210 : 415);
+    return;
+  }
   if (s.step === 'cantor' && s.cantor && target) { await fightCantor(s, target); return; }
+  if (s.step === 'loft' && target?.tag === 'uc_loft') {
+    if (target.codes.includes('echo') && target.z > 151.2 && target.y > s.y + 5) {
+      // An airborne Echo above the far parapet needs a clear shot across
+      // the tiles. Get far enough back for the available camera pitch.
+      if (target.d < 13) {
+        const lane = { x: target.x < 61 ? 73 : 47, z: 154 };
+        await drive(s, lane, 435);
+      } else await rangedFight(s, target);
+      return;
+    }
+    if (await turnLoftStair(s, target)) return;
+  }
   const fighting = target ?? (s.step === 'barbs' ? threats.sort((a, b) => a.hp - b.hp)[0] : threats[0]);
   if (fighting) { await fight(s, fighting); return; }
   if (s.step === 'razor' && !s.rider && (razorStation || dist(s, RAZOR_STOPS[0]) <= 12)) { await climbRazor(s); return; }
@@ -809,6 +836,31 @@ async function climbStages(s, stage, massif) {
     return;
   }
   await drive(s, s.route?.next ?? s.pin, 485);
+}
+
+async function clearWindlass(s) {
+  const dock = s.windlass;
+  if (s.action === 'signal_burst') { await delay(200); return true; }
+  const guards = s.enemy.filter(e => e.tag === 'ms07_pulpit' && Math.abs(e.y-dock.y)<3);
+  // At four voices the skill is a diagonal drag away from the stick.
+  if (dock.ready && guards.some(e => e.d < 13) && Date.now()-lastSkill>1750 && !s.action) {
+    const button = await phone.point('.sd-ui .b-skill1.on');
+    if (button) {
+      lastSkill = Date.now();
+      if (dock.tray) {
+        await phone.press(button);
+        if (!await phone.tap('.skill-tray:not([hidden]) button[data-skill="skill3"]')) throw Error('Signal Burst missing from the tray.');
+      } else await phone.drag(button, dock.lefty ? -28 : 28, -36, 175);
+      await delay(300);
+      const live = await read();
+      phone.log('pulpit-burst',{cast:!live.windlass?.ready,layout:live.layout,hp:live.hp,guards:guards.length});
+      return true;
+    }
+  }
+  const close = guards.find(e => e.d < 5.5 && e.mode === 'combat' || dist(e,dock)<8 && dist(s,dock)<11);
+  if (!close) return false;
+  await fight(s,close);
+  return true;
 }
 
 async function returnToWindlass(s) {
@@ -1057,7 +1109,7 @@ async function fightMountain(s) {
   }
   if (!s.ads) { await phone.pad('alt'); await delay(220); return; }
   if (!await aim(s, bowArc(core, s.aimOrigin), s.rider ? .21 : .052)) return;
-  const released = await drawMountainCore(core.id);
+  const released = await followDraw(core.id);
   if (!released) throw new Error('The Draw control is unavailable at an exposed core.');
   phone.log('mountain-shot', { id: core.id, health: core.health, mounted: Boolean(s.rider), phase: s.boss.phase, layout: s.layout, ...released });
   await delay(365);
@@ -1165,7 +1217,7 @@ function bowArc(core, origin, sample, seconds = 0) {
   return { x: point.x + dx * lead, y: point.y + dy * lead, z: point.z + dz * lead };
 }
 
-async function drawMountainCore(id) {
+async function followDraw(id, airborne = false) {
   const button = await phone.point('.sd-ui [data-action="attack"][data-look]');
   if (!button) return false;
   let finger = { x: button.x, y: button.y, id: 1 };
@@ -1181,15 +1233,17 @@ async function drawMountainCore(id) {
     while (Date.now() < finish) {
       await delay(105);
       const live = await read();
-      const core = live.mountain?.cores.find((target) => target.id === id);
-      if (!core?.open || !live.canPlay || live.panel || imminentMountainImpact(live)) break;
+      const echo = airborne && live.enemy.find(target => target.id === id);
+      const core = echo ? { ...echo.aimPoint, d: Math.hypot(echo.d,echo.y-live.y), open:true }
+        : live.mountain?.cores.find((target) => target.id === id);
+      if (!core?.open || !live.canPlay || live.panel || (!airborne && imminentMountainImpact(live))) break;
       const error = aimError(live, bowArc(core, live.aimOrigin, sample, live.time - sampledAt));
       sample = core;
       sampledAt = live.time;
       charge = live.drawCharge ?? charge;
       if (!error) continue;
       angle = Math.hypot(error.yaw, error.pitch);
-      if (charge >= .975 && angle < .072) break;
+      if (charge >= .975 && angle < (airborne ? .024 : .072)) break;
       if (angle < .018) continue;
       const delta = phone.lookPixels(error.yaw, error.pitch, live.touch);
       finger = { x: finger.x + nudge(delta.x, 12 - finger.x, phone.w - 12 - finger.x),
@@ -1442,6 +1496,17 @@ async function practice(s) {
   await delay(flying ? 475 : 260);
 }
 
+// The landing under the Choir door is fourteen metres above the tiles.
+// Follow the long stair before trying to close with someone on its other side.
+async function turnLoftStair(s, target) {
+  const onStair = p => p.z < 151.15;
+  if (onStair(s) === onStair(target) || Math.abs(s.y - target.y) < 1.65) return false;
+  const corner = { x: 70.55, z: onStair(s) ? 149.22 : 152.55 };
+  if (s.x > 69.45) corner.z = onStair(target) ? 149.22 : 152.55;
+  await drive(s, corner, dist(s, corner) > 4 ? 420 : 215);
+  return true;
+}
+
 async function fight(s, enemy) {
   const shot = s.stance === 'ranged' || enemy.tag === 'ms03_guard' && enemy.y < s.y - 3.6 || enemy.codes.includes('kite') && enemy.y > s.y + 2.2;
   if (enemy.d < 27 && s.grounded && shot && (enemy.d > 8 || enemy.codes.includes('kite'))) {
@@ -1491,7 +1556,10 @@ async function rangedFight(s, enemy) {
   if (!s.ads) { await phone.pad('alt'); await delay(240); return; }
   const tolerance = enemy.codes.includes('golem') ? Math.min(.12, .047 + .55 / enemy.d) : .049;
   if (!await aim(s, enemy.aimPoint ?? enemy, tolerance)) return;
-  if (!await phone.pad('attack', 1080)) throw new Error('The ranged attack pad is unavailable.');
+  if (enemy.tag === 'uc_loft' && enemy.y > s.y+5) {
+    const shot = await followDraw(enemy.id,true);
+    phone.log('loft-draw', { angle:shot?.angle, charge:shot?.charge, hp:enemy.hp });
+  } else if (!await phone.pad('attack', 1080)) throw new Error('The ranged attack pad is unavailable.');
   phone.log('combat-shot', { target: enemy.name, position: [s.x, s.y, s.z] });
   await delay(370);
 }

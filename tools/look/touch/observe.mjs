@@ -19,9 +19,11 @@ export function observe() {
   const route = pin ? g.routes?.routeTo({ ...pin, name: pin.label, id: undertow ? pin.questId : pin.id }) : null;
   const scout = main?.questId === 'main_10_long_signal' && ['legs', 'chest', 'crown'].includes(mainStep?.id)
     ? g.interact?.get?.('uzur_scout_line') : null;
+  const dock = mainStep?.id === 'tremor' ? g.interact?.get?.('pulpit_windlass') : null;
   const enemy = g.actors.list.filter((a) => a.kind !== 'target' && a.faction === 'hostile' && a.alive && a.targetable !== false
     && !(g.dungeon?.inside && ['uc_hall','uc_stair','uc_loft'].includes(a.tag) && a.tag !== g.dungeon.room?.tag)
-    && Math.abs(a.pos.y - player.y) < 9 && distance(a.pos) <= 90).map((a) => ({
+    && (Math.abs(a.pos.y - player.y) < 9 || (a.tag === 'uc_loft' && g.dungeon?.room?.tag === a.tag))
+    && distance(a.pos) <= 90).map((a) => ({
     ...point(a.pos), d: distance(a.pos), id: a.id, hp: a.hp, name: a.name, tag: a.tag, rank: a.rank,
     codes: [a.enemyId, a.eliteId, a.bossId, a.defId, a.baseId, a.kind].filter(Boolean),
     phase: a.atkPh, beat: a.atk?.id, mode: a.mode, mounted: Boolean(a.mounted), open: Boolean(a.weakOpen),
@@ -75,6 +77,8 @@ export function observe() {
     pin, route: route ? { next: route.next, final: route.final, distance: route.distance, blocked: route.blocked } : null,
     scout: scout ? { x: scout.x, y: scout.gy, z: scout.z, near: scout.radius, name: scout.prompt } : null,
     nearby, prompt: g.interact?.nearest ? { id: g.interact.nearest.id, text: g.interact.nearest.prompt } : null,
+    windlass: dock ? { x:dock.x, y:dock.gy, z:dock.z, ready:g.rpg.skillReady('signal_burst'),
+      tray:g.ui.settings.skillTapMenu, lefty:g.ui.settings.lefty } : null,
     enemy, lock: g.combat.lockTarget?.id, duel: g.threats?.duel?.id, inCombat: g.combat.inCombat, action: g.combat.action?.anim,
     stance: g.combat.stance, ads: g.combat.adsOn, drawCharge: g.combat.charge,
     lash: target ? screen(target) : null, lashHint: g.combat.lashHint,
