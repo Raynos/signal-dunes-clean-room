@@ -3439,3 +3439,38 @@ MEDIA_SHOTS.push({
     return {pos,at,fov,state,version:post.material.map.version};
   },
 });
+
+// Start at the recorded head position above the hollow. Flat incoming
+// trail, estimated vertical speed, held turn and live landing at 60 Hz.
+MEDIA_SHOTS.push({
+  id:'proof/southern-swell',hour:'noon',story:'main_05_undertow:ride',keep:true,
+  sequence:[57,81,102,123,147,169,183,197,211,225,240,260,280,306,328,357],
+  async setup(M,A){
+    const g=A.g,s=g.singer;
+    await MEDIA_SHOTS.find(v=>v.id==='proof/undertow').setup.call(this,M,A);
+    for(let i=0;i<30&&!s.riding;i++)await M.frames(12);
+    if(!s.riding)throw Error('No saddle over the southern swells');
+    s.placeHead(9.976,158.841,-2.1185,false);
+    s.headPos.y=3.825;s.trailY.fill(3.825);
+    s.speed=15.4;s.stamina=0;
+    s.vy=-2.5;s.yawRate=-.18;
+    s.ballistic=true;s.breachApexH=14;
+    s.rideBreachT=20;s.roadLeapCd=5;
+    g.cam.snap(-2.028,-.1833);
+    this.start=g.time.frame;
+    g.stage.update.push(dt=>{
+      if(dt<=0||!s.riding)return;
+      const angle=Math.atan2(g.motor.pos.x+36,g.motor.pos.z-182)-g.cam.yaw;
+      g.input.virtualMove(-Math.sin(angle),Math.cos(angle));
+      g.input.virtualPress('dash',true);
+    });
+  },
+  async take(key,M,A){
+    const g=A.g,s=g.singer, eye=g.camera.position, p=g.motor.pos;
+    await M.step(Math.max(0,key+this.start-g.time.frame));
+    const seat=s.backPoint(s.tuning.riderSeg,p.clone());
+    const ground=g.terrain.heightAt(seat.x,seat.z);
+    return {feet:p,seat,gap:p.distanceTo(seat),aboveSand:seat.y-ground,
+      head:s.headPos,eye,aim:g.cam.aimDir,altitude:eye.y-g.terrain.heightAt(eye.x,eye.z)};
+  }
+});

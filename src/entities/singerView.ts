@@ -21,8 +21,8 @@ export class SingerView {
 
   // Project a section into the plane of the arm. The upper tangent
   // gives the minimum safe elevation of the ray to the rider's trunk.
-  private angle(p:Vector3,feet:Vector3,radius:number) {
-    return topOfSection(p.x-feet.x,p.y-feet.y-1.3,p.z-feet.z,this.sx,this.sz,radius,this.arm);
+  private angle(p:Vector3,feet:Vector3,radius:number,extraReach=0) {
+    return topOfSection(p.x-feet.x,p.y-feet.y-1.3,p.z-feet.z,this.sx,this.sz,radius,this.arm+extraReach);
   }
 
   pitch(p:number,yaw:number,feet:Vector3,s:Singer|undefined,reach:number,dt:number,crossing?:Vector3) {
@@ -62,12 +62,15 @@ export class SingerView {
         point.copy(p).applyMatrix4(pose);
         clearance=Math.max(clearance,this.angle(point,feet,.84));
         if(crossing)forecast=Math.max(forecast,this.angle(point,future,1.08)-lead);
+        // A tip can enter the far end or graze the side of the boom in
+        // one frame. Let the camera approach its tangent a little early.
+        else if(s.riding)forecast=Math.max(forecast,this.angle(point,feet,.96,.8)-.02);
       }
     }
     // Keep the slope independent of manual pitch, including the handoff
     // to a leap. A player looking down cannot flip the camera upside down.
     // Limit anticipation only. The present frame still has to clear.
-    if(crossing)forecast=Math.min(forecast,Math.max(-p,this.clearance)+2.18*dt);
+    if(anticipate)forecast=Math.min(forecast,Math.max(-p,this.clearance)+2.18*dt);
     const target=clamp(Math.max(clearance,forecast),-1.5,1.445);
     this.clearance=Math.max(target,damp(this.clearance,target,3.1,dt));
     return Math.min(p,-this.clearance);

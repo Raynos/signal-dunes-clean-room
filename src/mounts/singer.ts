@@ -1108,7 +1108,9 @@ export class Singer extends Actor {
     const g0 = ter ? ter.heightAt(nx, nz) : 0;
     // Depth goal.
     let ty: number;
-    if (this.depthGoal === 'surface') {
+    const freeRide = this.mode === 'riding' && !this.leash && !this.diveT && !this.breachKick;
+    const skim = this.depthGoal === 'surface' || (freeRide && this.ballistic && this.vy <= 0);
+    if (skim) {
       let ga = g0;
       if (ter) {
         ga = Math.max(ga, ter.heightAt(nx + fx * T.lookAhead1, nz + fz * T.lookAhead1));
@@ -1135,12 +1137,13 @@ export class Singer extends Actor {
         this.vy -= T.breachGravity * Math.min(2.5, 1 + over * 0.15) * dt;
         this.vy = Math.max(this.vy, -Math.max(18, this.speed * 1.6));
       }
+      if (freeRide && skim) this.vy = this.landingSpeed(y - g0, this.vy);
       y += this.vy * dt;
       // A commanded dive can still be descending below the depth goal
       // when the kick begins. Keep driving it up. An incidental leap
       // on a downhill run can still yield to the surface spring.
       const pushingOut = this.breachKick > 0 && this.depthGoal === 'dive';
-      if (!pushingOut && this.vy < 0 && y < ty) this.ballistic = this.apexWatch = false;
+      if (!pushingOut && this.vy <= 0 && y < ty) this.ballistic = this.apexWatch = false;
       if (this.breachKick === 0 && this.apexWatch && this.vy <= 0) {
         this.apexWatch = false;
         if (this.mode === 'riding' && typeof G.slowMo === 'function') G.slowMo(0.55, 0.45);
@@ -1154,11 +1157,21 @@ export class Singer extends Actor {
       // Over the climb limit (coming out of a breach): ease back, never snap.
       if (this.vy > vmax) this.vy = Math.max(vmax, this.vy - T.yAccelMax * 1.5 * dt);
       else if (this.vy < -vmax) this.vy = Math.min(-vmax, this.vy + T.yAccelMax * 1.5 * dt);
+      if (freeRide && skim) this.vy = this.landingSpeed(y - g0, this.vy);
       y += this.vy * dt;
     }
     this.headPos.set(nx, y, nz);
     const hl = Math.hypot(this.speed, this.vy) || 1;
     this.headDir.set((fx * this.speed) / hl, this.vy / hl, (fz * this.speed) / hl);
+  }
+
+  // Begin braking before the nose reaches the sand. At the speed limit
+  // the remaining stroke is exactly the stopping distance. The active
+  // dive, ascent and aimed passes under the mountain keep their own arcs.
+  private landingSpeed(height: number, speed: number) {
+    const T = SINGER_TUNING;
+    const room = height + T.headRadius * .42;
+    return speed < 0 ? Math.max(speed, -Math.sqrt(2 * T.yAccelMax * Math.max(0, room))) : speed;
   }
 
   // On an uphill dive the dune can rise by more than the entire
