@@ -23,8 +23,8 @@ import { CRADLE_DRAW } from '../world/cradleDraw';
 import { UNDERTOW_MARKS, UNDERTOW_TURNS } from '../world/undertow';
 import { ERG_HAULWAY } from '../world/ergHaulway';
 import { WELL_ENTRY, WELL_TREAD } from '../world/wellLanding';
-
-export type RouteFloor = 'surface' | 'hall' | 'stair' | 'loft' | 'cantor';
+import { floorAt, type Floor as RouteFloor } from '../dungeon/floors';
+export { floorAt, type RouteFloor };
 export interface RoutePin { x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
 export interface RoutePoint extends RoutePin { y: number; floor: RouteFloor }
 export interface RouteView {
@@ -90,14 +90,6 @@ const onRazorFace = ({x,y,z}: Place, mounted: boolean): boolean =>
   x >= -190 && x <= -144 && z >= 73 && z <= 96 && y <= 14 &&
   (mounted || razorTrailDistance(x,z) >= 2.4) && !!G.terrain?.isLooseSand(x,z) &&
   (G.terrain.slopeAt(x,z) >= .58 || (z > 78 && x < -158 && G.terrain.slopeAt(x,z+1.25) >= .78));
-
-export function floorAt(y: number): RouteFloor {
-  if (y > -24) return 'surface';
-  if (y > -46) return 'hall';
-  if (y > -61) return 'stair';
-  if (y > -75) return 'loft';
-  return 'cantor';
-}
 
 function point(x: number, z: number, name: string, y = surfaceY(x, z), floor = floorAt(y)): RoutePoint {
   return { x, y, z, name, floor };

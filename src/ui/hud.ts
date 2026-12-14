@@ -15,6 +15,8 @@ import { Cell, Flags, clamp01, el, esc, replay } from './dom';
 import type { UI } from './index';
 import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, soundBearing, threatBand, touchPads, type Notice, type SoundBearing, type TouchPad } from './hudPolicy';
 import { distinctPins, floorName, primaryPin, routeInstruction, routeTo, type Pin, type RouteView } from './guidance';
+import { floorAt, showsTurn } from '../dungeon/floors';
+import { underMap } from './underMap';
 import { ContextPromptLayout } from './contextPrompt';
 import type { Combat } from '../combat/combat';
 
@@ -1065,7 +1067,8 @@ export class Hud {
     }
     if (slow) {
       const d = G.discovery;
-      this.cZone.set((d && d.areaName) || biomeNameAt(m.pos.x, m.pos.z));
+      const section=G.dungeon?.inside&&this.ui.layout==='desktop'?floorAt(m.pos.y):'surface';
+      this.cZone.set(section==='surface' ? (d && d.areaName) || biomeNameAt(m.pos.x, m.pos.z) : floorName(section));
       this.cClock.set(`Facing ${bearingName(-Math.sin(yaw), -Math.cos(yaw))}`);
     }
     this.mapT -= dt;
@@ -1084,17 +1087,23 @@ export class Hud {
     const c = this.mapCtx, S = this.mapPx, zm = this.ui.zoneMap;
     const px = this.mapX, pz = this.mapZ;
     const dpr = S / (MAP_REM[this.ui.layout] * 10 * this.ui.scale);
-    const range = this.ui.layout === 'desktop' ? 90 : 62;
+    const floor=G.dungeon?.inside ? floorAt(G.motor.pos.y) : 'surface';
+    const below=floor!=='surface';
+    const range = below ? 28 : this.ui.layout === 'desktop' ? 90 : 62;
     const k = S / (range * 2), R = S / 2;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = '#b89c66';
+    c.fillStyle = below ? '#192634' : '#b89c66';
     c.fillRect(0, 0, S, S);
     c.setTransform(k, 0, 0, k, R - px * k, R - pz * k);
-    zm.draw(c, true);
+    if(below)underMap(c,floor,dpr/k);
+    else zm.draw(c,true);
     if (this.route?.path.length) {
       c.beginPath();
       c.moveTo(px, pz);
-      for (const turn of this.route.path) c.lineTo(turn.x, turn.z);
+      for (const turn of this.route.path) {
+        if(!showsTurn(floor,turn))break;
+        c.lineTo(turn.x,turn.z);
+      }
       c.strokeStyle = '#eecb88';
       c.lineWidth = 1.4 / k * dpr;
       c.setLineDash([3 / k * dpr, 2 / k * dpr]);
@@ -1103,13 +1112,13 @@ export class Hud {
     }
     c.setTransform(1, 0, 0, 1, 0, 0);
     const isz = 15 * dpr;
-    for (const p of zm.visiblePois()) {
+    if(!below)for (const p of zm.visiblePois()) {
       const x = (p.x - px) * k + R, y = (p.z - pz) * k + R;
       if ((x - R) * (x - R) + (y - R) * (y - R) > (R - 4) * (R - 4)) continue;
       drawIcon(c, 'p_' + p.kind, x, y, isz, POI_COLOR[p.kind] ?? '#f0deb4');
     }
     const npcs: any[] = G.npcs?.list ?? [];
-    for (const n of npcs) {
+    if(!below)for (const n of npcs) {
       if (!n.marker) continue;
       const x = (n.pos.x - px) * k + R, y = (n.pos.z - pz) * k + R;
       if ((x - R) * (x - R) + (y - R) * (y - R) > (R - 4) * (R - 4)) continue;
@@ -1121,6 +1130,8 @@ export class Hud {
       for (let i = 0; i < actors.length; i++) {
         const a = actors[i];
         if (!a.alive || a.faction !== 'hostile') continue;
+        if (below && floorAt(a.pos.y)!==floor) continue;
+        if (!below && 'tag' in a && typeof a.tag==='string' && a.tag.startsWith('uc_')) continue;
         const x = (a.pos.x - px) * k + R, y = (a.pos.z - pz) * k + R;
         if ((x - R) * (x - R) + (y - R) * (y - R) > (R - 3) * (R - 3)) continue;
         const rr = (a.rank === 'elite' || a.rank === 'boss' ? 3.4 : 2.4) * dpr;
@@ -1142,6 +1153,7 @@ export class Hud {
       }
     }
     for (const w of this.waypoints) {
+      if(below && !(this.route ? showsTurn(floor,this.route.next) : floorAt(w.y)===floor))continue;
       let x = (w.x - px) * k + R, y = (w.z - pz) * k + R;
       const dx = x - R, dy = y - R, d = Math.hypot(dx, dy), lim = R - 7 * dpr;
       const col = w.kind === 'side' ? '#a9cbf6' : w.kind === 'bounty' ? '#ff9a84' : w.kind === 'happening' ? '#b4ea8c' : '#f8cd6a';

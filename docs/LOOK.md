@@ -712,3 +712,9 @@ The `proof/heart` Continue followed the hand through the camera blend on both la
 [Across the moving hand](look/critic/r29/ember.jpg) · [As the palm comes down](look/critic/r29/cool.jpg). §§4.3, 4.9, 9.1. The broad amber signal read from the gate but spread like paint at the player's feet. Split the near edge using the existing chips and grain. Leave a brighter broken centre, soot either side and the old signal beyond 135 m. Cool it as the hand descends, down to 45% at contact and 19% as the four threads take over. Keep the eye alive during the fall. A resumed fall has the same light.
 
 No new draws or samples. This adds arithmetic and a screen derivative to the live body. Both orientations passed `golden/boss-dusk proof/mineral proof/heart reel/shoulder reel/sink`. The distant sunset differed by .000903 portrait and .000590 landscape normalized RMSE. The two 600-tick routes ran without holds. Peak submissions were 128 / 413,353 and 162 / 561,316 at the shoulder, 90 / 449,805 and 142 / 616,033 at the Sink. Thirteen focused checks and type checking passed.
+
+### Read the room at a glance
+
+[Desktop compass through the Undercroft](look/critic/r29/compass.jpg) · [Route and chart checks](look/ui.md#north-under-the-sink). §10.14. A fresh run showed the dunes under the player all the way to the Heart. Put the current floor in the same circle. Hatched ink outside the stone, stairs in brass, small blue beads on the rail. The west room stays out of sight until the wall opens. See the supply room appear and the old landscape return at the rope.
+
+The floor survey uses the existing 2D canvas at the existing update interval and adds no 3D pass. Six desktop takes completed without a runtime error. The overland arrival at the Warden Hall matched the original frame pixel for pixel. Type checking and 51 focused checks passed.

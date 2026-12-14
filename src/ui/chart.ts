@@ -1,4 +1,5 @@
 import { G } from '../core/g';
+import { FLOORS, charted, showsRamp, showsTurn, floorAt as snapFloor, type Floor } from '../dungeon/floors';
 import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
 import { BIOMES, PLAYER_START, ZONE_HALF, ZONE_SIZE, type PoiDef } from '../world/zone';
 import { esc } from './dom';
@@ -7,12 +8,8 @@ import { icon } from './icons';
 import type { UI } from './index';
 import { drawIcon } from './zoneMap';
 
-const FLOORS = ['surface', 'hall', 'stair', 'loft', 'cantor'] as const;
-type Floor = typeof FLOORS[number];
+const openDoor=(id:string)=>!!G.dungeon?.doorOpen?.(id);
 const DEPTH: Record<Floor, number> = { surface: 0, hall: -38, stair: -54, loft: -68, cantor: -86 };
-const FLOOR_ROOMS: Record<Floor, string[]> = {
-  surface: [], hall: ['landing', 'descent', 'hall', 'passage', 'reliquary'], stair: ['stair'], loft: ['loft'], cantor: ['chamber', 'supply'],
-};
 const FLOOR_FOCUS: Record<Exclude<Floor, 'surface'>, string> = { hall: 'hall', stair: 'stair', loft: 'loft', cantor: 'chamber' };
 const INK = '#233346';
 const ACCENT = '#9c6632';
@@ -21,7 +18,6 @@ const SCALE_STOPS = [5, 10, 20, 50, 100, 200] as const;
 const MAP_LEGEND: [string, string][] = [['p_quest', 'Story route'], ['p_side', 'Pin'], ['p_town', 'Settlement'], ['p_vista', 'Vista'], ['p_elite', 'Hunt'], ['p_dungeon', 'Descent']];
 
 type Place = { id: string; x: number; y?: number; z: number; name: string; kind: string; blurb?: string; level?: number; floor: Floor };
-const snapFloor = (y?: number): Floor => y === undefined || y > -24 ? 'surface' : y > -46 ? 'hall' : y > -61 ? 'stair' : y > -75 ? 'loft' : 'cantor';
 
 export class Chart {
   private floor: Floor = 'surface';
@@ -162,8 +158,7 @@ export class Chart {
   }
 
   private dungeonPlaces(): Place[] {
-    const allowed = FLOOR_ROOMS[this.floor];
-    return UNDERCROFT_LAYOUT.rooms.filter((r) => allowed.includes(r.id) && r.id !== 'passage' && r.id !== 'reliquary' && (r.id !== 'supply' || G.dungeon?.doorOpen?.('supply'))).map((r) => ({
+    return UNDERCROFT_LAYOUT.rooms.filter((r) => charted(this.floor,r.id,openDoor) && r.id !== 'passage' && r.id !== 'reliquary').map((r) => ({
       id: r.id, x: r.anchor?.x ?? (r.min.x + r.max.x) / 2, z: r.anchor?.z ?? (r.min.z + r.max.z) / 2, y: r.floorY,
       name: r.id === 'landing' ? 'Sink landing' : r.name, kind: 'dungeon', floor: this.floor,
     }));
@@ -442,11 +437,10 @@ export class Chart {
   }
 
   private drawDungeon(c: CanvasRenderingContext2D) {
-    const allowed = FLOOR_ROOMS[this.floor];
     c.textAlign = 'center';
     c.font = '600 15px "Cormorant Garamond", Georgia, serif';
     for (const room of UNDERCROFT_LAYOUT.rooms) {
-      if (!allowed.includes(room.id) || (room.id === 'reliquary' && !G.dungeon?.doorOpen?.('door1')) || (room.id === 'supply' && !G.dungeon?.doorOpen?.('supply'))) continue;
+      if (!charted(this.floor,room.id,openDoor)) continue;
       const x = this.px(room.min.x), y = this.py(room.min.z);
       const w = (room.max.x - room.min.x) * this.scale, h = (room.max.z - room.min.z) * this.scale;
       c.fillStyle = room.id === 'descent' ? '#ae9d83' : '#c7b79b';
@@ -456,7 +450,7 @@ export class Chart {
       c.strokeRect(x, y, w, h);
     }
     for (const ramp of UNDERCROFT_LAYOUT.ramps) {
-      if (!allowed.includes(ramp.room)) continue;
+      if (!showsRamp(this.floor,ramp)) continue;
       const x0 = this.px(ramp.x0), x1 = this.px(ramp.x1), z0 = this.py(ramp.z0), z1 = this.py(ramp.z1);
       c.beginPath(); c.moveTo(x0, z0); c.lineTo(x1, z1);
       c.lineWidth = ramp.w * this.scale;
@@ -473,12 +467,13 @@ export class Chart {
       c.strokeStyle = '#604c3b'; c.lineWidth = 1; c.stroke();
     }
     for (const door of UNDERCROFT_LAYOUT.doors) {
-      if (snapFloor(door.y) !== this.floor || door.kind === 'secret') continue;
+      if (snapFloor(door.y) !== this.floor || (door.kind === 'secret' && !openDoor(door.id))) continue;
       const open = G.dungeon?.doorOpen?.(door.id);
       drawIcon(c, open ? 'next' : 'padlock', this.px(door.x), this.py(door.z), 17, open ? '#f1ddab' : '#f3d8ba');
     }
-    const rope = UNDERCROFT_LAYOUT.points.exit_rope;
-    if (this.floor === 'hall') drawIcon(c, 'w_whip', this.px(rope.x), this.py(rope.z), 19, '#faead0');
+    for(const rope of [UNDERCROFT_LAYOUT.points.exit_rope,UNDERCROFT_LAYOUT.points.exit_shortcut]){
+      if (charted(this.floor,rope.room,openDoor)) drawIcon(c,'w_whip',this.px(rope.x),this.py(rope.z),19,'#faead0');
+    }
   }
 
   private drawRoute(c: CanvasRenderingContext2D) {
@@ -489,7 +484,7 @@ export class Chart {
     let last: { x: number; z: number } | null = p && (G.dungeon?.inside ? snapFloor(p.y) : 'surface') === this.floor ? p : null;
     if (last) c.moveTo(this.px(last.x), this.py(last.z));
     for (const point of route.path) {
-      if ((point.floor ?? snapFloor(point.y)) !== this.floor) { last = null; continue; }
+      if (!showsTurn(this.floor,point)) { last = null; continue; }
       if (last) c.lineTo(this.px(point.x), this.py(point.z));
       else c.moveTo(this.px(point.x), this.py(point.z));
       last = point;
@@ -503,7 +498,7 @@ export class Chart {
     c.strokeStyle = ACCENT;
     c.stroke();
     c.setLineDash([]);
-    if ((route.next.floor ?? snapFloor(route.next.y)) === this.floor) drawIcon(c, 'p_quest', this.px(route.next.x), this.py(route.next.z), 20, '#fff0ba', '#594020');
+    if (showsTurn(this.floor,route.next)) drawIcon(c, 'p_quest', this.px(route.next.x), this.py(route.next.z), 20, '#fff0ba', '#594020');
   }
 
   private drawPlaces(c: CanvasRenderingContext2D) {
