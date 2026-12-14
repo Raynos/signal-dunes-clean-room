@@ -103,6 +103,13 @@ test('the Caller can recover a missed hook or an interrupted voyage after the fi
     resume('caller', [0]);
     expect(singer.callerUsableHere()).toBe(false);
     resume('hook', [0, 0]);
+    // The ground directly beneath the landing is sand for the whole cast.
+    G.motor.pos.y = 30;
+    expect(singer.callerUsableHere()).toBe(false);
+    expect(singer.useCaller()).toBe(false);
+    G.motor.pos.y = 1.45;
+    expect(singer.callerUsableHere()).toBe(true);
+    G.motor.pos.y = 0;
     expect(singer.callerUsableHere()).toBe(true);
     expect(singer.useCaller()).toBe(true);
     expect(singer.mode).toBe('called');

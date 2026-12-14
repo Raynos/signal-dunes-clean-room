@@ -1133,7 +1133,15 @@ async function fightMountain(s) {
   }
   if (core.d > (s.rider ? 70 : 62)) { await drive(s, core, 720, 'dash'); return; }
   if (s.stance !== 'ranged') {
-    if (!await phone.pad('swap')) throw new Error('The armed mount layout cannot draw the bow.');
+    // The first grounded frame on a moving rib can still show the Caller
+    // from the sand below. Wait for the touch arc to finish changing.
+    if (!await phone.pad('swap')) {
+      if (!hasHighGround) throw new Error('Cannot draw the bow during the climb.');
+      await delay(310);
+      const next = await read();
+      if (next.stance === 'ranged' || next.mountain?.support !== s.mountain.support) return;
+      if (!await phone.pad('swap')) throw new Error('Swap is still missing on the rib.');
+    }
     await delay(290);
     return;
   }

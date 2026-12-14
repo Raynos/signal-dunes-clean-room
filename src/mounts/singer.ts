@@ -455,7 +455,7 @@ export class Singer extends Actor {
   /** Plant the Caller at the player's feet (inventory / HUD). */
   useCaller(): boolean {
     const m = G.motor;
-    if (!m || G.dungeon?.inside || !this.callerAllowed() || !G.terrain?.isLooseSand(m.pos.x, m.pos.z)) return false;
+    if (!m || G.dungeon?.inside || !this.callerAllowed() || !this.onCallingSand(m.pos)) return false;
     if (this.firstFinaleCall && !this.canCallAt(m.pos.x, m.pos.z)) {
       G.events?.emit('ui:toast', { text: 'The Sink rim is too tight. Follow the compass to open sand before planting the Caller.', kind: 'warn' });
       return false;
@@ -474,7 +474,15 @@ export class Singer extends Actor {
     }
     if (!SINGER_TUNING.callerOnHold && !G.story?.has?.('sleeper_awake') && !this.undertowRecall) return false;
     if (this.firstFinaleCall && !this.canCallAt(m.pos.x, m.pos.z)) return false;
-    return this.callerAllowed() && !!G.terrain?.isLooseSand(m.pos.x, m.pos.z);
+    return this.callerAllowed() && this.onCallingSand(m.pos);
+  }
+
+  // The last frame of the grapple can precede the shoulder support flag.
+  // A loose patch 30 m below the rib would steal Swap on touch. Allow room
+  // for the wake and a step up the bank, never an overhead platform.
+  private onCallingSand(p: THREE.Vector3): boolean {
+    const t = G.terrain;
+    return !G.uzur?.onBoard && !!t?.isLooseSand(p.x, p.z) && Math.abs(p.y - t.heightAt(p.x, p.z)) <= 2;
   }
 
   private get undertowRecall(): boolean {
