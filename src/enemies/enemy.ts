@@ -25,6 +25,7 @@ import {
   ctx, enemies, fx, inBounds, inWater, inSleeper, inTownKeepOut, massifAt, massifNear, refreshCtx, rnd, rndRange, telegraph, yawTo,
 } from './util';
 import { brainFor } from './brains';
+import { skirtWreck, wreckTravel } from './wreck';
 
 export { enemies };
 
@@ -442,16 +443,18 @@ export class Enemy extends Actor {
 
   /** Steer toward (x, z) at `speed`, slowing inside `arrive` metres. Returns remaining distance. */
   moveTo(x: number, z: number, speed: number, arrive = 0.6): number {
-    const dx = x - this.pos.x, dz = z - this.pos.z;
+    const via = this.tag === WRECK && skirtWreck(this.pos.x, this.pos.z, x, z, this.radius);
+    const dx = (via ? via.x : x) - this.pos.x, dz = (via ? via.z : z) - this.pos.z;
     const d = Math.sqrt(dx * dx + dz * dz);
+    const remaining = via ? Math.hypot(x-this.pos.x, z-this.pos.z) : d;
     if (d < 0.05) {
       this.wantX = this.wantZ = 0;
-      return d;
+      return remaining;
     }
-    const s = d < arrive ? speed * (d / arrive) : speed;
+    const s = !via && d < arrive ? speed * (d / arrive) : speed;
     this.wantX = (dx / d) * s;
     this.wantZ = (dz / d) * s;
-    return d;
+    return remaining;
   }
 
   moveDir(yaw: number, speed: number): void {
@@ -691,6 +694,7 @@ export class Enemy extends Actor {
         if (ang > a.arc * 0.5 + Math.atan2(ctx.pRadius, d)) return false;
       }
     }
+    if (this.tag === WRECK && wreckTravel(this.pos.x,this.pos.z,ctx.px,ctx.pz,.14) < 1) return false;
     if (this.tag === MARROW_HOLD && marrowCover(this, ctx.px, ctx.py, ctx.pz)) return false;
     // The body entered the sweep. A dodge spends this contact just as a hit
     // would. It cannot catch the player on a later frame of the same edge.
@@ -1203,6 +1207,7 @@ export class Enemy extends Actor {
 
   /** Can this enemy step from (fx, fz) to (x, z)? */
   canStand(x: number, z: number, fx: number, fz: number): boolean {
+    if (this.tag === WRECK && wreckTravel(fx,fz,x,z,this.radius) < 1) return false;
     if (this.brain.blocked?.(this, x, z)) return false;
     if (this.tag === MARROW_HOLD && marrowBlocked(this, x, z)) return false;
     if (!inBounds(x, z, 2)) return false;

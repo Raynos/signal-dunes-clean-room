@@ -5,6 +5,8 @@ import { earthenware } from './lastwaterCeramics';
 import { type TimberPoint, plank, wagonWheel, waterCask } from './wreckWood';
 import { loomPanel } from './shelter';
 import { wreckStone } from './wreckShelters';
+import { CHASSIS, WRECK_WAGON_LAYOUT } from '../wreckOpening';
+export { WRECK_WAGON_LAYOUT } from '../wreckOpening';
 
 const timber = { surf: S.WOOD, color: 0x6f5034, color2: 0xa17e53, ground: null, round: true };
 const lashing = { surf: S.WOOD, color: 0x93754c, color2: 0xc3a577, ground: null, round: true };
@@ -243,8 +245,8 @@ function crashedWagon(A: Area, w: Wagon) {
   loadWagon(b,w);
   b.xf = current;
   detachedWheel(A,w);
-  // The old chassis box is still the one the first fight and pickup have used.
-  A.solid(w.x,A.h(w.x,w.z)+.7,w.z,.85,.7,1.4,w.yaw);
+  const { hx,hy,hz } = CHASSIS;
+  A.solid(w.x,A.h(w.x,w.z)+hy,w.z,hx,hy,hz,w.yaw);
 }
 
 function droppedCargo(A: Area, wx: number, wz: number) {
@@ -380,12 +382,6 @@ function splashAlongRoad(A: Area, wx: number, wz: number) {
   }
   rope(b,line,.014,true);
 }
-
-export const WRECK_WAGON_LAYOUT = [
-  { dx:1.6,dz:0,yaw:.5,lean:-.31,pitch:.116,seed:32410,load:'water',lost:1 },
-  { dx:-7,dz:9,yaw:2.2,lean:.26,pitch:.087,seed:6704,load:'salt',lost:-1 },
-  { dx:6,dz:14,yaw:-.6,lean:.36,pitch:.10,seed:527,load:'empty',lost:-1 },
-] as const satisfies readonly (Omit<Wagon,'x' | 'z'> & { dx: number; dz: number })[];
 
 export function drawWreckWagons(A: Area, x: number, z: number) {
   for (const {dx,dz,...w} of WRECK_WAGON_LAYOUT) crashedWagon(A,{...w,x:x+dx,z:z+dz});

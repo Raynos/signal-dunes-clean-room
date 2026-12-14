@@ -4195,21 +4195,29 @@ const atAxle=g=>g.actors.list.filter(a=>a.tag==='ms01_skitters'&&a.alive)
   .sort((a,b)=>a.pos.distanceToSquared(g.motor.pos)-b.pos.distanceToSquared(g.motor.pos));
 MEDIA_SHOTS.push({
   id:'play/axle',natural:true,keep:true,shake:true,
-  sequence:[1,42,74,96,120,138,154,169,185,202,217,236,250,264,283,306],
+  sequence:[1,42,74,96,120,138,154,169,185,202,217,236,250,264,283,295,306,316,326,338,357,378,412],
   async setup(M,A){
     const g=A.g;
     if(!await M.until(()=>atAxle(g).length===4,90))throw Error('Missing pack');
     this.start=g.time.frame;
     this.hits=[];
-    g.events.on('combat:hit',({target,amount})=>{
-      if(target===g.player)this.hits.push([g.time.frame-this.start,amount]);
+    this.alerts=[];
+    g.events.on('combat:hit',({target,amount,attacker})=>{
+      if(target===g.player)this.hits.push([g.time.frame-this.start,amount,attacker?.id]);
     });
     g.stage.update.push(dt=>{
       if(dt<=0)return;
       const f=g.time.frame-this.start;
       g.input.virtualMove(0,f>=42 && g.motor.pos.z>217.6?.72:0);
-      const e=atAxle(g).find(e=>e.mode==='combat');
-      if(e&&!g.combat.lockTarget)g.combat.lockOn(e);
+      const pack=atAxle(g), e=pack.find(e=>e.mode==='combat');
+      if(!this.free && e&&!g.combat.lockTarget)g.combat.lockOn(e);
+      const active=pack.find(e=>e.atkPh===1);
+      if(active){
+        const p=active.pos.clone();
+        p.y+=.31;
+        p.project(g.camera);
+        this.alerts.push([f,active.id,g.combat.lockTarget?.id,p.x,p.y,p.z,active.atk?.id]);
+      }
     });
   },
   async take(frame,M,A) {
@@ -4220,10 +4228,14 @@ MEDIA_SHOTS.push({
     if(frame===42 && (this.hits.length || pack.some(e=>e.mode!=='idle')))throw Error('Hostile before leaving spawn');
     if(frame===306 && !pack.some(e=>e.mode==='combat'))throw Error('No approach');
     return {frame,hp:g.rpg.hp,hits:this.hits,feet:g.motor.pos,locked:g.combat.lockTarget?.id,
+      alerts:this.alerts.splice(0),
       pack:pack.map(e=>({id:e.id,pos:e.pos,yaw:e.yaw,mode:e.mode,attack:e.atk?.id,
         phase:e.atkPh,act:e.pose.action,t:e.pose.actionT,tele:e.pose.telegraph}))};
   }
 });
+
+// Leave the camera untouched, with no target request.
+MEDIA_SHOTS.push({...MEDIA_SHOTS.find(s=>s.id==='play/axle'),id:'play/loose-axle',free:true});
 
 MEDIA_SHOTS.push({
   id:'proof/scavenger',natural:true,hud:false,

@@ -5,7 +5,8 @@ import { G } from '../../core/g';
 import type { AttackDef, Brain, Enemy } from '../enemy';
 import { WRECK } from '../director';
 import { addHazard } from '../hazards';
-import { fx, rnd, telegraph } from '../util';
+import { ctx, fx, rnd, telegraph } from '../util';
+import { wreckTravel } from '../wreck';
 import { attack, disengage, engage, looseSand, reachOf, spawnNear } from './common';
 
 const BITE = attack({
@@ -149,11 +150,15 @@ export const crawlerBrain: Brain = {
     }
     const tor = isTor(e);
     const main = tor ? HEADBUTT : BITE;
-    // Pounce from mid range (not torspawn: rocks do not fly).
-    if (!tor && !e.token && e.canAttack() && e.tdist > 3.5 && e.tdist < 7 && rnd() < dt * 0.8) {
+    // Walk round the cart before signalling a bite. A pounce needs room
+    // for the whole body. The jaws alone can reach a player beside the rail.
+    const reach = reachOf(e, main);
+    const clear = e.tag !== WRECK ||
+      wreckTravel(e.pos.x,e.pos.z,ctx.px,ctx.pz,e.tdist > reach ? e.radius : .23) === 1;
+    if (clear && !tor && !e.token && e.canAttack() && e.tdist > 3.5 && e.tdist < 7 && rnd() < dt * 0.8) {
       if (e.startAttack(POUNCE)) return;
     }
-    const r = engage(e, 'melee', reachOf(e, main), run, dt);
+    const r = engage(e, 'melee', clear ? reach : -1, run, dt);
     if (r === 'ready') {
       let a: AttackDef = main;
       if (tor && rnd() < 0.45) a = ROCKSLAM;
@@ -186,9 +191,12 @@ export const crawlerBrain: Brain = {
     if (a === ROCKSLAM && ev === 'active') fx('stone_chips', e.atkX, e.groundY, e.atkZ, 1);
     if (a === POUNCE && ev === 'active') {
       fx('sand_puff', e.pos.x, e.groundY, e.pos.z, 0.6);
+      const length = a.lunge!;
+      const span = e.tag !== WRECK ? 1 : wreckTravel(e.pos.x,e.pos.z,
+        e.pos.x-Math.sin(e.atkYaw)*length,e.pos.z-Math.cos(e.atkYaw)*length,e.radius);
       if (isSkitter(e)) G.wakes?.cut({
         source: e.id, kind: 'shallow', x: e.pos.x, z: e.pos.z, yaw: e.atkYaw,
-        length: a.lunge!, speed: a.lunge! * e.atkSpeed / a.active, width: 1.5, height: 0.24, linger: 1.6,
+        length: length * span, speed: length * e.atkSpeed / a.active, width: 1.5, height: 0.24, linger: 1.6,
       });
     }
   },
