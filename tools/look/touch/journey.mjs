@@ -128,7 +128,8 @@ try {
   if (options.verifyMenus) await menus();
   const begin = Date.now();
   let pending = '';
-  let progressAt = Date.now();
+  let progressAt = Date.now(), lastRoadHit = 0;
+  const lowestLife = new Map();
   let bestDistance = Infinity;
   let reached = false;
   while (!interrupted && Date.now() - begin < Number(options.seconds) * 1000) {
@@ -176,7 +177,19 @@ try {
       if (stage !== lastProgress) await phone.screenshot(`step-${String(Math.round((Date.now() - begin) / 1000)).padStart(4, '0')}-${s.step ?? s.panel}`);
       lastProgress = stage;
     }
-    const stallSeconds = s.rider && s.boss?.phase === 2 && options['ram-chest'] ? 95 : 52;
+    // Packs can interrupt the homeward route. Give the pilot time to
+    // finish an actual fight without hiding a turn loop or a missed pin.
+    if (s.inCombat && !s.boss && s.requirement?.kind !== 'kill') {
+      for (const e of s.enemy) {
+        if (e.mode !== 'combat' || e.d > 18) continue;
+        const hp = Math.ceil(e.hp);
+        const low = lowestLife.get(e.id);
+        if (low !== undefined && hp < low) lastRoadHit = Date.now();
+        if (low === undefined || hp < low) lowestLife.set(e.id, hp);
+      }
+    }
+    const roadAllowance = Math.min(35, Math.max(0, (lastRoadHit - progressAt) / 1000));
+    const stallSeconds = s.rider && s.boss?.phase === 2 && options['ram-chest'] ? 95 : Math.ceil(52 + roadAllowance);
     if (Date.now() - progressAt > stallSeconds * 1000) throw new Error(`No quest progress across ${stallSeconds} seconds at ${s.step}: ${s.objective ?? ''}.`);
     if (s.panel) await modal(s);
     else await step(s);
