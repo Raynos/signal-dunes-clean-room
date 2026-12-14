@@ -24,6 +24,16 @@ The ledger shows **26m 35s of total play, zero falls, one road rescue and five v
 
 The second trace starts later, with the wagon already moving and 57.7 seconds on its clock. The landscape pilot used a mounted charge and reached the Heart with 283 health. It recorded zero rescues. Earlier attempts stalled in the courtyard, at the dungeon return and beside the last foreleg. The first two exposed missing navigation choices in the pilot. Even with those fixed the mount can lose the line on a moving foreleg. The [earlier full game](../r51/README.md) also stopped during the leg fight.
 
+## The other rib
+
+[The left rib at full size](left-rib.jpg) · [Landscape trace](left-rib.jsonl.gz) · [Reload](reload.jsonl.gz)
+
+![The Sleeper rising at the rim, the left rib, the final ledges and the ending opened after a browser reload](left-rib.jpg)
+
+A further landscape run on `485b8ee` started with the same pre-evacuation save as portrait. It used a mounted charge and 56 bow actions. The left rib carried the courier into the last climb with 334 health. The courier crossed the gap with the same 334 health, reached Imra and watched the credits roll. A browser reload and Continue reopened the matching record at the town rest with **28m 04s, zero falls, zero rescues and five vistas**. In a previous landscape attempt the browser was closed after reaching the record, before confirming the return. Only the completed run is used here.
+
+To repeat this route, use the command below with a fresh session, `--orientation landscape`, a separate output folder and the additional `--ram-legs` flag. Then run it again in the same session with `--reload` in place of `--seed` and its path. Use another output folder to preserve the first trace.
+
 ## Repeat the check
 
 Run `node tools/look/touch/verify-finale.mjs` from the repository root. It checks the earned starting section, the order and count of the recorded actions, absence of deaths and pilot stops, support on the gap and matching completion records. To replay from the same save, serve the recorded game build and use an empty browser profile.
