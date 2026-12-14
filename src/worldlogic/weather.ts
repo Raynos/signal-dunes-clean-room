@@ -1,5 +1,7 @@
 // A local desert day continues underneath authored light and weather.
 import { G } from '../core/g';
+import { GLASS_CONDUCTOR_TIP } from '../world/spireAccess';
+import { QUEST_SITES } from './sites';
 import { MOODS, setMood, type Mood } from '../render/atmosphere';
 
 export type WeatherKind = 'clear' | 'wind' | 'storm' | 'lightning';
@@ -164,7 +166,10 @@ export class Weather {
     const y = G.terrain?.heightAt?.(x, z) ?? 0;
     const ev = G.events;
     if (!ev) return;
-    ev.emit('fx:spawn', { kind: 'spark', x, y: y + 1, z, scale: 6, color: 0xcfe6ff });
+    const rod=QUEST_SITES.some(p=>p.kind==='spire_conductor'&&x===p.x&&z===p.z);
+    const contact=y+(rod?GLASS_CONDUCTOR_TIP:.12);
+    ev.emit('fx:spawn',{kind:'sky_fork',x,y:contact,z});
+    ev.emit('fx:spawn', { kind: 'spark', x, y: rod?contact:y+1, z, scale: 6, color: 0xcfe6ff });
     ev.emit('fx:spawn', { kind: 'shock', x, y, z, scale: near ? 1.6 : 1 });
     if (near) ev.emit('camera:shake', { amount: 0.25, duration: 0.4, x, y, z });
     this.emitting = true;

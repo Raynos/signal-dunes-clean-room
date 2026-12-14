@@ -4,6 +4,7 @@ export const SPIRE_PLATFORM_RISE = 0.9;
 export const SPIRE_MIDDLE_RISE = 0.7;
 export const SPIRE_STAIR_DEPTH = 0.4;
 export const SPIRE_STAIR_WIDTH = 3.05;
+export const GLASS_CONDUCTOR_TIP = 5.45;
 export const SPIRE_OUTER_KEY_REACH = 5.4;
 export const PULPIT_TOP = MASSIFS.find(({ id }) => id === 'mesa_pulpit')!.top;
 

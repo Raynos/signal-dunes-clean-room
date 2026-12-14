@@ -2736,3 +2736,45 @@ MEDIA_SHOTS.push({
       lamps:U.uHearth.value.slice(2,2+U.uOilCount.value).map(p=>p.toArray())};
   },
 });
+
+// Fixed placements to inspect all three groundings. Exercise the real key,
+// lever, 2.4 second connection, weather strike and quest completion.
+for(const [index,side] of ['west','east','south'].entries())MEDIA_SHOTS.push({
+  id:'proof/ground-'+side,hour:'dusk',keep:true,story:'main_06_third_voice:strike',
+  sequence:['key','lever','half','reach','flare','wind','across'],
+  async setup(M,A){
+    const g=A.g;
+    A.story(this.story);A.clear();A.god(true);
+    if(g.singer.mode==='called')g.singer.dismiss();
+    for(let j=1;j<=3;j++)g.story.set('set:glass_conductor_'+j);
+    if(!g.rpg.hasItem('voice_key_glass'))g.rpg.addItem('voice_key_glass');
+    const {GLASS_ACCESS,GLASS_CONDUCTOR_TIP}=await import('/src/world/spireAccess.ts');
+    const {x,z}=GLASS_ACCESS.centre, socket=GLASS_ACCESS.socket;
+    A.place(socket.x,socket.z,A.face(socket.x,socket.z,x,z));
+    await M.step(18);
+    if(!g.interact.use('spire_glass'))throw Error('Key refused');
+    const site=g.interact.get('ground_'+side+'_conductor');
+    const a=this.angle=Math.atan2(site.x-x,site.z-z);
+    this.tip=[site.x,g.terrain.heightAt(site.x,site.z)+GLASS_CONDUCTOR_TIP,site.z];
+    this.place=[site.x+1.9*Math.sin(a)-1.34*Math.cos(a),site.z+1.9*Math.cos(a)+1.34*Math.sin(a)];
+    A.place(...this.place,a);
+    g.cam.snap(a,.24);
+    await M.step(24);
+    this.strokes=[];
+    this.off=g.events.on('fx:spawn',e=>{if(e.kind==='sky_fork')this.strokes.push([e.x,e.y,e.z]);});
+  },
+  async take(key,M,A){
+    const g=A.g;
+    if(key==='lever'&&!g.interact.use('ground_'+side+'_conductor'))throw Error('Lever refused');
+    if(key==='across'){
+      const p=g.motor.pos,x=p.x-Math.sin(this.angle+.13)*63,z=p.z-Math.cos(this.angle+.13)*63;
+      g.weather.strike(x,z,false);
+    }
+    await M.step(({key:1,lever:5,half:66,reach:67,flare:10,wind:30,across:4})[key]);
+    const via=g.story.get('glass_grounded_via'),grounded=g.story.has('glass_grounded');
+    if(key==='across')this.off();
+    if(key==='flare'&&(!grounded||g.quests.status('main_06_third_voice')!=='done'||via!==index+1||!this.strokes.some(s=>s.every((n,i)=>Math.abs(n-this.tip[i])<.001))))
+      throw Error('Strike missed the '+side+' conductor');
+    return {side,via,grounded,tip:this.tip,strokes:this.strokes.slice(),status:g.quests.status('main_06_third_voice')};
+  },
+});

@@ -22,6 +22,7 @@ class Thread {
   readonly lift=new Float32Array(STEPS+1);
   conductor?:Readonly<Vec3Like>;
   echo=false;
+  storm=false;
   life=0;
   duration=0;
   phase=0;
@@ -71,10 +72,22 @@ export class StrikeLines {
     best.from.set(x,y,z);
     best.to.set(tx,ty,tz);
     best.echo=echo;
+    best.storm=false;
     best.life=best.duration=echo ? .52:.28;
     best.phase=(G.time.now*83)%13+x+ty;
     best.conductor=echo?undefined:conductor;
     if(!echo)best.shape();
+    return best;
+  }
+
+  /** A distant weather stroke has a long, leaning channel. Never let
+   * a sky fork replace the hand or circle of a live encounter. */
+  weather(x:number,y:number,z:number){
+    if((G.ui?.settings?.flash??1)<=0||!this.threads.some(t=>t.life<=0))return;
+    const a=x*.17+z*.24+G.time.now*.28;
+    const t=this.add(false,x+17*Math.sin(a),y+112,z+16*Math.cos(a),x,y,z);
+    t.storm=true;
+    t.life=t.duration=.38;
   }
 
   private join(width:number){
@@ -120,12 +133,13 @@ export class StrikeLines {
   private arc(t:Thread,d:number,now:number,pulse:number,flash:number,reduced:boolean){
     const sky=t.from.y-t.to.y>11;
     const ground=!t.conductor&&!sky;
-    const swing=(sky ? 1.43 : Math.min(.46,d*.072))*(reduced ? .46 : 1)*(.79+.21*pulse);
+    const swing=(t.storm?10.84:sky ? 1.43 : Math.min(.46,d*.072))*(reduced ? .46 : 1)*(.79+.21*pulse);
     const glow=1+flash*(sky?1.28:.74)*(1-now);
-    const width=(sky ? .026 : ground ? .026 : .019)*(.54+.46*pulse);
+    const span=t.storm?Math.min(1,Math.max(.16,t.to.distanceTo(G.camera?.position??G.motor.pos)/155)):1;
+    const width=(t.storm ? .12*span : sky||ground ? .026 : .019)*(.54+.46*pulse);
     const pool=FIRE_LIGHT.uDischarge.value;
     if(sky&&flash>0){
-      const power=8.6*flash*(1-now)**1.83;
+      const power=(t.storm?5.7:8.6)*flash*(1-now)**1.83;
       if(power>pool.w)pool.set(t.to.x,t.to.y+.83,t.to.z,power);
     }
     // Two axes fixed to the path. Only the width faces the camera.
@@ -135,9 +149,11 @@ export class StrikeLines {
     up.crossVectors(across,axis).normalize();
     if(up.y<0)up.negate();
     for(let i=0;i<=STEPS;i++){
-      const u=i/STEPS,p=path[i];
+      // Concentrate the sky samples near the final few metres so the
+      // channel keeps its elbows all the way down to the bronze cap.
+      const f=i/STEPS,u=t.storm?f*(2-f):f,p=path[i];
       p.lerpVectors(t.from,t.to,u);
-      const bend=sky?swing*(1-.34*u):swing;
+      const bend=t.storm?swing*(1-f)**.57:sky?swing*(1-.34*u):swing;
       p.addScaledVector(across,bend*t.bend[i]);
       p.addScaledVector(up,bend*t.lift[i]*(sky?1.14:.68));
       if(ground&&i&&i<STEPS){
@@ -154,9 +170,10 @@ export class StrikeLines {
       // crosses the marked joint. Keep the open flank dark.
       const phase=t.phase+k*7.23;
       const root=path[5+6*k+Math.round(Math.cos(phase)*2)];
-      const ahead=sky ? 1.52+Math.cos(phase) : Math.min(1.58,d*(.11+.057*Math.cos(phase)));
-      const spread=(k&1?-1:1)*swing*(1.44+.59*Math.sin(phase*1.78));
-      const rise=swing*(ground?1.14:(sky?1.8:.87)*Math.sin(phase));
+      const height=t.storm?Math.min(1,Math.max(0,(root.y-t.to.y)/32)):1;
+      const ahead=sky ? (t.storm?9*height:1)*(1.52+Math.cos(phase)) : Math.min(1.58,d*(.11+.057*Math.cos(phase)));
+      const spread=(k&1?-1:1)*swing*(1.44+.59*Math.sin(phase*1.78))*height;
+      const rise=swing*(ground?1.14:(sky?1.8:.87)*Math.sin(phase))*height;
       for(let i=0;i<=TAIL;i++){
         const u=i/TAIL,fray=Math.sin(u*3.14159);
         twig.copy(root).addScaledVector(axis,ahead*(u+.089*fray*Math.sin(phase+7.52*i)))
@@ -167,7 +184,7 @@ export class StrikeLines {
       }
       if(sky)for(let j=0;j<5;j++){
         const u=j/4;
-        spur.copy(fork).addScaledVector(axis,-u*(.25+.22*k))
+        spur.copy(fork).addScaledVector(axis,-u*(.25+.22*k)*(t.storm?8:1))
           .addScaledVector(across,.41*spread*u+.094*Math.sin(j*8)*u)
           .addScaledVector(up,-rise*.52*u+.24*Math.sin(j*4.3));
         this.section(spur,width*(.43-.31*u),pulse*(1-u),glow,j===0);

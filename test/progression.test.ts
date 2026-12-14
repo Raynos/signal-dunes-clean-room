@@ -14,6 +14,7 @@ import { RECIPES } from '../src/rpg/crafting';
 import { MAIN_QUEST } from '../src/quests/content/mainQuest';
 import { runAction } from '../src/quests/runtime';
 import { SIGNAL_BURST, signalBurst } from '../src/rpg/moves';
+import { GLASS_CONDUCTOR_TIP } from '../src/world/spireAccess';
 import { POI, SPIRE_IDS } from '../src/world/zone';
 import { Discovery } from '../src/worldlogic/discovery';
 import { Dialogue } from '../src/quests/dialogue';
@@ -339,7 +340,7 @@ test('a saved practice score keeps its post out of play and counts the other two
   expect(G.quests.objectiveDone(quest, 0)).toBe(true);
 });
 
-test('Glass waits at the key, saves the chosen conductor, and strikes that end after a reload', () => {
+test.each(['west','east','south'])('Glass waits at the key, saves the %s conductor, and strikes that end after a reload', side => {
   const quest = 'main_06_third_voice';
   G.quests.register(MAIN_QUEST);
   G.quests.deserialize({ v: 2, quests: [{ id: quest, stepId: 'strike', status: 'active' }] });
@@ -347,16 +348,18 @@ test('Glass waits at the key, saves the chosen conductor, and strikes that end a
   const interact = G.interact = new Interactables();
   const gate = new QuestGate();
   const weather = new Weather();
-  const strike = vi.spyOn(weather, 'strike').mockImplementation(() => {});
+  const strike = vi.spyOn(weather, 'strike');
+  const strokes:number[][]=[];
+  G.events.on('fx:spawn',e=>{if(e.kind==='sky_fork')strokes.push([e.x,e.y,e.z]);});
   const world = new WorldScript(interact, gate, weather, new Discovery());
   expect(interact.use('ground_east_conductor')).toBe(false);
   expect(interact.use('spire_glass')).toBe(true);
   world.update(3);
   expect(strike).not.toHaveBeenCalled();
-  const handle = interact.get('ground_east_conductor')!;
+  const handle = interact.get('ground_'+side+'_conductor')!;
   expect(interact.use(handle)).toBe(true);
-  expect(interact.use('ground_west_conductor')).toBe(false);
-  expect(G.story.get('glass_grounded_via')).toBe(2);
+  expect(interact.use(side==='west'?'ground_south_conductor':'ground_west_conductor')).toBe(false);
+  expect(G.story.get('glass_grounded_via')).toBe(['west','east','south'].indexOf(side)+1);
   world.dispose();
   const restored = new WorldScript(interact, gate, weather, new Discovery());
   restored.update(1);
@@ -364,6 +367,10 @@ test('Glass waits at the key, saves the chosen conductor, and strikes that end a
   expect(strike).not.toHaveBeenCalled();
   restored.update(1.5);
   expect(strike).toHaveBeenCalledExactlyOnceWith(handle.x, handle.z, true);
+  const y=G.terrain?.heightAt?.(handle.x,handle.z)??0;
+  expect(strokes).toEqual([[handle.x,y+GLASS_CONDUCTOR_TIP,handle.z]]);
+  weather.strike(handle.x+2,handle.z,false);
+  expect(strokes[1][1]).toBeCloseTo((G.terrain?.heightAt?.(handle.x+2,handle.z)??0)+.12);
   expect(G.quests.status(quest)).toBe('done');
   restored.dispose();
   gate.dispose();

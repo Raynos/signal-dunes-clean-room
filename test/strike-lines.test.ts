@@ -78,3 +78,24 @@ it('bounds simultaneous branches, then reuses the same geometry for a Listener a
   expect(geo.drawRange.count).toBe(18*18);
   expect(light.w).toBe(0);
 });
+
+it('connects a distant weather stroke without displacing a live palm from a full pool',()=>{
+  const {lines,centre}=setup();
+  lines.weather(47,1.23,-50);
+  lines.update(.4);
+  expect(centre(32).distanceTo(new Vector3(47,1.23,-50))).toBeLessThan(1e-4);
+  lines.update(.01);
+  for(let i=0;i<12;i++)lines.add(false,4,4,-2,5,.18,0,new Vector3(4,4,-2));
+  lines.weather(12,3,64);
+  lines.update(.01);
+  expect(light.w).toBe(0);
+  expect(centre(0).x).toBeCloseTo(4);
+});
+
+it('leaves off the weather flash when flashing light is disabled',()=>{
+  const {lines}=setup(false,0);
+  lines.weather(20,0,110);
+  lines.update(.01);
+  expect(lines.mesh.visible).toBe(false);
+  expect(light.w).toBe(0);
+});

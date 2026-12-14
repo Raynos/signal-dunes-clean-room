@@ -892,6 +892,9 @@ export class Fx {
       case 'uzur_spire':
         this.mountainSignal.answer(x,y,z,s);
         break;
+      case 'sky_fork':
+        this.strikeLines.weather(x,y,z);
+        break;
       case 'prism_arc':
       case 'echo_cord':
         if (e.tx !== undefined && e.ty !== undefined && e.tz !== undefined) {
