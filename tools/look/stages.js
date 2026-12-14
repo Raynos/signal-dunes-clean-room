@@ -3813,6 +3813,31 @@ MEDIA_SHOTS.push({
     if(!await M.freezeWhen(()=>this.start!==undefined,1200))throw Error('Missed hook');
     const changes=this.changes=[],h=s.headPos,foot=h.clone();
     this.margin=Infinity;
+    // Measure the line as well as the cloth. At the bridge a 29 m
+    // length of hemp can pass close even with both ends out of sight.
+    const cloth=g.scene.children.filter(m=>m.name.startsWith('Salt road • silk '));
+    if(cloth.length!==6)throw Error('Missing wind kites');
+    this.closest={camera:Infinity,rider:Infinity,head:Infinity};
+    const samples={camera:g.camera.position,rider:g.motor.pos,head:h};
+    const a=foot.clone(),b=foot.clone(),c=foot.clone();
+    g.stage.late.push(()=>{
+      if(this.finished||!s.riding)return;
+      for(const mesh of cloth){
+        if(mesh.position.distanceToSquared(h)>70**2)continue;
+        const geo=mesh.geometry,xyz=geo.attributes.position,index=geo.index.array;
+        for(const [key,world] of Object.entries(samples)){
+          c.copy(world).sub(mesh.position);
+          let closest=this.closest[key]**2;
+          for(let j=0;j<index.length;j++){
+            a.fromBufferAttribute(xyz,index[j]).sub(c);
+            b.fromBufferAttribute(xyz,index[j%3===2?j-2:j+1]).sub(c).sub(a);
+            const u=Math.min(1,Math.max(0,-a.dot(b)/(b.lengthSq()||1)));
+            closest=Math.min(closest,a.addScaledVector(b,u).lengthSq());
+          }
+          this.closest[key]=Math.sqrt(closest);
+        }
+      }
+    });
     this.gap=0;
     this.flips=0;
     let next=0,surge=false;
@@ -3851,10 +3876,12 @@ MEDIA_SHOTS.push({
     await M.step(Math.max(0,this.start+frame-g.time.frame));
     if(frame===this.sequence.at(-1)){
       if(!this.finished||this.finished-this.ride>24*60)throw Error('Missed the shore');
+      const {camera,rider,head}=this.closest;
+      if(camera<2||rider<2||head<3.6)throw Error('Silk too close '+JSON.stringify(this.closest));
       if(!this.surfaced||this.gap>.001)throw Error('Separated from the Singer by '+this.gap);
       if(this.margin<8||this.flips>24)throw Error('Unsafe turn or repeated Surge');
     }
-    return {frame,step:g.quests.currentStep('main_05_undertow')?.id,rider:g.motor.pos.toArray(),head:s.headPos.toArray(),gap:this.gap,
+    return {frame,step:g.quests.currentStep('main_05_undertow')?.id,rider:g.motor.pos.toArray(),head:s.headPos.toArray(),gap:this.gap,closest:{...this.closest},
       start:this.ride,end:this.finished,margin:this.margin,changes:this.changes,surge:s.surging,flips:this.flips,stamina:s.stamina,
       yaw:g.cam.yaw,heading:s.heading};
   }
