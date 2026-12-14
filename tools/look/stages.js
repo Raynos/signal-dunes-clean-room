@@ -4927,3 +4927,19 @@ MEDIA_SHOTS.push({
     return {active,visible:mesh.visible,at:at.toArray(),wanted:[x,y,z],gap:at.distanceTo(g.motor.pos.clone().set(x,y,z))};
   },
 });
+
+MEDIA_SHOTS.push({
+  id:'proof/landmark-approaches', hour:'noon',
+  sequence:['aerie_nest','plain_flag','courier_ledger','race_notches','vigil_bell','survey_rubbing','braided_fall','cutter_spear_rack','old_salt_trace','full_cistern','proved_jezail'],
+  async setup(M,A) {
+    await MEDIA_SHOTS.find(s=>s.id==='proof/keepsakes').setup(M,A);
+  },
+  async take(key,M,A) {
+    const g=A.g,m=g.sideScenes.markers.find(m=>m.model===key),{x,z}=m;
+    const y=g.terrain.heightAt(x,z);
+    A.place(x+4,z-4,0);
+    M.cam({pos:[x,y+11,z+.01],at:[x,y,z],fov:54});
+    await M.step(11);
+    return {pos:[x,y,z],mesh:g.scene.getObjectByName(key).visible};
+  }
+});

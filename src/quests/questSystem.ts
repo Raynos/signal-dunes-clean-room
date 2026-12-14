@@ -676,7 +676,11 @@ export class QuestSystem {
             if (seen.includes(id)) continue;
             seen.push(id);
           }
+          if (this.objDone(st, list, i)) continue;
           this.bump(st, list, i, 1);
+          // A multi-stop search can spend minutes between finds. Persist
+          // each one even when taking it changes no inventory or XP.
+          if (!this.defs.get(st.id)?.transient) G.rpg?.requestSave?.();
         }
       }
     }

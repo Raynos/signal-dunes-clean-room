@@ -10,6 +10,7 @@ import { sinkOpen } from '../sinkMouth';
 import { sinkScreen } from './sinkStair';
 import { sinkRim } from './sink';
 import { dryingRack } from './fossil';
+import { hollowStandard, looseEgg } from './roostClutch';
 import { groundingRod } from './groundingRod';
 import { ERG_ACCESS, MARROW_ACCESS, marrowLandings, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
 import { POI, ROADS } from '../zone';
@@ -229,13 +230,23 @@ function smallSite(A: Area, it: { id: string; kind: string; x: number; y: number
       b.cyl(x, y - 0.3, z, 1.4, 1.5, 1.2, { seg: 16, color: STONE, surf: S.STONE, ground: y, open: true });
       b.cyl(x, y - 0.3, z, 1.25, 1.35, 0.20, { seg: 16, color: STONE_D, surf: S.STONE, ground: y });
       break;
-    case 'burn': banner(A, x, z, 7, 0x8f1f1a, { accent: 0x1c1512, yaw: i, len: 3.4, width: 1.6 }); break;
+    case 'burn': {
+      // Keep the mast and its original collision when the cloth burns away.
+      b.frame(x, y, z, i, () => {
+        b.cyl(0,-.4,0,.04,.07,7.4,{color:PAL.woodDark,surf:S.WOOD,seg:6,ground:y});
+        b.beam(-.08,6.88,0,1.72,6.88,0,.03,{color:PAL.woodDark,surf:S.WOOD,ground:null});
+        b.cyl(0,7,0,0,.06,.16,{color:PAL.brass,surf:S.METAL,seg:5,ground:null});
+        for (const u of [.095,1.57]) b.box(u,6.74,0,.061,.18,.068,{color:0x472720,surf:S.CLOTH,ground:null});
+      });
+      A.post(x,y,z,7,.09);
+      return hollowStandard(x,y,z,i);
+    }
     case 'stake': b.beam(x, y - 0.3, z, x + 0.1, y + 1.7, z, 0.07, { color: PAL.woodPale, surf: S.WOOD, ground: y }); b.box(x + 0.1, y + 1.3, z, 0.5, 0.3, 0.02, { color: PAL.madder, surf: S.CLOTH, double: true, sway: 0.6, ground: null }); break;
     case 'cut': dryingRack(A,x,z,i); break;
     case 'take':
       if (it.id.startsWith('kite_egg')) {
         for (let k = 0; k < 9; k++) { const a = k * 0.7; b.beam(x + Math.sin(a) * 0.7, y + 0.1, z + Math.cos(a) * 0.7, x + Math.sin(a + 2.2) * 0.75, y + 0.28, z + Math.cos(a + 2.2) * 0.75, 0.05, { color: PAL.frondDead, surf: S.WOOD, ground: null }); }
-        b.add(new THREE.SphereGeometry(0.24, 8, 6), M(x, y + 0.36, z, 0, 0, 0, [1, 1.3, 1]), { color: 0xe8e0c8, color2: 0xa8c0b0, surf: S.BONE, ground: null });
+        return looseEgg(it.id, x, y, z);
       }
       break;
     case 'sit': rug(A, x, z, 1.6, 2.2, i, [PAL.cream, PAL.indigo]); lanternBody(b, x + 1.1, y + 0.25, z + 0.4, 1.2); break;
@@ -290,6 +301,7 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
 
   // rest camps
   const palettes: [number, number][] = [[PAL.cream, PAL.madder], [PAL.cream, PAL.indigo], [PAL.saffron, PAL.teal], [PAL.cream, PAL.sage]];
+  const keepsakes: (() => THREE.Mesh)[] = [];
   let ci = 0;
   for (const it of ((G.interact as any)?.list ?? []) as { id: string; kind: string; x: number; y: number; z: number }[]) {
     if (it.kind === 'campfire') {
@@ -319,7 +331,8 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
       });
       continue;
     }
-    smallSite(A, it, ++ci);
+    const item = smallSite(A, it, ++ci);
+    if (item) keepsakes.push(item);
   }
   for (const { x, z, height } of CRADLE_CAIRNS) cairn(A, x, z, height, PAL.cream);
   const group = A.finish(parent);
@@ -327,10 +340,12 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
   const screen=sinkScreen(A,props.material);
   group.traverse((o) => { (o as THREE.Mesh).frustumCulled = false; });
   group.add(screen);
+  for (const update of keepsakes) group.add(update());
 
   return {
     update(dt: number) {
       screen.visible=sinkOpen();
+      for (const update of keepsakes) update();
       G.fx?.wheelDrift(spokes.x, spokes.z, dt);
       for (const s of lit) s.update(!!G.story?.spireLit?.(s.id),dt,G.time.now,G.camera?.position,!!G.ui?.settings?.reduceMotion,
         G.ui?.settings?.flash,G.worldState?.lesson?.foundationExposed);

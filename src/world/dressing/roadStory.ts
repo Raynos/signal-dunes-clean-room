@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { G } from '../../core/g';
 import { addStaticBox } from '../../core/physics';
 import { TOWN } from '../zone';
+import { lineNest } from './roostClutch';
 import type { Happenings } from '../../quests/happenings';
 import { CaravanEvent } from '../../quests/caravanEvent';
 import type { SideScenes } from '../../worldlogic/sideScenes';
@@ -128,9 +129,9 @@ function makeAftermath(kind: string): THREE.Mesh {
 function landmark(kind: string): THREE.Mesh {
   return geometry(kind, (b) => {
     if (kind === 'race_notches') {
-      b.box(0, 0.06, 0, 0.58, 1.1, 0.10, { ...wood, rz: 0.12 });
+      b.box(0, -.10, 0, .64, 1.26, .11, wood);
       for (let row = 0; row < 3; row++) for (let i = 0; i < 4; i++) {
-        b.box((i - 1.5) * 0.085 + 0.09 * (2 - row), 0.48 + row * 0.17, 0.059, 0.013, 0.11, 0.007,
+        b.box((i - 1.5) * .104 + .016, .48 + row * .17, .056, .016, .11, .007,
           { color: PAL.cream, surf: S.WOOD, ground: null, rz: 0.08 + 0.08 * row });
       }
     } else if (kind === 'braided_fall' || kind === 'old_salt_trace') {
@@ -160,15 +161,7 @@ function landmark(kind: string): THREE.Mesh {
       b.beam(-0.36, 2.79, -0.21, 0.88, 2.92, -0.20, 0.027, wood);
       rag(b, 0.28, 2.87, -0.20, 0.95, 1.28, 0xc1ad8d, 0.40);
     } else if (kind === 'aerie_nest') {
-      for (let i = 0; i < 19; i++) {
-        const a = i * 1.778;
-        b.beam(Math.cos(a) * 0.65, 0.08, Math.sin(a) * 0.58, Math.cos(a + 1.56) * 0.56, 0.2, Math.sin(a + 1.56) * 0.69,
-          0.026, { color: 0x94805a, color2: PAL.rope, surf: S.WOOD, round: true, ground: null });
-      }
-      for (const [x, z] of [[0.16, 0.19], [-0.16, 0.19], [0.02, -0.26]]) {
-        b.add(new THREE.SphereGeometry(0.164, 18, 10), M(x, 0.25, z, x * 2, 0.13, x * 2.5, [0.9, 1.39, 0.9]),
-          { color: 0xbbaea0, color2: 0xe6dac5, surf: S.BONE, ground: null, tint: 0.04 });
-      }
+      lineNest(b);
     } else if (kind === 'vigil_bell') {
       b.beam(-0.9, -0.19, 0, -0.77, 2.58, 0.1, 0.064, wood);
       b.beam(0.9, -0.16, 0, 0.77, 2.58, 0.1, 0.064, wood);

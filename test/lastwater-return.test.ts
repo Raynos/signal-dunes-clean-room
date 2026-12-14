@@ -9,6 +9,10 @@ import { loadGame, registerSave, saveGame, setWorldStamp } from '../src/rpg/save
 import { initQuests } from '../src/quests';
 import { MAIN_QUEST } from '../src/quests/content/mainQuest';
 import { mainChapterGold } from '../src/quests/xp';
+import { hollowStandard, looseEgg } from '../src/world/dressing/roostClutch';
+import { SideScenes } from '../src/worldlogic/sideScenes';
+import { Interactables } from '../src/worldlogic/interact';
+import { Routes } from '../src/worldlogic/routes';
 
 const final = 'main_10_long_signal';
 const cast = ['rahe', 'onnoway', 'imra'];
@@ -122,4 +126,74 @@ for (const rescued of [false, true]) {
       expect(G.rpg.serialize()).toEqual(earned);
       expect(completed).toEqual([final]);
     });
+}
+
+function talkThrough(npc: string, label: string) {
+  expect(G.dialog.start(npc)).toBe(true);
+  const choice = G.dialog.current!.choices.findIndex(c => c.text === label);
+  expect(choice, label).toBeGreaterThanOrEqual(0);
+  G.dialog.choose(choice);
+  for (let n = 0; n < 10 && G.dialog.current?.choices.length === 1; n++) G.dialog.advance();
+  G.dialog.close();
+}
+
+for (const after of [false, true]) {
+  it('returns four marked eggs and a plain flag across page hides ' + (after ? 'after the fall' : 'before the fall'), () => {
+    const eggs = 'side_kite_eggs', flag = 'side_hole_in_flag';
+    const sites = ['kite_egg_skull','kite_egg_ribs','kite_egg_hull','kite_egg_den'];
+    const objects = sites.map((s,i) => looseEgg(s,2*i,0,0));
+    const colors = () => objects.map(show => show().visible);
+    const banner = hollowStandard(2,0,1,0);
+    const take = (id:string) => G.events.emit('world:interact',{id,kind:'quest'});
+    const scenes = () => {
+      const actions = new Interactables();
+      const side = new SideScenes(actions, new Routes());
+      side.update(1);
+      return { actions, markers: side.markers.filter(m => [eggs,flag].includes(m.quest) && m.active) };
+    };
+    G.quests.deserialize({v:2, quests:MAIN_QUEST.filter(q => after || q.id !== final)
+      .map(q => ({id:q.id,status:'done',stepId:q.steps.at(-1)!.id,runs:1}))});
+    G.story.set('sleeper_defeated', after);
+    G.story.set('game_complete', after);
+    G.story.set('lastwater_evacuating', false);
+    G.story.set('boss_active', false);
+    expect(scenes().markers).toHaveLength(0);
+    expect(G.quests.start(eggs)).toBe(true);
+    expect(G.quests.start(flag)).toBe(true);
+    expect(saveGame()).toBe(true);
+    const seen = [true,true,true,true];
+    for (const i of [2,1,3,0]) {
+      expect(colors()).toEqual(seen);
+      take(sites[i]);
+      seen[i] = false;
+      resume();
+      expect(colors()).toEqual(seen);
+    }
+    expect(G.quests.currentStep(eggs)?.id).toBe('return');
+    expect(scenes().markers).toHaveLength(0);
+    talkThrough('ysolde','Your eggs.');
+    resume();
+    expect(scenes().markers.map(m=>m.model)).toEqual(['aerie_nest']);
+    expect(colors()).toEqual(seen);
+    expect(banner().visible).toBe(true);
+    G.events.emit('actor:died', {actor:{eliteId:'deadeye_vane',faction:'enemy'}} as never);
+    expect(G.quests.currentStep(flag)?.id).toBe('burn');
+    take('kestrel_banner');
+    resume();
+    expect(banner().visible).toBe(false);
+    expect(scenes().markers).toHaveLength(1);
+    talkThrough('kesh','Here is the knife.');
+    resume();
+    expect(G.rpg.countItem('brothers_knife')).toBe(0);
+    expect(G.dialog.greeting('kesh')).toContain(after ? 'family' : 'brother');
+    expect(G.dialog.greeting('ysolde')).toContain(after ? 'tapping' : 'warm shells');
+    const {actions,markers} = scenes();
+    expect(markers).toHaveLength(2);
+    for (const id of ['ysolde_clutch','kesh_hem']) {
+      const a = actions.get(id)!;
+      G.motor.pos.set(a.x,a.gy,a.z+.9);
+      expect(actions.useNearby(id),id).toBe(true);
+    }
+    expect(completed).toEqual([eggs,flag]);
+  });
 }

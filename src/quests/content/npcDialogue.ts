@@ -286,6 +286,8 @@ export const NPC_SCRIPTS: NpcScript[] = [
   {
     npc: 'ysolde',
     greet: [
+      { when: { done: 'side_kite_eggs', flag: 'sleeper_defeated' }, say: 'It’s quiet enough to hear them tapping now. Three when the sun comes up. The crooked blue one waits for me to answer.', gesture: 'watch_kites' },
+      { when: { done: 'side_kite_eggs' }, say: 'Four warm shells. I slept here last night. The mother let me have a corner.', gesture: 'watch_kites' },
       { when: AFTER, say: 'You rode one at the mountain and came back. Now there are two of us. I do not like company.', gesture: 'recall_singer' },
       { when: WALKS, say: 'The Singers are rising all over the zone. They are going to it. They always go to it.', gesture: 'watch_kites' },
       { when: { done: 'main_04_bones' }, say: 'Still alive. Still got both legs. Good start.', gesture: 'watch_kites' },
@@ -296,6 +298,10 @@ export const NPC_SCRIPTS: NpcScript[] = [
       {
         id: 'ride', text: 'What is it like, riding one?',
         pages: [{ s: 'ysolde', t: ['Like standing on a storm that has decided to like you. For a while.'], gesture: 'recall_singer' }, ['It sings the whole time. Through your feet. One long note. You never stop hearing it.']],
+      },
+      {
+        id: 'shells', when: { done: 'side_kite_eggs' }, text: 'How do you tell them apart?',
+        pages: [['The one with the dark crown came from the Skull. The pale one, the ribs.'], ['The mother turns all four, twice a day. She knows. I just like counting.']],
       },
       {
         id: 'kites', text: 'Why live with the kites?',
@@ -325,12 +331,18 @@ export const NPC_SCRIPTS: NpcScript[] = [
   {
     npc: 'kesh',
     greet: [
+      { when: { done: 'side_hole_in_flag', flag: 'sleeper_defeated' }, say: 'A family came down the rim when the dust settled. They saw the plain cloth and knew they could stop.', gesture: 'check_banner_rim' },
+      { when: { done: 'side_hole_in_flag' }, say: 'My brother wanted a place to leave the road. See that plain cloth? It means there’s room by the fire.', gesture: 'fold_banner' },
       { when: { flag: 'banner_burned' }, say: 'I can see the rim from here. No flag. I look at it every morning.', gesture: 'check_banner_rim' },
       { when: { done: 'main_07_hollow_banner' }, say: 'Rusk is down. The gate is open. I keep waiting for it to feel like something.', gesture: 'fold_banner' },
       { say: 'Hands where I can see them.', gesture: 'check_hands' },
     ],
     again: 'What?',
     topics: [
+      {
+        id: 'hem', when: { done: 'side_hole_in_flag' }, text: 'Who sewed the hem?',
+        pages: [['He did. Long before we rode for Rusk. I cut the cloth out of his pack.'], ['That crooked stitch at the bottom. He always pulled the last one too tight.']],
+      },
       {
         id: 'hole', text: 'Why cut the hole out of the flag?',
         pages: [{ s: 'kesh', t: ['The Banner cut the middle out when the spires went quiet. Nothing left worth flying for, Rusk said.'], gesture: 'fold_banner' }, { s: 'kesh', t: ['I cut out the rest. Same reason.'], gesture: 'check_banner_rim' }],
