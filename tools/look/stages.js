@@ -3384,7 +3384,7 @@ MEDIA_SHOTS.push({
 // The plan view is for spotting leaks at the bank. Use reel/market for play.
 MEDIA_SHOTS.push({
   id:'proof/square',hour:'golden',story:'main_03_first_voice:report',
-  sequence:['load','turn','cord','edge','trade','plan','zenith','lamps','return'],
+  sequence:['load','turn','cord','edge','trade','plan','guide','board','notices','zenith','lamps','nightboard','return'],
   async setup(M,A) {
     await MS.lens(M,A,[-8.2,3,28],[-9,2,16],{fov:54,hero:[-8,20]});
   },
@@ -3398,6 +3398,10 @@ MEDIA_SHOTS.push({
       turn:road,cord:[[-7.24,1.91,26.82],[-8.74,2.26,25.38],50],
       edge:[[-10.36,1.44,19.64],[-4.2,.55,13.4],57],
       trade:[[.04,1.96,8.66],[-8.24,.49,18.2],64],
+      guide:[[-2.85,1.58,11.34],[-1.16,1.84,9.25],49],
+      board:[[1.68,1.48,15.14],[2,1.33,12],54],
+      notices:[[2.75,1.57,9.14],[2.05,1.39,12],57],
+      nightboard:[[1.68,1.48,15.14],[2,1.33,12],54],
       plan:[[-4.71,4.78,15.88],[-4.61,.01,14.33],81],
       zenith:road,lamps:road,return:[[-5.2,1.9,8.24],[-7.14,1.3,23.7],60],
     };

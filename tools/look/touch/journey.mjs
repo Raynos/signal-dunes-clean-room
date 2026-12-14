@@ -530,6 +530,15 @@ async function step(s) {
     phone.log('singer-leap', { dismounted: !after.rider, grounded: after.grounded, position: [after.x, after.y, after.z], layout: after.layout });
     return;
   }
+  // The handle works out to 3.1 m. Use its actual prompt before
+  // chasing a patrol or walking past the ring toward the rod itself.
+  if (s.step === 'strike' && s.requirement?.flag === 'glass_grounded') {
+    const lever = [s.prompt, ...s.nearby].find(p => /^ground_(west|east|south)_conductor$/.test(p?.id));
+    if (lever && await useNearby(s, lever.id)) {
+      phone.log('glass-lever', { id: lever.id, layout: s.layout, position: [s.x,s.y,s.z] });
+      return;
+    }
+  }
   if (s.step === 'hold') { await holdMarrow(s); return; }
   if (s.step === 'tremor' && s.windlass && Math.abs(s.y-s.windlass.y) < 3 && dist(s,s.windlass)<35) {
     if (await clearWindlass(s)) return;
