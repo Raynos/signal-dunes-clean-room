@@ -48,7 +48,7 @@ try {
     })`, 30000);
     const bytes = await page.shot(w, h, 1, 96);
     const file = resolve(out, name);
-    execFileSync('magick', ['jpeg:-', '-strip', '-quality', '89', file], { input: bytes });
+    execFileSync('magick', ['jpeg:-', '-strip', '-quality', '76', file], { input: bytes });
     console.log(`${file} · ${w} × ${h} · ${tier} (quality ${shot.tier}) · frame ${shot.frame} · lens ${shot.x.toFixed(2)}, ${shot.y.toFixed(2)}, ${shot.z.toFixed(2)}`);
   }
 } finally {
