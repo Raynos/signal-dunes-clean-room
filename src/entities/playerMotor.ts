@@ -33,6 +33,23 @@ import { wakeSample, type WakeField } from '../combat/wakes';
 import { pullOverSinger } from '../mounts/singerLeap';
 import { PLAYER_MOTOR_TUNING, type PlayerMotorTuning } from './playerMotorTuning';
 
+/** Tip a bank jump away from rising sand. Redirect some of the approach
+ * speed into lift, keeping kinetic energy and horizontal heading intact.
+ * The floor may rise faster than the boot even at the top of a fast jump. */
+export function turnFromBank(velocity: THREE.Vector3, grade: number) {
+  if (grade <= 0) return;
+  const run = Math.hypot(velocity.x, velocity.z);
+  if (run < 3) return;
+  const speed = velocity.length();
+  const pitch = Math.atan2(velocity.y, run);
+  // Seek 5.4 m/s normal to the slope. Retain forward travel on cliffs.
+  const target = Math.atan(grade) + Math.asin(Math.min(1, 5.4 / speed));
+  if (pitch >= target) return;
+  const next = Math.min(target, pitch + .22, pitch + (Math.PI / 2 - pitch) * .36);
+  const ratio = Math.cos(next) * speed / run;
+  velocity.set(velocity.x * ratio, speed * Math.sin(next), velocity.z * ratio);
+}
+
 const CAP_R = HERO.radius;
 const CAP_HH = HERO.halfHeight; // capsule segment half-height: total height 2 * (0.51 + 0.38) = 1.78
 const OFFSET = HERO.skin; // character-controller skin
@@ -474,6 +491,10 @@ export class PlayerMotor implements PlayerMotorApi {
     if (this.wakeClock > 0) {
       this.vel.y += this.wakeLaunch;
       this.wakeClock = 0;
+      const v = this.vel, { x, z } = this.pos;
+      const stride = 1.8, ahead = stride / Math.max(1, this.speed);
+      const rise = G.terrain.heightAt(x + v.x * ahead, z + v.z * ahead) - G.terrain.heightAt(x, z);
+      turnFromBank(v, rise / stride);
     }
     this.jumpNow = true;
     this.airCap = this.speed;

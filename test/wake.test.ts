@@ -6,7 +6,7 @@ import { Events } from '../src/core/events';
 import { WakeField, wakeSample, type Cut } from '../src/combat/wakes';
 import { COLUMNS, LINES } from '../src/render/rollingLip';
 import { WakeMesh } from '../src/render/wakeMesh';
-import { PlayerMotor } from '../src/entities/playerMotor';
+import { PlayerMotor, turnFromBank } from '../src/entities/playerMotor';
 import { Player } from '../src/entities/player';
 import { Rpg } from '../src/rpg/rpg';
 import { buildWorld } from './world';
@@ -312,5 +312,32 @@ describe('the spray above a cut', () => {
     renderer.update(field);
     expect(stones.visible).toBe(false);
     expect(mist.visible).toBe(false);
+  });
+});
+
+describe('taking off uphill', () => {
+  it('converts speed into lift without adding energy or steering toward a target', () => {
+    for (const angle of [0, .4, 1.7, -2.3, Math.PI]) {
+      const v = new THREE.Vector3(13.79*Math.sin(angle), 9.5, 13.79*Math.cos(angle));
+      const launch = v.clone();
+      turnFromBank(v, .49);
+      const forward = Math.hypot(v.x,v.z);
+      expect(v.length()).toBeCloseTo(launch.length(), 9);
+      expect(v.y).toBeGreaterThan(launch.y);
+      expect((v.y - forward*.49)/Math.hypot(1,.49)).toBeCloseTo(5.4, 8);
+      expect(v.x/forward).toBeCloseTo(Math.sin(angle), 9);
+      expect(v.z/forward).toBeCloseTo(Math.cos(angle), 9);
+    }
+  });
+  it('preserves downhill, level and steep launches and caps the turn on a wall', () => {
+    for (const [run,up,grade] of [[11,9,-.5],[14,5,0],[6,13,.52],[0,7,.9]]) {
+      const v = new THREE.Vector3(run,up,0);
+      const before = v.clone();
+      turnFromBank(v,grade);
+      expect(v.equals(before)).toBe(true);
+    }
+    const v = new THREE.Vector3(14,7,0);
+    turnFromBank(v,8);
+    expect(Math.atan2(v.y,v.x) - Math.atan2(7,14)).toBeCloseTo(.22, 8);
   });
 });
