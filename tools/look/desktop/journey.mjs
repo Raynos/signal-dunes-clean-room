@@ -408,7 +408,9 @@ async function climb(s,stage,massif){
     return;
   }
   const valid=src=>src===massif||src?.startsWith(stage+'_');
-  const target=s.grips.filter(a=>valid(a.src)&&a.y>s.y+1.35&&a.d<14.1).sort((a,b)=>Math.round(a.y)-Math.round(b.y)||a.d-b.d)[0];
+  // d measures horizontal reach. A nearby rim can be a whole cliff
+  // above the lash limit. Keep following the road to a lower deck.
+  const target=s.grips.filter(a=>valid(a.src)&&a.y>s.y+1.35&&a.y-s.y<=34&&a.d<14.1).sort((a,b)=>Math.round(a.y)-Math.round(b.y)||a.d-b.d)[0];
   if(target?.d<14.1){
     const aim=await head(s,target,true,0);
     if(valid(s.grip?.src)&&s.grip.y>s.y+1.15&&d.ready('right',1.11)){

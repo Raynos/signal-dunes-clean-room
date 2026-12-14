@@ -714,7 +714,8 @@ async function climbStages(s, stage, massif) {
   if (s.y >= s.pin.y - 1.1 && s.grounded) { await drive(s, s.pin, 275); return; }
   if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(325); return; }
   if (s.grip && valid(s.grip.src) && s.grip.y > s.y + 1.1) { await castLash(s); return; }
-  const point = s.grips.filter((p) => valid(p.src) && p.y > s.y + 2).sort((a, b) => a.y - b.y || a.d - b.d)[0];
+  // Horizontal distance alone puts the far side of the Roost within reach.
+  const point = s.grips.filter((p) => valid(p.src) && p.y > s.y + 2 && p.y - s.y <= 34).sort((a, b) => a.y - b.y || a.d - b.d)[0];
   if (point && point.d < 13.7) {
     if (await aim(s, point, .13)) await drive(s, point, 185);
     return;
