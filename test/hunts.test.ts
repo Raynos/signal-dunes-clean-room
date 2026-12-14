@@ -502,6 +502,33 @@ describe('the answering howl', () => {
 });
 
 describe('the shadow through the Skull', () => {
+  it.each([30,60,120])('leaves room at the socket, then sets a fixed descent at %i Hz',hz=>{
+    d=new Duel(-182,-157,9,undefined,hz);
+    const e=d.spawn({id:'mother_carrion',x:-182,z:-172});
+    const start=e.pos.clone(),last=e.pos.clone();
+    let speed=0;
+    d.until(()=>{
+      speed=Math.max(speed,Math.hypot(e.pos.x-last.x,e.pos.z-last.z)*hz);
+      last.copy(e.pos);
+      return e.bs.cast.alpha>.22;
+    });
+    expect(speed).toBeLessThan(9);
+    expect(Math.abs(start.x-e.pos.x)).toBeGreaterThan(3);
+    expect(e.pos.z-start.z).toBeGreaterThan(2.71);
+    expect(e.pose.flight?.fold).toBe(0);
+    const mark={...e.bs.cast};
+    const from=e.pos.clone();
+    d.until(()=>{
+      if(e.atkPh!==1)return true;
+      expect(e.pos.distanceTo(from)).toBeLessThan(.01);
+      expect(e.bs.cast.x).toBeCloseTo(mark.x,4);
+      expect(e.bs.cast.z).toBeCloseTo(mark.z,4);
+      return false;
+    });
+    d.until(()=>e.atkPh===3);
+    expect(d.received).toBeGreaterThan(0);
+  });
+
   it.each([true,false])('keeps the committed outline on the landing while the player swings = %s', swing => {
     d = new Duel(-182,-157,9);
     addHuntGrips();

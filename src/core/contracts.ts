@@ -298,6 +298,8 @@ export interface CreaturePose {
   };
   /** Signed flick toward a sound under the sand, positive to the rider’s right. */
   listening?: number;
+  /** Clearance through the Skull, committed wings and live downstroke. */
+  flight?: { fold:number; reach:number; poised:number };
   /** Weight taken onto the forelegs at the start of a stop. */
   brake?: number;
   /** Authoritative action variant and local side chosen by the encounter. */

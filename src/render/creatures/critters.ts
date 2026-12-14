@@ -8,6 +8,7 @@ import { vaultWarden, WardenArm } from './vaultWarden';
 import { StoneFeet } from './stoneFeet';
 import { stormFinish } from './stormFinish';
 import { StormSkin, stormglass } from './stormglass';
+import { carrion } from './carrion';
 import { greyfin } from './greyfin';
 import { Skitter } from './skitter';
 import { Beast, Geo, R, RigDef, bump, cachedModel, ease, hash, lerp, mixc, ramp, sat, shadec, sstep, type BeastModel, type Skin, type V3 } from './beastKit';
@@ -267,9 +268,11 @@ function buildFlyer(kind: FlyerKind, v: Variant): BeastModel {
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; g.shard([Math.cos(a) * 0.06, FY + 0.07 + Math.sin(a) * 0.06, -0.3], [Math.cos(a) * 0.15, FY + 0.05 + Math.sin(a) * 0.15, -0.2], 0.03, C.ruff, FB.body, { sides: 3 }); }
     for (const s of [-1, 1]) {
       g.blob([s * 0.045, FY + 0.2, -0.6], 0.012, 0.012, 0.014, 0xff6030, FB.head, 5, 3, { glow: () => 1 });
-      // legs and talons, tucked
-      g.limb([[s * 0.08, FY - 0.1, 0.1], [s * 0.09, FY - 0.2, 0.2], [s * 0.09, FY - 0.24, 0.08]], 0.03, 0.014, C.bone, FB.body, { radial: 5 });
-      for (let k = -1; k <= 1; k++) g.shard([s * 0.09 + k * 0.02, FY - 0.24, 0.08], [s * 0.09 + k * 0.05, FY - 0.29, -0.02], 0.01, 0x100c0a, FB.body, { sides: 3 });
+      // Mother Carrion has articulated legs and feet.
+      if(v!=='elite'){
+        g.limb([[s * 0.08, FY - 0.1, 0.1], [s * 0.09, FY - 0.2, 0.2], [s * 0.09, FY - 0.24, 0.08]], 0.03, 0.014, C.bone, FB.body, { radial: 5 });
+        for (let k = -1; k <= 1; k++) g.shard([s * 0.09 + k * 0.02, FY - 0.24, 0.08], [s * 0.09 + k * 0.05, FY - 0.29, -0.02], 0.01, 0x100c0a, FB.body, { sides: 3 });
+      }
       // arm bones along the leading edge, and three fingers through the membrane
       g.limb([[s * 0.12, FY + 0.04, -0.12], [s * w2 * 0.6, FY + 0.05, -0.26], [s * w2, FY + 0.04, -0.2]], 0.04, 0.026, C.bone, (i) => (i === 0 ? FB.body : s < 0 ? FB.wl1 : FB.wr1), { radial: 6 });
       g.limb([[s * w2, FY + 0.04, -0.2], [s * 1.6, FY + 0.03, -0.12], [s * span, FY + 0.02, 0.1]], 0.026, 0.006, C.bone, s < 0 ? FB.wl2 : FB.wr2, { radial: 5 });
@@ -290,8 +293,10 @@ function buildFlyer(kind: FlyerKind, v: Variant): BeastModel {
     g.sheet(2, 7, (i, j) => { const a = (j / 6 - 0.5) * 1.3; return { p: [Math.sin(a) * (0.08 + i * 0.36), FY + 0.01, 0.36 + Math.cos(a) * i * 0.5], col: i ? C.bone : C.body, skin: i ? [FB.tail1, FB.tail2, 0.6] : FB.tail1 }; });
     mat = { kind: 'hide', glow: v === 'rare' ? [2.5, 6, 10] : [8, 2, 0.6], glowBase: 0.8, glowPower: 1.6, doubleSide: true, detail: 8, detailAmt: 0.3 };
   }
+  const rig=flyerRig(kind);
+  if(!ray&&v==='elite')carrion(g,rig,wingSkin);
   return {
-    geometry: g.build(), rig: flyerRig(kind), mat,
+    geometry: g.build(), rig, mat,
     points: { center: [FB.body, [0, 0, 0]], head: [FB.head, [0, 0.1, -0.25]], weak: [FB.body, [0, 0, 0]], back: [FB.body, [0, 0.15, 0]], muzzle: [FB.head, [0, 0, -0.4]] },
     radius: ray ? 1.3 : 1.2, height: ray ? 0.6 : 0.8,
   };
@@ -324,6 +329,30 @@ class Flyer extends Critter {
     const ph = this.phase * TAU;
     let f1 = Math.sin(ph) * amp + dihedral, f2 = Math.sin(ph - 1.0) * amp * 1.25, fold = (1 - air) * 0.8;
     let bodyRoll = p.bank, yOff = p.altitude - Math.sin(ph) * amp * 0.1 * air, tailLimp = 0;
+    if(p.flight && p.dead<0){
+      const {fold:tuck,reach,poised}=p.flight;
+      const wide=poised*(1-tuck);
+      if(tuck>0){
+        // Hold the outer joint behind the shoulder inside the arch.
+        f1=lerp(f1,.79,tuck);
+        f2=lerp(f2,-1.35,tuck);
+        sweep=lerp(sweep,.91,tuck);
+      }
+      f1=lerp(f1,.64+.052*Math.sin(4*T),wide);
+      f2=lerp(f2,-.31,wide);
+      pitch-=.28*wide;
+      neck-=.39*wide;
+      // Catch the air on the final reach. The leg and ankle are distinct
+      // pivots so the toes sweep forward instead of sliding out of the body.
+      f1+=.37*reach;
+      f2-=.27*reach;
+      sweep-=.32*reach;
+      for(let i=0;i<2;i++){
+        const side=i===0?-1:1;
+        this.rot(10+i*2,reach*1.36-.21*air,0,side*(.13+.19*reach));
+        this.rot(11+i*2,-.94*reach+.42*air,side*.075,0);
+      }
+    }
     if (p.dead >= 0) {
       if (this.deadAlt < 0) { this.deadAlt = p.altitude; this.fall = 0; }
       this.fall = Math.min(this.deadAlt, this.fall + (4 + p.dead * 22) * dt);

@@ -4,7 +4,7 @@
 // side, climbing back slowly (punish window). Whip or poise break brings them down to the sand.
 
 import { G } from '../../core/g';
-import { clamp01 } from '../../core/math';
+import { clamp, clamp01, smoothstep } from '../../core/math';
 import { EYE } from '../huntSites';
 import type { AttackDef, Brain, Enemy } from '../enemy';
 import { addHazard, type Hazard } from '../hazards';
@@ -30,6 +30,8 @@ export interface DiveCast { x: number; z: number; yaw: number; span: number; spr
 
 interface S {
   cast: DiveCast;
+  exit:number;
+  edge:number;
   scar?: Hazard;
   perched: boolean;
   passes: number;
@@ -107,7 +109,7 @@ export const flyerBrain: Brain = {
     const kite = isKite(e);
     const base = kite ? 11 : 6.5;
     const s: S = {
-      cast: { x: 0, z: 0, yaw: 0, span: 0, spread: 0, alpha: 0 }, perched: false, passes: 0, endAlt: 0, reset: false,
+      edge:1, exit:1, cast: { x: 0, z: 0, yaw: 0, span: 0, spread: 0, alpha: 0 }, perched: false, passes: 0, endAlt: 0, reset: false,
       baseAlt: base, alt: base, ang: rnd() * Math.PI * 2, dir: rnd() < 0.5 ? 1 : -1, orbitR: kite ? 15 : 12,
       sx: 0, sz: 0, len: 0, trav: 0, startAlt: base, hitDist: 0, wakeT: 0, grounded: 0,
     };
@@ -143,7 +145,11 @@ export const flyerBrain: Brain = {
     const s = st(e);
     if (e.isElite) {
       s.perched = false;
-      s.alt = EYE.h + 1.26;
+      // Leave the lash socket clear before choosing the landing. A
+      // courier coming from behind sees the launch through the other face.
+      s.exit=ctx.pz<EYE.z?-1:1;
+      s.edge=ctx.px<EYE.x?1:-1;
+      s.alt = EYE.h + 1.68;
       e.startBusy('alert','hover',0.66);
       e.facePlayer();
       return true;
@@ -214,7 +220,7 @@ export const flyerBrain: Brain = {
     const s = st(e);
     if (phase === 1) {
       // Hover and rise a little: the tell.
-      s.alt = e.isElite && !s.passes ? EYE.h + 1.36 : s.baseAlt + 1;
+      s.alt = e.isElite && !s.passes ? EYE.h + 1.68 : s.baseAlt + 1;
       return;
     }
     if (phase === 2) {
@@ -279,6 +285,29 @@ export const flyerBrain: Brain = {
     e.pose.side = s.dir;
     e.pose.opening = +(e.atkPh === 3 || s.grounded > 0);
     if (e.isElite) {
+      if(e.mode==='combat' && e.busy==='alert' && !s.passes) {
+        // Travel along the short axis under the brow. Finish the move
+        // before the line is marked so nothing retargets during a swing.
+        const reach=2.78*smoothstep(.04,.65,e.busyT);
+        e.vel.z=e.wantZ=clamp((EYE.z+s.exit*reach-e.pos.z)/dt,-7.1,7.1);
+      }
+      // Bank off the rope axis after passing the lip. Settle before
+      // locking the descent even on a low-rate simulation.
+      if(e.mode==='combat' && !s.passes && !e.reactA && e.busy!=='alert' &&
+         e.atk===STOOP && e.atkPh===1 && e.actT < .34) {
+        const lateral=3.22*smoothstep(0,.31,e.actT);
+        e.vel.x=e.wantX=clamp((EYE.x+s.edge*lateral-e.pos.x)/dt,-8.6,8.6);
+      }
+      const folded=1-smoothstep(.91,2.6,Math.abs(e.pos.z-EYE.z));
+      const nearEye=1-smoothstep(1.74,4,Math.abs(e.pos.x-EYE.x));
+      // Match the first possible hit on the downstroke. Retract on
+      // recovery, including after an early stagger.
+      const progress=s.trav/Math.max(.3,s.hitDist);
+      e.pose.flight={
+        fold:folded*nearEye,
+        reach:e.atkPh===2?smoothstep(.39,.6,progress):0,
+        poised:e.atkPh===1 ? smoothstep(0,.16,e.actT-(e.atk?.lockAt??1)) : 0,
+      };
       if (e.mode === 'return') { s.reset = true; s.alt = 9; }
       e.weakOpen = !!e.pose.opening;
     }

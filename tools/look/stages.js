@@ -4432,3 +4432,61 @@ for(const cut of [false,true])MEDIA_SHOTS.push({
       pose:e.pose.action,signal:e.pose.beat,pos:e.pos.toArray()};
   },
 });
+
+// Let the descent fix the old footprint before taking the eye socket.
+for(const swing of [true,false])MEDIA_SHOTS.push({
+  id:swing?'play/through-eye':'play/under-eye',hour:'golden',keep:true,shake:true,
+  sequence:[8,32,57,77,93,105,117,130,146,161,177,192,207,224,242,265,290],
+  async setup(M,A) {
+    const g=A.g;
+    seedCombatRolls(g.rpg);
+    A.level(9,false);
+    g.rpg.heal(g.rpg.maxHp);
+    g.rpg.addItem('whip_drover');g.rpg.equip('whip_drover');
+    A.place(-182,-157,0);
+    g.cam.snap(0,.24);
+    await M.frames(14);
+    this.start=g.time.frame;
+    const e=this.enemy=A.spawn('mother_carrion',-182,-172,{level:9,aggro:true});
+    if(!e?.visual)throw Error('Missing kite');
+    this.hits=[];this.state=[];this.high=0;
+    g.events.on('combat:hit',h=>{if(h.target===g.player)this.hits.push([g.time.frame-this.start,h.amount]);});
+    g.events.on('player:grapple',ev=>this.state.push([g.time.frame-this.start,ev.phase]));
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start;
+      if(e.bs.cast.alpha>.22)this.lock??=f;
+      const ok=g.combat.lashHint==='Eye socket';
+      if(ok)this.offer??=f;
+      const pull=swing&&ok&&!this.pull&&this.lock&&f>=this.lock+18;
+      if(pull)this.pull=f;
+      g.input.virtualPress('alt',!!pull);
+      const p=g.motor.pos;
+      this.high=Math.max(this.high,p.y-g.terrain.heightAt(p.x,p.z));
+    });
+    this.closest=Infinity;
+    this.eye=Infinity;
+    g.stage.late.push(()=>{
+      const f=g.time.frame-this.start;
+      if(!swing||f<120||f>169)return;
+      const mesh=e.visual.mesh,p=g.motor.pos,q=p.clone();
+      mesh.updateWorldMatrix(true,true);
+      for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+        mesh.getVertexPosition(i,q).applyMatrix4(mesh.matrixWorld);
+        const ht=Math.max(p.y+.16-q.y,q.y-p.y-1.61,0);
+        this.closest=Math.min(this.closest,Math.hypot(q.x-p.x,ht,q.z-p.z));
+        this.eye=Math.min(this.eye,q.distanceTo(g.camera.position));
+      }
+    });
+  },
+  async take(frame,M,A) {
+    const g=A.g,e=this.enemy;
+    const n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    if(frame===290 && (swing ? this.hits.length || this.high<5.6 || this.closest<.4 || this.eye<.31 || !this.state.some(s=>s[1]==='latch')
+      : this.hits.length!==1))throw Error('Eye crossing failed '+JSON.stringify([this.hits,this.state,this.high]));
+    return {frame,closest:this.closest,eye:this.eye,at:g.motor.pos.toArray(),hp:g.rpg.hp,grip:g.combat.lashHint,
+      pull:this.pull,offer:this.offer,lock:this.lock,hits:this.hits,state:this.state,top:this.high,
+      pos:e.pos.toArray(),alt:e.altitude,phase:e.atkPh,shadow:{...e.bs.cast},weak:e.weak?.active};
+  },
+});
