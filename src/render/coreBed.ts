@@ -40,12 +40,12 @@ export function insetQuartz(root:THREE.Group,body:THREE.Mesh<THREE.BufferGeometr
     vWorld = wp.xyz;
     vSocket=vec4(aSocket.xyz/128.,aSocket.w);
   `);
-  const stone=replaceChunk(material.fragmentShader,'0.35 * sin(uTime * 1.3 + tp.y * 0.08)','uStoneFlash * .13 * sin(uTime * 1.3 + tp.y * 0.08)');
+  material.defines.LIVING_ROCK=1;
   material.fragmentShader=`uniform float uStoneFlash;
     uniform vec4 uSocket[6];
     uniform vec4 uQuartz[6];
     varying vec4 vSocket;
-  `+replaceChunk(stone,'col *= footsteps(wp);',/* glsl */`
+  `+replaceChunk(material.fragmentShader,'col *= footsteps(wp);',/* glsl */`
     if(vSocket.w>.5){
       int j=int(vSocket.w+.5)-1;
       if(j==4&&vSocket.x>0.)j=5;

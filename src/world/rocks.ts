@@ -223,6 +223,31 @@ void main() {
       vec3 dp=wp-uGrip.xyz;
       float reach=uGrip.w*(1.-smoothstep(.16,7.4,dot(dp,dp)));
       col+=reach*reach*(vec3(.144,.057,.014)+vec3(1.32,.62,.095)*(opening+.39*salt));
+    #elif defined(LIVING_ROCK)
+    // A hot channel cut through cooler, blackened clinker. From the
+    // ground the separate hot edges merge to the old distant signal.
+    vec4 channel=tri(tp,bw,.045);
+    float gate=abs(tri(tp,bw,.016).r-.5);
+    float path=channel.a-.5;
+    float tail=1.-smoothstep(.02,.10,gate);
+    float pulse = 0.65 + uStoneFlash * .13 * sin(uTime * 1.3 + tp.y * 0.08);
+    float nearSeam=1.-smoothstep(38.,135.,dist);
+    float fade=(1.-smoothstep(0.,.022,abs(path)))*tail;
+    float cleft=path+.041*(nHi.r-.5)+.017*(nFine.g-.5)+.019*(chip.y-.47);
+    float split=abs(cleft+.073*(channel.b-.47)-.018+.008*(nFine.b-.54));
+    float ash=smoothstep(.26,.69,nHi.g*.56+grit.y*.44);
+    float width=.0027+.0058*ash;
+    float band=abs(cleft);
+    float filterW=min(.009,.39*fwidth(cleft));
+    float inner=1.-smoothstep(.0004,width+filterW,band);
+    float branch=(1.-smoothstep(.0001,.0028+filterW,split))*smoothstep(.39,.66,nHi.b);
+    float rind=(1.-smoothstep(.002,.019,band))+.38*branch;
+    float gleam=max(inner,.63*branch)*(.54+.65*ash);
+    float soot=(1.-smoothstep(.012,.038,band))*(.43+.39*nFine.g);
+    float bedShade=1.-smoothstep(.0,.06,abs(path));
+    col*=1.-uVeinGlow*mix(.15*bedShade,soot*tail,nearSeam);
+    vec3 fire=uVein*(rind*.96+gleam*6.78)+vec3(1.2,.72,.19)*inner*inner*ash;
+    col+=uVeinGlow*pulse*mix(uVein*fade*6.,fire*tail,nearSeam);
     #else
     float v1 = abs(tri(tp, bw, 0.045).a - 0.5);
     float v2 = abs(tri(tp, bw, 0.016).r - 0.5);

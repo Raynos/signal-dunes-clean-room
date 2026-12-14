@@ -438,6 +438,7 @@ export class SleeperRig {
   private eyeMat: THREE.MeshBasicMaterial;
   /** 0 = stone-dead mountain, 1 = fully awake (veins, eyes, cores lit). */
   awake = 0;
+  heat = 1;
   private pose: Pose = structuredClone(POSE_DORMANT);
   private geos: THREE.BufferGeometry[] = [];
 
@@ -846,7 +847,7 @@ export class SleeperRig {
     const flash=G.ui?.settings?.flash??1;
     const signal=this.material.uniforms.uStoneFlash;
     if(signal)signal.value=flash;
-    this.material.uniforms.uVeinGlow.value = a * (0.62 + flash*0.069*Math.sin(time*1.7));
+    this.material.uniforms.uVeinGlow.value = a * this.heat * (0.62 + flash*0.069*Math.sin(time*1.7));
     const flick = 1 + flash*.052*Math.sin(time*6.5);
     this.eyeMat.color.setRGB(3.8*a*flick,1.48*a*flick,.42*a);
     for(const c of this.cores)c.update(_dt,time,a,flash);

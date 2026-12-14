@@ -18,7 +18,7 @@
 // (> UZUR.leaveDist) for UZUR.leaveTime s the fight resets (unbroken cores heal, adds go).
 
 import * as THREE from 'three';
-import { CROWN_RITE, CROWN_CUTS } from './crown';
+import { CROWN_RITE, CROWN_CUTS, crownHeat } from './crown';
 import type { Ball } from '@dimforge/rapier3d-compat';
 import { evaded } from '../combat/evade';
 import { G } from '../core/g';
@@ -2632,6 +2632,7 @@ export class UzurTor {
         rig.shellGroup.position.set(0,this.shellHeight-this.root.y,0).applyQuaternion(inv);
         inv.multiply(_q.setFromAxisAngle(_v.set(0,1,0),this.shellYaw));
       }
+      rig.heat=crownHeat(this.state,this.stateT);
       if (this.state !== 'dormant' && this.state !== 'waking') rig.awake = this.state === 'dead' ? 0 : this.state==='collapse'?1-smooth((this.stateT-3.15)/3.84):1;
     } catch (err) {
       console.warn('[uzur] rig sync failed', err);

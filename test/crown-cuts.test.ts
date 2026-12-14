@@ -3,7 +3,7 @@ import { Group,PerspectiveCamera,ShaderMaterial,Vector3 } from 'three';
 import { G } from '../src/core/g';
 import { Shoulder } from '../src/boss/shoulder';
 import { Fault,Quartz } from '../src/render/shoulderStone';
-import { CROWN_CUTS,CROWN_RITE,CROWN_VOICES } from '../src/boss/crown';
+import { CROWN_CUTS,CROWN_RITE,CROWN_VOICES,crownHeat } from '../src/boss/crown';
 import { crownWork } from '../src/render/crownWork';
 import { StoneBatch } from '../src/render/stoneBatch';
 
@@ -116,4 +116,11 @@ test('the crown inlay is held by the moving batch but only the solid tread enter
   expect(batch.shadow.drawRange.count).toBe(3);
   expect(Array.from(m.geometry.attributes.aDust.array.slice(0,start)).every(v=>v<0)).toBe(true);
   expect(Array.from(m.geometry.attributes.position.array).every(Number.isFinite)).toBe(true);
+});
+
+test('the bright split cools through the strike without relighting on the cut to the fall',()=>{
+  expect(crownHeat('heart',0)).toBe(crownHeat('fight',23));
+  expect(crownHeat('heart',CROWN_RITE.strike)).toBeCloseTo(.45);
+  for(let j=1;j<=430;j++)expect(crownHeat('heart',j/100)).toBeLessThanOrEqual(crownHeat('heart',(j-1)/100));
+  expect(crownHeat('heart',4.3)).toBeCloseTo(crownHeat('collapse',0));
 });
