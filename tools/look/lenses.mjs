@@ -3,6 +3,7 @@
 // --v1 runs a preserved V1 build at :5471 with the original q=2 adapter. It has no tier override.
 import { readFileSync as read, writeFileSync as write, mkdirSync, readdirSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { startReelSound } from './sound/fixed.mjs';
 import { connect, browserUrlAsync, closeSession, ab } from '../media/cdp.mjs';
 
 const args = process.argv.slice(2);
@@ -22,6 +23,7 @@ const auditDunes = flag('audit-dunes');
 // --motion retains 300 evenly spaced 30 fps frames per ten-second reel.
 // Named checkpoints may fall on odd ticks and still get their exact pair.
 const motion = flag('motion');
+const sound = flag('sound');
 const checkPort = flag('probe-webgpu');
 const out = resolve(option('out','shots/look'));
 const session = option('session','sd-v2-lenses');
@@ -60,6 +62,7 @@ if (new Set(shots.map(s=>s.id)).size!==shots.length)throw Error('Duplicate lens 
 const list = args.length ? args : ['golden/'];
 const selected = shots.filter(s=>list.some(key=>key.endsWith('/') ? s.id.startsWith(key) : key===s.id));
 for (const k of list) if (!selected.some(s=>s.id===k || k.endsWith('/') && s.id.startsWith(k))) throw Error('Unknown shot: '+k);
+if(sound && (legacy || selected.some(s=>!s.id.startsWith('reel/'))))throw Error('--sound needs a V2 reel/ route');
 if(motion && selected.some(s=>!s.id.startsWith('reel/')))throw Error('--motion needs a reel/ route');
 mkdirSync(out,{recursive:true});
 const inject = [file('runner'),file('adapter'),'(()=>{'+shotFile+'\n MEDIA.shots=MEDIA_SHOTS;})();'].join('\n;');
@@ -227,6 +230,7 @@ try {
       if(reel)await p.eval('('+recordRun.toString()+')()');
       const status=await p.eval('MEDIA.done',120000);
       if(status!=='done') throw Error(await p.eval('MEDIA.error'));
+      if(sound)await p.eval('('+startReelSound.toString()+')()',30000);
       if(!hud&&!pair) await p.eval('MEDIA_ADAPTER.trailer.hud(false)');
       const data=await p.eval('('+report.toString()+')()');
       if(!legacy && (data.quality.isMobile!==(tier==='phone') || data.quality.tier!==(tier==='phone'?2:3))) throw Error('Tier mismatch: '+JSON.stringify(data.quality));
@@ -272,6 +276,14 @@ try {
           if(motion){
             if(next!==600)throw Error('Motion finished at '+next);
             run.motion={fps:30,frames:300,paired:pair};
+          }
+          if(sound){
+            const {pcm,...info}=await p.eval('__endReelSound()',30000);
+            const bytes=Buffer.from(pcm,'base64');
+            if(bytes.length!==info.samples*8)throw Error('Lost stereo samples');
+            write(path+'.f32le',bytes);
+            data.sound=info;
+            console.log('Sound',name,info.voices.length,'voices',info.peak.toFixed(3),'peak',info.worst,'samples');
           }
           data.run=run;
           write(path+'.inputs.json',JSON.stringify(trace));
