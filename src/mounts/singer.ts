@@ -1018,7 +1018,14 @@ export class Singer extends Actor {
     } else {
       maxTurn = lerp(28, T.wildTurnDeg, clamp01((this.speed - 5) / 8)) * DEG;
     }
-    if (this.ballistic) maxTurn *= 0.35;
+    if (this.ballistic) {
+      // A rising dune can reach the belly while the head is still
+      // gaining altitude. Restore purchase as the sand closes the gap.
+      const { x, y, z } = this.headPos;
+      const open = this.mode === 'riding' && !this.leash && G.uzur?.state !== 'fight' &&
+        G.terrain && this.breachKick === 0;
+      maxTurn *= open ? lerp(1, .35, smoothstep(1, 7, y - G.terrain.heightAt(x, z))) : .35;
+    }
     // Out of bounds (returning home): the "outside" mode uses the permissive ride mask.
     let mode: SingerMode = this.mode;
     const here = this.clearFor(mode, this.headPos.x, this.headPos.z);
@@ -1138,6 +1145,7 @@ export class Singer extends Actor {
       ty = g0 - rh * lerp(T.cruiseDeep, T.cruiseShallow, p);
     }
     let y = this.headPos.y;
+    const lastVy = this.vy;
     if (this.ballistic) {
       // Falling far past the apex height (it leapt off a crest): fall faster, so a ridden breach
       // stays a ~14 m hop and not a cliff dive.
@@ -1150,6 +1158,7 @@ export class Singer extends Actor {
         this.vy = Math.max(this.vy, -Math.max(18, this.speed * 1.6));
       }
       if (freeRide && skim) this.vy = this.landingSpeed(y - g0, this.vy);
+      if (freeRide) this.vy = this.climbSpeed(nx, nz, y, g0, fx, fz, lastVy, dt);
       y += this.vy * dt;
       // A commanded dive can still be descending below the depth goal
       // when the kick begins. Keep driving it up. An incidental leap
@@ -1169,12 +1178,31 @@ export class Singer extends Actor {
       // Over the climb limit (coming out of a breach): ease back, never snap.
       if (this.vy > vmax) this.vy = Math.max(vmax, this.vy - T.yAccelMax * 1.5 * dt);
       else if (this.vy < -vmax) this.vy = Math.min(-vmax, this.vy + T.yAccelMax * 1.5 * dt);
-      if (freeRide && skim) this.vy = this.landingSpeed(y - g0, this.vy);
+      if (freeRide && skim) {
+        this.vy = this.landingSpeed(y - g0, this.vy);
+        this.vy = this.climbSpeed(nx, nz, y, g0, fx, fz, lastVy, dt);
+      }
       y += this.vy * dt;
     }
     this.headPos.set(nx, y, nz);
     const hl = Math.hypot(this.speed, this.vy) || 1;
     this.headDir.set((fx * this.speed) / hl, this.vy / hl, (fz * this.speed) / hl);
+  }
+
+  // How fast must the nose rise now to get within a metre of each
+  // steep face? Assume 8 m/s² of available lift over the next 2.4 s.
+  // Leave half of the actual lift in reserve for turns. This does not
+  // change the trail, a commanded descent or the mountain intercept.
+  private climbSpeed(x: number, z: number, y: number, ground: number, fx: number, fz: number, previous: number, dt: number) {
+    const ter = G.terrain;
+    if (!ter || G.uzur?.state === 'fight') return this.vy;
+    let vy = this.vy;
+    for (let i = 1; i <= 6; i++) {
+      const t = i * .4, d = this.speed * t, at = ter.heightAt(x + fx * d, z + fz * d);
+      if (at - ground < d * .53) continue;
+      vy = Math.max(vy, (at - y - 1) / t - 4 * t);
+    }
+    return Math.max(this.vy, Math.min(vy, previous + 16 * dt, this.speed * 1.7));
   }
 
   // Begin braking before the nose reaches the sand. At the speed limit
@@ -1187,15 +1215,15 @@ export class Singer extends Actor {
   }
 
   // On an uphill dive the dune can rise by more than the entire
-  // leap. Read the slope along the next three seconds of the run.
+  // leap. Read the slope ahead through the expected crest.
   // Bound both grade and absolute gain at the approach to a cliff.
   private diveClearance() {
     const T = SINGER_TUNING, ter = G.terrain;
     if (!ter || G.uzur?.state === 'fight') return T.diveLaunch;
     const { x, z } = this.headPos;
-    const reach = this.speed * 3;
+    const reach = this.speed * 3.35;
     const across = ter.heightAt(x - Math.sin(this.heading) * reach, z - Math.cos(this.heading) * reach);
-    const shoulder = clamp(across - ter.heightAt(x,z), 0, Math.min(19, reach * .72));
+    const shoulder = clamp(across - ter.heightAt(x,z), 0, Math.min(27, reach * .91));
     return T.diveLaunch + shoulder;
   }
 

@@ -3791,3 +3791,71 @@ MEDIA_SHOTS.push({
     return {key,sky:g.weather.base};
   }
 });
+
+// Four real credits on the ride out. Match the phone's held stick and
+// camera-relative controls. Re-read the next bearing at 480 ms intervals.
+MEDIA_SHOTS.push({
+  id:'play/salt-run',hour:'golden',keep:true,shake:true,
+  sequence:[0,49,95,151,207,255,315,375,435,495,555,615,675,735,795,855,915,975,1035,1095,1155,1215,1275,1335,1395,1455,1515,1575,1635,1695],
+  async setup(M,A){
+    const g=A.g,s=g.singer,i=g.input,quest='main_05_undertow';
+    A.level(8,false);
+    A.story(quest+':hook');
+    for(const id of ['singer_hook','singer_caller','whip_drover'])if(!g.rpg.hasItem(id))g.rpg.addItem(id);
+    g.rpg.equip('whip_drover');
+    const x=-192.12,z=28.01,yaw=A.face(x,z,-196,30);
+    A.place(x,z,yaw);
+    g.cam.snap(yaw,-.114);
+    await M.frames(30);
+    clearReelSetupNotices(g);
+    g.events.on('ui:prompt',e=>{if(e.text==='Hook the Singer')this.start??=g.time.frame;});
+    g.events.emit('story:cue',{id:'singer_call',arg:'singers_cradle'});
+    if(!await M.freezeWhen(()=>this.start!==undefined,1200))throw Error('Missed hook');
+    const changes=this.changes=[],h=s.headPos,foot=h.clone();
+    this.margin=Infinity;
+    this.gap=0;
+    this.flips=0;
+    let next=0,surge=false;
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start;
+      i.virtualPress('alt',s.mode==='called'&&f===8);
+      i.virtualPress('jump',s.mode==='hooked'&&f===36);
+      if(!s.riding)return;
+      if(s.surging!==surge){surge=s.surging;this.flips++;}
+      this.margin=Math.min(this.margin,s.nav.rideClear(h.x,h.z));
+      const step=g.quests.currentStep(quest)?.id;
+      if(step==='saltcutters'){
+        this.finished??=f;
+        i.virtualMove(0,0);
+        i.virtualPress('dash',false);
+        return;
+      }
+      if(step!=='ride')return;
+      this.ride??=f;
+      s.backPoint(s.tuning.riderSeg,foot);
+      if(foot.y>g.terrain.heightAt(foot.x,foot.z)+9)this.surfaced=true;
+      if(this.surfaced)this.gap=Math.max(this.gap,g.motor.pos.distanceTo(foot));
+      i.virtualPress('slide',this.ride===f);
+      if(f<next)return;
+      const p=g.motor.pos,turn=g.routes.tracked().next;
+      const bearing=A.face(p.x,p.z,turn.x,turn.z)-g.cam.yaw;
+      i.virtualMove(-Math.sin(bearing),Math.cos(bearing));
+      i.virtualPress('dash',Math.hypot(turn.x-p.x,turn.z-p.z)>40);
+      next=f+29;
+      if(changes.at(-1)?.[1]!==turn.name)changes.push([f,turn.name]);
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,s=g.singer;
+    await M.step(Math.max(0,this.start+frame-g.time.frame));
+    if(frame===this.sequence.at(-1)){
+      if(!this.finished||this.finished-this.ride>24*60)throw Error('Missed the shore');
+      if(!this.surfaced||this.gap>.001)throw Error('Separated from the Singer by '+this.gap);
+      if(this.margin<8||this.flips>24)throw Error('Unsafe turn or repeated Surge');
+    }
+    return {frame,step:g.quests.currentStep('main_05_undertow')?.id,rider:g.motor.pos.toArray(),head:s.headPos.toArray(),gap:this.gap,
+      start:this.ride,end:this.finished,margin:this.margin,changes:this.changes,surge:s.surging,flips:this.flips,stamina:s.stamina,
+      yaw:g.cam.yaw,heading:s.heading};
+  }
+});

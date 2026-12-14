@@ -63,7 +63,7 @@ const cradle={
   async take(frame,M,A){
     const g=A.g,s=g.singer;
     await run(M,g,frame,this.start);
-    if(frame===600&&(!s.riding||!(this.apex>5)||!(this.seat>9)))throw Error('The dive never cleared the dune');
+    if(frame===600&&(!s.riding||!(this.apex>5)||!(this.seat>9)))throw Error('The dive never cleared the dune '+JSON.stringify({launch:this.launch,apex:this.apex,seat:this.seat,mode:s.mode}));
     return {frame,state:s.mode,air:s.ballistic,dive:s.diveT,launch:this.launch,apex:this.apex,seat:this.seat,turn:s.heading,
       rider:g.motor.pos.toArray(),head:s.headPos.toArray(),modes:this.modes,step:g.quests.currentStep('main_05_undertow')?.id};
   },
