@@ -131,7 +131,7 @@ export class Quad extends Beast {
   private bagV = 0;
   private lastBob = 0;
   /** Which side it falls on. */
-  private fallDir: number;
+  protected fallDir: number;
 
   constructor(model: BeastModel, spec: QuadSpec, scale = 1, seed = 1) {
     super(model, scale, seed);

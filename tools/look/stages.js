@@ -4490,3 +4490,48 @@ for(const swing of [true,false])MEDIA_SHOTS.push({
       pos:e.pos.toArray(),alt:e.altitude,phase:e.atkPh,shadow:{...e.bs.cast},weak:e.weak?.active};
   },
 });
+
+// Start just outside the middle salt pillar. Cut across the run only
+// after it is underway. The charge chooses the side of the break.
+for(const side of [-1,1])MEDIA_SHOTS.push({
+  id:side<0?'play/west-horn':'play/east-horn',hour:'golden',keep:true,shake:true,
+  sequence:[12,34,59,77,94,106,116,124,133,141,151,158,160,164,170,181,191,204,213,250,300],
+  async setup(M,A){
+    const g=A.g,x=118+side*1.7,z=94.5;
+    seedCombatRolls(g.rpg);
+    A.level(10,false);
+    g.rpg.heal(g.rpg.maxHp);
+    const yaw=A.face(x,z,118,84);
+    A.place(x,z,yaw);
+    g.cam.snap(yaw,-.21);
+    await M.frames(16);
+    this.start=g.time.frame;
+    const e=this.enemy=A.spawn('old_longhorn',118,84,{yaw:Math.PI,level:10,aggro:true});
+    if(!e?.visual)throw Error('Missing Longhorn');
+    await M.frames(3);
+    if(!g.combat.lockOn(e))throw Error('No lock');
+    this.hits=[];
+    g.events.on('combat:hit',h=>{if(h.target===g.player)this.hits.push([g.time.frame-this.start,h.amount]);});
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start;
+      if(e.atkPh===2)this.run??=f;
+      if(e.pose.broken)this.snap??=f;
+      g.input.virtualMove(e.atkPh===2?side:0,0);
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,e=this.enemy;
+    const n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    const bones=e.visual.bones;
+    const xyz=name=>bones.find(b=>b.name===name).getWorldPosition(e.pos.clone());
+    const severed=xyz(side<0?'westTip':'eastTip'), intact=xyz(side<0?'eastTip':'westTip');
+    if(frame===300&&(!this.snap||this.hits.length||e.pose.side!==side||!e.weak?.active||severed.distanceTo(intact)<1.3))
+      throw Error('Unexpected break or impact '+JSON.stringify([this.snap,e.pose.side,this.hits]));
+    return {frame,hp:g.rpg.hp,hits:this.hits,phase:e.atkPh,action:e.pose.action,run:this.run,snap:this.snap,
+      severed:severed.toArray(),intact:intact.toArray(),
+      broken:e.pose.broken,side:e.pose.side,at:g.motor.pos.toArray(),pos:e.pos.toArray(),
+      weak:e.weak?.active,opening:e.weak?.center.toArray()};
+  },
+});

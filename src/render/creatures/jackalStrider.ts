@@ -1,6 +1,7 @@
 // Dust Jackal (hound) and Horned Strider (charger): geometry and proportions.
 
 import { Geo, R, cachedModel, mixc, shadec, sstep, type BeastModel, type Ring, type V3 } from './beastKit';
+import { saltHorns, Longhorn } from './longhorn';
 import { jawMantle, Marrowjaw } from './marrowjaw';
 import { QB, Quad, quadLeg, quadRig, spineSkin, type QuadSpec } from './quad';
 
@@ -207,27 +208,24 @@ function buildStrider(v: StriderVariant): BeastModel {
     g.limb([[s * 0.1, 1.6, -1.02], [s * 0.19, 1.63, -0.99], [s * 0.27, 1.6, -0.96]], 0.02, 0.004, C.face, QB.earL + (s > 0 ? 1 : 0), { radial: 5, squash: 2.2, side: [0, 0, 1] });
   }
   // ---- horns: great forward-hooking crescents ----
-  const horn = (s: number, k: number, broken: boolean) => {
+  const rig = quadRig(S);
+  const horn = (s: number, k: number) => {
     const P: V3[] = [
       [s * 0.07, 1.63, -1.0], [s * (0.07 + 0.2 * k), 1.63 + 0.14 * k, -0.95], [s * (0.07 + 0.4 * k), 1.63 + 0.4 * k, -0.98],
       [s * (0.07 + 0.47 * k), 1.63 + 0.68 * k, -1.02 - 0.14 * k], [s * (0.07 + 0.4 * k), 1.63 + 0.9 * k, -1.02 - 0.38 * k], [s * (0.07 + 0.26 * k), 1.63 + 1.0 * k, -1.02 - 0.62 * k],
     ];
-    const pts = broken ? P.slice(0, 3) : P;
-    const n = pts.length;
-    const rings: Ring[] = pts.map((p, i) => {
+    const rings: Ring[] = P.map((p, i) => {
       const t = i / (P.length - 1);
       const rr = 0.082 * Math.sqrt(k) * (1 - t * 0.86) * (i % 2 ? 0.94 : 1.06);
       return R(p, rr, rr, mixc(C.horn, C.hornTip, sstep(0.55, 1, t)), QB.head, iron && i % 2 === 0 ? 0.6 : 0);
     });
-    g.tube(rings, { radial: 8, cap0: 0.3, cap1: broken ? 0.1 : 1.5, shade: (i, a) => 0.82 + 0.18 * Math.sin(a * 2 + i) + (i % 2 ? -0.1 : 0.08) });
-    void n;
+    g.tube(rings, { radial: 8, cap0: 0.3, cap1: 1.5, shade: (i, a) => 0.82 + 0.18 * Math.sin(a * 2 + i) + (i % 2 ? -0.1 : 0.08) });
   };
   if (v === 'longhorn') {
-    horn(1, 1.55, false);
-    horn(-1, 1.0, true);
+    saltHorns(g, rig);
   } else {
-    horn(1, iron ? 1.12 : 1, false);
-    horn(-1, iron ? 1.12 : 1, false);
+    horn(1, iron ? 1.12 : 1);
+    horn(-1, iron ? 1.12 : 1);
   }
   // boss plate between the horns
   g.blob([0, 1.67, -1.02], 0.12, 0.05, 0.07, C.horn, QB.head, 8, 4, { shade: () => 0.85 });
@@ -265,7 +263,7 @@ function buildStrider(v: StriderVariant): BeastModel {
     g.shard([0, 1.66, -1.08], [0, 1.82, -1.3], 0.04, 0x5d5c62, QB.head, { sides: 4, col1: 0x1b1a1e, glow: 0.4 });
   }
   return {
-    geometry: g.build(), rig: quadRig(S),
+    geometry: g.build(), rig,
     mat: { kind: 'hide', glow: iron ? [6, 1.6, 0.3] : [4, 2.2, 0.5], glowBase: 0.6, glowPower: 1.4, detail: 2.2, detailAmt: 0.28, dustY: 0.5 },
     points: { center: [QB.body, [0, 0, 0]], head: [QB.head, [0, -0.1, -0.1]], weak: [QB.body, [0.3, -0.05, 0.12]], back: [QB.body, [0, 0.4, -0.1]], muzzle: [QB.head, [0, -0.4, -0.26]] },
     radius: 1.0, height: 2.6,
@@ -275,5 +273,6 @@ function buildStrider(v: StriderVariant): BeastModel {
 export function makeStrider(o: { rare?: boolean; elite?: boolean; scale?: number; seed?: number }): Quad {
   const v: StriderVariant = o.elite ? 'longhorn' : o.rare ? 'ironhorn' : 'base';
   const model = cachedModel(`strider:${v}`, () => buildStrider(v));
-  return new Quad(model, STRIDER, (o.scale ?? 1) * (o.elite ? 1.35 : o.rare ? 1.1 : 1), o.seed ?? 1);
+  const Actor = o.elite ? Longhorn : Quad;
+  return new Actor(model, STRIDER, (o.scale ?? 1) * (o.elite ? 1.35 : o.rare ? 1.1 : 1), o.seed ?? 1);
 }
