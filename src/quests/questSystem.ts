@@ -341,6 +341,7 @@ export class QuestSystem {
       const best = Number(G.story?.get('dry_run_best')) || Infinity;
       if (run > 0 && run < best) G.story?.set('dry_run_best', run);
       G.story?.set('dry_run_retry', false);
+      G.rpg?.requestSave?.();
     }
     if (d.kind === 'main') grantXp(step.xp ?? mainStepXp(d.chapter ?? 1, d.steps.length), `quest:${d.id}`);
     // An onComplete action may have finished or failed this quest already.
@@ -373,6 +374,7 @@ export class QuestSystem {
       for (const t of st.stepTags) despawnTag(t);
       G.story?.set('dry_run_retry', true);
       this.enterStep(st, this.stepIndexOf(d.id, 'mount'));
+      G.rpg?.requestSave?.();
       toast(`${reason} Retry from Hask’s pen.`, 'warn');
       return;
     }
@@ -554,7 +556,7 @@ export class QuestSystem {
       case 'actor:died': this.onKill(p?.actor); break;
       case 'world:interact': if (p?.id) this.onInteract(String(p.id)); break;
       case 'world:discover': if (p?.poi) { this.discovered.add(p.poi); this.schedule('*'); } break;
-      case 'mount:on': this.mounted = p?.kind ?? 'camel'; this.checkPositional(); break;
+      case 'mount:on': this.mounted = p?.kind ?? 'camel'; this.checkPositional(true); break;
       case 'mount:off': this.mounted = null; break;
       case 'player:died': this.onPlayerDied(); break;
       case 'story:flag': case 'rpg:inventory': case 'rpg:loot': case 'rpg:levelup': case 'quest:completed':
@@ -566,7 +568,7 @@ export class QuestSystem {
       if (st.status !== 'active') continue;
       const step = this.defs.get(st.id)!.steps[st.step];
       if (step.failOn?.some((m) => matches(m, type, p))) {
-        this.failStep(st, 'Objective failed.');
+        this.failStep(st, type === 'mount:off' ? (p?.thrown ? 'Thrown from the saddle.' : 'You dismounted.') : 'Objective failed.');
         continue;
       }
       const j = step.jumps?.find((m) => matches(m, type, p));
@@ -756,7 +758,8 @@ export class QuestSystem {
       const d = this.defs.get(st.id)!;
       if (d.kind === 'happening' && G.happenings?.frozen) continue;
       const step = d.steps[st.step];
-      const moving = (G.motor?.speed ?? 0) > 0.9 || (!!G.input && Math.hypot(G.input.move.x, G.input.move.y) > 0.16);
+      // A held stick on a motionless camel is still at the start line.
+      const moving = (G.motor?.speed ?? 0) > 0.9;
       if (step.timeStartsMoving && st.stepTime === 0 && moving) {
         G.story?.set('dry_run_retry', false);
         if (d.id === 'side_dry_run') toast('Go!', 'info');
@@ -824,7 +827,7 @@ export class QuestSystem {
     }
   }
 
-  private checkPositional(): void {
+  private checkPositional(justMounted = false): void {
     const p = playerPos();
     if (!p) return;
     const state = G.motor?.state as string | undefined;
@@ -866,6 +869,8 @@ export class QuestSystem {
         const need = QuestSystem.need(o);
         if (arr[i] >= need) return;
         if (!o.via?.length) {
+          // A timeout just inside the pen must not start another lap on the same tick.
+          if (st.id === 'side_dry_run' && G.story?.has('dry_run_retry') && !justMounted) return;
           if (o.at && Math.hypot(p.x - o.at.x, p.z - o.at.z) > (o.at.r ?? 12)) return;
           this.setProg(st, list, i, 1);
           return;
@@ -1147,7 +1152,12 @@ export class QuestSystem {
       const named = typeof q.stepId === 'string' ? d.steps.findIndex((s) => s.id === q.stepId) : -1;
       let legacyIndex = Number(q.step) || 0;
       if (dd.v === 1 && d.id === 'main_02_lastwater' && legacyIndex >= 2) legacyIndex++;
-      const step = named >= 0 ? named : Math.max(0, Math.min(d.steps.length - 1, legacyIndex));
+      const savedStep = named >= 0 ? named : Math.max(0, Math.min(d.steps.length - 1, legacyIndex));
+      // Continue restores the player on foot. A saved lap cannot keep gate
+      // credit after the timer resets. Preserve a finished lap awaiting Hask.
+      const interrupted = d.id === 'side_dry_run' && d.steps[savedStep].id === 'run' && q.status === 'active';
+      const step = interrupted ? this.stepIndexOf(d.id, 'mount') : savedStep;
+      if (interrupted) G.story?.set('dry_run_retry', true);
       const nObj = d.steps[step].objectives.length;
       const fallen: Record<string, number> = {};
       for (const [key, count] of Object.entries(q.fallen ?? {})) {
@@ -1161,7 +1171,7 @@ export class QuestSystem {
       }
       const st: QState = {
         id: d.id, status: q.status === 'done' || q.status === 'failed' ? q.status : 'active', step,
-        prog: fit(q.prog, nObj), xprog: fit(q.xprog, (d.extras ?? []).length), seen: q.seen && typeof q.seen === 'object' ? q.seen : {},
+        prog: fit(interrupted ? [] : q.prog, nObj), xprog: fit(q.xprog, (d.extras ?? []).length), seen: q.seen && typeof q.seen === 'object' ? q.seen : {},
         fallen,
         stepTime: Number(q.stepTime) || 0, defendOut: 0, waves: {}, bonus: q.bonus ?? {}, runs: Number(q.runs) || 0,
         misses: q.misses ?? {}, pending: [], stepTags: new Set(), tags: new Set(), lastSecond: -1,

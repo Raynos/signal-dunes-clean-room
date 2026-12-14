@@ -18,7 +18,7 @@ const dryRun: QuestDef = {
   requires: { flag: ['unlock:camel', 'camel_first_ride'] },
   offer: {
     pages: [
-      ['You rode Patience to the Erg and back. She came home calmer than she left. That never happens.'],
+      ['You’ve had your first ride. Now let’s see if you can keep the water in the skins.'],
       ['There is a run the drovers do. Dry Sister, through Threadneedle, back to my pen. Under a hundred breaths.'],
       ['Make it, and I have a saddle I have been saving for someone who deserves it.'],
     ],
@@ -35,6 +35,7 @@ const dryRun: QuestDef = {
     },
     {
       id: 'run', title: 'The Dry Run', timeLimit: 100, timeStartsMoving: true, setPiece: true, failOnDeath: true,
+      failOn: [{ event: 'mount:off', match: { kind: 'camel' } }],
       journal: 'Dry Sister, Threadneedle, back to the pen. Dune Rays like to swoop the runners off the Younger Sister.',
       onStart: [
         { do: 'toast', text: 'Your run starts as you set off.', kind: 'info' },
