@@ -24,7 +24,7 @@ const w=804, h=76, bytes=w*h*3, fps=30, count=300, ticks=600;
 
 function validate(id){
   const root=join(dir,id+'-p');
-  const {run,errors,viewport,sequence} = json(root+'.json');
+  const {run,errors,viewport,sequence,sound} = json(root+'.json');
   assert.deepEqual(viewport.slice(0,2),[402,874],id+' viewport');
   assert.deepEqual(errors,[],id+' browser errors');
   assert(run.ticks===ticks && run.end-run.start===ticks && run.holds===0,id+' simulation drift');
@@ -52,6 +52,29 @@ function validate(id){
       if(check.has(i*2))assert(data.equals(readFileSync(check.get(i*2)+ext)),id+' checkpoint drift at '+i);
       last[n]=data;
     }
+  }
+  if (sound) {
+    assert.equal(sound.rate,48000,id);
+    assert.equal(sound.samples,480000,id);
+    assert(sound.ticks===ticks && sound.worst<128 && sound.worst>=0,id+' sound clock');
+    assert(sound.voices.length>0 && sound.score.length>0,id+' missing cues');
+    assert(trace.every(t=>t.draws[0]<=184 && t.draws[1]<=671000),id+' phone budget');
+    const pcm=readFileSync(root+'.f32le');
+    assert.equal(pcm.length,sound.samples*8,id+' missing sound');
+    let peak=0, energy=0;
+    for(let i=0;i<pcm.length;i+=4){
+      const v=pcm.readFloatLE(i);
+      peak=Math.max(peak,Math.abs(v));
+      energy+=v*v;
+    }
+    assert(peak===sound.peak && peak<=1 && Math.abs(Math.sqrt(energy/(sound.samples*2))-sound.rms)<1e-7,id+' sound mismatch');
+    // A single gain for the entire film leaves headroom for AAC. Fade
+    // only at the cuts to prevent clicks. No changes to timing or mix.
+    for(let i=0;i<sound.samples;i++) {
+      const scale=10**(-1.5/20)*Math.min(1,i/240,(sound.samples-1-i)/960);
+      for(const j of [8*i,8*i+4]) pcm.writeFloatLE(pcm.readFloatLE(j)*scale,j);
+    }
+    return {id,path,trace,actions,pcm};
   }
   return {id,path,trace,actions};
 }
@@ -126,6 +149,11 @@ try{
   const validated=shots.map(([id])=>validate(id));
   const table=['ffconcat version 1.0'], metadata=[';FFMETADATA1','title=Signal Dunes  /  Ten seconds on the road'];
   const bar=join(tmp,'inputs.rgb');
+  const stereo=validated.some(p=>p.pcm), trackPath=join(tmp,'mix.f32le');
+  if(stereo) {
+    assert(validated.every(p=>p.pcm),'Every chapter needs its own sound');
+    writeFileSync(trackPath,Buffer.concat(validated.map(p=>p.pcm)));
+  }
   for(const [i,part] of validated.entries()){
     const {id,path}=part, title=shots[i][1];
     strip(part,title,bar);
@@ -136,7 +164,7 @@ try{
       '-filter_complex_threads','2','-filter_complex',
       '[0:v][1:v]hstack=inputs=2,scale=in_range=full:out_range=tv,format=yuv420p[game];'+
       '[2:v]format=yuv420p[key];[game][key]vstack=inputs=2:shortest=1,setsar=1[v]',
-      '-map','[v]','-an','-c:v','libx264','-threads','3','-preset','fast','-crf','26',out);
+      '-map','[v]','-an','-c:v','libx264','-threads','3','-preset','fast','-crf',stereo?'22':'26',out);
     table.push('file '+basename(out));
     metadata.push('[CHAPTER]','TIMEBASE=1/1000','START='+i*10000,'END='+(i+1)*10000,'title='+title);
     console.log(id,part.actions.join(' '));
@@ -145,7 +173,20 @@ try{
   writeFileSync(join(tmp,'notes'),metadata.join('\n')+'\n');
   mkdirSync(dirname(film),{recursive:true});
   ffmpeg('-f','concat','-i',join(tmp,'cuts'),'-f','ffmetadata','-i',join(tmp,'notes'),
-    '-map','0:v:0','-map_metadata','1','-map_chapters','1','-c','copy','-movflags','+faststart',film);
+    ...(stereo?['-f','f32le','-ar','48000','-ac','2','-i',trackPath]:[]),
+    '-map','0:v:0','-map_metadata','1','-map_chapters','1','-c:v','copy',
+    ...(stereo?['-map','2:a:0','-c:a','aac','-b:a','192k']:[]),'-movflags','+faststart',film);
+  if(stereo) {
+    const {streams}=JSON.parse(exec('ffprobe',['-v','error','-select_streams','a','-show_streams',
+      '-print_format','json',film],{encoding:'utf8'}));
+    assert.equal(streams.length,1);
+    const [audio]=streams;
+    assert.equal(audio.channels,2);
+    assert.equal(Number(audio.sample_rate),48000);
+    assert.equal(Number(audio.start_time),0);
+    assert.equal(Number(audio.duration),10*shots.length);
+    console.log('Verified stereo track',audio.duration);
+  }
   const probe=JSON.parse(exec('ffprobe',['-v','error','-select_streams','v:0','-count_frames','-show_streams',
     '-show_chapters','-print_format','json',film],{encoding:'utf8'}));
   const [track]=probe.streams;
