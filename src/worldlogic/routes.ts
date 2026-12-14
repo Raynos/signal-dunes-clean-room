@@ -280,8 +280,15 @@ export class Routes {
     const turns = UNDERTOW_TURNS[mark].map(([x,z,name]) => point(x,z,name));
     let route = this.undertowRoute;
     if (!route || route.actor !== singer.id || route.mark !== mark) {
-      const turn = mark === 1 && from.x >= -157 ? 2 : mark === 1 && from.z >= 137 ? 1 : 0;
+      const turn = mark === 1 && from.x >= -157 ? 2 : 0;
       route = this.undertowRoute = { actor:singer.id, mark, turn };
+    }
+    // The nose can leave a waypoint on the inside of a bend. Retire
+    // that turn when we pass its cross section, before aiming back at
+    // the point leads the rider into a full circuit.
+    if (mark === 1) {
+      if (route.turn === 0 && from.z >= 100) route.turn = 1;
+      if (route.turn === 1 && from.x >= -164) route.turn = 2;
     }
     while (route.turn < turns.length - 1 && dist2(from,turns[route.turn]) < 16) route.turn++;
     const final = locate(pin);

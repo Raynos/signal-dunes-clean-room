@@ -74,7 +74,9 @@ it.each([30,60,120])('lands the saddle on the southern swells at %i Hz',hz=>{
     expect(drop).toBeLessThan(26);
     expect(fold).toBeLessThan(.35);
     expect(stretch).toBeLessThan(3.37);
-    expect(Math.hypot(h.x-56.5,h.z-203.75)).toBeLessThan(1);
+    // Empty at the crest. With no thrust in the air or during the
+    // recovery the held turn ends about four metres shy of the old line.
+    expect(Math.hypot(h.x-53.63,h.z-200.45)).toBeLessThan(.5);
   } finally {
     s.dispose();d.close();G.singer=undefined;
   }
@@ -121,3 +123,56 @@ it.each([30,60,120])('returns a commanded dive to a single surface ride at %i Hz
     s.dispose();d.close();G.singer=undefined;
   }
 },30000);
+
+// Keep a finger on the pad for a full depletion and recovery. A launch
+// under the same press should not repeat the camera kick on touchdown.
+it.each([30,60,120])('recovers one full breath with a held Surge at %i Hz', hz => {
+  const d = new Duel(-190,30,8,undefined,hz);
+  const s = G.singer = new Singer();
+  let punches = 0;
+  G.cam.punch = () => { punches++; };
+  try {
+    d.motor.setExternal(true);
+    s.mode = 'riding';
+    s['placeHead'](-190,30,Math.PI,false);
+    s['rideBreachT'] = s['roadLeapCd'] = 25;
+    d.hold('dash',true);
+    let firstEmpty = 0, resumed = 0, rises = 0, reserve = 0;
+    for (let tick = 0; tick < 8*hz; tick++) {
+      const running = s.surging, before = s.stamina;
+      d.frame();
+      if (!running && s.surging) {
+        rises++;
+        if (firstEmpty) { resumed = tick; reserve = before; }
+      }
+      if (running && !s.surging && !firstEmpty) firstEmpty = tick;
+    }
+    expect(firstEmpty/hz).toBeCloseTo(5, 1);
+    expect((resumed-firstEmpty)/hz).toBeCloseTo(s.tuning.staminaResume/s.tuning.staminaRegen,1);
+    expect(reserve).toBeGreaterThanOrEqual(s.tuning.staminaResume);
+    expect(rises).toBe(2);
+    expect(punches).toBe(1);
+    d.tap('slide');
+    d.frame();
+    expect(s.riderDucked).toBe(true);
+    expect(s.surging).toBe(false);
+    d.until(() => s['ballistic'],3);
+    expect(s.surging).toBe(false);
+    let airborneThrust = 0;
+    for (let i = 0; i < hz*5 && s['ballistic']; i++) {
+      d.frame();
+      if (s.surging) airborneThrust++;
+    }
+    expect(airborneThrust).toBe(0);
+    d.frame();
+    expect(s.surging).toBe(true);
+    expect(punches).toBe(1);
+    d.hold('dash',false);
+    d.frame();
+    d.hold('dash',true);
+    d.frame();
+    expect(punches).toBe(2);
+  } finally {
+    s.dispose();d.close();G.singer=undefined;
+  }
+},30_000);

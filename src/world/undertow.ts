@@ -9,6 +9,8 @@ export const UNDERTOW_MARKS = [
 export const UNDERTOW_TURNS = [
   [[-183,94,'Follow the western sand channel']],
   [[-187,130,'Ride around the Razor’s north bank'],[-153,151,'Turn east beyond the Razor'],[-92,152,'Cross into the open Erg']],
-  [[-30,188,'Ride across the southern swells']],
+  // Aim into the near edge so the trailing saddle can clear the mark
+  // before a rider has to steer away from the southern ridge.
+  [[-48,183,'Ride across the southern swells']],
   [[25,163,'Ride toward the salt shore']],
 ] as const;

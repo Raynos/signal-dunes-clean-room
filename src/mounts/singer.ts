@@ -102,6 +102,7 @@ export const SINGER_TUNING = {
   skiSide: 2.2,
   rideSpeed: 16,
   surgeSpeed: 24,
+  bankSpeed: 10,
   rideAccel: 3.2,
   surgeAccel: 6.5,
   rideTurnDeg: 27,
@@ -254,6 +255,7 @@ export class Singer extends Actor {
   private diveCd = 0;
   private rideBreachT = 30;
   private surgeHeld = false;
+  private winded = false;
   private riderAirMax = 0;
   private riderAir = false;
   private songT = 0;
@@ -900,29 +902,6 @@ export class Singer extends Actor {
         this.hasDesire = true;
       }
     }
-    // Surge
-    const wantSurge = live && inp.held('dash') && !this.diveT;
-    if (wantSurge && !this.surgeHeld && this.stamina > T.staminaResume) {
-      G.cam?.punch(T.fovSurge);
-      G.cam?.shake(T.shakeSurge, 0.4);
-      haptic('medium');
-      this.mouthKick = Math.max(this.mouthKick, 0.6);
-      this.songT = Math.max(this.songT, 1.5);
-    }
-    this.surgeHeld = wantSurge;
-    this.surging = wantSurge && this.stamina > 0;
-    if (this.surging) {
-      this.stamina = Math.max(0, this.stamina - T.staminaDrain * dt);
-      if (this.stamina <= 0) this.surgeHeld = false;
-    } else this.stamina = Math.min(1, this.stamina + T.staminaRegen * dt);
-    this.targetSpeed = this.surging ? T.surgeSpeed : T.rideSpeed;
-    // Asked to come about, it slows into the turn: at full speed its turning circle is wider than
-    // a quest marker, and a rider who misses one would orbit it forever.
-    if (this.hasDesire) {
-      const off = Math.abs(angleDelta(this.heading, this.desiredYaw));
-      this.targetSpeed *= lerp(1, 0.58, clamp01((off - 0.55) / 1.1));
-    }
-
     // Dive (slide): under for a moment, then launch out.
     if (this.diveCd > 0) this.diveCd -= dt;
     if (live && inp.pressed('slide') && this.diveT <= 0 && this.diveCd <= 0 && !this.ballistic) {
@@ -931,6 +910,39 @@ export class Singer extends Actor {
       this.diveCd = T.diveCooldown + T.diveTime;
       G.events?.emit('fx:spawn', { kind: 'sand_burst', x: this.headPos.x, y: this.pos.y, z: this.headPos.z, scale: 1.6 });
     }
+
+    // A depleted Singer must catch its breath. Otherwise the first
+    // drop of stamina fires another surge and another audio onset on
+    // every other frame. A held press may resume after a full breath.
+    const press = live && inp.held('dash');
+    const wantSurge = press && !this.diveT && !this.ballistic;
+    if (this.stamina <= 0) this.winded = true;
+    if (this.stamina >= T.staminaResume) this.winded = false;
+    if (wantSurge && !this.surgeHeld && !this.winded && this.stamina >= T.staminaResume) {
+      G.cam?.punch(T.fovSurge);
+      G.cam?.shake(T.shakeSurge, 0.4);
+      haptic('medium');
+      this.mouthKick = Math.max(this.mouthKick, 0.6);
+      this.songT = Math.max(this.songT, 1.5);
+    }
+    this.surgeHeld = press;
+    this.surging = wantSurge && !this.winded;
+    if (this.surging) {
+      this.stamina = Math.max(0, this.stamina - T.staminaDrain * dt);
+      if (this.stamina <= 0) this.winded = true;
+    } else this.stamina = Math.min(1, this.stamina + T.staminaRegen * dt);
+    this.targetSpeed = this.surging ? T.surgeSpeed : T.rideSpeed;
+    // Asked to come about, it slows into the turn: at full speed its turning circle is wider than
+    // a quest marker, and a rider who misses one would orbit it forever.
+    if (this.hasDesire) {
+      const off = Math.abs(angleDelta(this.heading, this.desiredYaw));
+      this.targetSpeed *= lerp(1, 0.58, clamp01((off - 0.55) / 1.1));
+      // A straight run still gets all the thrust. Bank into the bend
+      // between 12 and 56 degrees to tighten the radius on held Surge.
+      if (this.surging) this.targetSpeed = Math.min(this.targetSpeed,
+        lerp(T.surgeSpeed, T.bankSpeed, smoothstep(.21, .97, off)));
+    }
+
     if (this.diveT > 0) {
       this.diveT -= dt;
       this.depthGoal = 'dive';
@@ -1590,6 +1602,8 @@ export class Singer extends Actor {
     this.riderDucked = false;
     this.riderInvulnerable = false;
     this.surging = false;
+    this.surgeHeld = false;
+    this.winded = false;
     this.diveT = 0;
     if (m && m.state === 'external' && how !== 'none') {
       const vx = -Math.sin(this.heading) * this.speed, vz = -Math.cos(this.heading) * this.speed;
