@@ -173,7 +173,9 @@ function recordRun(){
     s.state=G.motor.state;
     s.eye=G.camera.position.toArray();
     s.hold=!!MEDIA.hold||!!G.view.on;
-    s.draws=window.__sample?.total;
+    // A frozen pose can be redrawn later for the visibility audit.
+    // Snapshot the gameplay count at the end of this tick.
+    s.draws=window.__sample?.total.slice();
   });
 }
 

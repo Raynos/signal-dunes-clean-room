@@ -542,6 +542,9 @@ async function step(s) {
     if (next) { await drive(s, next, 660, dist(s, next) > 8 ? 'dash' : ''); return; }
   }
   if (s.mountain && ['legs', 'chest', 'crown'].includes(s.step)) {
+    // The camera owns the brief phase hand-off. The Singer can
+    // still be carrying us while the touch deck is folded away.
+    if (['enter2', 'enter3'].includes(s.mountain.move) && !s.pads.jump) { await delay(170); return; }
     if (s.step === 'crown') await climbMountain(s);
     else await fightMountain(s);
     return;
