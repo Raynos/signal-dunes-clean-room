@@ -135,3 +135,21 @@ it.each(['kbm','touch'] as const)('keeps the reticle clear when stone hides the 
   d.frame();
   expect(d.combat.softTarget?.id).toBeUndefined();
 });
+
+it.each(['warden','warden_gilded','echo'])('holds the next %s at its post behind the Choir door', id => {
+  G.dungeon = { inside:true, room:roomAt(52,-54,145.6) };
+  d = new Duel(65,147.4,13,[],30,22,-68);
+  const [e] = d.spawner.spawnGroup(id,1,65,154,0,{ y:-68, level:12, tag:'uc_loft', aggro:true });
+  d.frame(150);
+  expect(e.mode).toBe('idle');
+  expect(G.threats.warnings).toHaveLength(0);
+  expect(d.received).toBe(0);
+  G.dungeon.room = roomAt(65,-68,147.4);
+  d.until(() => e.mode === 'combat',2);
+  d.until(() => !!e.atk,7);
+  G.dungeon.room = roomAt(52,-54,145.6);
+  d.frame(2);
+  expect(e.atk).toBeNull();
+  expect(G.threats.warnings).toHaveLength(0);
+  expect(e.mode).not.toBe('combat');
+});

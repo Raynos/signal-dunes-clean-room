@@ -168,6 +168,10 @@ export class ThreatDirector {
   /** Boss-created adds can be enabled by their encounter, ambient bystanders cannot. */
   eligible(e: Enemy): boolean {
     if (this.safe || readingDialogue() || this.sheltered(e) || sleepingHunt(e.eliteId)) return false;
+    // A chord posts the next watch while the player is still at the rack
+    // one floor up. Hold them at their posts until we cross the threshold.
+    if (G.dungeon?.inside && (e.tag === 'uc_hall' || e.tag === 'uc_stair' || e.tag === 'uc_loft') &&
+        G.dungeon.room?.tag !== e.tag) return false;
     if (G.boss?.active && e.tag !== 'uc_cantor_adds' && !e.tag?.startsWith('uzur')) return false;
     if (this.duel && this.duel.alive && this.duel.mode === 'combat' && this.duel !== e && e.packId !== this.duel.packId) return false;
     return true;

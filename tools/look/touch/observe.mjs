@@ -20,6 +20,7 @@ export function observe() {
   const scout = main?.questId === 'main_10_long_signal' && ['legs', 'chest', 'crown'].includes(mainStep?.id)
     ? g.interact?.get?.('uzur_scout_line') : null;
   const enemy = g.actors.list.filter((a) => a.kind !== 'target' && a.faction === 'hostile' && a.alive && a.targetable !== false
+    && !(g.dungeon?.inside && ['uc_hall','uc_stair','uc_loft'].includes(a.tag) && a.tag !== g.dungeon.room?.tag)
     && Math.abs(a.pos.y - player.y) < 9 && distance(a.pos) <= 90).map((a) => ({
     ...point(a.pos), d: distance(a.pos), id: a.id, hp: a.hp, name: a.name, tag: a.tag, rank: a.rank,
     codes: [a.enemyId, a.eliteId, a.bossId, a.defId, a.baseId, a.kind].filter(Boolean),
