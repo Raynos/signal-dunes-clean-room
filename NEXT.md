@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[The cry above the basin](docs/look/critic/r28/cry.jpg) · [Lighting the rim](docs/look/critic/r28/rim.jpg) · [Sun above the landing](docs/look/critic/r28/threshold.jpg) · [Stopping over the stair](docs/look/critic/r28/stair.jpg) · [Through the iron](docs/look/critic/r28/drain.jpg) · [Falling summit](docs/look/critic/r28/fall.jpg) · [Shoulder fold](docs/look/critic/r28/shale.jpg)
+
+At `a2d6a07` a clean checkout passed **1,075 tests in 118 files**, type checking and production bundling. The kit warning is 5,279.92 kB. A fresh assisted keyboard journey on that build reached the Marrow approach after a stop and resume at the Roost. See [the corrected climb](tools/look/desktop/README.md). Through `15d13f6` the additional shale, camera and stair checks passed in their focused suites. Replay `proof/sink-seal proof/sink-step reel/sink reel/shoulder` using the [capture tool](docs/look/critic/r26/README.md). The two ten-second routes have separate starts. Check the Heart on the player’s own ascent, then the return to Lastwater. Keep the physical phone and independent gates open.
+
+## From Glass to the supply room
+
 [Four answers on the wet floor](docs/look/critic/r28/voices.jpg) · [The keeper’s hoist](docs/look/critic/r28/keeper.jpg) · [Under the pillow](docs/look/critic/r28/bed.jpg) · [Grounding the east rod](docs/look/critic/r28/rod.jpg) · [The live circuit](docs/look/critic/r28/wire.jpg) · [Weather](docs/look/critic/r28/storm.jpg)
 
 Through `930951b`, a clean checkout passed **1,065 tests in 114 files**, type checking and production bundling. The kit warning remains at 5,279.38 kB. To follow the escape in both phone layouts, run `reel/cantor proof/keeper-walk reel/sink` with the [capture tool](docs/look/critic/r26/README.md). Each stage has a prepared start. There is still a fade at the climb. Continue through the wake and the moving shoulder as one playable route. Keep the real-device and independent gates open.
@@ -112,6 +118,8 @@ The first [hand and Heart pass](docs/LOOK.md#the-fifth-note) follows a moving so
 The [boots, wet hem and moving sand](docs/LOOK.md#salt-and-water) pass also corrects the Hidden Pool’s surface and deep return checks at `3b8d885`. The wide road lens has only 14,634 triangles of room left in the phone budget. Check mid-distance people before adding more skin. Current terrain, water and clothing remain in progress. Compare the ordinary play camera as well as hero close-ups. The first Erg guard group was cleared on the ongoing touch route. 310 tests and the production build passed.
 
 ## Bible: what was wrong or missing
+
+- At `15d13f6` a hole can open beneath the grate while the camera stays still. A terrain box built from the original relief at the last camera snap must include the lowest position the shader can reach. Bound only the affected cells and share limits between the CPU and shader. See [the moving lip](docs/LOOK.md#keep-the-bottom-of-the-cut-in-view).
 
 - On moving ground, an initially clear grip can rise another 20 m during one cast. Check the minimum clearance through the entire pull at 30, 60 and 120 Hz, then photograph the edge and what the camera sees on the following turn. Compare `7f1e79b` and [the rising arm](docs/look/critic/r10/README.md).
 - At a distance, clustering by dominant bone and position can replace the outside of a coat with its lining. Compare at a fixed camera with reduction off. `0dbabf5` keeps separate stitched surfaces in the same spatial cell.

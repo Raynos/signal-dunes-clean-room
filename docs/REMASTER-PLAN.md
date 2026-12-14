@@ -40,6 +40,8 @@
 
 **From the third Voice to the supply room.** [Ground the west branch](look/critic/r28/wire.jpg), [answer the four hands](look/critic/r28/voices.jpg) and [walk to the rope](look/critic/r28/keeper.jpg). A clean checkout of `930951b` passed all 1,065 checks in 114 files, TypeScript and a production build. The kit is 5,279.38 kB. Recheck the last two crossings at the rim and shoulder, plus the complete ascent from the player’s own save.
 
+**The two final crossings.** [Brake on the screen](look/critic/r28/stair.jpg), [watch the upper beds break](look/critic/r28/fall.jpg) and [cross the shoulder](look/critic/r28/shale.jpg). A clean checkout through the summit at `a2d6a07` passed 1,075 tests in 118 files, TypeScript and production bundling. The kit warning is 5,279.92 kB. Through `15d13f6` the later focused checks include the static camera above a moving floor. Both crossings retained 600 ticks of control in each layout. The fresh campaign stopped below the Roost on the way back to Ysolde, then reached Marrow with the corrected test driver. Account for every such resumption in the route report.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.
