@@ -1,5 +1,6 @@
 import type {ChimeSlot,UndercroftLayout} from '../dungeon/layout';
-import {Relief, type XY} from './embossing';
+import {Relief} from './embossing';
+import {VOICE_GLYPH} from './voiceGlyph';
 import {Builder,MAT_ID as M} from './undercroftStone';
 
 const B=M.bronze, G=M.gilt, S=M.carved, T=M.jade, D=M.lapis, N=M.cavity;
@@ -13,28 +14,9 @@ const TAU=Math.PI*2;
 // The same stamp appears on either side of the spindle and above it.
 // Consequently the ear can be wrong and the colours can be absent.
 export function voiceMark(r:Relief,voice:string,x:number,y:number,size:number,h:number,ink:number) {
-  const path=(pts:XY[],d=.047)=>r.rib(pts.map(([a,b])=>[a*size+x,b*size+y]),d*size,h,ink);
-  const line=(pts:XY[])=>path(pts,.081);
-  if(voice==='erg'){
-    line([[-.79,-.24],[-.35,-.09],[.14,.37],[.59,.39],[.84,.27]]);
-    path([[.01,.23],[.198,-.015],[.39,-.167],[.76,-.294]]);
-    path([[-.52,-.45],[-.27,-.29],[.064,-.135],[.23,-.305]]);
-  }else if(voice==='marrow'){
-    for(let j=0;j<=2;j++){
-      const q=.635-j*.227;
-      path([[-q,-.539],[-q,.05],[-q*.723,q*.76],[0,q*1.068],[q*.723,q*.76],[q,.05],[q,-.539]],.056);
-    }
-  }else if(voice==='glass'){
-    line([[0,-.78],[-.485,.163],[0,.701],[.485,.163],[0,-.78]]);
-    path([[-.46,.143],[.46,.143]]);
-    path([[0,.69],[0,-.65]]);
-  }else if(voice==='high'){
-    line([[-.692,-.562],[-.23,.56],[.014,-.225],[.36,.422],[.712,-.525]]);
-    path([[-.693,-.56],[0,-.412],[.71,-.524]]);
-    path([[-.433,-.09],[-.313,-.17],[-.231,-.011],[-.096,-.137]]);
-  }else{
-    r.eye(x,y,.57*size,.57*size,.056*size,h,B,18);
-  }
+  const strokes=VOICE_GLYPH[voice];
+  if(!strokes){r.eye(x,y,.57*size,.57*size,.056*size,h,B,18);return;}
+  for(const {pts,width} of strokes)r.rib(pts.map(([a,b])=>[a*size+x,b*size+y]),width*size,h,ink);
 }
 
 // The sockets are embedded in the floor. The last one has an unbroken

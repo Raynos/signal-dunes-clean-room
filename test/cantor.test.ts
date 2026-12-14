@@ -1,4 +1,7 @@
 import { beforeAll, afterEach, describe, expect, it } from 'vitest';
+import { Scene, Vector4 } from 'three';
+import { CantorFloor } from '../src/render/cantorFloor';
+import { handSeal, VOICE_GLYPH } from '../src/render/voiceGlyph';
 import { seedBoss } from '../src/boss/util';
 import { SPIRE_IDS } from '../src/world/zone';
 import { G } from '../src/core/g';
@@ -129,6 +132,41 @@ describe('The Cantor',()=>{
     expect(c.score.swings).toBe(1);
     expect(peak).toBeGreaterThan(1.8);
     expect(d.received).toBe(0);
+  });
+
+  it.each([30,60,120])('lights only the answering wrist and clears the paving before the opening at %i Hz',hz=>{
+    begin(3,a.x,a.z-3,hz);
+    const floor=new CantorFloor(new Scene()),geo=floor.mesh.geometry,point=new Vector4();
+    const order:string[]=[];
+    for(let n=0;n<4*hz&&!c.silent;n++){
+      floor.update(c);
+      handSeal(point,c,false);
+      if(point.w>0){
+        const voice=c.score.voice;
+        if(order.at(-1)!==voice)order.push(voice);
+        const {x,y,z}=c.score.wrist[c.score.chord-1];
+        const side=(point.x-x)*-Math.cos(c.yaw)+(point.z-z)*Math.sin(c.yaw);
+        expect(Math.sign(side)).toBe(c.score.chord%2?1:-1);
+        expect(Math.abs(side)).toBeGreaterThan(point.w);
+        expect(Math.sign(point.y-y)).toBe(c.score.chord<3?1:-1);
+        expect(c.weak.active).toBe(false);
+        expect(VOICE_GLYPH[voice].length).toBeGreaterThan(1);
+        handSeal(point,c,true);
+        expect(point.w).toBeCloseTo(.534);
+      }
+      expect(geo.drawRange.count).toBeLessThan(geo.index!.count);
+      d.frame();
+    }
+    expect(order).toEqual(['erg','marrow','glass','high']);
+    expect(c.silent).toBe(true);
+    handSeal(point,c,false);
+    expect(point.w).toBe(0);
+    floor.update(c);
+    expect(geo.attributes.position.array.every(Number.isFinite)).toBe(true);
+    expect(geo.attributes.danger.array.some(Boolean)).toBe(false);
+    expect(c.weak.active).toBe(true);
+    geo.dispose();
+    floor.mesh.material.dispose();
   });
 
   it('opens the chest only on the missing beat, and preserves the last movement on retry',()=>{

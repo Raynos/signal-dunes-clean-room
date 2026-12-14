@@ -10,7 +10,8 @@ uniform float uTime, uGlass;
 uniform vec3 uLantern, uLanternCol;
 uniform vec4 uBell, uDais;
 uniform vec3 uPillars[4];
-uniform vec4 uSource;
+uniform vec4 uSource, uSeal;
+uniform vec3 uFacing;
 uniform vec3 uNote;
 uniform vec4 uChime[13];
 uniform float uQuiet;
@@ -314,6 +315,23 @@ void main() {
         float toe=abs(d-radius);
         ao*=.37+.63*smoothstep(.0,.5,d-(j==4?.52:radius));
         fill+=vec3(.085,.32,.32)*exp(-toe*.97)*(.34+.66*uGlass);
+      }
+      if(uSeal.w>0. && uFacing.z>0.){
+        vec3 delta=uSeal.xyz-vW;
+        // Mirror the current wrist in the local chipped stone. The
+        // letter itself dissolves before the wider rim and the spill.
+        float view=dot(ray.xz,uFacing.xy);
+        float reach=dot(delta.xz,uFacing.xy)/min(-.08,view);
+        if(view<-.08 && reach>0.){
+          float radius=length(delta-ray*reach);
+          float blur=.085+rough*(.18+.047*reach);
+          float ring=exp(-pow(abs(radius-uSeal.w)/blur,2.));
+          float centre=exp(-radius*radius/(.74*blur+.101));
+          float smear=(.77*ring+.63*centre)*pow(max(0.,-view),.43);
+          extra+=uNote*uFacing.z*luster*smear/(1.+.038*reach*reach);
+        }
+        float d2=dot(delta,delta);
+        fill+=uNote*uFacing.z*(.75/(1.+d2))*max(0.,dot(n,normalize(delta)));
       }
       glints+=reflected*luster*(.13+fres*2.5)*(.7+.5*uGlass)*(1.-.7*uQuiet);
       float heel=length(dp+vec2(.0,2.));

@@ -5,7 +5,7 @@ export const CANTOR_REEL = [{
   hour: 'night',
   keep: true,
   shake: true,
-  sequence: [0, 49, 92, 135, 169, 193, 205, 240, 276, 312, 360, 422, 510, 600],
+  sequence: [0, 22, 49, 66, 92, 110, 135, 149, 169, 193, 205, 240, 276, 312, 360, 422, 510, 600],
 
   async setup(M, A) {
     const g = A.g;

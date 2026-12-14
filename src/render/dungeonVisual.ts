@@ -15,6 +15,7 @@ import { keepersRest } from './keepersRest';
 import { keeperHoist } from './keeperHoist';
 import { oculus } from './oculus';
 import { stoneLight } from './stoneLight';
+import { handSeal } from './voiceGlyph';
 import { VOICE_COLOR } from '../dungeon/signals';
 import { U } from './atmosphere';
 import type { BoxShape, CylShape, UndercroftLayout } from '../dungeon/layout';
@@ -157,6 +158,7 @@ export class DungeonVisual {
         uDais: { value: new THREE.Vector4(well.x,L.arena.y,well.z,well.y-L.arena.y) },
         uPillars: { value: L.arena.pillars.map(a=>new THREE.Vector3(a.x,L.arena.y,a.z)) },
         uQuiet: { value: 0 },
+        uSeal: {value:new THREE.Vector4()}, uFacing:{value:new THREE.Vector3()},
         uSource: { value: new THREE.Vector4(0,0,0,0) }, uNote: { value: new THREE.Color() },
       },
     });
@@ -458,6 +460,14 @@ export class DungeonVisual {
       this.mat.uniforms.uSource.value.set(x,z,1,G.ui?.settings?.flash??1);
       this.mat.uniforms.uNote.value.setHex(VOICE_COLOR[score.voice]);
     } else this.mat.uniforms.uSource.value.z=0;
+    const seal:THREE.Vector4=this.mat.uniforms.uSeal.value;
+    const quiet=!!G.ui?.settings?.reduceMotion;
+    const fade=handSeal(seal,bell,quiet);
+    if(seal.w>0 && score){
+      const shine=quiet?0:(G.ui?.settings?.flash??1)*Math.min(1,(1-fade)*3.6);
+      this.mat.uniforms.uFacing.value.set(-Math.sin(bell.yaw),-Math.cos(bell.yaw),shine);
+      this.mat.uniforms.uNote.value.setHex(VOICE_COLOR[score.voice]);
+    }
     const cp = G.camera.position;
     const cdx = cp.x - p.x, cdz = cp.z - p.z, cl = Math.hypot(cdx, cdz) || 1;
     this.lantern.position.set(p.x + (cdx / cl) * 1.1, p.y + 1.9, p.z + (cdz / cl) * 1.1);

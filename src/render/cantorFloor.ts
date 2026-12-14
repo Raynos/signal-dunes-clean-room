@@ -1,8 +1,9 @@
 // A single articulated drawing on the floor. Amber strips follow the actual
 // hazard front. Aisles of cool light cut through the full depth of the sweep.
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { Vector4, BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, MeshBasicMaterial, type Object3D } from 'three';
 import { G } from '../core/g';
 import { HazardField } from '../boss/hazards';
+import { handSeal, VOICE_GLYPH } from './voiceGlyph';
 import { VOICE_COLOR } from '../dungeon/signals';
 import { ANSWERS, AISLE, HALF_AISLE } from '../boss/chorus';
 import type { Cantor } from '../boss/cantor';
@@ -13,6 +14,7 @@ const line = new Color(2.6,1.4,0.55);
 const path = new Color(0.16,1.46,1.27);
 const seam = new Color(1.43,2.15,1.67);
 const voice = new Color();
+const recess = new Color(.012,.024,.039);
 
 export class CantorFloor {
   readonly mesh: Mesh<BufferGeometry,MeshBasicMaterial>;
@@ -21,6 +23,7 @@ export class CantorFloor {
   private readonly mask = new BufferAttribute(new Uint8Array(N*4),1).setUsage(DynamicDrawUsage);
   private readonly lane = {value:0};
   private readonly alternate = {value:1e5};
+  private readonly seal=new Vector4();
   private danger = false;
   private used = 0;
 
@@ -84,6 +87,52 @@ export class CantorFloor {
     }
   }
 
+  // The marks stand in the plane of the shoulders. Turning past the
+  // boss foreshortens them just as it does the engravings on the bells.
+  private tone(x:number,y:number,z:number,rx:number,rz:number,
+    a:number,b:number,c:number,d:number,w:number,color:Color,alpha:number) {
+    if(this.used>=N||alpha<=0)return;
+    const size=.5*w/Math.max(1e-6,Math.hypot(c-a,d-b));
+    const u=(b-d)*size,v=(c-a)*size;
+    const k=4*this.used++;
+    this.pos.setXYZ(k,x+rx*(a-u),y+b-v,z+rz*(a-u));
+    this.pos.setXYZ(k+1,x+rx*(a+u),y+b+v,z+rz*(a+u));
+    this.pos.setXYZ(k+2,x+rx*(c-u),y+d-v,z+rz*(c-u));
+    this.pos.setXYZ(k+3,x+rx*(c+u),y+d+v,z+rz*(c+u));
+    for(let j=k;j<k+4;j++){
+      this.col.setXYZW(j,color.r,color.g,color.b,alpha);
+      this.mask.setX(j,0);
+    }
+  }
+
+  private stamp(c:Cantor,j:number,age:number,k:number,quiet:boolean){
+    if(j!==c.score.chord-1)return;
+    const {x,y,z,w:r}=this.seal;
+    if(!r)return;
+    const hand=c.score.wrist[j],sign=j%2?-1:1;
+    const rx=-Math.cos(c.yaw),rz=Math.sin(c.yaw);
+    const out=(x-hand.x)*rx+(z-hand.z)*rz;
+    const alpha=Math.min(1,(1-age)*3.6)*(.68+.32*k);
+    const offset=quiet?0:age*.52;
+    const ink=VOICE_GLYPH[ANSWERS[j]];
+    this.tone(x,y,z,rx,rz,-out,hand.y-y,-r*.83*sign,0,.057,voice,.93*alpha);
+    const sides=36;
+    for(let i=0;i<sides;i++){
+      const a=i*Math.PI*2/sides+offset,b=a+Math.PI*2/sides;
+      const u=Math.cos(a)*r,v=Math.sin(a)*r,m=Math.cos(b)*r,n=Math.sin(b)*r;
+      this.tone(x,y,z,rx,rz,u*.5,v*.5,m*.5,n*.5,r*1.02,recess,.69*alpha);
+      this.tone(x,y,z,rx,rz,u,v,m,n,r*.194,voice,.165*alpha);
+      this.tone(x,y,z,rx,rz,u,v,m,n,r*.048,voice,.96*alpha);
+      if(!quiet&&i%9<5)this.tone(x,y,z,rx,rz,u*1.22,v*1.22,m*1.22,n*1.22,r*.027,voice,.8*alpha);
+      if(i%9===0)this.tone(x,y,z,rx,rz,u*.946,v*.946,u*1.28,v*1.28,r*.088,voice,alpha);
+    }
+    const s=r*.86;
+    for(const {pts,width} of ink)for(let i=1;i<pts.length;i++){
+      const [a,b]=pts[i-1],[m,n]=pts[i];
+      this.tone(x,y,z,rx,rz,a*s,b*s,m*s,n*s,width*s*2.25,voice,alpha);
+    }
+  }
+
   // Each voice leaves a thin filament from its moving wrist to the
   // shutter. The pulse travels inwards. Silence clears all four paths.
   private inhale(c:Cantor,k:number) {
@@ -92,6 +141,8 @@ export class CantorFloor {
     const clock=c.stage===1?(c.pose.progress??0)*4:4+(c.pose.progress??0);
     const withdrawal=Math.min(1,Math.max(0,4.83-clock)*2.6);
     const acrossX=Math.cos(c.yaw),acrossZ=-Math.sin(c.yaw);
+    const quiet=!!G.ui?.settings?.reduceMotion;
+    handSeal(this.seal,c,quiet);
     for(let j=0;j<s.chord;j++){
       const from=s.wrist[j];
       const age=Math.max(0,clock-j);
@@ -100,16 +151,17 @@ export class CantorFloor {
       const dx=to.x-from.x,dy=to.y-from.y,dz=to.z-from.z;
       const bowX=(j%2?1:-1)*.24*acrossX,bowZ=(j%2?1:-1)*.24*acrossZ;
       const lift=j<2?.21:-.16;
-      voice.setHex(VOICE_COLOR[ANSWERS[j]]).multiplyScalar(2.0);
+      voice.setHex(VOICE_COLOR[ANSWERS[j]]).multiplyScalar(.52+1.49*k);
+      this.stamp(c,j,age,k,quiet);
       for(let i=0;i<16;i++){
         const a=i/16,b=(i+1)/16;
         const bowA=Math.sin(a*Math.PI),bowB=Math.sin(b*Math.PI);
-        const pulse=Math.max(0,1-Math.abs((a+b)*.5-head)*4.5)*accent;
+        const pulse=quiet?accent*.31:Math.max(0,1-Math.abs((a+b)*.5-head)*4.5)*accent;
         const tail=Math.min(1,(a+b)*4,(2-a-b)*5);
         this.stroke(
           from.x+a*dx+bowA*bowX,from.y+a*dy+bowA*lift,from.z+a*dz+bowA*bowZ,
           from.x+b*dx+bowB*bowX,from.y+b*dy+bowB*lift,from.z+b*dz+bowB*bowZ,
-          (.021+.029*pulse)*tail,voice,withdrawal*k*(.18+.7*pulse)*tail,true,
+          (.029+.046*pulse)*tail,voice,withdrawal*k*(.39+.59*pulse)*tail,true,
         );
       }
     }
