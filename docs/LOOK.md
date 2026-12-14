@@ -44,6 +44,7 @@ The remaster note, ten laws, §§1–11 and reference notes on renderer parity a
 | §8.2 | Stride and planted contacts | 0.2–0.62 duty, two-link reach under 0.995, pelvis correction ≤0.1 m. Test rock and moving support. |
 | §8.3 | Breathing and hits | Start at 1.7 radians/s and weight shift every 9 s. Preserve the held pose under the hit rim. |
 | §8.4 | Secondary motion and anatomy | Distance phase, 0.05–0.10 s hand half-life, 60 Hz cloth. Vary contacts and pit stops. See max-ladders §13 and procedural-authoring §7. |
+| §§4.7, 6.1, 8.4, 9.5 | Wind over the salt road | Start with six high cloth kites, three bridle lines per frame and two 9–14 m tails. Keep the pegs off the ride. Test at full speed from the saddle and from the grounded side of the Razor. |
 | §9.1–9.1b | Hot rim | 2.6 power, 0.9 gain, 0.015 centre. Verify coverage before intensities. |
 | §9.2–9.3 | Dust and rings | 0.5–1.6 m lens fade, 420 px cap. Same warning within 0.5 m, 15% scale only once. |
 | §9.4 | Blocker fade | Mask posts and foliage in a 0.45–0.8 m cone. Keep walls solid and leave shadows. |
@@ -778,3 +779,7 @@ Two failures in testing. During a rush the spindle stepped along the body direct
 ### Red Gate · the toll on the wall
 
 [Wall studies](look/critic/r36/toll.jpg) · [Night](look/critic/r36/wicks.jpg) · [At the saddle](look/critic/r36/line.jpg) · [Up to the roof](look/critic/r36/shoes.jpg) · [Test notes](look/critic/r36/README.md). A white animal initially passed through a real one. Raise the long string above the night charge and let the cliff weather the mineral colours. At `e9ba6cf` the grapple ring sits over a riveted plate, with a pair of lamps under each beam. The little pools around the feet stay put when the sun moves. In both phone layouts the roof run still earns the unseat and the close exchange still clears the first two cuts with full health. Check the high line and the painted wall against a human player’s orbit through the turn.
+
+### What lies beyond the Razor
+
+[Over the western bank](look/critic/r37/README.md) · [Ride and campaign](look/critic/r37/road.jpg) · [From the legs to the ledger](look/critic/r37/ending.jpg). The journey on `ce7a72f` brought the courier through the new Gate and over the right rib on touch. On `bd2b9dd` the saddle clears a fast climb on the western bank. Coming out of it, the viewer gets empty sky at the turn, then a wall across the centre. Use that space to show the direction of the wind and the following shoulder. Preserve the long look down to the storm and leave the path unaltered. Keep the four credited bends, the sight of the high Voice on approach and a clear approach to the saltcutters.

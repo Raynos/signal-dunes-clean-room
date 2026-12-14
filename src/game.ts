@@ -23,6 +23,7 @@ import { Tracks } from './render/tracks';
 import { PlayerWeapons } from './render/humans';
 import { campfires } from './render/firebed';
 import { SingerVisual } from './render/singerVisual';
+import { flySaltKites } from './world/dressing/saltKites';
 import { buildTown } from './world/dressing/town';
 import { buildSites } from './world/dressing/sites';
 import { buildSetPieces } from './world/dressing/setpieces';
@@ -76,6 +77,7 @@ export async function startGame(stage: Stage) {
   await loading(0.84, 'Marking the old roads');
   buildSetPieces(G.scene);
   const hearths=campfires(G.scene);
+  const saltKites=flySaltKites(G.scene,(x,z)=>terrain.heightAt(x,z));
   installAudioDirector();
 
   // The world is built: every static collider is in place (terrain, mesas, town, sites, set pieces,
@@ -149,6 +151,7 @@ export async function startGame(stage: Stage) {
   stage.late.push((dt, rawDt) => {
     fx.update(dt);
     hearths(G.camera.position,G.time.now);
+    saltKites(G.camera.position,G.time.now);
     tracks.update(dt);
     G.terrainMesh.contact(playerRig);
     weapons.update(rawDt);

@@ -3859,3 +3859,28 @@ MEDIA_SHOTS.push({
       yaw:g.cam.yaw,heading:s.heading};
   }
 });
+
+// The cloth flies on foot and in ordinary weather as well as on the ride.
+// Keep the vantage points independent of the moving kite.
+MEDIA_SHOTS.push({
+  id:'proof/salt-silk',hour:'golden',keep:true,
+  sequence:['bow','seam','lift','shelter','dusk'],
+  async setup(M,A){
+    A.clear();A.god(true);A.place(-157,161,-Math.PI/2);
+    await M.frames(7);
+  },
+  async take(key,M,A){
+    const g=A.g;
+    const [pos,at,fov]=({
+      bow:[[-167,61,171],[-152,67,167],34],
+      seam:[[-164,64,165],[-151,68,167],47],
+      lift:[[-158,69,146],[-146,65,167],41],
+      shelter:[[-189,55,125],[-174,61,124],44],
+      dusk:[[-180,60,143],[-143,62,163],36],
+    })[key];
+    if(key==='dusk')await A.hour('dusk');
+    M.cam({pos,at,fov:g.camera.aspect<.8?fov*1.81:fov});
+    await M.step(key==='seam'?51:6);
+    return {key,sky:g.weather.base};
+  }
+});
