@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Vector3 } from 'three';
 import { G } from '../src/core/g';
 import { initPhysics, raycastWorld } from '../src/core/physics';
@@ -60,9 +60,13 @@ describe('leaving a combat memory', () => {
     expect(G.player.respawnPoint.x).toBe(2);
     expect(victories).toBe(0);
   });
+});
 
-  it('starts the mountain memory on supported sand within reach of the summoned broadside', async () => {
-    await buildWorld();
+describe('entering a mountain memory', () => {
+  // Keep world construction outside the timed combat and save checks.
+  beforeAll(buildWorld, 90_000);
+
+  it('starts the mountain memory on supported sand within reach of the summoned broadside', () => {
     const d = new Duel(-14.65, -7.05, 15);
     const snap = vi.fn();
     G.cam.snap = snap;
