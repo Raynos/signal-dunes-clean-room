@@ -166,10 +166,10 @@ export interface AtmoOpts {
 }
 
 /**
- * Hook a built-in lit material (Standard / Lambert / Phong) into the shared atmosphere:
- * fog, terrain shadow, warm rim light, optional wind sway. Returns the same material.
+ * Share fog and optional wind sway with built-in materials. Lit surfaces
+ * also receive terrain shadows, firelight and a backlit rim.
  */
-export function atmo<T extends THREE.Material>(mat: T, opts: AtmoOpts = {}): T {
+export function atmo<T extends THREE.MeshStandardMaterial | THREE.MeshLambertMaterial | THREE.MeshPhongMaterial | THREE.MeshBasicMaterial>(mat: T, opts: AtmoOpts = {}): T {
   const useTS = opts.terrainShadow !== false;
   const rim = opts.rim ?? 0.35;
   const sway = opts.sway ?? 0;
@@ -199,6 +199,9 @@ export function atmo<T extends THREE.Material>(mat: T, opts: AtmoOpts = {}): T {
           }`,
         );
     }
+    // MeshBasicMaterial has no light loop or fragment normal. The
+    // patched fog chunks above only need the shared uniforms.
+    if ('isMeshBasicMaterial' in mat) return;
     // Directional visibility must be known before physically based light accumulation.
     if (useTS && farLight) {
       shader.fragmentShader = replaceChunk(shader.fragmentShader,'#include <lights_fragment_begin>',directLightChunk());

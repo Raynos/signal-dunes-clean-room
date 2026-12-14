@@ -1021,6 +1021,42 @@ MEDIA_SHOTS.push({
   }
 });
 
+// The first frame at the western lip of the Roost stopped rendering
+// during the portrait campaign. Trigger the public event here, look
+// into its clearing, then let the flock turn with the game clock.
+MEDIA_SHOTS.push({
+  id:'proof/migration',hour:'golden',keep:true,
+  sequence:['lip','clearing','turn','wing','shadow'],
+  async setup(M,A){
+    const g=A.g;
+    A.story('main_04_bones:barbs');
+    A.place(-104.618,-196.497,1.818,33.88);
+    M.cam({yaw:1.818,pitch:-.14});
+    await M.frames(3);
+    g.happenings.enabled=true;
+    if(!g.happenings.trigger('kite_migration'))throw Error('No clearing from the Roost');
+    this.flock=g.scene.getObjectByName('Migrating carrion kites');
+  },
+  async take(key,M,A){
+    const g=A.g,T=g.THREE;
+    const active=g.happenings.active;
+    if(active?.id!=='kite_migration')throw Error('Migration ended at '+key);
+    const {x,z}=active.site,y=g.terrain.heightAt(x,z);
+    if(key==='clearing'||key==='turn'){
+      M.cam({pos:[x+45,y+12,z-12],at:[x,y+23,z],fov:M.v==='p'?63:38});
+    }else if(key==='wing'||key==='shadow'){
+      const m=new T.Matrix4(),pos=new T.Vector3();
+      this.flock.children[key==='wing'?0:1].getMatrixAt(0,m);
+      pos.setFromMatrixPosition(m);
+      const offset=key==='wing'?new T.Vector3(4,1.3,1):new T.Vector3(2,6,-3);
+      M.cam({pos:offset.add(pos).toArray(),at:pos.toArray(),fov:M.v==='p'?54:32});
+    }
+    await M.step(key==='turn'?117:3);
+    if(!this.flock.visible)throw Error('No advance flock');
+    return {frame:g.time.frame,elapsed:active.elapsed,site:active.site,parts:this.flock.children.map(c=>c.count)};
+  },
+});
+
 // Isolate the real wagon, actor transforms and event reactions without
 // setting the boss awake. The crossing uses its saved approach coordinates.
 MEDIA_SHOTS.push({
