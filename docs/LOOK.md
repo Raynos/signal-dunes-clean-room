@@ -694,3 +694,9 @@ A single 512² RGBA map with mips costs another 1.33 MiB. Replacing the sediment
 ### Keep the bottom of the cut in view
 
 At the [last step above the grate](look/critic/r28/stair.jpg) the 7.4 m drop could put a displaced point outside the cell bound derived from the original survey. The view can hold still while this happens. §1.4. Include the maximum withdrawal of the sand in the fitted box on every snap, only where the half-metre and one-metre cells touch the hole. The vertex shader reads the same three constants. The covered, draining and open views pass, as do both moving descents and wakes. The new portrait and wide `reel/sink` peaks stayed at 90 / 449,805 and 142 / 616,033. The bounds, stair and lens suites passed 48 checks.
+
+### From the underside of the grip
+
+[Looking up from the band, holding the line and seeing the next two holds](look/critic/r29/cap.jpg). §§4.9, 8.2, 10.12. Five prisms grow out of each lip and withdraw into it as the courier approaches. Glints roll across the facets as the camera moves. The centre cap turns gold on the next legal cast. From below the cap mostly disappears, so its light also catches the split below it. After casting, keep the light at the held end until release even if another grip enters the sights. The flash control dims the glints and the pulse.
+
+The 46 targeted checks include growth from the rock, the near fade, the full draw range and a switch of aim while the rope is taut. In both `reel/shoulder` takes the casts at 167, 323 and 411 led to the live prompt at full health without a hold or rescue. Up to 1,190 more triangles in the existing pass. Peak whole-frame submissions were 128 / 413,977 portrait and 162 / 561,940 landscape.

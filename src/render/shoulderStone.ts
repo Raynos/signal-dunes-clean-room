@@ -181,7 +181,7 @@ export function gripBloom(foot:number,lens:number) {
   return smoothstep(2.9,13,foot)*smoothstep(2.25,10,lens);
 }
 const N=7800;
-class Quartz {
+export class Quartz {
   readonly mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;
   private readonly pos=new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage);
   private readonly col=new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage);
@@ -218,6 +218,59 @@ class Quartz {
       this.vertex(px-.5*dx,py-.5*dy,z-.76*h,.38*k,warm);
     }
   }
+  readonly beacon=new THREE.Vector4(0,0,0,0);
+  private readonly camera=v(0,0);
+  private readonly view=v(0,0);
+  // Five intergrown prisms. Their buried ends all converge inside the
+  // coping and the waist crosses the actual lash point. Below the edge
+  // the central spur remains visible when its tip hides behind the bed.
+  private grip(b:Stratum,bloom:number,k:number,swell:boolean,flash:number) {
+    const p=b.gripLocal;
+    const a=Math.atan2(p.y-b.base.y,p.x-b.base.x);
+    const nx=Math.cos(a),ny=Math.sin(a);
+    const eye=this.view.subVectors(this.camera,p).normalize();
+    const m=bloom;
+    for(let i=-2;i<=2;i++){
+      const bias=Math.sin(i*4.78+b.index*18.3);
+      const s=(.28*i+.036*bias)*m;
+      const f=(.08+.135*bias)*m-.45*(1-m);
+      const h=(1.55-.42*Math.abs(i)+.201*bias)*m;
+      const r=(.252-.042*Math.abs(i)+.049*bias)*m;
+      const x=p.x+nx*f-ny*s,y=p.y+ny*f+nx*s;
+      const z=b.base.z+.38*m;
+      const lean=(.18+.085*bias)*h;
+      const dx=lean*nx-ny*s*.74,dy=lean*ny+nx*s*.74;
+      const topX=x+dx*.89+s*.08,topY=y+dy*.95+s*.13;
+      const rootX=x-nx*1.09+ny*s*.38,rootY=y-ny*1.09-nx*s*.38;
+      const hot=swell&&i===0;
+      for(let j=0;j<6;j++){
+        const u=a+.94*i+T*j/6,w=u+T/6;
+        const ax=r*Math.cos(u),ay=r*Math.sin(u),bx=r*Math.cos(w),by=r*Math.sin(w);
+        const x0=x+ax,y0=y+ay,z0=z-h*(.31+.12*Math.sin(2*u));
+        const x1=x+bx,y1=y+by,z1=z-h*(.31+.12*Math.sin(2*w));
+        const x2=topX+.76*ax,y2=topY+.76*ay,z2=z+h*(.68+.10*Math.cos(u));
+        const x3=topX+.76*bx,y3=topY+.76*by,z3=z+h*(.68+.10*Math.cos(w));
+        const dot=eye.x*Math.cos(u+T/12)+eye.y*Math.sin(u+T/12);
+        const glint=flash*smoothstep(.88,.991,dot+.24*eye.z);
+        const face=k*(.138+.42*Math.sin(u+1.23)**2+.42*glint);
+        const light=k*(.65+.31*glint);
+        const warm=hot?.87:0;
+        this.vertex(rootX,rootY,b.base.z-.43,.07*k);
+        this.vertex(x1,y1,z1,.34*face);
+        this.vertex(x0,y0,z0,.86*face);
+        this.vertex(x0,y0,z0,.48*face);
+        this.vertex(x1,y1,z1,.21*face);
+        this.vertex(x2,y2,z2,1.53*face);
+        this.vertex(x2,y2,z2,1.53*face);
+        this.vertex(x1,y1,z1,.21*face);
+        this.vertex(x3,y3,z3,.72*face);
+        // The cut cap picks up gold on the grip the lash has selected.
+        this.vertex(x3,y3,z3,.67*face,warm);
+        this.vertex(x2,y2,z2,1.47*face,warm);
+        this.vertex(x+dx,y+dy,z+h,1.8*light,warm);
+      }
+    }
+  }
   private jewel(q:V,i:number,h:number,k:number) {
     const phi=T*i/5;
     const px=q.x+Math.sin(phi)*1.32,py=q.y+Math.cos(phi)*1.32;
@@ -237,23 +290,24 @@ class Quartz {
   }
   update(s:Shoulder,t:number) {
     this.used=0;
-    const owner=s.owner;
+    const owner=s.owner,flash=G.ui?.settings?.flash??1;
+    this.camera.copy(G.camera.position).applyMatrix4(s.inverse);
+    this.beacon.w=0;
+    const selected=s.transfer?.grip??(G.combat as Combat)?.grappleCandidate;
     for(const b of s.beds) {
       if(!b.active)continue;
-      const grip=b.gripLocal,q=b.base;
-      const swell=b===s.transfer || b.grip===(G.combat as Combat)?.grappleCandidate;
-      const pulse=.85+.15*Math.sin(3*t+b.index);
-      const k=(swell?1.72:1)*pulse;
+      const q=b.base;
+      const swell=b.grip===selected;
+      const pulse=.86+.14*flash*Math.sin(3*t+b.index);
+      const k=(swell?1.47:.89)*pulse;
       const bloom=gripBloom(G.motor.pos.distanceTo(b.grip),G.camera.position.distanceTo(b.grip));
       // A bright wedge inside an irregular cluster, seen from above and below.
       // Reaching the summit uncovers the fifth cut. Retract the distant
       // beacon so the socket and the player's hand remain visible.
       const opened=!b.side && (s.support===b || owner.state==='heart');
-      if(!opened && bloom>.015)for(let i=-2;i<=2;i++) {
-        const r=i*.24;
-        const j=s.fold*Math.sin(37*t+i)*.065;
-        const h=(1.44-.43*Math.abs(i)+.08*Math.sin(i*3.7))*bloom;
-        this.chip(grip,r+j,-r*.53,h,k,i*.68);
+      if(!opened && bloom>.015){
+        this.grip(b,bloom,k,swell,flash);
+        if(swell)this.beacon.set(b.grip.x,b.grip.y,b.grip.z,bloom);
       }
       const summit=!b.side;
       if(!summit)continue;
@@ -301,6 +355,7 @@ export class ShoulderStone {
     rig.bones.chest.add(this.group);
     this.mat.defines.RELEASED_BED=1;
     this.mat.uniforms.uBeds.value=releasedShale();
+    this.mat.uniforms.uGrip={value:this.quartz.beacon};
     this.mat.uniforms.uRefuge={value:new THREE.Vector4(0,0,0,0)};
     this.mat.uniforms.uLocalTex.value=1;
     this.mat.uniforms.uFacet.value=.48;

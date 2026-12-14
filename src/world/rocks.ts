@@ -106,6 +106,7 @@ uniform vec3 uVein;
 uniform float uVeinGlow;
 #ifdef RELEASED_BED
 uniform vec4 uRefuge;
+uniform vec4 uGrip;
 #endif
 varying vec2 vHollow;
 uniform float uGroundShadow;
@@ -217,6 +218,11 @@ void main() {
       float hot=(opening+.37*salt)*(.19+.81*bright)*current*(.36+steep*1.54);
       col*=1.-.41*opening;
       col+=uVein*uVeinGlow*hot*(6.35+4.33*nHi.a);
+      // Project the held note onto the fracture below the grip. The
+      // stone is visible from a lower ledge even when the cap is not.
+      vec3 dp=wp-uGrip.xyz;
+      float reach=uGrip.w*(1.-smoothstep(.16,7.4,dot(dp,dp)));
+      col+=reach*reach*(vec3(.144,.057,.014)+vec3(1.32,.62,.095)*(opening+.39*salt));
     #else
     float v1 = abs(tri(tp, bw, 0.045).a - 0.5);
     float v2 = abs(tri(tp, bw, 0.016).r - 0.5);
