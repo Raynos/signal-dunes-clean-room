@@ -36,6 +36,8 @@
 
 **After the first reel.** [Recent photographs](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#latest) include the close riding arm and thrown sand. [The clearing at First Sight](LOOK.md#passing-the-kettle-string--95b) and [the eye](look/critic/r28/eye.jpg) use ordinary movement. The change at `21f0f36` affects [fixed terrain checks](SAVES.md). The last broad run at `0b37bef` covered 1,002 tests in 104 files in two runs. The first timed out setting up 23 Erg tests. All 23 passed on immediate isolated retry. Type check and build passed, with the 5,278.22 kB warning. Keep physical phones, ordinary play between the ten authored routes and independent review open.
 
+**Through the marked joint.** The second pass on the [ten crossings](V2-PLAN.md#portrait-proof-reel) follows [the road at a run](look/critic/r28/bells.jpg), [Clatter's shell](look/critic/r28/chips.jpg), the Gate under a moving lens, [the contact at the heel](look/critic/r28/heels.jpg) and [the Glass fork](LOOK.md#the-live-channel--211-9293). At `2d5da20` all 1,049 tests in 111 files, type checking and bundling passed together in a detached checkout. The kit warning is 5,279.38 kB. Continue refining the working spire and the endgame crossings. Check the routes and stops on a candidate build before independent review.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.

@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[The live fork](docs/look/critic/r28/fork.jpg) · [Keeping the mark onscreen](docs/look/critic/r28/charge.jpg) · [Rusk through the braces](docs/look/critic/r28/gate.jpg) · [Boot tracks](docs/look/critic/r28/heels.jpg) · [Under Clatter’s brow](docs/look/critic/r28/nacre.jpg) · [The worn road](docs/look/critic/r28/stones.jpg) · [Racing silks](docs/look/critic/r28/bells.jpg)
+
+A clean checkout at `2d5da20` passed all **1,049 tests in 111 files**, TypeScript and the production bundle. The 5,279.38 kB kit still raises a size warning. Recheck the portrait sidestep, Rusk’s rolling counter and the plunge from the crest by hand. Repeat the campaign on one build, including the old-world Continue cases below. The [ten crossings](docs/V2-PLAN.md#portrait-proof-reel) are the breadth priority. Keep staged close studies separate from movement and combat under ordinary input. Physical phones and outside review are open.
+
+## After Threadneedle
+
 [Five new public photographs](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#latest) · [Field Notes 05 gallery](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#gallery) · [Over the Singer](docs/look/critic/r27/dive.jpg) · [Passing the string](docs/look/critic/r27/passing.jpg) · [Through the eye](docs/look/critic/r28/eye.jpg)
 
 A detached checkout at `0b37bef` passed 979 tests and timed out setting up the Erg. All 23 remaining tests passed unchanged on the same checkout in a separate run. Type checking and bundling passed. The 5,278.22 kB kit warning remains. Through `21f0f36`, 22 caravan checks and 52 arch, route, Rusk and save checks passed. Solid world `dea19675e15f5f68` changes which old positions can be trusted. Test Continue from a named rest, the camel pen, both sides of the crown and the missed descent. Keep independent play and target phones open.
