@@ -291,7 +291,7 @@ export class HumanVisual implements CreatureVisual {
       d.actionT = clip[1] === 'phase' ? 1 + p.actionT * 2 : clip[1] === 'loop' ? this.actTime % 4 : p.actionT;
     } else { d.action = null; d.actionT = 0; }
     if (this.resident) poseResident(this.resident, d, p, this.body.outfit.seed);
-    else if (this.traveler) poseTraveler(d, p, this.body.outfit.seed, this.leftPorter);
+    else if (this.traveler||p.task==='set_pin'||p.task==='lead_camel') poseTraveler(d,p,this.body.outfit.seed,this.leftPorter);
     else if (this.banner) {
       const loaded = p.gesture === 'windup';
       d.expression = { attention: p.dead < 0 ? .94 : 0, voice: 0,

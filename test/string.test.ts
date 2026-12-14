@@ -7,6 +7,7 @@ import { Events } from '../src/core/events';
 import { Story } from '../src/quests/story';
 import { QuestSystem } from '../src/quests/questSystem';
 import { MAIN_QUEST } from '../src/quests/content/mainQuest';
+import { CaravanEvent } from '../src/quests/caravanEvent';
 import { Happenings } from '../src/quests/happenings';
 import { EVACUATION_WRECK } from '../src/quests/aftermath';
 import { ActorManager } from '../src/entities/actor';
@@ -183,6 +184,52 @@ test('the actual string carries the wagon, shelters and waits for a clear road',
   expect(c.members.filter(m=>(m.actor as any)?.sitting)).toHaveLength(0);
   expect(c.escort!.distance).toBeGreaterThan(20);
   strings.dispose();
+});
+
+test.each([30,60,120])('a cut moves the team and its pin prompt together at %i Hz',hz=>{
+  const s=new Caravans(),site={x:19,z:133};
+  G.interact=new Interactables();
+  G.motor={pos:new Vector3(23,G.terrain.heightAt(23,128),128)} as typeof G.motor;
+  G.events.emit('story:cue',{id:'caravan_attacked',arg:'19,133'});
+  const c=new CaravanEvent(site);
+  G.happenings={caravan:c,aftermath:[]};
+  c.update(50,'reach');
+  c.update(1/hz,'defend');
+  s.update(1/hz);
+  const w=s.wagon!,company=s.list.find(q=>q.underAttack)!;
+  const start={...w.wheel},first=[company.x,company.z];
+  const pin=G.interact.get('caravan_wheel')!;
+  const at={...pin};
+  expect(G.interact.use('caravan_snag')).toBe(true);
+  expect(G.interact.use('caravan_snag')).toBe(false);
+  let before=0;
+  for(let j=0;j<2*hz;j++){
+    c.update(1/hz,'defend');
+    s.update(1/hz);
+    const d=Math.hypot(w.wheel.x-start.x,w.wheel.z-start.z);
+    expect(d).toBeGreaterThanOrEqual(before-1e-5);
+    expect(d-before).toBeLessThan(1.24/hz);
+    expect(Math.hypot(pin.x-at.x,pin.z-at.z)).toBeCloseTo(d,5);
+    expect(Math.hypot(company.x-first[0],company.z-first[1])).toBeCloseTo(d,5);
+    before=d;
+  }
+  expect(before).toBeCloseTo(1.16,5);
+  expect(w.distance).toBeCloseTo(1.16,5);
+  expect(G.interact.use(pin.id)).toBe(true);
+  expect(c.braced).toBe(10);
+  expect(G.interact.use(pin.id)).toBe(false);
+  c.update(9.98,'defend');
+  expect(c.braced).toBeCloseTo(.02);
+  c.update(.1,'defend');
+  expect(c.braced).toBe(0);
+  G.events.emit('story:cue',{id:'caravan_saved',arg:'19,133'});
+  c.finish();
+  G.happenings.caravan=null;
+  expect(G.interact.has(pin.id)).toBe(false);
+  s.update(1/hz);
+  expect(w.distance).toBeCloseTo(1.16,5);
+  expect(company.escort).toBe(w);
+  s.dispose();
 });
 
 test('a broken axle cannot walk away on the next caravan tick',()=>{

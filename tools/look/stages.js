@@ -4653,3 +4653,83 @@ for(const close of [true,false])MEDIA_SHOTS.push({
       {pos:[74,p.y+5.31,-155],at:[p.x,p.y+5.24,p.z+1.1],fov:39});
   },
 });
+
+// A scripted call for help starts the public event. Only press Interact
+// when the picked prompt is the trace or the axle. Keep the full timer.
+for(const help of [true,false])MEDIA_SHOTS.push({
+  id:help?'play/cut-trace':'play/leave-wagon',hour:'golden',keep:true,shake:true,
+  sequence:[12,34,45,56,69,92,113,140,180,222,259,305,362,390,415,445,525,655,855,1200,1560,1990,2360,2780,3200,3600,4010,4390,4720,4920],
+  async setup(M,A){
+    const g=A.g;
+    A.story('main_04_bones');
+    seedCombatRolls(g.rpg);
+    A.level(5);
+    const x=22.4,z=127.64,yaw=A.face(x,z,18.3,129.1);
+    A.place(x,z,yaw);g.cam.snap(yaw,-.18);
+    await M.frames(21);
+    g.happenings.enabled=true;
+    this.start=g.time.frame;
+    this.cues=[];this.actions=[];this.way=0;
+    g.events.on('story:cue',q=>{
+      if(q.id.startsWith('caravan_'))this.cues.push([g.time.frame-this.start,q.id]);
+    });
+    g.events.on('world:interact',q=>this.actions.push([g.time.frame-this.start,q.id]));
+    if(!g.happenings.trigger('caravan_attack',{x:19,z:133}))throw Error('No call for help');
+    this.storyId=()=>g.quests.getTracker().find(q=>q.kind==='main')?.questId;
+    this.initial=this.storyId();
+    this.cart=g.happenings.caravan;
+    const route=[[20.35,126.61],[18.21,124.92],[14.62,126.31],[15.91,132.16]];
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start,p=g.motor.pos,c=this.cart,near=g.interact.nearest?.id;
+      const target=help?route[this.way]:[27,92];
+      let walk=false,angle=0;
+      if(target&&(help?(this.way===0||f>140):f>80)){
+        const [x,z]=target;
+        if(Math.hypot(x-p.x,z-p.z)<.67)this.way++;
+        else {
+          angle=A.face(p.x,p.z,x,z)-g.cam.yaw;
+          walk=true;
+        }
+      }
+      const alt=help&&((c.traceSnagged&&near==='caravan_snag'&&f>44)
+        ||(!c.traceSnagged&&near==='caravan_wheel'&&c.condition<88));
+      g.input.virtualPress('interact',alt);
+      let x=19,z=132,d=Infinity;
+      if(help&&c.repairs&&f>525&&g.happenings.caravan){
+        for(const unit of g.actors.list){
+          if(!unit.alive||unit.faction!=='hostile'||!unit.tag?.startsWith('hap_caravan_attack'))continue;
+          const q=Math.hypot(unit.pos.x-p.x,unit.pos.z-p.z);
+          if(q<d&&Math.hypot(unit.pos.x-19,unit.pos.z-133)<20){x=unit.pos.x;z=unit.pos.z;d=q;}
+        }
+        walk=d<19&&d>2.33;
+        angle=A.face(p.x,p.z,x,z)-g.cam.yaw;
+        g.input.virtualPress('attack',d<3.37&&f%10===0);
+        g.input.virtualPress('skill1',d<3.5&&f%113===0);
+        g.input.virtualPress('heal',g.rpg.hp<g.rpg.maxHp*.64&&f%45===0);
+      }
+      if(help&&f>45){
+        const a=A.face(p.x,p.z,x,z)-g.cam.yaw;
+        g.input.virtualLook(Math.max(-.051,Math.min(.051,Math.atan2(Math.sin(a),Math.cos(a))*.14)),0);
+      }
+      const k=walk?.86:0;
+      g.input.virtualMove(-Math.sin(angle)*k,Math.cos(angle)*k);
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,c=this.cart;
+    const n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    const company=g.caravans.list.find(c=>!!c.escort), w=company?.escort;
+    if(frame===4920) {
+      const saved=g.happenings.aftermath[0]?.outcome;
+      if(this.initial!=='main_04_bones'||this.storyId()!==this.initial||
+          (help?(saved!=='saved'||c.traceSnagged||!c.repairs||!w||w.distance<=2):saved!=='lost'||w))
+        throw Error('Rescue failed '+JSON.stringify([this.initial,this.storyId(),saved,c.condition,this.actions,this.cues,w?.distance]));
+    }
+    return {frame,hp:g.rpg.hp,at:g.motor.pos.toArray(),act:this.actions,cues:this.cues,near:g.interact.nearest?.id,
+      stage:c.stage,condition:c.condition,side:c.flank,trace:c.traceSnagged,pins:c.repairs,progress:this.way,braced:c.braced,
+      wheel:w&&[w.wheel.x,w.wheel.z,w.distance],lead:company&&[company.members[0].x,company.members[0].z],
+      aftermath:g.happenings.aftermath[0]?.outcome,active:g.happenings.active?.id,initial:this.initial,tracked:this.storyId()};
+  },
+});

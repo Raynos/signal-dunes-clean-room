@@ -2,6 +2,17 @@ import type { CreaturePose } from '../core/contracts';
 import type { HumanoidDrive } from '../entities/humanoidAnim';
 import { defineClip } from '../entities/humanoidClips';
 
+// Nadi holds the hub with her left hand throughout the two blows.
+// Time comes from the same brace that protects the wheel for ten seconds.
+const PIN = defineClip('worker:wheel-pin', [
+  [0,{hipsY:-.126,spineX:-.41,headX:-.19,hL:[-.153,-.42,-.331],hR:[.146,-.421,-.343],dL:[0,-.34,-.91],dR:[0,-.87,-.41]}],
+  [.14,{spineX:-.27,hR:[.286,.065,-.245]}],
+  [.28,{hipsY:-.18,spineX:-.496,hR:[.124,-.45,-.39]}],
+  [.5,{hipsY:-.124,spineX:-.33,hR:[.319,-.118,-.187]}],
+  [.62,{hipsY:-.187,spineX:-.477,hR:[.106,-.46,-.37]}],
+  [1.08,{hipsY:-.145,spineX:-.41,hR:[.157,-.409,-.345]}],
+  [1.62,{hipsY:0,spineX:0,headX:.04,hL:[-.25,-.39,-.11],hR:[.28,-.39,-.09]}],
+]);
 const POINT = defineClip('worker:point', [
   [0, { hR: [.25, -.39, -.08], dR: [0, -.8, -.6], spineY: 0, headY: 0, chestX: 0 }],
   [.16, { hR: [.29, -.25, -.24], dR: [0, -.3, -.95], spineY: .04, headY: .12, chestX: -.05 }],
@@ -74,7 +85,13 @@ export function poseTraveler(drive: HumanoidDrive, pose: CreaturePose, seed: num
   const t = pose.taskTime ?? 0;
   const progress = pose.progress ?? 0;
   const cycle = (t * (.64 + (seed % 7) * .036)) % 1;
-  if (job === 'carry_jug' || job === 'carry_water_evacuation' || job === 'deliver_water') {
+  if (job==='set_pin') {
+    drive.action=PIN.name;
+    drive.actionT=t<0 ? .024 : Math.min(t,PIN.end);
+  } else if(job==='lead_camel') {
+    drive.action=t<0 ? 'n_work@braid' : WAVE.name;
+    drive.actionT=t<0 ? pose.actionT : Math.min(WAVE.end,t);
+  } else if (job === 'carry_jug' || job === 'carry_water_evacuation' || job === 'deliver_water') {
     drive.action = CARRY_JAR.name; drive.actionT = cycle;
   } else if (job === 'carry_lamp' || (job === 'signal_evacuation' && pose.speed > .15)) {
     drive.action = CARRY_LAMP.name; drive.actionT = cycle;

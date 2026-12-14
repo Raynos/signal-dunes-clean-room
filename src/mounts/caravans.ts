@@ -385,8 +385,10 @@ export class CaravanWalker extends Actor {
     }
     p.action = act;
     p.actionT = at;
-    p.task = this.role==='drover' && this.caravan.underAttack?
-      (this.member.index===this.caravan.def.camels?'lead_camel':'set_pin'):undefined;
+    const road=this.role==='drover' && this.caravan.underAttack && this.alive && act==='work' ? G.happenings?.caravan : null;
+    const lead=this.member.index===this.caravan.def.camels;
+    p.task=road?(lead?'lead_camel':'set_pin'):undefined;
+    p.taskTime=road?(lead?road.traceAge:road.braced>0?10-road.braced:-1):undefined;
     p.buried = 0;
     p.altitude = 0;
     p.bank = 0;
@@ -626,6 +628,7 @@ export class Caravan {
     const trip=this.escort,start=this.travelled;
     if(trip){
       if(trip.run?.status==='saved' && !closed)trip.roll(6);
+      if(!trip.run&&this.underAttack)trip.draw=G.happenings?.caravan?.draw??trip.draw;
       trip.step(dt);
       if(trip.released && this.halted) {
         // The team can have travelled 19 m before shelter. Starting on the
@@ -824,7 +827,11 @@ export class Caravan {
           if(trip && m.kind==='drover') {
             const lead=i===nC;
             w.name=lead?'Salek':'Nadi';
-            if(this.underAttack)w.yaw=yaw+(lead?1:-1)*Math.PI*.5;
+            if(this.underAttack) {
+              const age=G.happenings?.caravan?.traceAge??-1;
+              const pull=age<0?0:Math.sin(Math.PI*Math.min(1,age/1.94));
+              w.yaw=yaw+(lead?1.57-1.5*pull:-.96);
+            }
           }
         }
       }

@@ -2,7 +2,7 @@
 // Local front = -Z. The wheel axle is the point shelter is tested against.
 import * as THREE from 'three';
 import { G } from '../core/g';
-import { damp } from '../core/math';
+import { damp, smoothstep } from '../core/math';
 import type { Escort } from '../mounts/escort';
 import { Batch, makePropMaterial, M, S, sheetGeo, type AddOpts } from '../world/dressing/kit';
 import { PAL, sack, crate, pot, lanternBody } from '../world/dressing/furniture';
@@ -100,17 +100,45 @@ function rollingStock(){
 function trace(){
   const b=new Batch(659);
   b.cyl(1.9,-.27,-5.5,.036,.08,1.3,dark);
-  b.beam(.45,1.09,-3.65,1.02,.58,-4.7,.029,fibre);
-  b.beam(1.02,.58,-4.7,1.9,.77,-5.5,.029,fibre);
+
   for(let i=0;i<4;i++)b.cyl(1.9,.67+i*.046,-5.5,.076,.076,.042,{...fibre,seg:9});
   b.add(sheetGeo(v(1.9,1.04,-5.5),v(2.38,.926,-5.37),v(2.335,.744,-5.3),v(1.9,.886,-5.5),
     6,4,{sag:.06}),null,{color:PAL.saffron,surf:S.CLOTH,sway:.83,double:true});
   return b.build(makePropMaterial(),'Caught trace');
 }
 
+function freeEnd(){
+  const b=new Batch(661);
+  b.cyl(0,0,0,.026,.036,1,{...fibre,seg:8});
+  for(let j=0;j<4;j++)b.cyl(0,.82+j*.035,0,.052,.055,.027,{...strap,seg:7});
+  return b.build(makePropMaterial(),'Linen trace');
+}
+
+function wheelPin(){
+  const b=new Batch(138);
+  b.cyl(-.061,0,0,.169,.184,.163,{...bronze,rz:-Math.PI*.5,seg:10});
+  b.add(new THREE.TorusGeometry(.198,.035,6,19),M(-.104,0,0,Math.PI/2),iron);
+  b.beam(-.095,-.225,0,-.095,.242,0,.062,bronze);
+  for(const s of [-1,1]){
+    b.beam(-.091,.241,0,-.091,.311,s*.08,.053,bronze);
+    b.add(sheetGeo(v(-.108,.01,0),v(-.115,.025,.126*s),v(-.164,-.36,.24*s),v(-.171,-.436,.14*s),
+      3,7,{sag:.046}),null,{surf:S.CLOTH,sway:.34,double:true,color:s<0?0xfaa948:0x44b8ad});
+  }
+  return b.build(makePropMaterial(),'Nadi’s wheel pin');
+}
+
 export function escortVisual(){
   const root=new THREE.Group();
   let current:Escort|null=null;
+  const up=v(0,1,0),line=v(0,0,0);
+  let halter:THREE.Mesh,stake:THREE.Mesh,pin:THREE.Mesh;
+  function end(mesh:THREE.Mesh,x:number,y:number,z:number,dx:number,dy:number,dz:number){
+    mesh.position.set(x,y,z);
+    line.set(dx-x,dy-y,dz-z);
+    mesh.scale.y=line.length();
+    mesh.quaternion.setFromUnitVectors(up,line.normalize());
+    mesh.updateMatrix();
+  }
   let frame:THREE.Mesh, wheels:THREE.Mesh, snag:THREE.Mesh, hitch:THREE.Mesh;
   return (dt:number)=>{
     const w:Escort|undefined=G.caravans?.wagon;
@@ -125,7 +153,8 @@ export function escortVisual(){
       snag=trace();
       hitch=shafts();
       hitch.position.set(0,.818,-1.32);
-      root.add(frame,wheels,snag,hitch);
+      halter=freeEnd();stake=freeEnd();pin=wheelPin();
+      root.add(frame,wheels,snag,hitch,halter,stake,pin);
       G.scene.add(root);
     }
     const {x,z,tx,tz}=w.wheel;
@@ -150,6 +179,26 @@ export function escortVisual(){
     hitch.updateMatrix();
     frame.rotation.x=.018*Math.sin(w.distance*6.8)*Math.min(w.speed,1)-w.shelter*.022;
     frame.updateMatrix();
-    snag.visible=!!event?.traceSnagged&&!w.run;
+    // Let go at the knot. The post stays in the sand as the team
+    // moves, and the two free ends fall about their own anchors.
+    snag.visible=halter.visible=stake.visible=!!event&&!w.run;
+    if(snag.visible){
+      const age=Math.max(0,event.traceAge??0), t=smoothstep(0,.33,age);
+      const dip=Math.sin(Math.PI*t);
+      snag.position.z=w.draw;
+      snag.updateMatrix();
+      end(halter,.45,1.09,-3.65,1.02-.44*t,.58-.39*t+.29*dip,-4.7+.85*t);
+      end(stake,1.9,.77,-5.5+w.draw,1.02+.57*t,.58-.52*t+.12*dip,-4.7-.43*t+w.draw);
+    }
+    pin.visible=!!event?.repairs&&!w.run;
+    if(pin.visible){
+      const t=10-event.braced;
+      const show=smoothstep(0,.18,t);
+      const slide=.17*smoothstep(.15,.28,t)+.13*smoothstep(.5,.62,t);
+      pin.position.set(-1.59+slide,.681,0);
+      pin.scale.setScalar(.02+.98*show);
+      pin.rotation.x=-.48*(1-smoothstep(.48,.67,t));
+      pin.updateMatrix();
+    }
   };
 }

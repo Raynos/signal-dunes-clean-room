@@ -1066,7 +1066,7 @@ export class Hud {
     const eventTitle = event?.title ?? (cart ? 'Caravan Under Attack' : '');
     const participants = Array.isArray(cart?.participants) ? cart.participants.length : Number(cart?.participants ?? 0);
     const objective = event?.objectives?.find((o: any) => !o.done);
-    const detail = cart?.flank ?? objective?.text ?? '';
+    const detail = cart?.flank ? [cart.flank,cart.flankBearing,cart.braced>0 ? 'Braced '+Math.ceil(cart.braced)+'s' : ''].filter(Boolean).join(' · ') : objective?.text ?? '';
     const countdown = event?.timeLeft ?? (cart?.stage === 'defend' && objective ? objective.need - objective.have : undefined);
     const condition = Number(cart?.condition);
     const wagon = Number.isFinite(condition) ? `<small>Wagon ${Math.round(condition)}%</small><meter aria-label="Wagon condition" min="0" max="100" value="${Math.max(0, Math.min(100, condition))}"></meter>` : '';

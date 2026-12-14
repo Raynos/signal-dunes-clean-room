@@ -18,6 +18,7 @@ export class Escort {
   private x=NaN;
   private z=NaN;
   private readonly last=yardPoint();
+  draw=0;
   distance=0;
   speed=0;
   shelter=0;
@@ -58,7 +59,7 @@ export class Escort {
   align(out:RoadPoint,along:number) {
     const s=this.start;
     const w=1.-smoothstep(0,19,this.travel);
-    const a=this.travel+along;
+    const a=this.travel+along+this.draw;
     out.x+=(s.x+s.tx*a-out.x)*w;
     out.z+=(s.z+s.tz*a-out.z)*w;
     out.tx+=(s.tx-out.tx)*w;

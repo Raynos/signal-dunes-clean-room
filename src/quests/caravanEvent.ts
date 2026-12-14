@@ -1,3 +1,4 @@
+import { smoothstep } from '../core/math';
 import { G } from '../core/g';
 import { bearingName, POI, TOWN } from '../world/zone';
 import type { Site } from './content/happenings';
@@ -32,6 +33,11 @@ export class CaravanEvent {
   timeToWave = 0;
   arrived = false;
   traceSnagged = true;
+  traceAge = -1;
+  // After the rope parts the team takes up the slack. The axle and
+  // its use point travel together before the drovers can set off.
+  get draw(){return 1.16*smoothstep(.13,1.57,this.traceAge);}
+  get braced(){return Math.max(0,this.repairSafe);}
   repairs = 0;
   readonly participants: CaravanParticipant[] = freezeNames.map((x) => ({ ...x }));
   private readonly flanks: Site[];
@@ -80,10 +86,18 @@ export class CaravanEvent {
   cutTrace(): boolean {
     if (!this.traceSnagged || this.stage !== 'defend') return false;
     this.traceSnagged = false;
+    this.traceAge = 0;
+    this.sound(this.trace,'camel_whistle','Salek whistles the lead camel forward');
     this.condition = Math.min(100, this.condition + 8);
     this.participants[0].task = 'leading the camels clear';
     emit('story:cue', { id: 'caravan_cut_trace', arg: `${this.trace.x},${this.trace.z}` });
     return true;
+  }
+
+  private sound(p:Site,name:string,caption:string){
+    const at={x:p.x,y:(G.terrain?.heightAt?.(p.x,p.z)??0)+1,z:p.z};
+    G.audio?.play(name,{...at,vol:.87});
+    G.ui?.hud?.caption?.(caption,at,'signal');
   }
 
   repair(): boolean {
@@ -91,6 +105,7 @@ export class CaravanEvent {
     this.repairs++;
     this.condition = Math.min(100, this.condition + 17);
     this.repairSafe = 10;
+    this.sound(this.wheel,'work_anvil','Nadi drives the pin home');
     this.participants[1].task = 'seating a new wheel pin';
     emit('story:cue', { id: 'caravan_wheel_braced', arg: `${this.wheel.x},${this.wheel.z}` });
     return true;
@@ -116,6 +131,15 @@ export class CaravanEvent {
       this.participants.push({ id: 'player', name: 'You', task: 'holding the wagon' });
     }
     this.defense += dt;
+    if(this.traceAge>=0&&this.traceAge<1.57){
+      this.traceAge+=dt;
+      Object.assign(this.wheel,wagonOffset(this.site,-.6+this.draw,-2.2));
+      const handle=G.interact?.get?.('caravan_wheel');
+      if(handle){
+        Object.assign(handle,this.wheel);
+        handle.gy=G.terrain?.heightAt?.(handle.x,handle.z)??handle.gy;
+      }
+    }
     this.repairSafe -= dt;
     const next = PRESSURE_START.findIndex((t) => t > this.defense);
     const wave = next === -1 ? PRESSURE_START.length - 1 : next - 1;
@@ -151,6 +175,8 @@ export class CaravanEvent {
         if (dist(ally.pos, this.site) < 16) this.participants.push({ id: ally.id, name: ally.name, task: ally.status });
       }
     }
+    if(this.repairSafe>0)this.participants[1].task='holding the braced wheel';
+    else if(this.repairs)this.participants[1].task='patching the wagon';
     this.participants[2].task = playerFlank ? `watching ${this.flank}` : 'holding the wagon';
     if (this.condition <= 0) G.story?.set('happening_caravan_lost', true);
   }
