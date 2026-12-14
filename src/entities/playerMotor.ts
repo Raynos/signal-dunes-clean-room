@@ -872,7 +872,12 @@ export class PlayerMotor implements PlayerMotorApi {
     const slopeDeg = Math.acos(clamp(this.gN.y, -1, 1)) / DEG;
     const autoHold = this.slideAuto && this.gLoose &&
       (slopeDeg > T.autoSlideDeg - T.autoSlideHystDeg || this._stateTime < T.autoSlideMinTime);
-    const stalled = sp < T.slideExitSpeed && slopeDeg < T.slideExitSlopeDeg;
+    // With just enough speed to tuck, hard ground can stand the courier
+    // up halfway into the stride. Finish it under drag. Release, braking
+    // and an actual stop still win, and nothing here adds velocity.
+    const settling = this.slideHeld && !this.slideAuto && this.tuck > .5 &&
+      this._stateTime < T.slideSettleTime && sp > .5;
+    const stalled = sp < T.slideExitSpeed && slopeDeg < T.slideExitSlopeDeg && !settling;
     if ((!this.slideHeld && !autoHold) || stalled) {
       // A slide that ran out of speed needs a fresh press (no slide-run-slide loop on flats).
       if (stalled) this.slideSpent = true;

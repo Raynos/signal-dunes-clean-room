@@ -98,6 +98,8 @@ export const PLAYER_MOTOR_TUNING = {
   carveStick: 0.8,
   /** Fraction of speed lost per radian carved. */
   carveBleed: 0.06,
+  /** Finish the low stride while driving into a held ground slide. */
+  slideSettleTime: 0.28,
   slideExitSpeed: 2,
   slideExitSlopeDeg: 12,
   slideYawRate: 10,

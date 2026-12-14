@@ -25,6 +25,8 @@ beforeAll(async()=>{
   G.terrain=new TerrainData();
   await initPhysics();
   addStaticBox(190,-1,-2,43,1,42);
+  // Raised stone clear of the local sand layer, for the short slide.
+  addStaticBox(222,14,24,7,1,7);
   addStaticBox(a.x,a.y-1,a.z,43,1,42);
   G.physics.step();
 },30000);
@@ -257,6 +259,34 @@ describe('Gate and choir support targets',()=>{
     expect(boss.weak.active).toBe(true);
     expect(boss.weak.center.distanceTo(boss.score.chest)).toBeLessThan(.00001);
   },30000);
+});
+
+describe.each([30,60,120])('a short run into a tucked slide at %d Hz',hz=>{
+  it.each(['hold','release','brake'])('stays low only through a held stride (%s)',finish=>{
+    d=new Duel(222,27,11,undefined,hz,42,15.01);
+    d.frame(6);
+    expect(d.motor.surface).toBe('rock');
+    d.walk(0,1);
+    d.hold('slide',true);
+    d.until(()=>d.motor.state==='slide',.45);
+    expect(d.motor.state).toBe('slide');
+    const onset=G.time.now;
+    if(finish==='brake')d.walk(0,-1);
+    if(finish==='release')d.hold('slide',false);
+    d.frame();
+    if(finish==='release')expect(d.motor.state).toBe('ground');
+    while(G.time.now-onset<.24 && d.motor.state==='slide')d.frame();
+    trace('tuck',hz,finish,G.time.now-onset,d.motor.speed,d.motor.state);
+    expect(d.motor.state).toBe(finish==='hold'?'slide':'ground');
+    if(finish==='hold'){
+      expect(d.motor.speed).toBeLessThan(2);
+      expect(d.motor.invulnerable).toBe(false);
+      d.frame(Math.ceil(.12*hz));
+      expect(d.motor.state).toBe('ground');
+      d.frame(Math.ceil(.3*hz));
+      expect(d.motor.state).toBe('ground');
+    }
+  });
 });
 
 describe.each([30,60,120])('the committed heel at %d Hz',hz=>{
