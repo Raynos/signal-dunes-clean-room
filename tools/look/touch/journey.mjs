@@ -69,7 +69,7 @@ const mountainSight = `async (id) => {
 const RAZOR_STOPS = [[-156, 78], [-154, 76], [-152, 78], [-152, 83], [-152, 90], [-152, 96], [-154, 98], [-154, 106], [-154, 115], [-154, 124], [-160, 130]]
   .map(([x, z]) => ({ x, z }));
 const SHOULDER_AROUND = [{ x: -149, z: 70 }, { x: -158, z: 75 }];
-const ERG_CAIRNS = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149, 162], [-164, 179]]
+const ERG_CAIRNS = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149.4, 160.2], [-164, 179]]
   .map(([x, z]) => ({ x, z }));
 const CANTOR_AISLE_SPACING = 10.8;
 const RED_GATE_YARD = { x: 188, z: -4 };
@@ -189,7 +189,12 @@ try {
   throw error;
 } finally {
   try {
-    await phone.release();
+    // A lost browser session can also reject the release. Preserve the
+    // original dispatch failure and flush the driver's finish record.
+    await phone.release().catch(error => {
+      if (!warned) throw error;
+      phone.log('release-failed', {message:String(error)});
+    });
     const s = await read().catch(() => null);
     if (s && !s.panel && s.hp > 0 && (!options['leave-active'] || warned || interrupted)) await phone.pad('pause').catch(() => false);
     if (options['interface-receipt']) {
@@ -459,6 +464,16 @@ async function step(s) {
     return;
   }
   if (s.step === 'surf') { await surf(s); return; }
+  if (!s.inCombat && !s.rider && s.grounded) {
+    const stop = s.step === 'spire_fight' ? 'rest_erg_runout' :
+      ['barbs','ysolde','marrow'].includes(s.step) ? 'rest_roost' : null;
+    const at = stop === 'rest_erg_runout' ? {x:-150.4,z:159.3} : {x:-89,z:-195};
+    if (stop && dist(s, at) < 2.7 && (!s.checkpoint || dist(s.checkpoint, at) > 3) && await useNearby(s, stop)) {
+      const saved = await read();
+      phone.log('rest-stop', {id:stop,position:saved.checkpoint,step:s.step,hp:saved.hp,water:saved.water});
+      return;
+    }
+  }
   if (s.step === 'roost' && s.pin) { await climbStages(s, 'roost', 'kite_roost'); return; }
   if (['ysolde', 'barbs'].includes(s.step) && s.requirement?.npc === 'ysolde' && s.pin) {
     if (!await useNearby(s, 'npc_ysolde')) await climbStages(s, 'roost', 'kite_roost');
