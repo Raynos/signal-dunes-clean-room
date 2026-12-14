@@ -84,6 +84,7 @@ export class Undercroft {
   readonly signals = new UndercroftSignals(this.layout);
   get silence(): boolean { return this.signals.silence; }
   private cantorMemory = false;
+  private loftReturn = false;
   private readonly memoryChords = [true, true, true];
   inside = false;
   room: Room | null = null;
@@ -169,6 +170,7 @@ export class Undercroft {
     }
     if (this.cantor) { this.cantor.remove = true; this.cantor = null; registerCantor(null); }
     this.cantorMemory = false;
+    this.loftReturn = false;
     this.trans = null;
     this.setInside(false);
     this.hazards.clear();
@@ -230,7 +232,10 @@ export class Undercroft {
   doorOpen(d: DoorSlot | string): boolean {
     const id = typeof d === 'string' ? d : d.id;
     if (id === 'supply') return this.state.cantorDead && !this.cantorMemory;
-    if (id === 'door3' && this.cantor && this.cantor.engaged) return false;
+    if (id === 'door3') {
+      if (this.cantor?.engaged) return false;
+      if (this.loftReturn) return true;
+    }
     return !!this.state.doors[id];
   }
 
@@ -542,6 +547,10 @@ export class Undercroft {
     try { G.spawner?.setSuppressed?.(v); } catch { /* ignore */ }
     if (!v) {
       this.room = null;
+      if (this.loftReturn) {
+        this.loftReturn = false;
+        this.syncDoors();
+      }
       this.hazards.clear();
     }
   }
@@ -692,15 +701,31 @@ export class Undercroft {
 
   // --- the Cantor ----------------------------------------------------------------------------
 
+  // A jump off the high landing can clear the parapet. Let the counterweight
+  // raise the gate from below until the whole capsule is back on the balcony.
+  // The third chord is still required for the fight and for a permanent opening.
+  private updateLoftReturn(): void {
+    const under = this.room?.id === 'chamber' && (P.y < -69.5 || P.z >= 163);
+    const returning = !this.state.doors.door3 && !this.cantorMemory && !this.state.cantorDead &&
+      (under || (this.loftReturn && P.z > 161 && P.x > 84));
+    if (returning === this.loftReturn) return;
+    this.loftReturn = returning;
+    this.syncDoors();
+    if (returning) {
+      G.events?.emit('ui:toast', { text: 'The gate lifts from below. Climb the east stair back to the Choir Loft.', kind: 'info' });
+    }
+  }
+
   private updateCantor(dt: number): void {
     const s = this.state;
+    this.updateLoftReturn();
     if (s.cantorDead) return;
     const rid = this.room?.id;
     if (!this.cantor && (rid === 'loft' || rid === 'chamber' || this.questPast('chord3', false))) this.spawnCantor();
     const c = this.cantor;
     if (!c) return;
     const A = this.layout.arena;
-    if (c.state === 'dormant' && P.alive && rid === 'chamber' && P.y < A.y + 3 &&
+    if (s.doors.door3 && c.state === 'dormant' && P.alive && rid === 'chamber' && P.y < A.y + 3 &&
       Math.abs(P.x - A.x) < A.hw + 2 && Math.abs(P.z - A.z) < A.hd + 2) {
       c.awaken();
       this.syncDoors();

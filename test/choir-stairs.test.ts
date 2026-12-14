@@ -81,3 +81,36 @@ it.each([30, 60, 120])('can walk back through the open bronze gate at %i Hz', hz
     d.close();
   }
 });
+
+it.each([30,60,120])('a missed Loft landing can be climbed back without earning a chord at %i Hz',hz=>{
+  const d=new Duel(59.4,175.1,13,[],hz,22,-86);
+  const reset=()=>{ (dungeon as any).load({doors:{door1:true,door2:true},chords:[true,true,false],cleared:{hall:true,stair:true,loft:true}}); };
+  try{
+    reset();
+    d.beforeActors=dt=>dungeon.update(dt);
+    d.frame(4);
+    expect(dungeon.cantor?.engaged).toBe(false);
+    expect(dungeon.doorOpen('door3')).toBe(true);
+    expect(dungeon.state.doors.door3).toBe(false);
+    expect(dungeon.state.chords[2]).toBe(false);
+    // The last ramp, gate and return to the stage of the Loft fight.
+    d.motor.teleport(89,-76.98,173);
+    d.aim.set(89,-66.37,154);
+    d.walk(0,1);
+    d.until(()=>d.motor.pos.z<160.1,6);
+    expect(d.motor.pos.y).toBeCloseTo(-68,2);
+    expect(dungeon.doorOpen('door3')).toBe(false);
+    d.walk(0,-1);
+    d.frame(hz);
+    expect(d.motor.pos.z).toBeLessThan(162);
+    expect(dungeon.state.chords[2]).toBe(false);
+    // An earned descent can still wake the Cantor and seal the arena.
+    (dungeon as any).onCue('uc_door','3');
+    expect(dungeon.doorOpen('door3')).toBe(true);
+    d.walk(0,0);
+    d.motor.teleport(64,-86,168);
+    d.frame(6);
+    expect(dungeon.cantor?.engaged).toBe(true);
+    expect(dungeon.doorOpen('door3')).toBe(false);
+  }finally{reset();d.close();}
+});
