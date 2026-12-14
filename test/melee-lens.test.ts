@@ -118,3 +118,29 @@ it.each(['tall','behind','cast','bow','mount','look'])('keeps the third-person h
   expect(Math.asin(dir.y)).toBeCloseTo(rig.pitch,4);
   expect(Math.atan2(-dir.x,-dir.z)).toBeCloseTo(rig.yaw,4);
 });
+
+for (const hz of [30,60,120]) for (const sign of [-1,1]) it.each([.46,1.6,2.17])(
+  'shares a full hand-steered turn at aspect %f, direction '+sign+' at '+hz+' Hz', aspect=>{
+    const {target,rig,combat,look,step}=view(aspect,hz,true,sign<0);
+    combat.stance = sign<0 ? 'none' : 'melee';
+    target.pos.z = -1.5;
+    for (let i=0;i<hz;i++) step();
+    const heading = rig.yaw, pitch = rig.pitch;
+    look.yaw = sign*2*Math.PI/(4*hz);
+    let edge=0, speed=0;
+    const eye = G.camera.position.clone();
+    for (let i=0;i<4*hz;i++) {
+      target.pos.z = -1.5 - 3.75 * (1 - Math.exp(-i/hz));
+      step();
+      for (const p of [target.pos.clone().setY(.31),new THREE.Vector3(0,1.55,0)]) {
+        p.project(G.camera);
+        edge=Math.max(edge,Math.abs(p.x),Math.abs(p.y));
+      }
+      speed=Math.max(speed,eye.distanceTo(G.camera.position)*hz);
+      eye.copy(G.camera.position);
+    }
+    expect(rig.yaw-heading).toBeCloseTo(sign*Math.PI*2,5);
+    expect(rig.pitch).toBeCloseTo(pitch,5);
+    expect(edge).toBeLessThan(.96);
+    expect(speed).toBeLessThan(16);
+  });

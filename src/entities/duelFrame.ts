@@ -2,6 +2,7 @@
 // player's feet is allowed to pass underneath instead of instantly reversing the controls.
 import * as THREE from 'three';
 import { G } from '../core/g';
+import { raycastWorld } from '../core/physics';
 import { clamp, angleDelta, damp, smoothstep } from '../core/math';
 import type { Enemy } from '../enemies/enemy';
 
@@ -20,6 +21,9 @@ export class DuelFrame {
   private contact?: THREE.Vector3;
   private correction=0;
   private side = 1;
+  private sweep = 0;
+  private turnRoom = 0;
+  private readonly offset = new THREE.Vector3();
 
   reset() {
     this.weight = this.manual = this.yawVel = this.extra = this.orbit = 0;
@@ -27,6 +31,8 @@ export class DuelFrame {
     this.correction=0;
     this.choosing=false;
     this.saddleLift=0;
+    this.sweep=this.turnRoom=0;
+    this.offset.set(0,0,0);
     this.id = -1;
   }
 
@@ -51,7 +57,7 @@ export class DuelFrame {
     this.choosing=!!hold;
     if (this.id !== enemy.id) {
       this.id = enemy.id;
-      this.correction=0;
+      this.correction=this.sweep=0;
       this.manual = this.yawVel = this.saddleLift = 0;
       this.side = Math.sign(shoulderSide) || 1;
     }
@@ -92,16 +98,54 @@ export class DuelFrame {
     const flank = shoulderSide*Math.min(.42+.24*spread,Math.atan2(.76+land*.72+(1.56-.72*land)*spread,range*.77+.75));
     const bearing = Math.atan2(-delta.x,-delta.z);
     let gap = angleDelta(camera.yaw,bearing+flank);
-    if (Math.abs(gap)>2.85) gap = Math.abs(gap)*this.side;
+    if (Math.abs(gap)>2.85 && this.sweep<=.075) gap = Math.abs(gap)*this.side;
     else if (Math.abs(gap)>.1) this.side = Math.sign(gap);
-    const yawMax = reduced ? 3.5 : 6.8;
+    const yawMax = reduced ? 3.5 : this.sweep>.075 ? 4.2 : 6.8;
     const motion = smoothstep(.34,1.24,range);
     const rate = clamp(gap*(reduced?6:10),-yawMax,yawMax) * motion;
     this.yawVel = damp(this.yawVel,rate,20,dt);
     camera.yaw += clamp(this.yawVel*dt,-Math.abs(gap),Math.abs(gap))*follow;
     const slope = Math.atan2(delta.y-1.12,Math.max(3,range+1.75));
-    const tilt = clamp(slope-.20-.13*near,-.81,.43);
+    let tilt = clamp(slope-.20-.13*near,-.81,.43);
+    // Don't level out through a cart lip when automatic tracking returns.
+    // Check the low line from the shell back toward the courier's shoulder.
+    if (enemy.height <= 1.25 && range < 7 && range > 1 && G.physics) {
+      const dy = m.pos.y+1.6-this.aim.y, d = Math.hypot(range,dy);
+      const cover = raycastWorld(this.aim.x,this.aim.y,this.aim.z,-delta.x/d,dy/d,-delta.z/d,d-.1).hit;
+      if (cover || this.sweep>.075) tilt = Math.min(tilt,-.66);
+    }
     camera.pitch += clamp((tilt-camera.pitch)*7,-2.45,2.45)*dt*follow;
+  }
+
+  // Orbit a close pair around their midpoint during a sustained turn.
+  // Move the end of the boom before its collision sweep. The courier still
+  // steers by the exact requested yaw, including turns through a full circle.
+  shareTurn(anchor: THREE.Vector3, right: THREE.Vector3, shoulder: number, yaw: number, dt: number, reduced: boolean) {
+    const enemy = G.combat?.lockTarget;
+    const active = this.id >= 0 && enemy?.id === this.id && !this.choosing &&
+      enemy.height <= 1.25 && (G.combat.stance === 'none' || G.combat.stance === 'melee');
+    // Releasing the stick can leave the target behind the courier. Give
+    // automatic tracking time to finish the reverse turn before moving in.
+    const returning = this.sweep > .075 && active &&
+      Math.abs(angleDelta(G.cam.yaw,Math.atan2(G.motor.pos.x-this.aim.x,G.motor.pos.z-this.aim.z))) > .67;
+    this.sweep = active && (this.manual > 0 || returning) ? Math.min(this.sweep + Math.abs(yaw),.32) : 0;
+    delta.set(0,0,0);
+    let room = 0;
+    if (active && this.sweep) {
+      delta.subVectors(this.aim,G.motor.pos);
+      delta.y = 0;
+      const distance = delta.length();
+      const share = smoothstep(.075,.32,this.sweep) *
+        smoothstep(1.1,2.9,distance) * (1-smoothstep(5.9,8.2,distance));
+      delta.multiplyScalar(.515).addScaledVector(right,-shoulder).multiplyScalar(share);
+      room = share * (1-smoothstep(.5,.92,G.camera.aspect)) * smoothstep(2.9,5,distance) * 1.18;
+    }
+    const ease = 1-Math.exp(-(reduced?5:9)*dt);
+    this.turnRoom += (room-this.turnRoom)*ease;
+    this.offset.lerp(delta,ease);
+    if (this.offset.lengthSq()<1e-8) this.offset.set(0,0,0);
+    anchor.add(this.offset);
+    return this.turnRoom;
   }
 
   // Limit the finishing correction by the projected size of the frame. Let the player

@@ -20,6 +20,7 @@ const legacy = flag('v1'), hud = flag('hud'), full = flag('full'), probe = flag(
 const pair = flag('pair');
 const draws = flag('draws');
 const auditDunes = flag('audit-dunes');
+const auditLock = flag('audit-lock');
 const timeContact = flag('time-contact');
 const timeTiles = flag('time-tiles');
 const testContact = flag('test-contact');
@@ -199,6 +200,18 @@ function report() {
 // Sample the logical input delivered to play, before a move can consume
 // an edge. Staging and position changes are deliberately kept out of it.
 function recordRun(){
+  const physics=window.__lensPhysics;
+  const lens=physics && new G.RAPIER.Ball(.22);
+  const point=physics && new G.THREE.Vector3(), ray=physics && new G.THREE.Vector3();
+  const project=(base,h)=>{
+    const cam=G.camera, eye=cam.position;
+    point.copy(base);point.y+=h;
+    ray.subVectors(point,eye);
+    const d=ray.length();ray.normalize();
+    const blocked=d>.1 && physics.raycastWorld(eye.x,eye.y,eye.z,ray.x,ray.y,ray.z,d-.1).hit;
+    point.project(cam);
+    return [point.x,point.y,point.z,blocked];
+  };
   const i=G.input,update=i.update,look=i.consumeLook;
   const names=['attack','alt','jump','dash','slide','interact','skill1','skill2','skill3','swap','heal','lock','map','inventory','quests','pause'];
   const trace=window.__reel=[];
@@ -219,6 +232,15 @@ function recordRun(){
     s.health=G.player.hp;
     s.state=G.motor.state;
     s.eye=G.camera.position.toArray();
+    if(physics){
+      const cam=G.camera,e=G.combat.lockTarget;
+      s.lens={mode:G.cam.mode,solid:!!G.physics.intersectionWithShape(cam.position,cam.quaternion,lens,undefined,physics.QUERY_WORLD)};
+      if(e) {
+        const t=e.aimPoint(new G.THREE.Vector3());
+        s.lens.lock={id:e.id,name:e.enemyId??e.name,alive:e.alive,body:project(G.motor.pos,1.05),
+          head:project(G.motor.pos,1.55),target:project(t,0),height:e.height};
+      }
+    }
     s.hold=!!MEDIA.hold||!!G.view.on;
     // A frozen pose can be redrawn later for the visibility audit.
     // Snapshot the gameplay count at the end of this tick.
@@ -269,6 +291,7 @@ try {
       await p.viewport(w,h,dpr);
       await p.open(new URL('?'+q,base).href);
       await p.eval(inject);
+      if(auditLock)await p.eval("import('/src/core/physics.ts').then(api=>{window.__lensPhysics=api;return true})");
       if(sound)await p.eval('window.__startReelSound=('+startReelSound.toString()+');void 0');
       await p.eval('MEDIA.start('+JSON.stringify(shot.id)+',"'+v+'",{fast:true,real:3}),MEDIA.ready',80000);
       await p.eval('('+meter.toString()+')('+draws+')');

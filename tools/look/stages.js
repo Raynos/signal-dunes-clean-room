@@ -4945,3 +4945,38 @@ MEDIA_SHOTS.push({
     return {pos:[x,y,z],mesh:g.scene.getObjectByName(key).visible};
   }
 });
+
+// Sweep a full circle through the manual look channel. Keep the opening
+// pack, target selection, recoil and the arm's normal collision response.
+for (const sign of [-1,1]) MEDIA_SHOTS.push({
+  ...MEDIA_SHOTS.find(s=>s.id==='play/axle'),id:'proof/axle-'+(sign<0?'left':'right'),
+  sequence:Array.from({length:18},(_,i)=>295+20*i),
+  async setup(M,A){
+    await MEDIA_SHOTS.find(s=>s.id==='play/axle').setup.call(this,M,A);
+    const g=A.g, {QUERY_WORLD,raycastWorld}=await import('/src/core/physics.ts');
+    const lens=new g.RAPIER.Ball(.22), span=240, start=296, trace=this.trace=[];
+    for(const e of atAxle(g))e.bs.ringDir=-1;
+    g.stage.update.push(dt=>{
+      const f=g.time.frame-this.start;
+      if(dt>0 && f>=start && f<start+span) g.input.virtualLook(sign*2*Math.PI/span,0);
+    });
+    g.stage.late.push(()=>{
+      const f=g.time.frame-this.start,cam=g.camera,eye=cam.position,e=g.combat.lockTarget;
+      if(f<start-1)return;
+      const point=(base,h)=>{
+        const p=base.clone();p.y+=h;
+        const ray=p.clone().sub(eye),d=ray.length();ray.normalize();
+        const solid=raycastWorld(eye.x,eye.y,eye.z,ray.x,ray.y,ray.z,d-.1).hit;
+        p.project(cam);
+        return [p.x,p.y,p.z,solid];
+      };
+      trace.push({f,yaw:g.cam.yaw,stance:g.combat.stance,height:e?.height,lock:e?.id??null,span:eye.distanceTo(g.motor.pos),
+        solid:!!g.physics.intersectionWithShape(eye,cam.quaternion,lens,undefined,QUERY_WORLD),
+        body:point(g.motor.pos,1.05),head:point(g.motor.pos,1.55),shell:e?point(e.pos,.31):null});
+    });
+  },
+  async take(frame,M,A){
+    const sample=await MEDIA_SHOTS.find(s=>s.id==='play/axle').take.call(this,frame,M,A);
+    return {...sample,orbit:this.trace.splice(0)};
+  },
+});
