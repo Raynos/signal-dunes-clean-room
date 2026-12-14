@@ -4,6 +4,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[One game from the wreck](docs/look/critic/r37/road.jpg) · [Crown to credits](docs/look/critic/r37/ending.jpg) · [The western bank](docs/look/critic/r37/ascent.jpg) · [Control and ride checks](docs/look/critic/r37/README.md)
+
+On `ce7a72f` the assisted portrait campaign reached the ledger in 36m 03s with four deaths and two pilot pauses. All four readings matched across credits and Continue. On `bd2b9dd` try the first dive and steer while the nose is still rising. With `fd3b6ae` Swap stays available on calling sand after a fall. Repeat both changes in one game and test them on a physical phone.
+
 [The two walls at Red Gate](docs/look/critic/r36/toll.jpg) · [Three versions of the charge](docs/look/critic/r36/line.jpg) · [Trestles and grapple ring](docs/look/critic/r36/shoes.jpg) · [Tests](docs/look/critic/r36/README.md)
 
 Through `e9ba6cf` the road carries the toll from Rusk’s notice. Watch the red cloth and his bridle go through the light, then try the roof approach. The lamps and the painted string cleared the rider in both recorded night layouts. Try reversing the turn by hand near the posts in a storm.
