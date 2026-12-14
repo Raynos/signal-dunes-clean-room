@@ -23,6 +23,10 @@ One localStorage key, `signal-dunes.save.v2`, holds one envelope:
   coordinates never enter this section. Resolve the current site on load, find
   open ground within 6 m, and leave at least 1.5 m around a fire. If no valid
   stop is available, keep the gate. New Game clears the stop and town visit.
+- Completing the last conversation with Imra makes Lastwater the stop once.
+  Rereading the ledger or credits leaves your position and your next stop
+  alone. Older completed journeys keep their last saved camp because the
+  save cannot distinguish an earlier stop from one chosen after the ending.
 - After a world change, a visited rest ID can still resolve at its current
   registered location. The candidate has to be within the current site's reach
   and reachable from the site, supported by open ground, and clear of bodies

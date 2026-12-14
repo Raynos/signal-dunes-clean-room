@@ -371,19 +371,24 @@ async function endCredits() {
   const snapshot = 'G.story.has("game_complete") ? G.journey.completed : null';
   const record = await phone.page.eval(snapshot);
   if (!record) throw new Error('The ending appeared without a completed journey record.');
-  phone.log('journey-record', { record, layout: (await read()).layout });
+  const from = await read();
+  const label = await phone.page.eval(`document.querySelector('.scr.on [data-act="close"]')?.textContent.trim()`);
+  if (label !== 'Return to Lastwater' && !(recordOnContinue && label === 'Resume journey')) throw new Error(`Unexpected ledger action: ${label}`);
+  phone.log('journey-record', { record, layout: from.layout, label, position: [from.x, from.y, from.z] });
   if (!await tapScrolling('.scr.on [data-act="end-credits"]', '.scr.on .end-inner')) throw new Error('The earned journey record cannot open Credits.');
   await phone.waitFor('G.ui.panel === "credits"');
   await delay(4200);
   await phone.screenshot('credits');
-  if (recordOnContinue && !await phone.act('close', 'Return to Lastwater')) throw new Error('Credits cannot return to the settlement.');
+  if (recordOnContinue && !await phone.act('close', label)) throw new Error('Credits cannot resume the journey.');
   await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled', 33000);
-  phone.log('credits-return', { method: recordOnContinue ? 'button' : 'finished roll', state: await read() });
+  const returned = await read();
+  if (dist(from, returned) > 1) throw new Error('Credits moved the player away from their position.');
+  phone.log('credits-return', { method: recordOnContinue ? 'button' : 'finished roll', state: returned });
   await openJourneyRecord();
   const revisited = await phone.page.eval(snapshot);
   if (JSON.stringify(record) !== JSON.stringify(revisited)) throw new Error('Reopening the ledger changed the recorded journey.');
   await phone.screenshot('record-reopened');
-  if (!await phone.act('close', 'Return to Lastwater')) throw new Error('The reopened record cannot return to the settlement.');
+  if (!await phone.act('close', label)) throw new Error('The reopened record cannot resume the journey.');
   await phone.waitFor('G.ui.panel === null && G.input.gameplayEnabled');
   phone.log('journey-record-revisited', { record: revisited });
 }

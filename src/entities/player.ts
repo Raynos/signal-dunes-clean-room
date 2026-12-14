@@ -98,6 +98,11 @@ export class Player extends Actor {
     G.events?.on('world:discover', (p) => {
       if (p.poi === 'lastwater' || p.kind === 'town') this.reachTown();
     });
+    // Imra finishes the journey at the south gate. Only the first completion
+    // replaces a distant camp. Loading or rereading the ledger emits no cue.
+    G.events?.on('story:cue', ({ id }) => {
+      if (id === 'journey_completed') this.reachTown(true);
+    });
     G.events?.on('world:interact', (p) => {
       if (p.kind === 'rest' || p.kind === 'campfire' || p.kind === 'bed') {
         const m = G.motor;
@@ -185,8 +190,8 @@ export class Player extends Actor {
     this.perfectDodge();
   }
 
-  private reachTown() {
-    if (this.townKnown || G.trials?.current) return;
+  private reachTown(homecoming = false) {
+    if ((this.townKnown && !homecoming) || G.trials?.current) return;
     this.townKnown = true;
     this.lastStop = 'lastwater';
     this.setRespawn(TOWN.x, TOWN.z, 0);

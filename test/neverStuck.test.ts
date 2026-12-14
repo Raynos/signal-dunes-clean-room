@@ -26,6 +26,10 @@ import { Camels, stepOffSpot } from '../src/mounts/camels';
 import { Discovery } from '../src/worldlogic/discovery';
 import { Interactables } from '../src/worldlogic/interact';
 import { Story } from '../src/quests/story';
+import { Journey } from '../src/quests/journey';
+import { Events } from '../src/core/events';
+import { endingBody, creditsBody } from '../src/ui/presentation';
+import { PULPIT_HOIST } from '../src/world/pulpitHoist';
 import { CAMEL_HERDS, CAMP_CAMELS, PEN, ROAD_CAMPS } from '../src/mounts/data';
 import { UNDERCROFT_LAYOUT } from '../src/dungeon/layout';
 import { ERG_REST, REST_SITES } from '../src/worldlogic/sites';
@@ -524,6 +528,47 @@ describe('Continue from a known stop', () => {
       expect(h.save()).toEqual(data);
     }
     G.worldState = previous;
+  });
+
+  test('Imra replaces the windlass once, and a later camp survives the ledger and Continue', () => {
+    const before = { events: G.events, story: G.story, journey: G.journey };
+    G.events = new Events();
+    G.story = new Story();
+    try {
+      const player = new Player(), h = player.restSave();
+      const journey = G.journey = new Journey();
+      G.events.emit('world:discover', { poi: 'lastwater', name: 'Lastwater', kind: 'town', xp: 0 });
+      G.events.emit('world:interact', { id: PULPIT_HOIST.lowerStop, kind: 'rest' });
+      expect(h.save()).toEqual({ stop: PULPIT_HOIST.lowerStop, town: true });
+      motor.teleport(-11.5, ground(-11.5, 52.4), 52.4, 0);
+      const finish = () => G.events.emit('quest:completed', { id: 'main_10_long_signal', title: 'The Long Signal', kind: 'main' });
+      finish();
+      expect(player.respawnPoint.x).toBe(-8);
+      expect(h.save()).toEqual({ stop: 'lastwater', town: true });
+      const ledger = journey.serialize();
+      const resume = () => {
+        const rest = h.save();
+        h.reset!();
+        motor.teleport(X, y0, Z);
+        journey.deserialize(ledger);
+        h.load(rest, { sameWorld: true });
+        expect(atOpen()).toBe(true);
+        expect(h.save()).toEqual(rest);
+      };
+      resume();
+      expect(motor.pos.x).toBeCloseTo(-8, 1);
+      expect(motor.pos.z).toBeCloseTo(14, 1);
+      for (const html of [endingBody(), creditsBody(false)]) expect(html).toContain('Return to Lastwater');
+      const camp = REST_SITES.find(site => site.id === 'rest_saltcutters')!;
+      motor.teleport(camp.x, ground(camp.x, camp.z), camp.z);
+      G.events.emit('world:interact', { id: camp.id, kind: camp.kind });
+      finish();
+      expect(h.save()).toEqual({ stop: camp.id, town: true });
+      resume();
+      expect(Math.hypot(motor.pos.x - camp.x, motor.pos.z - camp.z)).toBeLessThanOrEqual(6.01);
+      for (const html of [endingBody(), creditsBody(true)]) expect(html).toContain('Resume journey');
+      expect(journey.serialize()).toEqual(ledger);
+    } finally { Object.assign(G, before); }
   });
 
   test('unknown stops, tampered coordinates and changed worlds leave the safe start in place', () => {
