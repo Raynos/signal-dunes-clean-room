@@ -5,6 +5,7 @@
 // Anyone may add objects (props agents, the dungeon, the boss): `add` is an upsert by id, so a
 // later add of the same id updates position/prompt/handlers in place.
 
+import { PULPIT_HOIST } from '../world/pulpitHoist';
 import { onSinkScreen } from '../world/sinkMouth';
 import { G } from '../core/g';
 import { raycastWorld } from '../core/physics';
@@ -107,7 +108,8 @@ export class Interactables {
     // Over the screen the latch is underfoot even if we turned as we
     // braked. Keep the usual facing test outside and between the gates.
     const hatch=(e.kind==='dungeon_enter'||e.kind==='dungeon_resume') && onSinkScreen(px,pz);
-    if (d > 0.05 && !hatch) cos = (dx * fx + dz * fz) / d;
+    // The carriage is also underfoot when a sprint ends facing over the rim.
+    if (d > 0.05 && !hatch && e.id !== PULPIT_HOIST.useId) cos = (dx * fx + dz * fz) / d;
     // A nearby required speaker can turn to greet you on a narrow approach.
     const required = e.requiredTalk?.() === true;
     if (d > (required ? 1.95 : 1.1) && cos < -0.15) return -1;

@@ -30,10 +30,14 @@ export class PulpitHoist {
     });
   }
 
+  get guarded(): boolean {
+    return !!G.actors?.list?.some(a => a.alive && a.faction === 'hostile' && Math.abs(a.pos.y - board.y) < 3 &&
+      Math.hypot(a.pos.x - board.x, a.pos.z - board.z) < 8);
+  }
+
   get ready(): boolean {
     return !this.motion && !!G.story?.has('spire_lit:spire_redwall') && !!G.motor?.grounded &&
-      !G.actors?.list?.some(a => a.alive && a.faction === 'hostile' && Math.abs(a.pos.y - board.y) < 3 &&
-        Math.hypot(a.pos.x - board.x, a.pos.z - board.z) < 8) && !G.trials?.current && !G.dungeon?.inside;
+      !this.guarded && !G.trials?.current && !G.dungeon?.inside;
   }
 
   get inTransit(): boolean { return !!this.motion && this.motion.returning !== 'empty'; }

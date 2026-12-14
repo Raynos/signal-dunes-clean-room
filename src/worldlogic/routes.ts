@@ -226,7 +226,7 @@ export class Routes {
       (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
     const direct = c?.route.next;
-    const preciseTurn = direct?.id === 'cradle_draw' || direct?.id === 'threadneedle_arc' || direct?.id === 'well_tread' || direct?.id === 'razor_downhill' || direct?.id?.startsWith('erg_haul_') ||
+    const preciseTurn = direct?.id === PULPIT_HOIST.useId || direct?.id === 'cradle_draw' || direct?.id === 'threadneedle_arc' || direct?.id === 'well_tread' || direct?.id === 'razor_downhill' || direct?.id?.startsWith('erg_haul_') ||
       direct?.name === 'Dismount and climb the windward shoulder';
     const cacheRange = preciseTurn ? .55 : from.floor === 'surface' ? 4 : 1.75;
     if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && final.near === c.final.near && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < cacheRange && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
@@ -419,7 +419,7 @@ export class Routes {
         this.ergApproach(entry, surfaceTarget, ride) ?? this.cradleApproach(entry, surfaceTarget, ride)
         ?? this.spireApproach(entry, surfaceTarget, ride) ?? this.razorReturn(entry, surfaceTarget, ride);
       const turns = approach?.path ?? this.destinationPath(entry, surfaceTarget, ride);
-      action = hoist && dist2(from, hoist.board) < PULPIT_HOIST.board.radius && Math.abs(from.y - hoist.board.y) < 2.6 ? hoist.board : approach?.action;
+      action = hoist?.onDeck ? hoist.board : approach?.action;
       path = [...descent, ...(turns ?? this.partialSurface(entry, surfaceTarget))];
       blocked = !turns;
       if (turns && climb) path.push(...climb.path);
@@ -607,17 +607,18 @@ export class Routes {
     return [top, point(access.foot.x, access.foot.z, 'Return to open ground')];
   }
 
-  private pulpitDescent(from: RoutePoint, final: RoutePoint): { path: RoutePoint[]; board: RoutePoint } | null {
+  private pulpitDescent(from: RoutePoint, final: RoutePoint): { path: RoutePoint[]; board: RoutePoint; onDeck: boolean } | null {
     const lift = PULPIT_HOIST;
     const mesa = lift.massif;
     if (!G.story?.has?.('spire_lit:spire_redwall') || from.y < mesa.top - 4 || dist2(from, mesa) > mesa.rx + 7 ||
       (final.y > mesa.top - 8 && dist2(final, mesa) < mesa.rx + 4)) return null;
-    const board = point(lift.board.x, lift.board.z, 'Ride the Banner windlass down', lift.board.y);
+    const board = { ...point(lift.board.x, lift.board.z, 'Ride the Banner windlass down', lift.board.y), id: lift.useId };
+    const onDeck = dist2(from, board) <= lift.board.radius && Math.abs(from.y - board.y) < 2.6;
     // The rim is mesh stone above the underlying heightfield. Use the summit's
     // actual walking plane when the ordinary ground samples drop below it.
-    const stairs = this.surfacePath(from, board) ?? this.walkInside(from, board);
+    const stairs = onDeck ? [board] : this.surfacePath(from, board) ?? this.walkInside(from, board);
     if (!stairs) return null;
-    return { path: [...stairs, point(lift.landing.x, lift.landing.z, 'Leave the windlass landing')], board };
+    return { path: [...stairs, point(lift.landing.x, lift.landing.z, 'Leave the windlass landing')], board, onDeck };
   }
 
   private spireApproach(from: RoutePoint, final: RoutePoint, mounted: boolean): { path: RoutePoint[]; action?: RoutePoint } | null {

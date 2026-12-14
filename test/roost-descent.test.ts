@@ -14,6 +14,7 @@ import { Interactables } from '../src/worldlogic/interact';
 import { PulpitHoist } from '../src/worldlogic/pulpitHoist';
 import { KESH_REST, QUEST_SITES, REST_SITES } from '../src/worldlogic/sites';
 import { settle } from '../src/worldlogic/util';
+import { routeInstruction } from '../src/ui/guidance';
 import { Routes } from '../src/worldlogic/routes';
 import { Duel } from './duel';
 import { buildWorld } from './world';
@@ -404,3 +405,74 @@ it.each(['earned','marrow','hold','unseen','before','after','trial','other road'
       Object.assign(G,before);
     }
   });
+
+it.each([30,60,120])('reaches the windlass on foot from the lit socket at %i Hz',hz=>{
+  const { board, useId } = PULPIT_HOIST;
+  const duel = new Duel(138.49083,-50.18599,13,[],hz,22,59.38365);
+  const before = { story: G.story, interact: G.interact, discovery: G.discovery };
+  const interact = G.interact = new Interactables();
+  G.story = new Story();
+  G.story.set('spire_lit:spire_redwall');
+  G.story.set('pulpit_gate_open');
+  const hoist = new PulpitHoist(interact);
+  const chart = new Routes();
+  const onnoway = { x:-16,z:-6,y:-12.975,near:2.65,name:'Speak with Per Onnoway' };
+  const p=duel.motor.pos;
+  const limit=20;
+  try {
+    duel.frame(3);
+    for (let i=0;i<limit && p.y>51;i++) {
+      const path=chart.routeTo(onnoway)!;
+      const next=path.next, d=Math.hypot(p.x-next.x,p.z-next.z);
+      const range=Math.hypot(p.x-board.x,p.z-board.z);
+      expect(path.path.some(point => point.id === useId)).toBe(true);
+      if (range <= board.radius && interact.useNearby(useId)) break;
+      duel.aim.set(next.x,next.y+1,next.z);
+      duel.walk(0, d < 2.6 ? .64 : 1);
+      duel.hold('dash',d>8);
+      duel.frame(Math.round(hz*Math.max(.135,Math.min(.725,d*.185))));
+      duel.walk(0,0);
+      duel.hold('dash',false);
+      duel.frame(Math.max(2,Math.floor(hz*.09)));
+    }
+    expect(hoist.inTransit).toBe(true);
+    expect(duel.player.alive).toBe(true);
+    expect(p.y).toBeGreaterThan(56);
+  } finally {
+    duel.close();
+    Object.assign(G, before);
+  }
+},30_000);
+
+it('holds the windlass turn while guarded and boards while facing over the rim', () => {
+  const { board, useId, dx, dz } = PULPIT_HOIST;
+  const x = board.x + 1.45 * dx, z = board.z + 1.45 * dz;
+  const duel = new Duel(x,z,13,[],60,22,board.y+.08);
+  const before = { story:G.story, interact:G.interact, worldState:G.worldState };
+  const interact = G.interact = new Interactables();
+  const pulpitHoist = new PulpitHoist(interact);
+  G.worldState = { pulpitHoist };
+  G.story = new Story();
+  G.story.set('spire_lit:spire_redwall');
+  G.story.set('pulpit_gate_open');
+  const chart = new Routes();
+  const pin = { x:-16,z:-6,y:-12.975,near:2.65,name:'Speak with Per Onnoway',
+    label:'Speak with Per Onnoway',kind:'main',questId:'main_08_undercroft' };
+  try {
+    const guard = duel.spawn({ id:'raider',tag:'ms07_pulpit',x:board.x - dx*4,z:board.z - dz*4,level:11,y:board.y });
+    duel.frame(9);
+    duel.motor.yaw = Math.atan2(-dx,-dz);
+    const view = chart.routeTo(pin)!;
+    expect(view.next.id).toBe(useId);
+    expect(pulpitHoist.guarded).toBe(true);
+    expect(routeInstruction(pin,{...view,blocked:true})).toBe('Drive the guards off the windlass');
+    expect(interact.useNearby(useId)).toBe(false);
+    guard.forceKill();
+    expect(routeInstruction(pin,chart.routeTo(pin)!)).toBe('Ride the Banner windlass down');
+    expect(interact.useNearby(useId)).toBe(true);
+    expect(pulpitHoist.inTransit).toBe(true);
+  } finally {
+    duel.close();
+    Object.assign(G,before);
+  }
+},30_000);

@@ -1,4 +1,5 @@
 import { G } from '../core/g';
+import { PULPIT_HOIST } from '../world/pulpitHoist';
 
 export interface Pin {
   x: number;
@@ -10,7 +11,7 @@ export interface Pin {
   questId: string;
 }
 
-export interface RoutePoint { x: number; y: number; z: number; name: string; floor?: string }
+export interface RoutePoint { id?: string; x: number; y: number; z: number; name: string; floor?: string }
 export interface RouteView {
   next: RoutePoint;
   final: RoutePoint & { floor: string };
@@ -50,8 +51,14 @@ export function waypointRange(from: { x: number; y: number; z: number }, target:
 }
 
 export function routeInstruction(pin: Pin | undefined, route: RouteView | undefined): string | undefined {
-  if (!pin || !route || route.blocked) return;
+  if (!pin || !route) return;
   const name = route.next.name;
+  // The road after delivery can still be incomplete. The windlass is
+  // reachable, and this instruction should survive a turn on its deck.
+  if (route.next.id === PULPIT_HOIST.useId) {
+    return G.worldState?.pulpitHoist?.guarded ? 'Drive the guards off the windlass' : name;
+  }
+  if (route.blocked) return;
   if (name === 'Take the sand chute down to Lastwater') return 'Take the striped gate to the sand chute';
   if (name === 'Follow the chute') return 'Slide down the sand chute';
   if (pin.questId === 'main_03_first_voice' && /\b(?:Razor|windward shoulder|Threadneedle)\b/.test(name)) return name;
