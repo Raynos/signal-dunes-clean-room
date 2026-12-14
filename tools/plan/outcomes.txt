@@ -22,7 +22,7 @@ W09|D|Keep the displayed lash endpoint through small aim changes and cancel unsp
 W10|D|Count a real dodge once while rejecting a wide miss|src/combat/evade.ts|test/evade.test.ts|Strider and projectile cases passed.
 W11|D|Move the courier through a crossing cut and put the vault and slam back on support|src/combat/footwork.ts|test/footwork.test.ts|Scimitar, knives, spear and maul share the check.
 W12|D|Carry the courier’s hands, feet, cloth and face through a turn and a moving climb|src/entities/humanoidAnim.ts|test/courier.test.ts|Grip, sole, eyes, scarf and Heart placement passed.
-W13|P|Keep the target and courier readable through a full close orbit against cover|src/entities/cameraArm.ts|docs/look/critic/r42/README.md|The second turn at the axle still crowds the courier. See B01.
+W13|P|Keep the target and courier readable through a full close orbit against cover|src/entities/cameraArm.ts|docs/look/critic/r45/README.md|The forced second turn passes. Complete the full orbit both ways with manual input.
 W14|P|Demonstrate that a new player can explain the bank and find a different rematch route|src/combat/wakes.ts|docs/look/critic/r40/README.md|There are multiple scripted answers. Independent discovery is still open.
 
 # 2 · Home and the road|Game plan §§5, 7 and 9. Chapters I and II, daily work and the first public emergency.
@@ -139,8 +139,8 @@ R12|O|Pass two consecutive blind visual rounds and merge two independent reads o
 R13|O|Complete the handoff against the exact candidate and obtain owner sign-off|||Only the owner can close this.
 
 # Next ten|The next breadth pass requested on 14 December. These upgrades overlap the work above. A done item here requires the new behavior and a recorded check.
-B01|O|Keep both bodies visible through the forced second lock at the axle|||Replay the close turn in portrait, landscape and desktop.
-B02|O|Distinguish Greyfin’s real turn from the echo with a new physical cue on the shelf|||Compare a stopped turn and an unprotected crossing.
+B01|D|Keep both bodies visible through the forced second lock at the axle|src/entities/cameraArm.ts|docs/look/critic/r45/README.md|118 of 118 checks on each layout. The minimum torso distance exceeded 6.6 m.
+B02|D|Distinguish Greyfin’s real turn from the echo with a new physical cue on the shelf|src/render/creatures/critters.ts|docs/look/critic/r45/README.md|Jaw tracks the opening. The shelf player kept 270 health and the control lost 102.
 B03|O|Show which flank answers Marrowjaw and when the howl can be cut short|||Compare the interrupted and completed call.
 B04|O|Frame Mother Carrion’s committed dive against the Skull and the escape through the eye|||Compare a swing and a stationary landing.
 B05|O|Read Old Longhorn’s break and the exposed side at the salt pillar|||Compare the two horns after impact.
