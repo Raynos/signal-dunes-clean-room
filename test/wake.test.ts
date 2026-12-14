@@ -1,6 +1,7 @@
 import { beforeEach, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { G } from '../src/core/g';
+import { wakeWarning } from '../src/combat/wakeFootprint';
 import { Events } from '../src/core/events';
 import { WakeField, wakeSample, type Cut } from '../src/combat/wakes';
 import { COLUMNS, LINES } from '../src/render/rollingLip';
@@ -42,6 +43,33 @@ function frame(dt: number) {
   G.physics.step();
   jump = false;
 }
+
+describe('the visible cut',()=>{
+  for(const [kind,width] of [['shell',3.15],['fin',2.55],['fin',3.1]] as const){
+    it(`shows both edges that can catch a foot, ${kind} at ${width} m`,()=>{
+      const mark=wakeWarning(straight.x,straight.z,straight.yaw,straight.length,width);
+      for(const sign of [-1,1])for(const step of [-.012,.012]){
+        const x=mark.x+sign*(mark.width*.5+step),z=128;
+        motor.teleport(x,G.terrain.heightAt(x,z),z,0);
+        let hits=0;
+        const w=field.cut({...straight,kind,width,onContact:()=>hits++})!;
+        for(let i=0;i<66;i++)w.update(1/60);
+        expect(hits).toBe(step<0?1:0);
+        w.dispose();
+      }
+    });
+  }
+  it('extends each end of a rotated run by the same foot contact allowance',()=>{
+    for(const a of [-2.54,-1.11,0,.11,Math.PI]){
+      const mark=wakeWarning(-125,74,a,11,3.1);
+      const dx=-Math.sin(a),dz=-Math.cos(a);
+      expect(mark.x+dx*.42).toBeCloseTo(-125,8);
+      expect(mark.z+dz*.42).toBeCloseTo(74,8);
+      expect(mark.x+dx*mark.length).toBeCloseTo(-125+dx*11.42,8);
+      expect(mark.z+dz*mark.length).toBeCloseTo(74+dz*11.42,8);
+    }
+  });
+});
 
 describe('the back of the cut', () => {
   it.each([30, 60, 120])('shares support height and a single front crossing at %i Hz', (hz) => {

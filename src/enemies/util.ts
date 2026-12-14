@@ -3,6 +3,7 @@
 // so brains can use it without import cycles.
 
 import { G } from '../core/g';
+import { wakeWarning } from '../combat/wakeFootprint';
 import type { GameEvents } from '../core/events';
 import type { GatePass } from '../combat/gatePass';
 import type { Actor } from '../entities/actor';
@@ -223,9 +224,16 @@ export function fxBeam(kind: string, x: number, y: number, z: number, tx: number
 /** Counters for tests / the debug overlay. */
 export const fxStats = { telegraphs: 0, byShape: { circle: 0, cone: 0, line: 0 } as Record<string, number> };
 
+/** One committed shell or fin. The fan of sand left behind is wider
+ * than the cut. The mark shows where the moving edge can touch a foot. */
+export function warnCut(x:number,z:number,yaw:number,length:number,width:number,time:number){
+  const mark=wakeWarning(x,z,yaw,length,width);
+  telegraph('line',mark.x,mark.z,mark.length,time,yaw,{w:mark.width,wake:true});
+}
+
 export function telegraph(
   shape: 'circle' | 'cone' | 'line', x: number, z: number, r: number, dur: number,
-  yaw?: number, extra?: { arc?: number; w?: number; pass?: GatePass; sound?: GameEvents['fx:telegraph']['sound'] },
+  yaw?: number, extra?: { arc?: number; w?: number; wake?: boolean; pass?: GatePass; sound?: GameEvents['fx:telegraph']['sound'] },
 ): void {
   fxStats.telegraphs++;
   fxStats.byShape[shape]++;
@@ -235,6 +243,7 @@ export function telegraph(
     ...(yaw !== undefined ? { yaw } : {}),
     ...(extra?.arc !== undefined ? { arc: extra.arc } : {}),
     ...(extra?.w !== undefined ? { w: extra.w } : {}),
+    ...(extra?.wake ? { wake: true } : {}),
     ...(extra?.pass ? { pass: extra.pass } : {}),
     ...(extra?.sound ? { sound: extra.sound } : {}),
   });

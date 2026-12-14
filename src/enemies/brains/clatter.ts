@@ -7,7 +7,7 @@ import type { Combat } from '../../combat/combat';
 import type { Wake } from '../../combat/wakes';
 import type { HitZone } from '../../entities/actor';
 import type { AttackDef, Brain, Enemy } from '../enemy';
-import { ctx, fx, fxDir, telegraph } from '../util';
+import { ctx, fx, fxDir, warnCut } from '../util';
 import { attack } from './common';
 
 const RAKE = attack({
@@ -167,7 +167,7 @@ export const clatterBrain: Brain = {
     }
     if (ev === 'commit' && a === CUT) {
       s.length = runout(e, e.atkYaw);
-      if (s.length > 0.6) telegraph('line', e.pos.x, e.pos.z, s.length, e.windupDur(a) - e.atkT, e.atkYaw, { w: WIDTH });
+      if (s.length > 0.6) warnCut(e.pos.x,e.pos.z,e.atkYaw,s.length,WIDTH,e.windupDur(a)-e.atkT);
     }
     if (ev === 'active' && a === CUT) {
       e.ghost = true;

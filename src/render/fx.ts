@@ -312,7 +312,7 @@ interface Timed {
   t: number;
   dur: number;
   on: boolean;
-  warning?: { x: number; z: number; r: number; yaw: number; shape: string; hostile: boolean; width: number };
+  warning?: { x: number; z: number; r: number; yaw: number; shape: string; hostile: boolean; wake?: boolean; width: number };
 }
 
 function makeArcGeometry(): THREE.BufferGeometry {
@@ -384,6 +384,49 @@ const TG_FRAG = /* glsl */ `
   uniform float uTime; uniform float uFlash;
   varying vec2 vUv;
 
+  // Dust runs into two cuts in the sand. The shadow and the crease at
+  // its rim are stationary at the outer limit of the contact strip.
+  vec4 cutSand(){
+    float x=(vUv.x*2.-1.)*uShape.z;
+    float s=vUv.y*uShape.y;
+    float rx=abs(x);
+    float u=rx/uShape.z;
+    float endGap=min(s,uShape.y-s);
+    float edge=min(endGap,uShape.z-rx);
+    float pixel=clamp(.65*fwidth(edge),.005,.061);
+    float grain=sin(7.2*s+3.4*x+.55*sin(9.*x));
+    float drift=.018*sin(26.*s+3.*x+.67*sin(12.*x))+.014*grain;
+    float decal=.031*sin(13.*s+4.*x+sin(4.52*x))+.013*sin(23.*s-9.*x);
+    float lip=.075+drift*.48+.41*decal;
+    float bevel=edge+.74*drift+decal;
+    float shadow=1.-smoothstep(.082,.235+pixel,bevel);
+    float strand=1.-smoothstep(.019,.035+pixel,abs(edge-lip));
+    float scrape=1.-smoothstep(.006,.018+pixel,abs(bevel-.166-.011*grain));
+    // A serrated print narrows in the attack direction. The twin
+    // grooves reach the edge first and stay visible after the front.
+    float gust=s+rx*.93+.054*grain+.025*sin(21.*s+7.*x);
+    float run=abs(fract(gust*.58)-.5);
+    float aa=clamp(.5*fwidth(gust),.004,.092);
+    float claw=smoothstep(.21,.56,u)*(1.-smoothstep(.72,.91,u));
+    float rib=claw*(1.-smoothstep(.012,.042+aa,run));
+    float cut=gust-uT*(uShape.y+uShape.z+.1);
+    float line=1.-smoothstep(.04,.108+pixel,abs(cut));
+    float lee=1.-smoothstep(-.19,.05,cut);
+    float bed=1.-smoothstep(.065,.56,abs(cut));
+    float vane=claw*max(0.,1.-smoothstep(.038,.091+aa,abs(run-.09)));
+    float heat=max(strand,max(rib*(.44+.42*lee),line));
+    float print=max(vane*.78,max(shadow,bed*.81));
+    vec3 hue=mix(vec3(.86,.046,.009),vec3(.056,.008,.003),print);
+    hue=mix(hue,vec3(1.94,.13,.01),max(heat,scrape*.62));
+    hue=mix(hue,vec3(2.11,1.61,.69),max(.19*strand,line*(.77+.18*uFlash)));
+    // The rolling shadow follows the ridge even on white sand at noon.
+    float under=1.-smoothstep(.056,.183+pixel,abs(cut+.184+drift));
+    hue=mix(hue,vec3(.045,.007,.002),under*.97);
+    float wear=.5+.5*sin(34.*s+41.*x+3.1*sin(15.*s+7.*x));
+    float a=.058+.17*lee+.03*grain+.076*u*u+(.57+.11*wear)*print+.83*heat+.16*scrape+.56*under;
+    a*=mix(.76,1.,smoothstep(.04,.58,endGap));
+    return vec4(hue,min(.984,a)*smoothstep(.0,.061,uT+.038));
+  }
   // The gate pennants cast a split tail down the committed route. The
   // warm and dark edges both survive without bloom or colour separation.
   vec4 gatePass() {
@@ -433,6 +476,7 @@ const TG_FRAG = /* glsl */ `
     return vec4(light,(.047+.054*(1.0-d)+.19*air+.73*motif)*smoothstep(0.0,.08,uT+.035));
   }
   void main() {
+    if (uShape.x > 4.5) { gl_FragColor=cutSand(); return; }
     if (uShape.x > 3.5) { gl_FragColor=gatherSound(); return; }
     if (uShape.x > 2.5) { gl_FragColor=gatePass(); return; }
     // First row of PlaneGeometry has V=1 at local -Z. Keep the cone and
@@ -1220,13 +1264,13 @@ export class Fx {
     const yaw0 = e.yaw ?? 0;
     for (const t of this.tgs) {
       const old = t.warning;
-      if (!t.on || !old || old.shape !== e.shape || old.hostile !== (e.hostile !== false)) continue;
+      if (!t.on || !old || old.wake !== e.wake || old.shape !== e.shape || old.hostile !== (e.hostile !== false)) continue;
       if (Math.abs(old.r - e.r) > 0.15 * e.r || Math.abs(old.width - (e.w ?? e.arc ?? 0)) > 0.1) continue;
       if (Math.abs(old.yaw - yaw0) > 0.06 || Math.hypot(old.x - e.x, old.z - e.z) > 0.5) continue;
       if (t.dur - t.t > 0.05) { t.dur = Math.max(t.dur, t.t + e.dur); return; }
     }
     const t = this.take(this.tgs);
-    t.warning = { x: e.x, z: e.z, r: e.r, yaw: yaw0, shape: e.shape, hostile: e.hostile !== false, width: e.w ?? e.arc ?? 0 };
+    t.warning = { x: e.x, z: e.z, r: e.r, yaw: yaw0, shape: e.shape, hostile: e.hostile !== false, wake: e.wake, width: e.w ?? e.arc ?? 0 };
     t.dur = Math.max(0.05, e.dur);
     const mesh = t.mesh;
     const u = (mesh.material as THREE.ShaderMaterial).uniforms;
@@ -1240,6 +1284,7 @@ export class Fx {
       sz = e.r * 0.5;
       ox = -Math.sin(yaw) * sz; oz = -Math.cos(yaw) * sz;
       if (e.pass) u.uShape.value.set(3, e.r, sx, 0);
+      else if(e.wake) u.uShape.value.set(5, e.r, sx, 0);
       else u.uShape.value.set(2, 0, 1, 0);
     } else if (e.shape === 'cone') {
       u.uShape.value.set(1, (e.arc ?? 1.2) * 0.5, 0, 0);

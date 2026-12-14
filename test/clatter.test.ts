@@ -17,6 +17,8 @@ afterEach(() => d?.close());
 
 describe('Old Clatter at the Razor', () => {
   it('tracks a runner, then locks the exact edge and only hits once', () => {
+    const marks:{x:number;z:number;r:number;w?:number;yaw?:number}[]=[];
+    G.events.on('fx:telegraph',t=>{if(t.wake)marks.push(t);});
     d.until(() => c.atkPh === 1);
     expect(c.atk?.id).toBe('shell_cut');
     d.until(() => c.atkT > 0.61);
@@ -25,6 +27,11 @@ describe('Old Clatter at the Razor', () => {
     expect(c.atkYaw).toBe(locked);
     const w = G.wakes.list[0];
     expect(w.length).toBeGreaterThan(10);
+    expect(marks).toHaveLength(1);
+    expect(marks[0].yaw).toBe(locked);
+    expect(marks[0].w).toBeCloseTo(w.frontWidth+.56,6);
+    expect(marks[0].r).toBeCloseTo(w.length+.84,6);
+    expect(Math.hypot(marks[0].x-w.cut.x,marks[0].z-w.cut.z)).toBeCloseTo(.42,6);
     d.until(() => c.atkPh === 3);
     expect(d.received).toBeGreaterThan(0);
     const amount = d.received;

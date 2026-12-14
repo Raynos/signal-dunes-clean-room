@@ -3960,3 +3960,22 @@ MEDIA_SHOTS.push({
     return {frame,dash,slide,riding:s.riding,surging:s.surging,stamina:s.stamina,wait:s.diveRecovery};
   }
 });
+
+// No glowing post-process or camera flash to carry the edge on bright sand.
+MEDIA_SHOTS.push({
+  ...MEDIA_SHOTS.find(s=>s.id==='play/clatter'),
+  id:'proof/noon-cut',hour:'noon',
+  sequence:[57,80,96,107,116,124,137,156,175,192,228],
+  async setup(M,A){
+    const g=A.g;
+    g.ui.settings.flash=0;
+    g.render.post.bloomEnabled=false;
+    await MEDIA_SHOTS.find(s=>s.id==='play/clatter').setup.call(this,M,A);
+  },
+  async take(key,M,A){
+    const g=A.g;
+    const sample=await MEDIA_SHOTS.find(s=>s.id==='play/clatter').take.call(this,key,M,A);
+    if(g.render.post.bloomEnabled||g.ui.settings.flash!==0)throw Error('Reduced effects reset');
+    return {...sample,bloom:false,flash:0};
+  },
+});

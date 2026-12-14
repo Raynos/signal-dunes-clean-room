@@ -3,7 +3,7 @@
 import { G } from '../../core/g';
 import type { Wake } from '../../combat/wakes';
 import type { Brain, Enemy } from '../enemy';
-import { ctx, fx, fxDir, rnd, telegraph } from '../util';
+import { ctx, fx, fxDir, rnd, warnCut } from '../util';
 import { attack, looseSand } from './common';
 
 const RUSH = attack({
@@ -138,7 +138,7 @@ export const burrowerBrain: Brain = {
         echo(e, -1.85);
         echo(e, 1.85);
       }
-      telegraph('line', e.pos.x, e.pos.z, s.length, e.windupDur(a) - e.atkT, e.atkYaw, { w: e.isElite ? 3.1 : 2.55 });
+      warnCut(e.pos.x,e.pos.z,e.atkYaw,s.length,e.isElite?3.1:2.55,e.windupDur(a)-e.atkT);
     }
     if (ev === 'active') {
       e.ghost = true;
