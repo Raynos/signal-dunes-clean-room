@@ -825,7 +825,12 @@ MEDIA_SHOTS.push({
 // the Singer. Measure just the skinned body, excluding gear, particles
 // and loose cloth. This separates apparent size from occlusion.
 async function crestMask(g,back){
-  const T=g.THREE,renderer=g.renderer,rider=g.playerRig.body.mesh;
+  return silhouette(g,g.playerRig.body.mesh,back);
+}
+
+async function silhouette(g,rider,back,posed=false){
+  const T=g.THREE,renderer=g.renderer;
+  const sample=structuredClone(window.__sample);
   const w=innerWidth*2,h=innerHeight*2;
   const rt=new T.WebGLRenderTarget(w,h);
   const oldTarget=renderer.getRenderTarget(),oldShadow=renderer.shadowMap.enabled;
@@ -833,7 +838,12 @@ async function crestMask(g,back){
   const clear=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha(),auto=renderer.autoClear;
   const objects=[rider,back],masks=objects.map(o=>o.layers.mask);
   const materials=objects.map(o=>o.material);
-  const colors=[0xffffff,0].map(color=>new T.MeshBasicMaterial({color,fog:false,toneMapped:false}));
+  // The colossus and its gems move on the GPU. Keep both vertex shaders
+  // and their live palettes when drawing the two masks.
+  const colors=materials.map((m,i)=>posed?new T.ShaderMaterial({
+    vertexShader:m.vertexShader,defines:m.defines,uniforms:m.uniforms,side:m.side,
+    fragmentShader:'void main(){gl_FragColor=vec4('+ (i?'0.':'1.') +');}',
+  }):new T.MeshBasicMaterial({color:i?0:0xffffff,fog:false,toneMapped:false}));
   const pass=()=>{
     renderer.setRenderTarget(rt);
     renderer.render(g.scene,g.camera);
@@ -853,6 +863,7 @@ async function crestMask(g,back){
     back.material=colors[1];
     both=pass();
   } finally {
+    window.__sample=sample;
     objects.forEach((o,i)=>{o.layers.mask=masks[i];o.material=materials[i];});
     g.scene.background=oldBackground;
     g.camera.layers.mask=oldCamera;
@@ -868,11 +879,13 @@ async function crestMask(g,back){
       n++;
       y0=Math.min(y0,y);y1=Math.max(y1,y);
     }
-    return {area:n/4,height:n?(1+y1-y0)/2:0};
+    let centre=0;
+    for(let y=h/2-10;y<h/2+10;y++)for(let x=w/2-10;x<w/2+10;x++)if(bytes[4*(y*w+x)]>127)centre++;
+    return {area:n/4,height:n?(1+y1-y0)/2:0,centre:centre/400};
   };
   try {
     const total=extent(await alone),visible=extent(await both);
-    if(!total.area)throw Error('Courier absent in measuring pass');
+    if(!total.area)throw Error('Subject absent in measuring pass');
     return {total,visible,fraction:visible.area/total.area};
   } finally {
     rt.dispose();
@@ -1332,7 +1345,7 @@ for(const phase of [2,3])MEDIA_SHOTS.push({
   id:'proof/'+(phase===2?'rib':'elbow'),hour:'golden',keep:true,
   sequence:['pitch','throw','fly','cross','arrive','land','stand'],
   async setup(M,A){
-    const g=A.g,u=g.uzur,s=phase===2?-1:1;
+    const g=A.g,u=g.uzur,s=this.side??(phase===2?-1:1);
     g.rpg.grantXp(999999);
     g.rpg.addItem('whip_drover');g.rpg.equip('whip_drover');
     u.restore({state:'awake',broken:u.cores.filter((c,i)=>i<4||i===(s<0?4:5)||phase===3).map(c=>c.def.id),
@@ -1371,6 +1384,55 @@ for(const phase of [2,3])MEDIA_SHOTS.push({
       pos:g.camera.position,boom:g.cam.boom,ground:g.motor.grounded,state:g.motor.state,hp:g.player.hp,
       move:u.move,t:u.moveT,pull:this.pull,support:u.supportId,hint:g.combat.lashHint};
   },
+});
+
+// Board each loose rib through the ordinary cast. The look input is
+// guided. Count how much of the gem the breastplate conceals, then
+// follow a real release. Retain both HUD and clean exposures.
+for(const side of [-1,1])MEDIA_SHOTS.push({
+  id:'proof/heart-'+(side<0?'left':'right'),hour:'golden',keep:true,side,
+  sequence:['arrival','draw','centre','air','impact','reset'],
+  async setup(M,A){
+    const g=A.g,u=g.uzur;
+    const pull=M.shots.find(s=>s.id==='proof/rib');
+    await pull.setup.call(this,M,A);
+    g.rpg.addItem('bow_horn');g.rpg.equip('bow_horn');
+    this.core=u.cores[side<0?5:4];
+    this.ends=[];
+    g.events.on('fx:projectileEnd',o=>this.ends.push([o.hit,o.x,o.y,o.z]));
+    this.cast=true;
+    A.hold('alt',true);await M.frames(5);A.hold('alt',false);
+    if(!await M.until(()=>u.onBoard,150))throw Error('No catch on '+this.bed.id);
+    await M.frames(17);
+    clearReelSetupNotices(g);
+    g.stage.update.push(()=>{
+      const dir=this.core.center.clone().sub(g.cam.aimOrigin);
+      dir.y+=this.lift??0;
+      g.cam.yaw=Math.atan2(-dir.x,-dir.z);
+      g.cam.pitch=Math.asin(dir.y/dir.length());
+    });
+    await M.frames(26);
+  },
+  async take(key,M,A){
+    const g=A.g,u=g.uzur,c=this.core;
+    if(key==='draw'){
+      g.combat.setStance('ranged',true);
+      await M.step(26);
+      A.hold('alt',true);await M.step(5);A.hold('alt',false);
+      A.hold('attack',true);
+      this.lift=1.1;await M.step(57);
+    }
+    if(key==='centre'){this.lift=0;await M.step(7);}
+    if(key==='air'){A.hold('attack',false);await M.step(12);}
+    if(key==='impact')await M.step(13);
+    if(key==='reset')await M.step(18);
+    const rig=g.sleeperRig;
+    const seen=key==='draw'||key==='centre'
+      ?await silhouette(g,rig.cores[c.index].facets,rig.stone[0].mesh,true):undefined;
+    return {at:g.cam.aimOrigin,core:c.center,proj:c.center.clone().project(g.camera),move:u.move,t:u.moveT,
+      on:u.supportId,stance:g.combat.stance,ads:g.combat.ads,charge:g.combat.charge,hp:c.hp,aim:g.combat.aim.target?.name,
+      seen,ends:this.ends,device:g.input.device,player:g.player.hp};
+  }
 });
 
 // Through the same equip path as the Pack. The starting level and kit are

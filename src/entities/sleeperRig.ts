@@ -22,6 +22,7 @@ import { buildBoulderGeometry, makeRockMaterial, ROCK_PALETTES } from '../world/
 /** Overall scale of the colossus. */
 export const SLEEPER_SCALE = 1.25;
 const S = SLEEPER_SCALE;
+const BREAST_BANK = 0.32;
 
 export const DIM = {
   thigh: 31 * S,
@@ -547,8 +548,10 @@ export class SleeperRig {
     // Chest: the great mass. Broad plates front and back, shoulder ridges.
     c(b.chest, 0, 10, 0, 50, 24, 29, [0.06, 0, 0]);
     c(b.chest, 0, 22, 1, 58, 15, 27, [0.02, 0, 0]);
-    c(b.chest, -13, 12, -11, 21, 21, 10, [0.1, 0.25, 0.06]);
-    c(b.chest, 13, 12, -11, 21, 21, 10, [0.1, -0.25, -0.06]);
+    // The breast is a cleft. The pair lean away from the sternum so
+    // each crystal faces the opposite rib across a clear inner bevel.
+    c(b.chest, -13, 12, -12.65, 21, 21, 10, [0.1, -BREAST_BANK, 0.06]);
+    c(b.chest, 13, 12, -12.65, 21, 21, 10, [0.1, BREAST_BANK, -0.06]);
     c(b.chest, 0, 13, 12.5, 40, 26, 9, [-0.12, 0, 0]);
     c(b.chest, -27, 23, 0, 20, 17, 23, [0, 0, 0.35]);
     c(b.chest, 27, 23, 0, 20, 17, 23, [0, 0, -0.35]);
@@ -677,6 +680,7 @@ export class SleeperRig {
   private buildCores() {
     for(const def of SLEEPER_CORES){
       const mineral=new CoreMineral(def,this.cores.length);
+      if(def.bone==='chest')mineral.mesh.rotation.y=Math.sign(def.pos[0])*BREAST_BANK;
       this.bones[def.bone].add(mineral.mesh);
       this.cores.push(mineral);
     }

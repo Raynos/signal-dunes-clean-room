@@ -119,6 +119,34 @@ describe('Uzur-Tor',()=>{
     expect(travel).toBeGreaterThan(7);
     expect(u.onBoard).toBe(true);
   },30000);
+  // The near edge of the far breastplate used to take every high
+  // release from the left rib. Test the living hull, including the lift
+  // a player can add by hand on top of the touch profile's correction.
+  it.each([[-1,30],[1,30],[-1,60],[1,60],[-1,120],[1,120]])('clears both lines of the chest opening from rib %i at %i Hz',(sign,hz)=>{
+    start([...ids.slice(0,4),sign<0?'chest_l':'chest_r'],west,hz);
+    const rib=approach(sign),core=u.cores[sign<0?5:4];
+    G.input.device='touch';
+    d.combat.setStance('ranged',true);
+    d.tap('alt');
+    const ends:string[]=[];
+    G.events.on('fx:projectileEnd',e=>ends.push(e.hit));
+    const period=Math.round(1.35*hz);
+    for(let i=0;i<7*period;i++){
+      d.aim.copy(core.center);
+      if(Math.floor(i/period)%2===0)d.aim.y+=1.1;
+      d.hold('attack',i%period<.9*hz);
+      d.frame();
+      if(i%period===hz){
+        expect(u.supportId).toBe(rib.id);
+        expect(core.exposed).toBe(true);
+        expect(d.combat.aim.target?.id).toBe(core.id);
+      }
+    }
+    d.frame(Math.ceil(.22*hz));
+    expect(ends).toEqual(Array(7).fill('actor'));
+    expect(d.weakHits).toBe(7);
+    expect(core.taken).toBe(d.dealt);
+  },30000);
 });
 
 describe('Kneel',()=>{
