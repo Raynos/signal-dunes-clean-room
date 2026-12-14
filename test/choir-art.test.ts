@@ -216,3 +216,16 @@ test('the four loft currents come from the chimes and meet the silent socket',()
   mesh.geometry.dispose();
   mesh.material.dispose();
 });
+
+test('the sockets stay in the floor while the castings travel clear of a chase camera',()=>{
+  for (const chord of [1,2,3]) {
+    const rack=new Builder(),fixed=new Builder();
+    bellRail(rack,L,chord,fixed);
+    audit(rack);audit(fixed);
+    const c=L.chimes.find(c=>c.chord===chord)!;
+    const bottom=(b:Builder)=>b.pos.reduce((min,n,i)=>i%3===1?Math.min(min,n):min,Infinity);
+    expect(bottom(fixed)-c.y).toBeCloseTo(.006,3);
+    expect(bottom(rack)-c.y).toBeGreaterThan(2);
+    expect(fixed.mat.includes(BELL_TAG+L.chimes.indexOf(c))).toBe(true);
+  }
+});

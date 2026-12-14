@@ -48,6 +48,27 @@ function handCue(dur: number, r: Recipe['r']): Recipe {
 }
 
 export const RESONANCE_SOUNDS: Record<string, Recipe> = {
+  // First tooth, accelerating links, brake and the two bronze stops.
+  // The stops arrive with the sounding board at .93 s.
+  choir_chain: {
+    dur: 1.38, vol: .53, ref: 11, far: 44, gap: .5, pv: 0, send: .18, pri: 1, vars: 1, sr: 24000,
+    r: s => {
+      const fall = E.ahr(.24, .29, .39);
+      s.layer({ dur: .92, src: 'brown', bp: E.pts(0, 107, .46, 242, .92, 103), bq: 1.64, a: t => fall(t) * .56 });
+      for (let i = 0; i <= 16; i++) {
+        const t = .035 + .895 * Math.acos(1 - i / 8) / Math.PI;
+        const f = i % 2 ? 742 : 667;
+        grit(s, t, f * 2.6, .28, .044);
+        s.modes({ at: t, f, ratios: [1, 2.61], decays: [.024, .015], amps: [.19, .11], attack: .001 });
+      }
+      for (const at of [.93, .976]) {
+        grit(s, at, 1054, .43, .098);
+        s.modes({ at, f: at < .95 ? 106 : 142, ratios: [1, 2.2, 6.71],
+          decays: [.103, .08, .045], amps: [.64, .34, .12], attack: .003 });
+      }
+      s.fadeOut(.08);
+    },
+  },
   ...Object.fromEntries(ROAD_VOICES.map(voice => [`bell_strike_${voice}`, bell(voice)])),
   spire_key_turn: {
     dur: .78, vol: .81, ref: 7, far: 55, send: .06, pri: 1, vars: 1, pv: 0, sr: 32000,

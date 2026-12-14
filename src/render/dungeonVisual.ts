@@ -127,6 +127,7 @@ export class DungeonVisual {
   private notes:THREE.Vector4[]=[];
   private bells:(THREE.Mesh|null)[]=[];
   private frameRooms:THREE.Group[]=[];
+  private fixedSeats:THREE.Mesh[]=[];
   private tilt=new Float32Array(26);
   private impulse=new Float32Array(26);
   private balance:THREE.Mesh;
@@ -291,7 +292,12 @@ export class DungeonVisual {
     }
     for(const chord of [1,2,3]){
       const rack=new Builder(),room=new THREE.Group();
-      bellRail(rack,L,chord);
+      const fixed=new Builder();
+      bellRail(rack,L,chord,fixed);
+      const sockets=new THREE.Mesh(fixed.build(),this.mat);
+      sockets.name='Chime sockets and pulleys '+chord;
+      this.root.add(sockets);
+      this.fixedSeats.push(sockets);
       room.name='Sounding board '+chord;
       room.add(new THREE.Mesh(rack.build(),this.mat));
       this.frameRooms.push(room);
@@ -421,7 +427,8 @@ export class DungeonVisual {
     const listener=G.camera.position;
     for(let j=0;j<3;j++){
       const seat=this.L.chimes[j*4];
-      this.frameRooms[j].visible=Math.min(Math.abs(listener.y-seat.y),Math.abs(p.y-seat.y))<23 &&
+      this.frameRooms[j].position.y=D.signals.rackHeight(j,!!st.cleared[seat.room]||st.chords[j]);
+      this.fixedSeats[j].visible=this.frameRooms[j].visible=Math.min(Math.abs(listener.y-seat.y),Math.abs(p.y-seat.y))<23 &&
         Math.min(Math.abs(listener.z-seat.z),Math.abs(p.z-seat.z))<28;
     }
     for(let i=0;i<this.L.chimes.length;i++){
@@ -431,12 +438,13 @@ export class DungeonVisual {
       const age=note?.id===c.id?note.age:10;
       const strike=age<1.5?Math.exp(-age*3.8)*(1-age/1.5):0;
       const k=this.chimeBase+i,cur=this.lvl[k];
-      const tgt=(done?.72:.035)+strike*2.04*(G.ui?.settings?.flash??1);
+      const height=this.frameRooms[c.chord-1].position.y;
+      const tgt=(height>.3?0:done?.72:.035)+strike*2.04*(G.ui?.settings?.flash??1);
       this.notes[i].w=this.lvl[k]=cur+(tgt-cur)*Math.min(1,dt*(tgt>cur?22:6));
       // Yield to a passing shoulder. The chimes hang at the exact
       // interaction coordinates and remain free to swing on their pins.
       const dx=c.x-p.x,dz=c.z-p.z;
-      const hit=Math.abs(p.y-c.y)<1.85?Math.max(0,.98-Math.hypot(dx,dz)):0;
+      const hit=Math.abs(p.y-c.y-height)<1.85?Math.max(0,.98-Math.hypot(dx,dz)):0;
       const kx=2*i, kz=kx+1;
       const n=Math.max(1,Math.ceil(dt*120)), step=dt/n;
       const sway=hit/Math.max(.015,Math.hypot(dx,dz))*.65;

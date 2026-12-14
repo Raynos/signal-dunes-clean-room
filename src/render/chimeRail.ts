@@ -97,7 +97,7 @@ export function singingBell(g:Builder,c:ChimeSlot,tag:number) {
 // Two cast rails and pairs of tendons carry the lintel from the ceiling.
 // The strike order follows the actual sockets in each room. The marks
 // descend from High in the second hall. A broken cord hangs at the fifth socket.
-export function bellRail(g:Builder,L:UndercroftLayout,chord:number) {
+export function bellRail(g:Builder,L:UndercroftLayout,chord:number,fixed:Builder=g) {
   const bells=L.chimes.filter(c=>c.chord===chord);
   const {x,y,z,room}=bells[0];
   const climb=chord===2?-.21:0;
@@ -113,7 +113,7 @@ export function bellRail(g:Builder,L:UndercroftLayout,chord:number) {
     const a=c.x;
     const silent=c.voice==='fifth';
     const tag=silent?N:BELL_TAG+L.chimes.indexOf(c);
-    bellSeat(g,c,tag);
+    bellSeat(fixed,c,tag);
     // Bronze collars stop the lintel from pulling through the stone.
     g.box(a,y+3.294,z,.296,.185,.265,0,0,B);
     for(const s of [-1,1]){
@@ -148,9 +148,9 @@ export function bellRail(g:Builder,L:UndercroftLayout,chord:number) {
     for(const t of [3.51,5.58,6.059])g.box(a,y+t,z,.264,.105,.308,0,0,G);
     g.cyl(a,y+6.08+(roof-6.08)/2,z,.049,(roof-6.08)/2,B,8);
     for(const h of [6.245,roof-.248]){
-      g.lathe(a,y+h,z,[[-.253,.062,B],[-.171,.071,G],[-.162,.21,B],[-.107,.216,N],
+      (h===6.245?g:fixed).lathe(a,y+h,z,[[-.253,.062,B],[-.171,.071,G],[-.162,.21,B],[-.107,.216,N],
         [-.062,.271,G],[0,.269,B],[.065,.18,G],[.206,.085,B],[.229,.03,N]],10);
     }
-    g.box(a,y+roof-.156,z,.43,.149,.41,0,0,S);
+    fixed.box(a,y+roof-.156,z,.43,.149,.41,0,0,S);
   }
 }

@@ -1,5 +1,6 @@
 import { Counterweight } from './balance';
 import { G } from '../core/g';
+import { smoothstep } from '../core/math';
 import type { UndercroftLayout } from './layout';
 
 export const VOICE_LABEL: Record<string, string> = { erg: 'Erg', marrow: 'Marrow', glass: 'Glass', high: 'High', fifth: 'empty socket' };
@@ -19,10 +20,27 @@ export class UndercroftSignals {
   private silenceT = 0;
   private readonly orders: string[][];
   private readonly misses = [0, 0, 0];
+  private readonly rackAge = [Infinity, Infinity, Infinity];
 
   constructor(private readonly layout: UndercroftLayout) {
     this.counterweight = new Counterweight(layout);
     this.orders = [1, 2, 3].map((n) => layout.chimes.filter((slot) => slot.chord === n).sort((a, b) => a.order - b.order).map((slot) => slot.voice));
+  }
+
+  /** The rail and the four castings descend on the last defeat. The
+   * floor sockets can answer immediately, including the empty fifth. */
+  lowerRack(index: number): void {
+    const room = this.layout.chimes.find(c => c.chord === index + 1);
+    if (!room) return;
+    this.rackAge[index] = 0;
+    const p = { x: room.x + (index === 2 ? 8 : 6), y: room.y + 3.17, z: room.z };
+    G.audio?.play('choir_chain', p);
+    G.ui?.hud?.caption?.('The chimes descend', p, 'signal');
+  }
+
+  rackHeight(index: number, clear: boolean): number {
+    const lift = index === 0 ? 3.85 : 5.7;
+    return clear ? lift * (1 - smoothstep(.035, .93, this.rackAge[index])) : lift;
   }
 
   get silence(): boolean { return this.silenceT > 0; }
@@ -69,6 +87,7 @@ export class UndercroftSignals {
   holdSilence(): void { this.silenceT = Math.max(this.silenceT, 3); }
 
   update(dt: number, solved: readonly boolean[]): void {
+    for (let i = 0; i < 3; i++) this.rackAge[i] += dt;
     this.silenceT = Math.max(0, this.silenceT - dt);
     if (this.note) { this.note.age += dt; if (this.note.age > 1.5) this.note = null; }
     this.counterweight.update(Number(solved[0])+Number(solved[1])+Number(solved[2]),dt);
@@ -85,6 +104,7 @@ export class UndercroftSignals {
 
   serialize(): unknown { return [...this.misses]; }
   load(data: unknown): void {
+    this.rackAge.fill(Infinity);
     this.sequence = null;
     this.note = null;
     this.silenceT = 0;

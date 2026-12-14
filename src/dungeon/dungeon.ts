@@ -174,6 +174,7 @@ export class Undercroft {
     this.hazards.clear();
     this.checkpoint = { ...this.layout.points.entry };
     this.state = s;
+    for (const key of Object.keys(this.seenAlive)) delete this.seenAlive[key];
     this.signals.load(d?.reading);
     this.signals.counterweight.set(s.chords.filter(Boolean).length);
     this.syncDoors();
@@ -648,8 +649,13 @@ export class Undercroft {
       const alive = sp?.countAlive ? sp.countAlive(r.tag) : 0;
       if (alive > 0) this.seenAlive[r.tag] = true;
       const killStep = ROOM_KILL_STEP[r.id];
+      if (this.seenAlive[r.tag] && alive === 0) {
+        this.state.cleared[r.id] = true;
+        if (this.room === r) this.signals.lowerRack(CHORD_ROOM.indexOf(r.id));
+        continue;
+      }
       if (this.questActive() || this.questDone()) {
-        if ((this.seenAlive[r.tag] && alive === 0) || (killStep && this.questPast(killStep))) this.state.cleared[r.id] = true;
+        if (killStep && this.questPast(killStep)) this.state.cleared[r.id] = true;
         continue;
       }
       // Local mode: spawn when the player walks in.

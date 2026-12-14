@@ -3081,7 +3081,46 @@ MEDIA_SHOTS.push({
     const g=A.g,n=f-(g.time.frame-this.start);
     if(n>0)await M.step(n);
     return {action:g.combat.action,player:g.motor.pos,hp:g.rpg.hp,room:g.dungeon.room?.id,
+      lift:g.dungeon.signals.rackHeight(2,!!g.dungeon.state.cleared.loft),
       safe:g.threats.safe,boss:g.boss?.active,dialog:g.dialog?.isOpen,cleared:g.dungeon.state.cleared.loft,
       lock:g.combat.lockTarget?.enemyId,guards:this.group.map(e=>[e.enemyId,e.pos,e.hp,e.atk?.id,e.atkPh,e.mode])};
+  }
+});
+
+// A four-kill Continue, with one hit point supplied to the last sentry.
+// The single attack, last defeat, rack release and caption run in game.
+MEDIA_SHOTS.push({
+  id:'proof/loft-release',hour:'night',keep:true,
+  sequence:[8,24,38,46,54,61,68,75,81,90,96,108,122,158],
+  async setup(M,A){
+    const g=A.g,d=g.dungeon;
+    A.place(64,159.52,0,-67.92);
+    g.cam.snap(0,.085);
+    g.quests.deserialize({v:2,quests:[{
+      id:'main_08_undercroft',stepId:'loft',status:'active',prog:[4],
+      fallen:{'uc_loft:warden':1,'uc_loft:echo':3},
+    }]});
+    d.state.chords[0]=d.state.chords[1]=true;
+    d.state.cleared.hall=d.state.cleared.stair=true;
+    d.signals.counterweight.set(2);
+    duelKit(A,13);
+    const group=g.spawner.scripted.filter(e=>e.tag==='uc_loft'&&e.alive);
+    if(group.length!==1||group[0].enemyId!=='warden_gilded')throw Error('Unexpected Continue');
+    this.last=group[0];this.last.hp=1;
+    clearReelSetupNotices(g);
+    this.start=g.time.frame;
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start;
+      g.input.virtualPress('attack',f>21&&f<30);
+    });
+    await M.frames(4);
+  },
+  async take(f,M,A){
+    const g=A.g,n=f-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    const d=g.dungeon;
+    return {stance:g.combat.stance,action:g.combat.action,hp:this.last.hp,clear:!!d.state.cleared.loft,
+      step:g.quests.currentStep('main_08_undercroft').id,height:d.signals.rackHeight(2,!!d.state.cleared.loft)};
   }
 });

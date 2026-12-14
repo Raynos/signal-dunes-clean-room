@@ -66,3 +66,11 @@ describe('physical strike cues', () => {
     expect(remainingStride(0b1111)).toEqual([]);
   });
 });
+
+it('hears the chain in motion, then the two lower stops as the rail arrives', () => {
+  const { data, sr } = renderRecipe('choir_chain', 0)!;
+  expect(data.every(Number.isFinite)).toBe(true);
+  expect(rms(data, sr, .14, .77)).toBeGreaterThan(.01);
+  expect(rms(data, sr, .93, 1.06)).toBeGreaterThan(rms(data, sr, .75, .92));
+  expect(rms(data, sr, .93, 1.06)).toBeGreaterThan(10 * rms(data, sr, 1.28, 1.37));
+});
