@@ -249,6 +249,13 @@ describe('Pilgrim',()=>{
     d.beforeActors=dt=>{u.update(dt);pass?.sample()};
     G.boss={active:true,id:'sleeper'};
     const replies:string[]=[];
+    const cry:number[][]=[];
+    G.events.on('fx:spawn',e=>{
+      if(e.kind==='uzur_roar'){
+        expect([e.x,e.y,e.z]).toEqual(u.mouth.toArray());
+        cry.push([e.x,e.y,e.z,u.stateT]);
+      }
+    });
     let shots=0;
     G.events.on('story:cue',c=>{if(c.id==='sleeper_answer')replies.push(c.arg);});
     G.events.on('boss:cine',()=>shots++);
@@ -259,6 +266,8 @@ describe('Pilgrim',()=>{
     d.until(()=>u.state==='fight');
     expect(G.time.now).toBeCloseTo(10,1);
     expect(shots).toBe(0);
+    expect(cry).toEqual([u.firstCry.toArray()]);
+    expect(u.firstCry.w).toBeCloseTo(6.73,1);
     expect(replies).toEqual(['spire_erg','spire_wormgrave','spire_glass','spire_redwall']);
     let nearest=1e4,cross=0,target=new Vector3();
     try {

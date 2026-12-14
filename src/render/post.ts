@@ -2,6 +2,7 @@
 // (sharpen, tonemap, grade, vignette, grain, dither) straight to the canvas.
 
 import * as THREE from 'three';
+import { firstRoar, pressureFront } from './roar';
 import { apertureLight, underRays } from './galleryLight';
 import { U, mood } from './atmosphere';
 import { G } from '../core/g';
@@ -134,6 +135,7 @@ uniform vec4 uFlash;      // rgb colour, a amount (hit / heal / signal flashes)
 uniform float uDesat;     // 0..1 extra desaturation (low health, death)
 uniform float uAberration;
 uniform float uAspect;
+${pressureFront}
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
@@ -177,8 +179,9 @@ vec3 tonemap(vec3 x) {
 }
 
 void main() {
-  vec2 uv = vUv;
-  vec2 cc = uv - 0.5;
+  vec3 lens=uCry.w>=0.?airDisplacement(vUv):vec3(0.);
+  vec2 uv = vUv+lens.xy;
+  vec2 cc = vUv - 0.5;
   float r2 = dot(cc, cc);
 
   vec3 col;
@@ -197,6 +200,7 @@ void main() {
   vec3 rays = texture2D(tRays, uv).rgb;
   col += bloom * uBloom;
   col += rays;
+  col = col*(1.+.076*lens.z)+vec3(.076,.057,.035)*lens.z;
 
   col *= uExposure;
   col = tonemap(col);
@@ -281,6 +285,9 @@ export class Post {
     this.compMat = fsMaterial(COMP_FRAG, {
       tScene: { value: null }, tBloom: { value: null }, tRays: { value: null },
       uSceneTexel: { value: new THREE.Vector2() },
+      tRockDepth:{value:null}, tAirGrain:U.uNoiseTex,
+      uCry:{value:new THREE.Vector4(0,0,0,-1)},
+      uProjection:{value:new THREE.Vector2()},uBackProject:{value:new THREE.Matrix4()},
       uBloom: { value: 0.1 }, uExposure: { value: 1 }, uSaturation: { value: 1 }, uContrast: { value: 1 },
       uTint: { value: new THREE.Vector3(1, 1, 1) }, uTime: { value: 0 }, uSharpen: { value: 0.35 },
       uNight: { value: 0 }, uVignette: { value: 0.38 }, uFlash: { value: new THREE.Vector4() }, uDesat: { value: 0 }, uAberration: { value: 0 },
@@ -425,6 +432,14 @@ export class Post {
     const cu = this.compMat.uniforms;
     cu.uFlash.value.copy(this.flash);
     cu.uFlash.value.w *= G.ui?.settings?.flash ?? 1;
+    firstRoar(cu.uCry.value,G.uzur,camera.position,
+      !!G.ui?.settings?.reduceMotion||(G.ui?.settings?.flash??1)<=0);
+    cu.tRockDepth.value=this.rtScene.depthTexture;
+    if(cu.uCry.value.w>=0){
+      cu.uBackProject.value.copy(camera.matrixWorld).setPosition(0,0,0).multiply(camera.projectionMatrixInverse);
+      const e=camera.projectionMatrix.elements;
+      cu.uProjection.value.set(e[0],e[5]);
+    }
     cu.tScene.value = this.rtScene.texture;
     cu.tBloom.value = bloomTex;
     cu.tRays.value = this.rtRays.texture;

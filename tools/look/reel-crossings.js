@@ -130,7 +130,7 @@ const glass={
 
 const sink={
   id:'reel/sink',hour:'golden',keep:true,shake:true,
-  sequence:[0,15,34,65,102,132,184,240,296,355,419,475,528,565,600],
+  sequence:[0,15,34,65,102,132,184,240,296,355,419,444,451,461,475,489,504,528,565,600],
   async setup(M,A){
     const g=A.g;
     A.level(15,false);
@@ -157,7 +157,7 @@ const sink={
     const root=g.uzur.root,summit=g.motor.pos.clone().set(root.x,root.y+146,root.z).project(g.camera);
     if(frame===600&&(g.dungeon.inside||g.uzur.state!=='waking'||g.uzur.stateT<8||g.weather.kind!=='storm'))
       throw Error('The rope never led to the storm');
-    return {frame,inside:g.dungeon.inside,sky:g.weather.base,weather:g.weather.kind,hero:g.motor.pos.toArray(),cine:g.cam.cine.active,
+    return {frame,mouth:g.uzur.mouth.toArray(),cry:g.uzur.firstCry.toArray(),inside:g.dungeon.inside,sky:g.weather.base,weather:g.weather.kind,hero:g.motor.pos.toArray(),cine:g.cam.cine.active,
       state:g.uzur.state,age:g.uzur.stateT,summit:summit.toArray(),step:g.quests.currentStep('main_09_mountain_walks')?.id};
   },
 };

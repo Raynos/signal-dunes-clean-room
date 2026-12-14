@@ -442,6 +442,7 @@ export class UzurTor {
   private readonly ritualEye=new THREE.Vector3();
   private readonly ritualLook=new THREE.Vector3();
   readonly mouth = new THREE.Vector3();
+  readonly firstCry = new THREE.Vector4(0,0,0,-1);
   readonly beamHit = new THREE.Vector3();
 
   private gait = 0;
@@ -723,6 +724,7 @@ export class UzurTor {
     // nothing that lives here stays to watch a mesa stand up: the zone's packs clear out under the wake shot
     G.spawner?.setSuppressed?.(true);
     this.shellT = 0;
+    this.firstCry.w=-1;
     this.wakeCues = this.nextVoice = 0;
     this.shellYaw=this.yaw;
     this.shellHeight=this.root.y;
@@ -945,7 +947,9 @@ export class UzurTor {
     });
     cue(3,6.72,()=>{
       shakeAt(.78,rx,rz,700,1.65);
-      fx('uzur_roar',rx,ry+145,rz,1.43);
+      const {x,y,z}=this.mouth;
+      this.firstCry.set(x,y,z,t);
+      fx('uzur_roar',x,y,z,1.43);
       mx.play(POSE_KNUCKLE,3.19,'knuckle');
     });
     if(t>3.5)this.steer(16,-145,.272,dt);
