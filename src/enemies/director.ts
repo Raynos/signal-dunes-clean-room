@@ -27,7 +27,7 @@ export function readingDialogue() {
 
 export function protectedRide(): boolean {
   const s = G.singer;
-  return !!s?.hasPlayer || s?.mode === 'called' || s?.mode === 'boss' || s?.mode === 'climb'
+  return !!G.worldState?.pulpitHoist?.inTransit || !!s?.hasPlayer || s?.mode === 'called' || s?.mode === 'boss' || s?.mode === 'climb'
     || s?.mode === 'riding' || s?.mode === 'hooked' || (G.threats?.landingGrace ?? 0) > 0;
 }
 
@@ -210,7 +210,7 @@ export class ThreatDirector {
     this.landingGrace = Math.max(0, this.landingGrace - dt);
     this.respite = Math.max(0, this.respite - dt);
     this.retreat = Math.max(0, this.retreat - dt);
-    const riding = !!G.singer?.hasPlayer || G.singer?.mode === 'called' || G.singer?.mode === 'boss';
+    const riding = !!G.worldState?.pulpitHoist?.inTransit || !!G.singer?.hasPlayer || G.singer?.mode === 'called' || G.singer?.mode === 'boss';
     if (this.wasRiding && !riding) this.landingGrace = 2;
     this.wasRiding = riding;
     if (this.duel && (!this.duel.alive || this.duel.mode !== 'combat' || this.duel.remove)) this.duel = null;

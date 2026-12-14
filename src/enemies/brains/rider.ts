@@ -270,6 +270,9 @@ export const riderBrain: Brain = {
       return;
     }
     if (e.reactA || e.busy) c.steer(0, 0, 'stop');
+    // The shared retreat sets wantX/Z. A mounted enemy needs to give
+    // that direction to its camel or it keeps its last combat gait.
+    else if (e.mode === 'return' && e.brain === riderBrain) drive(e, 2);
     e.pos.copy(c.pos);
     e.groundY = c.pos.y;
     e.yaw = c.yaw;

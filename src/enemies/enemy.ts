@@ -780,7 +780,10 @@ export class Enemy extends Actor {
     const hx = this.pos.x - this.home.x, hz = this.pos.z - this.home.z;
     if (hx * hx + hz * hz > this.leashR * this.leashR) return true;
     const lose = Math.max(this.aggroR * ENEMY_TUNING.loseMult, ENEMY_TUNING.loseMin);
-    if (this.tdist > lose) this.lostT += dt;
+    // A patrol directly under a mesa can still be a full cliff away.
+    // Keep short vaults and glides inside the normal pursuit window.
+    const outOfReach = !this.flyer && !this.scripted && Math.abs(this.tdy) > Math.max(24, this.aggroR);
+    if (this.tdist > lose || outOfReach) this.lostT += dt;
     else this.lostT = 0;
     return this.lostT > ENEMY_TUNING.lostTime;
   }

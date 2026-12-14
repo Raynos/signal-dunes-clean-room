@@ -1,6 +1,8 @@
 import { beforeAll, expect, it } from 'vitest';
 import { G } from '../src/core/g';
 import { findOpenGround, groundBelow, isOpenGround } from '../src/core/openGround';
+import { Camel } from '../src/mounts/camel';
+import { Camels } from '../src/mounts/camels';
 import { Actor } from '../src/entities/actor';
 import { HAPPENINGS } from '../src/quests/content/happenings';
 import { Story } from '../src/quests/story';
@@ -146,6 +148,84 @@ it('places the migration off the Marrow route and starts the flock only in its o
   expect(approach.objectives[0]).toMatchObject({ type: 'reach', at: { ...site, r: 32 } });
   expect(swarm.onStart?.filter(a => a.do === 'spawn').map(a => a.aggro)).toEqual([false, false]);
 });
+
+it.each([30,60,120])('keeps a live chase outside the talus at %i Hz', hz => {
+  const duel=new Duel(150,-8.9,13,[],hz,12);
+  try{
+    for(let x=142;x<=152;x+=.5){
+      const c=new Camel({x,z:-12,yaw:0,seed:3001,role:'enemy'});
+      c.state='enemy';
+      c.speed=11.5;
+      c.steer(0,-1,3);
+      let furthest=c.pos.z;
+      for(let i=0;i<hz*2;i++){
+        c.update(1/hz);
+        furthest=Math.min(furthest,c.pos.z);
+      }
+      expect(furthest,'pass at x='+x).toBeLessThan(-13);
+      expect(furthest,'passed through the footing at x='+x).toBeGreaterThan(-22.5);
+    }
+  }finally{duel.close();}
+});
+
+it('leaves the foot of the Pulpit clear after a live chase to the rim', () => {
+  const { board, landing, useId } = PULPIT_HOIST;
+  const duel = new Duel(165,-16,13,[],30,498);
+  const before = { story:G.story, interact:G.interact, camels:G.camels, worldState:G.worldState };
+  const interact = G.interact = new Interactables();
+  G.camels = new Camels();
+  G.story = new Story();
+  G.story.set('spire_lit:spire_redwall');
+  const hoist = new PulpitHoist(interact);
+  G.worldState = { pulpitHoist: hoist } as typeof G.worldState;
+  duel.beforeActors = dt => hoist.update(dt);
+  try {
+    // Positions, original turns and patrol IDs from the portrait climb.
+    const patrol = [
+      [duel.spawn({id:'raider',x:159.38,z:-19.81,pointId:'rai_rw_1'}),132.46,-7.51],
+      [duel.spawn({id:'raider',x:165.20,z:-21.43,pointId:'rai_rw_1'}),131.38,-8.33],
+      [duel.spawn({id:'rider',x:140.6,z:2.6,pointId:'rdr_rd_1'}),136.44,19.66],
+    ] as const;
+    duel.frame(2);
+    for(const [e,x,z] of patrol){
+      Object.assign(e.home,{x,z});
+      e.aggro(false);
+      expect(e.mode).toBe('combat');
+    }
+    expect(patrol[2][0].externalMove).toBe(true);
+    // Give the patrol six seconds on the marked gate approach
+    // before the rider gains the rim.
+    const rider=patrol[2][0];
+    duel.motor.teleport(150,G.terrain.heightAt(150,-8.9),-8.9);
+    duel.frame(180);
+    const received=duel.received;
+    const y=groundBelow(board.x,board.y+1.1,board.z,3)!.y;
+    duel.motor.teleport(board.x,y,board.z);
+    duel.frame(30*2);
+    expect(patrol.some(([e])=>e.mode==='combat')).toBe(true);
+    duel.frame(30*15);
+    for(const [e] of patrol){
+      expect(e.mode,e.pointId).not.toBe('combat');
+      expect(Math.hypot(e.pos.x-e.home.x,e.pos.z-e.home.z),e.pointId).toBeLessThan(29);
+      expect(Math.hypot(e.pos.x-landing.x,e.pos.z-landing.z),e.pointId).toBeGreaterThan(14);
+    }
+    expect(interact.useNearby(useId)).toBe(true);
+    duel.frame(30*6);
+    expect(hoist.inTransit).toBe(true);
+    // The descent crosses the Lancer's sightline. A new alarm while
+    // on the rope must not drag him back to the landing.
+    rider.aggro(false);
+    expect(rider.mode).not.toBe('combat');
+    duel.frame(30*3);
+    expect(Math.hypot(duel.motor.pos.x-landing.x,duel.motor.pos.z-landing.z)).toBeLessThan(2.65);
+    expect(duel.received).toBe(received);
+    expect(G.threats.landingGrace).toBeGreaterThan(0);
+    duel.frame(30*2);
+    expect(G.threats.landingGrace).toBe(0);
+    rider.aggro(false);
+    expect(rider.mode).toBe('combat');
+  } finally { duel.close(); Object.assign(G,before); }
+},30_000);
 
 it('takes the High Spire windlass down its checked arc and keeps an interrupted trip at a stable stop', () => {
   const { board, landing, upperStop, lowerStop, useId } = PULPIT_HOIST;

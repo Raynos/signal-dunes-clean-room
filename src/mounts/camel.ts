@@ -826,7 +826,10 @@ export class Camel extends Actor {
     // Massif cliffs.
     const m = massifAt(nx, nz, this.radius + 0.3);
     if (m) {
-      let dx = nx - m.x, dz = nz - m.z;
+      // Use the local face of the eroded cliff. A radial normal can
+      // point along a gully, leaving the slide inside the same wall.
+      const dx = massifD(m, nx + .08, nz) - massifD(m, nx - .08, nz);
+      const dz = massifD(m, nx, nz + .08) - massifD(m, nx, nz - .08);
       const l = Math.hypot(dx, dz) || 1;
       _n.x = dx / l;
       _n.z = dz / l;
@@ -847,9 +850,10 @@ export class Camel extends Actor {
       }
     }
     // Static colliders (ruins, buildings, rock meshes): only for camels that matter.
-    if (G.physics && (this.playerRiding || this.state === 'enemy' || this.state === 'goto') && sp > (this.playerRiding?.05:.5) && this.distToPlayer < 120) {
+    const mounted = this.playerRiding || this.state === 'enemy';
+    if (G.physics && (mounted || this.state === 'goto') && sp > (mounted ? .05 : .5) && this.distToPlayer < 120) {
       const ux = vx / sp, uz = vz / sp;
-      if(this.playerRiding && G.RAPIER) {
+      if (mounted && G.RAPIER) {
         // A centre ray only sees the gate head-on. Carry both bags around
         // the corner. Leave the heightfield to the grade/crest motor.
         this.girth??=new G.RAPIER.Ball(.56);
