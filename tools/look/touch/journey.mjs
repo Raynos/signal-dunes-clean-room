@@ -612,6 +612,12 @@ async function step(s) {
     return;
   }
   const next = s.route?.next ?? s.pin;
+  // A route can stop at the usable edge. At Glass the last marker
+  // was 66 cm away, putting the east handle just beyond reach.
+  if (required && s.pin?.near && next && dist(next, s) <= .77 && dist(s, s.pin) < s.pin.near + 1) {
+    await drive(s, s.pin, 200);
+    return;
+  }
   if (next && dist(next, s) > .77) {
     const byTheChute = /^Take the sand chute|^Follow the chute/.test(next.name);
     const slideNow = byTheChute && await phone.page.eval(`/^Slide down the sand chute/.test(document.querySelector('.track-line')?.textContent ?? '')`);
@@ -1024,6 +1030,14 @@ async function ramMountainLegs(s) {
     .sort((a, b) => dist(nose, a.contact) - dist(nose, b.contact));
   const limb = limbs.find(c => c.planted) ?? limbs[0];
   if (!limb) { await delay(185); return; }
+  // From the south of Lastwater the direct line runs through town.
+  // Trace the outer shoulder until the sand opens up. A surge here
+  // widens the turn enough to put the nose back on the blocked line.
+  if (nose.z > 28 && nose.x < 34 && limb.contact.z < 15) {
+    const bend = nose.z > 82 && nose.x > -97 ? { x:-108, z:68 } : { x:-116, z:18 };
+    await steerSingerAt(s, bend, false);
+    return;
+  }
   await steerSingerAt(s, limb.contact);
 }
 
@@ -1066,12 +1080,12 @@ async function ramMountainChest(s) {
   await steerSingerAt(s, chestRun ?? target);
 }
 
-async function steerSingerAt(s, target) {
+async function steerSingerAt(s, target, accelerate = true) {
   const nose = s.singerHead ?? s;
   const yaw = direction(nose, target);
   const turn = wrapped(yaw - s.cam);
   const distance = dist(nose, target);
-  const surge = distance > 14 && s.singerStamina > .13 && Math.abs(wrapped(yaw - s.singerHeading)) < .65;
+  const surge = accelerate && distance > 14 && s.singerStamina > .13 && Math.abs(wrapped(yaw - s.singerHeading)) < .65;
   await phone.walk(-Math.sin(turn), Math.cos(turn), distance < 19 ? 330 : 555, surge ? 'dash' : '');
 }
 
