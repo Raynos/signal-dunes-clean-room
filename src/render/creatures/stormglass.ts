@@ -1,6 +1,7 @@
 // The fulgurite is one skin. Two hinged sets of basalt ribs carry the
 // weight of the arms. Lightning gathers between the two prongs of a fist.
 // When the load falls, the opposite set of ribs slides off its crystal.
+import { Float32BufferAttribute } from 'three';
 import { Geo, RigDef, R, mixc, hash, type V3, type Skin, type BeastModel } from './beastKit';
 
 type Bind = Record<'hips'|'chest'|'head'|'alU'|'arU'|'alL'|'arL'|'llU'|'lrU'|'llL'|'lrL',number>;
@@ -11,14 +12,50 @@ const COLORS={
   elite: { basalt:0x3f3449, cut:0x906c80, dark:0x160f23, frost:0xf1b5c9, glass:0xe076bc, core:0xffd6f4 },
 };
 
-export function stormglass(g:Geo, rig:RigDef, b:Bind, v:Cut) {
+// Preserve the six edges and the growth direction when a facet splits
+// into hard normals. Parts of the arm travel far from their bind position.
+export class StormSkin extends Geo {
+  private columns:number[]=[];
+  private parts:number[]=[];
+  circuit(bone:number, part:number) { this.parts[bone]=part; }
+
+  column(start:number, cap:number, crystal:boolean) {
+    const rows=[0,.26,cap-.042,cap,1];
+    for(let i=0;i<32;i++){
+      const j=(start+i)*3, angle=i*Math.PI/3;
+      this.columns[j]=i<30 ? Math.cos(angle) : 0;
+      this.columns[j+1]=i<30 ? Math.sin(angle) : 0;
+      // Negative values mark the broken outer rock around the glass.
+      const h=rows[Math.floor(i/6)] ?? (i===30 ? 0 : 1);
+      this.columns[j+2]=(crystal ? 1 : -1)*(1+h);
+    }
+  }
+  protected override copyVertex(v:number){
+    const i=this.pos.length;
+    super.copyVertex(v);
+    if(this.columns[v*3]===undefined)return;
+    for(let k=0;k<3;k++) this.columns[i+k]=this.columns[v*3+k];
+  }
+  override build(){
+    const g=super.build(), n=this.glow.length;
+    const data=new Float32Array(n*4);
+    for(let i=0;i<n;i++){
+      for(let j=0;j<3;j++)data[4*i+j]=this.columns[i*3+j]??0;
+      data[4*i+3]=this.parts[this.si[i*4]]??0;
+    }
+    g.setAttribute('mineral',new Float32BufferAttribute(data,4));
+    return g;
+  }
+}
+
+export function stormglass(g:StormSkin, rig:RigDef, b:Bind, v:Cut) {
   const c=COLORS[v], crown=v==='elite', storm=v==='rare';
   const points:BeastModel['points']={};
   // Broken six-sided columns with a light fracture just below the cap.
   // Each fresh face is slightly transparent in colour over a dark root.
   let seed=0;
   const splinter=(a:V3,p:V3,r:number,bone:Skin,heat=0,flat=1)=>{
-    const n=++seed;
+    const n=++seed, start=g.glow.length;
     const along=(k:number):V3=>[a[0]+k*(p[0]-a[0]),a[1]+k*(p[1]-a[1]),a[2]+k*(p[2]-a[2])];
     const cap=.71+hash(n*32.72)*.19;
     const face=heat ? mixc(c.cut,c.glass,.42) : mixc(c.basalt,c.cut,.38+hash(n*7.13)*.46);
@@ -31,6 +68,7 @@ export function stormglass(g:Geo, rig:RigDef, b:Bind, v:Cut) {
     ],{radial:6,flat:true,cap0:.12,cap1:.24,
       shade:(k,t)=>.76+.23*Math.sin(t+1.3*n)+.1*hash(n*2.38+k),
       disp:(k,t)=>[r*.091*Math.cos(2*t+n),r*.07*Math.sin(t+n),r*.061*Math.cos(3*t+n*.32+k*.1)]});
+    g.column(start,cap,heat>0);
   };
 
   // The spine is a continuous staggered stack. Leave a dark recess in
@@ -50,6 +88,8 @@ export function stormglass(g:Geo, rig:RigDef, b:Bind, v:Cut) {
     splinter([0,y-.28,.23],[0,y+.18,.65+j*.036],.155,j?b.chest:b.hips,.057);
   }
   const heart=rig.bone('stoneHeart',b.chest,[0,2.14,-.46]);
+  g.circuit(heart,1);
+  g.circuit(b.head,4);
   points.weak=[heart,[0,0,-.08]];
   g.tube([
     R([0,1.83,-.48],.034,.052,c.glass,heart,.12),
@@ -67,6 +107,10 @@ export function stormglass(g:Geo, rig:RigDef, b:Bind, v:Cut) {
     const at=(x:number,y:number,z:number):V3=>[side*x,y,z];
     const rib=rig.bone('shutter_'+tag,b.chest,at(.643,2.28,-.22));
     const fault=rig.bone('fault_'+tag,b.chest,at(.57,2.18,-.378));
+    g.circuit(fault,2);
+    g.circuit(arm,3);
+    g.circuit(fist,3);
+    g.circuit(rib,5);
     // Both sides stay inside the existing collision body while at rest.
     // The exposed facet and its target are carried by the same joint.
     points['branch_'+tag]=[fault,at(.056,0,-.041)];
@@ -149,7 +193,7 @@ export function stormglass(g:Geo, rig:RigDef, b:Bind, v:Cut) {
     }
     g.rock(at(.433,.114,-.059),.35,.124,.399,43+side,c.dark,knee,{radial:8,col1:c.basalt});
   }
-  const mat:BeastModel['mat']={kind:'glass', glow:storm?[1.6,6,9]:crown?[7.55,1.7,4.7]:[7.4,3.8,1.21],
+  const mat:BeastModel['mat']={kind:'basalt', detail:2.74, detailAmt:.31, dustY:.21, glow:storm?[1.6,6,9]:crown?[7.55,1.7,4.7]:[7.4,3.8,1.21],
     glowBase:.49,glowPower:.76};
   return {mat,points};
 }

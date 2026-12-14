@@ -415,7 +415,7 @@ export class Geo {
 
 export interface BeastMatOpts {
   /** 'hide' = matte skin / fur, 'shell' = chitin with a sheen, 'glass' = faceted crystal, 'rock', 'metal' (aged bronze). */
-  kind: 'hide' | 'shell' | 'glass' | 'rock' | 'metal';
+  kind: 'hide' | 'shell' | 'glass' | 'rock' | 'metal' | 'basalt';
   /** HDR colour of the glow-masked parts (eyes, cores, seams). */
   glow?: [number, number, number];
   /** Glow at rest / extra at pose.power = 1. */
@@ -445,6 +445,7 @@ const KIND = {
   hide: { rough: 0.92, metal: 0, rim: 0.3, bump: 0.3 },
   shell: { rough: 0.5, metal: 0, rim: 0.45, bump: 0.16 },
   glass: { rough: 0.16, metal: 0, rim: 0.7, bump: 0 },
+  basalt: { rough: 0.51, metal: 0, rim: 0.27, bump: 0 },
   rock: { rough: 0.95, metal: 0, rim: 0.22, bump: 0.5 },
   metal: { rough: 0.45, metal: 0.0, rim: 0.4, bump: 0.2 },
 };

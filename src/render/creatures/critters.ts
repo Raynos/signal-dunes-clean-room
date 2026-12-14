@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { echoShell, EB, NOTE_Y as EY } from './echoShell';
 import { wardFinish } from './wardFinish';
 import { vaultWarden, WardenArm } from './vaultWarden';
-import { stormglass } from './stormglass';
+import { stormFinish } from './stormFinish';
+import { StormSkin, stormglass } from './stormglass';
 import { Skitter } from './skitter';
 import { Beast, Geo, R, RigDef, bump, cachedModel, ease, hash, lerp, mixc, ramp, sat, shadec, sstep, type BeastModel, type Skin, type V3 } from './beastKit';
 
@@ -484,11 +485,11 @@ function bruteRig(): RigDef {
 }
 
 function buildBrute(kind: BruteKind, v: Variant): BeastModel {
-  const g = new Geo();
+  const g = kind === 'golem' ? new StormSkin() : new Geo();
   let mat: BeastModel['mat'];
   const rig=bruteRig();
   let contacts:BeastModel['points']={};
-  if (kind === 'golem') {
+  if (g instanceof StormSkin) {
     ({mat,points:contacts}=stormglass(g,rig,BB,v));
   } else {
     ({mat,points:contacts}=vaultWarden(g,rig,BB,v==='rare'));
@@ -502,12 +503,14 @@ function buildBrute(kind: BruteKind, v: Variant): BeastModel {
 
 class Brute extends Critter {
   private readonly heart?:THREE.Bone;
+  private readonly current?:THREE.Vector4;
   private readonly ward?:WardenArm;
   private readonly ribs:{side:number;shutter:THREE.Bone;fault:THREE.Bone}[]=[];
   constructor(model: BeastModel, scale: number, seed: number) {
     super(model, scale, seed);
     const joint=(name:string)=>this.bones[model.rig.names.indexOf(name)];
     this.heart=joint('stoneHeart');
+    if(this.heart)this.current=stormFinish(this.mesh.material as THREE.MeshStandardMaterial);
     if(joint('ward')){
       this.ward=new WardenArm(this.bones,BB);
       wardFinish(this.mesh.material as THREE.MeshStandardMaterial);
@@ -562,6 +565,8 @@ class Brute extends Critter {
     if(this.heart){
       const live=p.dead<0, active=live&&p.beat==='prism_charge'?(p.side??0):0;
       const open=live?(p.opening??0):0;
+      const charge=active ? a==='windup'?ramp(t,0,.52):a==='slam'?1-ramp(t,.09,.42):0 : 0;
+      this.current!.set(active,open,charge,T);
       // Lead with the loaded arm. The opposite elbow hangs outboard
       // so there is room to read the gap when the charge is spent.
       if(active && (a==='windup'||a==='slam')){

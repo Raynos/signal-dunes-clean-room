@@ -4267,3 +4267,49 @@ MEDIA_SHOTS.push({
     return {key,pos:e.pos,yaw:e.yaw,act:e.pose.action,t:e.pose.actionT};
   },
 });
+
+// Hold the bind, the elbow lifts and the two open sockets on the same salt.
+// Use reel/glass for the real aim, mark, falling hand and response.
+MEDIA_SHOTS.push({
+  id:'proof/tyrant',hour:'noon',hud:false,
+  sequence:['body','crown','jaw','rear','knuckle','rise','left','right','base','rare'],
+  async setup(M,A){
+    const g=A.g;
+    A.level(11,false);
+    A.story('main_06_third_voice:cores');
+    if(g.singer.mode==='called')g.singer.dismiss();
+    A.place(208,225,0);
+    await M.frames(6);
+    this.actor=A.spawn('prism_tyrant',208,210,{level:11,rank:'elite',yaw:Math.PI});
+    g.paused=true;
+    if(!this.actor?.visual)throw Error('No stormglass skin');
+  },
+  async take(key,M,A){
+    if(key==='base'||key==='rare'){
+      this.actor.root.visible=false;
+      this.actor=A.spawn(key==='base'?'golem':'golem_stormheart',208,210,
+        {level:11,rare:key==='rare',yaw:Math.PI});
+    }
+    const e=this.actor,v=e.visual;
+    const [a,d,h,aim,fov,pan=0,side=0,open=0]={
+      body:[-.21,8.8,2.3,2.47,36],crown:[-.53,4.1,4.24,4.02,34],
+      jaw:[.11,3.3,3.24,3.56,32],rear:[2.26,8.4,6.43,2.36,42],
+      knuckle:[-.36,3.8,1.66,1.69,31,-1.39],
+      rise:[.31,11,1.15,3.34,41,0,1],
+      left:[-.64,5.72,2.22,2.75,39,-.14,-1,1],
+      right:[.64,5.72,2.22,2.75,39,.14,1,1],
+      base:[.49,7.4,1.2,1.79,34],rare:[-.49,7.7,1.2,1.98,35],
+    }[key];
+    e.root.rotation.set(0,Math.PI,0);
+    e.root.position.copy(e.pos);
+    const loaded=side!==0 && !open;
+    Object.assign(v.pose,{beat:side?'prism_charge':undefined,action:loaded?'windup':'idle',actionT:loaded?.73:0,
+      side,opening:open,telegraph:loaded?.73:0,power:e.isElite?.91:e.rare?.35:0,aimPitch:0,aimYaw:0});
+    for(let i=0;i<24;i++)v.update(1/60);
+    e.root.updateMatrixWorld(true);
+    const view=M.v==='p'?1.59:1, px=e.pos.x+pan, y=e.pos.y, pz=e.pos.z;
+    M.cam({pos:[px+d*view*Math.sin(a),y+h,pz+d*view*Math.cos(a)],at:[px,y+aim,pz],fov:M.v==='p'?fov*1.41:fov});
+    await M.step(2);
+    return {key,id:e.enemyId,pos:e.pos,side,open,triangles:v.mesh.geometry.index.count/3};
+  }
+});
