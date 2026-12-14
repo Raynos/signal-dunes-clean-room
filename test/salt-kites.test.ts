@@ -58,3 +58,22 @@ it('shares a single patterned textile with no transparent sorting or extra silho
   expect(cloth[0]).toMatchObject({transparent:false,map:{generateMipmaps:true}});
   for(const item of scene.children)expect(item.castShadow&&item.receiveShadow).toBe(true);
 });
+
+// In the first pass the final tie ran diagonally across the skyline as
+// the camera settled behind the courier after passing the Kettle String.
+it('keeps the shore tether off both ends of the First Sight camera arm',()=>{
+  const k=new SaltKite(5,mat,floor);
+  const a=k.mesh.position,b=new Vector3();
+  let shoulder=Infinity;
+  // Full swept rectangle from the turn through the last stationary frame
+  // of reel/wreck. Test both ends of the horizontal projection of the line.
+  for(let i=0;i<140;i++){
+    k.update(i*.67,i%2,0);
+    b.addVectors(a,k.bridle);
+    for(let j=0;j<=24;j++){
+      const x=a.x+(b.x-a.x)*j/24,z=a.z+(b.z-a.z)*j/24;
+      shoulder=Math.min(shoulder,Math.hypot(Math.max(0,x-15.3,6.9-x),Math.max(0,183.7-z,z-215.4)));
+    }
+  }
+  expect(shoulder).toBeGreaterThan(9);
+});
