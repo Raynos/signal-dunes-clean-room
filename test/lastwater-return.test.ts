@@ -197,3 +197,136 @@ for (const after of [false, true]) {
     expect(completed).toEqual([eggs,flag]);
   });
 }
+
+function town(after: boolean) {
+  // An earned-equivalent journal before the Sink, or one just past the credits.
+  G.quests.deserialize({v:2, quests:MAIN_QUEST.filter(q => after || q.chapter! <= 7)
+    .map(q => ({id:q.id,status:'done',stepId:q.steps.at(-1)!.id,runs:1}))});
+  G.rpg.level = after ? 15 : 13;
+  G.story.set('sleeper_awake', after);
+  G.story.set('sleeper_defeated', after);
+  G.story.set('game_complete', after);
+  G.story.set('imra_at_lastwater');
+  G.story.set('lastwater_evacuating', false);
+  G.story.set('boss_active', false);
+  expect(saveGame()).toBe(true);
+  resume();
+}
+
+function site(id: string) {
+  G.events.emit('world:interact', { id,kind:'quest' });
+}
+function guard(enemyId: string, tag: string, x: number, z: number) {
+  G.events.emit('actor:died', { actor:{ enemyId, tag, faction:'enemy', pos:new Vector3(x,0,z) } } as never);
+}
+function visit() {
+  const actions = new Interactables();
+  const side = new SideScenes(actions,new Routes());
+  side.update(1);
+  return {
+    use(id:string) {
+      const a = actions.get(id)!;
+      G.motor.pos.set(a.x,a.gy,a.z+.9);
+      expect(actions.useNearby(id),id).toBe(true);
+    },
+    people: side.people,
+    markers: side.markers.filter(m => m.active).map(m => m.id),
+  };
+}
+function accept(npc:string, title:string) {
+  expect(G.dialog.start(npc)).toBe(true);
+  const pick = G.dialog.current!.choices.findIndex(c => c.text === title);
+  expect(pick,title).toBeGreaterThanOrEqual(0);
+  G.dialog.choose(pick);
+  const pages = [G.dialog.current!.text];
+  for (let i=0;i<8 && G.dialog.current!.choices[0].text === 'Continue';i++) {
+    G.dialog.advance();
+    pages.push(G.dialog.current!.text);
+  }
+  G.dialog.choose(0);
+  G.dialog.close();
+  return pages.join(' ');
+}
+
+for (const after of [false,true]) {
+  const when = after ? 'after the fall' : 'before the fall';
+  it('brings water, two workers and a whole string home ' + when,() => {
+    town(after);
+    const water = 'side_water_run', cutters = 'side_cutters', string = 'side_lost_string';
+    expect(visit().markers).toEqual([]);
+    accept('fenn','Water Runs Downhill');
+    expect(G.rpg.countItem('water_cask')).toBe(1);
+    G.motor.pos.set(-52,0,-110);
+    G.quests.update(.5);
+    site('hull_cistern');
+    expect(G.quests.currentStep(water)?.id).toBe('ambush');
+    expect(G.rpg.countItem('water_cask')).toBe(0);
+    guard('bonepicker',water,-46,-116);
+    resume();
+    expect(visit().markers).toContain('hull_full_cistern');
+    for (const e of ['bonepicker','strider','bonepicker']) guard(e,water,-46,-116);
+    talkThrough('fenn','The Hull family moved on.');
+    resume();
+    G.rpg.waterskin.charges=0;
+    visit().use('hull_water');
+    expect(G.rpg.waterskin.charges).toBe(G.rpg.waterskin.max);
+    expect(G.dialog.greeting('fenn')).toContain(after ? 'seedlings' : 'Dry Sister');
+
+    accept('jun','Count the Cutters');
+    visit();
+    site('cutter_suni');
+    site('cutter_ilo');
+    for (let i=0;i<3;i++) guard('glassling',cutters,96,170);
+    resume();
+    visit();
+    site('cutter_bram');
+    for (let i=0;i<3;i++) guard('glassling',cutters,132,180);
+    expect(G.quests.currentStep(cutters)?.id).toBe('tally');
+    talkThrough('jun','I found your cutters.');
+    resume();
+    const group = visit().people;
+    expect(group.map(a=>a.def.id)).toEqual(['bram','suni','luma','enn']);
+    for (const a of group.slice(0,2)) {
+      expect(a.pos.z).toBeCloseTo(131);
+      expect(a.gesture).toBe('work_salt');
+    }
+    for (const a of group.slice(2)) {
+      expect(a.pos.x).toBeLessThan(-75);
+      expect(a.gesture).toBe('pour_cups');
+    }
+    expect(G.dialog.greeting('jun')).toContain(after ? 'three cups' : 'Ilo');
+
+    accept('imra','The Lost String');
+    for(const animal of ['ash','brine','salteye','thistle','oldsalt']) {
+      site('lost_camel_'+animal);
+      resume();
+    }
+    expect(G.quests.currentStep(string)?.id).toBe('home');
+    expect(G.story.has('caravans_return')).toBe(false);
+    talkThrough('imra','Your camels are home.');
+    // A closed tab between the hand-in and Imra's response used to swallow it.
+    resume();
+    expect(G.story.has('caravans_return')).toBe(true);
+    expect(G.dialog.greeting('imra')).toContain(after ? 'Old Salt' : 'Five camels');
+    const cues:string[]=[];
+    const listen = () => G.events.on('story:cue',e=>cues.push(e.id));
+    const previous = {input:G.input,npcs:G.npcs};
+    G.input = {} as typeof G.input;
+    G.npcs = {get:(id:string) => id==='imra' ? {pos:new Vector3(-12,0,52)} : undefined} as unknown as typeof G.npcs;
+    listen();
+    G.motor.pos.set(-8,0,14);
+    G.journey.update(.2);
+    expect(cues).toEqual([]);
+    G.motor.pos.set(-11,0,52);
+    G.journey.update(.2);
+    G.journey.update(.2);
+    resume();
+    listen();
+    G.journey.update(.2);
+    Object.assign(G,previous);
+    expect(cues).toEqual(after ? ['old_salt_reunion'] : []);
+    expect(visit().markers).toEqual(['hull_full_cistern','imra_lead_rope','jun_tally']);
+    expect(completed).toEqual([water,cutters,string]);
+    for(const id of ['charm_wellstone','spear_saltcutter','charm_caravan_coin']) expect(G.rpg.countItem(id),id).toBe(1);
+  });
+}

@@ -150,6 +150,8 @@ export const NPC_SCRIPTS: NpcScript[] = [
   {
     npc: 'fenn',
     greet: [
+      { when: { done: 'side_water_run', flag: 'sleeper_defeated' }, say: 'Luma sent six seedlings from the Dry Sister. She wrote “On credit” on the sack. Cheek.' },
+      { when: { done: 'side_water_run', noFlag: 'sleeper_awake' }, say: 'Two cups came back from the Dry Sister. Luma and Enn scratched their names on the bottoms. I’ve closed the account.' },
       { when: AFTER, say: 'Water is half price today. Do not get used to it. I am a businesswoman.' },
       { when: WALKS, say: 'I am filling every skin I own and giving them away. Do not tell anyone.' },
       { when: FOUR, say: 'The wind is up and so are my prices. Something is wrong with the air.' },
@@ -261,6 +263,7 @@ export const NPC_SCRIPTS: NpcScript[] = [
   {
     npc: 'imra',
     greet: [
+      { when: { flag: ['sleeper_defeated','caravans_return'] }, say: 'Old Salt takes the south road now. Stops at the gate till I put the other end of the rope in her mouth.' },
       { when: AFTER, say: 'The string is loading. You are welcome on any caravan of mine, forever. That is not a long word out here.' },
       { when: WALKS, say: 'I have ridden away from a lot of things. I have never seen a thing ride toward me.' },
       { when: { flag: 'caravans_return' }, say: 'Five camels and a short string. It will grow.' },
@@ -314,6 +317,8 @@ export const NPC_SCRIPTS: NpcScript[] = [
   {
     npc: 'jun',
     greet: [
+      { when: { done: 'side_cutters', flag: 'sleeper_defeated' }, say: 'Bram still lays out three cups. Suni puts the little white flowers in Ilo’s.', gesture: 'sort_salt' },
+      { when: { done: 'side_cutters' }, say: 'Bram and Suni came back to the pans. I put Ilo’s tally by the lamp so they can see where to start.', gesture: 'count_strikes' },
       { when: AFTER, say: 'Clear sky three days running. My cutters do not know what to do with themselves.', gesture: 'check_sky' },
       { when: { done: 'main_06_third_voice' }, say: 'Seven, eight. Strike. Oh. You. The spire still sings. The lightning goes to it like dogs to a door.', gesture: 'count_strikes' },
       { say: 'Six, seven. Strike. Stand still while I count.', gesture: 'count_strikes' },

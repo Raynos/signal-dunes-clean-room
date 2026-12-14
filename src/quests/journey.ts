@@ -143,13 +143,18 @@ export class Journey {
   }
 
   private returnOldSalt(): void {
-    if (!this.oldSaltQueued || G.dialog?.isOpen) return;
+    if (!this.oldSaltQueued || G.dialog?.isOpen || G.motor.state === 'dead') return;
+    // A postgame Continue may start at a distant camp. The lead is
+    // visible for only ten seconds, so wait for the player to meet Imra.
+    const imra = G.npcs?.get?.('imra');
+    if (!imra || G.motor.pos.distanceToSquared(imra.pos) > 4 * 4) return;
     this.oldSaltQueued = false;
     G.events?.emit('story:cue', { id: 'old_salt_reunion' });
+    requestSave();
   }
 
   serialize(): unknown {
-    return { elapsed: this.elapsed, deaths: this.deaths, lessons: [...this.lessons], mountedDistance: this.mountedDistance, completed: this.completion };
+    return { elapsed: this.elapsed, deaths: this.deaths, lessons: [...this.lessons], mountedDistance: this.mountedDistance, completed: this.completion, oldSaltQueued: this.oldSaltQueued };
   }
 
   deserialize(data: unknown): void {
@@ -159,6 +164,7 @@ export class Journey {
     this.deaths = Number.isFinite(d?.deaths) ? Math.max(0, Math.floor(d.deaths)) : 0;
     this.mountedDistance = Number.isFinite(d?.mountedDistance) ? Math.max(0, Math.min(35, d.mountedDistance)) : 0;
     for (const l of Array.isArray(d?.lessons) ? d.lessons : []) if (Object.hasOwn(LESSONS, l)) this.lessons.add(l);
+    this.oldSaltQueued = d?.oldSaltQueued === true && !!G.story?.has('game_complete') && !!G.story?.has('caravans_return');
     const s = d?.completed;
     if (s && Number.isFinite(s.elapsed) && Number.isFinite(s.level)) this.completion = { ...this.summary(), ...s };
     if (!this.completion && G.story?.has('game_complete')) this.completion = this.summary();
