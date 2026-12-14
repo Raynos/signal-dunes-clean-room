@@ -4,6 +4,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[The broken crown](docs/look/critic/r43/mask.jpg) · [Inside the hinges](docs/look/critic/r43/open.jpg) · [Crossing the fork](docs/look/critic/r43/fork.jpg) · [What carries the storm](docs/look/critic/r43/README.md)
+
+At `2e350cd` the Tyrant spreads the hand that carries the bolt and makes a fist as the charge breaks. Step across to the other side. Try to catch the exposed gold core in the shadow under the arm. The three layouts reached the opening at full health. Test the turn on glass with flash disabled.
+
 [Two clicks](docs/look/critic/r42/cut.jpg) · [The rail](docs/look/critic/r42/rail.jpg) · [Feeding](docs/look/critic/r42/shell.jpg) · [Twelve approaches](docs/look/critic/r42/README.md)
 
 Try the short rush along the right side of the wreck at `c8e91ed`. Jump as the creature breaks forward, step sideways after the second click or stagger it. At the wagon stay on the same side for a bite. The second close turn can push the camera in tight. Check the lock with a hand on the screen.

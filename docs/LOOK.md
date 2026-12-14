@@ -817,3 +817,7 @@ At `d252d79`, [the bank and the load](look/critic/r41/README.md) show 545,955 tr
 ### Two clicks beside the axle · §§8.2, 9.2–9.3
 
 [The plating and jaws](look/critic/r42/shell.jpg) · [The first bite](look/critic/r42/rail.jpg) · [Jumping the first rush](look/critic/r42/cut.jpg) · [Checks](look/critic/r42/README.md). At `c8e91ed` the rust shell raises both arms, shuts its jaws twice and sets a line across 5.5 m of open sand. The first visible cut has 61 ticks of anticipation. Turn by the salt wagon and the nearer skitter can bite instead. Review the last close turn with a deliberate lock on the next enemy.
+
+### R43 · The hand that takes the storm
+
+[Old and new shell](look/critic/r43/mask.jpg) · [Open ribs](look/critic/r43/open.jpg) · [The live mark](look/critic/r43/fork.jpg) · [Weight and timing](look/critic/r43/README.md). Through `2e350cd` the mask, shoulder, fist and shin change shape. The joint taking the strike and the dark side opening up are separately lit. The hand stayed on its bolt and the opposite hit point stayed on its hinge in all three simulation rates.
