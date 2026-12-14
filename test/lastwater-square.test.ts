@@ -2,6 +2,7 @@ import { MeshBasicMaterial, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Area, Batch, S } from '../src/world/dressing/kit';
 import { bundles, KITCHEN, gateKitchen } from '../src/world/dressing/gateKitchen';
+import { signs, townSign } from '../src/world/dressing/streetSigns';
 import { noticeLabel, noticePages } from '../src/world/dressing/notices';
 import { ELITE_BOUNTIES } from '../src/quests/content/bounties';
 import { waterCourt } from '../src/world/dressing/lastwaterCourt';
@@ -170,4 +171,31 @@ it('prints the unlock requirement until the hunt opens, then the payment state',
   expect(noticeLabel('active',b.minLevel)).toBe('TAKEN');
   expect(noticeLabel('ready',b.minLevel)).toBe('CLAIM');
   expect(noticeLabel('done',b.minLevel)).toBe('PAID');
+});
+
+it('aims the enamel arms at their stops and reads correctly from both directions',()=>{
+  const a=new Area('court',101);
+  a.h=(x,z)=>.1*x+.02*z;
+  a.post=()=>{};
+  const origin={x:2,y:a.h(2,12),z:12};
+  const g=noticePages(a,origin), old=new Batch(101);
+  try{
+    townSign(a);
+    const {position:p,uv,normal:n}=g.attributes;
+    const start=p.count-signs.length*8;
+    expect(uv.getY(start-1)).toBeGreaterThan(1/7);
+    expect(new Set(signs.map(s=>s.text))).toEqual(new Set(['WELL','MARKET','PENS','WARDEN']));
+    for(const [i,s] of signs.entries())for(const side of [1,-1]){
+      const k=start+i*8+(side===1?0:4);
+      expect(uv.getY(k)).toBeLessThan(1/7);
+      expect(uv.getX(k+1)).toBeGreaterThan(uv.getX(k));
+      const dx=(p.getX(k+1)-p.getX(k))*side, dz=(p.getZ(k+1)-p.getZ(k))*side;
+      const tx=s.target.x+1.2,tz=s.target.z-9.2;
+      expect(dx*tx+dz*tz).toBeGreaterThan(0);
+      expect(Math.abs(dx*tz-dz*tx)).toBeLessThan(.00001);
+      expect(n.getZ(k)*dx-n.getX(k)*dz).toBeCloseTo(side*.916);
+    }
+    for(let i=0;i<4;i++)old.rng();
+    expect(a.props.rng()).toBe(old.rng());
+  }finally{g.dispose();}
 });

@@ -16,9 +16,10 @@ import { massifD } from '../height';
 import { Area, Batch, S, DUST, curve, latheGeo, sheetGeo, tubeGeo } from './kit';
 import {
   PAL, awning, banner, barrel, bunting, campfire, cart, crate, fence, goods, house, ladder, lampPost, lanternBody,
-  palm, pot, potCluster, rack, rug, signpost, stall, trough,
+  palm, pot, potCluster, rack, rug, stall, trough,
 } from './furniture';
 import { gateKitchen, KITCHEN } from './gateKitchen';
+import { townSign } from './streetSigns';
 import { bountyBoard } from './notices';
 import { waterCourt } from './lastwaterCourt';
 import { wellSteps } from './wellSteps';
@@ -160,8 +161,7 @@ export function buildTown(parent: THREE.Object3D): Area {
   bountyBoard(A, parent);
   wellHead(A, masonry);
   waterCourt(A, b);
-  // town signpost and notice cairn at the plaza crossing
-  signpost(A, -1.2, 9.2, [0.1, 1.7, -1.5, 3.1]);
+  townSign(A);
 
   // ---- Hask's pen --------------------------------------------------------------------------------
   fence(A, [[30.2, -2.6], [19.4, -2.6], [19.4, 2.4]], { h: 1.25 });

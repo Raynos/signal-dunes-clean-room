@@ -10,12 +10,14 @@ import { witnessDrawing } from '../../ui/witness';
 import { type Area, type Batch, S } from './kit';
 import { oilLantern } from './lastwaterFixtures';
 import { loomPanel } from './shelter';
+import { avoid, openSight } from './sightline';
+import { printSigns, signFaces } from './streetSigns';
 
 const wood = { surf:S.WOOD, color:0x50311f, color2:0x8b5932, ground:null };
 const blue = { ...wood, color:0x173942, color2:0x335664 };
 const brass = { surf:S.METAL, color:0x915627, color2:0xdbac68, ground:null, cutaway:true };
 const fibre = { ...wood, color:0xb48d54, color2:0xe3bc80, close:true, cutaway:true };
-const width=192, height=256;
+const width=192, height=256, pageRows=3*height, fullHeight=pageRows+128;
 
 export function noticeLabel(state:BountyState,minLevel:number) {
   switch(state){
@@ -118,7 +120,7 @@ function sheets(A:Area,face:number) {
   });
 }
 
-export function noticePages(A:Area) {
+export function noticePages(A:Area,origin?:{x:number;y:number;z:number}) {
   const points:number[]=[],uv:number[]=[],tint:number[]=[],faces:number[]=[];
   const nx=6,ny=8;
   for(const side of [1,-1])for(const {x,y,w,h,tilt,slot} of sheets(A,side)){
@@ -129,7 +131,7 @@ export function noticePages(A:Area) {
       const dy=-h*v+tilt*(u-.5)*w+.004*v*Math.sin(8*u+j);
       const curl=.011*Math.sin(u*6.2+j)*v+.042*v**5*(.72+.37*Math.cos(u*3+j))+.012*Math.sin(v*3);
       points.push(side*(x+dx),y+dy,side*(.064+curl));
-      uv.push((slot%3+.012+.976*u)/3,1-(Math.floor(slot/3)+.012+.976*v)/3);
+      uv.push((slot%3+.012+.976*u)/3,1-(Math.floor(slot/3)+.012+.976*v)*height/(origin ? fullHeight : pageRows));
       const tone=(row===0 ? .78 : col===nx||col===0 ? .88 : 1)*(slot%2 ? .89 : 1);
       tint.push(tone,tone,tone);
       if(row<ny && col<nx){
@@ -141,6 +143,7 @@ export function noticePages(A:Area) {
       ...brass,seg:7,rx:side*Math.PI*.5,close:true,
     });
   }
+  if(origin)signFaces(A,origin,points,uv,tint,faces,fullHeight);
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
@@ -153,13 +156,26 @@ export function noticePages(A:Area) {
 function hangPages(parent:THREE.Object3D,g:THREE.BufferGeometry,y:number) {
   if (!G.stage || typeof document==='undefined') { g.dispose(); return; }
   const paper=document.createElement('canvas');
-  paper.width=3*width;paper.height=3*height;
+  paper.width=3*width;paper.height=fullHeight;
   const c=paper.getContext('2d');
   if(!c){g.dispose();return;}
+  printSigns(c,pageRows);
   const tex=new THREE.CanvasTexture(paper);
   tex.colorSpace=THREE.SRGBColorSpace;
   tex.anisotropy=4;
-  const material=atmo(new THREE.MeshLambertMaterial({map:tex,vertexColors:true}),{rim:.03});
+  const material=new THREE.MeshLambertMaterial({map:tex,vertexColors:true});
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.uSightline=avoid;
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>','#include <common>\nuniform vec4 uSightline;')
+      .replace('#include <map_fragment>',`#include <map_fragment>
+        if (vMapUv.y < ${128/fullHeight}){
+          vec3 wp=vAtmoWorld;
+          ${openSight}
+        }`);
+  };
+  material.customProgramCacheKey=()=> 'street-print';
+  atmo(material,{rim:.03});
   material.addEventListener('dispose',()=>tex.dispose());
   const mesh=new THREE.Mesh(g,material);
   mesh.name='Lastwater • witness notices';
@@ -245,7 +261,7 @@ export function bountyBoard(A:Area,parent:THREE.Object3D) {
       b.cyl(x,.751,.05*sign,.017,.019,.023,{...brass,rx:sign*Math.PI/2,seg:6});
     }
     roof(b);
-    hangPages(parent,noticePages(A),y);
+    hangPages(parent,noticePages(A,{x:2,y,z:12}),y);
   });
   A.solid(2,y+1.1,12,1.2,1.1,.1);
 }
