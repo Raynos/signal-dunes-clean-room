@@ -1358,7 +1358,7 @@ export class Combat implements CombatApi {
     const p = this.grappleTarget;
     const m = G.motor;
     const grip = this.casting;
-    if (!grip || !this.lash.valid(grip)) { this.whipBack(); return; }
+    if (!grip || !this.lash.valid(grip, 'flight')) { this.whipBack(); return; }
     p.copy(grip.pos);
     emit('player:grapple', { phase: 'latch', x: p.x, y: p.y, z: p.z });
     this.whip.phase = 'latched';
@@ -2374,7 +2374,7 @@ export class Combat implements CombatApi {
 
   private updateWhipTip(dt: number) {
     const w = this.whip;
-    if (w.phase === 'throw' && this.casting && this.lash.valid(this.casting)) this.whipLatch.copy(this.casting.pos);
+    if (w.phase === 'throw' && this.casting && this.lash.valid(this.casting, 'flight')) this.whipLatch.copy(this.casting.pos);
     if (!w.active) return;
     const m = G.motor;
     _hand.set(m.pos.x, m.pos.y + T.whipHandHeight, m.pos.z);

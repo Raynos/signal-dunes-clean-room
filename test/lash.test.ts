@@ -86,6 +86,23 @@ describe('lash choice and release', () => {
     down = up = 'alt'; tick(20);
     expect(catches).toBe(1);
   });
+  it('separates the height at release from the joint at contact', () => {
+    let airborne=true, exposed=true;
+    const pos=new THREE.Vector3(0,2.2,-7);
+    const remove=lash.add({id:'plate',label:'Plate',pos,jointOf:rider,
+      available:()=>exposed,canThrow:()=>airborne});
+    const shot=select(pos)!;
+    expect(shot.label).toBe('Plate');
+    airborne=false;
+    expect(select(pos)?.label).not.toBe('Plate');
+    expect(lash.valid(shot)).toBe(false);
+    expect(lash.valid(shot,'flight')).toBe(true);
+    exposed=false;
+    expect(lash.valid(shot,'flight')).toBe(false);
+    exposed=true;
+    remove();
+    expect(lash.valid(shot,'flight')).toBe(false);
+  });
   it('tracks the live grip through lift, even when it ceases to be a candidate for a new cast',()=>{
     const grip=new THREE.Vector3(0,1.6,-5);
     const landing=grip.clone().addScalar(.5);

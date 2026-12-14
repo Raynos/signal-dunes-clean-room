@@ -119,8 +119,9 @@ export const clatterBrain: Brain = {
       available: () => pinned(e) && !s.hooked, catch: hook,
     });
     const b = combat?.addAnchor?.({
-      id: 'plate_' + e.id, label: 'Shell seam', pos: e.weak!.center, landing: s.landing, popUp: 0.65,
-      available: () => e.alive && !s.hooked && e.atk === CUT && e.atkPh === 3 && ctx.pAir > 0.32,
+      id: 'plate_' + e.id, label: 'Shell seam', jointOf: e, pos: e.weak!.center, landing: s.landing, popUp: 0.65,
+      available: () => e.alive && !s.hooked && e.atk === CUT && e.atkPh === 3,
+      canThrow: () => ctx.pAir > 0.32,
       catch: hook,
     });
     s.dispose = () => { a?.(); b?.(); };
