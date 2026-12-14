@@ -2,6 +2,7 @@
 // (sharpen, tonemap, grade, vignette, grain, dither) straight to the canvas.
 
 import * as THREE from 'three';
+import { contactView, measureContact, filterContact, resolveContact } from './contactLight';
 import { firstRoar, pressureFront } from './roar';
 import { apertureLight, underRays } from './galleryLight';
 import { U, mood } from './atmosphere';
@@ -32,6 +33,8 @@ varying vec2 vUv;
 uniform sampler2D tSrc;
 uniform vec2 uTexel;
 uniform float uFirst;
+${contactView}
+${measureContact}
 vec3 pre(vec3 c) {
   // Soft-knee threshold on the first pass only; clamp fireflies.
   if (uFirst < 0.5) return c;
@@ -59,7 +62,8 @@ void main() {
   vec3 l = pre(texture2D(tSrc, vUv + t * vec2(-1.0, 1.0)).rgb);
   vec3 m = pre(texture2D(tSrc, vUv + t * vec2(1.0, 1.0)).rgb);
   vec3 col = e * 0.125 + (a + c + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + (j + k + l + m) * 0.125;
-  gl_FragColor = vec4(col, 1.0);
+  float cavity = uFirst > .5 && uContact > 0. ? contact(ivec2(gl_FragCoord.xy)*2+1) : 0.;
+  gl_FragColor = vec4(col, cavity);
 }`;
 
 const UP_FRAG = /* glsl */ `
@@ -69,6 +73,9 @@ uniform sampler2D tSrc;   // smaller (blurrier) level
 uniform sampler2D tBase;  // this level's downsample
 uniform vec2 uTexel;
 uniform float uMix;
+uniform float uLast;
+${contactView}
+${filterContact}
 void main() {
   vec2 t = uTexel;
   vec3 s = texture2D(tSrc, vUv + t * vec2(-1.0, -1.0)).rgb + texture2D(tSrc, vUv + t * vec2(1.0, -1.0)).rgb
@@ -77,7 +84,9 @@ void main() {
          + texture2D(tSrc, vUv + t * vec2(-1.0, 0.0)).rgb + texture2D(tSrc, vUv + t * vec2(1.0, 0.0)).rgb);
   s += 4.0 * texture2D(tSrc, vUv).rgb;
   s /= 16.0;
-  gl_FragColor = vec4(mix(texture2D(tBase, vUv).rgb, s, uMix), 1.0);
+  vec4 base=texture2D(tBase, vUv);
+  float cavity = uLast > .5 && uContact > 0. ? quietContact(base.a) : 0.;
+  gl_FragColor = vec4(mix(base.rgb, s, uMix), cavity);
 }`;
 
 const RAYS_FRAG = /* glsl */ `
@@ -123,6 +132,8 @@ uniform sampler2D tBloom;
 uniform sampler2D tRays;
 uniform vec2 uSceneTexel;
 uniform float uBloom;
+uniform float uContact;
+uniform vec4 uRelief;
 uniform float uExposure;
 uniform float uSaturation;
 uniform float uContrast;
@@ -136,6 +147,7 @@ uniform float uDesat;     // 0..1 extra desaturation (low health, death)
 uniform float uAberration;
 uniform float uAspect;
 ${pressureFront}
+${resolveContact}
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
@@ -196,7 +208,14 @@ void main() {
 
   if (uSharpen > 0.) col = detail(col,uv);
 
-  vec3 bloom = texture2D(tBloom, uv).rgb;
+  vec4 soft = texture2D(tBloom, uv);
+  vec3 bloom = soft.rgb;
+  if(uContact > 0.) {
+    float cavity=readContact(uv,soft.a);
+    if(uContact==2.){gl_FragColor=vec4(vec3(1.-min(cavity*2.,1.)),1.);return;}
+    float keepLight=.91*smoothstep(.21,1.35,dot(col,LUMA)*uExposure);
+    col*=1.-vec3(.918,.973,1.014)*(1.-keepLight)*cavity;
+  }
   vec3 rays = texture2D(tRays, uv).rgb;
   col += bloom * uBloom;
   col += rays;
@@ -262,6 +281,7 @@ export class Post {
   renderScale = 1;
   samples = 4;
   bloomEnabled = true;
+  contacts = new URLSearchParams(globalThis.location?.search).get('contact') ?? 'auto';
   raysEnabled = true;
   /** Screen flash (rgb + amount); decays automatically. */
   readonly flash = new THREE.Vector4(1, 1, 1, 0);
@@ -275,14 +295,16 @@ export class Post {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
-    this.downMat = fsMaterial(DOWN_FRAG, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
-    this.upMat = fsMaterial(UP_FRAG, { tSrc: { value: null }, tBase: { value: null }, uTexel: { value: new THREE.Vector2() }, uMix: { value: 0.6 } });
+    const relief = { tRelief: { value: null }, uRelief: {value:new THREE.Vector4()}, uContact:{value:0} };
+    this.downMat = fsMaterial(DOWN_FRAG, { ...relief, tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
+    this.upMat = fsMaterial(UP_FRAG, { ...relief, uLast:{value:0}, tSrc: { value: null }, tBase: { value: null }, uTexel: { value: new THREE.Vector2() }, uMix: { value: 0.6 } });
     this.raysMat = fsMaterial(RAYS_FRAG, { tDepth: { value: null }, tSrc: { value: null }, uSunUv: { value: new THREE.Vector2() }, uStrength: { value: 0 }, uAspect: { value: 1 } });
     this.vaultMat=fsMaterial(underRays,{
       ...apertureLight, uOrigin:{value:new THREE.Vector3()}, tDepth:{value:null},
       uViewToWorld:{value:new THREE.Matrix4()}, uTime:U.uTime, uNoiseTex:U.uNoiseTex, uStrength:{value:1},
     });
     this.compMat = fsMaterial(COMP_FRAG, {
+      uContact:relief.uContact,uRelief:relief.uRelief,
       tScene: { value: null }, tBloom: { value: null }, tRays: { value: null },
       uSceneTexel: { value: new THREE.Vector2() },
       tRockDepth:{value:null}, tAirGrain:U.uNoiseTex,
@@ -358,8 +380,22 @@ export class Post {
     r.setRenderTarget(this.rtScene);
     r.clear();
     r.render(scene, camera);
+    this.resolve(camera,dt,time);
+  }
 
+  /** Finish the existing scene buffer. Replaying an exposure at zero dt
+   * lets the look tools compare the exact same samples of depth and light. */
+  resolve(camera: THREE.PerspectiveCamera, dt: number, time: number) {
+    const r = this.renderer;
     // --- bloom pyramid ---
+    const relief = this.downMat.uniforms;
+    const mode = this.contacts;
+    const enabled = this.bloomEnabled && this.w >= 4 && this.h >= 4 &&
+      mode !== 'off' && (mode !== 'auto' || G.quality?.tier >= 2);
+    relief.uContact.value = !enabled ? 0 : mode === 'field' ? 2 : 1;
+    const p = camera.projectionMatrix.elements;
+    relief.uRelief.value.set(camera.near,camera.near/camera.far,2/(this.w*p[0]),2/(this.h*p[5]));
+    relief.tRelief.value = this.rtScene.depthTexture;
     let bloomTex: THREE.Texture = this.mips[0].texture;
     if (this.bloomEnabled) {
       let src: THREE.Texture = this.rtScene.texture;
@@ -376,6 +412,7 @@ export class Post {
       let small: THREE.Texture = this.mips[this.levels - 1].texture;
       let smw = this.mips[this.levels - 1].width, smh = this.mips[this.levels - 1].height;
       for (let i = this.levels - 2; i >= 0; i--) {
+        this.upMat.uniforms.uLast.value = i === 0 ? 1 : 0;
         this.upMat.uniforms.tSrc.value = small;
         this.upMat.uniforms.tBase.value = this.mips[i].texture;
         this.upMat.uniforms.uTexel.value.set(1 / smw, 1 / smh);
