@@ -103,7 +103,7 @@ L01|D|Let a late rescue improve wagon condition and save the road|src/quests/car
 L02|D|Recover a lost wagon after Continue, walk the crew home and pay once|src/quests/aftermath.ts|test/aftermath.test.ts|A rescued crew and a previously missed call were tested separately.
 L03|D|Let the next shift clear an ignored call and suspend calls for the evacuation|src/quests/happenings.ts|test/aftermath.test.ts|The road recovered without a second failure.
 L04|D|Warn before Glassfall and keep only cooled strikes as salvage on Continue|src/quests/happenings.ts|test/aftermath.test.ts|Hot and unstruck pieces are excluded.
-L05|P|Finish and revisit Sandstorm Front, Singer Surfaces, Kite Migration and Raider Toll|src/quests/happenings.ts|test/roost-descent.test.ts|The flock starts in its own clearing. Record each invitation, interrupted route and aftermath.
+L05|D|Finish and revisit Sandstorm Front, Singer Surfaces, Kite Migration and Raider Toll|src/quests/happenings.ts|test/lastwater-return.test.ts|Each event passed its call, clear, interruption, Continue and one-use return at the site. Tests drive quest events, including simulated kills.
 L06|D|Hear real reports from local adventurers and get six named replies|src/worldlogic/social.ts|test/life.test.ts|Position, moving marks and stale reply checks passed.
 L07|D|Restore the clock after a story hold|src/worldlogic/weather.ts|test/life.test.ts|Daylight blends back to the running clock.
 L08|D|Have the last rope follow the loan, the rescue and the reunion on reload|src/worldlogic/sideScenes.ts|test/string.test.ts|A late return changes the last rope.
@@ -125,7 +125,7 @@ L23|P|Audit rare variants, ordinary enemy jobs and every remaining incidental an
 
 # 7 · Independent release review|Build plan §7 and game plan §§8–10. Release requires independent evidence and owner sign-off.
 R01|D|Record all ten named moments through the gameplay lens with paired HUD and clean views|tools/look/lenses.mjs|docs/look/critic/r26/README.md|Ten consecutive 10 s takes in a prepared, silent reel.
-R02|P|Hold the 184 draw and 671k triangle phone limits, and the 600 draw and 2.65M desktop limits across stress routes|src/render/renderer.ts|docs/look/critic/r41/README.md|Per-route readings exist. Repeat the whole matrix at the release revision.
+R02|D|Hold the 184 draw and 671k triangle phone limits, and the 600 draw and 2.65M desktop limits across stress routes|src/render/renderer.ts|docs/look/critic/r53/README.md|At c5fd559 all 18,000 ticks met the limits. Phone peaks 168 and 649,083. Desktop peaks 191 and 1,763,265. Retest the final revision.
 R03|P|Keep the courier and threat readable on at least 95% of locked frames with no in-solid lens|src/entities/cameraArm.ts|test/melee-lens.test.ts|Separate encounters pass. The full route score and exception review are missing.
 R04|P|Verify hand and foot contact, fall damage and safe landings across all supports|src/entities/playerMotor.ts|test/courier.test.ts|Pose checks cover a subset. Measure the rest and inspect the 25 m fall.
 R05|P|Audit the mix, each sound ID, muted cues, first gesture and interrupted playback on the release routes|src/game.ts|test/audio-playback.test.ts|Audio gesture and restore checks passed. Listening on hardware remains.
