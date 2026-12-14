@@ -13,7 +13,8 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { Actor, type HitInfo, type HitResult } from './actor';
-import { PLAYER_START, TOWN } from '../world/zone';
+import { PLAYER_START, POI, TOWN } from '../world/zone';
+import { ROOST_LEE_LIP } from '../world/roostDescent';
 import { isPulpitHoistStop, onPulpitDock, PULPIT_HOIST } from '../world/pulpitHoist';
 import { protectedDive } from '../combat/evade';
 import { huntApproach, huntHints, protectedRide, readingDialogue } from '../enemies/director';
@@ -48,6 +49,30 @@ function reachedRest(id: string): boolean {
   }
 }
 
+function freeOfActors(p: Spot, player: Player) {
+  return !G.actors?.list?.some(a => {
+    if (a === player || !a.alive || a.pos.y > p.y + player.height || a.pos.y + a.height < p.y) return false;
+    const r = a.faction === 'hostile' ? 12 : a.radius + HERO.radius + .25;
+    return (a.pos.x - p.x) ** 2 + (a.pos.z - p.z) ** 2 < r * r;
+  });
+}
+
+/** Ysolde can take the courier back in on the nest run. The chosen
+ * campsite still belongs to the player, including on Continue. */
+function ribWalkRetry(player: Player) {
+  if (G.trials?.current || G.dungeon?.inside || G.boss?.active || G.threats?.duel ||
+    G.quests?.currentStep?.('main_04_bones')?.id !== 'barbs' || !reachedRest('rest_roost')) return;
+  const fire = G.interact?.get?.('rest_roost');
+  if (!fire || fire.kind !== 'campfire' || fire.removed || !G.terrain || !G.physics) return;
+  const { x, z } = player.pos, camp = player.respawnPoint, ribs = POI.rib_walk;
+  if (Math.hypot(x-ribs.x,z-ribs.z) > ribs.r * 2.5 ||
+    Math.hypot(x-camp.x,z-camp.z) <= Math.hypot(x-fire.x,z-fire.z)) return;
+  const linked = reachFrom({ x:fire.x, y:fire.gy, z:fire.z });
+  const spot = findOpenGround(fire.x,fire.gy,fire.z,fire.radius,1.5,
+    p => onTerrain(p) && linked(p) && freeOfActors(p,player));
+  if (spot) return { ...spot, yaw:Math.atan2(spot.x-ROOST_LEE_LIP.x,spot.z-ROOST_LEE_LIP.z), place:'the Roost' };
+}
+
 export class Player extends Actor {
   kind = 'player';
   /** Where the player comes back after dying. */
@@ -60,7 +85,8 @@ export class Player extends Actor {
   /** Last attacker that hurt us (for death recaps / music). */
   lastAttacker: Actor | null = null;
   private perfectCd = 0;
-  private retry?: ReturnType<typeof huntApproach>;
+  private retry?: NonNullable<ReturnType<typeof huntApproach>> & { place?: string };
+  get retryPlace() { return this.retry?.place; }
   private townKnown = false;
   // Only a named ground stop can outlive a session. Boss retries and moving supports
   // change respawnPoint for a fight without ever becoming the saved stop.
@@ -120,6 +146,7 @@ export class Player extends Actor {
    *  replacing the player's next rest point. Stored coordinates are never accepted. */
   restSave(): SaveHandler {
     const reset = () => {
+      this.retry = undefined;
       this.lastStop = null;
       this.townKnown = false;
       this.setRespawn(PLAYER_START.x, PLAYER_START.z, PLAYER_START.yaw);
@@ -146,11 +173,7 @@ export class Player extends Actor {
         const fromSite = !sameWorld && entry ? reachFrom(origin) : null;
         const radius = !sameWorld && entry ? Math.min(6, entry.radius) : 6;
         const surface = stop === PULPIT_HOIST.upperStop ? onPulpitDock : onTerrain;
-        const safe = (p: Spot) => surface(p) && (!fromSite || fromSite(p)) && !G.actors?.list?.some(a => {
-          if (a === this || !a.alive || a.pos.y > p.y + this.height || a.pos.y + a.height < p.y) return false;
-          const r = a.faction === 'hostile' ? 12 : a.radius + HERO.radius + 0.25;
-          return (a.pos.x - p.x) ** 2 + (a.pos.z - p.z) ** 2 < r * r;
-        });
+        const safe = (p: Spot) => surface(p) && (!fromSite || fromSite(p)) && freeOfActors(p,this);
         const spot = findOpenGround(x, origin.y, z, radius, site?.kind === 'campfire' ? 1.5 : 0, safe);
         if (!spot) return;
         const yaw = site ? Math.atan2(spot.x - x, spot.z - z) : 0;
@@ -312,7 +335,7 @@ export class Player extends Actor {
   }
 
   private die(killer: Actor | null) {
-    this.retry = huntApproach(G.threats?.duel);
+    this.retry = huntApproach(G.threats?.duel) ?? ribWalkRetry(this);
     this.deadTimer = T.respawnDelay;
     G.motor?.setDead(true);
     shake(0.6, 0.6);

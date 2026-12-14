@@ -351,3 +351,53 @@ it('exposes the Erg socket at the head of the worn keyway and rescues the old bu
     expect(duel.player.alive).toBe(true);
   } finally { duel.close(); }
 }, 30_000);
+
+it.each(['earned','unseen','before','trial','other road','closer camp','occupied','gone'] as const)(
+  'returns the nest run to the earned summit only when it is open and nearer (%s)', condition => {
+    const before = { story:G.story, quests:G.quests, interact:G.interact, discovery:G.discovery, trials:G.trials };
+    const duel = new Duel(-142.46,condition === 'other road' ? -42 : -143.82,6,[],60);
+    try {
+      const player = duel.player;
+      const def = REST_SITES.find(site => site.id === 'rest_roost')!;
+      const interact = G.interact = new Interactables();
+      const fire = interact.add({ ...def, radius:def.r! });
+      G.story = new Story();
+      G.discovery = { isFound:(id:string) => id === 'kite_roost' && condition !== 'unseen' };
+      G.quests = { currentStep:() => ({id:condition === 'before' ? 'roost' : 'barbs'}) };
+      if (condition === 'trial') G.trials = { current:'replay' };
+      if (condition === 'gone') interact.remove(fire.id);
+      if (condition === 'occupied') {
+        const brute = new class extends Actor {
+          readonly kind = 'enemy';
+          update() {}
+        }();
+        brute.pos.set(fire.x,fire.gy,fire.z);
+        G.actors.add(brute);
+      }
+      duel.frame(2);
+      if (condition === 'closer camp') player.setRespawn(-144,-150);
+      else player.setRespawn(-148.44,159.40);
+      const rest = player.restSave(), saved = rest.save(), checkpoint = player.respawnPoint.clone();
+      const hit = { attacker:null, amount:10000, kind:'fall' as const, premitigated:true };
+      player.takeDamage(hit);
+      expect(player.alive).toBe(false);
+      expect(player.retryPlace).toBe(condition === 'earned' ? 'the Roost' : undefined);
+      if (condition !== 'earned') return;
+      player.respawn();
+      expect(player.retryPlace).toBeUndefined();
+      expect(player.respawnPoint).toEqual(checkpoint);
+      expect(rest.save()).toEqual(saved);
+      expect(G.story.has('visited_rest:rest_roost')).toBe(false);
+      duel.frame(32);
+      const {x,y,z} = duel.motor.pos;
+      expect(Math.hypot(x-fire.x,z-fire.z)).toBeLessThan(fire.radius+.01);
+      expect(y).toBeGreaterThan(31);
+      expect(isOpenGround(x,y,z)).toBe(true);
+      expect(duel.motor.grounded).toBe(true);
+      expect(duel.motor.rescues).toBe(0);
+      expect(duel.rpg.hp).toBe(duel.rpg.maxHp);
+    } finally {
+      duel.close();
+      Object.assign(G,before);
+    }
+  });
