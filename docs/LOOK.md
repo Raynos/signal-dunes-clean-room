@@ -580,3 +580,9 @@ In both 600-tick Clatter takes the remaining health was 240 for the courier and 
 From ticks 85 through 218 the largest eye displacement per tick fell from 1.770 to .394 m portrait and 1.071 to .568 m landscape. In stage coordinates the eye spent 49 and 16 samples inside the rectangle extending 1.85 m and 1.04 m from the centre. Both are now zero. A separate roll into the opposite wall still shortens the arm rapidly at 488 and 490. Both full takes ended with the unseat earned and health 535 against 3,074. Maxima in the browser phone layouts were 130 draws and 431,243 triangles in portrait, 156 and 556,635 wide. The 70 focused checks and type check passed. Physical phone feel remains open.
 
 Run `node tools/look/lenses.mjs --session trestles --out shots/trestles --views p,l --pair --profile --motion reel/gate`. Keep both 300-frame pairs and the 600 samples per layout.
+
+#### After the throw
+
+On the next roll the pivot itself travels 4.8 m. Forecast the remaining travel on the same speed curve as the motor. Once the roll ends, the next direction belongs to the player. While rolling, the lens can ease toward an anticipated collision, but the actual sweep remains authoritative.
+
+On the Gate tape at ticks 475 to 504 the largest move per tick dropped from 1.194 to .744 m portrait and .845 to .690 m wide. The players still pulled Rusk off, rolled through the counter and kept 535 health against 3,074. In a separate wall test with 80 ms of turn acceleration the largest eye speeds fell from 56.52, 56.26 and 57.10 m/s to 52.28, 53.08 and 54.54 m/s at 30, 60 and 120 Hz respectively. All 78 focused checks and type checking passed. Repeat the turn by hand, especially with reduced motion.

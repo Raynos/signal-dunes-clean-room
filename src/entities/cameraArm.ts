@@ -33,6 +33,16 @@ export function towClearance(feet:THREE.Vector3, eye:THREE.Vector3,
   return clamp((Math.atan(slope)+.044-angle)*1.08,0,.54);
 }
 
+/** Time at the present horizontal velocity that covers the remaining
+ * eased roll over the next probe interval. Do not assume a further
+ * step after the player can change direction again. */
+export function rollLead(speed:number,left:number,span:number,end:number,power:number) {
+  if(left<=0||speed<=0)return 0;
+  const t=Math.min(span,left);
+  const coast=Math.min(1,end/speed);
+  return coast*t+(1-coast)*left*(1-(1-t/left)**(power+1))/(power+1);
+}
+
 export class CameraArm {
   private lens?: Ball;
   private shoulder = 1;
@@ -46,6 +56,7 @@ export class CameraArm {
   private readonly right = new THREE.Vector3();
   private readonly side = new THREE.Vector3();
   private readonly anchor = new THREE.Vector3();
+  private readonly aheadStart = new THREE.Vector3();
   private clearance = 0;
 
   reset() {
@@ -144,19 +155,34 @@ export class CameraArm {
     const dist = start.distanceTo(out);
     let limit = this.free(start,out);
     // A corner can cut a four-metre orbit to 15 cm in a single input
-    // sample. Probe the next fifth of a second of the same turn, then
+    // sample. Probe roughly a fifth of a second ahead (a quarter in a roll), then
     // budget the approach to that wall across the preceding frames.
     // Keep the current authoritative cast, including during reversals.
     if(!init && dt>0 && Math.abs(turn)>.002 && reach<8 && up<.52 && limit>1.05) {
-      const speed=clamp(turn/dt,-3.9,3.9);
+      const physical=limit;
+      const roll=G.motor?.state==='dodge' ? G.motor : undefined;
+      const cap=roll?6.8:3.9;
+      const speed=clamp(turn/dt,-cap,cap);
+      const horizon=roll ? .264 : .198;
       for (let i=1;i<=6;i++) {
-        const ahead=i*.033;
+        const ease=i/6, ahead=ease*horizon;
         candidate.subVectors(out,start).applyAxisAngle(vertical,speed*ahead).add(start);
-        const predicted=this.free(start,candidate);
-        const ease=ahead/.198;
-        const allowance=ahead*18+ease*ease*Math.max(0,reach-3.3);
+        // During a roll the orbit can move several metres before it
+        // finishes turning. Include the decaying horizontal velocity in
+        // the probe. The authoritative cast above still starts at the body.
+        const probe=this.aheadStart.copy(start);
+        if(roll) {
+          const {x,z}=roll.vel,T=roll.tuning;
+          const time=rollLead(Math.hypot(x,z),T.dodgeTime-roll.stateTime,ahead,T.dodgeEndSpeed,T.dodgeEase);
+          candidate.x+=x*time; candidate.z+=z*time;
+          probe.x+=x*time; probe.z+=z*time;
+        }
+        const predicted=this.free(probe,candidate);
+        const allowance=ahead*(roll?12:18)+ease*ease*Math.max(0,reach-3.3)*(roll ? .33 : 1);
         limit=Math.min(limit,predicted+allowance);
       }
+      // Ease a new prediction over several frames, never a current collision.
+      if(roll)limit=Math.min(physical,Math.max(limit,this.length-21*dt));
     }
     const back = reach > 10 ? 11 : 3.8;
     this.length = init ? limit : Math.min(limit,this.length+back*dt,damp(this.length,limit,5,dt));
