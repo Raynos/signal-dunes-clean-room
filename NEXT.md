@@ -4,6 +4,10 @@ Start with [verified outcomes and the next ten](docs/V2-PROGRESS.md). Read the [
 
 ## Latest playable checkpoint
 
+[The answer from the right](docs/look/critic/r46/call.jpg) · [Through the eye](docs/look/critic/r46/eye.jpg) · [Wormgrave replays](docs/look/critic/r46/README.md)
+
+Split Marrowjaw’s pack around the rib, then listen for the higher voice. Give Mother Carrion enough time to mark the ground before crossing on the lash.
+
 [The turn and the bite](docs/look/critic/r45/README.md) · [Two tracks in the salt](docs/look/critic/r44/README.md)
 
 Try the short downward lock at the wreck, then let the decoy cross the shelf in front of Greyfin. Look for the opening under the raised brow. The new camera and hinge passed their targeted browser and rate checks. Both are part of the [current ten](docs/V2-PROGRESS.md#next-ten).
