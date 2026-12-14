@@ -16,6 +16,7 @@ const kit=['scimitar_tulwar','garb_bonepicker','bow_kitewing','whip_ninebraid'];
 const plans=[
   ['press',30],['lash',30],['panic',30],['early',30],['roll',30],
   ['cross',30],['cross',60],['cross',120],
+  ['listen',30],['listen',60],['listen',120],
 ] as const;
 
 it.each(plans)('a full fight at Red Gate with %s at %i Hz',(plan,hz)=>{
@@ -27,6 +28,15 @@ it.each(plans)('a full fight at Red Gate with %s at %i Hz',(plan,hz)=>{
   d.combat.lockOn(r);
   let f=0,hit=0,opening=0,close=0,unseat=0,actions=0;
   const tells:Record<string,number>={},answers:Record<string,number>={},injuries:Record<string,number>={};
+  // This route performs the same two gestures on a delay after each
+  // accent. It cannot read the normalized windup to time its answer.
+  let high=-10,low=-10,spills=0;
+  const cues:Record<string,number>={};
+  G.events.on('fx:spawn',e=>{
+    if(e.kind==='rusk_snap'){high=G.time.now;cues.high=(cues.high??0)+1;}
+    if(e.kind==='rusk_stamp'){low=G.time.now;cues.low=(cues.low??0)+1;}
+    if(e.kind==='rusk_spent')spills++;
+  });
   const end=150*hz;
   while(d.player.alive && r.alive && f++<end) {
     const dist=d.motor.pos.distanceTo(r.pos);
@@ -41,7 +51,7 @@ it.each(plans)('a full fight at Red Gate with %s at %i Hz',(plan,hz)=>{
     if(r.mounted&&plan!=='press'){
       if(d.combat.lashHint==='Unseat')d.tap('alt');
     } else {
-      const read=plan==='roll'||plan==='cross'||plan==='early';
+      const read=plan==='roll'||plan==='cross'||plan==='early'||plan==='listen';
       const attack=!read || (!wind&&!active);
       y=dist>(read?2.75:2.2)&&attack?1:0;
       if(dist<3.4&&attack&&f%(hz/7.5)===0){d.tap('attack');actions++;}
@@ -49,6 +59,12 @@ it.each(plans)('a full fight at Red Gate with %s at %i Hz',(plan,hz)=>{
       if(plan==='roll'&&wind){
         roll=r.actT>.92;
         if(r.actT>.52)y=-1;
+      }
+      if(plan==='listen'){
+        const h=G.time.now-high,l=G.time.now-low;
+        slide=h>=.21&&h<.53;
+        jump=l>=.21&&l<.39;
+        if(slide)y=1;
       }
       if(plan==='cross'||plan==='early'){
         if(beat==='rusk_heel' && wind && r.actT>.86)jump=true;
@@ -72,14 +88,17 @@ it.each(plans)('a full fight at Red Gate with %s at %i Hz',(plan,hz)=>{
     if(r.atkPh===3)opening++;
     if(!r.mounted&&dist<3.4)close++;
   }
-  const report={plan,hz,duration:+G.time.now.toFixed(2),dealt:d.dealt,hp:d.player.hp,max:d.player.maxHp,enemy:r.hp,total:r.maxHp,hit,loss:d.received,unseat,actions,tells,answers,injuries,close,opening};
+  const report={plan,hz,duration:+G.time.now.toFixed(2),dealt:d.dealt,hp:d.player.hp,max:d.player.maxHp,enemy:r.hp,total:r.maxHp,hit,loss:d.received,unseat,actions,tells,answers,injuries,close,opening,cues,spills};
   if(process.env.DUEL_TRACE)console.log('GATE',JSON.stringify(report));
   expect(unseat>0).toBe(plan!=='press');
-  if(plan==='cross'||plan==='roll'){
+  if(plan==='cross'||plan==='roll'||plan==='listen'){
     expect(d.player.alive).toBe(true);
     expect(r.alive).toBe(false);
     expect(d.received).toBe(0);
-    if(plan==='cross'){
+    expect(cues.high).toBe(tells.rusk_feint);
+    expect(cues.low).toBe(tells.rusk_heel);
+    expect(spills).toBe((answers.slide??0)+(answers.leap??0));
+    if(plan==='cross'||plan==='listen'){
       expect(answers.slide).toBeGreaterThanOrEqual(2);
       expect(answers.leap).toBeGreaterThanOrEqual(2);
       expect(G.time.now).toBeLessThan(38);

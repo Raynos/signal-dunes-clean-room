@@ -33,6 +33,17 @@ describe('positional battle audio', () => {
     expect(threatTell('ring', 'caster')[1]).toContain('across the floor');
   });
 
+  it('gives the high cloth crack and the low heel different attacks on either variation',()=>{
+    for(const n of [0,1]){
+      const crack=renderRecipe('rusk_snap',n)!;
+      const heel=renderRecipe('rusk_stamp',n)!;
+      const onset=(c:typeof heel)=>c.data.subarray(0,Math.ceil(.075*c.sr));
+      expect(activity(onset(crack),crack.sr)).toBeGreaterThan(activity(onset(heel),heel.sr)*1.8);
+      expect(Math.max(...onset(heel))).toBeGreaterThan(.45);
+      expect(Math.max(...onset(crack))).toBeGreaterThan(.45);
+    }
+  });
+
   it('reads position and height from the actual curved wake geometry', () => {
     const wake = { rows: 1, step: 2, cols: 2,
       base: new Float32Array([0, 0, 0, 5, 1, 2, 0, 0, 0, 0, 0, 0, 6, 4, 3, 0, 0, 0]),

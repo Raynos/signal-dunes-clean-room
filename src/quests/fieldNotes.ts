@@ -47,7 +47,7 @@ const HUNTS: Record<string, readonly [string, string]> = {
   old_longhorn: ['The good horn lowers first. The broken side lags.', 'Draw it past a salt shoulder and return on that side.'],
   prism_tyrant: ['One branch grounds before the others.', 'Take the unlit flank while the current changes.'],
   deadeye_vane: ['The shot flashes, then the silhouette leaves the rim.', 'Move through shade in the pause and swing to the lip.'],
-  captain_rusk: ['The lance pennant enters the gate before the camel.', 'Dodge sideways or unseat him at saddle height. On foot, wait out the short feint.'],
+  captain_rusk: ['The lance pennant enters the gate before the camel.', 'Unseat him on the pass. After the feint, slide at the high snap. Jump at the heel stamp.'],
   heartstone: ['Three Listeners answer in sequence. The fallen one is silent.', 'Step out of the converging lines or jump the echoes. Break the heart in the pause.'],
 };
 const INDEX: Readonly<Record<string, FieldNote>> = Object.fromEntries([

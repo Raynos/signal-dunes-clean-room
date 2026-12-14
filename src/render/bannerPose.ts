@@ -88,14 +88,15 @@ export class BannerPose {
       left=-.21;right=-.16;
     } else {
       const walk=b.hips.position;
-      pivot.y=lerp(.943-.043*plant-.044*stride,walk.y,move);
+      pivot.y=lerp(.943-.043*plant-.044*stride-s.drop*u,walk.y,move);
       pivot.x+=move*walk.x;
       pivot.z+=move*walk.z;
       const time=(p.beat==='rusk_feint'?1.66:p.beat==='rusk_heel'?1.2:1.22)*t;
       const l=ready?Math.sin(Math.PI*smoothstep(.11,.223,time)):0;
       const r=ready?Math.sin(Math.PI*smoothstep(.47,.612,time)):0;
-      this.footL.set(-.156-.081*plant,l*.054,-.112-.123*plant-.112*stride);
-      this.footR.set(.152+.074*plant,r*.058,.073+.073*plant+.046*stride);
+      this.footL.set(-.156-.081*plant-.053*s.brace,l*.054,-.112-.123*plant-.112*stride-.126*s.brace);
+      this.footR.set(.152+.074*plant,r*.058,.073+.073*plant+.046*stride+.083*s.brace);
+      right=-.28*s.brace;
     }
     // Move the shoulder blade with the crossing arm. Without this travel
     // the glove slips off the stock at the end of a sideways feint.
@@ -144,9 +145,12 @@ export class BannerPose {
       anim.reachHand(0,hand,along,down,.94);
     } else {
       hand.copy(center).add(v.set(-.218-.115*stride,-.249-.165*(1-plant),-.244-.066*plant));
-      along.set(.33,.22,-.91);
+      hand.x-=.24*Math.max(0,s.signal);
+      hand.y-=.156*Math.abs(s.signal);
+      hand.lerp(v.set(-.238,.409,-.473),s.brace);
+      along.set(.33,.22-.98*s.brace,-.91);
       down.set(.85,-.52,.04);
-      anim.reachHand(0,hand,along,down,.24+.61*plant);
+      anim.reachHand(0,hand,along,down,Math.max(.24+.61*plant,s.brace));
     }
   }
 }

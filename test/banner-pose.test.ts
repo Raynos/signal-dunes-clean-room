@@ -30,7 +30,8 @@ it('keeps the captain’s chased shins outside both boot fronts, even on the sim
   }finally{v.dispose();}
 });
 
-it.each(['pass','hook','return','feint','heel'])('shows the actual captain contact throughout %s',attack=>{
+it.each(['pass','hook','return','feint','heel','return miss','feint miss','heel miss'])('shows the actual captain contact throughout %s',phrase=>{
+  const [attack,miss]=phrase.split(' ');
   const v=makeHumanEnemy('captain_rusk',{elite:true}) as HumanVisual;
   const mounted=attack==='pass'||attack==='hook';
   const rig=new RuskPose();
@@ -40,7 +41,7 @@ it.each(['pass','hook','return','feint','heel'])('shows the actual captain conta
   let n=0;
   try {
     for(const side of [-1,1])for(const phase of [1,2,3]) {
-      Object.assign(p,{beat:'rusk_'+attack,mounted,side,action:mounted?'ride':phase===2?'attack2':phase===1?'windup':'stagger'});
+      Object.assign(p,{beat:'rusk_'+attack,mounted,side,overreach:!!miss&&phase===3,action:mounted?'ride':phase===2?'attack2':phase===1?'windup':'stagger'});
       for(let i=0;i<=60;i++) {
         p.actionT=i/60;
         gesture(p,phase,p.actionT);
@@ -65,7 +66,7 @@ it.each(['pass','hook','return','feint','heel'])('shows the actual captain conta
         n++;
       }
     }
-    if(process.env.POSE_TRACE)console.log(attack,n,max);
+    if(process.env.POSE_TRACE)console.log(phrase,n,max);
     expect(max.shoulder).toBeLessThan(mounted?.046:.126);
     expect(max.tip).toBeLessThan(.001);
     expect(max.hand).toBeLessThan(.001);

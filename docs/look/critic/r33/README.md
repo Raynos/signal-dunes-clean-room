@@ -29,4 +29,4 @@ BANK_TRACE=1 pnpm exec vitest run --maxWorkers=1 test/singer-bank.test.ts
 node tools/look/lenses.mjs --session swell --out shots/swell --views p,l,d --pair --profile proof/southern-swell proof/crest
 ```
 
-The wider pass at `91c2ae5` covered nine files from the mount to the moving mountain. Of 158 cases, 157 passed in that run. The repeated death and return across all 17 shelves exceeded its 30 second wall clock on this machine twice. A separate diagnostic copy with 150 seconds allowed finished all assertions in 97 seconds. Every return was on open ground 125 m from the centre and kept the broken cores. The checked-in limit is still 30 seconds.
+The wider pass at `91c2ae5` covered nine files from the mount to the moving mountain. Of 158 cases, 157 passed in that run. The repeated death and return across all 17 shelves exceeded its 30 second wall clock on this machine twice. A separate diagnostic copy with 150 seconds allowed finished all assertions in 97 seconds. Every return was on open ground 125 m from the centre and kept the broken cores. A later run at `94721d0` passed under the original 30 second limit in 15.59 seconds.

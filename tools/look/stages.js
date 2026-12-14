@@ -2019,7 +2019,7 @@ MEDIA_SHOTS.push({
 // play/gate keeps the chase camera and the actual time between these poses.
 MEDIA_SHOTS.push({
   id:'proof/rusk',hour:'noon',
-  sequence:['wait','profile','crown','tack','bridle','chest','fly','before','turn','straight','catch','stand','stare','guard','feint','heel','return','open','hit','back','eyes','shoulder','visor','belt','seat-key','down','taken'],
+  sequence:['wait','profile','crown','tack','bridle','chest','fly','before','turn','straight','catch','stand','stare','guard','feint','high','low','swept','miss','heel','return','open','hit','back','eyes','shoulder','visor','belt','seat-key','down','taken'],
   async setup(M,A){
     A.clear(); A.god(true);
     const g=A.g;
@@ -2045,16 +2045,18 @@ MEDIA_SHOTS.push({
   },
   async take(key,M,A){
     const e=this.e,c=this.c,vis=e.visual;
-    const foot=['stand','stare','guard','feint','heel','return','open','hit','back','eyes','shoulder','visor','belt','down','taken'].includes(key);
+    const foot=['stand','stare','guard','feint','high','low','swept','miss','heel','return','open','hit','back','eyes','shoulder','visor','belt','down','taken'].includes(key);
     c.root.visible=!foot;
     e.root.position.copy(foot?this.base:this.seat);
     const [beat,gesture,t,open=0]=({
       before:['hook','windup',.49],turn:['hook','windup',.78],straight:['pass','active',.5],catch:['hook','recover',.17,1],
       stand:['return',null,0],stare:['return',null,0],guard:['return','windup',.86],feint:['feint','windup',.41],
+      high:['feint','windup',.9],low:['heel','windup',.87],
+      swept:['feint','recover',.21,1],miss:['heel','recover',.21,1],
       heel:['heel','active',.32],return:['return','active',.58],open:['return','recover',.54,1],hit:['return','recover',.48,1]
     })[key]??[null,null,0];
     const action=key==='down'?'down':!foot?'ride':gesture==='windup'?'windup':gesture==='active'?'attack2':'idle';
-    Object.assign(vis.pose,{action,actionT:t,gesture,progress:t,beat:beat?'rusk_'+beat:undefined,side:1,opening:open,
+    Object.assign(vis.pose,{action,actionT:t,gesture,progress:t,beat:beat?'rusk_'+beat:undefined,side:1,opening:open,overreach:key==='swept'||key==='miss',
       aimPitch:-.1,aimYaw:0,flash:0,dead:key==='taken'?.84:-1,mounted:!foot,speed:0,telegraph:gesture==='windup'?t:0,power:1});
     for(let n=0;n<36;n++)vis.update(1/60);
     if(key==='hit'){vis.pose.flash=1;vis.update(1/60);}
@@ -2068,6 +2070,7 @@ MEDIA_SHOTS.push({
     if(key==='tack')this.look(-2.17,2.14,-2.93,1.8,-.62,[47,81]);
     if(['before','turn','straight','catch'].includes(key))this.look(4.63,1.55,-4.1,1.974,-.89,[47,79]);
     if(foot)this.look(3.837,1.24,-4.83,1.26,-.834,[39,67]);
+    if(['high','low','swept','miss'].includes(key))this.look(3.65,1.42,-4.91,1.39,-.92,[40,88],key==='high'?1.42:key==='swept'?-.67:.136);
     if(key==='stare')this.look(.53,1.994,-1.26,1.942,-.13,[36,73]);
     if(key==='back')this.look(-1.47,1.98,2.51,1.61,.038,[41,76]);
     if(key==='eyes')this.look(.19,2.02,-.716,2.02,-.115,[35,61]);
@@ -3473,4 +3476,72 @@ MEDIA_SHOTS.push({
     return {feet:p,seat,gap:p.distanceTo(seat),aboveSand:seat.y-ground,
       head:s.headPos,eye,aim:g.cam.aimDir,altitude:eye.y-g.terrain.heightAt(eye.x,eye.z)};
   }
+});
+
+// Same route as the headless comparison, with the real camera, time scale,
+// input queue and collision. Keep the crossing in frame on both sides of
+// impact. Log the input and footing either side of the first crosscut.
+MEDIA_SHOTS.push({
+  id:'play/gate-step',hour:'golden',keep:true,shake:true,
+  sequence:[212,223,232,240,250,273,318,411,470,503,508,513,518,523,528,531,534,537,540,545,552,565,578,602,680,787,814,839,851,856,863,870,875,880,885,890,898,911,928,945],
+  async setup(M,A){
+    const g=A.g,m=g.motor,i=g.input,c=g.combat;
+    A.story('main_07_hollow_banner:rusk');
+    g.singer.dismiss();
+    A.level(11,false);
+    seedCombatRolls(g.rpg);
+    for(const id of ['scimitar_tulwar','garb_bonepicker','bow_kitewing','whip_ninebraid']){
+      g.rpg.addItem(id);g.rpg.equip(id);
+    }
+    g.rpg.heal(g.rpg.maxHp);
+    const x=183,z=-5,yaw=A.face(x,z,190,-2);
+    A.place(x,z,yaw,g.terrain.heightAt(x,z)+.08);
+    g.cam.snap(yaw,-.04);
+    const e=this.rider=A.spawn('captain_rusk',190,-2,{yaw:Math.PI/2,aggro:true,rank:'elite',leash:34});
+    const start=this.start=g.time.frame,calls=this.calls=[];
+    clearReelSetupNotices(g);
+    let lock=false,last='',mounted=true,pulled=false;
+    let high=-10,low=-10;
+    g.events.on('fx:spawn',ev=>{
+      if(/^rusk/.test(ev.kind))calls.push([g.time.frame-start,ev.kind]);
+      if(ev.kind==='rusk_snap')high=g.time.now;
+      if(ev.kind==='rusk_stamp')low=g.time.now;
+    });
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      if(!lock)lock=c.lockOn(e);
+      const f=g.time.frame-start,dist=m.pos.distanceTo(e.pos);
+      const wind=e.atkPh===1,active=e.atkPh===2,beat=e.atk?.id;
+      if(beat==='rusk_feint' && ((wind&&e.actT>.87)||active)) {
+        calls.push([f,e.atkPh,+e.actT.toFixed(2),m.state,+m.speed.toFixed(2),+e.tdist.toFixed(2),
+          +e.tdy.toFixed(2),+(e.tdx*e.fwdX+e.tdz*e.fwdZ).toFixed(2),i.held('slide'),e.atkHit,e.bs.crossing]);
+      }
+      const phase=beat+'-'+e.atkPh;
+      if(last!==phase||mounted!==e.mounted){
+        calls.push([f,phase,e.mounted,m.state,e.bs.crossing]);last=phase;mounted=e.mounted;
+      }
+      const attack=!e.mounted&&!wind&&!active;
+      // Start a short slide or jump about 210 ms after the audible
+      // accent. Each response ends on its own clock, even after a miss.
+      const sinceHigh=g.time.now-high,sinceLow=g.time.now-low;
+      const slide=sinceHigh>=.21&&sinceHigh<.53;
+      const jump=sinceLow>=.21&&sinceLow<.39;
+      i.virtualMove(0,slide||attack&&dist>2.75?1:0);
+      const cast=e.mounted&&!pulled&&c.lashHint==='Unseat';
+      if(cast){pulled=true;calls.push([f,c.lashHint]);}
+      i.virtualPress('alt',cast);
+      i.virtualPress('slide',slide);
+      i.virtualPress('jump',jump);
+      i.virtualPress('attack',attack&&dist<3.4&&f%8===0);
+    });
+    await M.frames(4);
+  },
+  async take(frame,M,A){
+    const g=A.g,e=this.rider,n=frame-(g.time.frame-this.start);
+    if(n>0)await M.step(n);
+    const screen=v=>v.clone().project(g.camera).toArray().slice(0,2);
+    return {frame,clock:g.time.now,action:e.atk?.id,stage:e.atkPh,t:e.actT,hp:e.hp,max:e.maxHp,
+      crossing:e.bs.crossing,rider:e.pos,player:g.motor.pos,life:g.rpg.hp,state:g.motor.state,
+      arm:g.cam.arm.reach,eye:g.camera.position,face:screen(e.weak.center),tip:screen(e.bs.tip),calls:this.calls};
+  },
 });

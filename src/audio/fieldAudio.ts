@@ -20,7 +20,7 @@ const BY_KIND: Record<string, Tell> = {
   shell_cut: shell, shell_rake: claw, shell_buckle: ['tell_buckle', 'Shell flexing under pressure', 84],
   fin_charge: fin, fin_fork: fin, fin_return: ['tell_fin', 'The fin turns under the sand', 77],
   rusk_pass: hoof, rusk_hook: ['tell_saddle', 'An iron hook shifts in the saddle', 77],
-  rusk_heel: ['tell_saddle', 'Rusk sets his heel and lowers the blade', 70],
+  rusk_heel: ['tell_saddle', 'Rusk draws his heel back', 70],
   rusk_feint: ['tell_rusk_feint', 'Rusk draws breath and shuts his guard', 77],
   rusk_return: ['tell_saddle', 'Rusk shifts his weight', 77],
   stoop: wing, dive: wing, swoop: wing, pack_pounce: ['tell_snort', 'A pack growl gathers', 70],

@@ -954,6 +954,31 @@ export class Fx {
         this.ring(x,y,z,1.8,0.6,_c.r*1.4,_c.g*1.4,_c.b*1.4);
         this.sparks(x,y,z,8,_c.r*2,_c.g*2,_c.b*2,3,0,1,0);
         break;
+      case 'rusk_snap': {
+        // A small contact high on the raised side. Leave the pennant
+        // moving against the sky after this accent has died away.
+        if (!G.ui?.settings?.reduceMotion) this.flash(x,y,z,.39,3.2,1.66,.48,.118);
+        this.sparks(x,y,z,9,2.87,1.61,.51,4.4,dx,1.22,dz,.76);
+        break;
+      }
+      case 'rusk_stamp':
+      case 'rusk_spent': {
+        const miss=kind==='rusk_spent',sand=this.sand;
+        const n=miss?26:15;
+        // On the stamp a handful of grit skips down the road. On the
+        // miss it parts to either side as the foot stops the upper body.
+        for(let j=0;j<n;j++){
+          const side=rnd(.19,1.2)*(j%2?1:-1),out=side*(miss?4.4:1.14);
+          const speed=rnd(1.32,miss?3.96:6.7),light=rnd(.94,2.24);
+          const vx=dx*speed-dz*out,vz=dz*speed+dx*out;
+          this.dust.add(x-out*.021*dz,y+.064,z+out*.021*dx,vx,rnd(.53,miss?2.47:1.89),vz,
+            rnd(.26,.52),rnd(.023,.053),.012,sand.r*light,sand.g*light,sand.b*light,.96,CHIP,11,.38);
+          if(j%5===0)this.dust.add(x,y+.11,z,vx*.54,.41,vz*.54,
+            rnd(.34,.59),.21,miss?.85:.67,sand.r,sand.g*.86,sand.b*.61,.38,PUFF,.28,.62);
+        }
+        if(miss)this.sparks(x,y+.069,z,12,2.4,1.29,.31,3.8,dx,.78,dz,1.34);
+        break;
+      }
       case 'rusk_land': {
         // Two thin fans at the trailing edge. Keep the grit and
         // rolling dust below the shoulder, even in a cross-light.

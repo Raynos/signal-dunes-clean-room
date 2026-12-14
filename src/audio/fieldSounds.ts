@@ -169,6 +169,29 @@ export const FIELD_SOUNDS: Record<string, Recipe> = {
     brush(s, .036, .63, 480, 230, .72, 2.6);
     knock(s, .18, 325, .09, .51);
   }), focus: .49 },
+  // A tight fabric crack above the two foot taps. The low answer
+  // drags grit along the floor, with no bright metal transient.
+  rusk_snap: { ...cue(.34,11,s=>{
+    knock(s,0,1148,.037,.92);
+    grit(s,0,3680,.022,.8,6600);
+    brush(s,.009,.145,2150,5400,.81,2.8);
+    knock(s,.058,1567,.041,.45);
+  }),focus:.98 },
+  rusk_stamp: { ...cue(.36,11,s=>{
+    knock(s,0,162,.056,1);
+    knock(s,.026,295,.038,.49);
+    grit(s,.014,780,.048,.66,1470);
+    brush(s,.007,.24,650,243,.93);
+  }),focus:.93 },
+  rusk_spent: { ...cue(.73,11,s=>{
+    scrape(s,0,.234,1090,.84);
+    knock(s,.052,254,.046,.72);
+    grit(s,.064,860,.033,.81);
+    // A loose key on a brass ring, late against the dropped hip.
+    s.modes({at:.103,f:800,ratios:[1,1.53,2.14,3.78],decays:[.164,.12,.064,.051],
+      amps:[.67,.54,.37,.12],attack:.003});
+    knock(s,.167,402,.061,.47);
+  }),focus:.97 },
   // Buckle and stirrup part at the saddle. The thump comes from the
   // separate ground contact, even if a hit pauses the fall in between.
   rusk_fall: { ...cue(.42, 11, (s) => {

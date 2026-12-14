@@ -1,7 +1,7 @@
 // The gate's long axis is east/west. The first pass holds the road, the return
 // bows towards one shoulder. After the catch, two hoofbeats become heel taps.
 import { Vector3 } from 'three';
-import { gesture, RuskPose, toWorld } from '../../combat/duelPose';
+import { gesture, RUSK_HIGH, RUSK_LOW, RuskPose, toWorld } from '../../combat/duelPose';
 import { G } from '../../core/g';
 import { GATE_HALF_WIDTH, gateZ, insideGate } from '../../combat/gatePass';
 import { clamp } from '../../core/math';
@@ -40,6 +40,7 @@ interface Captain {
   saddle: Vector3;
   body: RuskPose;
   tip: Vector3;
+  grip: Vector3;
   outside: number;
   stray: CamelLike | null;
   side: number;
@@ -51,6 +52,7 @@ interface Captain {
   flight: number;
   rise: number;
   heel: number;
+  accented: boolean;
   sx: number; sz: number;
   tx: number; tz: number;
   bend: number;
@@ -79,6 +81,7 @@ function mount(e: Enemy) {
   const s = state(e);
   s.body = new RuskPose();
   s.tip = new Vector3();
+  s.grip = new Vector3();
   s.outside = 1;
   e.lashSocket = new Vector3();
   s.window = s.lane = s.approach = s.mark = 0;
@@ -288,6 +291,7 @@ export const ruskBrain: Brain = {
     const s = state(e);
     if (ev === 'windup') {
       s.heel = 0;
+      s.accented=false;
       s.crossing = null;
       s.committed = false;
       if (e.mounted) {
@@ -308,7 +312,9 @@ export const ruskBrain: Brain = {
     if (ev === 'recover') {
       if(!e.mounted && s.crossing) {
         e.recoverOverride=a.recover+.76;
-        fx('rusk_break',e.pos.x,e.pos.y+1.32,e.pos.z,.72);
+        // Scuff from the forward boot as the next stride catches him.
+        const x=e.pos.x+.43*e.fwdX+.29*e.fwdZ,z=e.pos.z+.43*e.fwdZ-.29*e.fwdX;
+        fxDir('rusk_spent',x,e.groundY,z,e.fwdX,0,e.fwdZ);
       }
       fx('sand_puff', e.pos.x, e.pos.y, e.pos.z, e.mounted ? 1.3 : 0.58);
     }
@@ -406,12 +412,26 @@ export const ruskBrain: Brain = {
     const duration=!a?1:e.atkPh===1?e.windupDur(a):e.atkPh===2?a.active:
       Number.isNaN(e.recoverOverride)?a.recover:e.recoverOverride;
     gesture(e.pose,e.atkPh,e.atkPh===2 && e.mounted ? (e.atkT>0?e.actT:0) : e.atkT/duration);
+    e.pose.overreach = e.atkPh === 3 && !e.mounted && !!s.crossing;
     e.pose.opening = e.mounted ? +e.saddleOpen : +(e.atkPh === 3 || !!e.reactA);
     e.weakOpen = !!e.pose.opening;
   },
   posed(e) {
     const s=state(e), pose=s.body.solve(e.pose);
     toWorld(s.tip,pose.tip,e.root.position,e.yaw);
+    toWorld(s.grip,pose.grip,e.root.position,e.yaw);
+    // Two footsteps, then the real accent at the hand or heel. Use
+    // the moving joints from this frame, including on a short tick.
+    if(e.atkPh===1 && !e.mounted && s.heel===2 && !s.accented) {
+      if(e.atk===FEINT && e.actT>=RUSK_HIGH) {
+        s.accented=true;
+        fxDir('rusk_snap',s.grip.x,s.grip.y,s.grip.z,-e.fwdZ,0,e.fwdX);
+      } else if(e.atk===HEEL && e.actT>=RUSK_LOW) {
+        s.accented=true;
+        fxDir('rusk_stamp',e.pos.x+.29*(e.fwdX+e.fwdZ),e.groundY,e.pos.z+.29*(e.fwdZ-e.fwdX),
+          e.fwdX,0,e.fwdZ);
+      }
+    }
     if(e.mounted || s.fall>0) {
       toWorld(e.lashSocket!,pose.shoulderR,e.root.position,e.yaw);
     }else e.lashSocket=undefined;

@@ -722,6 +722,18 @@ export function installAudioDirector(): void {
         caption(isPrism ? 'Lightning striking the grounded glass' : 'A Listener answers', pos);
         break;
       }
+      case 'rusk_snap':
+        play(e.kind,e);
+        caption('A snap high at Rusk’s shoulder',e,'danger');
+        break;
+      case 'rusk_stamp':
+        play(e.kind,e);
+        caption('A heel stamp in the grit',e,'danger');
+        break;
+      case 'rusk_spent':
+        play(e.kind,e);
+        caption('Rusk stumbles',e,'danger');
+        break;
       case 'rusk_fall':
         play('rusk_fall', e);
         break;

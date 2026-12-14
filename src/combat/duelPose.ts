@@ -22,6 +22,12 @@ function reach(out:Vector3,from:Vector3,pitch:number,side:number,len:number) {
   out.set(from.x+Math.sin(side)*d,from.y+Math.sin(pitch)*len,from.z-Math.cos(side)*d);
 }
 
+// Start the last visible shift of weight on the same beat as the sound.
+// The high pennant and low heel leave about .21 s before the practiced
+// player starts moving. The feint's first shoulder dip is deliberately silent.
+export const RUSK_HIGH = .77;
+export const RUSK_LOW = .68;
+
 export class RuskPose {
   readonly saddle=new Vector3();
   readonly shoulderL=new Vector3();
@@ -31,6 +37,9 @@ export class RuskPose {
   readonly weak=new Vector3();
   lean=0; // local Z radians, negative to drop his right shoulder
   bow=0; // local X radians, negative to bow toward his horse
+  brace=0;
+  signal=0;
+  drop=0;
   falling=false;
   flight=0;
   rise=0;
@@ -39,6 +48,7 @@ export class RuskPose {
   readonly head=new Euler();
   private readonly torso=new Euler(0,0,0,'ZXY');
   solve(p:CreaturePose) {
+    this.brace=this.signal=this.drop=0;
     this.falling=!!p.unseat && p.dead<0 && !p.mounted && (p.action==='down'||p.action==='getup');
     if(this.falling)return this.unseat(p);
     const t=p.progress??0, forward=p.gesture==='windup', going=p.gesture==='active', back=p.gesture==='recover';
@@ -56,7 +66,7 @@ export class RuskPose {
       angle=lerp(1.13,-.43,pressure);
       extend=.32*pressure;
     } else {
-      const feint=p.beat==='rusk_feint';
+      const feint=p.beat==='rusk_feint',heel=p.beat==='rusk_heel';
       const bluff=forward&&feint?Math.sin(Math.PI*ease(.24,.59,t)):0;
       const release=going?ease(.02,.43,t):back?1:0;
       const retract=back?ease(.06,.88,t):0;
@@ -66,10 +76,33 @@ export class RuskPose {
       this.bow=.13*set-.41*drive-.23*bluff;
       extend=-.32*set+.75*drive+.23*bluff;
       across=.18+(feint?1.05*set-2.31*drive:-.29*set);
-      angle=.38-.33*set-(p.beat==='rusk_heel' ? .31 : feint ? .035 : .16)*drive-.15*bluff;
+      angle=.38-.33*set-(heel ? .31 : feint ? .035 : .16)*drive-.15*bluff;
+      if(feint||heel) {
+        const accent=feint?RUSK_HIGH:RUSK_LOW;
+        const load=forward?ease(accent-.035,accent+.075,t):going?1-ease(.015,.32,t):0;
+        this.signal=feint?load:-load;
+        // Whip the pennant above the silhouette or drag it low and
+        // outside the knee. Meet the original strike pose before contact.
+        this.lean+=(feint?.19:-.11)*load;
+        this.bow+=(feint?.085:-.23)*load;
+        across+=(feint?.16:.45)*load;
+        angle+=(feint?.365:-.339)*load;
+        this.drop=(heel?.09:0)*load;
+      }
+      if(back && p.overreach) {
+        // Carry the weight across the knee. Take one long breath there,
+        // pressing the palm to the knee to recover the original guard.
+        const brace=this.brace=ease(0,.113,t)*(1-ease(.36,.76,t));
+        this.bow-=(feint?.41:.305)*brace;
+        this.lean+=(feint?.18:.365)*brace;
+        this.drop+=.232*brace;
+        extend-=.17*brace;
+        across+=(feint?-.33:.24)*brace;
+        angle-=(feint?.315:heel?.012:.153)*brace;
+      }
     }
     const h=p.mounted ? .73 : 1.77, w=.286;
-    const x=-Math.sin(this.lean)*.69, y=h+.69*(Math.cos(this.bow)*Math.cos(this.lean)-1);
+    const x=-Math.sin(this.lean)*.69, y=h+.69*(Math.cos(this.bow)*Math.cos(this.lean)-1)-this.drop;
     const z=.69*Math.sin(this.bow);
     this.saddle.set(0,0,0);
     this.shoulderR.set(x+Math.cos(this.lean)*w,y+Math.sin(this.lean)*w,z);
@@ -77,7 +110,7 @@ export class RuskPose {
     this.weak.set(x,y+.26,z-.135);
     this.grip.copy(this.shoulderR);
     this.grip.x+=.16;
-    this.grip.y-=.33;
+    this.grip.y-=.33-.135*this.signal;
     this.grip.z-=.24+extend;
     reach(this.tip,this.grip,angle,across,2.65);
     return this;

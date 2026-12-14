@@ -286,6 +286,8 @@ export interface CreaturePose {
   mounted: boolean;
   /** Rusk's last braced shoulder and arm load as he leaves the saddle. */
   unseat?: { lean:number; pressure:number };
+  /** A committed miss that forces the captain to recover his balance. */
+  overreach?: boolean;
   /** Metres in the untilted root frame. Gait is shared with audio and impressions in the ground. */
   steps?: {
     phase:number;
