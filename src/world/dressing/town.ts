@@ -18,6 +18,7 @@ import {
   PAL, awning, banner, barrel, bunting, campfire, cart, crate, fence, goods, house, ladder, lampPost, lanternBody,
   palm, pot, potCluster, rack, rug, sack, signpost, stall, trough,
 } from './furniture';
+import { waterCourt } from './lastwaterCourt';
 import { wellSteps } from './wellSteps';
 import { sowBank } from './reedBed';
 import { makeWater } from './water';
@@ -174,6 +175,7 @@ export function buildTown(parent: THREE.Object3D): Area {
     A.solid(2, y0 + 1.1, 12, 1.2, 1.1, 0.1);
   }
   wellHead(A, masonry);
+  waterCourt(A, b);
   // town signpost and notice cairn at the plaza crossing
   signpost(A, -1.2, 9.2, [0.1, 1.7, -1.5, 3.1]);
 

@@ -1,6 +1,9 @@
-import { MeshBasicMaterial } from 'three';
+import { MeshBasicMaterial, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { Batch, S } from '../src/world/dressing/kit';
+import { waterCourt } from '../src/world/dressing/lastwaterCourt';
+import { TerrainData } from '../src/world/height';
+import { POOL } from '../src/world/zone';
 import { crate } from '../src/world/dressing/furniture';
 
 it('keeps a stacked case seated at any heading without changing the town tint sequence',()=>{
@@ -32,4 +35,41 @@ it('keeps a stacked case seated at any heading without changing the town tint se
       expect(high.every(i=>Math.abs(p.getZ(i)-6)<scale)).toBe(true);
     }finally{mesh.geometry.dispose();material.dispose();}
   }
+});
+
+it('beds the four radial paths in the land above the steps and below the feet',()=>{
+  const b=new Batch(101), terrain=new TerrainData();
+  const h=(x:number,z:number)=>terrain.heightAt(x,z);
+  waterCourt({h},b);
+  const material=new MeshBasicMaterial(), mesh=b.build(material);
+  const a=new Vector3(), d=new Vector3(), c=new Vector3();
+  try{
+    const {geometry:g}=mesh;
+    expect(g.index!.count/3).toBeLessThan(9500);
+    const {position:p,aUv:uv}=g.attributes;
+    const count=[0,0];
+    let maxLift=0, minLift=0, gap=100;
+    for(let i=0;i<p.count;i++){
+      a.fromBufferAttribute(p,i);
+      const lift=a.y-h(a.x,a.z);
+      gap=Math.min(gap,Math.hypot(a.x-POOL.x,a.z-POOL.z));
+      maxLift=Math.max(lift,maxLift);
+      minLift=Math.min(lift,minLift);
+      count[+(uv.getX(i)>1031)]++;
+    }
+    let flipped=0;
+    for(let i=0;i<g.index!.count;i+=3) {
+      a.fromBufferAttribute(p,g.index!.getX(i));
+      d.fromBufferAttribute(p,g.index!.getX(i+1)).sub(a);
+      c.fromBufferAttribute(p,g.index!.getX(i+2)).sub(a);
+      if(d.cross(c).y<=0)flipped++;
+    }
+    expect(flipped).toBe(0);
+    expect(minLift).toBeGreaterThan(-.039);
+    expect(maxLift).toBeLessThan(.04);
+    expect(gap).toBeGreaterThan(11.78);
+    expect(count[0]).toBeGreaterThan(2600);
+    expect(count[1]).toBeGreaterThan(640);
+    expect(b.rng()).toBe(new Batch(101).rng());
+  }finally{mesh.geometry.dispose();material.dispose();}
 });

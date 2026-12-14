@@ -29,7 +29,12 @@ export const pavingSurface=/* glsl */`
     float spots=lime.r*.29+nA.b*.36+nB.b*.21+chisel.g*.25;
     float dust=smoothstep(.49,.75,spots+.14*smoothEdge);
     float glaze=0.;
-    if(mark>1.5){
+    if(mark>2.5){
+      // The radial courses use the colour of the fired block itself.
+      glaze=(1.-dust)*smoothstep(.32,.64,lime.b)*step(3.5,mark)*.76;
+      c*=.86+.34*chisel.g;
+      c=mix(c,c*vec3(.72,1.05,1.13),.31*glaze);
+    }else if(mark>1.5){
       vec2 uv=abs(stp+.044*(lime.gr-.5)+.013*(pits.rb-.5));
       float clover=abs(length(uv-.166)-.141);
       float circle=abs(length(uv)-.327);
@@ -43,7 +48,7 @@ export const pavingSurface=/* glsl */`
     }
     float saltChip=smoothstep(.612,.79,.4*pits.b+.29*chisel.g+.42*lime.a)*scale;
     c*=.69+.28*lime.r+.48*chisel.g+.33*(nA.b-.5);
-    c=mix(c,vec3(.448,.268,.143)*(.4+.97*chisel.a),.63*dust);
+    c=mix(c,vec3(.448,.268,.143)*(.4+.97*chisel.a),.63*dust*(mark>2.5 ? .71 : 1.));
     c+=saltChip*vec3(.22,.163,.113);
     c*=1.-.29*smoothEdge;
     height+=.009*saltChip-.004*glaze;
@@ -54,6 +59,10 @@ export const pavingSurface=/* glsl */`
   vec3 N=normalize((vec4(normal,0.)*viewMatrix).xyz);
   float gloss=pow(max(dot(N,normalize(Vw+uSunDir)),0.),mix(19.,58.,wet));
   float rim=pow(1.-abs(dot(N,Vw)),3.);
+  if(mark>2.5){
+    rim*=.33;
+    wet*=mark>3.5 ? .71 : .23;
+  }
   totalEmissiveRadiance+=uSunColor*(.05+.21*wet+.061*polish)*gloss*objectShadow(wp,wN)
     +uAmbSky*(.078+.28*wet)*rim;
   dustK=0.;
