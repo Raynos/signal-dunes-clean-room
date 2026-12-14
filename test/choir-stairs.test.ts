@@ -153,3 +153,28 @@ it('the filled side of the Choir stair still stops a shot below the sand', () =>
     expect(stops[0].z).toBeCloseTo(151,1);
   } finally { d.close(); }
 });
+
+it.each([30,60,120])('can cut the inside turn on both passes through the chamber stair at %i Hz',hz=>{
+  const d = new Duel(88,174,13,[],hz,22,-76.98);
+  try {
+    dungeon.inside = true;
+    // Press into the inside corner where the courier used to drop nine
+    // metres between the landing and the retaining wall.
+    d.aim.set(85.39,-75.8,171.4);
+    d.walk(0,1);
+    d.frame(hz);
+    expect(d.motor.pos.y).toBeGreaterThan(-78.5);
+    const along = (x:number,z:number,y:number) => {
+      d.aim.set(x,y+1.3,z);
+      d.walk(0,1);
+      d.until(()=>Math.hypot(d.motor.pos.x-x,d.motor.pos.z-z)<.68,6);
+      expect(Math.abs(d.motor.pos.y-y)).toBeLessThan(1);
+    };
+    along(84.4,174,-78.2);
+    along(73,174,-86);
+    along(84.4,174,-78.2);
+    along(88,174,-77);
+    along(89,163,-68);
+    expect(d.rpg.hp).toBe(d.rpg.maxHp);
+  } finally { d.close(); }
+});

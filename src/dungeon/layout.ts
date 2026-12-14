@@ -451,7 +451,9 @@ function build(): UndercroftLayout {
   // and flight 1 are at its east end (x 86-92).
   shapes.push(box('loft_parapet', 'loft', 'parapet', 'carved', 40, -68, 162, 86, -65.4, 163));
   // Chamber: the east-wall flight sits in a walled stairwell so the arena stays a closed duel.
-  shapes.push(box('chamber_stairwell_w', 'chamber', 'wall', 'stone_block', 85, -86, 163, 86, -66, 171));
+  // Meet the lower rail at the landing. The half-metre slit between
+  // them was narrower than a body but open from the top of the turn.
+  shapes.push(box('chamber_stairwell_w', 'chamber', 'wall', 'stone_block', 85, -86, 163, 86, -66, 172));
   shapes.push(box('chamber_flight_landing', 'chamber', 'floor', 'carved', 86, -86, 171, 92, -77, 176));
   shapes.push(box('chamber_flight2_rail', 'chamber', 'wall', 'stone_block', 76, -86, 171.5, 85, -76, 172));
   // Passage floor around the collapsing plate (x 40-44, z 108-112: the trap's own collider), the
