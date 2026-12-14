@@ -11,6 +11,7 @@ import { CaravanEvent } from './caravanEvent';
 import { EVACUATION_WRECK, RoadAftermaths, type EventOutcome, type GlassResidue } from './aftermath';
 import { wakeSample } from '../combat/wakes';
 import { requestSave } from '../rpg/save';
+import { PLAY_HALF } from '../world/zone';
 
 export interface ActiveHappening {
   id: string;
@@ -165,6 +166,10 @@ export class Happenings {
       this.caravan?.finish();
       this.caravan = null;
       this.active = null;
+    } else {
+      // A transient quest is excluded from the journal. Remember its site even
+      // when the player leaves before earning anything or crossing a checkpoint.
+      requestSave();
     }
   }
 
@@ -276,16 +281,18 @@ export class Happenings {
   }
 
   serialize(): unknown {
+    const a = this.active;
     return { v: 2, cooldowns: { ...this.cooldowns }, quiet: this.quiet, aftermath: this.remains.serialize(),
       unfinished: this.active?.id === 'caravan_attack' ? { site: this.active.site, arrived: !!this.caravan?.arrived } : null,
       unfinishedGlass: this.active?.id === 'glassfall' ? { site: this.active.site, glass: this.glassResidue() } : undefined,
+      passing: a && a.id !== 'caravan_attack' && a.id !== 'glassfall' ? { id: a.id, site: { ...a.site } } : undefined,
       intercept: this.intercept,
     };
   }
 
   deserialize(data: unknown): void {
     const d = data as { cooldowns?: Record<string, number>; quiet?: number; aftermath?: unknown; unfinished?: { site: Site; arrived: boolean };
-      unfinishedGlass?: { site: Site; glass: GlassResidue[] }; intercept?: CaravanIntercept } | null;
+      unfinishedGlass?: { site: Site; glass: GlassResidue[] }; passing?: { id: string; site: Site }; intercept?: CaravanIntercept } | null;
     this.cooldowns = {};
     for (const [k, v] of Object.entries(d?.cooldowns ?? {})) if (this.defs.has(k)) this.cooldowns[k] = Number(v) || 0;
     this.quiet = Math.max(60, Number(d?.quiet) || 0);
@@ -311,6 +318,17 @@ export class Happenings {
     if (g && Number.isFinite(g.site?.x) && Number.isFinite(g.site?.z) && Array.isArray(g.glass) && g.glass.length) {
       this.remains.add('glassfall', 'Glassfall', g.site, 'passed', false, g.glass);
       this.cooldowns.glassfall = this.defs.get('glassfall')!.cooldown;
+    }
+    // These encounters have gone by while the courier was away. A return
+    // visit can still find their traces, without a win or another invitation.
+    const p = d?.passing;
+    const def = p && this.defs.get(p.id);
+    if (p && def && def.id !== 'caravan_attack' && def.id !== 'glassfall' &&
+      Number.isFinite(p.site?.x) && Number.isFinite(p.site?.z) &&
+      Math.abs(p.site.x) <= PLAY_HALF && Math.abs(p.site.z) <= PLAY_HALF) {
+      this.remains.add(def.id, def.name, { x: p.site.x, z: p.site.z }, 'passed', false);
+      this.cooldowns[def.id] = def.cooldown;
+      this.quiet = Math.max(this.quiet, HAPPENING_PACING.gap);
     }
     G.weather?.setEvent?.('clear', 0);
   }

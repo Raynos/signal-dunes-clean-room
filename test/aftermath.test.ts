@@ -245,3 +245,29 @@ test('Glassfall warns before a real strike and preserves only cooled, struck gla
     Object.assign(G, previous);
   }
 });
+
+test('the Singer leaves a bank in reach on the inside of the boundary, even after a sprint away', () => {
+  Object.assign(G.motor.pos, { x: 238, z: 35 });
+  const singer = events.list().find(d => d.id === 'singer_surfaces')!;
+  expect(singer.site(G.motor.pos, 12, () => 0)).toBeNull();
+  const inward = singer.site(G.motor.pos, 12, () => .5)!;
+  expect(inward).toEqual({ x: 212, z: 35 });
+  expect(events.trigger(singer.id, inward)).toBe(true);
+  G.motor.pos.x = 137;
+  quests.update(.5);
+  expect(events.aftermath[0]).toMatchObject({ id: singer.id, outcome: 'cleared', site: inward });
+  expect(interact.useNearby('after_singer_surfaces')).toBe(false);
+  Object.assign(G.motor.pos, inward);
+  expect(interact.useNearby('after_singer_surfaces')).toBe(true);
+});
+
+test('an interrupted road event cannot impersonate a rescue or create a scale outside the map', () => {
+  for (const passing of [
+    { id: 'caravan_attack', site: SITE }, { id: 'glassfall', site: SITE },
+    { id: 'missing', site: SITE }, { id: 'singer_surfaces', site: { x: 268, z: 33 } },
+    { id: 'kite_migration', site: { x: 35, z: NaN } }, { id: 'raider_toll' },
+  ]) {
+    events.deserialize({ passing });
+    expect(events.aftermath).toHaveLength(0);
+  }
+});

@@ -45,6 +45,7 @@ afterAll(() => {
 
 function boot() {
   G.events = new Events();
+  G.interact = new Interactables();
   G.motor = { pos: new Vector3(-11, 0, 52), speed: 0 } as typeof G.motor;
   G.rpg = new Rpg();
   initQuests().registerSaves(registerSave);
@@ -451,5 +452,77 @@ for(const after of [false,true]) {
       gate.dispose();
       Object.assign(G,old);
     }
+  });
+}
+
+const passingEvents = [
+  { id: 'sandstorm_front', x: -117, z: 95, phase: 'storm', prop: 'rare_tracks', cue: 'storm_front' },
+  { id: 'singer_surfaces', x: -114, z: 89, phase: 'breach', prop: 'singer_wake', cue: 'singer_surface' },
+  { id: 'kite_migration', x: -198, z: -197, phase: 'swarm', prop: 'fallen_feather', cue: 'kite_migration' },
+  { id: 'raider_toll', x: 83, z: 39, phase: 'toll', prop: 'toll_rut', cue: 'raider_toll' },
+];
+
+for (const exit of ['clear', 'interrupt', 'continue'] as const) {
+  it.each(passingEvents)('returns once to $id after ' + exit, ({ id, x, z, phase, prop, cue }) => {
+    town(exit === 'clear');
+    const cues = vi.fn(), events = G.happenings, q = 'hap_' + id;
+    G.events.on('story:cue', cues);
+    const gold = G.rpg.gold, feathers = G.rpg.countItem('kite_feather');
+    G.motor.pos.set(x, 0, z + (phase === 'storm' ? 0 : phase === 'breach' ? 26 : 48));
+    expect(events.trigger(id, { x, z })).toBe(true);
+    expect(cues).toHaveBeenCalledWith({ id: 'happening:' + id, arg: x + ',' + z });
+    expect(cues).toHaveBeenCalledWith({ id: cue, arg: x + ',' + z });
+    expect(events.roadBlocked('east')).toBe(phase === 'toll');
+    if (phase === 'swarm' || phase === 'toll') {
+      expect(G.quests.currentStep(q)?.id).toBe(phase === 'swarm' ? 'approach' : 'reach');
+      G.motor.pos.set(x, 0, z + 8);
+    }
+    G.quests.update(phase === 'storm' ? 15.1 : .3);
+    expect(G.quests.currentStep(q)?.id).toBe(phase);
+    if (exit === 'continue') {
+      resume();
+    } else if (exit === 'interrupt') {
+      if (phase === 'storm') G.events.emit('player:died', {});
+      else if (phase === 'toll') {
+        G.motor.pos.set(-170, 0, 0);
+        events.update(.1);
+      } else G.quests.update(151);
+    } else if (phase === 'storm') {
+      G.quests.update(90.1);
+    } else if (phase === 'breach') {
+      G.events.emit('singer:hook', { phase: 'hooked' });
+    } else if (phase === 'swarm') {
+      guard('kite', 'another_flock', x,z);
+      for (let n = 0; n < 9; n++) guard('kite', q, x,z);
+      expect(events.active?.id).toBe(id);
+      guard('kite', q, x,z);
+    } else {
+      for (let n = 0; n < 6; n++) guard(n < 4 ? 'raider' : 'rider', q, x,z);
+      expect(events.roadBlocked('east')).toBe(true);
+      guard('raider_duelist', q + '_captain', x,z);
+      expect(cues).toHaveBeenCalledWith({ id: 'raider_toll_broken', arg: x + ',' + z });
+    }
+    const win = exit === 'clear', key = 'after_' + id;
+    expect(G.happenings.active).toBeNull();
+    expect(G.happenings.roadBlocked('east')).toBe(false);
+    expect(G.story.has('happening_wins:' + id)).toBe(win);
+    if (win) expect(G.rpg.gold).toBeGreaterThan(gold);
+    else expect(G.rpg.gold).toBe(gold);
+    const paid = G.rpg.gold;
+    resume();
+    const trail = G.happenings.aftermath.find(a => a.id === id);
+    expect(trail).toMatchObject({ outcome: win ? 'cleared' : 'passed', markers: [{x, z, kind: prop}] });
+    expect((G.happenings.serialize() as { cooldowns: Record<string, number> }).cooldowns[id]).toBeGreaterThan(0);
+    expect(G.interact.useNearby(key)).toBe(false);
+    G.motor.pos.set(x, 0, z + .9);
+    expect(G.interact.useNearby(key)).toBe(true);
+    resume();
+    expect(G.interact.has(key)).toBe(false);
+    expect(G.happenings.aftermath.find(a => a.id === id)?.recovery).toBe(1);
+    expect(G.rpg.gold).toBe(paid);
+    expect(G.rpg.countItem('kite_feather')).toBe(feathers + (phase === 'swarm' ? (win ? 5 : 1) : 0));
+    G.happenings.enabled = false;
+    G.happenings.update(trail!.seconds + .1);
+    expect(G.happenings.aftermath.some(a => a.id === id)).toBe(false);
   });
 }

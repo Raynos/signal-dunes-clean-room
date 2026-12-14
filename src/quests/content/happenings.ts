@@ -3,7 +3,7 @@
 
 import { G } from '../../core/g';
 import { catmullRom2 } from '../../core/math';
-import { BIOMES, ROADS, TOWN, type BiomeId } from '../../world/zone';
+import { BIOMES, PLAY_HALF, ROADS, TOWN, type BiomeId } from '../../world/zone';
 import type { Action, Cond, QuestDef } from '../types';
 import { happenGold, happenXp, optionalXp } from '../xp';
 import { caravanFlanks } from '../caravanEvent';
@@ -213,6 +213,8 @@ export const HAPPENINGS: HappeningDef[] = [
     site: (p, _l, rng) => {
       if (inTown(p, 30)) return null;
       const s = offset(p, rng, 26);
+      // Keep the crossing and its polished scale on the playable side of the rim.
+      if (Math.max(Math.abs(s.x), Math.abs(s.z)) > PLAY_HALF - 3) return null;
       return onLooseSand(p) && onLooseSand(s) ? s : null;
     },
     build: (s, lvl) => ({
