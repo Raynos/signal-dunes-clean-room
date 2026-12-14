@@ -1021,6 +1021,34 @@ MEDIA_SHOTS.push({
   }
 });
 
+// The directional change on the old southeast approach was less
+// than a second before the player ran past the save at full speed.
+MEDIA_SHOTS.push({
+  id:'proof/wayfarer',hour:'golden',keep:true,
+  sequence:['rise','crest','prompt','skin','spire'],
+  async setup(M,A){
+    A.story('main_03_first_voice:spire_fight');
+    A.place(-138,150,A.face(-138,150,-149.4,160.2));
+    await M.frames(9);
+  },
+  async take(key,M,A){
+    const g=A.g,fire=g.interact.get('rest_erg_runout');
+    const [x,z]=({rise:[-138,150],crest:[-144.5,155.8],prompt:[-149.15,158.35],
+      skin:[-149.15,158.35],spire:[-149.4,160.2]})[key];
+    const yaw=A.face(x,z,-153,163);
+    A.place(x,z,yaw);
+    if(key==='skin'){
+      M.cam({pos:[fire.x-.53,fire.gy+.88,fire.z-3.24],
+        at:[fire.x-1.19,fire.gy+.76,fire.z-.22],fov:M.v==='p'?59:48});
+    }else M.cam({yaw,pitch:key==='prompt'?-.27:-.12});
+    await M.step(22);
+    const reached=g.worldState.ergRestReached,canRest=fire.enabled();
+    if(key==='prompt'&&(!reached||!canRest))throw Error('Out of reach at the water flag');
+    if(key==='rise'&&(reached||canRest))throw Error('Early rest below the ridge');
+    return {reached,canRest,pos:g.motor.pos,fire:[fire.x,fire.gy,fire.z]};
+  },
+});
+
 // The first frame at the western lip of the Roost stopped rendering
 // during the portrait campaign. Trigger the public event here, look
 // into its clearing, then let the flock turn with the game clock.

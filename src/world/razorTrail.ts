@@ -15,7 +15,7 @@ export const RAZOR_WAYMARKS = [
 ] as const;
 
 /** The low contour from the Threadneedle runout to the bank above the Erg Spire. */
-export const ERG_RUNOUT = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149, 162], [-164, 179]] as const;
+export const ERG_RUNOUT = [[-128, 116], [-126, 125], [-128, 133], [-130.7, 141.9], [-138, 150], [-149.4, 160.2], [-164, 179]] as const;
 
 /** Stone showing through the lower bank where the Arch foot meets the old track. */
 export const THREADNEEDLE_TRAVERSE = [[-107.9,117.6],[-112.2,119.1],[-118.4,120.0],[-125.4,121.4]] as const;

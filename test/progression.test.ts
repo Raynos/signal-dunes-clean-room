@@ -625,6 +625,19 @@ test('the compass can follow a tagged Erg guard pulled out of the spire grounds'
   G.actors = null as unknown as typeof G.actors;
 });
 
+test('arriving from the cairns exposes the Erg fire before the courier runs past it',()=>{
+  const id='main_03_first_voice';
+  G.quests.register(MAIN_QUEST);
+  G.quests.deserialize({v:2,quests:[{id,stepId:'spire_fight',status:'active',prog:[0,0,0]}]});
+  G.motor.pos.set(-143.8,42,156.47);
+  G.quests.update(.3);
+  expect(G.quests.objectiveDone(id,0)).toBe(false);
+  G.motor.pos.set(ERG_REST.x+1,43,ERG_REST.z-1.85);
+  G.quests.update(.3);
+  expect(G.quests.objectiveDone(id,0)).toBe(true);
+  expect(G.quests.objectiveDone(id,1)).toBe(false);
+});
+
 test('the Erg fire requires reaching the spire and waiting until the guards lose interest', () => {
   const id = 'main_03_first_voice';
   G.quests.register(MAIN_QUEST);

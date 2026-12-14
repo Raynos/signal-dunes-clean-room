@@ -283,7 +283,9 @@ const ch3: QuestDef = {
         { do: 'spawn', enemy: 'burrower', count: 1, x: SPIRE.erg.x + 4, z: SPIRE.erg.z + 14, r: 6, level: 4, tag: 'ms03_guard', near: 90, aggro: false },
       ],
       objectives: [
-        { type: 'reach', at: { poi: 'spire_erg', r: 40 }, text: 'Reach the Erg Spire' },
+        // Include the approach to the wayfarer's fire (44.7 m from
+        // the spire). The guards still have to be clear to rest.
+        { type: 'reach', at: { poi: 'spire_erg', r: 48 }, text: 'Reach the Erg Spire' },
         { type: 'kill', tag: 'ms03_guard', count: 6, area: { x: SPIRE.erg.x, z: SPIRE.erg.z, r: 60 }, text: 'Clear the spire grounds' },
         interact('erg_foundation', 'Expose the buried keyway', ERG_KEYWAY.pry.x, ERG_KEYWAY.pry.z),
       ],

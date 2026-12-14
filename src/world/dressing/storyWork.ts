@@ -51,9 +51,10 @@ function stretch(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void {
 function skinPack(batch: Batch, scale: number): void {
   const bag = latheGeo([[0,-0.5],[0.21,-0.48],[0.35,-0.34],[0.4,-0.06],[0.39,0.12],[0.32,0.22],[0.18,0.26],[0.13,0.34],[0,0.35]], 28);
   batch.add(bag, M(0, 0, 0, 0.3, 0, 0, [scale * 0.67, scale, scale * 1.13]), HIDE);
-  for (const [a, b] of [[0.05, 0.165], [-0.25, 0.19]]) {
-    const strap = new THREE.TorusGeometry(b * scale * 2, 0.018 * scale, 5, 25);
-    batch.add(strap, M(0, a * scale, 0, 0, Math.PI / 2, 0, [0.69, 1.18, 1]), HEMP_PROP);
+  // Follow the same elliptical section and turn as the hide.
+  for (const [a, r] of [[.05,.398],[-.25,.371],[.285,.172]]) {
+    const strap = new THREE.TorusGeometry(r * scale, .018 * scale, 5, 25);
+    batch.add(strap, M(0, a * scale, 0, .3, Math.PI / 2, 0, [.67, 1.13, 1]), HEMP_PROP);
     strap.dispose();
   }
   for (let i = 0; i < 10; i++) {
@@ -62,6 +63,55 @@ function skinPack(batch: Batch, scale: number): void {
     batch.beam(-0.021 * scale, y, z, 0.021 * scale, y + 0.029 * scale, z, 0.01 * scale, HEMP_PROP);
   }
   batch.cyl(0, 0.29 * scale, 0, 0.090 * scale, 0.12 * scale, 0.09 * scale, { ...WOOD, seg: 12 });
+}
+
+// One of Lastwater's delivery skins hangs from the crosspiece. Its
+// two wet-blue tails are visible above the ridge before the coals.
+function wayfarersFire(parent:THREE.Object3D){
+  const area=new Area('Erg wayfarer’s fire',348,DUST.sand);
+  const {x,z}=ERG_REST;
+  campfire(area,x,z,true);
+  const b=area.props,px=x-1.15,pz=z-.36,py=h(px,pz);
+  b.frame(px,py,pz,-.62,()=>{
+    for(let i=0;i<5;i++){
+      const r=.43-i*.057;
+      wreckStone(b,-.08+.045*Math.sin(4*i),-.14+i*.122,-.06+.07*Math.cos(i),r,.165,.84,328+i*13,
+        {color:i%2?0x957358:0xc4a787,ground:py,slate:true});
+    }
+    b.beam(0,-.08,0,-.14,2.74,0,.063,{...WOOD,t2:.043,round:true});
+    b.beam(-.7,1.69,.04,.26,1.8,.04,.038,{...WOOD,round:true});
+    b.beam(-.53,1.67,.05,-.07,1.29,.05,.024,{...WOOD,round:true});
+    for(const y of [.53,.62,1.72,1.765,1.81,2.09,2.58,2.64]){
+      b.cyl(-y*.051,y,0,.073,.076,.032,{...HEMP_PROP,seg:9});
+    }
+    const buckle=new THREE.TorusGeometry(.103,.018,5,17);
+    b.add(buckle,M(-.14,2.82,0),{...IRON,color:PAL.brass});
+    buckle.dispose();
+    for(const side of [-1,1]){
+      b.beam(-.56,1.71,.04,-.54+side*.09,1.18,.04,.013,{...HEMP_PROP,round:true});
+    }
+    b.frame(-.54,1.04,.04,-.99,()=>skinPack(b,.64));
+    // The split runs to the striped seam. Pleats catch alternating
+    // sun and sky as the long ends roll over each other in the wind.
+    for(let j=0;j<2;j++){
+      const y=2.59-j*.28,len=j===0?1.43:1.08;
+      const strip=sheetGeo(p(-.13,y,0),p(-.13-len,y-.1-j*.12,.28),
+        p(-.1-len,y-.24-j*.16,.31),p(-.11,y-.275,0),16,4,{sag:.032,scallop:.025});
+      const pos=strip.getAttribute('position'),color=strip.getAttribute('color');
+      const c=new THREE.Color();
+      for(let i=0;i<pos.count;i++){
+        const u=(i%17)/16, v=Math.floor(i/17)/4;
+        pos.setZ(i,pos.getZ(i)+Math.sin(13*u+j+v)*.107*u);
+        pos.setY(i,pos.getY(i)+Math.sin(8*u+v+j*.45)*.104*u);
+        c.setHex(i%17===3||i%17===13?PAL.cream:i%17===4||i%17===14?PAL.saffron:j?0x19747e:0x1d4771);
+        color.setXYZ(i,c.r,c.g,c.b);
+      }
+      strip.computeVertexNormals();strip.computeBoundingBox();
+      b.add(strip,null,{surf:S.CLOTH,ground:null,double:true,sway:localX=>Math.max(0,(-.13-localX)*.67)});
+      strip.dispose();
+    }
+  });
+  return area.finish(parent);
 }
 
 export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, world: WorldScript): (dt: number) => void {
@@ -123,17 +173,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
       cloth.dispose();
     }
   });
-  const rest = new Area('Erg wayfarer’s fire', 348, DUST.sand);
-  campfire(rest, ERG_REST.x, ERG_REST.z, true);
-  rest.props.frame(ERG_REST.x - 1, h(ERG_REST.x - 1, ERG_REST.z), ERG_REST.z, -0.18, () => {
-    for (let i = 0; i < 4; i++) {
-      rest.props.box(-0.23 + Math.sin(i * 1.8) * 0.16, 0.06 + 0.105 * i, -0.41 + 0.29 * (i % 2),
-        0.53 - 0.074 * i, 0.18, 0.81 - 0.1 * i,
-        { surf: S.STONE, color: 0x9b7b5d, color2: 0x644d3c, ground: null, taper: 0.16, ry: i * 0.52 });
-    }
-  });
-  const fire = rest.finish(mesh);
-  fire.visible = false;
+  const fire=wayfarersFire(mesh);
   const makeHandLamp = (lit: boolean) => prop(mesh, lit ? 'lamp keeper’s lit lantern' : 'lamp keeper’s unlit lantern', (b) => {
     if (lit) lanternBody(b, 0, -0.43, 0, 0.78);
     else {
@@ -187,7 +227,9 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
     lead.update(dt);
     braid.update(eye);
     scoutCord.visible = world.canReturnToUzur;
-    fire.visible = world.ergRestReached;
+    // The hearth and water flag stand here before the guards are
+    // cleared. The event only changes permission to take a rest.
+    fire.visible = cairns.visible;
     const d = life.delivery;
     const lamp = life.nightLamp.lit ? nightLamp : dayLamp;
     nightLamp.visible = life.nightLamp.visible && life.nightLamp.lit;
