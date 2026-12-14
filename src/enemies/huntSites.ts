@@ -5,6 +5,7 @@ import { G } from '../core/g';
 import { addStaticGeometry } from '../core/physics';
 import { Area, DUST, M, S, boulder, curve, sheetGeo, tubeGeo } from '../world/dressing/kit';
 import { PAL } from '../world/dressing/furniture';
+import { postSpacing, registerTrestles } from '../world/trestles';
 import { stageDeck } from '../world/dressing/redStandard';
 
 export const TONGUE = { x: -64, z: 203 };
@@ -135,10 +136,11 @@ function pillars(a: Area) {
 function shade(a: Area, p: Post) {
   const b = a.props, { x, z, yaw, h } = p;
   const y = a.h(x, z);
+  registerTrestles(G.physics,x,y,z,yaw,h);
   b.frame(x, y, z, yaw, () => {
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) {
-        const i = side * 1.63, j = end * 0.92;
+        const i = side * postSpacing.halfWidth, j = end * postSpacing.halfDepth;
         b.cyl(i, -1.3, j, 0.113, 0.18, h + 1.7, { seg: 7, surf: S.WOOD, ground: y, color: PAL.woodDark, color2: PAL.wood });
         a.post(x + i * Math.cos(yaw) + j * Math.sin(yaw), y - 1.3, z - i * Math.sin(yaw) + j * Math.cos(yaw), h + 1.7, 0.15);
       }

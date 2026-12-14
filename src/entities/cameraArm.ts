@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Ball } from '@dimforge/rapier3d-compat';
 import { G } from '../core/g';
+import { trestleReach } from '../world/trestles';
 import { QUERY_WORLD } from '../core/physics';
 import { clamp, damp, smoothstep } from '../core/math';
 
@@ -60,7 +61,8 @@ export class CameraArm {
     if (dist<.0001 || !this.lens) return dist;
     delta.multiplyScalar(1/dist);
     const hit = G.physics.castShape(start,rotation,delta,this.lens,.012,dist,false,undefined,QUERY_WORLD);
-    return hit ? Math.max(0,hit.time_of_impact-.04) : dist;
+    const solid=hit ? Math.max(0,hit.time_of_impact-.04) : dist;
+    return trestleReach(G.physics,start,delta,solid);
   }
 
   private blocked(p: THREE.Vector3) {

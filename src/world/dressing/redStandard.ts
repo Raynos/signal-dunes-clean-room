@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { type Batch, type Area, M, S, tubeGeo } from './kit';
 import { mulberry32 } from '../../core/math';
 import { oilLantern } from './lastwaterFixtures';
+import { postSpacing } from '../trestles';
 import { plank } from './wreckWood';
 import { loomPanel } from './shelter';
 
@@ -103,16 +104,17 @@ export function stageDeck(b:Batch,h:number,rand:()=>number){
     for(const z of [-.92,.92])b.cyl(x,h-.01,z,.027,.027,.024,{...iron,seg:6,close:true});
   }
   plank(b,[-2.024,h-.188,-1.396],[2.024,h-.188,-1.396],[0,0,-1],.233,.102,0x52271d,3314);
+  const {halfWidth,halfDepth}=postSpacing;
   for(const side of [-1,1]){
-    const x=1.63*side;
-    for(const j of [-.92,.92]){
+    const x=halfWidth*side;
+    for(const j of [-halfDepth,halfDepth]){
       lashPost(b,x,h-.54,j,.141,4,true);
       lashPost(b,x,.48+.077*side,j,.171,3);
       b.cyl(x,h+.344,j,.114,.133,.084,{...brass,seg:8});
       b.cyl(x,h+.408,j,.018,.106,.155,{...iron,seg:7});
     }
-    b.beam(x,.41,-.92,x,h-.273,.92,.078,timber);
-    b.beam(x,.41,.92,x,h-.273,-.92,.078,timber);
+    b.beam(x,.41,-halfDepth,x,h-.273,halfDepth,.078,timber);
+    b.beam(x,.41,halfDepth,x,h-.273,-halfDepth,.078,timber);
     b.beam(x,h-.95,-.92,x,h-.192,-1.447,.081,cap);
     b.beam(x,h-.789,-1.27,x,h-.216,-1.27,.024,iron);
   }
