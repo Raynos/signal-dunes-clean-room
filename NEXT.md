@@ -4,6 +4,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[The two walls at Red Gate](docs/look/critic/r36/toll.jpg) · [Three versions of the charge](docs/look/critic/r36/line.jpg) · [Trestles and grapple ring](docs/look/critic/r36/shoes.jpg) · [Tests](docs/look/critic/r36/README.md)
+
+Through `e9ba6cf` the road carries the toll from Rusk’s notice. Watch the red cloth and his bridle go through the light, then try the roof approach. The lamps and the painted string cleared the rider in both recorded night layouts. Try reversing the turn by hand near the posts in a storm.
+
 [Two moving ribs](docs/look/critic/r35/across.jpg) · [One closing window](docs/look/critic/r35/vent.jpg) · [Hold still or step out](docs/look/critic/r35/rain.jpg) · [Measured shots](docs/look/critic/r35/README.md)
 
 Through `1a2a437` aim for the pale centre across the open chest. Watch the blue drain from the tips. On the sand move when the stones rise. The close view now keeps the held reticle clear. Test whether someone new recognises the end of the opening and steps free on hearing the lift.

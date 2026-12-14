@@ -23,3 +23,11 @@ node tools/look/lenses.mjs --session toll --out shots/toll --views d --pair --pr
 node tools/look/lenses.mjs --session lamps --out shots/lamps --views p,l,d --pair --profile play/redGate play/gate-step
 pnpm exec vitest run --maxWorkers=1 test/firelight.test.ts test/trestles.test.ts test/hunts.test.ts test/gate-duel.test.ts
 ```
+
+## At the foot of the stage
+
+![The bank, ring and two lamps before and after](shoes.jpg)
+
+The same three held views on `909b4c0` and `e9ba6cf`. Both metal straps share the diamond under the grapple point. The stain in the soil follows the frame used to place the four posts. In `test/hunts.test.ts`, check each vertex of the new broken course against the terrain and the centre of the road. Every chip stays outside a 2.7 m half-width and under .19 m above its own ground sample. The gate uses the same collision geometry.
+
+In the two phone layouts of `play/gate` the courier landed on the roof at tick 56, then earned the optional unseat at ticks 540 and 486. On `play/gate-step` both kept 410 health, with .229 and .247 m minimum gaps in the cage test. Timing of the strike can vary between runs. All 92 checks across the hunt, bracket, lights, duel and save files passed, as did type checking.
