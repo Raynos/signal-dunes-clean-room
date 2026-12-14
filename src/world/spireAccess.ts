@@ -1,3 +1,4 @@
+import type { G } from '../core/g';
 import { ERG_KEYWAY, MASSIFS, POI } from './zone';
 
 export const SPIRE_PLATFORM_RISE = 0.9;
@@ -24,6 +25,8 @@ export const ERG_ACCESS = access('spire_erg', Math.atan2(
 
 /** The live prompt, steps and compass share each stair and its visible bronze socket. */
 export const MARROW_ACCESS = access('spire_wormgrave', 2.6, 17, 0.27);
+/** Only a world with the solid stair has a landing. Its height comes from the site builder. */
+export const marrowLandings = new WeakMap<typeof G.physics, number>();
 export const GLASS_ACCESS = access('spire_glass', 3.9, 5, 0.21);
 export const HIGH_ACCESS = access('spire_redwall', 5.2, 6, 0.185);
 export const SPIRE_ACCESSES: readonly SpireAccess[] = [MARROW_ACCESS, GLASS_ACCESS, HIGH_ACCESS];

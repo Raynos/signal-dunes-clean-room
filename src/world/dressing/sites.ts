@@ -11,7 +11,7 @@ import { sinkScreen } from './sinkStair';
 import { sinkRim } from './sink';
 import { dryingRack } from './fossil';
 import { groundingRod } from './groundingRod';
-import { ERG_ACCESS, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
+import { ERG_ACCESS, MARROW_ACCESS, marrowLandings, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
 import { POI, ROADS } from '../zone';
 import { CRADLE_CAIRNS } from '../cradleDraw';
 import { WRECK_WATER_CART } from '../wreckOpening';
@@ -253,6 +253,7 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
     const y = spireBase(access, land);
     spire(A, access, y + 0.4);
     if (access.steps > 0) spireStair(A, access, y);
+    if (access === MARROW_ACCESS) marrowLandings.set(G.physics, y + SPIRE_PLATFORM_RISE);
     return { id, update: resonator(parent,access,y+.4) };
   });
 

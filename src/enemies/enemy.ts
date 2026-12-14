@@ -17,7 +17,8 @@ import { MASSIFS } from '../world/zone';
 import { enemyStats, type EnemyStats, type Rank } from '../rpg/enemyStats';
 import { levelDeltaMult } from '../rpg/curves';
 import { POISE_DECAY } from '../rpg/combatMath';
-import { inView, onFirstRoad, protectedRide, readingDialogue, sleepingHunt, WRECK } from './director';
+import { climbMarrow, marrowBlocked, marrowCover, marrowFloor, underMarrow } from './marrow';
+import { MARROW_HOLD, inView, onFirstRoad, protectedRide, readingDialogue, sleepingHunt, WRECK } from './director';
 import { abortToken, releaseToken, tryToken, type TokenKind } from './tokens';
 import {
   ctx, enemies, fx, inBounds, inWater, inSleeper, inTownKeepOut, massifAt, massifNear, refreshCtx, rnd, rndRange, telegraph, yawTo,
@@ -689,6 +690,7 @@ export class Enemy extends Actor {
         if (ang > a.arc * 0.5 + Math.atan2(ctx.pRadius, d)) return false;
       }
     }
+    if (this.tag === MARROW_HOLD && marrowCover(this, ctx.px, ctx.py, ctx.pz)) return false;
     // The body entered the sweep. A dodge spends this contact just as a hit
     // would. It cannot catch the player on a later frame of the same edge.
     this.hitPlayer(a.mult, a.kind, a.knockback, a.pStagger);
@@ -867,6 +869,7 @@ export class Enemy extends Actor {
         this.faceYaw = this.tyaw;
         return;
       }
+      if (this.tag === MARROW_HOLD && climbMarrow(this, ctx.px, ctx.pz)) return;
       this.brain.fight(this, dt);
     } else {
       this.returnT += dt;
@@ -1081,7 +1084,7 @@ export class Enemy extends Actor {
       if (this.altitude === 0) fx('sand_burst', this.pos.x, this.groundY, this.pos.z, 1.2);
     }
     this.buried = Math.max(0, this.buried - dt * 3);
-    this.snapGround();
+    this.snapGround(dt);
     this.act = 'die';
     this.actT = clamp01(this.deadT / 1.2);
     this.pose.telegraph = 0;
@@ -1144,7 +1147,7 @@ export class Enemy extends Actor {
       }
     }
     if (mx !== 0 || mz !== 0) this.applyMove(mx, mz);
-    this.snapGround();
+    this.snapGround(dt);
 
     // Facing
     let target = this.faceYaw;
@@ -1197,6 +1200,7 @@ export class Enemy extends Actor {
   /** Can this enemy step from (fx, fz) to (x, z)? */
   canStand(x: number, z: number, fx: number, fz: number): boolean {
     if (this.brain.blocked?.(this, x, z)) return false;
+    if (this.tag === MARROW_HOLD && marrowBlocked(this, x, z)) return false;
     if (!inBounds(x, z, 2)) return false;
     if (inTownKeepOut(x, z)) return false;
     if (this.groundMode === 'ray') return this.canStandRay(x, z, fx, fz);
@@ -1212,6 +1216,7 @@ export class Enemy extends Actor {
     if (this.flyer) return true;
     const h = this.surf(x, z);
     const rise = h - this.surf(fx, fz);
+    if (this.tag === MARROW_HOLD && underMarrow(x, z)) return rise <= 0.42;
     if (rise > 0.02) {
       const step = Math.hypot(x - fx, z - fz);
       if (rise > this.maxStepUp * step + 0.02) return false;
@@ -1226,7 +1231,10 @@ export class Enemy extends Actor {
    */
   surf(x: number, z: number): number {
     const t = G.terrain ? G.terrain.heightAt(x, z) : 0;
-    if (this.mesa < 0) return t + (G.wakes?.heightAt(x, z) ?? 0);
+    if (this.mesa < 0) {
+      const sand = t + (G.wakes?.heightAt(x, z) ?? 0);
+      return this.tag === MARROW_HOLD ? marrowFloor(x, z, sand) : sand;
+    }
     const m = MASSIFS[this.mesa];
     return massifD(m, x, z) < 0.97 ? Math.max(t, massifTopY(m, x, z)) : t;
   }
@@ -1251,12 +1259,20 @@ export class Enemy extends Actor {
     return h.hit ? h.y : this.groundY - 9;
   }
 
-  snapGround(): void {
+  snapGround(dt = 0): void {
     if (this.groundMode === 'ray') {
       const gy = this.rayGround(this.pos.x, this.pos.z, this.groundY + 1.2);
       if (gy > this.groundY - 8) this.groundY = gy;
     } else if (G.terrain) {
-      this.groundY = this.surf(this.pos.x, this.pos.z);
+      let y = this.surf(this.pos.x, this.pos.z);
+      // Follow the small treads. A knock off the high side takes time to land.
+      if (this.tag === MARROW_HOLD && !this.flyer && dt > 0 && (this.bs.dropSpeed || this.groundY - y > .45)) {
+        const speed = (this.bs.dropSpeed ?? 0) + 24 * dt;
+        const falling = this.groundY - speed * dt;
+        this.bs.dropSpeed = falling > y ? speed : 0;
+        y = Math.max(y, falling);
+      }
+      this.groundY = y;
     }
     this.pos.y = this.groundY + this.altitude;
   }

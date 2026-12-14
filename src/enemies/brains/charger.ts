@@ -5,6 +5,7 @@
 // comes again before it tires.
 
 import type { Combat } from '../../combat/combat';
+import { MARROW_HOLD } from '../director';
 import { G } from '../../core/g';
 import { SALT_PILLARS } from '../huntSites';
 import type { AttackDef, Brain, Enemy } from '../enemy';
@@ -93,7 +94,8 @@ export const chargerBrain: Brain = {
       e.moveTo(ctx.px + (ax / l) * 12, ctx.pz + (az / l) * 12, e.stats.walk * 1.2, 1);
       e.facePlayer(3);
     } else if (d > tr - 2) {
-      e.moveTo(ctx.px, ctx.pz, e.stats.run * 0.7, 1);
+      // Reach the hold before the next wave arrives. The charge keeps its usual windup and speed.
+      e.moveTo(ctx.px, ctx.pz, e.stats.run * (e.tag === MARROW_HOLD ? 1 : .7), 1);
     } else {
       e.ring(12, e.stats.walk, 0.25);
       if (rnd() < dt * 0.15) e.startBusy('taunt', 'taunt', 0.8);
