@@ -645,6 +645,13 @@ async function step(s) {
   const tag = huntBarbs ? 'ms04_rib' : kill?.tag;
   const target = s.enemy.find((e) => tag ? e.tag === tag : codes.some((code) => e.codes.includes(code)) && e.d < 47);
   const threats = s.enemy.filter((e) => e.d < 8 && s.inCombat && s.step !== 'razor');
+  // The bull breaks contact between passes. Keep moving toward the
+  // Red Gate scout instead of following it back across the salt.
+  if (s.step === 'kesh' && s.route?.next && s.pin && dist(s,s.pin)>8) {
+    if (s.lock && await phone.pad('lock')) { await delay(115); return; }
+    await drive(s,s.route.next,580,s.grounded ? 'dash' : '');
+    return;
+  }
   if (s.step === 'cores' && target) {
     const golems = s.enemy.filter((e) => e.codes.includes('golem') && e.d < 33).sort((a, b) => a.hp - b.hp || a.d - b.d);
     if (golems.length) { await fightGolem(s, golems[0]); return; }
