@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Solid } from '../../render/occlusion';
 import { carpet, loomPanel, pitch } from './shelter';
-import { cargoCase as crate } from './cargo';
+import { cargoCase as crate, sack } from './cargo';
 import { Area, Batch, M, S, boxGeo, curve, cylGeo, latheGeo, panelGrid, sheetGeo, tubeGeo, rnd } from './kit';
 import { mulberry32, type Rng } from '../../core/math';
 import { earthenware } from './lastwaterCeramics';
@@ -259,11 +259,7 @@ export function potCluster(A: Area, x: number, z: number, n: number, spread = 0.
   }
 }
 
-export { crate };
-
-export function sack(b: Batch, x: number, y: number, z: number, s: number, ry: number, color: number = 0xb89c6a) {
-  b.add(latheGeo([[0, 0], [0.3, 0.02], [0.36, 0.2], [0.3, 0.42], [0.14, 0.52], [0.16, 0.6], [0, 0.58]], 8), M(x, y, z, ry, 0, 0, [s, s * 0.9, s * 0.8]), { color, surf: S.CLOTH, ao: 0.35, tint: 0.12 });
-}
+export { crate, sack };
 
 export function barrel(b: Batch, x: number, y: number, z: number, s = 1) {
   b.add(latheGeo([[0, 0], [0.26, 0], [0.31, 0.3], [0.31, 0.5], [0.26, 0.8], [0, 0.8]], 10), M(x, y, z, 0, 0, 0, s), { color: PAL.wood, surf: S.WOOD, ao: 0.3, tint: 0.12 });

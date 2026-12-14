@@ -16,8 +16,9 @@ import { massifD } from '../height';
 import { Area, Batch, M, S, DUST, boxGeo, curve, latheGeo, sheetGeo, tubeGeo } from './kit';
 import {
   PAL, awning, banner, barrel, bunting, campfire, cart, crate, fence, goods, house, ladder, lampPost, lanternBody,
-  palm, pot, potCluster, rack, rug, sack, signpost, stall, trough,
+  palm, pot, potCluster, rack, rug, signpost, stall, trough,
 } from './furniture';
+import { gateKitchen, KITCHEN } from './gateKitchen';
 import { waterCourt } from './lastwaterCourt';
 import { wellSteps } from './wellSteps';
 import { sowBank } from './reedBed';
@@ -372,8 +373,8 @@ export function buildTown(parent: THREE.Object3D): Area {
   goods(A, -14.2, -8.6, 3, 0.7);
   archiveInkStocks(A);
   rug(A, -22.9, 2.0, 1.6, 2.2, W, [0x885541, 0xb69361]);
-  campfire(A, 14.2, 10.6, true);
-  for (let i = 0; i < 3; i++) sack(b, 13.2 + Math.cos(i * 2.1) * 1.4, A.h(13.2, 10.6), 10.6 + Math.sin(i * 2.1) * 1.4, 1, i);
+  campfire(A, KITCHEN.x, KITCHEN.z, true);
+  gateKitchen(A);
   crate(b, -7.2, A.h(-7.2, 23.4), 23.4, 0.6, 0.3);
 
   dressChute(A.props);

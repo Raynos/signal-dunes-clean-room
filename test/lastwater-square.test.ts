@@ -1,6 +1,7 @@
 import { MeshBasicMaterial, Vector3 } from 'three';
 import { expect, it } from 'vitest';
-import { Batch, S } from '../src/world/dressing/kit';
+import { Area, Batch, S } from '../src/world/dressing/kit';
+import { bundles, KITCHEN, gateKitchen } from '../src/world/dressing/gateKitchen';
 import { waterCourt } from '../src/world/dressing/lastwaterCourt';
 import { TerrainData } from '../src/world/height';
 import { POOL } from '../src/world/zone';
@@ -72,4 +73,22 @@ it('beds the four radial paths in the land above the steps and below the feet',(
     expect(count[1]).toBeGreaterThan(640);
     expect(b.rng()).toBe(new Batch(101).rng());
   }finally{mesh.geometry.dispose();material.dispose();}
+});
+
+it('keeps the three loads beyond the fire stones on their own ground',()=>{
+  const terrain=new TerrainData();
+  const A=new Area('cook',101,0xfff), expected=new Batch(101);
+  const feet: number[][]=[];
+  A.h=(x,z)=>{ feet.push([x,z]);return terrain.heightAt(x,z); };
+  gateKitchen(A);
+  for(const a of bundles){
+    expected.rng();
+    expect(feet).toContainEqual([a.x,a.z]);
+    expect(Math.hypot(a.x-KITCHEN.x,a.z-KITCHEN.z)-a.scale*.36).toBeGreaterThan(1.03);
+    for(const b of bundles)if(b!==a){
+      expect(Math.hypot(a.x-b.x,a.z-b.z)).toBeGreaterThan((a.scale+b.scale)*.36);
+    }
+  }
+  expect(A.props.rng()).toBe(expected.rng());
+  expect(A.props.icount/3).toBeLessThan(2400);
 });

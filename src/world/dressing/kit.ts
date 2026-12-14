@@ -576,6 +576,20 @@ ${market ? 'uniform sampler2D uMarket; uniform float uMarketBase; uniform vec3 u
     float thru = max(dot(-wN, uSunDir), 0.0) * terrainShadow(wp, wp.y - 0.4);
     totalEmissiveRadiance += c * uSunColor * thru * 0.34;
     dustK = 0.25;
+    if(vPUv.x>2047.){
+      vec2 yard=vec2((vPUv.x-2048.)*4.,vPUv.y);
+      vec4 thread=texture2D(uNoiseTex,yard*vec2(2.1,9.7));
+      float rate=1.-smoothstep(.008,.047,fwidth(yard.y));
+      float stripe=abs(yard.y-.385+.015*(thread.a-.5));
+      float seam=abs(fract(yard.x+.5)-.5);
+      float stitch=smoothstep(.41,.7,sin(yard.y*198.))*(1.-smoothstep(.016,.039,seam));
+      float dye=1.-smoothstep(.009,.023,min(stripe,abs(stripe-.047)));
+      c=mix(c,c*vec3(.12,.27,.43),.81*dye);
+      c*=.79+.33*thread.r+.38*(thread.b-.52)*rate;
+      c*=.76+.24*smoothstep(.012,.055,seam);
+      c+=vec3(.19,.123,.056)*stitch*rate;
+      dustK=.1;
+    }
   } else if (st < 5.5) {
     // metal: dark diffuse and a hard sun glint
     if(vPUv.x>1023.) {
