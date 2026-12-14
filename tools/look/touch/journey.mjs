@@ -441,6 +441,15 @@ async function step(s) {
     return;
   }
   if (s.step === 'mount') { await mount(s); return; }
+  // Crossing the narrow pen at a trot overshoots the middle waypoint
+  // before the next touch. Walk up the centre and then through the gate.
+  if (s.step === 'razor' && s.rider && /^(Line up with Hask|Walk Patience through)/.test(s.route?.next.name ?? '')) {
+    const to = s.route.next;
+    const turn = wrapped(direction(s, to) - s.cam);
+    const pressure = dist(s, to) < 2.2 ? .37 : .50;
+    await phone.walk(-Math.sin(turn) * pressure, Math.cos(turn) * pressure, 280);
+    return;
+  }
   if (s.step === 'razor' && s.rider && /^Dismount/.test(s.route?.next.name ?? '')) {
     await delay(280);
     const direct = await phone.pad('interact');
