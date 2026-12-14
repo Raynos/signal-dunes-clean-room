@@ -67,6 +67,10 @@ body[data-startup="covered"] #ui { visibility: hidden; }
 .arrival-title cite em { font-style: normal; }
 .arrival-foot { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 280px); justify-content: space-between; gap: 25px; align-items: end; }
 .arrival-foot p { margin: 0; }
+/* Keep the toy beside the wagon, clear of the courier's feet. */
+@media (min-aspect-ratio: 3/4) {
+  .arrival-foot { width: min(100%, 59vw); }
+}
 .arrival-status { min-height: 55px; }
 .arrival-status [data-boot-stage] { color: var(--cream); font-size: 12px; letter-spacing: .13em; text-transform: uppercase; font-weight: 650; }
 .arrival-status [data-boot-tip] { line-height: 1.4; font-size: 12px; color: #eedecb; }
@@ -87,12 +91,12 @@ body[data-startup="covered"] #ui { visibility: hidden; }
   .arrival { --edge: clamp(23px, 7.4vw, 45px); padding-top: max(26px, calc(env(safe-area-inset-top) + 16px)); }
   .arrival::after { background: linear-gradient(180deg, #101925a6 0%, #11192643 38%, #161c2710 51%, #111927d9 81%, #111927f5 100%); }
   .arrival-view img { object-position: 56% center; }
-  .arrival-title { align-self: start; padding-top: clamp(40px, 10vh, 120px); }
+  .arrival-title { align-self: start; padding-top: clamp(14px, 4vh, 78px); }
   .arrival-title p { font-size: 10px; margin-bottom: 12px; }
-  .arrival-title h1 { font-size: clamp(76px, 25vw, 152px); }
-  .arrival-title blockquote { margin: 25px 0 7px; max-width: 235px; text-shadow: 0 2px 5px #111927; }
+  .arrival-title h1 { font-size: clamp(64px, min(25vw, 10.4vh), 152px); }
+  .arrival-title blockquote { margin: 17px 0 5px; max-width: 263px; font-size: clamp(16px, 2.1vh, 19px); text-shadow: 0 2px 5px #111927; }
   .arrival-title cite { text-shadow: 0 2px 5px #111927; }
-  .arrival-foot { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .arrival-foot { width: 100%; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .arrival-status { grid-row: 2; }
   .arrival-drift { justify-self: stretch; }
   .arrival-masthead .signal-seal { font-size: 40px; }
@@ -103,7 +107,7 @@ body[data-startup="covered"] #ui { visibility: hidden; }
   .arrival-title { padding: 8px 0; }
   .arrival-title h1 { font-size: clamp(62px, 18vh, 100px); }
   .arrival-title blockquote { margin-top: 15px; }
-  .arrival-foot { grid-template-columns: minmax(0, 300px) minmax(0, 230px); }
+  .arrival-foot { grid-template-columns: minmax(0, 300px) minmax(132px, 23vw); gap: 12px; width: 58vw; }
   .arrival-drift canvas { height: 54px; }
 }
 @media (prefers-reduced-motion: reduce) { .arrival, .arrival-progress i { transition: none; } }
