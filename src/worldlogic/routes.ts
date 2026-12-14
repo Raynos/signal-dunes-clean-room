@@ -19,13 +19,14 @@ import {
 import { ROOST, ROOST_LEE_DECKS, ROOST_LEE_HALF_WIDTH, ROOST_LEE_LIP, ROOST_LEE_TOE, roostLeeDistance, roostLeePoint } from '../world/roostDescent';
 import { MIRROR_RADIUS, WELL_RADIUS, waterLevel } from '../world/waterLevel';
 import { PEN } from '../mounts/data';
+import { raceTurns } from '../world/dryRun';
 import { CRADLE_DRAW } from '../world/cradleDraw';
 import { UNDERTOW_MARKS, UNDERTOW_TURNS } from '../world/undertow';
 import { ERG_HAULWAY } from '../world/ergHaulway';
 import { WELL_ENTRY, WELL_TREAD } from '../world/wellLanding';
 import { floorAt, type Floor as RouteFloor } from '../dungeon/floors';
 export { floorAt, type RouteFloor };
-export interface RoutePin { x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
+export interface RoutePin { raceGate?: number; x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
 export interface RoutePoint extends RoutePin { y: number; floor: RouteFloor }
 export interface RouteView {
   next: RoutePoint;
@@ -214,6 +215,14 @@ export class Routes {
     const origin = mounted ? G.camels?.mounted?.pos ?? m : m;
     const from = locate({ x: origin.x, y: mounted ? surfaceY(origin.x, origin.z) : origin.y, z: origin.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
     const final = locate(pin);
+    if (mounted && pin.raceGate !== undefined && from.floor === 'surface') {
+      const turns = raceTurns(from.x, from.z, pin.raceGate);
+      if (turns) {
+        const road = turns.map(([x,z])=>point(x,z,pin.name));
+        if (!road.length || dist2(road.at(-1)!,final) > .1) road.push(final);
+        return this.finishRoute(from, final, road, false);
+      }
+    }
     const returnFloor = from.floor === 'surface' && final.floor !== 'surface' ? G.dungeon?.resumePoint?.()?.y : undefined;
     // A chart sampled during a Lash pop can still be outside the next ring's reach.
     const haulLanding = inErgHaulway(from) && G.motor?.state === 'ground' && G.motor?.grounded;
@@ -240,7 +249,7 @@ export class Routes {
   tracked(pin?: RoutePin): RouteView | null {
     if (pin) return this.routeTo(pin);
     const list: Waypoint[] = G.quests?.getWaypoints?.() ?? [];
-    const target = list.find((w) => w.kind === 'main') ?? list.find((w) => w.kind !== 'happening') ?? list[0];
+    const target = list.find(w=>w.raceGate !== undefined) ?? list.find((w) => w.kind === 'main') ?? list.find((w) => w.kind !== 'happening') ?? list[0];
     return target ? this.routeTo({ ...target, name: target.label, id: target.questId }) : null;
   }
 

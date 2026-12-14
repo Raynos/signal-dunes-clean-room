@@ -5,6 +5,9 @@ import { Story } from '../src/quests/story';
 import { Journey } from '../src/quests/journey';
 import { SIDE_QUESTS } from '../src/quests/content/sideQuests';
 import { Camels } from '../src/mounts/camels';
+import { Routes } from '../src/worldlogic/routes';
+import { primaryPin } from '../src/ui/guidance';
+import { DRY_RUN } from '../src/world/dryRun';
 import { Duel } from './duel';
 import { buildWorld } from './world';
 
@@ -13,8 +16,8 @@ beforeAll(buildWorld,120000);
 const id='side_dry_run';
 const gates=[[-84,62],[-112,110],[-44,72],[16,6]];
 
-function pen(){
-  const d=new Duel(20,4);
+function pen(hz=30){
+  const d=new Duel(20,4,5,undefined,hz);
   const story=G.story=new Story();
   const q=G.quests=new QuestSystem();
   q.register(SIDE_QUESTS);
@@ -79,3 +82,52 @@ it.each(['timeout','death','dismount','thrown','continue'] as const)('restores P
     expect(j.retryRace()).toBe(false);
   }finally{close();}
 });
+
+it('gives each tracked gate the compass for the duration of the race',()=>{
+  const {q,gate,close}=pen();
+  const chart={x:-12,z:24,label:'Home',kind:'main',questId:'main_04_bones'};
+  const routes=new Routes();
+  try{
+    for(let i=0;i<4;i++){
+      const pin=primaryPin([chart,...q.getWaypoints()]);
+      const {name,gate:circle}=DRY_RUN[i];
+      expect(pin).toMatchObject({raceGate:i,label:name,x:circle.x,z:circle.z,near:circle.r});
+      const route=routes.tracked();
+      expect(route?.final.name).toBe(name);
+      expect(route?.blocked).toBeFalsy();
+      expect(route?.path.some(p=>p.x===circle.x&&p.z===circle.z)).toBe(true);
+      gate(i);
+    }
+    expect(primaryPin([chart,...q.getWaypoints()])).toBe(chart);
+  }finally{close();}
+});
+
+it.each([30,60,120])('can trot the HUD bends to all four gates on a single mount at %i Hz',hz=>{
+  const {d,q,c,j,close}=pen(hz);
+  const routes=new Routes(),p=d.motor.pos;
+  const visited=new Set<string>();
+  try{
+    let at=0,goal=routes.tracked()!.next;
+    for(;at<100/d.dt && q.currentStep(id)?.id==='run';at++){
+      if(at%Math.ceil(.24*hz)===0){
+        const path=routes.tracked()!;
+        goal=path.next;
+        visited.add(path.final.name);
+      }
+      const dx=goal.x-p.x,dz=goal.z-p.z;
+      const scale=1/Math.max(.01,Math.hypot(dx,dz));
+      d.move.x=dx*scale;d.move.y=-dz*scale;
+      G.time.now+=d.dt;G.time.frame++;
+      c.update(d.dt);
+      if(!c.mounted)break;
+      c.mounted.update(d.dt);
+      q.update(d.dt);
+    }
+    if(process.env.RACE_TRACE)console.log('finish',hz,at/hz,j.raceBest);
+    expect(c.riding).toBe(true);
+    expect(q.currentStep(id)?.id,JSON.stringify([p,goal,Array.from(visited)])).toBe('paid');
+    expect(Array.from(visited)).toEqual(DRY_RUN.map(leg=>leg.name));
+    expect(j.raceBest).toBeLessThan(100);
+    expect(j.raceBest).toBeGreaterThan(30);
+  }finally{close();}
+},30000);

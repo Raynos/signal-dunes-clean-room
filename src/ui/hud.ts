@@ -1027,9 +1027,11 @@ export class Hud {
     this.root.toggleAttribute('data-memory', Boolean(memory));
     const q = G.quests;
     const list: any[] = memory ? [] : q?.getTracker?.() ?? [];
+    const race = list.find(e => e.questId === 'side_dry_run' && e.timeLeft !== undefined);
     try {
       const authored: Pin[] = memory ? [] : q?.getWaypoints?.() ?? [];
-      const chart = memory ? undefined : this.ui.chartPin;
+      // Leave a player’s chart pin intact while the timed lap owns the compass.
+      const chart = memory || race ? undefined : this.ui.chartPin;
       const pins = chart ? [chart, ...authored] : authored;
       const first = chart ?? primaryPin(pins);
       this.route = first ? routeTo(first) : undefined;
@@ -1039,12 +1041,12 @@ export class Hud {
       this.waypoints = [];
       this.route = undefined;
     }
-    const main = list.find((e) => e.kind === 'main') ?? list.find((e) => e.kind !== 'happening');
+    const main = race ?? list.find((e) => e.kind === 'main') ?? list.find((e) => e.kind !== 'happening');
     const next = main?.objectives.find((o: any) => !o.done && !o.optional);
     const lesson = main?.questId === 'main_02_lastwater' ? this.loadLesson : '';
-    const line = lesson || (routeInstruction(this.waypoints[0], this.route) ?? this.ui.chartPin?.label ?? next?.text ?? main?.stepTitle ?? '');
+    const line = race ? this.waypoints[0]?.label ?? race.title : lesson || (routeInstruction(this.waypoints[0], this.route) ?? this.ui.chartPin?.label ?? next?.text ?? main?.stepTitle ?? '');
     const count = next?.need > 1 ? `<span class="track-count">${Math.min(next.have, next.need)} / ${next.need}</span>` : '';
-    const time = main?.timeLeft !== undefined ? `<span class="track-count">${this.clock(main.timeLeft)}</span>` : '';
+    const time = main?.timeLeft !== undefined ? `<span class="track-count">${this.clock(Math.ceil(main.timeLeft))}</span>` : '';
     const floor = floorName(this.route?.final.floor);
     const mark = lesson && this.loadAlignedT >= .075 ? `<span class="track-lash" aria-hidden="true">${icon('w_whip')}</span>` : '<span class="track-mark" aria-hidden="true"></span>';
     let html = line ? `<div class="q ${esc(main?.kind ?? 'side')}">${mark}<span class="track-line">${esc(line)}${floor && floor !== 'Surface' ? ` <small>· ${esc(floor)}</small>` : ''}</span>${count}${time}</div>` : '';

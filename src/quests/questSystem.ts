@@ -3,6 +3,7 @@
 
 import { G } from '../core/g';
 import type { GameEvents } from '../core/events';
+import { DRY_RUN } from '../world/dryRun';
 import { ELITES } from '../world/cast';
 import { POI, BIOMES, TOWN } from '../world/zone';
 import { IMRA_WRECK, IMRA_WRECK_APPROACH } from '../world/wreckOpening';
@@ -34,6 +35,8 @@ export interface TrackerEntry {
 }
 
 export interface Waypoint {
+  /** Index of the next Dry Run gate, present only while the clock is armed. */
+  raceGate?: number;
   x: number;
   y?: number;
   z: number;
@@ -970,7 +973,15 @@ export class QuestSystem {
           if (o.hidden || this.objDone(st, list, i)) continue;
           if (o.type === 'talk' && (list !== 's' || !this.talkOpen(st, i))) continue;
           const w = this.objSpot(st, list, i, o);
-          if (w) out.push({ x: w.x, y: w.y, z: w.z, near: w.near, label: w.name ?? o.text, kind: d.kind, questId: d.id });
+          if (!w) continue;
+          const pin:Waypoint = { x: w.x, y: w.y, z: w.z, near: w.near, label: w.name ?? o.text, kind: d.kind, questId: d.id };
+          if (d.id === 'side_dry_run' && step === 'run' && o.type === 'ride') {
+            const gate = st.prog[i];
+            pin.label = DRY_RUN[gate]?.name ?? o.text;
+            pin.raceGate = gate;
+            pin.near = o.via?.[gate]?.r;
+          }
+          out.push(pin);
         }
       }
     }

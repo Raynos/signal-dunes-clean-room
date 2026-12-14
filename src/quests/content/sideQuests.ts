@@ -4,6 +4,7 @@
 import type { QuestDef } from '../types';
 import { interact, talk } from './mainQuest';
 import { foundXp, sideGold } from '../xp';
+import { DRY_RUN } from '../../world/dryRun';
 import { onTop } from '../runtime';
 
 // ---------------------------------------------------------------------------------------------
@@ -43,7 +44,7 @@ const dryRun: QuestDef = {
       ],
       objectives: [{
         type: 'ride', mount: 'camel', text: 'Ride the drovers\' run',
-        via: [{ x: -84, z: 62, r: 16 }, { x: -112, z: 110, r: 14 }, { x: -44, z: 72, r: 18 }, { x: 16, z: 6, r: 14 }],
+        via: DRY_RUN.map(leg=>leg.gate),
       }],
     },
     {

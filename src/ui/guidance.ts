@@ -2,6 +2,7 @@ import { G } from '../core/g';
 import { PULPIT_HOIST } from '../world/pulpitHoist';
 
 export interface Pin {
+  raceGate?: number;
   x: number;
   y?: number;
   z: number;
@@ -22,6 +23,8 @@ export interface RouteView {
 
 const priority: Record<string, number> = { main: 0, side: 1, bounty: 2, happening: 3 };
 export function primaryPin(pins: readonly Pin[]): Pin | undefined {
+  const gate = pins.find(pin=>pin.raceGate !== undefined);
+  if (gate) return gate;
   let first: Pin | undefined;
   for (const pin of pins) if (!first || (priority[pin.kind] ?? 4) < (priority[first.kind] ?? 4)) first = pin;
   return first;
@@ -41,7 +44,7 @@ export function distinctPins(pins: readonly Pin[], max = 1): Pin[] {
 }
 
 export function routeTo(pin?: Pin): RouteView | undefined {
-  if (pin) return G.routes?.routeTo({ x: pin.x, y: pin.y, z: pin.z, near: pin.near, name: pin.label, id: pin.questId });
+  if (pin) return G.routes?.routeTo({ x: pin.x, y: pin.y, z: pin.z, near: pin.near, name: pin.label, id: pin.questId, raceGate: pin.raceGate });
   return G.routes?.tracked?.();
 }
 

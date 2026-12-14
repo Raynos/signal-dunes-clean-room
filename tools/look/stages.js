@@ -4843,3 +4843,56 @@ for(const saved of [false,true])MEDIA_SHOTS.push({
     return {frame,ties,cast:this.cast,max:this.ties,at:g.motor.pos.toArray(),knots:g.story.get('lash_knots'),records:g.bounties.records};
   },
 });
+
+// A dismount, a real menu retry, then player steering all the way to
+// Hask. The physics owns the camel and the objective owns gate credit.
+MEDIA_SHOTS.push({
+  id:'play/dry-run',hour:'golden',keep:true,
+  sequence:[16,86,174,338,486,682,798,936,1096,1243,1432,1646,1855,2117,2332,2568,2822,3155,3680,4040,4240,4460,4680,5120],
+  async setup(M,A){
+    const g=A.g;
+    const id=this.idRun='side_dry_run';
+    A.story('main_04_bones');
+    A.level(6,false);
+    g.story.set('unlock:camel');g.story.set('camel_first_ride');
+    if(!g.quests.start(id)||!g.camels.restartRace())throw Error('Start');
+    await M.frames(15);
+    g.input.virtualPress('interact',true);await M.frames(1);g.input.virtualPress('interact',false);
+    await M.frames(24);
+    if(g.quests.currentStep(id)?.id!=='mount'||!g.story.has('dry_run_retry'))throw Error('Dismount');
+    g.ui.open('pause');await M.frames(4);
+    const retry=document.querySelector('.scr.on [data-act="retry-race"]');
+    if(!retry)throw Error('Missing retry');
+    retry.click();await M.frames(9);
+    if(!g.camels.riding||g.quests.currentStep(id)?.id!=='run')throw Error('Still at pen');
+    clearReelSetupNotices(g);
+    const course=this.line=[[16,4],[5,4],[-5,1],[-11,-5],[-24,-6],[-34,8],[-47,12],[-60,15],[-72,44],
+      [-80,55],[-95,54],[-106,52],[-112,54],[-118,64],[-125,71],[-134,82],[-128,91],
+      [-120,94],[-111,103],[-111,110],[-103,102],[-89,90],[-63,88],[-45,75],[-20,70],[0,70],[-3,56],[-5,42],[-3,28],[-4,14],[2,9],[12,7],[16,6]];
+    this.snap=[];this.i=0;this.start=g.time.frame;
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start,p=g.motor.pos;
+      const row=g.quests.currentStep(id)?.id;
+      let at=course[this.i];
+      if(at&&Math.hypot(at[0]-p.x,at[1]-p.z)<(this.i<6?1.45:this.i<11?4:this.i<21?2.4:this.i>24?1.75:4.2))at=course[++this.i];
+      if(f%120===0)this.snap.push([f,this.i,+p.x.toFixed(1),+p.z.toFixed(1),+p.y.toFixed(1),+g.motor.speed.toFixed(1)]);
+      if(!at||row!=='run'||f<60){g.input.virtualMove(0,0);g.input.virtualPress('dash',false);return;}
+      const a=A.face(p.x,p.z,...at)-g.cam.yaw;
+      const k=this.i<1?.44:this.i>=11&&this.i<21?.68:1;
+      g.input.virtualMove(-Math.sin(a)*k,Math.cos(a)*k);
+      g.input.virtualPress('dash',this.i>=6&&(this.i<10||this.i>=21&&this.i<24));
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    const row=g.quests.getTracker().find(r=>r.questId===this.idRun);
+    const hud=g.ui.hud;
+    if(frame===5120&&(!g.camels.riding||g.quests.currentStep(this.idRun)?.id!=='paid'||
+      !(g.journey.raceBest>0&&g.journey.raceBest<100)||!hud.tracker.textContent.includes('Roost')))
+      throw Error('Finish '+JSON.stringify([g.motor.pos,g.journey.raceBest,hud.tracker.textContent,this.i]));
+    return {frame,turn:hud.route?.next,i:this.i,at:g.motor.pos.toArray(),hp:g.rpg.hp,ride:g.camels.riding,step:g.quests.currentStep(this.idRun)?.id,
+      gates:row?.objectives[0]?.have,time:row?.timeLeft,visible:g.ui.hud.tracker.textContent,mark:g.journey.raceBest,snap:this.snap};
+  },
+});
