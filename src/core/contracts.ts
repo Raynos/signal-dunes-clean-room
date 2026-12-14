@@ -162,6 +162,8 @@ export interface PlayerMotorApi {
   readonly speed: number;
   /** Seconds since last grounded. */
   readonly airTime: number;
+  /** Active grip, retained during the arc of a successful release. */
+  readonly lashDestination: Readonly<THREE.Vector3> | null;
   /** Seconds in the current state. */
   readonly stateTime: number;
   readonly sprinting: boolean;

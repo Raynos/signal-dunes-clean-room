@@ -173,6 +173,7 @@ export class PlayerMotor implements PlayerMotorApi {
 
   // grapple
   private readonly gTarget = new THREE.Vector3();
+  private gLanding = false;
   private lowering=0;
   private climbExtension=0;
   private spring=false;
@@ -251,6 +252,10 @@ export class PlayerMotor implements PlayerMotorApi {
   get surface(): SurfaceKind { return this._surface; }
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
   get airTime() { return this._airTime; }
+  /** A successful release keeps the destination through this one jump. */
+  get lashDestination(): Readonly<THREE.Vector3> | null {
+    return this._state === 'grapple' || this.gLanding ? this.gTarget : null;
+  }
   get stateTime() { return this._stateTime; }
   get sprinting() { return this._sprinting; }
   get invulnerable() { return this._invulnerable; }
@@ -371,6 +376,7 @@ export class PlayerMotor implements PlayerMotorApi {
     if (s === this._state) return;
     const prev = this._state;
     this._state = s;
+    if (s !== 'air') this.gLanding = false;
     this._stateTime = 0;
     if (prev === 'dodge') this._invulnerable = false;
     if (s !== 'ground') {
@@ -1091,6 +1097,7 @@ export class PlayerMotor implements PlayerMotorApi {
     this.jumped = true;
     this.jumpCutDone = true;
     this.noSnapT = 0.15;
+    this.gLanding = true;
     this.endGrapple();
   }
 
@@ -1483,6 +1490,7 @@ export class PlayerMotor implements PlayerMotorApi {
     this.bank.id = 0;
     this.bank.rideable = false;
     this.movingGrip = null;
+    this.gLanding = false;
     const s = this.settled(x, y, z);
     this.place(s.x, s.y, s.z, yaw);
     this.safeOk = isOpenGround(s.x, s.y, s.z);

@@ -17,7 +17,7 @@ beforeAll(async () => {
   points = G.grapplePoints;
 }, 90_000);
 
-it.each([30, 60])('catches each haulway ring with ordinary Lash at %i Hz', hz => {
+it.each([30, 60, 120])('catches each haulway ring with ordinary Lash at %i Hz', hz => {
   const start = hz === 30 ? foot : { x:-197.8026, z:222.8824 };
   const d = new Duel(start.x, start.z, 4, ERG_KIT, hz);
   G.grapplePoints = points;
@@ -41,18 +41,26 @@ it.each([30, 60])('catches each haulway ring with ordinary Lash at %i Hz', hz =>
       d.tap('alt');
       d.until(() => d.latches === i + 1, 1);
       d.until(() => motor.state === 'air', 2);
-      // In play the compass reads once during the pop, before the deck opens
-      // up the next ring. The grounded call must discard that temporary turn.
-      if (id === transfer.id) routes.routeTo(goal);
+      // Keep the deck on the compass right through the pop. An early
+      // direction change here sent the touch pilot down the wrong bank.
+      if (id === transfer.id) {
+        const route = routes.routeTo(goal)!;
+        expect(route.blocked).toBe(false);
+        expect(route.next).toMatchObject({ id:'erg_haul_landing', x: deck.x, z: deck.z });
+      }
       const first = motor.pos.clone();
       let peak = first.y;
       const releasedAt = G.time.now;
       for (let k=0; k<hz*2.5 && (!motor.grounded || motor.state !== 'ground'); k++) {
         d.frame();
         peak = Math.max(peak, motor.pos.y);
+        if (id === transfer.id && motor.state === 'air') {
+          expect(routes.routeTo(goal)?.next.id).toBe('erg_haul_landing');
+        }
       }
       if (process.env.HAUL_TRACE) console.log(id, first.toArray(), motor.pos.toArray(), motor.state, d.rpg.hp);
       expect(motor.state).toBe('ground');
+      expect(motor.lashDestination).toBeNull();
       expect(motor.pos.y).toBeGreaterThan(grip.pos.y - 6);
       if (id === transfer.id) expect(motor.pos.y).toBeCloseTo(G.terrain.heightAt(deck.x, deck.z) + deck.lift, 1);
       if (id === crest.id) {
@@ -66,6 +74,46 @@ it.each([30, 60])('catches each haulway ring with ordinary Lash at %i Hz', hz =>
     expect(motor.rescues).toBe(0);
   } finally { d.close(); }
 }, 15_000);
+
+it.each([30,60,120])('stays above the wash from both edges of the deck approach at %i Hz', hz => {
+  const y = G.terrain.heightAt(deck.x,deck.z) + deck.lift;
+  const ring = points.list.find(g => g.src === crest.id)!;
+  for (const x of [-184.2,-183.3]) for (const z of [201.6,202.4]) {
+    const d = new Duel(x,z,4,ERG_KIT,hz,22,y);
+    G.grapplePoints = points;
+    try {
+      d.aim.copy(ring.pos);
+      d.until(() => d.combat.grappleCandidate === ring.pos, 1);
+      d.tap('alt');
+      d.until(() => d.latches === 1, 1);
+      d.until(() => d.motor.state === 'air', 2);
+      d.until(() => d.motor.grounded && d.motor.state === 'ground', 2.5);
+      // A first touch right on the slip face can turn into a slide.
+      d.frame(hz);
+      expect(d.motor.state).toBe('ground');
+      expect(d.motor.pos.y).toBeGreaterThan(25);
+      expect(d.motor.pos.x).toBeGreaterThan(crest.x);
+      expect(d.motor.rescues).toBe(0);
+    } finally { d.close(); }
+  }
+},15000);
+
+it('forgets the landing on a cancelled or interrupted pull', () => {
+  const d = new Duel(foot.x,foot.z,4,ERG_KIT,60);
+  try {
+    const motor = d.motor;
+    const target = points.list.find(g => g.src === shelf.id)!.pos;
+    expect(motor.startGrapple(target)).toBe(true);
+    expect(motor.lashDestination?.distanceTo(target)).toBeLessThan(.001);
+    motor.cancelGrapple();
+    expect(motor.lashDestination).toBeNull();
+    expect(motor.startGrapple(target)).toBe(true);
+    d.until(() => motor.state === 'air', 2);
+    expect(motor.lashDestination?.distanceTo(target)).toBeLessThan(.001);
+    motor.teleport(foot.x, G.terrain.heightAt(foot.x,foot.z), foot.z);
+    expect(motor.lashDestination).toBeNull();
+  } finally { d.close(); }
+});
 
 it.each([30, 60])('descends the signed sand face to the wash at %i Hz', hz => {
   const [entry, turn, toe] = slide;

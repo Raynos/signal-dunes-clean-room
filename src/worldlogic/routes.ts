@@ -222,7 +222,7 @@ export class Routes {
       (returnFloor === undefined ? '' : `/${returnFloor}`) +
       (!mounted && looseRazorToe(from) ? '/razor-toe' : '') +
       (onRazorFace(from,mounted) ? '/razor-face' : '') +
-      (haulLanding ? '/haulway-ground' : '') +
+      (haulLanding ? '/haulway-ground' : inErgHaulway(from) && G.motor?.lashDestination ? '/haulway-pull' : '') +
       (G.happenings?.roadBlocked?.('east') ? `@${G.happenings.active?.site.x},${G.happenings.active?.site.z}` : '');
     const c = this.cache;
     const direct = c?.route.next;
@@ -518,6 +518,13 @@ export class Routes {
     const names = ['Lash to the survey ring', 'Lash to the haulers’ deck', 'Lash to the upper bank'];
     const turns = grips.map((p, i) => ({ ...point(p.pos.x, p.pos.z, names[i], p.pos.y, 'surface'), id: p.src }));
     const boardY = surfaceY(deck.x, deck.z) + deck.lift;
+    // The bank beyond this narrow deck is a slip face. On release
+    // do not turn the courier toward a path below it or a distant lip.
+    const flying = G.motor?.lashDestination;
+    if (!mounted && flying && grips[1].pos.distanceToSquared(flying) < .01) {
+      const landing = { ...point(deck.x, deck.z, 'Land on the haulers’ deck', boardY, 'surface'), id:'erg_haul_landing' };
+      return { path:[landing, turns[2], final], action:landing };
+    }
     const high = dist2(from,deck) < 6 && from.y > boardY - 1.3;
     const middle = dist2(from,shelf) < 7.6 && from.z < 213 && from.y > surfaceY(shelf.x,shelf.z) - 1;
     const rung = high ? 2 : middle ? 1 : 0;
