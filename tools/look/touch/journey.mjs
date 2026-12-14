@@ -837,20 +837,22 @@ async function ridePass(s, captain) {
 }
 
 async function fightGolem(s, golem) {
-  const pack = s.enemy.filter((e) => !e.codes.includes('golem') && e.d < 5 && s.inCombat);
-  const tell = s.warnings.find((w) => w.source === golem.id && w.remaining < 1.02);
-  const bearing = wrapped(direction(s, golem) - s.cam);
-  if (pack.length > 1 || tell && Date.now() - lastDodge > 1250 || golem.d < 7) {
+  // Clear nearby glasslings instead of circling them indefinitely.
+  // Leave the bow up through a recovery. Even at close range a golem's
+  // core is easiest to hit immediately after the slam.
+  const pack = s.enemy.filter(e => e.mode === 'combat' && !e.codes.includes('golem') && e.d < 5)
+    .sort((a,b) => a.hp-b.hp || a.d-b.d);
+  const tell = s.warnings.find(w => ['slam','sweep'].includes(w.kind) && w.remaining < .65 && w.d < 8);
+  if (tell && s.grounded && Date.now()-lastDodge > 1200) {
     lastDodge = Date.now();
-    const nearby = pack[0];
-    const turn = pack.length > 1 ? direction(s, nearby) - s.cam + Math.PI
-      : bearing + (golem.d < 7 ? Math.PI : Math.PI * .5);
-    await phone.walk(-Math.sin(turn), Math.cos(turn), 580, 'dash');
+    const turn = direction(s,tell)-s.cam+2.42;
+    await phone.walk(-Math.sin(turn),Math.cos(turn),410,'dash');
     return;
   }
-  if (pack.length) { await fight(s, pack[0]); return; }
-  if (golem.d > 27) { await drive(s, golem, 490); return; }
-  await rangedFight(s, golem);
+  if (pack.length) { await fight(s,pack[0]); return; }
+  if (golem.d > 27) { await drive(s,golem,490); return; }
+  if (golem.d < (s.stance === 'ranged' ? 2.9 : 3.4)) { await fight(s,golem); return; }
+  await rangedFight(s,golem);
 }
 
 async function fightCantor(s, target) {
@@ -1417,7 +1419,8 @@ async function rangedFight(s, enemy) {
     return;
   }
   if (!s.ads) { await phone.pad('alt'); await delay(240); return; }
-  if (!await aim(s, enemy.aimPoint ?? enemy, .049)) return;
+  const tolerance = enemy.codes.includes('golem') ? Math.min(.12, .047 + .55 / enemy.d) : .049;
+  if (!await aim(s, enemy.aimPoint ?? enemy, tolerance)) return;
   if (!await phone.pad('attack', 1080)) throw new Error('The ranged attack pad is unavailable.');
   phone.log('combat-shot', { target: enemy.name, position: [s.x, s.y, s.z] });
   await delay(370);
