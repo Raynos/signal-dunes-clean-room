@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { CombatApi } from '../core/contracts';
 import { clamp, lerp, smoothstep } from '../core/math';
+import { G } from '../core/g';
+import { LashKnots } from './lashKnots';
 import { atmo } from './atmosphere';
 
 const sides=7, span=48;
@@ -18,6 +20,7 @@ export class LashLine {
   private readonly normals=new THREE.BufferAttribute(new Float32Array((span+1)*sides*3),3)
     .setUsage(THREE.DynamicDrawUsage);
   readonly mesh:THREE.Mesh;
+  private readonly knots:LashKnots;
   constructor(){
     const g=new THREE.BufferGeometry();
     const indices:number[]=[], color:number[]=[];
@@ -38,6 +41,8 @@ export class LashLine {
     g.setIndex(indices);
     const mat=atmo(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62}),{rim:.43});
     this.mesh=new THREE.Mesh(g,mat);
+    this.knots=new LashKnots(mat);
+    this.mesh.add(this.knots.mesh);
     this.mesh.frustumCulled=false;
     this.mesh.name='Courier • ochre lash';
     this.mesh.visible=false;
@@ -91,6 +96,7 @@ export class LashLine {
         this.skin.setXYZ(i,p.x,p.y,p.z);
       }
     }
+    this.knots.update(this.spine,cam,now,fade,G.bounties?.records);
     this.normals.needsUpdate=this.skin.needsUpdate=true;
   }
 }

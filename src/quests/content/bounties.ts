@@ -117,3 +117,9 @@ export const REPEAT_BOUNTIES: BountyDef[] = [
 /** How many repeatable notices hang at once, and how often the untaken ones are replaced. */
 export const BOUNTY_SLOTS = 3;
 export const BOUNTY_ROTATE_SECONDS = 20 * 60;
+
+// The same eight thread colours appear on the lash and in the clerk's record.
+export const THREADS:Readonly<Record<string,number>>={
+  r_skitterers:0xf6b337, r_rays:0x81eaf4, r_striders:0xd45132, r_bonepickers:0xffebbd,
+  r_feathers:0xab83dc, r_glass:0x55d9aa, r_banner:0xf47c94, r_torspawn:0x7396fc,
+};

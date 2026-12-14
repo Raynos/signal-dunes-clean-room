@@ -4772,3 +4772,74 @@ for(const [id,name,x,z] of [['cache_01','cache-lee',-30,150],['tablet_02','first
       registered:g.interact.has(id),gold:g.rpg.gold-this.before,found,art};
   },
 });
+
+// In a dedicated profile, photograph a plain cast, earn four contract
+// colours twice with prepared hit events and proof, then load the next
+// page through Continue. Never set the knot counter or board records.
+for(const saved of [false,true])MEDIA_SHOTS.push({
+  id:saved?'play/returned-cord':'play/plain-cord',titleCard:saved,restoreProfile:saved,hour:'golden',keep:true,
+  sequence:[12,25,31,36,40,46,50,56,61,69,75,88,111,123,144,190],
+  async setup(M,A){
+    const g=A.g;
+    if(saved){
+      const button=document.querySelector('.scr.title.on [data-act="continue"]');
+      if(!button||g.story.get('lash_knots')!==8||Object.keys(g.bounties.records).length!==4)throw Error('Continue lost the thread '+JSON.stringify([!!button,g.story.get('lash_knots'),Object.keys(g.bounties.records),location.search,localStorage.getItem('signal-dunes.save.v2')?.length,document.querySelector('.scr.title.on')?.textContent.slice(-100)]));
+      button.click();
+      await M.frames(8);
+      g.happenings.enabled=false;g.spawner.setSuppressed(true);A.clear();
+    }else{
+      A.level(12,false);
+      g.rpg.addItem('whip_drover');g.rpg.equip('whip_drover');
+    }
+    A.place(-182,-157,0);g.cam.snap(0,.24);
+    await M.frames(17);
+    clearReelSetupNotices(g);
+    this.start=g.time.frame;
+    this.ties=0;
+    g.stage.update.push(dt=>{
+      if(dt<=0)return;
+      const f=g.time.frame-this.start;
+      const press=!this.cast&&f>=19&&g.combat.lashHint==='Eye socket';
+      if(press)this.cast=f;
+      g.input.virtualPress('alt',!!press);
+    });
+  },
+  async take(frame,M,A){
+    const g=A.g,n=this.start+frame-g.time.frame;
+    if(n>0)await M.step(n);
+    const knot=g.scene.getObjectByName('Lastwater • mastery knots');
+    const shown=knot?.parent.visible&&knot.visible;
+    const ties=shown?knot.geometry.drawRange.count/(21*5*6):0;
+    this.ties=Math.max(this.ties,ties);
+    if(frame===144){
+      if(!this.cast||this.ties!==(saved?8:0))throw Error('Bad throw '+JSON.stringify([this.cast,this.ties,knot?.visible,g.combat.lashHint]));
+      if(!saved){
+        const b=g.bounties,pos=g.motor.pos;
+        for(let pass=0;pass<2;pass++)for(const [id,enemyId] of [['r_striders','strider'],['r_glass','glassling'],['r_banner','raider'],['r_feathers','kite']]){
+          const c=b.def(id),gold=g.rpg.gold;
+          b.offers=[id];
+          if(!b.accept(id))throw Error('Notice '+id);
+          b.update(10-pass);
+          const target={id:12561,kind:'enemy',name:enemyId,enemyId,pos,level:11};
+          const aim=id==='r_glass'||id==='r_feathers';
+          if(!aim)g.events.emit('combat:evaded',{attacker:target});
+          g.events.emit('combat:hit',{attacker:g.player,target,amount:1,weak:aim,crit:false,killed:false,
+            x:pos.x,y:pos.y,z:pos.z,kind:aim?'arrow':'slash'});
+          g.rpg.addItem(c.turnIn.item,c.turnIn.count);
+          if(!b.turnIn(id)||b.records[id].stamps!==pass+1||(pass&&g.rpg.gold!==gold))throw Error('Claim '+id);
+        }
+        const {saveGame}=await import('/src/rpg/save.ts');
+        if(!saveGame())throw Error('Could not save claim');
+      }
+    }
+    if(frame===190){
+      clearReelSetupNotices(g);
+      g.ui.open('bounties');
+      const tag=document.querySelector('.lash-ledger summary');
+      tag?.click();
+      await M.step(8);
+      if(!tag?.closest('details')?.open||document.querySelectorAll('.lash-ledger li').length!==4)throw Error('Missing knot list');
+    }
+    return {frame,ties,cast:this.cast,max:this.ties,at:g.motor.pos.toArray(),knots:g.story.get('lash_knots'),records:g.bounties.records};
+  },
+});

@@ -22,6 +22,7 @@ import type { HeroPreview } from './heroPreview';
 import { controlGuide, formatDuration, journalBody, type JournalTab } from './journal';
 import { creditsBody, deathBody, endingBody, preloadEndingArt, seal } from './presentation';
 import { witnessDrawing } from './witness';
+import { REPEAT_BOUNTIES, THREADS } from '../quests/content/bounties';
 import { el, esc } from './dom';
 import { optionsBody, settingValue, type BindingKind, type OptionPage, type PendingBind } from './options';
 import { NUMBER_RANGES } from './settings';
@@ -821,15 +822,25 @@ export class Screens {
 
   private renderBoard() {
     const list: any[] = G.bounties?.list?.() ?? [];
+    // Keep the full tally when a notice leaves the board.
+    let knots=0;
+    const ledger=REPEAT_BOUNTIES.map(b=>{
+      const r=G.bounties?.records?.[b.id];
+      if(!r?.stamps)return '';
+      knots+=r.stamps;
+      const dye=THREADS[b.id].toString(16).padStart(6,'0');
+      return `<li><i aria-hidden="true" style="--dye:#${dye}"></i><span>${esc(b.title)}${r.best?' · '+esc(formatDuration(r.best)):''}</span><strong>× ${r.stamps}</strong></li>`;
+    }).join('');
+    const threads=knots?`<details class="lash-ledger"><summary>${knots} mastery knot${knots===1?'':'s'} on your lash</summary><ul>${ledger}</ul></details>`:'';
     const posters = list.map((b) => {
       const lines = (b.poster?.[0] ?? []).map((l: string) => `<p>${esc(l)}</p>`).join('');
       const name = b.title.replace(/^Wanted: /i, '');
       const btn = b.state === 'offered' ? `<button type="button" class="bt" data-act="bounty-take" data-arg="${esc(b.id)}" aria-label="Take the notice for ${esc(name)}">Take the notice</button>`
         : b.state === 'ready' ? `<button type="button" class="bt gold" data-act="bounty-claim" data-arg="${esc(b.id)}" aria-label="Claim reward for ${esc(name)}">${icon('coin')}Claim reward</button>` : '';
-      const best = b.record?.best ? `Best ${formatDuration(b.record.best)}${b.record.stamps ? ` · ${b.record.stamps} mastery knots` : ''}` : '';
+      const best = [b.record?.best ? 'Best '+formatDuration(b.record.best) : '',b.record?.stamps ? b.record.stamps+' mastery knot'+(b.record.stamps===1?'':'s') : ''].filter(Boolean).join(' · ');
       return `<article class="poster${b.state === 'done' ? ' done' : ''}"><div class="wl">Level ${b.level}${b.state === 'done' ? ' · Paid' : b.state === 'active' ? ' · Hunt in progress' : ''}</div><canvas width="320" height="136" data-witness="${esc(b.id)}" role="img" aria-label="Witness sketch for ${esc(name)}"></canvas><h3 class="pn">${esc(name)}</h3>${lines}${b.clause ? `<p class="mastery-clause">${esc(b.clause)}</p>` : ''}${best ? `<p class="hunt-best">${esc(best)}</p>` : ''}${b.gold || b.xp ? `<div class="rw"><span>${icon('coin')}${b.gold}</span><span>${icon('star')}${b.xp} XP</span></div>` : ''}${btn}</article>`;
     }).join('');
-    const screen = this.show('board', `<div class="dim" data-act="close"></div><div class="win paper">${this.head('Bounty Board', 'Lastwater')}<div class="body"><div class="col main">${posters ? `<div class="board">${posters}</div>` : '<div class="empty">The board is bare. Come back when the caravans are in.</div>'}</div></div></div>`);
+    const screen = this.show('board', `<div class="dim" data-act="close"></div><div class="win paper">${this.head('Bounty Board', 'Lastwater')}<div class="body"><div class="col main">${threads}${posters ? `<div class="board">${posters}</div>` : '<div class="empty">The board is bare. Come back when the caravans are in.</div>'}</div></div></div>`);
     for (const canvas of screen.querySelectorAll<HTMLCanvasElement>('[data-witness]')) witnessDrawing(canvas, canvas.dataset.witness ?? '');
   }
 

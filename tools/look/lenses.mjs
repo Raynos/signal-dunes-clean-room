@@ -70,7 +70,10 @@ if(sound && (legacy || selected.some(s=>!s.id.startsWith('reel/'))))throw Error(
 if(motion && selected.some(s=>!s.id.startsWith('reel/')))throw Error('--motion needs a reel/ route');
 mkdirSync(out,{recursive:true});
 const inject = [file('runner'),file('adapter'),'(()=>{'+shotFile+'\n MEDIA.shots=MEDIA_SHOTS;})();'].join('\n;');
-const init = 'window.__MEDIA_OPTS='+JSON.stringify(adapter.init)+';\n'+file('init');
+// Every ordinary take starts clean. A paired Continue shot must keep the
+// isolated session's storage long enough for boot to load its previous take.
+const init = 'window.__MEDIA_OPTS='+JSON.stringify(adapter.init)+';\n'+
+  'if(new URLSearchParams(location.search).has("look-continue"))window.__MEDIA_OPTS.fresh=false;\n'+file('init');
 
 // Count what actually reached the driver, including shadow, post, terrain bake, reflection.
 // The hook is installed on a review page only and has no impact on the production frame.
@@ -224,6 +227,7 @@ try {
     const q=new URLSearchParams(legacy ? (shot.titleCard?'q=2':'fresh&q=2'):adapter.query(shot,v));
     q.set('media',''); if(!legacy) {q.set('tier',tier);q.set('res','1');q.delete('q');}
     for(const [k,value] of new URLSearchParams(extra))q.set(k,value);
+    if(shot.restoreProfile)q.set('look-continue','');
     try {
       await p.viewport(w,h,dpr);
       await p.open(new URL('?'+q,base).href);

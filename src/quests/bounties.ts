@@ -304,5 +304,7 @@ export class Bounties {
     }
     this.records[id] = r;
     delete this.attempts[id];
+    // A repeat with no mark or XP change still has a time and thread to save.
+    G.rpg?.requestSave?.();
   }
 }
