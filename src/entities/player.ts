@@ -57,15 +57,17 @@ function freeOfActors(p: Spot, player: Player) {
   });
 }
 
-/** Ysolde can take the courier back in on the nest run. The chosen
+/** Ysolde can take the courier back in on the nest and spire runs. The chosen
  * campsite still belongs to the player, including on Continue. */
-function ribWalkRetry(player: Player) {
-  if (G.trials?.current || G.dungeon?.inside || G.boss?.active || G.threats?.duel ||
-    G.quests?.currentStep?.('main_04_bones')?.id !== 'barbs' || !reachedRest('rest_roost')) return;
+function roostRetry(player: Player) {
+  if (G.trials?.current || G.dungeon?.inside || G.boss?.active || G.threats?.duel) return;
+  const step = G.quests?.currentStep?.('main_04_bones')?.id;
+  if (!(step === 'barbs' || step === 'marrow' || step === 'hold') || !reachedRest('rest_roost')) return;
   const fire = G.interact?.get?.('rest_roost');
   if (!fire || fire.kind !== 'campfire' || fire.removed || !G.terrain || !G.physics) return;
-  const { x, z } = player.pos, camp = player.respawnPoint, ribs = POI.rib_walk;
-  if (Math.hypot(x-ribs.x,z-ribs.z) > ribs.r * 2.5 ||
+  const { x, z } = player.pos, camp = player.respawnPoint;
+  const nearby = (p: typeof POI.rib_walk) => Math.hypot(x-p.x,z-p.z) <= p.r * 2.5;
+  if (!(nearby(POI.rib_walk) || (step !== 'barbs' && nearby(POI.spire_wormgrave))) ||
     Math.hypot(x-camp.x,z-camp.z) <= Math.hypot(x-fire.x,z-fire.z)) return;
   const linked = reachFrom({ x:fire.x, y:fire.gy, z:fire.z });
   const spot = findOpenGround(fire.x,fire.gy,fire.z,fire.radius,1.5,
@@ -335,7 +337,7 @@ export class Player extends Actor {
   }
 
   private die(killer: Actor | null) {
-    this.retry = huntApproach(G.threats?.duel) ?? ribWalkRetry(this);
+    this.retry = huntApproach(G.threats?.duel) ?? roostRetry(this);
     this.deadTimer = T.respawnDelay;
     G.motor?.setDead(true);
     shake(0.6, 0.6);

@@ -352,10 +352,12 @@ it('exposes the Erg socket at the head of the worn keyway and rescues the old bu
   } finally { duel.close(); }
 }, 30_000);
 
-it.each(['earned','unseen','before','trial','other road','closer camp','occupied','gone'] as const)(
-  'returns the nest run to the earned summit only when it is open and nearer (%s)', condition => {
+it.each(['earned','marrow','hold','unseen','before','after','trial','other road','closer camp','occupied','gone'] as const)(
+  'returns the Rib Walk or Marrow to the earned summit only when it is open and nearer (%s)', condition => {
     const before = { story:G.story, quests:G.quests, interact:G.interact, discovery:G.discovery, trials:G.trials };
-    const duel = new Duel(-142.46,condition === 'other road' ? -42 : -143.82,6,[],60);
+    const spire = condition === 'marrow' || condition === 'hold';
+    const retry = spire || condition === 'earned';
+    const duel = spire ? new Duel(-116,-110,6,[],60) : new Duel(-142.46,condition === 'other road' ? -42 : -143.82,6,[],60);
     try {
       const player = duel.player;
       const def = REST_SITES.find(site => site.id === 'rest_roost')!;
@@ -363,7 +365,8 @@ it.each(['earned','unseen','before','trial','other road','closer camp','occupied
       const fire = interact.add({ ...def, radius:def.r! });
       G.story = new Story();
       G.discovery = { isFound:(id:string) => id === 'kite_roost' && condition !== 'unseen' };
-      G.quests = { currentStep:() => ({id:condition === 'before' ? 'roost' : 'barbs'}) };
+      const step = spire ? condition : condition === 'before' ? 'roost' : condition === 'after' ? undefined : 'barbs';
+      G.quests = { currentStep:() => step && ({id:step}) };
       if (condition === 'trial') G.trials = { current:'replay' };
       if (condition === 'gone') interact.remove(fire.id);
       if (condition === 'occupied') {
@@ -381,8 +384,8 @@ it.each(['earned','unseen','before','trial','other road','closer camp','occupied
       const hit = { attacker:null, amount:10000, kind:'fall' as const, premitigated:true };
       player.takeDamage(hit);
       expect(player.alive).toBe(false);
-      expect(player.retryPlace).toBe(condition === 'earned' ? 'the Roost' : undefined);
-      if (condition !== 'earned') return;
+      expect(player.retryPlace).toBe(retry ? 'the Roost' : undefined);
+      if (!retry) return;
       player.respawn();
       expect(player.retryPlace).toBeUndefined();
       expect(player.respawnPoint).toEqual(checkpoint);

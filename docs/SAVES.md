@@ -184,3 +184,9 @@ was never saved, so no player could load into them; the camel could.
 Tests: `test/stamp.test.ts`, `test/save.test.ts`,
 `test/openGround.test.ts`, `test/unstuck.test.ts`,
 `test/neverStuck.test.ts` (`pnpm test`).
+
+### Falling on the Rib Walk
+
+During the nest run, the walk to Marrow and the defense, a death within 45 metres of the Rib Walk can offer **Rise at the Roost**. The last two steps also cover the same radius around Marrow. The courier must have reached Ysolde’s summit. A closer or equally close camp wins. The game checks the live fire, reachable ground on the summit and room for the courier away from residents and hostiles. Hunt retries, memories, bosses and the Undercroft keep their own rules.
+
+The retry faces the old hoist. It consumes no barbs and gives no credit for resting. Continue and Unstuck retain the player’s last stop. Use the fire in person to change it.
