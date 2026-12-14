@@ -224,7 +224,9 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
       // The plinth still marks the site at a distance. Its moving lever and
       // small contact only matter within sight of the working assembly.
       c.mount.visible = !eye || eye.distanceToSquared(c.mount.position) < (c.mount.visible ? 66 : 62) ** 2;
-      c.handle.rotation.x = via === i + 1 ? -0.86 : G.story?.has('glass_key_placed') ? -0.13 : 0.18;
+      const pull = via === i + 1 && world.conduction.active && !G.ui?.settings?.reduceMotion
+        ? THREE.MathUtils.smoothstep(world.conduction.age,0,.31) : 1;
+      c.handle.rotation.x = via === i + 1 ? -.13-.73*pull : G.story?.has('glass_key_placed') ? -.13 : .18;
       c.core.visible = !!G.story?.has(`set:glass_conductor_${i + 1}`);
     }
     wire.update(world.conduction, via > 0 ? 2.4 : 0.85);
@@ -334,21 +336,49 @@ function makeConductorHandle(parent: THREE.Object3D, side: string, x: number, z:
   mount.position.set(x - Math.sin(a) * 1.08, h(x, z) + 0.10, z - Math.cos(a) * 1.08);
   mount.rotation.y = a;
   parent.add(mount);
+  const gilded = { color: 0xd99949, color2: 0xf8cb80, surf: S.METAL, ground: null, round:true };
+  const copper = { color: 0x703a2a, color2: 0xc2784f, surf:S.METAL, ground:null, round:true };
+  const jade = { color: 0x2b615e, color2: 0x42877e, surf:S.CERAMIC, ground:null, round:true };
+  const pin = .474, socket=.345;
   prop(mount, 'bronze grounded lever saddle', (b) => {
-    b.box(0, -0.13, 0, 0.9, 0.25, 0.44, { color: PAL.stone, color2: PAL.stoneDark, surf: S.STONE, ground: null, taper: 0.18 });
-    for (const s of [-1, 1]) b.box(s * 0.24, 0.105, 0, 0.13, 0.34, 0.19, { ...IRON, color: 0x64563d });
-    b.beam(-0.45, 0.35, 0, 0.45, 0.35, 0, 0.054, { ...IRON, round: true });
+    b.box(0, -.19, .08, 1.01, .29, .62, { color: PAL.stoneDark, color2: PAL.stone, surf: S.CHERT, ground: null, taper: .166 });
+    b.box(0, .097, .09, .81, .072, .41, { ...IRON, taper:.1 });
+    for (const s of [-1, 1]) {
+      const x=.298*s;
+      b.beam(x,.164,-.082,x,pin,0,.092,copper);
+      b.beam(x,.156,.227,x,pin,0,.072,jade);
+      b.beam(x,.13,-.07,x,.217,-.073,.106,gilded);
+      b.beam(.224*s,pin,0,.374*s,pin,0,.146,copper);
+      b.beam(.35*s,pin,0,.4*s,pin,0,.121,gilded);
+      b.beam(.39*s,pin,0,.433*s,pin,0,.081,jade);
+      b.beam(x,.876,.415,s*.145,1.092,socket,.042,copper);
+      b.beam(x,.892,.432,s*.11,1.372,.511,.043,gilded);
+    }
+    b.beam(-.46,pin,0,.46,pin,0,.052,{ ...IRON,round:true });
+    b.cyl(0,.832,socket,.165,.223,.145,{ ...copper,seg:8 });
+    b.cyl(0,.936,socket,.184,.186,.056,{...gilded,seg:8});
+    b.cyl(0,.984,socket,.142,.144,.021,{ ...IRON,seg:8 });
   });
   const handle = new THREE.Group();
-  handle.position.y = 0.35;
+  handle.position.y = pin;
   mount.add(handle);
   prop(handle, 'copper branch lever', (b) => {
-    b.beam(0, 0, 0, 0, 0.8, -0.3, 0.046, { ...IRON, color: 0x885c3c });
-    b.beam(-0.20, 0.80, -0.30, 0.20, 0.80, -0.30, 0.051, { ...WOOD, round: true });
+    b.beam(-.206,0,0,.206,0,0,.097,gilded);
+    for(const s of [-1,1]){
+      b.beam(s*.165,0,0,s*.177,.27,-.14,.056,copper);
+      b.beam(s*.177,.259,-.14,s*.243,.806,-.326,.041,gilded);
+      b.beam(s*.165,.211,-.11,s*.187,.348,-.17,.074,jade);
+      b.beam(s*.206,.799,-.33,s*.32,.799,-.33,.094,gilded);
+      b.beam(s*.27,.799,-.33,s*.312,.799,-.33,.098,copper);
+    }
+    b.beam(-.221,.799,-.33,.221,.799,-.33,.072,{color:0xc43822,color2:0xf77839,surf:S.CLOTH,ground:null,round:true,glow:.16});
+    for(let j=-2;j<=2;j++)b.beam(j*.085-.009,.8,-.33,j*.085+.009,.8,-.33,.076,gilded);
   });
   const core = prop(mount, 'seated fulgurite', (b) => {
-    b.cyl(0, 0.72, 0.72, 0.11, 0.15, 0.6, { color: 0x8fcdcf, color2: 0x9ef0df, surf: S.GLASS, glow: 1.15, ry: 0.75, ground: null });
-    b.box(0, 0.99, 0.72, 0.3, 0.035, 0.28, { ...IRON, color: 0x696c48, ry: 0.3 });
+    b.cyl(0,.981,socket,.183,.097,.219,{color:0x149ea9,color2:0x9df3e3,surf:S.GLASS,glow:.76,seg:6,ground:null});
+    b.cyl(0,1.2,socket,.036,.183,.227,{color:0x8ce8db,color2:0xe4ffec,surf:S.GLASS,glow:1.16,seg:6,ground:null});
+    b.cyl(0,1.171,socket,.194,.183,.04,{...gilded,seg:6});
+    for (const s of [-1,1]) b.beam(.088*s,.994,socket,.152*s,1.206,socket-.085,.02,gilded);
   });
   return { mount, handle, core };
 }

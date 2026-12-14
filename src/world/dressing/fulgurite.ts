@@ -172,3 +172,25 @@ export function outcrop(seed:number,width:number,h:number) {
   }
   return oven.geometry();
 }
+
+/** A length of lightning glass set into the eastern instrument. The cut
+ * down the middle stays wide enough to see sky through at walking height.
+ * The metal point above the splinters receives the stroke. */
+export function conductorGlass(seed:number,tip:number) {
+  const oven=new Kiln(seed);
+  const q=(x:number,y:number,z:number,w:number,clear:number)=>ring(new THREE.Vector3(x,y,z),w,clear);
+  oven.prism([q(0,1.15,0,.36,.1),q(.04,1.61,.018,.34,.39),
+    q(0,2.19,0,.262,.63),q(-.04,2.72,.04,.24,.78),q(0,3.05,0,.17,.49)],8);
+  for(const s of [-1,1]){
+    const f=oven.r()-.5;
+    oven.prism([q(0,2.32,0,.17,.43),q(.17*s,2.91,.04*s,.19,.65),
+      q(.325*s,3.32+f*.21,.083*s,.15,.78),q(.26*s,3.99+f*.21,.056*s,.113,.47),
+      q(.028*s,4.53,0,.105,.91)],6);
+    const high=s>0?3.56:3.96;
+    oven.prism([q(.27*s,3.24,.07*s,.115,.46),
+      q(.44*s,3.39,.024,.09,.67),q(.49*s,high+f*.17,.014,.054,.91)],5,true);
+  }
+  oven.prism([q(0,4.36,0,.146,.38),q(0,4.61,0,.19,.71),
+    q(-.028,4.98,.01,.152,.81),q(0,tip-.21,0,.07,.94)],7);
+  return oven.geometry();
+}

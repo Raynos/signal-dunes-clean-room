@@ -6,7 +6,8 @@ import { G } from '../../core/g';
 import { resonator } from '../../render/resonator';
 import { addStaticGeometry } from '../../core/physics';
 import { ERG_REST, KESH_REST } from '../../worldlogic/sites';
-import { ERG_ACCESS, GLASS_CONDUCTOR_TIP, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
+import { groundingRod } from './groundingRod';
+import { ERG_ACCESS, SPIRE_ACCESSES, SPIRE_MIDDLE_RISE, SPIRE_PLATFORM_RISE, SPIRE_STAIR_DEPTH, SPIRE_STAIR_WIDTH, spireBase, type SpireAccess } from '../spireAccess';
 import { POI, ROADS } from '../zone';
 import { CRADLE_CAIRNS } from '../cradleDraw';
 import { WRECK_WATER_CART } from '../wreckOpening';
@@ -213,15 +214,6 @@ export function callerDish(A:Area,x:number,z:number) {
   face(1.04,1.154,.072,.068,0x78d9cb,S.GLASS,12,.088,.64,3);
 }
 
-function conductor(A: Area, x: number, z: number) {
-  const b = A.props, y = A.h(x, z);
-  b.cyl(x, y - 0.5, z, 0.9, 1.2, 1.3, { seg: 6, color: STONE_D, surf: S.STONE, ground: y });
-  b.cyl(x, y + 0.8, z, 0.5, 0.5, 0.25, { seg: 6, color: BRONZE, surf: S.METAL, ground: null });
-  b.cyl(x, y + 1.05, z, 0.1, 0.34, GLASS_CONDUCTOR_TIP-1.05, { seg: 5, color: 0xa8e8dc, color2: 0xf4fff8, surf: S.GLASS, glow: 0.9, ground: null });
-  for (let k = 0; k < 3; k++) { const a = k * 2.09; b.beam(x + Math.sin(a) * 0.9, y + 0.8, z + Math.cos(a) * 0.9, x + Math.sin(a) * 0.25, y + 3.4, z + Math.cos(a) * 0.25, 0.06, { color: BRONZE, surf: S.METAL, ground: null }); }
-  A.post(x, y - 0.5, z, 2.5, 0.9);
-}
-
 /** Small props by interact kind, for the sites world logic registered. */
 function smallSite(A: Area, it: { id: string; kind: string; x: number; y: number; z: number }, i: number) {
   const b = A.props, { x, z } = it, y = A.h(x, z);
@@ -311,7 +303,7 @@ export function buildSites(parent: THREE.Object3D): { update(dt: number): void }
       callerDish(A,it.x,it.z);
       continue;
     }
-    if (it.kind === 'spire_conductor') { conductor(A, it.x, it.z); continue; }
+    if (it.kind === 'spire_conductor') { groundingRod(A, it.x, it.z); continue; }
     if (it.kind === 'dungeon_enter') {
       const y = A.h(it.x, it.z);
       for (let k = 0; k < 9; k++) {
