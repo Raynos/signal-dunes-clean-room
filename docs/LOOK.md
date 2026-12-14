@@ -750,3 +750,11 @@ Two failures in testing. During a rush the spindle stepped along the body direct
 ### Leave the next bell in sight
 
 [Same courier and lens under the beam](look/critic/r30/under-beam.jpg) · [All 13 stops](look/critic/r30/README.md#when-the-chime-is-behind-you). §§4.7, 9.5b. Aiming along the Loft rail at pitch −0.14 put the metalwork across the entire view. The first cutaway left isolated parts and their bloom in the foreground. Measure the swing at the body of each bell. Withdraw that casting and its glow together when it crosses the courier. Keep its lit seat and the next casting. Only the hanging pieces use the extra shader variant. The repeated camera coordinates, ordered interactions, 28 tests and type check passed.
+
+### Underfoot across the ten crossings
+
+[The pots at water level](look/critic/r31/pots.jpg) · [Three scenes and the depth field](look/critic/r31/field.jpg) · [Timing and controls](look/critic/r31/README.md). §§1.4, 4.7, 5.2. Contact should stay within an arm’s reach of the caster. Let a jug darken its own support, hold light in the tile, leave the near shoulder clear against the wall behind it. The half-resolution field occupies spare alpha in the first and last bloom levels. Reject samples across depth edges and project the tap radius with the live camera, including aim. Keep the energy low on the gold braid. A missed foreground test allowed 103 levels of a 255-level signal onto the high side of the step in the first version. The two directions now measure zero there. That synthetic control does not establish behaviour during a running pan, at the edge of the screen or on low precision drivers.
+
+### The centre of Lastwater
+
+§§4.7, 5.2, 8.2. At the turn from Fenn’s counter the lovely clay gives way to three visibly stacked blocks, bare poles and a square of uninterrupted brown. Read a working well from the material nearest the player. Compare the centre of `reel/market` from either side of the pole, the return through town and the first 30 seconds of travel. Preserve the walkable line, no new solid obstacles, clean water silhouette and open faces on both phone layouts.

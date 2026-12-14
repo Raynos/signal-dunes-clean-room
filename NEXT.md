@@ -4,6 +4,12 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Underfoot in three rooms](docs/look/critic/r31/field.jpg) · [Before and after at the pots](docs/look/critic/r31/pots.jpg) · [Where the climb went wrong](docs/look/critic/r31/README.md) · [Public photographs](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#latest)
+
+Through `554e66a` replay the third Erg catch, Rib Walk retry, Marrow hold, guarded windlass and both Choir turns. The [world stamp](docs/SAVES.md#the-world-stamp) changed at `1005203`. Type checking and 92 checks of the Choir, Marrow and Sink passed after the pursuit fix. All ten phone sequences met the draw and triangle limits at `860f2c2` using the shared contact lighting. Check on physical devices and keep the independent playtest open.
+
+## Previous film and campaign
+
 [Ten crossings in stereo](docs/look/critic/r30/ten.mp4) · [Chapter sheet](docs/look/critic/r30/ten.jpg) · [The chime cutaway](docs/look/critic/r30/under-beam.jpg)
 
 The `a94cbea` build moves from road to fight music when the player commits. The [film](docs/look/critic/r30/README.md) has 3,000 paired frames with the exact stick inputs and all four opening notes of the Cantor. At `2e0eeb6` the whole bell and its glow yield in the foreground. All 13 stops advanced the quest at the same tick in the three layouts. Repeat the earned route on that build.

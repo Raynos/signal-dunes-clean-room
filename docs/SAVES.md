@@ -68,6 +68,12 @@ at her pen and the Sleeper wakes on its own ledge. Continue resolves an
 eligible named rest against the current world after quest and discovery data
 load and before checking for a memory return.
 
+At `1005203` the retaining wall at the chamber turn meets the handrail.
+That metre of stone changes the built world from `5f6a7bfbf74ec45e` to
+`8a7f068ae12e19f0`. The Choir, quest and broken-core records survive.
+Check the camp against the current fire, Patience at the pen and the
+Sleeper on its own ledge before making another save.
+
 ## The rules
 
 - Change the world: nothing to do, the stamp changes by itself.

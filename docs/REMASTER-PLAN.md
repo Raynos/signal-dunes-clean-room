@@ -46,6 +46,8 @@
 
 **Ten crossings with sound, 14 December.** [Watch the 100-second stereo film](look/critic/r30/ten.mp4) · [Read what changed](look/critic/r30/README.md). All ten routes have paired HUD and clean gameplay frames, inputs and synchronized sound from the game. On the earlier render audit all 12,000 ticks over both layouts stayed within the phone work limits. The [portrait journey](look/critic/r30/touch.json) reached the level 15 ledger with two deaths, one rescue and several interruptions across two versions. Pursuit, the windlass, the wrong side of the Loft gate, [the beam occluding the player](look/critic/r30/under-beam.jpg), the postgame stop and the music handoff have changed since that run. Replay from New on one integrated build. Hardware, independent play and the final visual comparison are still open.
 
+**Across every crossing, 14 December.** [Underfoot](look/critic/r31/README.md) pairs the market, wash and Cantor with their depth signal. A single change in the colour pipeline reached all ten sequences. The 12,000 sampled ticks in both orientations met their draw and triangle caps. The longer portrait journey uncovered problems the short sequences missed, including arrows stopped as soon as they left the bow and a fall through the last landing. Repeat the revised route from New with the guards live.
+
 ## 1. The work order
 
 The risk is making one fine movie of a mediocre game. Each order closes on a playable route, including its sound, interaction, lighting, transitions, failure and recovery. No estimated calendar promises. Size the remaining work from the first complete fight and first complete street, including rework. Protect at least the last quarter of each work period for integration, evidence and handover.
