@@ -586,3 +586,9 @@ Run `node tools/look/lenses.mjs --session trestles --out shots/trestles --views 
 On the next roll the pivot itself travels 4.8 m. Forecast the remaining travel on the same speed curve as the motor. Once the roll ends, the next direction belongs to the player. While rolling, the lens can ease toward an anticipated collision, but the actual sweep remains authoritative.
 
 On the Gate tape at ticks 475 to 504 the largest move per tick dropped from 1.194 to .744 m portrait and .845 to .690 m wide. The players still pulled Rusk off, rolled through the counter and kept 535 health against 3,074. In a separate wall test with 80 ms of turn acceleration the largest eye speeds fell from 56.52, 56.26 and 57.10 m/s to 52.28, 53.08 and 54.54 m/s at 30, 60 and 120 Hz respectively. All 78 focused checks and type checking passed. Repeat the turn by hand, especially with reduced motion.
+
+### Grit at the boot · §§8.2, 9.2
+
+[Red Gate at 54 and 101, the Salt Road at 330 and 390](look/critic/r28/heels.jpg). Compare the flat edges across the ground in the first row with the low dust and prints below. Each kick starts at the boot pressing the track into the road. The foot and its print face the same way, even when backing away from a charge. Grains fall under gravity while an uneven sheet of fines follows the wind. The old round puffs on a stride and roll could hide a heel. The first thin pass almost disappeared. The second makes the kick wider, feathering the bottom over the contact. Hard crust carries less than sand. Reduced motion keeps a single veil and leaves out the flying grit.
+
+Run `node tools/look/lenses.mjs --session heels --out shots/heels --views p,l --pair --profile reel/gate reel/wreck reel/razor`. All six took 600 ticks each with zero holds. Maxima across the three were 129 draws and 430,689 triangles in portrait and 159 and 573,286 in landscape. Rusk landed in both runs. The 43 focused checks and type checking passed.

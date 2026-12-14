@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { G } from '../core/g';
+import { soleSide } from './footDust';
 
 // A 5 cm texel leaves room for a heel, a narrower waist and the ball.
 const N = 1024;
@@ -41,9 +42,9 @@ export class Tracks {
       if (e.surface === 'rock' || e.surface === 'water') return;
       const m=G.motor;
       if (G.dungeon?.inside || G.uzur?.onBoard || m.state==='external') return;
-      const yaw=m.yaw, side=e.foot===0 ? -1:1;
+      const yaw=m.yaw, side=soleSide(e.foot);
       const dx=-Math.sin(yaw), dz=-Math.cos(yaw);
-      const x=e.x-dz*side*.108, z=e.z+dx*side*.108;
+      const x=e.x-dz*side, z=e.z+dx*side;
       const soft=e.surface==='sand'||e.surface==='ash';
       const d=(.57+Math.min(.37,e.speed*.043))*(soft ? 1 : e.surface==='road' ? .45 : .62);
       this.stamp(x-dx*.083,z-dz*.083,.059,d);

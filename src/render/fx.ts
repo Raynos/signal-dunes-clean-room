@@ -10,6 +10,7 @@ import { gateWidth, gateZ } from '../combat/gatePass';
 import { U, ATMO_PARS } from './atmosphere';
 import { MountainSignal } from './mountainSignal';
 import { SummitFall } from './summitFall';
+import { kickDust, soleSide, CHIP, SCUFF } from './footDust';
 import { BreakFragments } from './breakFragments';
 import { CantorFloor } from './cantorFloor';
 import { SignalChord } from './signalChord';
@@ -31,7 +32,7 @@ import { clamp01, lerp, mulberry32 } from '../core/math';
 const uFlash = { value: 1 };
 const STRIDE = 16;
 /** Sprite shapes. */
-const PUFF = 0, STREAK = 1, CHIP = 2, GLOW = 3, SCOUR = 4;
+const PUFF = 0, STREAK = 1, GLOW = 3, SCOUR = 4;
 
 class ParticleBatch {
   readonly mesh: THREE.Mesh;
@@ -97,18 +98,27 @@ class ParticleBatch {
       defines: additive ? { ADDITIVE: 1 } : {},
       vertexShader: /* glsl */ `
         attribute vec4 aPos; attribute vec4 aVel; attribute vec4 aCol; attribute vec4 aMisc;
-        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; varying vec3 vWorld;
+        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; varying vec3 vWorld; varying float vRise;
         void main() {
           // The carried spray lives in metres around the rider. Keep its
           // velocity in world axes when the courier looks behind.
           vec3 c = aPos.xyz;
-          if(aMisc.y>3.5)c+=cameraPosition;
+          bool spray=aMisc.y>3.5&&aMisc.y<4.5;
+          if(spray)c+=cameraPosition;
           float size = aPos.w;
           vec4 mv = viewMatrix * vec4(c, 1.0);
           vec2 off;
-          if (aVel.w > 0.0) {
+          vRise=1.;
+          if(aMisc.y>4.5) {
+            // A low sheet, broadside to the lens, feathered where the
+            // lower edge would otherwise be cut off by the road.
+            vec3 vv=(viewMatrix*vec4(aVel.xyz,0.)).xyz;
+            float rise=.46+.43*abs(viewMatrix[1].z);
+            off=vec2(position.x*(1.1+.19*abs(vv.x))+position.y*vv.x*.29,position.y*rise)*size;
+            vRise=(aVel.w + off.y*viewMatrix[1].y)/max(.04,size*.54);
+          } else if (aVel.w > 0.0) {
             vec3 vv = (viewMatrix * vec4(aVel.xyz, 0.0)).xyz;
-            if(aMisc.y>3.5)vv.xy+=mv.xy*vv.z/max(.02,-mv.z);
+            if(spray)vv.xy+=mv.xy*vv.z/max(.02,-mv.z);
             vec2 ax = normalize(vv.xy + vec2(1e-5, 0.0));
             float len = size * (1.0 + aVel.w * length(aVel.xyz));
             // Columns (right, axis) must preserve the source winding.
@@ -123,11 +133,11 @@ class ParticleBatch {
           vUv = position.xy;
           vCol = aCol;
           // dust right on the lens would white out the view: let it thin as it passes
-          if (aMisc.y < 0.5) vCol.a *= smoothstep(0.72, 2.88, -mv.z);
+          if (aMisc.y < 0.5 || aMisc.y>4.5) vCol.a *= smoothstep(0.72, 2.88, -mv.z);
           if (aMisc.y > 1.5 && aMisc.y < 2.5) vCol.a *= smoothstep(.56,1.7,-mv.z);
           // A fast glance can swing the edge spray back through the
           // sight. Keep an open centre in every aspect ratio.
-          if(aMisc.y > 3.5){
+          if(spray){
             vec2 here=gl_Position.xy/max(.01,gl_Position.w);
             vCol.a*=smoothstep(.47,.72,abs(here.x))*
               smoothstep(.48,.91,-mv.z)*(1.-smoothstep(-.07,.24,here.y));
@@ -139,13 +149,23 @@ class ParticleBatch {
         ${ATMO_PARS}
         uniform sampler2D uNoiseTex;
         uniform float uFlash;
-        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; varying vec3 vWorld;
+        varying vec2 vUv; varying vec4 vCol; varying vec3 vMisc; varying vec3 vWorld; varying float vRise;
         void main() {
           float kind = vMisc.x;
           float d = length(vUv);
           float a;
           float billow = 1.0;
-          if (kind < 0.5) {
+          if(kind>4.5){
+            vec2 st=vUv*vec2(.27,.19)+vMisc.y*vec2(6.53,8.13);
+            st.x+=vMisc.z*.105;
+            float coarse=texture2D(uNoiseTex,st).r;
+            float fine=texture2D(uNoiseTex,st*3.74+coarse*.08).g;
+            float strand=coarse*.58+fine*.42;
+            float density=1.-dot(vUv,vUv)+(strand-.53)*1.67-.34*vMisc.z;
+            a=smoothstep(.05,.88,density)*smoothstep(.02,.86,vRise)
+              *(1.-smoothstep(.68,1.,d))*(.46+strand*.8);
+            billow=.5+strand*.69;
+          } else if (kind < 0.5) {
             // puff: a ball of dust with a billowing outline, eaten away by noise as it ages
             vec2 nuv = vUv * 0.17 + vMisc.y * vec2(7.31, 3.17);
             float n1 = texture2D(uNoiseTex, nuv).r;
@@ -181,7 +201,7 @@ class ParticleBatch {
             vec3 vdir = normalize(vWorld - cameraPosition);
             // dust lights up when you look through it toward the sun
             float fwd = pow(max(dot(vdir, uSunDir), 0.0), 6.0);
-            float shade = kind > 1.5 ? 1.0 : billow;
+            float shade = kind > 1.5 && kind < 4.5 ? 1.0 : billow;
             vec3 light = atmoAmbient(vec3(0.0, 1.0, 0.0)) * 0.85 + uSunColor * (0.4 + 0.9 * fwd) * sh * (1.0 - uUnderground);
             vec3 col = vCol.rgb * light * shade;
             col = atmoFog(col, vWorld);
@@ -212,7 +232,7 @@ class ParticleBatch {
     this.s0[i] = s0; this.s1[i] = s1;
     this.rot[i] = Math.random() * 6.283; this.rv[i] = (Math.random() - 0.5) * (kind === CHIP ? 14 : 1.6);
     this.col[i4] = r; this.col[i4 + 1] = g; this.col[i4 + 2] = b; this.col[i4 + 3] = a;
-    this.drag[i] = drag; this.grav[i] = grav; this.stretch[i] = stretch;
+    this.drag[i] = drag; this.grav[i] = grav; this.stretch[i] = kind===SCUFF ? y-.05 : stretch;
     this.kind[i] = kind; this.seed[i] = Math.random(); this.bounce[i] = bounce;
     return i;
   }
@@ -242,7 +262,7 @@ class ParticleBatch {
       }
       const i3 = i * 3;
       const k = Math.exp(-drag[i] * dt);
-      const puff = kind[i] === PUFF;
+      const puff = kind[i] === PUFF || kind[i] === SCUFF;
       // puffs are carried by the wind; solids are not
       const ax = puff ? wx : 0, az = puff ? wz : 0;
       v[i3] = (v[i3] - ax) * k + ax;
@@ -265,7 +285,7 @@ class ParticleBatch {
       const fade = puff ? Math.min(1, t * 9) * (1 - t) * (1 - t) * 1.15 : kind[i] === CHIP ? Math.min(1, (1 - t) * 5) : 1 - t * t;
       const e = 1 - (1 - t) * (1 - t);
       data[o] = p[i3]; data[o + 1] = p[i3 + 1]; data[o + 2] = p[i3 + 2]; data[o + 3] = lerp(s0[i], s1[i], puff ? e : t);
-      data[o + 4] = v[i3]; data[o + 5] = v[i3 + 1]; data[o + 6] = v[i3 + 2]; data[o + 7] = stretch[i];
+      data[o + 4] = v[i3]; data[o + 5] = v[i3 + 1]; data[o + 6] = v[i3 + 2]; data[o + 7] = kind[i]===SCUFF ? p[i3+1]-stretch[i] : stretch[i];
       data[o + 8] = col[i4]; data[o + 9] = col[i4 + 1]; data[o + 10] = col[i4 + 2]; data[o + 11] = col[i4 + 3] * fade;
       data[o + 12] = rot[i]; data[o + 13] = kind[i]; data[o + 14] = seed[i]; data[o + 15] = t;
       o += STRIDE;
@@ -605,9 +625,12 @@ export class Fx {
     ev.on('fx:projectile', (e) => this.shotStart(e));
     ev.on('fx:projectileEnd', (e) => this.shotEnd(e));
     ev.on('player:footstep', (e) => {
-      if (e.surface === 'rock' || e.surface === 'water') return;
-      const k = clamp01(e.speed / 9);
-      this.puffs(e.x, e.y + 0.05, e.z, 2 + ((k * 3) | 0), 0.5 + k * 0.9, 0.14 + k * 0.1, 0.5 + k * 0.4, 0.32);
+      const m=G.motor;
+      if(!m||m.state==='external'||G.uzur?.onBoard||G.dungeon?.inside)return;
+      const side=soleSide(e.foot),vx=m.vel.x,vz=m.vel.z,sp=Math.hypot(vx,vz);
+      const s=Math.sin(m.yaw),c=Math.cos(m.yaw);
+      kickDust(this.dust,e.surface,e.x+c*side,e.y,e.z-s*side,
+        sp>.1?vx/sp:-s,sp>.1?vz/sp:-c,clamp01(e.speed/9),Math.sign(side),false,!!G.ui?.settings?.reduceMotion);
     });
     ev.on('player:land', (e) => {
       const m = G.motor;
@@ -638,11 +661,7 @@ export class Fx {
         this.shingle(m.pos,.46,-e.dirX,-e.dirZ);
         return;
       }
-      for (let i = 0; i < 9; i++) {
-        this.dust.add(m.pos.x + rnd(-0.2, 0.2), m.pos.y + rnd(0.05, 0.3), m.pos.z + rnd(-0.2, 0.2),
-          -e.dirX * rnd(0.5, 2.6) + rnd(-0.6, 0.6), rnd(0.3, 1.2), -e.dirZ * rnd(0.5, 2.6) + rnd(-0.6, 0.6),
-          rnd(0.5, 0.9), 0.2, rnd(0.6, 1.0), this.sand.r, this.sand.g, this.sand.b, 0.36, PUFF, -0.2, 2.2);
-      }
+      kickDust(this.dust,m.surface,m.pos.x,m.pos.y,m.pos.z,e.dirX,e.dirZ,1,0,true,!!G.ui?.settings?.reduceMotion);
     });
   }
 
