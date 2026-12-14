@@ -24,7 +24,11 @@ function crossing(hz:number, aspect:number, jumpDelay:number, slideDelay:number,
     d.combat.lockOn(c);
     const t=G.time, m=d.motor, dt=d.dt;
     let dive=Infinity, boost=Infinity, hop=Infinity, hint=Infinity, cast=Infinity, strike=Infinity;
-    let jumps=0, travel=0, start=0, extent=0;
+    let catches=0, jumps=0, travel=0, start=0, extent=0;
+    G.events.on('player:wakeCatch', ({gain})=>{
+      expect(gain).toBeGreaterThan(0);
+      catches++;
+    });
     G.events.on('player:jump', () => jumps++);
     for (let i=0; i<5.6*hz; i++) {
       if (c.atk?.id==='shell_cut' && c.atkPh===2) dive=Math.min(t.now,dive);
@@ -54,7 +58,7 @@ function crossing(hz:number, aspect:number, jumpDelay:number, slideDelay:number,
       d.up.clear(); d.down.clear();
       if (t.now>hop && cast===Infinity) travel=Math.max(travel,m.pos.z-start);
     }
-    return { hz, aspect, jumpDelay, slideDelay, hopDelay, hits:d.received, jumps, extent, travel,
+    return { hz, aspect, jumpDelay, slideDelay, hopDelay, hits:d.received, catches, jumps, extent, travel,
       boost:boost<Infinity, hint:hint<Infinity, cast:cast<Infinity, latches:d.latches, breaks:c.pose.broken };
   } finally {
     d.close();
@@ -71,6 +75,7 @@ test.each([[30,.46],[60,.46],[120,2.17]])('carry speed through the seam at %i Hz
       results.push(row);
       if (grid) console.log('Mastery',JSON.stringify(row));
       expect(row.hits).toBe(0);
+      expect(row.catches).toBe(row.boost ? 1 : 0);
       expect(row.cast).toBe(row.boost);
       if (row.cast) {
         expect(row.extent).toBeLessThan(1);

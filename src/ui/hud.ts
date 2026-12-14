@@ -493,6 +493,7 @@ export class Hud {
       this.activeTime = Math.max(4, this.activeTime);
     });
     ev.on('singer:breach', (p) => this.caption('Singer breaking the surface', p));
+    ev.on('player:wakeCatch', () => this.caption('The wake lifts you'));
     ev.on('player:grapple', (p) => { if (p.phase === 'latch') this.caption('The lash catches', undefined, 'grapple'); });
   }
 
@@ -809,7 +810,8 @@ export class Hud {
     const desktop = this.ui.layout === 'desktop';
     const essential = this.prompt.classList.contains('actionable');
     const teach = !desktop && !ride && this.ui.settings.hints && r.level <= 2;
-    const key = [desktop, teach, ranged, ride, singerFight, this.combatOn, this.lashReady, this.rangeReady, this.skillTrayKey, !!ws.max,
+    const hop = !ride && !!G.motor?.canHopWake;
+    const key = [desktop, teach, hop, ranged, ride, singerFight, this.combatOn, this.lashReady, this.rangeReady, this.skillTrayKey, !!ws.max,
       !!G.camels?.unlocked, essential, !!this.promptText, inp?.device].join(',');
     if (key !== this.padKey) {
       this.padKey = key;
@@ -824,7 +826,9 @@ export class Hud {
       this.setIcon(B.dodge, ride === 'singer' ? 'surge' : 'dodge');
       this.setIcon(B.slide, ride === 'singer' ? 'dive' : 'slide');
       this.controlLabel(B.dodge, ride === 'singer' ? 'Surge' : ride === 'camel' ? 'Gallop' : 'Dodge or hold to sprint');
-      this.controlLabel(B.jump, ride ? 'Hold to leap' : 'Jump');
+      B.jump.f.set('wake', hop);
+      this.setIcon(B.jump, hop ? 'wake_hop' : 'jump');
+      this.controlLabel(B.jump, ride ? 'Hold to leap' : hop ? 'Wake jump' : 'Jump');
       this.controlLabel(B.slide, ride === 'singer' ? 'Dive' : 'Slide');
     }
     if (inp) {

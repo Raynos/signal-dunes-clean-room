@@ -793,6 +793,7 @@ export class PlayerMotor implements PlayerMotorApi {
         this.wakeLaunch = Math.min(5.5, gain * 0.85);
         this.wakeClock = 0.62;
         this.boostedUntil=(G.time?.now??0)+1.82;
+        this.emit('player:wakeCatch', { gain });
         this.emit('fx:spawn', { kind: 'sand_puff', x: this.pos.x, y: this.pos.y, z: this.pos.z, scale: 0.86 });
       }
     }

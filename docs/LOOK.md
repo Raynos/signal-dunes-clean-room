@@ -793,3 +793,7 @@ Two failures in testing. During a rush the spindle stepped along the body direct
 [Two edges at noon](look/critic/r39/noon.jpg) · [Behind the shelf](look/critic/r39/shelf.jpg). In the second row of each pair, the sharp travelling shadow sweeps out to the two sides of the cut. Greyfin's body has to turn where the same wave strikes rock. A double line of blue dust can go on across the stone. At `b733e35` the body leaves the end of the shelf clear on both phone layouts. The near side of the white jaw is hard to see behind the slab.
 
 §§4.1, 9.1b, 9.2. After the cut, give the front two fans of sand, with a heavy falling core and a light trailing spray. Keep them low in the middle to leave room for the jump. Compare the cutting edge before, under and behind a moving foot. Watch the head of the beast where the buried body surfaces. Test the same profile on the fin. Keep the flats and the false wake quiet.
+
+### The second jump
+
+§§9.5–9.7, 10.12. The catch currently sounds like an ordinary landing, with loose sand under the boot. Make it possible to hear the instant the slope carries you. Keep Jump in place and put a bright crest under its chevrons only while another press adds height. Compare both hands, both orientations and desktop. Check against a plain launch and the spent slope, including the silent and reduced motion cases.

@@ -332,6 +332,14 @@
 .sd-ui[data-layout="desktop"] .btn .face { background: #182635db; }
 .sd-ui[data-layout="desktop"] .btn::before { background: #a98b5c; }
 .sd-ui[data-layout="desktop"] .btn .key { background: #e7d2ac; box-shadow: none; }
+/* Only while the next press can spend the lift. Keep the touch centre fixed. */
+.sd-ui[data-layout] .btn.b-jump.wake .face {
+  background: #b9f1e6; border-color: #e8fff5;
+  box-shadow: 0 0 0 2px #133842, inset 0 0 0 3px #457576;
+}
+.sd-ui[data-layout] .btn.b-jump.wake .ic { color: #15373f; filter: none; }
+.sd-ui.learning-pads .b-jump.wake::after { content: 'Jump'; }
+.sd-ui.learning-pads[data-layout="landscape"] .b-jump.wake::after { color: #15373f; text-shadow: none; }
 .sd-ui .z-move .ring { border-color: #dfc69585; background: #1a26362d; box-shadow: 0 1px 8px #17203055; }
 .sd-ui .z-move .knob { background: #cabb9e; border-color: #675739; box-shadow: 0 2px 6px #17203092, inset 0 0 0 3px #e7d2ac90; }
 .sd-ui .z-move .knob::after { border-color: #7a6647; }
@@ -515,10 +523,14 @@
   width: min(calc(92vw - var(--sal) - var(--sar)), 344px);
   display: grid; justify-items: center;
 }
+.sd-ui[data-layout="portrait"]:has(.w-target.on) .w-combat-cues {
+  top: calc(clamp(204px, 27dvh, 255px) + var(--sat));
+}
 .sd-ui[data-layout="portrait"]:has(.w-event:not([hidden])) .w-combat-cues {
   top: calc(max(311px, 32dvh) + var(--sat));
 }
-.sd-ui[data-layout="portrait"] .w-combat-cues:has(.w-caption[data-grapple]:not([hidden])) {
+.sd-ui[data-layout="portrait"]:not(:has(.w-target.on, .w-event:not([hidden]))):not([data-memory])
+  .w-combat-cues:has(.w-caption[data-grapple]:not([hidden])) {
   top: calc(14.7rem + var(--sat));
 }
 .sd-ui[data-layout="portrait"][data-memory] .w-combat-cues { top: calc(max(222px, 27dvh) + var(--sat)); }

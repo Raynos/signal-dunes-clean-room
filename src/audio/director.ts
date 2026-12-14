@@ -418,6 +418,7 @@ export function installAudioDirector(): void {
       S.slide = G.audio?.loop('slide_loop', 'dir:slide', { vol: 0.3 }) ?? null;
     } else S.slide = stopLoop(S.slide, 0.3);
   });
+  on('player:wakeCatch', ({ gain }) => play('wake_catch', playerPos(), .92, .98 + gain * .01));
   on('player:launch', (e) => play('launch', playerPos(), clamp(0.4 + e.speed / 25, 0.4, 1.2)));
   on('player:grapple', (e) => {
     if (e.phase === 'throw') {

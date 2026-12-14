@@ -119,8 +119,10 @@ async function take(tag,v,n){
   await phone.screenshot(tag);
   await delay(280);
   const {trace,...result}=await page.eval('window.pass');
-  const ok=result.jumps===2&&!!result.boost&&result.latch===1&&result.broken===2&&!result.hits;
-  const row={tag,lefty,ok,controls,failure,...result,trace,warnings:phone.audioWarnings.slice()};
+  const down=result.contacts.filter(c=>c[1]==='pointerdown');
+  const cue=down.some(c=>c[5] && /\bb-jump\b/.test(c[4]) && /\bwake\b/.test(c[4]));
+  const ok=result.jumps===2&&!!result.boost&&result.latch===1&&result.broken===2&&!result.hits&&cue;
+  const row={tag,lefty,ok,cue,controls,failure,...result,trace,warnings:phone.audioWarnings.slice()};
   writeFileSync(resolve(directory,tag+'.json'),JSON.stringify(row));
   console.log(tag,JSON.stringify({ok,failure,moves:result.moves,inputs:[...new Set(trace.flatMap(t=>t.held))]}));
   return row;

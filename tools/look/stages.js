@@ -95,7 +95,8 @@ MEDIA_SHOTS.push({
     let cast=false, passed=false;
     this.choices=[];
     this.prompts=[];
-    stage.update.push(dt=>{
+    if (this.surf) driveBank(this,A.g);
+    else stage.update.push(dt=>{
       if(dt<=0)return;
       const key=e.atk?.id,phase=e.atkPh,cut=key==='shell_cut',dist=e.pos.distanceTo(m.pos);
       const wait=phase===1 && e.actT>.44;
@@ -4033,5 +4034,62 @@ MEDIA_SHOTS.push({
     const p=g.motor.pos;
     return {...sample,air:p.y-g.terrain.heightAt(p.x,p.z),front:w&&{age:w.age,
       tip:w.tip,height:w.frontHeight,distance:(p.x-w.cut.x)*w.dx+(p.z-w.cut.z)*w.dz-w.tip}};
+  },
+});
+
+// This variation clears the front, catches the bank on the way back down
+// and takes a second jump. Drive only from the cut, the boost and the
+// offer. The first approach and the original ten-second route are shared.
+function driveBank(shot,g) {
+  const {stage,input,events,time,combat,motor}=g;
+  const e=shot.enemy,track=shot.track=[];
+  let cut=Infinity,hop=Infinity,offer=Infinity,cast=Infinity,strike=Infinity,jumps=0;
+  const note=(what)=>track.push([time.frame-shot.start,what]);
+  events.on('player:wakeCatch',()=>{note('ride');hop=time.now+.163;});
+  events.on('player:jump',()=>{note('jump');jumps++;});
+  stage.update.push(dt=>{
+    if(dt<=0)return;
+    if(e.atk?.id==='shell_cut' && e.atkPh===2 && cut===Infinity) {cut=time.now;note('cut');}
+    const t=time.now, age=t-cut;
+    const slide=age>=.424 && t<hop;
+    input.virtualMove(0,slide&&!motor.fromWake?-1:0);
+    input.virtualPress('slide',slide);
+    input.virtualPress('jump',(age>=.123&&age<.417)||(t>=hop&&t-hop<.053));
+    if(combat.lashHint==='Shell seam' && jumps===2 && offer===Infinity){offer=t;note('offer');}
+    if(t-offer>=.12 && cast===Infinity){cast=t;shot.choices.push([time.frame-shot.start,combat.lashHint]);}
+    input.virtualPress('alt',cast===t);
+    if(t-cast>=.49 && strike===Infinity)strike=t;
+    input.virtualPress('attack',t===strike);
+  });
+}
+
+MEDIA_SHOTS.push({
+  id:'play/back-cut',hour:'golden',shake:true,keep:true,
+  sequence:[97,120,133,146,153,157,161,165,169,173,181,188,197,204,219,226,236,249,274],
+  async setup(M,A){
+    A.story('main_03_first_voice:report');
+    A.g.quests.track('main_03_first_voice',false);
+    this.reel=true;
+    this.surf=true;
+    await MEDIA_SHOTS.find(s=>s.id==='play/clatter').setup.call(this,M,A);
+    if(!A.g.bounties.accept('old_clatter'))throw Error('Notice unavailable');
+    clearReelSetupNotices(A.g);
+  },
+  async take(frame,M,A){
+    const sample=await MEDIA_SHOTS.find(s=>s.id==='play/clatter').take.call(this,frame,M,A);
+    const g=A.g,m=g.motor,b=document.querySelector('.b-jump'),box=b.getBoundingClientRect();
+    const ready=b.classList.contains('wake');
+    const caption=document.querySelector('.w-caption:not([hidden])');
+    const target=document.querySelector('.w-target.on');
+    if(caption&&target) {
+      const a=caption.getBoundingClientRect(),b=target.getBoundingClientRect();
+      if(a.left<b.right && b.left<a.right && a.top<b.bottom && b.top<a.bottom)throw Error('Caption covers the lock at '+frame);
+    }
+    if(ready!==m.canHopWake||ready!==(b.getAttribute('aria-label')==='Wake jump'))throw Error('Jump cue out of step at '+frame);
+    if(ready)this.sawCue=true;
+    if(frame===274&&(!this.sawCue||ready||sample.broken!==2||sample.hits.some(h=>h[1]==='player')||
+      this.track.map(t=>t[1]).join()!=='cut,jump,ride,jump,offer'))throw Error('Wake route failed '+JSON.stringify(this.track));
+    return {...sample,frame,ready,caption:caption?.textContent,track:this.track,jump:b.getAttribute('aria-label'),pad:[box.x,box.y,box.width,box.height],
+      air:m.pos.y-g.terrain.heightAt(m.pos.x,m.pos.z),hint:g.combat.lashHint};
   },
 });

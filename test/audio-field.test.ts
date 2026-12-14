@@ -44,6 +44,14 @@ describe('positional battle audio', () => {
     }
   });
 
+  it('announces a caught crest before the shortest tested hop and clears space for the jump', () => {
+    const { data, sr } = renderRecipe('wake_catch', 0)!;
+    const peak = (a: number, b: number) => Math.max(...data.subarray(Math.round(a * sr), Math.round(b * sr)));
+    expect(peak(0, .022)).toBeGreaterThan(.5);
+    expect(peak(.058, .081)).toBeGreaterThan(.5);
+    expect(peak(.19, .25)).toBeLessThan(.17);
+  });
+
   it('reads position and height from the actual curved wake geometry', () => {
     const wake = { rows: 1, step: 2, cols: 2,
       base: new Float32Array([0, 0, 0, 5, 1, 2, 0, 0, 0, 0, 0, 0, 6, 4, 3, 0, 0, 0]),

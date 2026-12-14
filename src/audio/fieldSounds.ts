@@ -153,6 +153,14 @@ export const FIELD_SOUNDS: Record<string, Recipe> = {
       s.layer({ src: 'crackle', rate: 880, bp: 1050, bq: 1.6, a: .07 });
     },
   },
+  // Two rising shell taps in the first tenth of a second. Keep the
+  // following space for the effort of jumping away from the sand.
+  wake_catch: { ...cue(.255, 7, (s) => {
+    knock(s, 0, 622, .034, 1.14);
+    brush(s, 0, .156, 810, 3340, .49, 2.7);
+    knock(s, .058, 933, .043, .96);
+    grit(s, .022, 1850, .025, .28);
+  }), vars: 1, send: .027, focus: .46 },
   wake_stop: { dur: .61, vol: .67, ref: 8, far: 86, pv: .08, send: .03, pri: 1, r: (s) => {
     knock(s, 0, 183, .058, .47);
     grit(s, .012, 2130, .064, .95);

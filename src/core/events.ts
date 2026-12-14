@@ -39,6 +39,8 @@ export interface GameEvents {
   'player:slide': { active: boolean };
   /** Left the ground at speed off a crest while sliding. */
   'player:launch': { speed: number };
+  /** A fresh wake has accelerated the slide. A hop can spend the lift. */
+  'player:wakeCatch': { gain: number };
   'player:died': { killer?: ActorRef };
   'player:respawn': {};
   'player:area': { biome: string; name: string };
