@@ -195,7 +195,8 @@ export function lampPost(A: Area, x: number, z: number, h = 3.1, yaw = 0) {
 }
 
 /** Bunting / lantern line between two points, sagging. */
-export function bunting(b: Batch, ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: Rng, lanterns = false) {
+export function bunting(b: Batch, ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: Rng,
+  lanterns: boolean | { knot: number; hang: (b:Batch,x:number,y:number,z:number)=>void } = false) {
   const n = Math.max(4, Math.round(Math.hypot(bx - ax, bz - az) / 0.7));
   const sag = 0.35 + Math.hypot(bx - ax, bz - az) * 0.035;
   let px = ax, py = ay, pz = az;
@@ -205,8 +206,10 @@ export function bunting(b: Batch, ax: number, ay: number, az: number, bx: number
     const x = ax + dx * t, z = az + dz * t, y = ay + (by - ay) * t - Math.sin(Math.PI * t) * sag;
     b.beam(px, py, pz, x, y, z, 0.012, { color: PAL.rope, surf: S.WOOD, ground: null });
     if (i < n) {
-      if (lanterns && i % 4 === 2) lanternBody(b, x, y - 0.3, z, 0.9);
-      else {
+      if (lanterns && i % 4 === 2) {
+        if (typeof lanterns==='object' && i===lanterns.knot) lanterns.hang(b,x,y,z);
+        else lanternBody(b, x, y - 0.3, z, 0.9);
+      } else {
         // a pennant: a small triangle of cloth
         const g = new THREE.BufferGeometry();
         const hw = 0.16, hl = 0.34 + r() * 0.12;

@@ -31,7 +31,7 @@ import { nettleWorkshop, nettleBench } from './lastwaterNettle';
 import { dressWardenHall, wardenVessels } from './wardenHall';
 import { archiveInkStocks, dressArchive } from './onnowayArchive';
 import { loomPanel } from './shelter';
-import { oilLantern, streetLamp } from './lastwaterFixtures';
+import { courtLamp, oilLantern, shadeMast, streetLamp } from './lastwaterFixtures';
 import { perimeterButtress, perimeterGateTower, perimeterWall } from './lastwaterPerimeter';
 
 const WALL_R = 46.5;
@@ -147,18 +147,14 @@ export function buildTown(parent: THREE.Object3D): Area {
   // ---- the plaza: shade sails, bounty board, well-head ---------------------------------------------
   {
     const masts: [number, number, number][] = [[3.6, 7.2, 7.6], [3.8, 19.4, 5.6], [-9.2, 21.8, 6.6], [-10.6, 5.4, 5.4]];
-    const P = masts.map(([mx, mz, mh]) => {
-      const y0 = A.h(mx, mz);
-      b.cyl(mx, y0 - 0.5, mz, 0.07, 0.12, mh + 0.9, { color: PAL.woodDark, surf: S.WOOD, seg: 7, ground: y0 });
-      b.cyl(mx, y0 + mh + 0.4, mz, 0.0, 0.07, 0.3, { color: PAL.brass, surf: S.METAL, seg: 5, ground: null });
-      A.post(mx, y0, mz, mh, 0.14);
-      return new THREE.Vector3(mx, y0 + mh, mz);
-    });
+    const drop = [2.2,1.2,1.6,1.0];
+    const P = masts.map(([x,z,h],i)=>shadeMast(A,x,z,h,drop[i],i%2 ? PAL.indigo : PAL.madder));
     sail(b, P[0], P[1], P[2], 1.07, PAL.indigo, 0xb69e6e);
     sail(b, P[2].clone().setY(P[2].y - .5), P[3], P[0].clone().setY(P[0].y - .7), .92, 0x9c4c38, PAL.saffron);
     // lantern lines under the sails
-    bunting(b, P[0].x, P[0].y - 2.2, P[0].z, P[2].x, P[2].y - 1.6, P[2].z, r, true);
-    bunting(b, P[1].x, P[1].y - 1.2, P[1].z, P[3].x, P[3].y - 1.0, P[3].z, r, true);
+    for(const [i,j,knot] of [[0,2,18],[1,3,18]]){
+      bunting(b,P[i].x,P[i].y-drop[i],P[i].z,P[j].x,P[j].y-drop[j],P[j].z,r,{ knot,hang:courtLamp });
+    }
   }
   // bounty board
   {

@@ -5,7 +5,8 @@ import { bundles, KITCHEN, gateKitchen } from '../src/world/dressing/gateKitchen
 import { waterCourt } from '../src/world/dressing/lastwaterCourt';
 import { TerrainData } from '../src/world/height';
 import { POOL } from '../src/world/zone';
-import { crate } from '../src/world/dressing/furniture';
+import { bunting, crate } from '../src/world/dressing/furniture';
+import { courtLamp, shadeMast, streetLamp } from '../src/world/dressing/lastwaterFixtures';
 
 it('keeps a stacked case seated at any heading without changing the town tint sequence',()=>{
   for(const scale of [.5,.6,.85]) {
@@ -91,4 +92,39 @@ it('keeps the three loads beyond the fire stones on their own ground',()=>{
   }
   expect(A.props.rng()).toBe(expected.rng());
   expect(A.props.icount/3).toBeLessThan(2400);
+});
+
+it('drops two working lamps above the court and releases the whole mast at the near lens',()=>{
+  const a=new Area('court',101), expected=new Area('court',101);
+  a.h=()=>-13;
+  a.post=()=>{};
+  const b=a.props;
+  const p=shadeMast(a,3.6,7.2,7.6,2.2,0x33557a);
+  const q=shadeMast(a,3.8,19.4,5.6,1.2,0xac432b);
+  const r=shadeMast(a,-9.2,21.8,6.6,1.6,0x33557a);
+  const s=shadeMast(a,-10.6,5.4,5.4,1,0xac432b);
+  streetLamp(a,-8.6,26.4,3.2,1.2);
+  const end=b.count;
+  for(const [i,j,y,v] of [[p,r,2.2,1.6],[q,s,1.2,1]] as const){
+    const line=[i.x,i.y-y,i.z,j.x,j.y-v,j.z] as const;
+    bunting(b,...line,a.rng,{ knot:18,hang:courtLamp });
+    bunting(expected.props,...line,expected.rng,true);
+  }
+  expect(a.rng()).toBe(expected.rng());
+  expect(b.rng()).toBe(expected.props.rng());
+  const mat=new MeshBasicMaterial(), mesh=b.build(mat);
+  try{
+    const surf=mesh.geometry.getAttribute('aSurf');
+    let blocked=0;
+    for(let i=0;i<end;i++) if(surf.getX(i)<16)blocked++;
+    expect(blocked).toBe(0);
+    const wicks=b.oilWicks!;
+    expect(wicks).toHaveLength(3);
+    for(const w of wicks.slice(1)){
+      expect(w.y+13).toBeGreaterThan(2.6);
+      expect(w.y+13).toBeLessThan(3.94);
+      expect(Math.hypot(w.x+4.67,w.z-14.32)).toBeLessThan(4.5);
+    }
+    expect(b.icount/3).toBeLessThan(15000);
+  }finally{mesh.geometry.dispose();mat.dispose();}
 });
