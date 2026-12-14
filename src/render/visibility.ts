@@ -17,6 +17,8 @@ export interface Table {
   errors?: readonly number[];
   /** Distance to the nearest part of the bound, in world metres. */
   protect?: readonly [number,number];
+  /** Static world mesh. Never apply the sand test to the bed itself. */
+  fixed?: boolean;
 }
 
 /** An open sheet needs its own distant silhouette. Local topology uses
@@ -233,15 +235,20 @@ export class SunReach {
   }
 }
 
+const identity=new THREE.Matrix4();
+const minimumScreenIndices=128*3;
+
 export class VisibleTiles {
   readonly attribute: THREE.BufferAttribute;
   readonly mask: Uint8Array;
+  private readonly level: Uint8Array;
   private readonly frustum = new THREE.Frustum();
   private readonly matrix = new THREE.Matrix4();
   private readonly fullBounds = new THREE.Box3();
   count = 0;
   constructor(private table: Table, private caster=false) {
     this.mask = new Uint8Array(table.tiles.length);
+    this.level = new Uint8Array(table.tiles.length);
     this.attribute = new THREE.BufferAttribute(table.source.slice(), 1).setUsage(THREE.DynamicDrawUsage);
   }
 
@@ -251,20 +258,30 @@ export class VisibleTiles {
     const f = this.frustum.setFromProjectionMatrix(this.matrix);
     const { source, tiles, errors=propCuts, protect } = this.table;
     const volumes=blockers(camera);
+    const screen=this.table.fixed && G.camera===camera && G.camera?.near<.5 && !this.caster && !skipCut('dunes') &&
+      !(import.meta.env.DEV && camera.userData.showBehindDunes) && G.terrain;
+    const localIsWorld=world.equals(identity);
     const enter=protect?.[0]??28, leave=protect?.[1]??24;
     let changed = false;
     for (let i = 0; i < tiles.length; i++) {
       const tile = tiles[i];
       let v = !tile.hidden && f.intersectsBox(tile.bounds) && (!reach || reach.reaches(tile.bounds)) ? 1 : 0;
       if(v && eye && tile.facing?.away(eye))v=0;
-      if(v && volumes?.length && hidden(this.fullBounds.copy(tile.bounds).applyMatrix4(world),volumes))v=0;
+      const checkBank=v && screen && tile.end-tile.start>=minimumScreenIndices;
+      const box=v && !localIsWorld && (checkBank || volumes?.length)
+        ? this.fullBounds.copy(tile.bounds).applyMatrix4(world) : tile.bounds;
+      if(v && volumes?.length && hidden(box,volumes))v=0;
       if (v && eye && tile.cuts) {
         const d = tile.bounds.distanceToPoint(eye);
         const m = d * footprint;
-        v = Math.max(1,this.mask[i]);
+        v = Math.max(1,this.level[i]);
         while (v <= tile.cuts.length && d > enter && m > errors[v-1]*1.1) v++;
         while (v > 1 && (d < leave || m < errors[v-2]*.91)) v--;
       }
+      // Keep distance hysteresis while the cell is behind a crest.
+      // Dropping it would change detail when the camera clears the ridge.
+      this.level[i]=v;
+      if(v && checkBank && behindDune(camera.position,box,G.terrain))v=0;
       if (v !== this.mask[i]) { this.mask[i] = v; changed = true; }
     }
     if (!changed) return;
@@ -338,6 +355,7 @@ export function tileMesh(mesh: THREE.Mesh, width = 14, sway = 0, shape?: 'cliff'
     const front=!Array.isArray(mesh.material) && mesh.material.side===THREE.FrontSide && !skipCut('faces');
     for (const indices of cliffIndices(geo)) levels.push(tilesFor(geo, front?Math.max(36,width):width, sway, indices,front));
   }
+  for(const level of levels)level.fixed=true;
   if (levels.length > 1 && !geo.boundingBox) geo.computeBoundingBox();
   const views = new WeakMap<THREE.Camera, {level: number; select: VisibleTiles[]}>();
   const eye = new THREE.Vector3(), inverse = new THREE.Matrix4();

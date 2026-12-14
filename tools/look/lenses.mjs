@@ -21,6 +21,7 @@ const pair = flag('pair');
 const draws = flag('draws');
 const auditDunes = flag('audit-dunes');
 const timeContact = flag('time-contact');
+const timeTiles = flag('time-tiles');
 const testContact = flag('test-contact');
 // --motion retains 300 evenly spaced 30 fps frames per ten-second reel.
 // Named checkpoints may fall on odd ticks and still get their exact pair.
@@ -296,6 +297,15 @@ try {
         }
         console.log('Roll',name,rolls.map(x=>x.beat+'@'+x.total?.join('/')).join(' '));
       }
+      if(auditDunes && !shot.sequence){
+        data.cover=await p.eval('('+auditCover.toString()+')()',30000);
+        if(data.cover.changed)console.warn('Cover difference',name,data.cover);
+      }
+      if(timeTiles){
+        const {tileProbe}=await import('./tile-probe.mjs');
+        data.tiles=await p.eval('('+tileProbe.toString()+')()',30000);
+        console.log('Tiles',name,data.tiles.cells,'cells');
+      }
       if(timeContact){
         const {contactProbe}=await import('./contact-probe.mjs');
         data.contact=await p.eval('('+contactProbe.toString()+')()',80000);
@@ -320,7 +330,7 @@ try {
       write(join(out,'lenses.json'),JSON.stringify(summaries));
       console.log(name, total.join('/'),JSON.stringify(passes),notes.join(' '));
       if(errors.length)throw Error(errors.join('\n'));
-      if(auditDunes && data.sequence?.some(frame=>frame.cover.changed))throw Error('Lost visible pixels in dune audit');
+      if(auditDunes && (data.cover?.changed || data.sequence?.some(frame=>frame.cover.changed)))throw Error('Lost visible pixels in dune audit');
     }catch(e){console.error('FAILED',name,String(e).slice(0,800));failed++;}
     await ab(session,'get','url');
   }

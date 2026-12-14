@@ -15,7 +15,9 @@ export function behindDune(eye:Vector3,bounds:Box3,bed:Bed):boolean{
   const sign=(alongX?dx:dz)>0?1:-1;
   const a=((alongX?min.x:min.z)-u)*sign,b=((alongX?max.x:max.z)-u)*sign;
   const near=Math.min(a,b),far=Math.max(a,b);
-  if(near<26 || Math.max(Math.abs(u),Math.abs(v))>232)return false;
+  // A western camera can reach x = −233 during a normal turn.
+  // Stay four metres inside the survey and reject outlying samples below.
+  if(near<26 || Math.max(Math.abs(u),Math.abs(v))>246)return false;
   // Leave room for the near plane and the small local track depression.
   if(eye.y<bed.heightAt(eye.x,eye.z)+.7)return false;
   const left=(alongX?min.z:min.x)-v,right=(alongX?max.z:max.x)-v;

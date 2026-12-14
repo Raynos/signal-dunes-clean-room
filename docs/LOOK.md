@@ -803,3 +803,7 @@ Two failures in testing. During a rush the spindle stepped along the body direct
 ### Where Hask turned back
 
 §§4.7–4.9, 5.2, 8.2, 8.4. In the attempted break at Clatter the view over the animal is almost bare. Start from the real approach east of the scrape. Let one abandoned pack, its load and the turn in a fresh trail give the attack a direction. Make it possible to arrive from the near and far sides. Keep the first jump, the drop from the Razor, the ridge and the shell token clear. Compare the usual walk from the retry and the unassisted camera through both breaks. Keep the belly of the fight empty.
+
+[Crossing the furrow](look/critic/r41/flight.jpg) · [Into the first jump](look/critic/r41/hunt.jpg). At `5188023` the trail leads past a cracked pack to the live shell. A skitter crosses the track before its much larger cousin sees the player.
+
+§§1.4, 5.2. Recheck the western edge of the sand survey and the distant props behind the bank. With the dropped pack still in view, the landscape turn at the end of the shorter arc submits 688,208 triangles. Inspect the projected extents of the whole prop tile against unchanged rows of the dune. Preserve the casting shadow and every visible pixel. Check tall flags and a glancing diagonal in all three layouts. Compare colour on the same tick before the grade.
