@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import type { CombatApi } from '../core/contracts';
 import { findOpenGround, onTerrain, type Spot } from '../core/openGround';
+import { circuitPoint, CORE_DURATION, LEVER_DURATION } from '../world/glassCircuit';
 import { SPIRE_PLATFORM_RISE } from '../world/spireAccess';
 import { ERG_KEYWAY, POI, SPIRE_IDS } from '../world/zone';
 import { GLASSFALL_LINE, GLASSFALL_PAN } from '../quests/content/happenings';
@@ -45,6 +46,7 @@ export class WorldScript {
   readonly pulpitHoist: PulpitHoist;
   /** Story props and their physical attachment points, read by traversal and presentation. */
   readonly lesson = { load: { pos: new THREE.Vector3(), active: false, caught: false, age: 0 }, foundationExposed: false };
+  private readonly contact = new THREE.Vector3();
   readonly conduction = { active: false, age: 0, from: new THREE.Vector3(), to: new THREE.Vector3() };
   readonly barbNests = [
     { id: 'rib_nest_west', x: -155, z: -160 },
@@ -265,7 +267,7 @@ export class WorldScript {
       case 'spire_conductor':
         G.story?.set(`set:${s.id}`);
         this.conduction.from.set(x, y + 1.2, z);
-        this.conduction.to.set(GLASS_SITE.x, groundY(GLASS_SITE.x, GLASS_SITE.z) + 0.25, GLASS_SITE.z);
+        this.conduction.to.set(GLASS_SITE.x, groundY(GLASS_SITE.x, GLASS_SITE.z) + 3.03, GLASS_SITE.z);
         this.conduction.active = true;
         this.conduction.age = 0;
         fx('spark', 1.2, 1.2);
@@ -344,7 +346,7 @@ export class WorldScript {
     this.strikeQueued = true;
     const c = QUEST_SITES.find((s) => s.id === `glass_conductor_${via}`) ?? QUEST_SITES.find((s) => s.id === 'glass_conductor_3')!;
     this.conduction.from.set(c.x, groundY(c.x, c.z) + 1.6, c.z);
-    this.conduction.to.set(GLASS_SITE.x, groundY(GLASS_SITE.x, GLASS_SITE.z) + 1, GLASS_SITE.z);
+    this.conduction.to.set(GLASS_SITE.x, groundY(GLASS_SITE.x, GLASS_SITE.z) + 3.03, GLASS_SITE.z);
     this.conduction.active = true;
     this.conduction.age = 0;
     G.events?.emit('story:cue', { id: 'glass_conduction' });
@@ -375,7 +377,8 @@ export class WorldScript {
     if (stillWaiting && branch && !this.strikeQueued) this.beginConduction(branch);
     if (!this.conduction.active) return;
     this.conduction.age += dt;
-    if (this.conduction.age > (this.strikeQueued ? 2.4 : 0.85)) {
+    const duration=this.strikeQueued ? LEVER_DURATION : CORE_DURATION;
+    if (this.conduction.age > duration) {
       this.conduction.active = false;
       if (stillWaiting && this.strikeQueued) {
         const p = this.conduction.from;
@@ -386,10 +389,10 @@ export class WorldScript {
       } else this.strikeQueued = false;
       return;
     }
-    const t = this.conduction.age / (this.strikeQueued ? 2.4 : 0.85);
-    const a = this.conduction.from, b = this.conduction.to;
+    const t = this.conduction.age / duration;
     if (Math.floor(this.conduction.age * 10) !== Math.floor((this.conduction.age - dt) * 10)) {
-      G.events?.emit('fx:spawn', { kind: 'spark', x: THREE.MathUtils.lerp(a.x, b.x, t), y: THREE.MathUtils.lerp(a.y, b.y, t) + 0.3, z: THREE.MathUtils.lerp(a.z, b.z, t), scale: 0.65, color: 0x9bd4fe });
+      const {x,y,z}=circuitPoint(this.contact,this.conduction,t);
+      G.events?.emit('fx:spawn', { kind: 'spark', x, y, z, scale: 0.65, color: 0x9bd4fe });
     }
   }
 

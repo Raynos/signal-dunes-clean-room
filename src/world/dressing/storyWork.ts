@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GroundWire } from '../../render/groundWire';
 import { G } from '../../core/g';
 import { ERG_RUNOUT, THREADNEEDLE_EAST_ARC, THREADNEEDLE_TRAVERSE } from '../razorTrail';
 import { buildRazorWaymarks } from './razorWaymarks';
@@ -229,7 +230,7 @@ export function buildStoryWork(parent: THREE.Object3D, life: LastwaterLife, worl
       c.handle.rotation.x = via === i + 1 ? -.13-.73*pull : G.story?.has('glass_key_placed') ? -.13 : .18;
       c.core.visible = !!G.story?.has(`set:glass_conductor_${i + 1}`);
     }
-    wire.update(world.conduction, via > 0 ? 2.4 : 0.85);
+    wire.update(world.conduction, via > 0);
   };
 }
 
@@ -381,33 +382,4 @@ function makeConductorHandle(parent: THREE.Object3D, side: string, x: number, z:
     for (const s of [-1,1]) b.beam(.088*s,.994,socket,.152*s,1.206,socket-.085,.02,gilded);
   });
   return { mount, handle, core };
-}
-
-class GroundWire {
-  private readonly line: THREE.Line;
-  private readonly points = new THREE.Float32BufferAttribute(new Float32Array(11 * 3), 3).setUsage(THREE.DynamicDrawUsage);
-
-  constructor(parent: THREE.Object3D) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', this.points);
-    const m = new THREE.LineBasicMaterial({ color: 0x8fcce0, transparent: true, opacity: 0.62 });
-    this.line = new THREE.Line(g, m);
-    this.line.frustumCulled = false;
-    this.line.visible = false;
-    parent.add(this.line);
-  }
-
-  update(c: WorldScript['conduction'], duration: number): void {
-    this.line.visible = c.active;
-    if (!c.active) return;
-    const forward = Math.min(1, c.age / duration);
-    for (let i = 0; i <= 10; i++) {
-      const t = forward * i / 10, fade = Math.sin(Math.PI * t);
-      const x = THREE.MathUtils.lerp(c.from.x, c.to.x, t) + Math.cos(i * 1.72 + c.age * 25) * 0.16 * fade;
-      const z = THREE.MathUtils.lerp(c.from.z, c.to.z, t) + Math.sin(i * 2.13 + c.age * 17) * 0.17 * fade;
-      const y = Math.max(h(x, z) + 0.17, THREE.MathUtils.lerp(c.from.y, c.to.y, t) - 0.61 * fade);
-      this.points.setXYZ(i, x, y, z);
-    }
-    this.points.needsUpdate = true;
-  }
 }
