@@ -460,7 +460,7 @@ async function step(s) {
   }
   if (s.step === 'surf') { await surf(s); return; }
   if (s.step === 'roost' && s.pin) { await climbStages(s, 'roost', 'kite_roost'); return; }
-  if (s.step === 'barbs' && s.requirement?.npc === 'ysolde' && s.pin) {
+  if (['ysolde', 'barbs'].includes(s.step) && s.requirement?.npc === 'ysolde' && s.pin) {
     if (!await useNearby(s, 'npc_ysolde')) await climbStages(s, 'roost', 'kite_roost');
     return;
   }
@@ -544,7 +544,9 @@ async function step(s) {
     await delay(670);
     return;
   }
-  if (options['interface-receipt'] && s.step === 'spire_fight' && s.requirement?.kind === 'interact') {
+  // Once the guards fall, head for the keyway. Jackals from the
+  // wash will draw a melee pursuit away from the marked return.
+  if (s.step === 'spire_fight' && s.requirement?.kind === 'interact') {
     if (await useNearby(s, s.requirement.id)) return;
     const next = s.route?.next ?? s.pin;
     if (next) await drive(s, next, 615, s.inCombat && s.grounded ? 'dash' : '');
