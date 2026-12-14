@@ -3502,6 +3502,8 @@ MEDIA_SHOTS.push({
     clearReelSetupNotices(g);
     let lock=false,last='',mounted=true,pulled=false;
     let high=-10,low=-10;
+    this.contacts=[];
+    const pin=m.pos.clone(),line=pin.clone(),point=pin.clone();
     g.events.on('fx:spawn',ev=>{
       if(/^rusk/.test(ev.kind))calls.push([g.time.frame-start,ev.kind]);
       if(ev.kind==='rusk_snap')high=g.time.now;
@@ -3512,6 +3514,22 @@ MEDIA_SHOTS.push({
       if(!lock)lock=c.lockOn(e);
       const f=g.time.frame-start,dist=m.pos.distanceTo(e.pos);
       const wind=e.atkPh===1,active=e.atkPh===2,beat=e.atk?.id;
+      if(active && (beat==='rusk_feint'||beat==='rusk_heel')) {
+        // The previous display frame is complete at this point. Find
+        // the closest approach to the actual head or either boot.
+        const {grip,tip}=e.bs;
+        const bones=g.playerRig.body.bones;
+        line.subVectors(tip,grip);
+        let clearance=Infinity;
+        for(const joint of beat==='rusk_feint'?['head']:['footL','footR']){
+          pin.set(0,joint==='head'?.085:-.04,0);
+          bones[joint].localToWorld(pin);
+          const t=point.subVectors(pin,grip).dot(line)/line.lengthSq();
+          point.copy(grip).addScaledVector(line,Math.max(0,Math.min(1,t)));
+          clearance=Math.min(clearance,point.distanceTo(pin));
+        }
+        this.contacts.push([f-1,beat,+e.atkT.toFixed(3),m.state,+clearance.toFixed(3)]);
+      }
       if(beat==='rusk_feint' && ((wind&&e.actT>.87)||active)) {
         calls.push([f,e.atkPh,+e.actT.toFixed(2),m.state,+m.speed.toFixed(2),+e.tdist.toFixed(2),
           +e.tdy.toFixed(2),+(e.tdx*e.fwdX+e.tdz*e.fwdZ).toFixed(2),i.held('slide'),e.atkHit,e.bs.crossing]);
@@ -3542,6 +3560,7 @@ MEDIA_SHOTS.push({
     const screen=v=>v.clone().project(g.camera).toArray().slice(0,2);
     return {frame,clock:g.time.now,action:e.atk?.id,stage:e.atkPh,t:e.actT,hp:e.hp,max:e.maxHp,
       crossing:e.bs.crossing,rider:e.pos,player:g.motor.pos,life:g.rpg.hp,state:g.motor.state,
-      arm:g.cam.arm.reach,eye:g.camera.position,face:screen(e.weak.center),tip:screen(e.bs.tip),calls:this.calls};
+      arm:g.cam.arm.reach,eye:g.camera.position,face:screen(e.visual.body.bones.head.getWorldPosition(e.pos.clone())),
+      tip:screen(e.bs.tip),calls:this.calls,contacts:this.contacts};
   },
 });

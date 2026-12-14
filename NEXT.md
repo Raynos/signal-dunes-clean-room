@@ -4,6 +4,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[Two clean crossings](docs/look/critic/r34/step-wide.jpg) · [Rusk in the new lens](docs/look/critic/r34/step.jpg) · [Six approaches to the same fight](docs/look/critic/r34/README.md) · [Singer on the southern bank](docs/look/critic/r33/README.md)
+
+Through `b8f06d8` wait out the false shoulder. The pennant snaps high or the heel stamps low. Slide under the first and jump over the second. The scripted route won without damage at 30, 60 and 120 Hz. Test with someone learning it by sound alone and again with the sound muted.
+
 [The square at noon and midnight](docs/look/critic/r32/day.jpg) · [Four directions](docs/look/critic/r32/guide.jpg) · [Taking and claiming a notice](docs/look/critic/r32/stamp.jpg) · [26 return paths](docs/look/critic/r32/README.md) · [Phone rendering counts](docs/look/critic/r32/budget.json) · [Public photographs](https://signal-dunes-v2-field-notes.raynos.chatgpt.site/#latest)
 
 Through `e0a17c7` follow the Razor pennant to the pale stake or leave Marrow by the west collar. In Lastwater the street carries the current nine notices and their payout seals. A clean checkout passed 1,234 tests in 131 files, type checking and production bundling with the 5,286.92 kB kit warning. All 12,000 phone frames of the ten routes met both rendering limits. Market landscape has 19,846 triangles to spare. Leave physical device and independent play open.
