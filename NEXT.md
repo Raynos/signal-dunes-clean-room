@@ -4,6 +4,10 @@ Read the [master plan](docs/V2-PLAN.md), [build sequence and stop rule](docs/REM
 
 ## Latest playable checkpoint
 
+[What Hask lost](docs/look/critic/r41/pack.jpg) · [Running across the sand](docs/look/critic/r41/flight.jpg) · [Walking into the hunt](docs/look/critic/r41/hunt.jpg) · [What the ridge hides](docs/look/critic/r41/README.md) · [Twenty takes](docs/look/critic/r41/budget.json)
+
+At `d252d79` the close and long arcs stay inside the phone rendering limits on the western turn. All ten routes passed in both phone layouts. The whole build passed 1,344 tests, type checking and bundling with a warning on the 5,294.09 kB kit. Check the trial on physical phones and with a new player. Watch for the scavenger between the dropped jug and the shell.
+
 [Jump, slide, jump](docs/look/critic/r40/crest.jpg) · [A longer arc](docs/look/critic/r40/pull.jpg) · [Both hands](docs/look/critic/r40/hands.jpg) · [Approaches and attempts](docs/look/critic/r40/README.md) · [Choosing the edge](docs/look/critic/r39/README.md)
 
 Through `455a124` a player can steer on the downward part of the first jump, flick Dodge down, listen for two shell taps, jump when the crest appears and cast at the live seam. On the faster line the right plate came off on all eight repeated browser touch runs. The last landscape frames can lose the lower half of the shell. Check the turn on a physical phone with and without sound. The earlier build `d81d699` passed 1,329 tests in a detached checkout and bundled with the 5,293.77 kB kit warning.

@@ -807,3 +807,9 @@ Two failures in testing. During a rush the spindle stepped along the body direct
 [Crossing the furrow](look/critic/r41/flight.jpg) · [Into the first jump](look/critic/r41/hunt.jpg). At `5188023` the trail leads past a cracked pack to the live shell. A skitter crosses the track before its much larger cousin sees the player.
 
 §§1.4, 5.2. Recheck the western edge of the sand survey and the distant props behind the bank. With the dropped pack still in view, the landscape turn at the end of the shorter arc submits 688,208 triangles. Inspect the projected extents of the whole prop tile against unchanged rows of the dune. Preserve the casting shadow and every visible pixel. Check tall flags and a glancing diagonal in all three layouts. Compare colour on the same tick before the grade.
+
+At `d252d79`, [the bank and the load](look/critic/r41/README.md) show 545,955 triangles on the short turn. The dropped jug and the complete silhouette of the pack still cast. Check the moving camera on the ridge at all speeds.
+
+### Feeding at the axle
+
+§§4.11–4.12, 7.10, 8.2–8.4, 9.1b. The four smallest hunters have a work pose supplied by the opening quest. The body ignores it. The eyes are inside the face and the first glint is the attack flash. On the actual animal nearest the axle, inspect overlapping rust-coloured shell, ivory rims, recessed eyes, folding jaw and dark feet. Aim for five thousand triangles in one skin. Compare the still feeding group and the first windup on the wide and portrait lenses. Keep the clock and hit distances unchanged.
