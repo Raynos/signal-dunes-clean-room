@@ -1,0 +1,548 @@
+{
+  "build": "bd2b9dd",
+  "prior": "78434b0",
+  "notes": [
+    "Hold a bearing for delay seconds. For follow, hold it relative to the camera as the boom turns. For boost, hold Surge more than 40 m from the indicated turn. For dive, press at the first ridden step.",
+    "Margin is minimum head clearance from forbidden ground in metres. Flips counts changes to the Surge state. Visits and finish in seconds from mounting. Under counts steps when the saddle is below the surface after a breach or during an ordinary ride. Gap in metres."
+  ],
+  "runs": [
+    {
+      "hz": 30,
+      "delay": 0.22,
+      "boost": false,
+      "dive": false,
+      "follow": false,
+      "margin": 20.97,
+      "flips": 0,
+      "visits": [
+        1.4,
+        10.67,
+        15,
+        19.47
+      ],
+      "seconds": 19.63,
+      "under": 0,
+      "prior": {
+        "seconds": 20.1,
+        "under": 78,
+        "gap": 7.75
+      }
+    },
+    {
+      "hz": 30,
+      "delay": 0.22,
+      "boost": true,
+      "dive": false,
+      "follow": false,
+      "margin": 20.97,
+      "flips": 10,
+      "visits": [
+        1.2,
+        9.17,
+        12.83,
+        16.2
+      ],
+      "seconds": 16.37,
+      "under": 0,
+      "prior": {
+        "seconds": 17.53,
+        "under": 108,
+        "gap": 12.71
+      }
+    },
+    {
+      "hz": 30,
+      "delay": 0.48,
+      "boost": false,
+      "dive": false,
+      "follow": false,
+      "margin": 20.97,
+      "flips": 0,
+      "visits": [
+        1.4,
+        10.57,
+        14.93,
+        19.5
+      ],
+      "seconds": 19.63,
+      "under": 0,
+      "prior": {
+        "seconds": 20.33,
+        "under": 77,
+        "gap": 7.87
+      }
+    },
+    {
+      "hz": 30,
+      "delay": 0.48,
+      "boost": true,
+      "dive": false,
+      "follow": false,
+      "margin": 22.63,
+      "flips": 10,
+      "visits": [
+        1.2,
+        9.37,
+        13.07,
+        15.97
+      ],
+      "seconds": 16.13,
+      "under": 0,
+      "prior": {
+        "seconds": 19.17,
+        "under": 108,
+        "gap": 12.67
+      }
+    },
+    {
+      "hz": 30,
+      "delay": 0.48,
+      "boost": true,
+      "dive": true,
+      "follow": false,
+      "margin": 20.97,
+      "flips": 4,
+      "visits": [
+        1.2,
+        10.2,
+        13.97,
+        17.23
+      ],
+      "seconds": 17.3,
+      "under": 0,
+      "prior": {
+        "seconds": 21.03,
+        "under": 73,
+        "gap": 12.4
+      }
+    },
+    {
+      "hz": 30,
+      "delay": 0.72,
+      "boost": false,
+      "dive": false,
+      "follow": false,
+      "margin": 20.97,
+      "flips": 0,
+      "visits": [
+        1.4,
+        10.73,
+        15.07,
+        19.57
+      ],
+      "seconds": 19.63,
+      "under": 0,
+      "prior": {
+        "seconds": 20.1,
+        "under": 79,
+        "gap": 7.78
+      }
+    },
+    {
+      "hz": 30,
+      "delay": 0.72,
+      "boost": true,
+      "dive": false,
+      "follow": false,
+      "margin": 22.63,
+      "flips": 8,
+      "visits": [
+        1.23,
+        9.33,
+        13.07,
+        16.3
+      ],
+      "seconds": 16.37,
+      "under": 0,
+      "prior": {
+        "seconds": 32.47,
+        "under": 103,
+        "gap": 12.34
+      }
+    },
+    {
+      "hz": 30,
+      "delay": 0.72,
+      "boost": true,
+      "dive": true,
+      "follow": false,
+      "margin": 20.97,
+      "flips": 6,
+      "visits": [
+        1.2,
+        10.2,
+        14.23,
+        17.37
+      ],
+      "seconds": 17.53,
+      "under": 0,
+      "prior": {
+        "seconds": 28.73,
+        "under": 73,
+        "gap": 12.52
+      }
+    },
+    {
+      "hz": 60,
+      "delay": 0.22,
+      "boost": false,
+      "dive": false,
+      "follow": false,
+      "margin": 20.97,
+      "flips": 0,
+      "visits": [
+        1.42,
+        10.6,
+        14.95,
+        19.4
+      ],
+      "seconds": 19.52,
+      "under": 0,
+      "prior": {
+        "seconds": 21.25,
+        "under": 159,
+        "gap": 8.08
+      }
+    },
+    {
+      "hz": 60,
+      "delay": 0.22,
+      "boost": true,
+      "dive": false,
+      "follow": false,
+      "margin": 26.63,
+      "flips": 10,
+      "visits": [
+        1.22,
+        9.43,
+        13.32,
+        16.37
+      ],
+      "seconds": 16.48,
+      "under": 0,
+      "prior": {
+        "seconds": 19.95,
+        "under": 205,
+        "gap": 12.86
+      }
+    },
+    {
+      "hz": 60,
+      "delay": 0.48,
+      "boost": false,
+      "dive": false,
+      "follow": false,
+      "margin": 20.97,
+      "flips": 0,
+      "visits": [
+        1.42,
+        10.73,
+        15.08,
+        19.55
+      ],
+      "seconds": 19.73,
+      "under": 0,
+      "prior": {
+        "seconds": 19.95,
+        "under": 160,
+        "gap": 8.04
+      }
+    },
+    {
+      "hz": 60,
+      "delay": 0.48,
+      "boost": true,
+      "dive": false,
+      "follow": false,
+      "margin": 9.66,
+      "flips": 12,
+      "visits": [
+        1.22,
+        9,
+        13.02,
+        19.55
+      ],
+      "seconds": 19.73,
+      "under": 0,
+      "prior": {
+        "seconds": 19.52,
+        "under": 206,
+        "gap": 13.28
+      }
+    },
+    {
+      "hz": 60,
+      "delay": 0.48,
+      "boost": true,
+      "dive": true,
+      "follow": false,
+      "margin": 20.97,
+      "flips": 4,
+      "visits": [
+        1.2,
+        10.25,
+        13.97,
+        17.28
+      ],
+      "seconds": 17.35,
+      "under": 0,
+      "prior": {
+        "seconds": 21.03,
+        "under": 151,
+        "gap": 13.21
+      }
+    },
+    {
+      "hz": 60,
+      "delay": 0.72,
+      "boost": false,
+      "dive": false,
+      "follow": false,
+      "margin": 16.97,
+      "flips": 0,
+      "visits": [
+        1.42,
+        10.7,
+        15.08,
+        19.62
+      ],
+      "seconds": 19.73,
+      "under": 0,
+      "prior": {
+        "seconds": 21.03,
+        "under": 157,
+        "gap": 8.11
+      }
+    },
+    {
+      "hz": 60,
+      "delay": 0.72,
+      "boost": true,
+      "dive": false,
+      "follow": false,
+      "margin": 21.66,
+      "flips": 10,
+      "visits": [
+        1.2,
+        9.77,
+        13.68,
+        17.18
+      ],
+      "seconds": 17.35,
+      "under": 0,
+      "prior": {
+        "seconds": 19.52,
+        "under": 217,
+        "gap": 13.83
+      }
+    },
+    {
+      "hz": 60,
+      "delay": 0.72,
+      "boost": true,
+      "dive": true,
+      "follow": false,
+      "margin": 20.97,
+      "flips": 4,
+      "visits": [
+        1.2,
+        10.18,
+        13.93,
+        17.12
+      ],
+      "seconds": 17.13,
+      "under": 0,
+      "prior": {
+        "seconds": 29.27,
+        "under": 151,
+        "gap": 13.25
+      }
+    },
+    {
+      "hz": 30,
+      "delay": 0.22,
+      "boost": true,
+      "dive": true,
+      "follow": true,
+      "margin": 20.97,
+      "flips": 6,
+      "visits": [
+        1.2,
+        10.23,
+        13.87,
+        17.4
+      ],
+      "seconds": 17.53,
+      "under": 0,
+      "prior": {
+        "seconds": 28.5,
+        "under": 75,
+        "gap": 12.23
+      }
+    },
+    {
+      "hz": 30,
+      "delay": 0.48,
+      "boost": true,
+      "dive": true,
+      "follow": true,
+      "margin": 20.97,
+      "flips": 4,
+      "visits": [
+        1.2,
+        10.07,
+        13.83,
+        17.23
+      ],
+      "seconds": 17.3,
+      "under": 0,
+      "prior": {
+        "seconds": 28.03,
+        "under": 75,
+        "gap": 12.2
+      }
+    },
+    {
+      "hz": 30,
+      "delay": 0.72,
+      "boost": true,
+      "dive": true,
+      "follow": true,
+      "margin": 22.63,
+      "flips": 6,
+      "visits": [
+        1.2,
+        10.2,
+        14.1,
+        17.5
+      ],
+      "seconds": 17.53,
+      "under": 0,
+      "prior": {
+        "seconds": 28.97,
+        "under": 77,
+        "gap": 11.9
+      }
+    },
+    {
+      "hz": 60,
+      "delay": 0.22,
+      "boost": true,
+      "dive": true,
+      "follow": true,
+      "margin": 20.97,
+      "flips": 6,
+      "visits": [
+        1.2,
+        10.15,
+        13.75,
+        17.3
+      ],
+      "seconds": 17.35,
+      "under": 0,
+      "prior": {
+        "seconds": 24.93,
+        "under": 152,
+        "gap": 12.95
+      }
+    },
+    {
+      "hz": 60,
+      "delay": 0.48,
+      "boost": true,
+      "dive": true,
+      "follow": true,
+      "margin": 20.97,
+      "flips": 6,
+      "visits": [
+        1.2,
+        10.18,
+        13.87,
+        17.3
+      ],
+      "seconds": 17.35,
+      "under": 0,
+      "prior": {
+        "seconds": 28.62,
+        "under": 154,
+        "gap": 13.08
+      }
+    },
+    {
+      "hz": 60,
+      "delay": 0.72,
+      "boost": true,
+      "dive": true,
+      "follow": true,
+      "margin": 21.66,
+      "flips": 6,
+      "visits": [
+        1.2,
+        10.18,
+        14,
+        17.55
+      ],
+      "seconds": 17.57,
+      "under": 0,
+      "prior": {
+        "seconds": 29.27,
+        "under": 157,
+        "gap": 12.6
+      }
+    },
+    {
+      "hz": 120,
+      "delay": 0.22,
+      "boost": true,
+      "dive": true,
+      "follow": true,
+      "margin": 20.97,
+      "flips": 6,
+      "visits": [
+        1.2,
+        10.17,
+        13.78,
+        17.29
+      ],
+      "seconds": 17.3,
+      "under": 0,
+      "prior": null
+    },
+    {
+      "hz": 120,
+      "delay": 0.48,
+      "boost": true,
+      "dive": true,
+      "follow": true,
+      "margin": 20.97,
+      "flips": 6,
+      "visits": [
+        1.2,
+        10.18,
+        13.87,
+        17.28
+      ],
+      "seconds": 17.3,
+      "under": 0,
+      "prior": null
+    },
+    {
+      "hz": 120,
+      "delay": 0.72,
+      "boost": true,
+      "dive": true,
+      "follow": true,
+      "margin": 22.63,
+      "flips": 6,
+      "visits": [
+        1.2,
+        10.25,
+        14.06,
+        17.58
+      ],
+      "seconds": 17.72,
+      "under": 0,
+      "prior": null
+    }
+  ]
+}

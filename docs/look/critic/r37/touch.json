@@ -1,0 +1,554 @@
+{
+  "build": "ce7a72f",
+  "size": [
+    402,
+    874
+  ],
+  "input": "Assisted native touch on an emulated phone",
+  "notes": [
+    "One New game. No warp, rescue, game write or reload before credits. The pilot read positions and objectives to decide how to move and when to act.",
+    "At the first pause the last two front legs were still standing. Resumed on the same tab and switched to a dismount and ranged attacks.",
+    "At the second pause the Caller had hidden Swap on loose sand. On Resume the prompt disappeared. One manual Swap touch, then the pilot climbed the right rib for the remaining left socket.",
+    "First credits ran to the end. Reloaded the same profile, chose Continue and left the second credits by button. All four readings of the record match."
+  ],
+  "chapters": {
+    "main_01_dead_air": {
+      "at": "2026-12-14T06:42:19.186Z",
+      "level": 1
+    },
+    "main_02_lastwater": {
+      "at": "2026-12-14T06:43:03.917Z",
+      "level": 2
+    },
+    "main_03_first_voice": {
+      "at": "2026-12-14T06:44:27.263Z",
+      "level": 3
+    },
+    "main_04_bones": {
+      "at": "2026-12-14T06:48:44.633Z",
+      "level": 5
+    },
+    "main_05_undertow": {
+      "at": "2026-12-14T06:55:02.295Z",
+      "level": 7
+    },
+    "main_06_third_voice": {
+      "at": "2026-12-14T06:57:35.915Z",
+      "level": 9
+    },
+    "main_07_hollow_banner": {
+      "at": "2026-12-14T07:00:47.792Z",
+      "level": 11
+    },
+    "main_08_undercroft": {
+      "at": "2026-12-14T07:03:15.130Z",
+      "level": 12
+    },
+    "main_09_mountain_walks": {
+      "at": "2026-12-14T07:11:19.901Z",
+      "level": 14
+    },
+    "main_10_long_signal": {
+      "at": "2026-12-14T07:11:53.643Z",
+      "level": 15
+    }
+  },
+  "events": [
+    {
+      "at": "2026-12-14T06:42:19.184Z",
+      "kind": "new",
+      "x": 6,
+      "z": 226,
+      "step": "wreck",
+      "audio": true,
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T06:49:46.861Z",
+      "kind": "death",
+      "quest": "main_04_bones",
+      "step": "barbs",
+      "position": [
+        -134.41846085837955,
+        -2.747629014607734,
+        -188.9398529977816
+      ],
+      "cause": ""
+    },
+    {
+      "at": "2026-12-14T06:53:31.041Z",
+      "kind": "death",
+      "quest": "main_04_bones",
+      "step": "hold",
+      "position": [
+        -127.38730428502387,
+        -2.3675431390725947,
+        -115.8301669974705
+      ],
+      "cause": "Felled by Bonepicker"
+    },
+    {
+      "at": "2026-12-14T06:56:15.676Z",
+      "kind": "hook-singer",
+      "position": [
+        -192.02366634389858,
+        -11.467121126081851,
+        27.998593269917876
+      ]
+    },
+    {
+      "at": "2026-12-14T06:56:16.140Z",
+      "kind": "singer-climb",
+      "position": [
+        -191.18324430221546,
+        -11.982216038070492,
+        28.421737287280692
+      ],
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T06:56:17.795Z",
+      "kind": "singer-dive",
+      "layout": "portrait",
+      "position": [
+        -183.5909543475288,
+        -4.0426666768877775,
+        41.464479893761975
+      ]
+    },
+    {
+      "at": "2026-12-14T06:56:19.915Z",
+      "kind": "singer-surge",
+      "layout": "portrait",
+      "position": [
+        -184.83711114949494,
+        -5.977749494663786,
+        68.0589260135848
+      ]
+    },
+    {
+      "at": "2026-12-14T06:57:19.393Z",
+      "kind": "singer-leap",
+      "dismounted": true,
+      "grounded": false,
+      "position": [
+        16.918891883595606,
+        -7.445546149313961,
+        162.86062136671126
+      ],
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T07:00:45.441Z",
+      "kind": "glass-lever",
+      "id": "ground_west_conductor",
+      "layout": "portrait",
+      "position": [
+        169.89523253468968,
+        -14.960692788360687,
+        166.12966852437893
+      ]
+    },
+    {
+      "at": "2026-12-14T07:01:28.765Z",
+      "kind": "rusk-unseated",
+      "layout": "portrait",
+      "position": [
+        181.65382664836397,
+        -3.0946067125197474,
+        -7.362986161717373
+      ],
+      "credited": true
+    },
+    {
+      "at": "2026-12-14T07:03:15.738Z",
+      "kind": "pulpit-burst",
+      "cast": true,
+      "layout": "portrait",
+      "hp": 290,
+      "guards": 4
+    },
+    {
+      "at": "2026-12-14T07:03:27.902Z",
+      "kind": "windlass-boarded",
+      "layout": "portrait",
+      "position": [
+        156.37602339517284,
+        57.94130515779862,
+        -31.41479136240841
+      ]
+    },
+    {
+      "at": "2026-12-14T07:07:00.222Z",
+      "kind": "death",
+      "quest": "main_08_undercroft",
+      "step": "loft",
+      "position": [
+        78.99604966989044,
+        -68.00000364760851,
+        150.57881926933243
+      ],
+      "cause": "Felled by Echo"
+    },
+    {
+      "at": "2026-12-14T07:09:14.980Z",
+      "kind": "cantor-free-arm",
+      "layout": "portrait",
+      "grip": "cantor_hand_1085"
+    },
+    {
+      "at": "2026-12-14T07:09:28.463Z",
+      "kind": "cantor-free-arm",
+      "layout": "portrait",
+      "grip": "cantor_hand_1085"
+    },
+    {
+      "at": "2026-12-14T07:09:30.084Z",
+      "kind": "cantor-free-arm",
+      "layout": "portrait",
+      "grip": "cantor_hand_1085"
+    },
+    {
+      "at": "2026-12-14T07:09:44.285Z",
+      "kind": "cantor-free-arm",
+      "layout": "portrait",
+      "grip": "cantor_hand_1085"
+    },
+    {
+      "at": "2026-12-14T07:09:59.697Z",
+      "kind": "cantor-free-arm",
+      "layout": "portrait",
+      "grip": "cantor_hand_1085"
+    },
+    {
+      "at": "2026-12-14T07:10:00.685Z",
+      "kind": "cantor-free-arm",
+      "layout": "portrait",
+      "grip": "cantor_hand_1085"
+    },
+    {
+      "at": "2026-12-14T07:11:47.415Z",
+      "kind": "caller",
+      "position": [
+        33.84904252049684,
+        -10.236448299973121,
+        93.98472347763149
+      ]
+    },
+    {
+      "at": "2026-12-14T07:11:51.987Z",
+      "kind": "hook-singer",
+      "position": [
+        33.86881368432161,
+        -10.247877171863651,
+        93.97979395522438
+      ]
+    },
+    {
+      "at": "2026-12-14T07:11:52.383Z",
+      "kind": "singer-climb",
+      "position": [
+        23.788804908292853,
+        -9.474708932165118,
+        93.55193933625766
+      ],
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T07:13:56.578Z",
+      "kind": "caller",
+      "position": [
+        -70.31463739235716,
+        -8.746060024120016,
+        -44.42620542405431
+      ]
+    },
+    {
+      "at": "2026-12-14T07:14:07.841Z",
+      "kind": "hook-singer",
+      "position": [
+        -76.08099871400128,
+        -9.658944330391751,
+        -43.92842606295452
+      ]
+    },
+    {
+      "at": "2026-12-14T07:14:47.593Z",
+      "kind": "blocker",
+      "message": "Error: No quest progress across 52 seconds at legs: Break the cores in its legs.",
+      "step": "legs",
+      "position": [
+        -13.926313800826819,
+        -0.08617488845224042,
+        -139.53624144923532
+      ],
+      "phase": 1,
+      "health": 432,
+      "controls": {
+        "attack": "Draw and release",
+        "alt": "Aim toggle",
+        "dash": "Surge",
+        "jump": "Hold to leap",
+        "slide": "Dive",
+        "swap": "Return to melee",
+        "heal": "Drink",
+        "pause": "Menu",
+        "map": "Open Chart"
+      }
+    },
+    {
+      "at": "2026-12-14T07:17:56.380Z",
+      "kind": "death",
+      "quest": "main_10_long_signal",
+      "step": "chest",
+      "position": [
+        -130.97241508676404,
+        -9.367355429853614,
+        -11.813066057652676
+      ],
+      "cause": "Felled by Uzur-Tor"
+    },
+    {
+      "at": "2026-12-14T07:18:01.975Z",
+      "kind": "blocker",
+      "message": "Error: Cannot draw the bow during the climb.",
+      "step": "chest",
+      "position": [
+        -130.2816113462683,
+        -9.913403323503239,
+        -4.635191665803973
+      ],
+      "phase": 2,
+      "health": 535,
+      "controls": {
+        "attack": "Strike",
+        "alt": "Lash",
+        "skill1": "Whirling Dervish",
+        "dash": "Dodge or hold to sprint",
+        "jump": "Jump",
+        "heal": "Drink",
+        "interact": "Hold to plant the Caller",
+        "pause": "Menu",
+        "map": "Open Chart"
+      }
+    },
+    {
+      "at": "2026-12-14T07:18:55.923Z",
+      "kind": "manual",
+      "action": "Tapped Swap after reopening the fight",
+      "stance": "ranged"
+    },
+    {
+      "at": "2026-12-14T07:19:19.350Z",
+      "kind": "mountain-ledge",
+      "ledge": "rib_r",
+      "from": null,
+      "position": [
+        -135.77576662222933,
+        -10.62503071064662,
+        7.619074229174714
+      ],
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T07:19:45.420Z",
+      "kind": "mountain-ledge",
+      "ledge": "cleft_r",
+      "from": "rib_r",
+      "position": [
+        -142.089899343569,
+        5.180447241443474,
+        -36.49042414763378
+      ],
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T07:19:46.853Z",
+      "kind": "mountain-ledge",
+      "ledge": "cheek_r",
+      "from": "cleft_r",
+      "position": [
+        -153.4960763063189,
+        13.136863912103657,
+        -20.521688764692367
+      ],
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T07:19:50.020Z",
+      "kind": "mountain-ledge",
+      "ledge": "brow_r",
+      "from": "cheek_r",
+      "position": [
+        -157.3961174954222,
+        36.310353580719244,
+        -4.97246459610421
+      ],
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T07:19:52.313Z",
+      "kind": "mountain-ledge",
+      "ledge": "shoulder_r",
+      "from": "brow_r",
+      "position": [
+        -158.07773063838158,
+        63.27982806552575,
+        -19.102691760206426
+      ],
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T07:19:55.037Z",
+      "kind": "mountain-ledge",
+      "ledge": "saddle_r",
+      "from": "shoulder_r",
+      "position": [
+        -159.42985434306144,
+        49.73039123680955,
+        -28.61034152226943
+      ],
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T07:19:58.154Z",
+      "kind": "mountain-ledge",
+      "ledge": "gap",
+      "from": "saddle_r",
+      "position": [
+        -141.91104889245207,
+        50.8643003137439,
+        -19.978540145051053
+      ],
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T07:20:59.709Z",
+      "kind": "goal",
+      "panel": "ending",
+      "x": -11.55822984621804,
+      "y": -13.018830934798311,
+      "z": 52.395709256582585
+    },
+    {
+      "at": "2026-12-14T07:20:59.746Z",
+      "kind": "journey-record",
+      "record": {
+        "level": 15,
+        "elapsed": 2163.7156166989503,
+        "deaths": 4,
+        "roadSaves": 0,
+        "shards": 0,
+        "tablets": 0,
+        "vistas": 5,
+        "caches": 0,
+        "hunts": 0,
+        "sideStories": 0,
+        "oldSalt": false
+      },
+      "layout": "portrait",
+      "label": "Return to Lastwater",
+      "position": [
+        -11.55822984621804,
+        -13.018830934798311,
+        52.395709256582585
+      ]
+    },
+    {
+      "at": "2026-12-14T07:21:23.894Z",
+      "kind": "credits-return",
+      "method": "finished roll",
+      "position": [
+        -11.55822984621804,
+        -13.018830934798311,
+        52.395709256582585
+      ],
+      "level": 15
+    },
+    {
+      "at": "2026-12-14T07:21:24.205Z",
+      "kind": "journey-record-revisited",
+      "record": {
+        "level": 15,
+        "elapsed": 2163.7156166989503,
+        "deaths": 4,
+        "roadSaves": 0,
+        "shards": 0,
+        "tablets": 0,
+        "vistas": 5,
+        "caches": 0,
+        "hunts": 0,
+        "sideStories": 0,
+        "oldSalt": false
+      }
+    },
+    {
+      "at": "2026-12-14T07:21:40.287Z",
+      "kind": "continued",
+      "x": -8.00000935452772,
+      "z": 13.999979686378992,
+      "audio": true,
+      "layout": "portrait"
+    },
+    {
+      "at": "2026-12-14T07:21:40.489Z",
+      "kind": "goal",
+      "panel": "ending",
+      "x": -8.000014971610426,
+      "y": -12.822573694110075,
+      "z": 13.999967507542351
+    },
+    {
+      "at": "2026-12-14T07:21:40.560Z",
+      "kind": "journey-record",
+      "record": {
+        "level": 15,
+        "elapsed": 2163.7156166989503,
+        "deaths": 4,
+        "roadSaves": 0,
+        "shards": 0,
+        "tablets": 0,
+        "vistas": 5,
+        "caches": 0,
+        "hunts": 0,
+        "sideStories": 0,
+        "oldSalt": false
+      },
+      "layout": "portrait",
+      "label": "Return to Lastwater",
+      "position": [
+        -8.000014971610426,
+        -12.822573694110075,
+        13.999967507542351
+      ]
+    },
+    {
+      "at": "2026-12-14T07:21:44.988Z",
+      "kind": "credits-return",
+      "method": "button",
+      "position": [
+        -8.000014971610426,
+        -12.822573694110075,
+        13.999967507542351
+      ],
+      "level": 15
+    },
+    {
+      "at": "2026-12-14T07:21:45.302Z",
+      "kind": "journey-record-revisited",
+      "record": {
+        "level": 15,
+        "elapsed": 2163.7156166989503,
+        "deaths": 4,
+        "roadSaves": 0,
+        "shards": 0,
+        "tablets": 0,
+        "vistas": 5,
+        "caches": 0,
+        "hunts": 0,
+        "sideStories": 0,
+        "oldSalt": false
+      }
+    }
+  ]
+}
