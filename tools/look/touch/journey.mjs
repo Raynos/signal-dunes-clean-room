@@ -662,6 +662,15 @@ async function step(s) {
     await drive(s, s.route.next, 605, s.grounded ? 'dash' : '');
     return;
   }
+  // A banking kite can keep crossing the threat radius while a nest
+  // remains within reach. Leave aim and keep moving until a ground
+  // guard actually closes the lane or the next nest is in hand.
+  if (s.step === 'barbs' && s.requirement?.kind === 'collect' && s.nests.length &&
+      !threats.some(e => e.mode === 'combat' && e.d < 4.8 && !e.codes.includes('kite'))) {
+    if (s.stance === 'ranged' && await phone.pad('swap')) { await delay(285); return; }
+    await harvestBarb(s);
+    return;
+  }
   if (s.step === 'cantor' && s.inside && !s.cantor && s.route?.next) {
     // A sleeping Cantor can be targeted through the stairwell. Stay on
     // the compass to the foot of both flights before turning to face it.
@@ -886,7 +895,7 @@ async function harvestBarb(s) {
   const pin = JSON.stringify({ x: nest.x, z: nest.z, name: 'Barb nest' });
   const route = await phone.page.eval(`G.routes?.routeTo(${pin})`);
   if (route?.blocked && s.y > 12) { await drive(s, nest, 450, 'slide'); return; }
-  await drive(s, route?.next ?? nest, 430);
+  await drive(s, route?.next ?? nest, 430, s.grounded && dist(s,nest) > 8 ? 'dash' : '');
 }
 
 async function holdMarrow(s) {
