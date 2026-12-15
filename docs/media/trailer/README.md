@@ -21,7 +21,8 @@ are spawned, the hero cannot die, lenses are held.
 
 ![Poster, 30 s](signal-dunes-30s-poster.jpg)
 
-The Salt Road at dawn with Uzur-Tor on the skyline as a mountain,
+The Salt Road at dawn with Uzur-Tor on the skyline as a spired
+mountain over Redwall,
 Lastwater from the air, the camel at the gallop toward the dune
 arches, the slide down the Razor's slip face,
 riding the Singer across the Erg, the whip up Farseer Rock, a
@@ -42,7 +43,8 @@ breach, whip, swing, hit, camel, boss and spire effects on the cuts.
 - Weak: the hero is small at the foot of the Uzur-Tor shot, and the
   sandstorm in Lastwater is a slow fade rather than a wall arriving.
   The Glass Flats lightning was planned for the caravan's slot but
-  no strike read on camera.
+  no strike read on camera then; it was not tried again in the V2
+  re-shoot.
 
 ![Poster, 30 s portrait](signal-dunes-30s-portrait-poster.jpg)
 
