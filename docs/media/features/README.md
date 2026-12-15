@@ -35,7 +35,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The hero riding Patience, her camel, along the Bone Road at speed, Lastwater's palms on the left and the Erg Spire's signal beam on the skyline.
+- **What:** The hero riding Patience, the hero's camel, along the Bone Road at speed, a dune wall and palms on the left and a camp ahead; the thumb controls are the mount's (jump, sprint, dismount).
 - **Where:** The Bone Road (-60, 14) west of Lastwater.
 - **Why:** Camels are the everyday mount: called with a whistle, ridden at a walk, trot or gallop (src/mounts/camels.ts).
 
@@ -45,7 +45,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A caravan on the road: pack camels with saddle blankets walking in file, a drover beside them.
+- **What:** A caravan on the road: pack camels under red and blue saddle blankets walking in file with their drovers, a cairn by the road, the hero watching from the sand.
 - **Where:** On a caravan route near Lastwater; the first of the game's caravans (CARAVAN_DEFS in src/mounts/caravans.ts).
 - **Why:** Caravans travel the roads on loops between stops, and happenings attack them (src/mounts/caravans.ts).
 
@@ -55,7 +55,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Riding the Singer, wide: the hero on the spined back of the great worm as it ploughs a trench through the Erg, ruins and the Erg Spire's beam ahead.
+- **What:** Riding the Singer, wide: the hero on the spined back of the great worm, its plated flank and glowing cyan eye in the foreground, the Erg and Redwall beyond; the worm's Dive and Surge buttons and 'Hold Jump to leap off'.
 - **Where:** The Great Erg (-150, 60); main quest Ride the Undertow.
 - **Why:** The signature mechanic: hook the thing that lives in the sand and ride it (src/mounts/singer.ts; ZONE-DESCRIPTION.md).
 
@@ -65,7 +65,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Weak: the slide is hard to read in a still. The hero sliding down the Razor's slip face toward Threadneedle Arch.
+- **What:** Weak: the slide is hard to read in a still. The hero sliding down the Razor's slip face past a banner post, Threadneedle Arch beyond.
 - **Where:** The Razor's slip face (-162, 136), the Great Erg.
 - **Why:** 'Every big dune face is a slide' (ZONE-DESCRIPTION.md); sliding is its own move on the slide button (src/core/contracts.ts actions).
 
@@ -75,8 +75,8 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Weak: the hero is under the frame's bottom edge (behind the HUD in the wide takes); only the cord shows. The whip grapple: the cord stretched from the hero's hand up Farseer Rock's banded face to a hold on the rim.
-- **Where:** The foot of Farseer Rock (56, -50).
+- **What:** The whip grapple: the hero at the foot of Farseer Rock with the lash cracked up to a lip of its banded face, the line taut from the hero's hand.
+- **Where:** Farseer Rock (56, -66): the hero cracks the whip from (56, -50); a lens beside the hero.
 - **Why:** 'Crack one at a rock lip to pull yourself up' (ZONE-DESCRIPTION.md, Weapons); rims and arch crowns carry grapple points (src/combat/grapplePoints.ts).
 
 ## A lit signal spire
@@ -85,8 +85,8 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A lit signal spire at dusk: the Erg Spire's rings and flags, and its cyan beam shooting straight up into the sky.
-- **Where:** The Erg Spire (-176, 196); after main quest The First Voice; mood dusk.
+- **What:** A lit signal spire at dusk: the Erg Spire's banded needle and floating rings under a violet sky, its crystal crown glowing.
+- **Where:** The Erg Spire (-176, 196), the Great Erg, lit since The First Voice; a lens north-east of it (-148, 172), mood dusk.
 - **Why:** Each Voice you wake is a beam you can see from anywhere in the zone (spire actions in src/worldlogic/world.ts).
 
 ## The four voices lit
@@ -95,7 +95,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Weak: only one beam is in the frame. Night over Lastwater Rock with a spire's beam standing on the horizon.
+- **What:** Weak: no spire's beam reads in the frame. Night over the Glass Flats from Lastwater Rock: the Milky Way overhead, the Glass Spire small and faintly lit on the white pan, the town wall below.
 - **Where:** A lens over Lastwater Rock (-34, -14); all four spires lit by script; mood night.
 - **Why:** Four Voices lit open the Sink and the Undercroft (four_voices cue in src/worldlogic/world.ts).
 
@@ -105,7 +105,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Finding an Echo Tablet: the 'Discovered: Older Than Us, Echo Tablet 3 of 12' banner and an 'Echo Tablet 1/12' toast, the ruin among the dunes.
+- **What:** Finding an Echo Tablet: a 'Discovered, Older Than Us, Echo Tablet 3 of 12' card in the corner, the tablet's banner on a rock pillar by the dune.
 - **Where:** An Echo Tablet's ruin at Threadneedle (-114, 116), the Great Erg.
 - **Why:** Twelve tablets tell the old story, one line each (TABLETS in src/quests/content/lore.ts; src/quests/collectibles.ts).
 
@@ -115,7 +115,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Weak: the cache is a small mark among the ruin stones. A cache site between the dunes: a broken gate, standing stones and pots.
+- **What:** Weak: the cache does not read, and the hero has started down the slope. A cache site between the dunes: a lantern post by the hero, a ruined gate and stones down the valley.
 - **Where:** A cache (-160, 100), the Great Erg.
 - **Why:** Caches pay out coin and loot by tier (CACHE_LOOT in src/quests/content/collectibles.ts).
 
@@ -125,7 +125,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Happening: Caravan Under Attack: the tracker 'Defend the caravan', a jackal at a caravan's camp, a 'Ride camel' prompt by the hero.
+- **What:** Happening: Caravan Under Attack: its card 'Cut the trace, Wagon 98%, 3 defending' with its timer, the caravan's camels and wagons pulled up on the sand ahead.
 - **Where:** On the road near the hero, the site picked by the happening.
 - **Why:** Happenings are dynamic events that pick a site near the player (caravan_attack in src/quests/content/happenings.ts).
 
@@ -135,7 +135,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Weak: the storm's wall is not in the frame yet. Happening: Sandstorm Front, 'The wall arrives', 'Brace for the storm 5/15', the dunes starting to haze over.
+- **What:** Happening: Sandstorm Front, after the wall has arrived: the Erg browned out in blowing sand, its card 'Survive the storm, Bone Road Camp 32 m N' with its timer, wild camels standing in the haze.
 - **Where:** The Great Erg (-120, 60).
 - **Why:** 'A brown wall is crossing the zone. Find cover, or hunt what walks in it' (sandstorm_front in src/quests/content/happenings.ts).
 
@@ -145,8 +145,8 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Happening: Kite Migration: a Carrion Kite wheeling over the Rib Walk, the tracker 'Bring down Carrion Kites 0/10' and the dive target red on the sand.
-- **Where:** The Rib Walk (-140, -120), the Wormgrave.
+- **What:** Happening: Kite Migration: Carrion Kites wheeling over the Wormgrave's bones, its card 'Bring down Carrion Kites' with its timer.
+- **Where:** The Wormgrave west of the Skull (-200, -168), looking south to the kites' clearing (-198, -197).
 - **Why:** A flock passes through and the Stormwing leads it (kite_migration in src/quests/content/happenings.ts).
 
 ## Happening: glassfall
@@ -155,8 +155,8 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Weak: no strike is in the frame. Happening: Glassfall at the Glass Spire, tracker 'Harvest fresh lightning-glass 0/5' with its timer.
-- **Where:** The Glass Flats (140, 150); main quest The Third Voice.
+- **What:** Happening: Glassfall on the salt pan under a stormy sky, its card 'Harvest fresh lightning-glass' with its timer, a red ring marking a seed of glass and the Glass Spire beyond; in the landscape take a bolt forks down beside the hero.
+- **Where:** The Glass Flats by the Glassfall pan (140, 157).
 - **Why:** 'Lightning is walking across the Flats, and glass is growing where it lands' (glassfall in src/quests/content/happenings.ts).
 
 ## Happening: a raider toll
@@ -165,7 +165,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Happening: Raider Toll: a line of Hollow Banner toll-takers across the Red Road, the tracker 'Break the toll-takers 0/6, Kill the toll-captain'.
+- **What:** Happening: Raider Toll: a line of Hollow Banner toll-takers across the Red Road in front of the mesas, its card 'Break the toll-takers' with its timer.
 - **Where:** The Red Road (about 110, -5) under Redwall.
 - **Why:** The Banner taxes the road and you can break the toll (raider_toll in src/quests/content/happenings.ts).
 
@@ -175,7 +175,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Drinking from the waterskin: the health bar turning green as it fills, one drop of water used from the three by the coin count.
+- **What:** Drinking from the waterskin: a green glow round the hero as health comes back, the waterskin button down to two.
 - **Where:** The Razor (-168, 134), the hero's health set to 40% by script.
 - **Why:** The waterskin is the heal: a few drops, refilled at wells and upgraded by the waterseller (drink in src/rpg/rpg.ts).
 
@@ -185,7 +185,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Dalia Fenn's shop, Water & Salt: 'Water first. Everything else is a luxury, and I sell those too.', food and drinks with their effects, and the Goat-Hide Waterskin upgrade.
+- **What:** Dalia Fenn's shop, Water & Salt: food and drinks with their effects (Date Bread, Kite Jerky, Salt-Cake, Bitter Coffee, Grit Salve) and waterskin upgrades further down, the Date Bread card with its Buy button; tabs for Buy, Sell, Buy back and Craft.
 - **Where:** The Well-Pool (-12, 30), Lastwater.
 - **Why:** Provisions and the waterskin's upgrade track (SHOPS fenn in src/rpg/shops.ts).
 
@@ -195,7 +195,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Old Nettle's shop, Nettle's Lashes: whips and whip upgrades in order (Braided Popper, Weighted Fall), later ones greyed until earned, the Drover's Lash card with its 14 m grapple.
+- **What:** Old Nettle's shop, Nettle's Lashes: whips and upgrades in order (Drover's Lash, Braided Popper, Nine-Braid, Weighted Fall, Singergut Lash), later ones locked until earned, the Drover's Lash compared with the worn Nine-Braid.
 - **Where:** Nettle's workshop (-24, 2), Lastwater.
 - **Why:** The whip has its own upgrade track (UPGRADES and SHOPS nettle in src/rpg/shops.ts).
 
@@ -205,7 +205,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Hask's shop, Hask's Stable: 'They bite. They are worth it.', Hire Writ, Camel Feed, Camel Whistle and a Racing Saddle held for level 8.
+- **What:** Hask's shop, Hask's Stable: Hire Writ, Camel Feed, Camel Whistle and a Racing Saddle with their prices, the Hire Writ's card 'Stamped with Hask's thumb. The camel knows the thumb.'
 - **Where:** Hask's pen (16, 6), Lastwater.
 - **Why:** Mount gear (SHOPS hask in src/rpg/shops.ts).
 
@@ -215,7 +215,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Weak: the chimes are not in the frame. The first chord in the Undercroft: the tracker 'Strike the Erg chime, Strike the Marrow chime', the hero in a dark brick passage.
+- **What:** The first chord in the Undercroft: three chimes hung under a beam carved with the Erg, Marrow and Glass signs, a glass shard glowing on its plinth, the tracker 'Strike the Erg chime, Hall of Wardens'.
 - **Where:** The Undercroft; main quest The Undercroft, step The First Chord.
 - **Why:** 'Four chimes, one for each Voice. Strike them in the order you woke the spires' (chord1 in src/quests/content/mainQuest.ts).
 
@@ -225,7 +225,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Tracks in the sand: the hero's footprints running back along the dune in a curving line behind him.
+- **What:** Tracks in the sand: the hero's footprints curving back across the rippled dune behind the hero.
 - **Where:** Open erg (-150, 60), after a walk.
 - **Why:** Feet, slides, hooves and the Singer press into the sand and the wind fills them in (src/render/tracks.ts).
 
@@ -235,8 +235,8 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Lastwater's market from inside a stall: bunting, lanterns and goods, the town's people at the stalls beyond, the hero in front.
-- **Where:** Lastwater plaza (10, 22).
+- **What:** Lastwater's market: striped shade sails over the plaza, the bounty board and Brask Irontongue's forge with their name tags, townsfolk in the street, palms and the red cliff above.
+- **Where:** Lastwater's plaza (2, 14), a lens from its north-east corner (14, 4).
 - **Why:** The hub is a lived-in town: traders, stalls and walkers (src/world/dressing/town.ts; NPCS in src/world/cast.ts).
 
 ## Imra Voss, the first quest-giver
@@ -245,6 +245,6 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Talking to Imra Voss, caravan master, at the Broken Caravan at dawn: 'Easy. They are done. So are we, nearly.'
+- **What:** Talking to Imra Voss, caravan master, at the Broken Caravan at dawn: 'Easy. They are done. So are we, nearly. Imra Voss. That was my string. Forty camels at dawn.'
 - **Where:** The Broken Caravan (10, 213); main quest Dead Air, step Imra Voss.
 - **Why:** The first person you meet sends you up the road to Lastwater (main_01_dead_air in src/quests/content/mainQuest.ts; src/quests/content/npcDialogue.ts).
