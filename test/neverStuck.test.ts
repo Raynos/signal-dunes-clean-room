@@ -519,6 +519,11 @@ describe('Continue from a known stop', () => {
       const distance = Math.hypot(motor.pos.x - site.x, motor.pos.z - site.z);
       expect(distance, site.id).toBeLessThanOrEqual(6.01);
       if (site.kind === 'campfire') expect(distance).toBeGreaterThan(1.45);
+      if (site.id === 'rest_lastwater') {
+        expect(distance).toBeGreaterThan(2);
+        expect(distance).toBeLessThanOrEqual(site.r!);
+        expect(Math.cos(player.respawnYaw)).toBeLessThan(-.8);
+      }
       expect(atOpen(), site.id).toBe(true);
       expect(player.respawnPoint.x).toBeCloseTo(motor.pos.x);
       run(0.5);

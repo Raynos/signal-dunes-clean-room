@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { G } from '../src/core/g';
 import { Routes } from '../src/worldlogic/routes';
+import { routeInstruction } from '../src/ui/guidance';
 import { Discovery } from '../src/worldlogic/discovery';
 import { Interactables } from '../src/worldlogic/interact';
 import { Npcs } from '../src/worldlogic/npcs';
@@ -437,14 +438,18 @@ describe('route service', () => {
       const route = routes.tracked()!;
       expect(route.blocked).toBe(false);
       expect(route.path.some(p => /reached Undercroft landing/i.test(p.name))).toBe(true);
+      const pin = quests.getWaypoints().find(p => p.questId === id)!;
+      expect(routeInstruction(pin,route)).toBe('Return to the Sink');
       const { x, y, z } = UNDERCROFT_LAYOUT.points.exit_shortcut;
       expect(route.final).toMatchObject({ x, y, z, floor:'cantor' });
       const resumed = interact.get('sink_resume')!;
       d.motor.teleport(resumed.x,resumed.gy,resumed.z,0);
+      expect(routeInstruction(pin,routes.tracked()!)).toBe(resumed.prompt);
       expect(interact.useNearby('sink_resume')).toBe(true);
       d.beforeActors = dt => { dungeon.update(dt); quests.update(dt); };
       d.frame(90);
       expect(dungeon.room?.id).toBe('supply');
+      expect(routeInstruction(pin,routes.tracked()!)).toBeUndefined();
       expect(d.motor.pos.y).toBeCloseTo(-86, 1);
       expect(story.has('sleeper_awake')).toBe(false);
       const rope = interact.get('uc_shortcut')!;

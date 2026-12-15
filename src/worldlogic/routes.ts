@@ -7,6 +7,7 @@ import { groundBelow, isOpenGround, reachFrom } from '../core/openGround';
 import { UNDERCROFT_LAYOUT } from '../dungeon/layout';
 import { CLIMBS, climbFoot, PULPIT_GATE } from '../world/climbs';
 import { BIOMES, DUNGEON, MASSIFS, PLAY_HALF, POI, POOL, ROADS, ROAD_HALF_WIDTH, TOWN, type BiomeId } from '../world/zone';
+import { primaryPin } from '../quests/tracking';
 import type { Waypoint } from '../quests/questSystem';
 import type { CaravanIntercept } from '../quests/happenings';
 import { DUNGEON_SITES, ERG_REST } from './sites';
@@ -26,7 +27,7 @@ import { ERG_HAULWAY } from '../world/ergHaulway';
 import { WELL_ENTRY, WELL_TREAD } from '../world/wellLanding';
 import { floorAt, type Floor as RouteFloor } from '../dungeon/floors';
 export { floorAt, type RouteFloor };
-export interface RoutePin { raceGate?: number; x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
+export interface RoutePin { sightline?: boolean; raceGate?: number; x: number; z: number; y?: number; near?: number; name: string; id?: string; floor?: RouteFloor }
 export interface RoutePoint extends RoutePin { y: number; floor: RouteFloor }
 export interface RouteView {
   next: RoutePoint;
@@ -214,7 +215,20 @@ export class Routes {
     const mounted = !!G.camels?.riding;
     const origin = mounted ? G.camels?.mounted?.pos ?? m : m;
     const from = locate({ x: origin.x, y: mounted ? surfaceY(origin.x, origin.z) : origin.y, z: origin.z, name: 'Current position', floor: G.dungeon?.inside === false ? 'surface' : undefined });
-    const final = locate(pin);
+    // The Chart remembers where the speaker was when the pin was set.
+    // A shift change can take the trader to another side of the market.
+    const chartId = pin.id?.startsWith('chart-') ? pin.id.slice(6) : undefined;
+    const speaker = chartId ? G.npcs?.get?.(chartId) : undefined;
+    const final = speaker ? locate({
+      ...pin, x: speaker.pos.x, y: speaker.pos.y, z: speaker.pos.z, floor: 'surface', near: 2.6,
+    }) : locate(pin);
+    // Gate centres sit beyond the playable rim. Route to their discovery
+    // radius so the marked turn stays on the near side of the boundary.
+    if (chartId && POI[chartId]?.kind === 'gate') final.near = POI[chartId].r;
+    if (pin.sightline) return {
+      next: final, final, path: [final], blocked: false,
+      distance: Math.hypot(from.x - final.x, from.y - final.y, from.z - final.z),
+    };
     if (mounted && pin.raceGate !== undefined && from.floor === 'surface') {
       const turns = raceTurns(from.x, from.z, pin.raceGate);
       if (turns) {
@@ -238,7 +252,8 @@ export class Routes {
     const preciseTurn = direct?.id === PULPIT_HOIST.useId || direct?.id === 'cradle_draw' || direct?.id === 'threadneedle_arc' || direct?.id === 'well_tread' || direct?.id === 'razor_downhill' || direct?.id?.startsWith('erg_haul_') ||
       direct?.name === 'Dismount and climb the windward shoulder';
     const cacheRange = preciseTurn ? .55 : from.floor === 'surface' ? 4 : 1.75;
-    if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && final.near === c.final.near && dist3(final, c.final) < 1.5 && dist3(c.origin, from) < cacheRange && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
+    const targetRange = speaker && dist2(from, final) < 12 ? .35 : 1.5;
+    if (c && c.revision === revision && final.name === c.final.name && final.floor === c.final.floor && final.near === c.final.near && dist3(final, c.final) < targetRange && dist3(c.origin, from) < cacheRange && (c.route.next === c.route.final || !within(from, c.route.next, 2.2))) {
       return c.route;
     }
     const route = this.build(from, final, mounted);
@@ -249,7 +264,7 @@ export class Routes {
   tracked(pin?: RoutePin): RouteView | null {
     if (pin) return this.routeTo(pin);
     const list: Waypoint[] = G.quests?.getWaypoints?.() ?? [];
-    const target = list.find(w=>w.raceGate !== undefined) ?? list.find((w) => w.kind === 'main') ?? list.find((w) => w.kind !== 'happening') ?? list[0];
+    const target = primaryPin(list, G.quests?.focusId);
     return target ? this.routeTo({ ...target, name: target.label, id: target.questId }) : null;
   }
 
@@ -985,7 +1000,7 @@ export class Routes {
       near: handle?.radius ?? site.r ?? 7 };
     const open = !!G.story?.has?.('sink_open');
     const atEntry = dist2(from, entry) <= entry.near && Math.abs(from.y - entry.y) <= Math.max(2.6, entry.near * 0.75);
-    const action = open && atEntry ? { ...entry, name: mounted ? 'Dismount to enter the Sink' : entry.name } : undefined;
+    const action = open && atEntry ? { ...entry, id: handle?.id ?? site.id, name: mounted ? 'Dismount to enter the Sink' : entry.name } : undefined;
     const approach = action ? [action] : this.destinationPath(from, entry, mounted);
     if (!approach) return { path: this.partialSurface(from, entry), blocked: true };
     if (!open) return { path: approach, blocked: true };

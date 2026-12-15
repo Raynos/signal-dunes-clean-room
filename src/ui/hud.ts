@@ -14,10 +14,13 @@ import { POI_COLOR, drawIcon } from './zoneMap';
 import { Cell, Flags, clamp01, el, esc, replay } from './dom';
 import type { UI } from './index';
 import { NOTICE_DURATION, enqueueNotice, isEssentialPrompt, noticePriority, soundBearing, threatBand, touchPads, type Notice, type SoundBearing, type TouchPad } from './hudPolicy';
-import { distinctPins, floorName, primaryPin, routeInstruction, routeTo, type Pin, type RouteView } from './guidance';
+import { floorName, primaryPin, routeInstruction, routeTo, type Pin, type RouteView } from './guidance';
 import { floorAt, showsTurn } from '../dungeon/floors';
 import { underMap } from './underMap';
 import { ContextPromptLayout } from './contextPrompt';
+import type { Enemy } from '../enemies/enemy';
+import { bossRead } from './bossRead';
+import { readAttack, type AttackRead } from './attackRead';
 import type { Combat } from '../combat/combat';
 import type { Singer } from '../mounts/singer';
 
@@ -64,6 +67,9 @@ export class Hud {
   private tgt!: HTMLButtonElement; private tgtF!: Flags; private tgtBar!: HTMLElement;
   private cTn!: Cell; private cTlv!: Cell; private tlvF!: Flags; private cTsub!: Cell; private cTrank!: Cell;
   private cTlocked!: Cell;
+  private cMotion!: Cell;
+  private cWindup!: Cell;
+  private readonly attackRead: AttackRead = { phase: '', label: '', fill: 0 };
   private tgtId = -1; private tgtHp = -1;
   private boss!: HTMLElement; private bossF!: Flags; private bossBar!: HTMLElement; private bossCores!: HTMLElement;
   private cBn!: Cell; private cBt!: Cell; private cBph!: Cell; private bossHp = -1; private coreKey = '';
@@ -264,6 +270,8 @@ export class Hud {
     this.cTsub = new Cell(t.querySelector('.sub')!);
     this.cTrank = new Cell(t, 'data-rank');
     this.cTlocked = new Cell(t, 'aria-pressed');
+    this.cMotion = new Cell(t, 'data-motion-cue');
+    this.cWindup = new Cell(t.querySelector('.cast')!, '--v');
 
     const b = (this.boss = el('w-boss', '<div class="bn"></div><div class="btl"></div><div class="frame"><div class="bar"><i class="ghost"></i><i class="fill"></i><div class="ticks"><i></i><i></i><i></i><i></i></div></div></div><div class="cores"></div><div class="ph"></div>'));
     this.bossF = new Flags(b);
@@ -483,10 +491,10 @@ export class Hud {
       if (p.killed) this.logLine('lh', `${p.target.name} defeated.`);
       else if (p.crit || p.weak || p.blocked) this.logLine('lh', p.blocked ? `${p.target.name} blocked the strike.` : `${p.target.name} · ${Math.round(p.amount)}${p.weak ? ' at a weak point' : ' critical'}.`);
       if (this.stance === 'ranged') {
-        this.hm.className = 'hm' + (p.killed ? ' kill' : p.crit ? ' crit' : '');
+        this.hm.className = 'hm' + (p.killed ? ' kill' : p.blocked ? ' blocked' : p.weak ? ' weak' : p.crit ? ' crit' : '');
         replay(this.hm, 'go');
       }
-      if (p.killed || p.crit) haptic(p.killed ? 'medium' : 'light');
+      if (p.killed || ((p.crit || p.weak) && !p.blocked)) haptic(p.killed ? 'medium' : 'light');
     });
     ev.on('player:respawn', () => {
       this.hp = -1;
@@ -779,6 +787,8 @@ export class Hud {
     }
     this.cBtnChg.set(Math.round(clamp01(c?.charge ?? 0) * 50) / 50);
     const ws = r.waterskin;
+    B.attack.f.set('sung', !!c?.perfectDraw);
+    B.alt.f.set('catch-ready', this.ui.settings.hints && !!c?.catchReady);
     B.heal.tag.set(ws.charges);
     B.heal.f.set('has-tag', true);
     B.heal.f.set('off-state', ws.charges <= 0);
@@ -927,8 +937,12 @@ export class Hud {
       const d = t.level - (G.rpg?.level ?? 1);
       this.tlvF.el.dataset.band = threatBand(d);
       this.cTrank.set(t.rank);
-      this.cTsub.set(t.rank === 'elite' ? 'Elite' : t.rank === 'rare' ? 'Rare' : '');
     }
+    const read = this.attackRead;
+    readAttack(read, t as Partial<Enemy>, this.ui.settings.hints);
+    this.cMotion.set(read.phase);
+    this.cWindup.set(Math.round(read.fill * 120) / 120);
+    this.cTsub.set(read.label || (t.rank === 'elite' ? 'Elite' : t.rank === 'rare' ? 'Rare' : ''));
     const locked = c?.lockTarget === t;
     this.tgtF.set('locked', locked);
     this.cTlocked.set(String(locked));
@@ -955,20 +969,31 @@ export class Hud {
       this.bossBar.style.setProperty('--v', String(f));
       this.bossBar.style.setProperty('--g', String(f));
     }
-    const cores: { id: string; broken: boolean; exposed?: boolean }[] = b.cores ?? [];
+    const cores: { id: string; broken: boolean; exposed?: boolean; hpFrac?: number }[] = b.cores ?? [];
     let key = '';
     for (const k of cores) key += k.broken ? 'x' : k.exposed ? 'e' : 'o';
     if (key !== this.coreKey) {
       this.coreKey = key;
       this.bossCores.innerHTML = cores.map((k) => (k.broken ? '<i class="x"></i>' : k.exposed ? '<i class="exposed"></i>' : '<i></i>')).join('');
     }
+    for (let i = 0; i < cores.length; i++) {
+      const node = this.bossCores.children[i] as HTMLElement;
+      const hp = String(Math.ceil(clamp01(cores[i].hpFrac ?? 1) * 100)) + '%';
+      if (node.style.getPropertyValue('--core') !== hp) node.style.setProperty('--core', hp);
+    }
     const ph = typeof b.phase === 'number' ? b.phase : 0;
-    this.cBph.set(b.phaseName ? String(b.phaseName) : ph > 0 ? `Phase ${ROMAN[ph] ?? ph}` : '');
+    this.cBph.set(b.phaseName || bossRead(b, this.ui.settings.hints) || (ph > 0 ? `Phase ${ROMAN[ph] ?? ph}` : ''));
+    this.bossF.set('open', !!b.open);
+    this.bossF.set('climb', b.id === 'sleeper' && ph >= 3);
   }
 
   private updateReticle() {
     const c = G.combat as any;
     if (this.stance !== 'ranged' || !c) {
+      this.crossF.set('charging', false);
+      this.crossF.set('sung', false);
+      this.crossF.set('reloading', false);
+      this.rlTotal = 0;
       this.ammoF.set('on', false);
       return;
     }
@@ -979,7 +1004,8 @@ export class Hud {
     this.cSp.set((Math.round(rem * 10) / 10).toFixed(1) + 'rem');
     const chg = clamp01(c.charge ?? 0);
     this.crossF.set('charging', chg > 0.02);
-    this.crossF.set('full', chg >= 0.99);
+    this.crossF.set('full', chg >= 1);
+    this.crossF.set('sung', !!c.perfectDraw);
     this.cChg.set(Math.round(chg * 50) / 50);
     const rl = c.reloading ?? 0;
     if (rl > 0) {
@@ -1001,7 +1027,7 @@ export class Hud {
 
   private updateLoadLesson(dt: number) {
     const q = G.quests, c = G.combat as Combat | undefined;
-    const enabled = this.ui.settings.hints && !this.combatOn && this.lashReady && !this.ui.chartPin && q?.mainTracked &&
+    const enabled = this.ui.settings.hints && !this.combatOn && this.lashReady && !this.ui.chartPin && !q?.focusId && q?.mainTracked &&
       q.currentStep('main_02_lastwater')?.id === 'load';
     const aligned = enabled && c?.lash.choice?.anchor?.id === 'nettle_load';
     this.loadAlignedT = aligned ? Math.min(.12, this.loadAlignedT + dt) : 0;
@@ -1028,26 +1054,26 @@ export class Hud {
     const q = G.quests;
     const list: any[] = memory ? [] : q?.getTracker?.() ?? [];
     const race = list.find(e => e.questId === 'side_dry_run' && e.timeLeft !== undefined);
+    const chart = memory || race ? undefined : this.ui.chartPin;
     try {
       const authored: Pin[] = memory ? [] : q?.getWaypoints?.() ?? [];
-      // Leave a player’s chart pin intact while the timed lap owns the compass.
-      const chart = memory || race ? undefined : this.ui.chartPin;
-      const pins = chart ? [chart, ...authored] : authored;
-      const first = chart ?? primaryPin(pins);
+      const first = primaryPin(authored, q?.focusId, chart);
       this.route = first ? routeTo(first) : undefined;
-      this.waypoints = first ? distinctPins([first, ...pins]) : [];
+      this.waypoints = first ? [first] : [];
       if (first && this.route) this.waypoints[0] = { ...first, x: this.route.next.x, y: this.route.next.y, z: this.route.next.z };
     } catch {
       this.waypoints = [];
       this.route = undefined;
     }
-    const main = race ?? list.find((e) => e.kind === 'main') ?? list.find((e) => e.kind !== 'happening');
+    const main = chart ? undefined : race ?? list.find(e => e.questId === q?.focusId)
+      ?? list.find(e => e.questId === this.waypoints[0]?.questId && e.kind !== 'happening')
+      ?? list.find(e => e.kind !== 'happening');
     const next = main?.objectives.find((o: any) => !o.done && !o.optional);
     const lesson = main?.questId === 'main_02_lastwater' ? this.loadLesson : '';
-    const line = race ? this.waypoints[0]?.label ?? race.title : lesson || (routeInstruction(this.waypoints[0], this.route) ?? this.ui.chartPin?.label ?? next?.text ?? main?.stepTitle ?? '');
-    const count = next?.need > 1 ? `<span class="track-count">${Math.min(next.have, next.need)} / ${next.need}</span>` : '';
+    const line = race ? this.waypoints[0]?.label ?? race.title : lesson || (routeInstruction(this.waypoints[0], this.route) ?? chart?.label ?? next?.text ?? main?.stepTitle ?? '');
+    const count = !this.waypoints[0]?.approach && next?.need > 1 ? `<span class="track-count">${Math.min(next.have, next.need)} / ${next.need}</span>` : '';
     const time = main?.timeLeft !== undefined ? `<span class="track-count">${this.clock(Math.ceil(main.timeLeft))}</span>` : '';
-    const floor = floorName(this.route?.final.floor);
+    const floor = G.dungeon?.inside === false && this.route?.next.floor === 'surface' ? '' : floorName(this.route?.final.floor);
     const mark = lesson && this.loadAlignedT >= .075 ? `<span class="track-lash" aria-hidden="true">${icon('w_whip')}</span>` : '<span class="track-mark" aria-hidden="true"></span>';
     let html = line ? `<div class="q ${esc(main?.kind ?? 'side')}">${mark}<span class="track-line">${esc(line)}${floor && floor !== 'Surface' ? ` <small>· ${esc(floor)}</small>` : ''}</span>${count}${time}</div>` : '';
     if (memory) {
@@ -1068,12 +1094,14 @@ export class Hud {
     const eventTitle = event?.title ?? (cart ? 'Caravan Under Attack' : '');
     const participants = Array.isArray(cart?.participants) ? cart.participants.length : Number(cart?.participants ?? 0);
     const objective = event?.objectives?.find((o: any) => !o.done);
-    const detail = cart?.flank ? [cart.flank,cart.flankBearing,cart.braced>0 ? 'Braced '+Math.ceil(cart.braced)+'s' : ''].filter(Boolean).join(' · ') : objective?.text ?? '';
-    const countdown = event?.timeLeft ?? (cart?.stage === 'defend' && objective ? objective.need - objective.have : undefined);
+    const storm = event?.questId === 'hap_sandstorm_front';
+    const detail = cart?.guidance ?? objective?.text ?? '';
+    const shelter = storm && G.social?.stormGuidance;
+    const countdown = event?.timeLeft ?? ((storm || cart?.stage === 'defend') && objective ? objective.need - objective.have : undefined);
     const condition = Number(cart?.condition);
     const wagon = Number.isFinite(condition) ? `<small>Wagon ${Math.round(condition)}%</small><meter aria-label="Wagon condition" min="0" max="100" value="${Math.max(0, Math.min(100, condition))}"></meter>` : '';
     const defending = participants > 0 ? `<small>${participants} defending${this.ui.layout === 'desktop' && Array.isArray(cart?.participants) ? ` · ${cart.participants.slice(0, 2).map((p: { name: string }) => esc(p.name)).join(', ')}` : ''}</small>` : '';
-    const eventHtml = eventTitle ? `<strong>${esc(eventTitle)}</strong>${countdown !== undefined ? `<time aria-label="Time remaining">${this.clock(Math.max(0, Math.ceil(countdown)))}</time>` : ''}${detail ? `<div>${esc(detail)}</div>` : ''}${wagon}${defending}` : '';
+    const eventHtml = eventTitle ? `<strong>${esc(eventTitle)}</strong>${countdown !== undefined ? `<time aria-label="Time remaining">${this.clock(Math.max(0, Math.ceil(countdown)))}</time>` : ''}${detail ? `<div>${esc(detail)}</div>` : ''}${shelter ? `<small>${esc(shelter)}</small>` : ''}${wagon}${defending}` : '';
     if (eventHtml !== this.eventKey) {
       this.eventKey = eventHtml;
       this.eventCard.innerHTML = eventHtml;

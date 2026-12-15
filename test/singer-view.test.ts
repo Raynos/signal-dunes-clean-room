@@ -58,7 +58,7 @@ it.each([
       if(leap&&i===108)d.hold('jump',true);
       if(leap&&i===130)d.hold('jump',false);
       if(action==='dive'&&i===18)d.tap('slide');
-      if((action==='aim'&&(i===14||i===109||i===142))||(action==='bowLeap'&&(i===18||i===98)))d.tap('swap');
+      if((action==='aim'&&(i===109||i===142))||(action==='bowLeap'&&i===98))d.tap('swap');
       const previous=p.y;
       const goal=[26,163];
       d.aim.set(goal[0]+p.x-head.x,p.y+1.55,goal[1]+p.z-head.z);

@@ -177,6 +177,7 @@ describe('Captain Rusk, his camel and the Red Gate', () => {
     for(let i=0;i<10;i++) tick();
     d.walk(0,0);
     until(()=>d.combat.lashHint==='Unseat');
+    expect(d.combat.catchReady).toBe(true);
     d.tap('alt');
     until(()=>!r.mounted, 35);
     expect(G.story.has('rusk_unseated')).toBe(true);

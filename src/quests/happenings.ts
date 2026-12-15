@@ -220,7 +220,13 @@ export class Happenings {
       }
       if (!this.frozen) {
         a.elapsed += dt;
-        if (this.caravan) this.caravan.update(dt, this.quests.currentStep(a.questId)?.id ?? '');
+        if (this.caravan) {
+          const clock = this.quests.defenseClock(a.questId);
+          // Transient steps aren't journaled. Continue needs to distinguish
+          // a missed call from an interrupted defense with survivors.
+          if (clock && !this.caravan.arrived) requestSave();
+          this.caravan.update(dt, clock ? 'defend' : 'reach', clock);
+        }
       }
       const p = playerPos();
       // Walked away, or a story moment took over: end quietly.
@@ -313,7 +319,13 @@ export class Happenings {
       if (this.intercept.returned) G.story?.set('intercept_returned');
     }
     const a = d?.unfinished;
-    if (a && Number.isFinite(a.site?.x) && Number.isFinite(a.site?.z)) this.remains.add('caravan_attack', 'Caravan Under Attack', a.site, this.finale() ? 'evacuation' : a.arrived ? 'lost' : 'ignored', false);
+    if (a && Number.isFinite(a.site?.x) && Number.isFinite(a.site?.z)) {
+      const caravan = this.defs.get('caravan_attack')!;
+      this.remains.add(caravan.id, caravan.name, a.site, this.finale() ? 'evacuation' : a.arrived ? 'lost' : 'ignored', false);
+      // A fresh call would replace the still recoverable jars and crew.
+      this.cooldowns[caravan.id] = caravan.cooldown;
+      this.quiet = Math.max(this.quiet, HAPPENING_PACING.gap);
+    }
     const g = d?.unfinishedGlass;
     if (g && Number.isFinite(g.site?.x) && Number.isFinite(g.site?.z) && Array.isArray(g.glass) && g.glass.length) {
       this.remains.add('glassfall', 'Glassfall', g.site, 'passed', false, g.glass);

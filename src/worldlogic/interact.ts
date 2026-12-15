@@ -109,7 +109,9 @@ export class Interactables {
     // braked. Keep the usual facing test outside and between the gates.
     const hatch=(e.kind==='dungeon_enter'||e.kind==='dungeon_resume') && onSinkScreen(px,pz);
     // The carriage is also underfoot when a sprint ends facing over the rim.
-    if (d > 0.05 && !hatch && e.id !== PULPIT_HOIST.useId) cos = (dx * fx + dz * fz) / d;
+    // Let a courier working at the axle keep facing an incoming charge.
+    const rescue = e.group === 'happening' && (e.kind === 'cut' || e.kind === 'repair');
+    if (d > 0.05 && !hatch && !rescue && e.id !== PULPIT_HOIST.useId) cos = (dx * fx + dz * fz) / d;
     // A nearby required speaker can turn to greet you on a narrow approach.
     const required = e.requiredTalk?.() === true;
     if (d > (required ? 1.95 : 1.1) && cos < -0.15) return -1;
@@ -121,6 +123,7 @@ export class Interactables {
       if (raycastWorld(px, py + 1.52, pz, dx / sight, dy / sight, dz / sight, sight - 0.17).hit) return -1;
     }
     if (required) return d / r * 0.1;
+    if (rescue) return 0.1 + d / r * 0.09;
     return 0.2 + Math.max(0, d / r + (1 - cos) * 0.45 - (e.kind === 'npc' ? 0.18 : 0));
   }
 

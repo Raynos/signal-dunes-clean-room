@@ -170,7 +170,7 @@ const proving: QuestDef = {
       id: 'teeth', title: 'Something That Bites',
       journal: 'Paint does not move. Prove the barrel on something that does.',
       objectives: [
-        { type: 'kill', target: ['jackal', 'duneray', 'strider'], count: 4, text: 'Bring down jackals, rays or striders with the jezail' },
+        { type: 'kill', target: ['jackal', 'duneray', 'strider'], count: 4, text: 'Bring down jackals, rays or striders' },
         talk('brask', [
           ['Barrel\'s straight. You are not bad either.'],
           ['Keep that one. I will sell the rest to people who have not earned them.'],

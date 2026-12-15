@@ -25,6 +25,12 @@
 }
 .chart-window .chart-search input::placeholder { color: var(--folio-soft); opacity: 1; }
 .chart-window .chart-detail { border-color: var(--folio-line); }
+.chart-window .chart[data-searching] :is(.chart-detail, .chart-floors) { display: none; }
+.chart-window .chart-following {
+  display: flex; align-items: center; gap: 5px; color: var(--folio-gold);
+  font: 650 11px/1.2 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .12em;
+}
+.chart-window .chart-following .ic { font-size: 15px; }
 .chart-window .chart-detail h3 { color: #fff1d8; }
 .chart-window .chart-detail p, .chart-window .chart-detail small, .chart-window .chart-places p { color: var(--folio-soft); }
 .chart-window .chart-detail .route-readout { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; color: var(--folio-gold); }
@@ -48,7 +54,10 @@
 }
 .sd-ui .chart-window .chart :is(button, input, canvas):focus-visible { outline-color: var(--folio-gold); outline-offset: -3px; }
 .sd-ui[data-layout='portrait'] .chart-window .chart-sidebar { gap: 8px; }
-.sd-ui[data-layout='portrait'] .chart-window .chart-legend { padding-top: 0; margin-top: 0; border: 0; }
+.sd-ui[data-layout='portrait'] .chart-window .chart-legend { order: 0; }
+.sd-ui[data-layout='portrait'] .chart-window .chart-places { max-height: none; }
+.sd-ui:not([data-layout='desktop']) .chart-window :is(.chart-places button, .chart-pin, .chart-search input, .chart-floors button) { min-height: 48px; }
+.sd-ui:not([data-layout='desktop']) .chart-window .chart-detail h3 { font-size: calc(22px * var(--text-scale, 1)); }
 .sd-ui[data-layout='landscape'] .chart-window .chart-sidebar { padding-right: max(10px, calc(8px + var(--sar))); }
 
 /* The folio index is stable when its sheet changes. Scrolling never displaces the page rail. */
@@ -191,3 +200,4 @@
   --folio-soft: #eee7d2;
   --folio-line: #efca8f9e;
 }
+.journal-follow { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }

@@ -75,6 +75,21 @@ function roostRetry(player: Player) {
   if (spot) return { ...spot, yaw:Math.atan2(spot.x-ROOST_LEE_LIP.x,spot.z-ROOST_LEE_LIP.z), place:'the Roost' };
 }
 
+/** Capture the lesson on the lethal frame, before the arena resets for a retry. */
+export function bossRetryHint(boss?: Pick<import('../boss').BossView, 'active' | 'id' | 'phase'>) {
+  if (!boss?.active) return;
+  if (boss.id === 'cantor') {
+    if (boss.phase === 1) return 'Jump the hymn ring as it reaches your feet.';
+    if (boss.phase === 2) return 'Move across the choir beam. Watch which hand takes the lead.';
+    if (boss.phase === 3) return 'Count four closing arms. The chest opens in the silence.';
+  }
+  if (boss.id === 'sleeper') {
+    if (boss.phase === 1) return 'Watch for a planted limb. Its core is within reach.';
+    if (boss.phase === 2) return 'Wait for the beam to pass. The two chest cores open after the sweep.';
+    if (boss.phase === 3) return 'Climb either rib to the crown and plant the Heart.';
+  }
+}
+
 export class Player extends Actor {
   kind = 'player';
   /** Where the player comes back after dying. */
@@ -176,9 +191,17 @@ export class Player extends Actor {
         const radius = !sameWorld && entry ? Math.min(6, entry.radius) : 6;
         const surface = stop === PULPIT_HOIST.upperStop ? onPulpitDock : onTerrain;
         const safe = (p: Spot) => surface(p) && (!fromSite || fromSite(p)) && freeOfActors(p,this);
-        const spot = findOpenGround(x, origin.y, z, radius, site?.kind === 'campfire' ? 1.5 : 0, safe);
+        // Step out from under the inn awning, still within reach of the bed.
+        const inn = stop === 'rest_lastwater';
+        const towardSquare = Math.atan2(x - TOWN.x, z - TOWN.z);
+        const step = Math.min(2.45, entry?.radius ?? radius);
+        const porch = inn ? findOpenGround(x - step * Math.sin(towardSquare), origin.y,
+          z - step * Math.cos(towardSquare), 0, 0, safe) : null;
+        const spot = porch ?? findOpenGround(x, origin.y, z, radius, site?.kind === 'campfire' ? 1.5 : 0, safe);
         if (!spot) return;
-        const yaw = site ? Math.atan2(spot.x - x, spot.z - z) : 0;
+        // Frame the bounty board and the street beyond the stairs.
+        const yaw = inn ? 2.85
+          : site ? Math.atan2(spot.x - x, spot.z - z) : 0;
         this.lastStop = site?.id ?? 'lastwater';
         this.townKnown = (town === true && (sameWorld || reachedRest('lastwater'))) || !site || site.id === 'rest_lastwater';
         this.setRespawn(spot.x, spot.z, yaw);
@@ -326,12 +349,13 @@ export class Player extends Actor {
 
   protected override onKilled(hit: HitInfo): void {
     const source = hit.attacker as import('../enemies/enemy').Enemy | null;
-    G.deathHint = hit.kind === 'fall' ? 'Slide into the slope to soften a long drop.'
+    G.deathHint = bossRetryHint(G.boss) ?? (hit.kind === 'fall' ? 'Slide into the slope to soften a long drop.'
+      : source?.eliteId === 'captain_rusk' && !source.mounted ? 'Watch the second step. A raised hand delays the snap.'
       : source?.eliteId && huntHints[source.eliteId] ? huntHints[source.eliteId]
       : source?.atk?.tele?.shape === 'line' ? 'Move across the line when the charge settles.'
       : source?.atk?.tele?.shape === 'circle' ? 'Run clear of the widening mark before it closes.'
       : source?.atk?.token === 'ranged' ? 'Move across the glint or find cover.'
-      : 'Watch the raised limb. Dodge as it starts to fall.';
+      : 'Watch the raised limb. Dodge as it starts to fall.');
     if (G.rpg) G.rpg.setHp(0);
     this.die(hit.attacker);
   }

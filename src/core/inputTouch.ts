@@ -13,6 +13,11 @@ import { ALL_ACTIONS } from './contracts';
 import { DEG, smoothstep } from './math';
 import { skillGesture, slideGesture, type SkillGesture } from './inputGestures';
 
+export interface TouchTarget {
+  readonly locked: boolean;
+  select(direction?: number): void;
+}
+
 export interface TouchHost {
   readonly settings: { touchSensitivity: number; invertY: boolean; gyroAim: boolean; skillTapMenu: boolean };
   readonly lookScale: number;
@@ -24,8 +29,7 @@ export interface TouchHost {
   touchUp(a: number): void;
   touchTap(a: number): void;
   touchCancel(a: number): void;
-  lockedAt(x: number, y: number): boolean;
-  selectTarget(x: number, y: number, direction?: number): void;
+  targetAt?(x: number, y: number): TouchTarget | null;
   touchActivity(): void;
 }
 
@@ -68,6 +72,7 @@ const SLIDE = ACTION_INDEX.get('slide')!;
 const DODGE_FLICK_MS = 46;
 const SLIDE_EXIT_MS = 320;
 const CONTEXT_DRAG = 12;
+const TAP_SLOP = 12;
 
 class Ptr {
   id = 0;
@@ -84,7 +89,7 @@ class Ptr {
   startY = 0;
   downAt = 0;
   distance = 0;
-  locked = false;
+  target: TouchTarget | null = null;
   gesture: string | undefined;
   timer = 0;
   skill: SkillGesture | null = null;
@@ -270,8 +275,10 @@ export class TouchControls {
     } else {
       // Look zone, or a second finger landing on the move zone: both aim.
       const p = this.add(e, K_LOOK, zone);
-      p.locked = this.host.lockedAt(e.clientX, e.clientY);
-      p.look = !p.locked;
+      // Pick the actor under the finger now. A crossing runner may be a
+      // body width away by release. Only a completed tap can change lock.
+      p.target = this.host.targetAt?.(e.clientX, e.clientY) ?? null;
+      p.look = !p.target;
     }
   };
 
@@ -285,6 +292,13 @@ export class TouchControls {
     const dx = e.clientX - p.startX;
     const dy = e.clientY - p.startY;
     p.distance = Math.max(p.distance, Math.hypot(dx, dy));
+    if (p.target && p.distance >= TAP_SLOP) {
+      // Reserve a sideways swipe across the brackets for target switching.
+      // A vertical drag through the same brackets is still a camera move.
+      if (p.target.locked && Math.abs(dx) > Math.abs(dy)) return;
+      p.target = null;
+      p.look = true;
+    }
     if (p.distance >= CONTEXT_DRAG && canDragContext(p)) {
       // A field drag can begin on a newly shown chip. Keep the same contact and turn.
       clearTimeout(p.timer);
@@ -331,11 +345,11 @@ export class TouchControls {
     if (e.type === 'pointerup' && e.pointerType !== 'mouse' && e.cancelable) e.preventDefault();
     const endedAway = canDragContext(p) && Math.hypot(e.clientX - p.startX, e.clientY - p.startY) >= CONTEXT_DRAG;
     const cancelled = e.type !== 'pointerup' || !this.host.gameplayEnabled || endedAway;
-    if (!cancelled && p.kind === K_LOOK) {
+    if (!cancelled && p.target) {
       const dx = e.clientX - p.startX;
       const dy = e.clientY - p.startY;
-      if (p.locked && Math.abs(dx) >= 22 && Math.abs(dx) > Math.abs(dy)) this.host.selectTarget(e.clientX, e.clientY, Math.sign(-dx));
-      else if (p.distance < 12 && e.timeStamp - p.downAt < 400) this.host.selectTarget(e.clientX, e.clientY);
+      if (p.target.locked && Math.abs(dx) >= 22 && Math.abs(dx) > Math.abs(dy)) p.target.select(Math.sign(-dx));
+      else if (Math.max(p.distance, Math.hypot(dx, dy)) < TAP_SLOP && e.timeStamp - p.downAt < 400) p.target.select();
     }
     this.release(p, cancelled);
   };
@@ -363,7 +377,7 @@ export class TouchControls {
     p.startX = p.x;
     p.startY = p.y;
     p.distance = 0;
-    p.locked = false;
+    p.target = null;
     p.gesture = undefined;
     p.timer = 0;
     p.skill = null;
@@ -414,6 +428,7 @@ export class TouchControls {
       }
     }
     p.el = null;
+    p.target = null;
     this.pool.push(p);
   }
 

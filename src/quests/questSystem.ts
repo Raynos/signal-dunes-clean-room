@@ -12,7 +12,7 @@ import type {
 } from './types';
 import {
   actorArchetype, actorIs, despawnTag, doSpawn, emit, evalCond, fieldOk, grantRewards, grantXp, inArea,
-  inv, isEnemy, npcHome, payloadMatches, playerPos, runActions, spotOf, toast,
+  inv, isEnemy, npcHome, onTop, payloadMatches, playerPos, runActions, spotOf, toast,
 } from './runtime';
 import { mainChapterXp, mainStepXp, migratedMainXp, sideXp } from './xp';
 
@@ -37,6 +37,9 @@ export interface TrackerEntry {
 export interface Waypoint {
   /** Index of the next Dry Run gate, present only while the clock is armed. */
   raceGate?: number;
+  sightline?: boolean;
+  /** Reach this intermediate stop before the objective can be attempted. */
+  approach?: boolean;
   x: number;
   y?: number;
   z: number;
@@ -109,6 +112,9 @@ export class QuestSystem {
   /** Pinned non-main quests shown in the tracker (most recent last). */
   tracked: string[] = [];
   mainTracked = true;
+  // A deliberate Journal selection takes precedence over automatically
+  // tracked jobs. Main resumes when the chosen side story ends.
+  focusId: string | null = null;
   private discovered = new Set<string>();
   private mounted: MountKind | null = null;
   private listened = new Set<string>();
@@ -193,6 +199,22 @@ export class QuestSystem {
     if (!st || st.status !== 'active') return undefined;
     return this.defs.get(id)?.steps[st.step];
   }
+
+  // Wave spawns pause when a defender runs outside the post. Give the
+  // world and HUD that same clock, including the grace period to get back.
+  defenseClock(id: string) {
+    const st = this.states.get(id);
+    const objectives = this.currentStep(id)?.objectives;
+    if (!st || !objectives) return;
+    for (let i = 0; i < objectives.length; i++) {
+      const o = objectives[i];
+      if (o.type === 'defend') return {
+        elapsed: st.prog[i],
+        returnIn: st.defendOut > 0 ? Math.max(0, (o.grace ?? 6) - st.defendOut) : undefined,
+        waves: o.waves,
+      };
+    }
+  }
   objectiveDone(id: string, index: number): boolean {
     const st = this.states.get(id);
     return !!st && st.status === 'active' && index >= 0 && index < this.objs(st, 's').length && this.objDone(st, 's', index);
@@ -200,7 +222,11 @@ export class QuestSystem {
 
   interacted(id: string, objective: string): boolean {
     const st = this.states.get(id);
-    return !!st && st.status === 'active' && Object.values(st.seen).some((ids) => ids.includes(objective));
+    if (!st || st.status !== 'active') return false;
+    // Exact posts use objective progress. Only wildcard groups need a
+    // record of individual IDs. Both must stay down across Continue.
+    return Object.values(st.seen).some(ids => ids.includes(objective)) ||
+      this.objs(st, 's').some((o, i) => o.type === 'interact' && o.id === objective && this.objDone(st, 's', i));
   }
   active(): QuestDef[] {
     const out: QuestDef[] = [];
@@ -293,13 +319,25 @@ export class QuestSystem {
     while (this.status(id) === 'active' && guard-- > 0) this.advance(id);
   }
 
+  follow(id: string): boolean {
+    const def = this.defs.get(id);
+    if (!def || def.kind === 'happening' || !this.isActive(id)) return false;
+    this.focusId = def.kind === 'main' ? null : id;
+    this.track(id, true);
+    return true;
+  }
+
   track(id: string, on: boolean): void {
+    if (!on && this.focusId === id) this.focusId = null;
     const d = this.defs.get(id);
     if (d?.kind === 'main') this.mainTracked = on;
     this.tracked = this.tracked.filter((t) => t !== id);
     if (on && d && d.kind !== 'main') {
       this.tracked.push(id);
-      while (this.tracked.length > this.maxTracked) this.tracked.shift();
+      while (this.tracked.length > this.maxTracked) {
+        const index = this.tracked.findIndex(t => t !== this.focusId);
+        this.tracked.splice(Math.max(0, index), 1);
+      }
     }
     this.dirty = true;
   }
@@ -910,10 +948,13 @@ export class QuestSystem {
     const act = [...this.states.values()].filter((s) => s.status === 'active');
     const kindOf = (s: QState) => this.defs.get(s.id)!.kind;
     const out: QState[] = [];
+    // Mounting starts the clock even if the job was untracked.
+    const race = this.states.get('side_dry_run');
+    if (race?.status === 'active' && this.currentStep(race.id)?.id === 'run') out.push(race);
     if (this.mainTracked) out.push(...act.filter((s) => kindOf(s) === 'main'));
     for (const id of [...this.tracked].reverse()) {
       const s = this.states.get(id);
-      if (s && s.status === 'active') out.push(s);
+      if (s && s.status === 'active' && !out.includes(s)) out.push(s);
     }
     out.push(...act.filter((s) => kindOf(s) === 'happening'));
     return out;
@@ -965,18 +1006,29 @@ export class QuestSystem {
     for (const st of this.trackerOrder()) {
       const d = this.defs.get(st.id)!;
       const step = d.steps[st.step]?.id;
+      const proving = st.id === 'side_proving' && step === 'marks';
+      if (proving) {
+        // These are distant marks seen from the pinnacle. Walking to
+        // their bases would take the player out of the scoring area.
+        const p = playerPos(), perch = POI.farseer;
+        if (!p || p.y < onTop('farseer') || Math.hypot(p.x - perch.x, p.z - perch.z) > 10) {
+          out.push({ x: perch.x, z: perch.z, y: onTop('farseer', 0), near: 6,
+            approach: true, label: 'Return to the top of Farseer Rock', kind: d.kind, questId: d.id });
+          continue;
+        }
+      }
       if (st.id === 'main_10_long_signal' && (step === 'legs' || step === 'chest' || step === 'crown')) {
         const p = playerPos(), u = G.uzur;
         const scout = G.interact?.get?.('uzur_scout_line');
         const crossing = step === 'legs' && G.happenings?.intercept?.status === 'moving';
         // Safety is checked at departure. Nearby danger can change while the courier crosses town.
         if (p && scout && !crossing && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < TOWN.r + 3) {
-          out.push({ x: scout.x, z: scout.z, near: scout.radius, label: 'Find Rahe’s scout at the south gate', kind: d.kind, questId: d.id });
+          out.push({ x: scout.x, z: scout.z, near: scout.radius, approach: true, label: 'Find Rahe’s scout at the south gate', kind: d.kind, questId: d.id });
           continue;
         }
         if (p && !crossing && u?.canResumeAtEdge && u.root && Math.hypot(p.x - u.root.x, p.z - u.root.z) > 150) {
           const edge = u.safeEdge(p.x, p.z, 130);
-          out.push({ x: edge.x, z: edge.z, near: 8, label: 'Reach Uzur-Tor’s outer slopes', kind: d.kind, questId: d.id });
+          out.push({ x: edge.x, z: edge.z, near: 8, approach: true, label: 'Reach Uzur-Tor’s outer slopes', kind: d.kind, questId: d.id });
         }
       }
       for (const list of ['s', 'x'] as List[]) {
@@ -988,6 +1040,7 @@ export class QuestSystem {
           const w = this.objSpot(st, list, i, o);
           if (!w) continue;
           const pin:Waypoint = { x: w.x, y: w.y, z: w.z, near: w.near, label: w.name ?? o.text, kind: d.kind, questId: d.id };
+          if (proving && o.type === 'interact') pin.sightline = true;
           if (d.id === 'side_dry_run' && step === 'run' && o.type === 'ride') {
             const gate = st.prog[i];
             pin.label = DRY_RUN[gate]?.name ?? o.text;
@@ -1007,6 +1060,18 @@ export class QuestSystem {
   }
 
   private objSpot(st: QState, list: List, i: number, o: Objective): { x: number; y?: number; z: number; near?: number; name?: string } | null {
+    if (o.type === 'interact' && o.id === 'gut_strand_*') {
+      const p = playerPos();
+      const cut = st.seen[`${list}${i}`] ?? [];
+      let nearest: import('../worldlogic/interact').Interactable | undefined;
+      let distance = Infinity;
+      for (const site of G.interact?.list ?? []) {
+        if (site.removed || !idMatches(o.id, site.id) || cut.includes(site.id)) continue;
+        const d = p ? Math.hypot(site.x - p.x, site.z - p.z) : 0;
+        if (d < distance) { nearest = site; distance = d; }
+      }
+      if (nearest) return { x: nearest.x, y: nearest.gy, z: nearest.z, near: nearest.radius };
+    }
     if (o.type === 'interact' && o.id === 'glassfall_seed_*') {
       const p = playerPos();
       const seeds: readonly { id: string; live: boolean; harvested: boolean; x: number; z: number }[] = G.worldState?.glassSeeds ?? [];
@@ -1068,6 +1133,19 @@ export class QuestSystem {
       }
       case 'kill': {
         const p = playerPos();
+        if (st.id === 'side_proving' && p && Array.isArray(o.target)) {
+          // Use the centre of a populated pack, so the route stays steady
+          // as its members move. The spawner retires it on the last kill.
+          let pack: import('../enemies/spawnTable').SpawnPointDef | undefined;
+          let best = Infinity;
+          for (const point of G.spawner?.points ?? []) {
+            const site = point.def;
+            if (!point.remaining || site.elite || !o.target.includes(site.enemy)) continue;
+            const distance = Math.hypot(site.x - p.x, site.z - p.z);
+            if (distance < best) { best = distance; pack = site; }
+          }
+          if (pack) return { x: pack.x, z: pack.z, near: Math.max(8, pack.r) };
+        }
         if (o.tag && p) {
           let nearest: { x: number; y: number; z: number } | null = null;
           let best = Infinity;
@@ -1158,12 +1236,13 @@ export class QuestSystem {
       });
     }
     // Deep copy: callers may hold on to the snapshot while play continues.
-    return JSON.parse(JSON.stringify({ v: 2, quests, tracked: this.tracked, mainTracked: this.mainTracked, discovered: [...this.discovered] }));
+    return JSON.parse(JSON.stringify({ v: 2, quests, tracked: this.tracked, focusId: this.focusId, mainTracked: this.mainTracked, discovered: [...this.discovered] }));
   }
 
   deserialize(data: unknown): void {
     this.states.clear();
     this.tracked = [];
+    this.focusId = null;
     this.discovered.clear();
     const dd = data as any;
     this.mainTracked = dd?.mainTracked !== false;
@@ -1232,6 +1311,7 @@ export class QuestSystem {
     }
     grantXp(earnedBeforeRetune, 'campaign:earned_milestones');
     for (const id of Array.isArray(dd.tracked) ? dd.tracked : []) if (this.isActive(id)) this.tracked.push(id);
+    if (typeof dd.focusId === 'string' && this.tracked.includes(dd.focusId)) this.focusId = dd.focusId;
     this.dirty = true;
     this.schedule('*');
     this.flush();
@@ -1257,6 +1337,7 @@ export class QuestSystem {
     for (const st of this.states.values()) this.despawnAll(st);
     this.states.clear();
     this.tracked = [];
+    this.focusId = null;
     this.mainTracked = true;
     this.discovered.clear();
     this.mounted = null;

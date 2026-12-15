@@ -34,7 +34,7 @@ export class Cell {
     this.v = v;
     if (this.prop === null) this.el.textContent = String(v);
     else if (this.prop.startsWith('--')) this.el.style.setProperty(this.prop, String(v));
-    else if (this.prop.startsWith('data-')) this.el.setAttribute(this.prop, String(v));
+    else if (this.prop.startsWith('data-') || this.prop.startsWith('aria-')) this.el.setAttribute(this.prop, String(v));
     else (this.el.style as any)[this.prop] = String(v);
   }
   reset() {

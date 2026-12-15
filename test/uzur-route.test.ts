@@ -79,7 +79,8 @@ it.each(['bow_choirstring','rifle_torkiller'])('from Pilgrim to the Heart with %
     }
   };
   G.boss={active:true,id:'sleeper'};
-  d.tap('swap');d.frame();d.tap('swap');d.frame();
+  d.tap('swap');d.frame(2);
+  expect(d.combat.stance).toBe('ranged');
   G.events.emit('story:cue',{id:'sleeper_wakes'});
   d.frame(69);
   G.events.emit('story:cue',{id:'boss_start'});

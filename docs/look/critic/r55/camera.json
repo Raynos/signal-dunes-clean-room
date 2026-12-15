@@ -1,0 +1,288 @@
+{
+  "samples": 18000,
+  "locked": 7176,
+  "central": 7123,
+  "obstructed": 0,
+  "solid": 0,
+  "overBudget": 0,
+  "phone": [
+    168,
+    649117
+  ],
+  "desktop": [
+    191,
+    1763265
+  ],
+  "views": {
+    "clatter-p": {
+      "locked": 600,
+      "central": 591,
+      "exceptions": [],
+      "peak": [
+        97,
+        461723
+      ]
+    },
+    "clatter-l": {
+      "locked": 600,
+      "central": 600,
+      "exceptions": [],
+      "peak": [
+        123,
+        572141
+      ]
+    },
+    "clatter-d": {
+      "locked": 600,
+      "central": 600,
+      "exceptions": [],
+      "peak": [
+        115,
+        557353
+      ]
+    },
+    "gate-p": {
+      "locked": 600,
+      "central": 590,
+      "exceptions": [],
+      "peak": [
+        122,
+        405992
+      ]
+    },
+    "gate-l": {
+      "locked": 600,
+      "central": 580,
+      "exceptions": [],
+      "peak": [
+        144,
+        494516
+      ]
+    },
+    "gate-d": {
+      "locked": 600,
+      "central": 586,
+      "exceptions": [],
+      "peak": [
+        140,
+        498951
+      ]
+    },
+    "cantor-p": {
+      "locked": 596,
+      "central": 596,
+      "exceptions": [],
+      "peak": [
+        65,
+        321152
+      ]
+    },
+    "cantor-l": {
+      "locked": 596,
+      "central": 596,
+      "exceptions": [],
+      "peak": [
+        66,
+        347180
+      ]
+    },
+    "cantor-d": {
+      "locked": 596,
+      "central": 596,
+      "exceptions": [],
+      "peak": [
+        65,
+        363222
+      ]
+    },
+    "glass-p": {
+      "locked": 596,
+      "central": 596,
+      "exceptions": [],
+      "peak": [
+        118,
+        366214
+      ]
+    },
+    "glass-l": {
+      "locked": 596,
+      "central": 596,
+      "exceptions": [],
+      "peak": [
+        144,
+        534966
+      ]
+    },
+    "glass-d": {
+      "locked": 596,
+      "central": 596,
+      "exceptions": [],
+      "peak": [
+        143,
+        516249
+      ]
+    },
+    "shoulder-p": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        134,
+        437996
+      ]
+    },
+    "shoulder-l": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        168,
+        579623
+      ]
+    },
+    "shoulder-d": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        160,
+        659617
+      ]
+    },
+    "cradle-p": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        105,
+        518793
+      ]
+    },
+    "cradle-l": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        138,
+        642559
+      ]
+    },
+    "cradle-d": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        188,
+        1697825
+      ]
+    },
+    "sink-p": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        92,
+        462059
+      ]
+    },
+    "sink-l": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        144,
+        630288
+      ]
+    },
+    "sink-d": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        191,
+        1763265
+      ]
+    },
+    "market-p": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        124,
+        500407
+      ]
+    },
+    "market-l": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        152,
+        649117
+      ]
+    },
+    "market-d": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        145,
+        669557
+      ]
+    },
+    "wreck-p": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        116,
+        448554
+      ]
+    },
+    "wreck-l": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        148,
+        568980
+      ]
+    },
+    "wreck-d": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        140,
+        582330
+      ]
+    },
+    "razor-p": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        132,
+        382095
+      ]
+    },
+    "razor-l": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        157,
+        491447
+      ]
+    },
+    "razor-d": {
+      "locked": 0,
+      "central": 0,
+      "exceptions": [],
+      "peak": [
+        146,
+        478989
+      ]
+    }
+  }
+}

@@ -418,3 +418,53 @@ test.each([.46,1.6,2.16])('keeps two distinct shoulders in a close gate exchange
   expect(aim.yaw).toBeCloseTo(onFoot.yaw,3);
   expect(aim.size).toBeLessThan(onFoot.size*.8);
 });
+
+for (const hz of [30,60,120]) test.each([.46,1.6,2.16])(
+  'carries the lock framing into a lash, across a pull and back at aspect %f, '+hz+' Hz',aspect=>{
+    const {rig,combat,target,look}=stage(aspect);
+    const dt=1/hz;
+    for(let i=0;i<hz;i++)rig.update(dt);
+    // Tap on a crossing target as the camera is panning. The lens used to
+    // shed its entire composition correction in this single input sample.
+    target.pos.set(-3,.01,-1);
+    rig.update(dt);
+    const direction=()=>G.camera.getWorldDirection(new THREE.Vector3());
+    const seen=direction();
+    const prior=target.aimPoint(new THREE.Vector3()).project(G.camera);
+    combat.aimingLash=true;
+    rig.update(dt);
+    expect(direction().angleTo(seen)).toBeLessThan(.001);
+    const tapped=target.aimPoint(new THREE.Vector3()).project(G.camera);
+    expect(Math.abs(tapped.x-prior.x)).toBeLessThan(.045);
+    // Holding should preserve a deliberate correction, even as the
+    // target changes direction. The sight and the cast stay together.
+    look.yaw=.034;
+    look.pitch=.016;
+    rig.update(dt);
+    const aimed=direction();
+    expect(angleDelta(Math.atan2(-seen.x,-seen.z),Math.atan2(-aimed.x,-aimed.z))).toBeCloseTo(.034,4);
+    expect(Math.asin(aimed.y)-Math.asin(seen.y)).toBeCloseTo(.016,4);
+    look.yaw=look.pitch=0;
+    target.pos.x=1;
+    for(let i=0;i<hz/3;i++)rig.update(dt);
+    expect(direction().angleTo(aimed)).toBeLessThan(.001);
+    expect(direction().dot(rig.aimDir)).toBeCloseTo(1,5);
+    combat.aimingLash=false;
+    // A fine correction can arrive on the release tick itself.
+    look.yaw=.006;
+    rig.update(dt);
+    const released=direction();
+    expect(angleDelta(Math.atan2(-aimed.x,-aimed.z),Math.atan2(-released.x,-released.z))).toBeCloseTo(.006,4);
+    look.yaw=0;
+    expect(G.motor.startGrapple(target.pos)).toBe(true);
+    for(let i=0;i<hz/5;i++)rig.update(dt);
+    expect(direction().angleTo(released)).toBeLessThan(.001);
+    G.motor.cancelGrapple();
+    for(let i=0;i<hz;i++){
+      const from=direction();
+      rig.update(dt);
+      expect(direction().angleTo(from)*hz).toBeLessThan(7);
+    }
+    expect(Math.abs(target.aimPoint(new THREE.Vector3()).project(G.camera).x)).toBeLessThan(.7);
+    (G.motor as PlayerMotor).dispose();
+  });

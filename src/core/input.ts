@@ -8,7 +8,7 @@
 
 import { G } from './g';
 import { ALL_ACTIONS, type Action, type InputApi, type InputDevice } from './contracts';
-import { GyroAim, TouchControls, type TouchHost } from './inputTouch';
+import { GyroAim, TouchControls, type TouchHost, type TouchTarget } from './inputTouch';
 import { GamepadReader, type PadHost } from './inputGamepad';
 import { KEY_DEFAULTS, PAD_DEFAULTS, PAD_LABELS, keyLabel, resolvedKeys, type KeyOverrides } from './inputBindings';
 
@@ -248,6 +248,9 @@ export class Input implements InputApi, TouchHost, PadHost {
   }
 
   bindTouch(root: HTMLElement): void {
+    // A rotation may land between a pointer sample and the next camera
+    // update. Discard that last delta in the old screen coordinates too.
+    if (this._device === 'touch') this.ly = this.lp = 0;
     this.touch.bind(root);
   }
 
@@ -366,12 +369,24 @@ export class Input implements InputApi, TouchHost, PadHost {
     this.discardAction(a);
     if (a === A_ATTACK || a === A_ALT || a === A_SWAP) this.cancelCombat();
   }
-  lockedAt(x: number, y: number): boolean {
-    return !!G.ui?.world?.lockedAt(x, y);
-  }
-  selectTarget(x: number, y: number, direction = 0): void {
-    if (direction) (G.combat as any)?.switchLock?.(direction);
-    else G.ui?.world?.tapTarget(x, y);
+  targetAt(x: number, y: number): TouchTarget | null {
+    // First person has no hard lock. Even a one-pixel correction over the
+    // target should move the reticle without waiting for the tap threshold.
+    if (G.combat?.stance === 'ranged') return null;
+    const world = G.ui?.world;
+    const actor = world?.targetAt?.(x, y);
+    if (!actor) return null;
+    const original = G.combat?.lockTarget;
+    return {
+      locked: actor === original,
+      select(direction = 0) {
+        // A second tap, a death, or automatic lock loss may already have
+        // changed the brackets while this finger was down.
+        if (G.combat?.lockTarget !== original || !actor.alive || actor.remove || !actor.targetable) return;
+        if (direction) (G.combat as any)?.switchLock?.(direction);
+        else world.tapTarget(actor);
+      },
+    };
   }
 
   setKeyboardBindings(overrides: KeyOverrides): void {
@@ -609,7 +624,7 @@ export class Input implements InputApi, TouchHost, PadHost {
     if (e.metaKey || e.defaultPrevented) return;
     if (this._enabled && !e.repeat && (code === 'BracketLeft' || code === 'BracketRight')) {
       e.preventDefault();
-      this.selectTarget(0, 0, code === 'BracketLeft' ? 1 : -1);
+      (G.combat as any)?.switchLock?.(code === 'BracketLeft' ? 1 : -1);
       return;
     }
     // Game keys and every Ctrl combo (Ctrl is slide: Ctrl+R / Ctrl+W must not reload / close).

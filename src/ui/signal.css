@@ -333,11 +333,11 @@
 .sd-ui[data-layout="desktop"] .btn::before { background: #a98b5c; }
 .sd-ui[data-layout="desktop"] .btn .key { background: #e7d2ac; box-shadow: none; }
 /* Only while the next press can spend the lift. Keep the touch centre fixed. */
-.sd-ui[data-layout] .btn.b-jump.wake .face {
+.sd-ui[data-layout] :is(.btn.b-jump.wake, .btn.b-alt.catch-ready) .face {
   background: #b9f1e6; border-color: #e8fff5;
   box-shadow: 0 0 0 2px #133842, inset 0 0 0 3px #457576;
 }
-.sd-ui[data-layout] .btn.b-jump.wake .ic { color: #15373f; filter: none; }
+.sd-ui[data-layout] :is(.btn.b-jump.wake, .btn.b-alt.catch-ready) .ic { color: #15373f; filter: none; }
 .sd-ui.learning-pads .b-jump.wake::after { content: 'Jump'; }
 .sd-ui.learning-pads[data-layout="landscape"] .b-jump.wake::after { color: #15373f; text-shadow: none; }
 .sd-ui .z-move .ring { border-color: #dfc69585; background: #1a26362d; box-shadow: 0 1px 8px #17203055; }
@@ -621,6 +621,8 @@
 .w-lock-bracket i:first-child { left: 4px; border-width: 1px 0 1px 2px; }
 .w-lock-bracket i:last-child { right: 4px; border-width: 1px 2px 1px 0; }
 .w-grap span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 125px; padding: 2px 4px; color: #fff0d7; background: #172433dc; font: 650 11px/1.3 system-ui, sans-serif; text-align: center; }
+.w-grap.on-lock::before, .w-grap.on-lock svg { display: none; }
+.w-grap.on-lock span { top: calc(100% + 4px); }
 .w-grap span:empty { display: none; }
 /* Keep the swelling pouch visible at the centre of the locked bracket. */
 .w-grap[data-throat]::before { animation: none; box-shadow: none; border: 0; }
@@ -1223,3 +1225,50 @@
 .sd-ui .lash-ledger i { height: 5px; background: #814426; box-shadow: inset 0 1px #c79860,0 1px #35221c; display: flex; justify-content: center; align-items: center; }
 .sd-ui .lash-ledger i::before, .sd-ui .lash-ledger i::after { content: ""; width: 6px; height: 14px; background: var(--dye); border: 1px solid #36211a; border-radius: 45%; box-shadow: inset 1px 0 #fff7, inset -2px -1px #0004; transform: rotate(22deg); }
 .sd-ui .lash-ledger i::after { transform: rotate(-26deg); margin-left: -2px; }
+
+/* The lower rule of the target frame fills on the windup. A paired line
+   drains for a vulnerable recovery. Neither obscures the silhouette. */
+.sd-ui .w-target:is([data-motion-cue="windup"], [data-motion-cue="active"], [data-motion-cue="opening"]) .cast { opacity: 1; }
+.sd-ui .w-target[data-motion-cue="active"] .cast i { background: #ff9971; }
+.sd-ui .w-target[data-motion-cue="opening"] .cast i {
+  transform-origin: right; background: linear-gradient(#a3ffeb 36%, transparent 36% 60%, #a3ffeb 60%);
+}
+.sd-ui .w-target[data-motion-cue] .sub:not(:empty) {
+  display: block; color: #ffe2b9; font: 650 10px/13px system-ui, sans-serif;
+  letter-spacing: .08em; text-shadow: 0 1px 2px #0e1219; white-space: nowrap;
+}
+.sd-ui .w-target[data-motion-cue="opening"] .sub { color: #a3ffeb; }
+.sd-ui .w-target[data-rank="normal"] .sub { min-height: 13px; display: block; }
+.sd-ui[data-layout="landscape"] .w-target[data-motion-cue] {
+  background-size: 100% 100%; padding-bottom: 2px;
+}
+.sd-ui[data-layout="landscape"] .w-target[data-motion-cue] .sub:not(:empty) {
+  position: static; width: auto; height: auto; clip-path: none;
+}
+.w-cross .hm.blocked::before, .w-cross .hm.blocked::after {
+  height: 64%; top: 18%; width: 3px; background: #d3e0eb; transform: translateX(-.8rem);
+}
+.w-cross .hm.blocked::after { transform: translateX(.8rem); }
+.w-cross .hm.weak::before, .w-cross .hm.weak::after {
+  background: linear-gradient(#a3ffeb 0 18%, transparent 18% 26%, #a3ffeb 26% 38%, transparent 38% 62%, #a3ffeb 62% 74%, transparent 74% 82%, #a3ffeb 82%);
+}
+.sd-ui[data-motion="reduced"] .w-cross .hm.go { animation: sd-confirm-still .23s linear; }
+@keyframes sd-confirm-still { 0%, 65% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Each stone empties independently. The gap separates ankles from vents. */
+.sd-ui .w-boss .cores i:not(.x) {
+  background: linear-gradient(135deg, #1a2a3c calc(100% - var(--core, 100%)), #a5d8fa 0);
+  transition-property: box-shadow, border-color, transform;
+}
+.sd-ui .w-boss .cores i.exposed:not(.x) {
+  background: linear-gradient(135deg, #3e3434 calc(100% - var(--core, 100%)), #ffe2a6 0);
+}
+.sd-ui .w-boss .cores i:nth-child(5) { margin-left: 8px; }
+.sd-ui .w-boss.open .ph { color: #a3ffeb; }
+.sd-ui .w-boss.open .fill { background: linear-gradient(#bff7ee, #53bba9); }
+.sd-ui .w-boss.climb :is(.frame, .cores) { display: none; }
+
+/* The short second ring is the actual sung-arrow interval. */
+.w-cross.sung .ring .cg { stroke: #a3ffeb; }
+.w-cross.sung .ring .rl { opacity: 1; stroke: #fff5d2; stroke-width: 2px; stroke-dashoffset: 0; }
+.sd-ui .btn.b-attack.sung .face { box-shadow: inset 0 0 0 2px #a3ffeb, inset 0 0 0 5px #15373f, inset 0 0 0 6px #fff5d2; }

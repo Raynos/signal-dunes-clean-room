@@ -10,7 +10,7 @@ import { Cell, Flags, clamp01, el } from './dom';
 import type { UI } from './index';
 import { raycastWorld } from '../core/physics';
 import { threatBand } from './hudPolicy';
-import { waypointRange } from './guidance';
+import { coversAim, waypointRange } from './guidance';
 import type { Combat } from '../combat/combat';
 import type { ScreenBox } from './contextPrompt';
 
@@ -47,6 +47,8 @@ export class WorldUI {
   private wps: Wp[] = [];
   private grap: HTMLElement;
   private grapF: Flags;
+  private gripX = -Infinity;
+  private gripY = -Infinity;
   private grapTf = '';
   private grappleLabel: Cell;
   private lessonGrip?: { x: number; y: number };
@@ -110,7 +112,7 @@ export class WorldUI {
     for (const w of this.wps) w.tf = '';
   }
 
-  private targetAt(x: number, y: number, lockedOnly: boolean): Actor | null {
+  targetAt(x: number, y: number): Actor | null {
     const cam = G.camera, motor = G.motor;
     if (!cam || !motor) return null;
     _inv.copy(cam.matrixWorld).invert();
@@ -118,8 +120,7 @@ export class WorldUI {
     let score = 1;
     for (const a of G.actors.list) {
       if (!a.alive || !a.targetable || a.faction !== 'hostile' || a.kind === 'player') continue;
-      const locked = a === G.combat?.lockTarget;
-      if ((lockedOnly && !locked) || Math.hypot(a.pos.x - motor.pos.x, a.pos.z - motor.pos.z) > 55) continue;
+      if (Math.hypot(a.pos.x - motor.pos.x, a.pos.z - motor.pos.z) > 55) continue;
       a.headPoint(_v);
       const worldX = _v.x, worldY = (_v.y + a.pos.y) * 0.5, worldZ = _v.z;
       if (!this.project(worldX, worldY, worldZ) || this.sx < 0 || this.sx > this.ui.w || this.sy < 0 || this.sy > this.ui.h) continue;
@@ -138,13 +139,7 @@ export class WorldUI {
     return best;
   }
 
-  lockedAt(x: number, y: number): boolean {
-    return !!G.combat?.lockTarget && !!this.targetAt(x, y, true);
-  }
-
-  tapTarget(x: number, y: number) {
-    const selected = this.targetAt(x, y, false);
-    if (!selected) return;
+  tapTarget(selected: Actor) {
     const combat = G.combat as any;
     if (combat?.lockOn) combat.lockOn(selected === combat.lockTarget ? null : selected);
     else {
@@ -448,6 +443,10 @@ export class WorldUI {
         sy = cy + dy * k;
         w.a.set(Math.atan2(dx, -dy).toFixed(2) + 'rad');
       }
+      if (G.combat?.stance === 'ranged' && coversAim(x - W / 2, sy - H / 2, rem)) {
+        w.f.set('on', false);
+        continue;
+      }
       w.f.set('on', true);
       w.f.set('edge', !inside);
       if (q.kind !== w.kind) {
@@ -472,10 +471,15 @@ export class WorldUI {
     const hint = String(c?.lashHint ?? '');
     const standard = /^(crack|guarded)$/i.test(hint);
     const ok = !!g && (!standard || !!c?.aimingLash) && this.project(g.x, g.y, g.z) && this.sx > 25 && this.sy > 50 && this.sx < this.ui.w - 25 && this.sy < this.ui.h - 65;
+    this.gripX = ok ? this.sx : -Infinity;
+    this.gripY = ok ? this.sy : -Infinity;
     this.grapF.set('on', ok);
     if (!ok) return;
     const choice = (G.combat as Combat | undefined)?.lash.choice;
     const firstLoad = choice?.anchor?.id === 'nettle_load';
+    // Keep the centre of a locked creature clear. The lock already
+    // identifies it, but a separate joint still needs its exact point.
+    this.grapF.set('on-lock', !!choice?.actor && choice.actor === c.lockTarget && !c.aimingLash);
     this.grap.toggleAttribute('data-first-load', firstLoad);
     this.grap.toggleAttribute('data-throat',!!choice?.anchor?.id.startsWith('throat_'));
     if (firstLoad && this.ui.root.hasAttribute('data-lash-lesson')) this.lessonGrip = { x:this.sx, y:this.sy };
@@ -492,7 +496,8 @@ export class WorldUI {
     if (!actor?.alive) { this.lockBracket.hidden = true; return; }
     actor.headPoint(_v);
     const visible = this.project(_v.x, (_v.y + actor.pos.y) * 0.5, _v.z) && this.sx > 24 && this.sy > 48 && this.sx < this.ui.w - 24 && this.sy < this.ui.h - 48;
-    this.lockBracket.hidden = !visible;
+    const joint = Math.abs(this.sx - this.gripX) < 39 && Math.abs(this.sy - this.gripY) < 40;
+    this.lockBracket.hidden = !visible || (joint && !this.grap.classList.contains('on-lock'));
     if (!visible) return;
     const transform = `translate3d(${this.sx.toFixed(1)}px,${this.sy.toFixed(1)}px,0)`;
     if (transform !== this.lockTf) {

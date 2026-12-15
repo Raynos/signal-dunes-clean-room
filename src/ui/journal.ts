@@ -54,14 +54,18 @@ export function journalBody(state: JournalState): string {
 function quests(tab: 'active' | 'finished', state: JournalState, journal?: ReturnType<QuestSystem['journal']>): [string, string] {
   const newest = journal?.byKind.main.completed.slice().reverse() ?? [];
   const rows: JournalEntry[] = tab === 'active' ? journal?.active ?? [] : [...newest, ...(journal?.completed.filter(e => e.kind !== 'main') ?? [])];
-  const selected = rows.find((e) => e.id === state.quest) ?? rows[0];
+  const focus = G.ui?.chartPin ? null : G.quests?.focusId;
+  const selected = rows.find(e => e.id === state.quest) ?? rows.find(e => e.id === focus) ?? rows[0];
   const title = tab === 'active' ? 'Current journeys' : 'Completed journeys';
-  const options = rows.map((e) => `<button type="button" class="journal-row${e.id === selected?.id ? ' selected' : ''}" data-act="quest" data-arg="${esc(e.id)}" aria-pressed="${e.id === selected?.id}">${icon(e.status === 'active' ? PIN[e.kind] ?? 'p_side' : 'check')}<span><strong>${esc(e.title)}</strong><small>${e.chapter ? `Chapter ${e.chapter}` : e.kind === 'bounty' ? 'Hunt' : 'Side story'}${e.level ? ` · Level ${e.level}` : ''}${e.tracked && e.status === 'active' ? ' · Tracked' : ''}</small></span></button>`).join('');
+  const options = rows.map((e) => `<button type="button" class="journal-row${e.id === selected?.id ? ' selected' : ''}" data-act="quest" data-arg="${esc(e.id)}" aria-pressed="${e.id === selected?.id}">${icon(e.status === 'active' ? PIN[e.kind] ?? 'p_side' : 'check')}<span><strong>${esc(e.title)}</strong><small>${e.chapter ? `Chapter ${e.chapter}` : e.kind === 'bounty' ? 'Hunt' : 'Side story'}${e.level ? ` · Level ${e.level}` : ''}${e.id === focus ? ' · Following' : e.tracked && e.status === 'active' ? ' · Tracked' : ''}</small></span></button>`).join('');
   const main = `<h3 class="h2">${title}</h3>${options || '<p class="empty">Nothing recorded on this page.</p>'}`;
   if (!selected) return [main, ''];
   const objectives = selected.objectives.length ? `<ul class="journal-objectives">${selected.objectives.map((o) => `<li${o.done ? ' class="done"' : ''}>${icon(o.done ? 'check' : 'p_side')}<span>${esc(o.text)}</span>${o.need > 1 ? `<b>${Math.min(o.have, o.need)} / ${o.need}</b>` : ''}</li>`).join('')}</ul>` : '';
   const steps = [...selected.steps].reverse().map((s, i) => `<li class="${s.done ? 'done' : 'current'}"><strong>${esc(s.title)}</strong><p>${esc(s.journal)}</p>${i === 0 ? objectives : ''}</li>`).join('');
-  const track = selected.status === 'active' ? `<button type="button" class="bt ${selected.tracked ? 'ghost' : 'gold'}" data-act="track" data-arg="${esc(selected.id)}">${icon('p_quest')}${selected.tracked ? 'Stop tracking' : 'Track journey'}</button>` : '';
+  const track = selected.status === 'active' && selected.kind !== 'happening' ? `<div class="journal-follow">
+    <button type="button" class="bt gold" data-act="follow" data-arg="${esc(selected.id)}">${icon('p_quest')}Follow journey</button>
+    ${selected.tracked ? `<button type="button" class="bt ghost" data-act="track" data-arg="${esc(selected.id)}">Stop tracking</button>` : ''}
+    </div>` : '';
   const puzzle = G.quests?.currentStep?.(selected.id)?.id ?? '';
   const chord = /^chord[1-3]$/.test(puzzle) ? Number(puzzle.at(-1)) : 0;
   const clues: string[] = chord ? G.dungeon?.signals?.clues?.(chord) ?? [] : [];
@@ -174,6 +178,7 @@ export function controlGuide() {
     line('Wake jump', touch ? 'Jump over the cutting edge. Steer along the rising sand and flick Dodge down. Tap Jump again when the crest appears.' : `Jump the cutting edge. Steer along the rising sand with ${key('slide')} held. Press ${key('jump')} when the crest appears.`, ['dodge','wake_hop'], [key('slide'),key('jump')]),
     line('Lock on', touch ? 'Tap a foe to lock, tap it again to release. Swipe its brackets to change target.' : key('lock') + (pad ? ' toggles lock.' : ' toggles lock. [ or ] changes target.'), ['lock_brackets'], [key('lock')]),
     line('Swap / holster', touch ? 'Tap the other weapon to swap. Hold to holster.' : key('swap') + ' swaps or holsters on hold.', [ranged,melee], [key('swap')]),
+    line('Sung arrow', 'Release just as the bow ring doubles for a stronger shot. A single full ring still gives a full draw.', ['fire'], [key('attack')]),
     line('Skills', touch ? namedSkills ? 'Tap Skill and choose either move by name.' : 'Tap Skill for the first move. Drag it up and inward for the second.' : `${key('skill1')} and ${key('skill2')} use the two equipped skills.`, [skill], [key('skill1'),key('skill2')]),
     line('Signal Burst', burstGuide, ['s_burst'], [key('skill3')]),
     line('Drink', touch ? 'Tap the flask to drink.' : `${key('heal')} drinks from the flask.`, ['heal'], [key('heal')]),

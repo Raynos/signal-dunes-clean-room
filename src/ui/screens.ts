@@ -6,6 +6,7 @@
 // `ui:open` is emitted when the open panel changes and consumed when another system asks for one.
 
 import { G } from '../core/g';
+import type { QuestDef } from '../quests/types';
 import { haptic, type Input } from '../core/input';
 import { ALL_ACTIONS, type Action } from '../core/contracts';
 import { ACTION_NAMES, canBindKey, KEY_DEFAULTS, PAD_DEFAULTS, PAD_LABELS } from '../core/inputBindings';
@@ -933,12 +934,15 @@ export class Screens {
     const saved = info && info.savedAt > 0 ? new Date(info.savedAt) : null;
     const when = saved && Number.isFinite(saved.getTime()) ? saved : null;
     const saveDate = when ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(when) : '';
-    const dated = when ? `<small><time datetime="${when.toISOString()}">${esc(saveDate)}</time></small>` : '';
+    const chapter = info && G.quests?.active().find((q: QuestDef) => q.kind === 'main')?.chapter;
+    const progress = chapter ? ' · Chapter ' + chapter : info && G.quests?.isDone('main_10_long_signal') ? ' · Free roam' : '';
+    const level = info && G.rpg?.level ? 'Level ' + G.rpg.level + ' · ' : '';
+    const dated = when ? `<small>${level}<time datetime="${when.toISOString()}">${esc(saveDate)}</time></small>` : '';
     const ready = (action: string, label: string, primary = false, detail = '') =>
       `<button type="button" class="title-action${primary ? ' primary' : ''}" data-act="${action}"><span>${label}${detail}</span>${icon('next')}</button>`;
     const actions = this.armNew
       ? `<div class="title-confirm"><h2>Begin again?</h2><p>Your last journey${saveDate ? ` from ${esc(saveDate)}` : ''} will be replaced.</p></div>${ready('new-confirm', 'Replace saved journey', true)}${ready('new-cancel', 'Keep my journey')}`
-      : `${info ? ready('continue', 'Continue', true, dated) : ''}${ready('new', 'New Game', !info)}${ready('title-settings', 'Settings')}`;
+      : `${info ? ready('continue', 'Continue' + esc(progress), true, dated) : ''}${ready('new', 'New Game', !info)}${ready('title-settings', 'Settings')}`;
     this.show('title', `<div class="dim"></div><div class="arrival-frame" aria-hidden="true"></div><div class="title-inner"><div class="logo title-logo">${seal}<p class="title-kicker">The Long Signal</p><h1 aria-label="Signal Dunes">Signal<br />Dunes</h1><p class="title-hook">Something under the sand is singing.</p></div><nav class="tmenu title-menu" aria-label="Main menu">${actions}</nav></div>`);
     if (this.armNew) this.scr.title.querySelector<HTMLButtonElement>('[data-act="new-cancel"]')?.focus({ preventScroll: true });
   }
@@ -948,7 +952,8 @@ export class Screens {
     const retry = !!(G.boss?.active || G.dungeon?.inside || G.threats?.duel);
     const riseLabel = G.trials?.current ? 'Leave the memory' : G.player?.retryPlace
       ? `Rise at ${G.player.retryPlace}` : retry ? 'Rise and retry' : 'Rise at the last camp';
-    this.show('death', deathBody(this.deathCause, String(G.deathHint || line), riseLabel));
+    const hint = this.ui.settings.hints ? G.deathHint : undefined;
+    this.show('death', deathBody(this.deathCause, String(hint || line), riseLabel));
   }
 
   private renderEnding() {
@@ -1019,10 +1024,18 @@ export class Screens {
         return;
       }
       case 'replay-voices': this.replayVoices(arg); return;
+      case 'follow': {
+        if (!G.quests.follow(arg)) return;
+        this.ui.chartPin = null;
+        G.rpg?.requestSave?.();
+        this.hide();
+        return;
+      }
       case 'track': {
         const j = G.quests.journal();
         const e = j.active.find((x: any) => x.id === arg);
         G.quests.track(arg, !(e && e.tracked));
+        G.rpg?.requestSave?.();
         break;
       }
       case 'toggle': {

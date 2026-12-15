@@ -124,7 +124,10 @@ export const HAPPENINGS: HappeningDef[] = [
     fail: 'The wagon can’t move. Look for the survivors beyond the broken jars.',
     levels: [2, 15], cooldown: 600, weight: 3,
     requires: { done: 'main_02_lastwater' },
-    site: (p, _l, rng) => pickRoadPoint(p, rng, 45, 118),
+    // Leave space for the 12 m flanks, 4 m spawn radius and rounding.
+    // The road centreline continues beyond the playable edge.
+    site: (p, _l, rng) => pickRoadPoint(p, rng, 45, 118, undefined,
+      q => Math.max(Math.abs(q.x), Math.abs(q.z)) <= PLAY_HALF - 17),
     build: (s, lvl) => {
       const [a, b] = attackers(lvl);
       const flanks = caravanFlanks(s);

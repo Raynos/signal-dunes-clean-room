@@ -28,6 +28,10 @@ export interface BossView {
   cores: BossCoreView[];
   name: string;
   title: string;
+  open?: boolean;
+  attack?: string;
+  atCrown?: boolean;
+  planted?: boolean;
 }
 
 const view: BossView = { active: false, id: '', phase: 0, hpFrac: 1, cores: [], name: '', title: '' };
@@ -73,10 +77,14 @@ export function updateBosses(dt: number): void {
 
 function refreshView(): void {
   const v = view;
+  v.open = v.atCrown = v.planted = false;
+  v.attack = undefined;
   if (cantor && cantor.engaged) {
     v.active = true;
     v.id = 'cantor';
     v.phase = cantor.phase;
+    v.open = cantor.open && (cantor.state === 'fight' || cantor.state === 'stagger');
+    v.attack = cantor.stage === 1 || cantor.stage === 2 ? cantor.attack : undefined;
     v.hpFrac = cantor.hpFrac;
     v.cores = noCores;
     v.name = cantor.name;
@@ -88,6 +96,8 @@ function refreshView(): void {
     v.active = u.active;
     v.id = 'sleeper';
     v.phase = u.phase;
+    v.atCrown = u.crownReachable();
+    v.planted = u.state === 'heart';
     v.hpFrac = u.hpFrac;
     for (let i = 0; i < uzurCores.length; i++) {
       const c = u.cores[i], o = uzurCores[i];

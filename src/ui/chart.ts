@@ -38,17 +38,33 @@ export class Chart {
   private pin: Place | null = null;
   private route: RouteView | undefined;
   private places: Place[] = [];
+  private visiblePlaces: Place[] = [];
   private filter = '';
   private pointers = new Map<number, { x: number; y: number }>();
   private moved = 0;
-  private pinch = 0;
-  private pinchAt: { x: number; y: number } | null = null;
 
   constructor(private ui: UI) {}
 
   body(): string {
     const depth = this.floor === 'surface' ? 'Surface' : `${Math.abs(DEPTH[this.floor])} m below the road`;
-    return `<div class="chart"><section class="mapwrap" aria-label="Chart view"><canvas tabindex="0" aria-label="Map. Use arrow keys to pan, plus and minus to zoom, or choose a place from the list."></canvas><div class="chart-controls"><button type="button" data-act="map-zoom" data-arg="1.3" aria-label="Zoom in">+</button><button type="button" data-act="map-zoom" data-arg="${1 / 1.3}" aria-label="Zoom out">−</button><button type="button" data-act="map-center" aria-label="Recenter on current position">${icon('lock')}</button></div><div class="chart-scale" aria-hidden="true"></div><div class="chart-depth">${depth}</div></section><aside class="chart-sidebar"><div class="chart-floors"></div><label class="chart-search"><span>Find a place</span><input type="search" aria-label="Find a place" placeholder="Search discoveries" value="${esc(this.filter)}" /></label><div class="chart-detail"></div><div class="chart-places" aria-label="Discovered locations"></div><details class="chart-legend" open><summary>Legend</summary><div>${MAP_LEGEND.map(([glyph, name]) => `<span>${icon(glyph)}${name}</span>`).join('')}</div></details></aside></div>`;
+    return `<div class="chart">
+      <section class="mapwrap" aria-label="Chart view">
+        <canvas tabindex="0" aria-label="Map. Use arrow keys to pan, plus and minus to zoom, or choose a place from the list."></canvas>
+        <div class="chart-controls">
+          <button type="button" data-act="map-zoom" data-arg="1.3" aria-label="Zoom in">+</button>
+          <button type="button" data-act="map-zoom" data-arg="${1 / 1.3}" aria-label="Zoom out">−</button>
+          <button type="button" data-act="map-center" aria-label="Recenter on current position">${icon('lock')}</button>
+        </div>
+        <div class="chart-scale" aria-hidden="true"></div><div class="chart-depth">${depth}</div>
+      </section>
+      <aside class="chart-sidebar">
+        <label class="chart-search"><span>Find a place</span><input type="search" aria-label="Find a place" placeholder="Search discoveries" value="${esc(this.filter)}" /></label>
+        <div class="chart-detail" aria-live="polite"></div>
+        <div class="chart-floors"></div>
+        <div class="chart-places" role="region" aria-label="Discovered locations"></div>
+        <details class="chart-legend" open><summary>Legend</summary><div>${MAP_LEGEND.map(([glyph, name]) => `<span>${icon(glyph)}${name}</span>`).join('')}</div></details>
+      </aside>
+    </div>`;
   }
 
   enter() {
@@ -73,6 +89,7 @@ export class Chart {
       const field = event.target as HTMLInputElement;
       if (field.type !== 'search') return;
       this.filter = field.value;
+      this.root?.toggleAttribute('data-searching', !!this.filter.trim());
       this.fillPlaces();
     });
     this.canvas.addEventListener('pointerdown', this.down);
@@ -102,6 +119,7 @@ export class Chart {
     this.observer?.disconnect();
     this.observer = null;
     this.pointers.clear();
+    this.visiblePlaces.length = 0;
     this.root = this.wrap = this.canvas = this.ctx = null;
   }
 
@@ -115,6 +133,8 @@ export class Chart {
 
   private resize() {
     if (!this.wrap || !this.canvas) return;
+    // A finger in the old coordinate space cannot finish a tap in the new one.
+    if (this.w !== this.wrap.clientWidth || this.h !== this.wrap.clientHeight) this.pointers.clear();
     this.dpr = Math.min(2, devicePixelRatio || 1);
     this.w = this.wrap.clientWidth;
     this.h = this.wrap.clientHeight;
@@ -179,9 +199,15 @@ export class Chart {
     if (!target) return;
     const focused = document.activeElement instanceof HTMLButtonElement && target.contains(document.activeElement) ? document.activeElement.dataset.arg : undefined;
     const query = this.filter.trim().toLocaleLowerCase();
+    const selected = this.selectedId();
     const sorted = this.places.filter((p) => !query || `${p.name} ${p.kind}`.toLocaleLowerCase().includes(query)).sort((a, b) => a.name.localeCompare(b.name));
-    target.innerHTML = sorted.length ? sorted.map((p) => `<button type="button" data-act="map-place" data-arg="${esc(p.id)}"${this.pin?.id === p.id ? ' aria-current="location"' : ''}>${icon(this.glyph(p.kind))}<span>${esc(p.name)}</span></button>`).join('') : '<p>No matching places.</p>';
+    target.innerHTML = sorted.length ? sorted.map((p) => `<button type="button" data-act="map-place" data-arg="${esc(p.id)}"${selected === p.id ? ' aria-current="location"' : ''}>${icon(this.glyph(p.kind))}<span>${esc(p.name)}</span></button>`).join('') : '<p>No matching places.</p>';
     if (focused) target.querySelector<HTMLButtonElement>(`[data-arg="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
+
+  private selectedId() {
+    const key = this.ui.chartPin?.questId;
+    return this.pin?.id ?? (key?.startsWith('chart-') ? key.slice(6) : undefined);
   }
 
   private drawSection(canvas: HTMLCanvasElement) {
@@ -238,22 +264,45 @@ export class Chart {
     const routeRange = route ? chartDistance(route,G.motor?.pos) : '';
     const partial = route?.blocked && route.path.length ? '<small>The route ends short of the pin.</small>' : '';
     const finalName = route?.final.name ?? this.ui.chartPin?.label ?? '';
-    const tracked = !!this.ui.chartPin;
-    const manual = tracked ? '<button type="button" class="chart-pin secondary" data-act="map-clear">Clear map pin</button>' : '';
-    if (!p) {
-      const readout = route ? `<p class="route-readout">${icon('next')}${esc(routeRange)} · ${esc(floorName(route.final.floor))}</p>${partial}${route.next.name !== finalName ? `<small>${esc(route.next.name)}</small>` : ''}` : '';
-      target.innerHTML = finalName ? `<h3>${esc(finalName)}</h3>${readout}${manual}` : '';
+    const tracked = this.ui.chartPin;
+    if (!p || tracked?.questId === `chart-${p.id}`) {
+      const readout = route ? `<p class="route-readout">${icon('next')}${esc(routeRange)} · ${esc(floorName(route.final.floor))}</p>` : '';
+      const next = route && route.next.name !== finalName ? `<small>${esc(route.next.name)}</small>` : '';
+      const clear = tracked ? '<button type="button" class="chart-pin secondary" data-act="map-clear">Clear map pin</button>' : '';
+      const state = tracked ? `<span class="chart-following">${icon('p_quest')} Tracking</span>` : '';
+      target.innerHTML = finalName ? `${state}<h3>${esc(finalName)}</h3>${readout}${clear}${partial}${next}` : '';
       return;
     }
     const band = G.routes?.levelBand?.(p.x, p.z);
     const levels = p.floor !== 'surface' ? 'Under the Dunes' : p.level ? `Level ${p.level}` : band?.min ? `Levels ${band.min}–${band.max}` : '';
     const distance = route ? routeRange : G.motor ? `${Math.round(Math.hypot(G.motor.pos.x - p.x, G.motor.pos.z - p.z))} m away` : '';
-    target.innerHTML = `<h3>${esc(p.name)}</h3><p>${[levels, distance].filter(Boolean).map(esc).join(' · ')}</p>${p.blurb ? `<small>${esc(p.blurb)}</small>` : ''}${partial}<button type="button" class="chart-pin" data-act="map-pin">${icon('p_quest')} Track this place</button>${manual}`;
+    const action = tracked ? 'Replace map pin' : 'Track this place';
+    const clear = tracked ? `<button type="button" class="chart-pin secondary" data-act="map-clear">Clear pin · ${esc(tracked.label)}</button>` : '';
+    target.innerHTML = `<h3>${esc(p.name)}</h3><p>${[levels, distance].filter(Boolean).map(esc).join(' · ')}</p>${partial}<button type="button" class="chart-pin" data-act="map-pin">${icon('p_quest')} ${action}</button>${p.blurb ? `<small>${esc(p.blurb)}</small>` : ''}${clear}`;
+  }
+
+  // A tap near the end of a long discovery list must bring the action back
+  // into reach. Keep the map and page rail stationary while the sidebar moves.
+  private showDetail(focusAction = true) {
+    const side = this.root?.querySelector<HTMLElement>('.chart-sidebar');
+    const detail = side?.querySelector<HTMLElement>('.chart-detail');
+    if (!side || !detail) return;
+    this.root?.removeAttribute('data-searching');
+    const action = detail.querySelector<HTMLButtonElement>('.chart-pin');
+    // Keep keyboard pan/zoom on a map clicked with the mouse. List
+    // selections instead hand focus to the newly available action.
+    if (focusAction) action?.focus({ preventScroll: true });
+    const bounds = side.getBoundingClientRect();
+    const top = detail.getBoundingClientRect().top;
+    const bottom = (action ?? detail).getBoundingClientRect().bottom;
+    if (top < bounds.top || bottom > bounds.bottom) side.scrollTop += top - bounds.top - 8;
   }
 
   setFloor(floor: string) {
     if (!(FLOORS as readonly string[]).includes(floor) || (floor !== 'surface' && !this.dungeonAvailable())) return;
     this.floor = floor as Floor;
+    this.pointers.clear();
+    this.root?.removeAttribute('data-searching');
     this.pin = null;
     this.filter = '';
     const input = this.root?.querySelector<HTMLInputElement>('input[type="search"]');
@@ -287,6 +336,7 @@ export class Chart {
     }
     this.fillPlaces();
     this.fillDetail();
+    this.showDetail(centre || document.activeElement !== this.canvas);
     this.dirty = true;
   }
 
@@ -295,6 +345,7 @@ export class Chart {
     this.ui.chartPin = this.toPin(this.pin);
     this.route = routeTo(this.ui.chartPin);
     this.fillDetail();
+    this.showDetail();
     this.dirty = true;
   }
 
@@ -302,6 +353,9 @@ export class Chart {
     this.ui.chartPin = null;
     this.pin = null;
     this.refresh();
+    this.canvas?.focus({ preventScroll: true });
+    const side = this.root?.querySelector<HTMLElement>('.chart-sidebar');
+    if (side) side.scrollTop = 0;
   }
 
   private toPin(p: Place): Pin {
@@ -347,46 +401,54 @@ export class Chart {
   private pan(dx: number, dy: number) { this.x += dx / this.scale; this.z += dy / this.scale; this.clamp(); }
 
   private down = (event: PointerEvent) => {
-    if (event.button !== 0) return;
-    if (!this.pointers.size) this.moved = 0;
-    this.canvas?.setPointerCapture(event.pointerId);
+    if (event.button !== 0 || this.pointers.size >= 2) return;
+    try {
+      this.canvas?.setPointerCapture(event.pointerId);
+    } catch {
+      // The pointer already ended. A drag with no capture can outlive the
+      // canvas and leave the next pan looking like a two-finger gesture.
+      return;
+    }
+    // Even if neither contact moves, a two-finger gesture is never a place tap.
+    this.moved = this.pointers.size ? Infinity : 0;
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    this.pinch = 0;
   };
 
   private move = (event: PointerEvent) => {
     const point = this.pointers.get(event.pointerId);
     if (!point) return;
     const dx = event.clientX - point.x, dy = event.clientY - point.y;
-    point.x = event.clientX;
-    point.y = event.clientY;
     if (this.pointers.size < 2) {
+      point.x = event.clientX;
+      point.y = event.clientY;
       this.moved += Math.hypot(dx, dy);
       this.pan(-dx, -dy);
       return;
     }
     const [a, b] = [...this.pointers.values()];
-    const gap = Math.hypot(a.x - b.x, a.y - b.y);
-    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const oldGap = Math.hypot(a.x - b.x, a.y - b.y);
+    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+    point.x = event.clientX;
+    point.y = event.clientY;
     const bounds = this.canvas?.getBoundingClientRect();
-    if (this.pinch > 0 && bounds && this.pinchAt) {
-      this.zoom(gap / this.pinch, center.x - bounds.left, center.y - bounds.top);
-      this.pan(this.pinchAt.x - center.x, this.pinchAt.y - center.y);
+    if (oldGap > 0 && bounds) {
+      // Keep the place between both fingers under their new midpoint, even
+      // on the first sample. Each pointer event moves just half the midpoint.
+      const gap = Math.hypot(a.x - b.x, a.y - b.y);
+      this.zoom(gap / oldGap, x - bounds.left, y - bounds.top);
+      this.pan(-dx / 2, -dy / 2);
     }
-    this.pinch = gap;
-    this.pinchAt = center;
-    this.moved = 100;
   };
 
   private up = (event: PointerEvent) => {
-    if (!this.pointers.delete(event.pointerId)) return;
-    this.pinch = 0;
-    this.pinchAt = null;
+    const point = this.pointers.get(event.pointerId);
+    if (!point) return;
+    this.pointers.delete(event.pointerId);
     const bounds = this.canvas?.getBoundingClientRect();
-    if (event.type !== 'pointerup' || this.moved > 7 || !bounds) return;
+    if (event.type !== 'pointerup' || this.moved + Math.hypot(event.clientX - point.x, event.clientY - point.y) > 7 || !bounds) return;
     let best: Place | null = null;
     let near = 28;
-    for (const p of this.places) {
+    for (const p of this.visiblePlaces) {
       const d = Math.hypot(this.px(p.x) - (event.clientX - bounds.left), this.py(p.z) - (event.clientY - bounds.top));
       if (d < near) { near = d; best = p; }
     }
@@ -504,37 +566,67 @@ export class Chart {
   }
 
   private drawPlaces(c: CanvasRenderingContext2D) {
-    const stamp = new Set<string>();
-    const shown = this.pin ? [this.pin, ...this.places.filter((p) => p !== this.pin)] : this.places;
+    // Reserve the ink itself. A coarse cell grid let two nearly coincident
+    // markers through at a cell boundary and painted vendors across town names.
+    const occupied: { x: number; y: number; rx: number; ry: number }[] = [
+      { x: 38, y: 46, rx: 28, ry: 28 }, // compass
+      { x: this.w - 84, y: this.h - 36, rx: 78, ry: 27 }, // map controls
+      { x: 69, y: this.h - 33, rx: 58, ry: 24 }, // depth and scale
+    ];
+    const fits = (x: number, y: number, rx: number, ry: number) =>
+      !occupied.some(b => Math.abs(x - b.x) < rx + b.rx && Math.abs(y - b.y) < ry + b.ry);
+    const player = G.motor?.pos;
+    if (player && (G.dungeon?.inside ? snapFloor(player.y) : 'surface') === this.floor) {
+      occupied.push({ x: this.px(player.x), y: this.py(player.z), rx: 9, ry: 9 });
+    }
+    const label = (text: string, x: number, y: number, size: number, offset: number, level = '') => {
+      c.font = `650 ${size}px "Cormorant Garamond", Georgia, serif`;
+      const rx = c.measureText(text).width / 2 + 4;
+      const ry = (size + (level ? 13 : 0)) / 2 + 2;
+      if (rx * 2 > this.w) return;
+      const cx = Math.max(rx, Math.min(this.w - rx, x));
+      // Region names span the surrounding terrain. They can step past a
+      // nearby gate, while place labels stay next to their exact symbol.
+      const rows = [y + offset + ry, y - offset - ry];
+      if (level) rows.push(y + ry + 22, y - ry - 22);
+      for (const cy of rows) {
+        if (cy < ry || cy > this.h - ry || !fits(cx, cy, rx, ry)) continue;
+        occupied.push({ x: cx, y: cy, rx, ry });
+        this.mapLabel(c, text, cx, cy - ry + 2, size);
+        if (level) this.mapLabel(c, level, cx, cy - ry + 2 + size, 11);
+        return;
+      }
+    };
+    const id = this.selectedId();
+    const selected = this.places.find((p) => p.id === id);
+    const shown = selected ? [selected, ...this.places.filter((p) => p !== selected)] : this.places;
+    this.visiblePlaces.length = 0;
     for (const p of shown) {
       const x = this.px(p.x), y = this.py(p.z);
       if (x < 1 || x > this.w - 1 || y < 1 || y > this.h - 1) continue;
-      const grid = `${Math.floor(x / 23)}:${Math.floor(y / 23)}`;
-      if (stamp.has(grid)) continue;
-      stamp.add(grid);
-      if (this.pin === p) {
+      const radius = selected === p ? 16 : 10;
+      if (p !== selected && !fits(x, y, radius, radius)) continue;
+      occupied.push({ x, y, rx: radius, ry: radius });
+      this.visiblePlaces.push(p);
+      if (selected === p) {
         c.beginPath(); c.arc(x, y, 15, 0, Math.PI * 2); c.fillStyle = '#f6deac'; c.fill();
         c.strokeStyle = ACCENT; c.lineWidth = 1.3; c.stroke();
       }
-      drawIcon(c, this.glyph(p.kind), x, y, this.pin === p ? 20 : 16, p.kind === 'vista' || p.kind === 'quest' ? '#fff0bd' : '#f8e8d1', INK);
-      const big = p.kind === 'town' || p.kind === 'dungeon' || p === this.pin;
-      if (big || (this.scale > this.minScale * 2.8 && (p.kind === 'landmark' || p.kind === 'spire' || p.kind === 'vista'))) this.mapLabel(c, p.name, x, y + 12, big ? 16 : 13);
+      drawIcon(c, this.glyph(p.kind), x, y, selected === p ? 20 : 16, p.kind === 'vista' || p.kind === 'quest' ? '#fff0bd' : '#f8e8d1', INK);
+      const big = p.kind === 'town' || p.kind === 'dungeon' || p === selected;
+      if (big || (this.scale > this.minScale * 2.8 && (p.kind === 'landmark' || p.kind === 'spire' || p.kind === 'vista'))) label(p.name, x, y, big ? 16 : 13, radius + 1);
     }
     if (this.floor !== 'surface' || this.scale > this.minScale * 1.9) return;
     for (const area of Object.values(BIOMES)) {
       if (area.id === 'oasis') continue;
       const pX = this.px(area.x), pY = this.py(area.z);
       if (pX < 18 || pX > this.w - 18 || pY < 35 || pY > this.h - 62) continue;
-      this.mapLabel(c, area.name, pX, pY - 4, 16);
-      this.mapLabel(c, `${area.levelRange[0]}–${area.levelRange[1]}`, pX, pY + 12, 11);
+      label(area.name, pX, pY, 16, -4, `${area.levelRange[0]}–${area.levelRange[1]}`);
     }
   }
 
   private mapLabel(c: CanvasRenderingContext2D, value: string, x: number, y: number, size: number) {
     c.font = `650 ${size}px "Cormorant Garamond", Georgia, serif`;
-    const inset = c.measureText(value).width / 2 + 6;
-    if (inset * 2 > this.w) return;
-    x = Math.max(inset, Math.min(this.w - inset, x));
     c.textBaseline = 'top'; c.textAlign = 'center'; c.lineJoin = 'round';
     c.strokeStyle = '#101d2ce8'; c.lineWidth = 3.2; c.strokeText(value, x, y);
     c.fillStyle = '#f4e5c8'; c.fillText(value, x, y);

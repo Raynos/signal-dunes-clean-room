@@ -428,7 +428,7 @@ for(const count of [1,4]) MEDIA_SHOTS.push({
     g.stage.update.push(dt=>{
       if(dt<=0)return;
       const n=g.time.frame-this.start;
-      if(flags.has('bowSignal'))i.virtualPress('swap',n===2||n===12);
+      if(flags.has('bowSignal'))i.virtualPress('swap',n===2);
       i.virtualPress('skill3',n===18);
     });
     await M.frames(4);
@@ -2448,7 +2448,7 @@ MEDIA_SHOTS.push({
       if(dt<=0)return;
       const n=g.time.frame-this.start;
       i.virtualPress('interact',n===10||n===355||n===381||n===662||n===711);
-      i.virtualPress('swap',n===77||n===110||(n>=172&&n<217)||n===608||n===637);
+      i.virtualPress('swap',n===110||(n>=172&&n<217)||n===637);
       i.virtualPress('attack',n>137&&n<162);
       A.stick(n>=198&&n<284?{x:n<248?-.39:.61,y:1}:n>422&&n<510?{x:0,y:1}:null);
       i.virtualPress('dash',n>=220&&n<267);

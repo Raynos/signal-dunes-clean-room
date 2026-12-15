@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { G } from '../core/g';
 import { mulberry32 } from '../core/math';
-import { POI, WIND_DIR } from '../world/zone';
+import { bearingName, POI, WIND_DIR } from '../world/zone';
+import { ROAD_CAMPS } from '../mounts/data';
 import { raycastWorld } from '../core/physics';
 import { requestSave } from '../rpg/save';
 import type { Interactable, Interactables } from './interact';
@@ -50,7 +51,7 @@ export const SOCIAL_REPLIES = [
   { id: 'weather', label: 'How does the sky look?' }, { id: 'company', label: 'Who’s out walking?' },
 ] as const;
 export type ReplyId = typeof SOCIAL_REPLIES[number]['id'];
-export interface SocialMessage { id: number; speaker: string; text: string; when: number; site?: { x: number; z: number; name: string }; kind: 'report' | 'reply'; mark?: string }
+export interface SocialMessage { id: number; speaker: string; text: string; when: number; site?: { x: number; z: number; name: string; activeId?: string }; kind: 'report' | 'reply'; mark?: string }
 export interface SocialPerson {
   id: string; name: string; role: string; status: string; kit: string; color: number;
   pos: THREE.Vector3; companion: boolean; known: boolean; actor: Walker;
@@ -95,6 +96,8 @@ export class DesertSocial {
       const a = G.happenings?.active;
       const site = a?.site ?? G.happenings?.aftermath?.find((e: { id: string }) => e.id === id)?.site;
       if (site) this.eventNotice = { id, result: phase, x: site.x, z: site.z, name, awayAt: this.now + (phase === 'start' ? 180 : 90) };
+      // The normal interval can exceed the entire approach deadline.
+      if (id === 'caravan_attack' && phase === 'start' && a && !this.quiet()) this.report();
     });
   }
 
@@ -157,6 +160,33 @@ export class DesertSocial {
     return true;
   }
 
+  // Use the settled fire, not the nominal camp centre. These are public
+  // stops, so a weather report cannot expose a hidden pool or a quest site.
+  private waterStop(p: { x: number; z: number }) {
+    let nearest: SocialMessage['site'];
+    let best = Infinity;
+    const consider = (id: string, name: string) => {
+      const fire = this.interact.get(id);
+      if (!fire || (fire.enabled && !fire.enabled())) return;
+      const d = sqDist(p, fire);
+      if (d >= best) return;
+      nearest = { x: fire.x, z: fire.z, name };
+      best = d;
+    };
+    consider('rest_lastwater', 'Kettle House');
+    for (const camp of ROAD_CAMPS) consider('rest_' + camp.id, camp.name);
+    return nearest;
+  }
+
+  get stormGuidance(): string | undefined {
+    const p = G.motor?.pos;
+    if (!p || G.weather?.kind !== 'storm') return;
+    const stop = this.waterStop(p);
+    if (!stop) return;
+    const distance = Math.round(Math.sqrt(sqDist(p, stop)));
+    return distance < 3 ? stop.name : `${stop.name} · ${distance} m ${bearingName(stop.x - p.x, stop.z - p.z)}`;
+  }
+
   reply(id: ReplyId): boolean {
     if (this.quiet() || this.now - (this.lastReply.get(id) ?? -10) < 1.2) return false;
     const p = G.motor?.pos;
@@ -170,8 +200,20 @@ export class DesertSocial {
         const diversion = G.happenings?.active?.id === 'raider_toll';
         return this.post('Adel Flint', diversion ? 'The tollmen are on the Red Road. Go by south gate until the flag comes down.' : `The gates are open. ${road.biome === 'road' ? road.name + ' is where you’re standing.' : 'Hold to the stones on the Salt Road.'}`, 'reply', point(GATE));
       }
-      case 'event': return this.post('Nara Reed', event ? `${event.name}. I’ve marked where the call came from.` : 'No call in the air. Hask can always use another set of hands by the pen.', 'reply', event ? { ...event.site, name: event.name } : { x: 16, z: 6, name: 'Hask’s pen' });
-      case 'well': return this.post('Mira of the Cups', 'Dalia Fenn has water at the Well-Pool. The caravanserai will fill your skin while you rest.', 'reply', point(POOL));
+      case 'event': {
+        if (event) return this.post('Nara Reed', `${event.name}. I’ve marked where the call came from.`, 'reply', { ...event.site, name: event.name, activeId: event.id });
+        const rescue = this.interact.list.find(e => e.kind === 'after_event' &&
+          e.id.startsWith('after_caravan_') && (e.enabled?.() ?? true));
+        if (rescue) return this.post('Mira of the Cups', `Salek and Nadi are still out there. ${rescue.prompt}.`,
+          'reply', { x: rescue.x, z: rescue.z, name: rescue.prompt }, markKey(rescue));
+        return this.post('Nara Reed', 'No call in the air. Hask can always use another set of hands by the pen.', 'reply', { x: 16, z: 6, name: 'Hask’s pen' });
+      }
+      case 'well': {
+        const stop = this.waterStop(p);
+        if (!stop) return this.post('Mira of the Cups', 'Dalia Fenn has water at the Well-Pool.', 'reply', point(POOL));
+        const service = stop.name === 'Kettle House' ? 'The beds are open day and night.' : 'Look for the fire by the tethered camel.';
+        return this.post('Mira of the Cups', `Rest at the ${stop.name} to fill your skin. ${service}`, 'reply', stop);
+      }
       case 'marks': {
         for (const t of this.travelers) {
           if (t.def.help !== 'trail' || t.tired > 0 || sqDist(t.view.pos, p) > 30 ** 2) continue;
@@ -180,7 +222,18 @@ export class DesertSocial {
         }
         return this.post('Jem Silt', G.story?.has('spire_lit:spire_erg') ? 'The buried keyway is showing at the Erg Spire. A Singer came up beside it.' : 'The tracks west of the Salt Road go toward Dry Sister. Look for the line of damp sand.', 'reply', point(G.story?.has('spire_lit:spire_erg') ? POI.spire_erg : POI.dry_sister));
       }
-      case 'weather': return this.post('Safi Copper', G.weather?.kind === 'lightning' ? 'The lightning is running the Flats. Watch the forks before crossing.' : G.weather?.kind === 'storm' ? 'Shelter behind a wall with your back to the grit. I can still see the east sky.' : G.weather?.night > 0.55 ? 'The well lamps are lit. Give the animals a little room by the gate.' : 'Dry air, wind to the east. Fill up before you leave the walls.', 'reply', G.weather?.kind === 'lightning' ? point(POI.mirror_heart) : point(POOL));
+      case 'weather': {
+        const sky = G.weather;
+        if (sky?.kind === 'lightning') return this.post('Safi Copper', 'The lightning is running the Flats. Watch the forks before crossing.', 'reply', point(POI.mirror_heart));
+        if (sky?.kind === 'storm') {
+          const stop = this.waterStop(p);
+          const call = stop && sqDist(p, stop) > 9
+            ? `I marked the ${stop.name}, ${Math.round(Math.sqrt(sqDist(p, stop)))} m ${bearingName(stop.x - p.x, stop.z - p.z)} of you.`
+            : 'Keep your back to the grit.';
+          return this.post('Safi Copper', `The storm hides the road. ${call}`, 'reply', stop ?? point(POOL));
+        }
+        return this.post('Safi Copper', sky?.night > 0.55 ? 'The well lamps are lit. Give the animals a little room by the gate.' : 'Dry air, wind to the east. Fill up before you leave the walls.', 'reply', point(POOL));
+      }
       case 'company': return this.post(here.view.name, `I’m ${here.view.status.toLowerCase()}. I’m the closest one to you now.`, 'reply', { ...here.view.pos, name: here.view.name });
       default: return false;
     }
@@ -190,8 +243,8 @@ export class DesertSocial {
     const e = G.happenings?.active;
     const notice = this.eventNotice && this.eventNotice.awayAt > this.now ? this.eventNotice : null;
     if (e && this.lastReport !== e.id) {
-      const text = e.id === 'caravan_attack' ? 'Smoke along the road, two cuts in the plume. The string is pinned there.' : `${e.name}. You can find it at the mark; that’s where the call came from.`;
-      this.post(e.id === 'caravan_attack' ? 'Adel Flint' : 'Nara Reed', text, 'report', { ...e.site, name: e.name });
+      const text = e.id === 'caravan_attack' ? 'Two cuts in the smoke. Salek’s lead camel is caught. Cut the trace and help Nadi brace the wheel.' : `${e.name}. You can find it at the mark; that’s where the call came from.`;
+      this.post(e.id === 'caravan_attack' ? 'Adel Flint' : 'Nara Reed', text, 'report', { ...e.site, name: e.name, activeId: e.id });
       this.lastReport = e.id;
       return;
     }
@@ -219,7 +272,9 @@ export class DesertSocial {
     this.tick = 0;
     for (let i = this.messages.length - 1; i >= 0; i--) {
       const entry = this.messages[i];
-      if (this.now - entry.when <= 290 && (!entry.mark || this.hasTrailMark(entry.mark))) continue;
+      const call = entry.site?.activeId;
+      if (this.now - entry.when <= 290 && (!call || call === G.happenings?.active?.id)
+        && (!entry.mark || this.hasTrailMark(entry.mark))) continue;
       if (i >= this.messages.length - this.unread) this.unread--;
       this.messages.splice(i, 1);
       this.version++;
@@ -283,17 +338,26 @@ export class DesertSocial {
   private respond(t: Traveller): boolean {
     const event = G.happenings?.active;
     const responder = t.def.id === 'adel' || t.def.id === 'mira';
+    const a = t.view.actor;
     if (!responder || !event || event.id !== 'caravan_attack' || sqDist(t.view.pos, event.site) > 125 ** 2) {
-      if (t.emergency) { t.emergency = ''; t.assigned = false; t.check = 0; }
+      if (t.emergency) {
+        t.emergency = '';
+        t.assigned = false;
+        t.check = 0;
+        a.facing = null;
+        a.path.stop();
+      }
       return false;
     }
-    const a = t.view.actor;
-    const key = `${event.id}:${event.site.x},${event.site.z}`;
+    // Take a position between the attackers and the cart. The runner
+    // must reach each new side on foot before the wagon gains protection.
+    const flank = t.def.id === 'adel' ? G.happenings.caravan?.flankPoint : undefined;
+    const key = `${event.id}:${event.site.x},${event.site.z}:${flank?.x},${flank?.z}`;
     if (t.emergency !== key) {
       t.emergency = key;
-      const x = event.site.x + (t.def.id === 'adel' ? 7 : -7);
-      const z = event.site.z + 6;
-      a.path.start(a, standNear(x, z, 6), this.routes);
+      const x = event.site.x + (flank ? (flank.x - event.site.x) * .68 : -7);
+      const z = event.site.z + (flank ? (flank.z - event.site.z) * .68 : 6);
+      a.path.start(a, standNear(x, z, 4), this.routes);
       a.speed = 3.7;
     }
     if (a.path.moving) {
@@ -305,7 +369,7 @@ export class DesertSocial {
     a.stance = t.def.id === 'adel' ? 'block' : 'work';
     a.gesture = t.def.id === 'adel' ? 'hold_flank' : 'offer_water';
     a.task = a.gesture;
-    a.facing = event.site;
+    a.facing = flank ?? event.site;
     t.view.status = t.def.id === 'adel' ? 'Watching the wagon’s flank' : 'Passing water to the drovers';
     return true;
   }

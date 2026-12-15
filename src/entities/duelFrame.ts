@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { G } from '../core/g';
 import { raycastWorld } from '../core/physics';
 import { clamp, angleDelta, damp, smoothstep } from '../core/math';
+import { COMBAT_TUNING } from '../combat/tuning';
 import type { Enemy } from '../enemies/enemy';
 
 const delta = new THREE.Vector3();
@@ -20,6 +21,8 @@ export class DuelFrame {
   private aim = new THREE.Vector3();
   private contact?: THREE.Vector3;
   private correction=0;
+  private pan = 0;
+  private tilt = 0;
   private side = 1;
   private sweep = 0;
   private turnRoom = 0;
@@ -28,7 +31,7 @@ export class DuelFrame {
   reset() {
     this.weight = this.manual = this.yawVel = this.extra = this.orbit = 0;
     this.contact=undefined;
-    this.correction=0;
+    this.correction=this.pan=this.tilt=0;
     this.choosing=false;
     this.saddleLift=0;
     this.sweep=this.turnRoom=0;
@@ -47,7 +50,7 @@ export class DuelFrame {
       this.orbit = damp(this.orbit,0,10,dt);
       this.yawVel = 0;
       this.id = -1;
-      this.correction=0;
+      this.correction=this.pan=this.tilt=0;
       this.contact=undefined;
       return;
     }
@@ -57,7 +60,7 @@ export class DuelFrame {
     this.choosing=!!hold;
     if (this.id !== enemy.id) {
       this.id = enemy.id;
-      this.correction=this.sweep=0;
+      this.correction=this.sweep=this.pan=this.tilt=0;
       this.manual = this.yawVel = this.saddleLift = 0;
       this.side = Math.sign(shoulderSide) || 1;
     }
@@ -66,6 +69,9 @@ export class DuelFrame {
     // correction or grapple still takes priority over the hard lock.
     if (input>.0006 || (hold && (!shoulder || m.state==='grapple'))) this.manual = .32;
     else this.manual = Math.max(0,this.manual-dt);
+    // A flick can select another target. Small steering corrections,
+    // including the last one on release, start at the visible reticle.
+    if (!hold && dt>0 && input>COMBAT_TUNING.lockFlickRate*dt) this.correction=this.pan=this.tilt=0;
     const follow = hold ? 0 : 1-smoothstep(0,.24,this.manual);
     this.weight = damp(this.weight,1,10,dt);
     enemy.aimPoint(this.aim);
@@ -151,21 +157,32 @@ export class DuelFrame {
   // Limit the finishing correction by the projected size of the frame. Let the player
   // inspect a hook or pick a different target without the lock stealing the reticle.
   compose(origin: THREE.Vector3, heading: THREE.Vector3, fov: number, dt: number) {
-    if (this.id<0 || this.choosing || this.manual>0 || dt<=0) {
-      if(this.choosing||this.manual>0)this.correction=0;
-      return;
-    }
+    if (this.id<0) return;
     const m = G.motor;
     const wide = Math.tan(fov*Math.PI/360)*G.camera.aspect;
     const y = Math.atan2(-heading.x,-heading.z);
     const p = Math.asin(clamp(heading.y,-1,1));
+    // The lash picks from the displayed sight. Throwing away the current
+    // pan on press can move that sight a quarter of a portrait screen in
+    // one tick. Freeze its offset, never the heading or the player's input.
+    if (this.choosing || this.manual>=.24 || dt<=0) {
+      this.correction=0;
+      // In a full hand turn the boom moves to the midpoint of the pair.
+      // Relax the old shoulder bias as the orbit takes over.
+      if (this.sweep>.075 && !this.choosing) {
+        this.pan = damp(this.pan,0,9,dt);
+        this.tilt = damp(this.tilt,0,9,dt);
+      }
+      this.applyFrame(heading,y,p);
+      return;
+    }
     centre.copy(m.pos);
     centre.y+=1.1;
     centre.lerp(this.aim,.38).sub(origin);
     const share = Math.atan(Math.min(.48,wide*.44));
     const pan = clamp(angleDelta(y,Math.atan2(-centre.x,-centre.z)),-share,share);
     const tilt = clamp(Math.atan2(centre.y,Math.hypot(centre.x,centre.z))-p,-.26,.25);
-    const factor = this.weight * (1-smoothstep(0,.32,this.manual));
+    const factor = this.weight;
     // A sidestep changes the bearing of the charged ground faster than
     // that of the caster. Use the spare side of the frame, never the
     // steering yaw. Release the ground again as the ribs open.
@@ -180,8 +197,16 @@ export class DuelFrame {
         (1-smoothstep(.99,1.42,Math.abs(bearing)));
     }
     this.correction=damp(this.correction,correction,this.contact?13:7,dt);
-    const yaw = base+this.correction*factor;
-    const pitch = p+tilt*factor*.84;
+    // Return on the same curve as the steering lock. Consume just this
+    // tick's fraction of the remaining correction at any frame rate.
+    const blend = this.manual>0 ? 1-smoothstep(0,.24,this.manual)/smoothstep(0,.24,this.manual+dt) : 1;
+    this.pan += ((pan+this.correction)*factor - this.pan)*blend;
+    this.tilt += (tilt*factor*.84 - this.tilt)*blend;
+    this.applyFrame(heading,y,p);
+  }
+
+  private applyFrame(heading: THREE.Vector3, y: number, p: number) {
+    const yaw = y+this.pan, pitch = clamp(p+this.tilt,-1.55,1.55);
     heading.set(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
   }
 }

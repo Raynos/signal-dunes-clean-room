@@ -3,7 +3,9 @@ import { Events } from '../src/core/events';
 import { G } from '../src/core/g';
 import { Happenings } from '../src/quests/happenings';
 import { EVACUATION_WRECK } from '../src/quests/aftermath';
-import { GLASSFALL_LINE, GLASSFALL_PAN } from '../src/quests/content/happenings';
+import { GLASSFALL_LINE, GLASSFALL_PAN, HAPPENING_PACING } from '../src/quests/content/happenings';
+import { caravanFlanks } from '../src/quests/caravanEvent';
+import { PLAY_HALF, ROADS } from '../src/world/zone';
 import { QuestSystem } from '../src/quests/questSystem';
 import { Story } from '../src/quests/story';
 import { Interactables } from '../src/worldlogic/interact';
@@ -51,6 +53,61 @@ test('joining late preserves a usable wagon with adjustable condition and a save
   expect(G.story.has('caravan_shade_repaired')).toBe(true);
 });
 
+test('reads the smoke from the courier and keeps both rescue prompts usable while watching the road', () => {
+  events.trigger('caravan_attack', SITE);
+  const c = events.caravan!;
+  events.update(50);
+  expect(c.guidance).toBe('Reach the smoke · 78 m S');
+  Object.assign(G.motor.pos, { x: SITE.x + 26, z: SITE.z });
+  expect(c.guidance).toBe('Reach the smoke · 26 m W');
+  Object.assign(G.motor.pos, SITE);
+  quests.update(.25);
+  events.update(.25);
+  expect(c.guidance).toContain('Cut the trace');
+  const trace = interact.get('caravan_snag')!;
+  Object.assign(G.motor.pos, { x: trace.x, z: trace.z - 2 });
+  Object.assign(G.motor, { yaw: 0 });
+  G.dialog = { isOpen: true };
+  expect(interact.pick()).toBeNull();
+  expect(interact.use(trace)).toBe(false);
+  G.dialog = null;
+  expect(interact.pick()).toBe(trace);
+  expect(interact.useNearby(trace.id)).toBe(true);
+  quests.update(2);
+  events.update(2);
+  const wheel = interact.get('caravan_wheel')!;
+  expect(c.guidance).toContain('Brace the wheel');
+  Object.assign(G.motor.pos, { x: wheel.x, z: wheel.z - 2 });
+  interact.add({ id: 'bystander', kind: 'npc', x: wheel.x, z: wheel.z - 2.2, radius: 2, prompt: 'Talk' });
+  expect(interact.pick()).toBe(wheel);
+  expect(interact.useNearby(wheel.id)).toBe(true);
+  expect(c.guidance).toBe('Braced 10s');
+  expect(interact.pick()?.id).toBe('bystander');
+});
+
+test('when a defender chases an attacker away the flag and spawn clocks wait together', () => {
+  events.trigger('caravan_attack', SITE);
+  const c = events.caravan!;
+  const step = (dt: number) => { quests.update(dt); events.update(dt); };
+  Object.assign(G.motor.pos, SITE);
+  step(.2);
+  expect(c.cutTrace()).toBe(true);
+  step(13);
+  expect(c.timeToWave).toBe(6);
+  Object.assign(G.motor.pos, { x: SITE.x + 40 });
+  step(10);
+  expect(c.timeToWave).toBe(6);
+  expect(c.guidance).toBe('Return in 4s · 40 m W');
+  Object.assign(G.motor.pos, SITE);
+  step(1);
+  expect(c.timeToWave).toBe(5);
+  expect(c.guidance).toBe('Guard rear wheel · 11 m S');
+  Object.assign(G.motor.pos, c.flankPoint);
+  step(5);
+  expect(c.guidance).toBe('Holding rear wheel · S');
+  expect(c.timeToWave).toBe(18);
+});
+
 test('lost wagons leave a recoverable trail across a save and credit survivors once', () => {
   events.trigger('caravan_attack', SITE);
   Object.assign(G.motor.pos, SITE);
@@ -68,6 +125,63 @@ test('lost wagons leave a recoverable trail across a save and credit survivors o
   expect(interact.use('after_caravan_attack_2')).toBe(false);
   expect(events.aftermath[0].outcome).toBe('rescued');
   expect(G.story.get('caravans_saved')).toBe(1);
+});
+
+test.each(ROADS)('a rescue by the $name gate keeps every attack on playable sand', road => {
+  const [x, z] = road.pts[2];
+  const def = events.list().find(e => e.id === 'caravan_attack')!;
+  const p = { x: x * .8, z: z * .8 };
+  const site = def.site(p, 12, () => 0)!;
+  expect(site).toBeTruthy();
+  for (const at of caravanFlanks(site)) {
+    expect(Math.max(Math.abs(at.x), Math.abs(at.z)) + 4).toBeLessThanOrEqual(PLAY_HALF);
+  }
+});
+
+test('Continue keeps the interrupted defense recoverable until the next caravan cycle', () => {
+  events.trigger('caravan_attack', SITE);
+  Object.assign(G.motor.pos, SITE);
+  quests.update(.3);
+  events.update(.3);
+  const saved = structuredClone(events.serialize());
+  quests.deserialize(quests.serialize());
+  events.deserialize(saved);
+  const clock = events.serialize() as { quiet: number; cooldowns: Record<string, number> };
+  expect(clock.cooldowns.caravan_attack).toBeGreaterThan(events.aftermath[0].seconds);
+  expect(clock.quiet).toBeGreaterThanOrEqual(HAPPENING_PACING.gap);
+  expect(interact.has('caravan_snag')).toBe(false);
+  expect(interact.has('after_caravan_attack_0')).toBe(true);
+  expect(G.story.has('caravans_saved')).toBe(false);
+});
+
+test('a chase during a rush neither extends wagon damage nor spends the brace', () => {
+  const previous = G.actors;
+  const step = (dt: number) => { quests.update(dt); events.update(dt); };
+  try {
+    G.actors = { list: [{ alive: true, tag: 'hap_caravan_attack', faction: 'hostile', pos: SITE }] } as unknown as typeof G.actors;
+    events.trigger('caravan_attack', SITE);
+    step(25);
+    Object.assign(G.motor.pos, SITE);
+    step(.25);
+    step(2);
+    const cart = events.caravan!;
+    const before = cart.condition;
+    G.motor.pos.x += 40;
+    step(10);
+    expect(cart.condition).toBe(before);
+    Object.assign(G.motor.pos, SITE);
+    step(1);
+    expect(cart.condition).toBeLessThan(before);
+    expect(cart.repair()).toBe(true);
+    G.motor.pos.x += 40;
+    step(10);
+    expect(cart.braced).toBe(10);
+    Object.assign(G.motor.pos, SITE);
+    step(2);
+    expect(cart.braced).toBe(8);
+  } finally {
+    G.actors = previous;
+  }
 });
 
 test('a missed call resolves once and returns to normal after the road crew’s next shift', () => {

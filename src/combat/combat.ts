@@ -283,6 +283,14 @@ export class Combat implements CombatApi {
       (this.acting && this.act.type==='grapple');
   }
 
+  /** A timed catch in reach, beyond merely having a target in view. */
+  get catchReady(): boolean {
+    const c = this.lash.choice;
+    if (!c || this.acting || G.singer?.hasPlayer || this._stance === 'ranged') return false;
+    if (c.kind === 'pull' && c.actor) return isMountedRider(c.actor);
+    return !!c.anchor?.catch && !!this.inCombat;
+  }
+
   get action(): { id: string; anim: string; t: number; dur: number; phase: Phase } | null {
     if (!this.acting) return null;
     const a = this.act;
@@ -503,7 +511,8 @@ export class Combat implements CombatApi {
     const hasM = !!this.weapon('melee');
     const hasR = !!this.weapon('ranged');
     switch (this._stance) {
-      case 'none': this.setStance(hasM ? 'melee' : hasR ? 'ranged' : 'none'); break;
+      // Strike already draws melee from rest. Swap shows the ranged icon.
+      case 'none': this.setStance(hasR ? 'ranged' : hasM ? 'melee' : 'none'); break;
       case 'melee':
         if (hasR) this.setStance('ranged');
         else emit('ui:toast', { text: 'No ranged weapon equipped.', kind: 'warn' });
@@ -1384,7 +1393,10 @@ export class Combat implements CombatApi {
       if (a.heavy) { if (a.slot === 'whip') this.whipCombo = 0; else this.combo = 0; }
     }
     if (a.type === 'heavyCharge') this.charge = 0;
-    if (a.type === 'bowDraw') this.charge = 0;
+    if (a.type === 'bowDraw') {
+      this.charge = 0;
+      this.fullAt = -1;
+    }
     if (a.slot === 'whip' && this.whip.active && this.whip.phase !== 'latched') this.whipBack();
     if (interrupted && this.footwork.distance>0) G.motor.lunge(a.yaw,0,.01);
     if (interrupted && a.type === 'step') {
@@ -1877,11 +1889,12 @@ export class Combat implements CombatApi {
     this.charge = clamp01(a.t / drawTime);
     if (this.charge >= 1 && this.fullAt < 0) {
       this.fullAt = a.t;
+      this.perfectWindow = f.perfectWindow;
       haptic('light');
     }
     if (!inp.held('attack')) {
       const c = this.charge;
-      const perfect = this.fullAt >= 0 && a.t - this.fullAt <= f.perfectWindow;
+      const perfect = this.perfectDraw;
       this.endAction(true);
       this.charge = 0;
       if (c < f.minCharge) return;
@@ -1889,6 +1902,12 @@ export class Combat implements CombatApi {
     }
   }
   private fullAt = -1;
+  private perfectWindow = 0;
+  /** Same time source and edge as the sung arrow bonus. */
+  get perfectDraw(): boolean {
+    return this.acting && this.act.type === 'bowDraw' && this.fullAt >= 0 &&
+      this.act.t - this.fullAt <= this.perfectWindow;
+  }
 
   private fireBow(w: ResolvedWeapon, ms: Extract<RangedMoveset, { cls: 'bow' }>, c: number, perfect: boolean) {
     const f = ms.fire;

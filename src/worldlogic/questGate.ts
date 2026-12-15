@@ -88,7 +88,8 @@ export class QuestGate {
         for (let i = 0; i < objs.length; i++) {
           const o = objs[i];
           if (o.type !== 'interact') continue;
-          if (this.done.has(`${d.id}:${base + i}`)) continue;
+          if (this.done.has(`${d.id}:${base + i}`) ||
+            (base === 0 && !step?.ordered && q.objectiveDone?.(d.id, i))) continue;
           if (o.id.endsWith('*')) {
             this.prefixes.push(o.id.slice(0, -1));
             this.prefixQuest.push(d.id);
@@ -103,12 +104,16 @@ export class QuestGate {
     if (this.dirty) this.rebuild();
     if (this.exact.has(id)) return true;
     for (let i = 0; i < this.prefixes.length; i++) {
-      if (id.startsWith(this.prefixes[i]) && !this.used.get(this.prefixQuest[i])?.has(id)) return true;
+      if (id.startsWith(this.prefixes[i]) && !this.used.get(this.prefixQuest[i])?.has(id)
+        && !G.quests?.interacted?.(this.prefixQuest[i], id)) return true;
     }
     return false;
   }
 
   invalidate(): void {
+    // A different saved expedition may have visited different sites.
+    this.used.clear();
+    this.done.clear();
     this.dirty = true;
   }
 }

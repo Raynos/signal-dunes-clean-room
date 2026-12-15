@@ -377,6 +377,8 @@ export interface CombatApi {
   readonly ads: number;
   /** Bow draw / charged shot 0..1. */
   readonly charge: number;
+  readonly perfectDraw?: boolean;
+  readonly catchReady?: boolean;
   /** Hard lock-on target, if any. */
   readonly lockTarget: import('../entities/actor').Actor | null;
   /** What the next attack will go for (lock target or best soft target). */

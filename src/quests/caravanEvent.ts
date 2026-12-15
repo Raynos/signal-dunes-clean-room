@@ -2,13 +2,15 @@ import { smoothstep } from '../core/math';
 import { G } from '../core/g';
 import { bearingName, POI, TOWN } from '../world/zone';
 import type { Site } from './content/happenings';
+import type { QuestSystem } from './questSystem';
 import { emit } from './runtime';
 
 export type RoadOutcome = 'saved' | 'lost' | 'ignored' | 'resumed' | 'rescued' | 'evacuation';
 export interface CaravanParticipant { id: string; name: string; task: string }
 
 const NAMES = ['left flank', 'rear wheel', 'right flank', 'lead traces'] as const;
-const PRESSURE_START = [1.2, 19, 37, 55];
+const PRESSURE_START = [{ at: 1.2 }, { at: 19 }, { at: 37 }, { at: 55 }];
+const WARNING_SECONDS = 5;
 const TOWN_REPAIR = { x: -11, z: 46 };
 const freezeNames = [{ id: 'drover', name: 'Salek', task: 'holding the lead' }, { id: 'mechanic', name: 'Nadi', task: 'patching the wagon' }];
 const dist = (a: Site, b: Site) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -43,6 +45,8 @@ export class CaravanEvent {
   private readonly flanks: Site[];
   private elapsed = 0;
   private defense = 0;
+  private returnIn?: number;
+  private pressure = false;
   private wave = -1;
   private threatened = -1;
   private repairSafe = 0;
@@ -66,14 +70,44 @@ export class CaravanEvent {
     this.registration = true;
     G.interact.add({
       id: 'caravan_snag', kind: 'cut', group: 'happening', ...this.trace, radius: 2.9, prompt: 'Cut the snagged lead trace',
-      enabled: () => this.stage === 'defend' && this.traceSnagged,
+      enabled: () => this.canCut,
       onUse: () => this.cutTrace(),
     });
     G.interact.add({
       id: 'caravan_wheel', kind: 'repair', group: 'happening', ...this.wheel, radius: 2.5, prompt: 'Brace the wheel while Nadi sets the pin',
-      enabled: () => this.stage === 'defend' && this.condition < 94 && this.repairs < 3 && this.repairSafe <= 0,
+      enabled: () => this.canRepair,
       onUse: () => this.repair(),
     });
+  }
+
+  private get canCut() {
+    return this.stage === 'defend' && this.traceSnagged && !G.happenings?.frozen;
+  }
+
+  private get canRepair() {
+    return this.stage === 'defend' && this.condition < 94 && this.repairs < 3 &&
+      this.repairSafe <= 0 && !G.happenings?.frozen;
+  }
+
+  // This line sits on the event card. It never replaces a tracked story
+  // pin. Measure from the courier, including after the camels pull forward.
+  get guidance(): string {
+    const p = G.motor?.pos;
+    const toward = (action: string, target: Site) => {
+      if (!p || dist(p, target) < 1.5) return action;
+      return `${action} · ${Math.round(dist(p, target))} m ${bearingName(target.x - p.x, target.z - p.z)}`;
+    };
+    if (this.stage === 'approach') return toward('Reach the smoke', this.site);
+    if (this.returnIn !== undefined) return toward(`Return in ${Math.ceil(this.returnIn)}s`, this.site);
+    const warning = this.timeToWave > 0 && this.timeToWave <= WARNING_SECONDS;
+    if (this.braced > 0) return `Braced ${Math.ceil(this.braced)}s` + (warning ? ` · ${this.flank} ${this.flankBearing}` : '');
+    if (this.canCut && (this.wave < 0 || (!warning && (!this.pressure || this.wave === 0)))) return toward('Cut the trace', this.trace);
+    if (this.canRepair && (!warning || this.condition < 40)) return toward('Brace the wheel', this.wheel);
+    if (warning || this.pressure) {
+      if (p && dist(p, this.flankPoint) < 8) return `Holding ${this.flank} · ${this.flankBearing}`;
+      return toward(`Guard ${this.flank}`, this.flankPoint);
+    }
+    return this.wave === NAMES.length - 1 ? 'Stay with the wagon' : 'Watch for the next flag';
   }
 
   private announce(): void {
@@ -84,7 +118,7 @@ export class CaravanEvent {
   }
 
   cutTrace(): boolean {
-    if (!this.traceSnagged || this.stage !== 'defend') return false;
+    if (!this.canCut) return false;
     this.traceSnagged = false;
     this.traceAge = 0;
     this.sound(this.trace,'camel_whistle','Salek whistles the lead camel forward');
@@ -101,7 +135,7 @@ export class CaravanEvent {
   }
 
   repair(): boolean {
-    if (this.stage !== 'defend' || this.condition >= 94 || this.repairs >= 3 || this.repairSafe > 0) return false;
+    if (!this.canRepair) return false;
     this.repairs++;
     this.condition = Math.min(100, this.condition + 17);
     this.repairSafe = 10;
@@ -117,7 +151,7 @@ export class CaravanEvent {
     this.flankBearing = bearingName(this.flankPoint.x - this.site.x, this.flankPoint.z - this.site.z);
   }
 
-  update(dt: number, step: string): void {
+  update(dt: number, step: string, clock?: ReturnType<QuestSystem['defenseClock']>): void {
     this.register();
     this.elapsed += dt;
     if (step !== 'defend') {
@@ -130,7 +164,10 @@ export class CaravanEvent {
       this.arrived = true;
       this.participants.push({ id: 'player', name: 'You', task: 'holding the wagon' });
     }
-    this.defense += dt;
+    const previous = this.defense;
+    this.defense = clock?.elapsed ?? this.defense + dt;
+    const defending = this.defense - previous;
+    this.returnIn = clock?.returnIn;
     if(this.traceAge>=0&&this.traceAge<1.57){
       this.traceAge+=dt;
       Object.assign(this.wheel,wagonOffset(this.site,-.6+this.draw,-2.2));
@@ -140,24 +177,28 @@ export class CaravanEvent {
         handle.gy=G.terrain?.heightAt?.(handle.x,handle.z)??handle.gy;
       }
     }
-    this.repairSafe -= dt;
-    const next = PRESSURE_START.findIndex((t) => t > this.defense);
-    const wave = next === -1 ? PRESSURE_START.length - 1 : next - 1;
-    this.timeToWave = next < 0 ? 0 : PRESSURE_START[next] - this.defense;
-    if (next >= 0 && this.timeToWave <= 3 && this.threatened !== next) {
-      this.threatened = next;
-      this.setFlank(next);
-      emit('story:cue', { id: 'caravan_flank', arg: `${this.flankPoint.x},${this.flankPoint.z}` });
-    }
+    // A chase outside the circle pauses the encounter clock. It must
+    // neither spend a brace nor stretch a nine-second rush indefinitely.
+    this.repairSafe -= defending;
+    const waves = clock?.waves ?? PRESSURE_START;
+    const next = waves.findIndex((w) => w.at > this.defense);
+    const wave = next === -1 ? waves.length - 1 : next - 1;
+    this.timeToWave = next < 0 ? 0 : waves[next].at - this.defense;
     if (wave !== this.wave) {
       this.wave = wave;
       this.participants[1].task = 'patching the wagon';
       if (wave >= 0) this.setFlank(wave);
     }
+    // Point the flag at the next attackers as soon as it appears.
+    if (next >= 0 && this.timeToWave <= WARNING_SECONDS && this.threatened !== next) {
+      this.threatened = next;
+      this.setFlank(next);
+      emit('story:cue', { id: 'caravan_flank', arg: `${this.flankPoint.x},${this.flankPoint.z}` });
+    }
     const p = G.motor?.pos;
     const playerFlank = !!p && dist(p, this.flankPoint) < 8;
-    const caughtPressure = wave >= 0 && this.defense - PRESSURE_START[wave] < 9;
-    if (caughtPressure && !playerFlank && this.repairSafe <= 0) {
+    this.pressure = wave >= 0 && this.defense - waves[wave].at < 9;
+    if (this.pressure && defending > 0 && !playerFlank && this.repairSafe <= 0) {
       let alive = 0;
       for (const a of G.actors?.list ?? []) {
         const tag = (a as typeof a & { tag?: string }).tag;
@@ -165,7 +206,7 @@ export class CaravanEvent {
       }
       const help = G.social?.people?.find((p: { id: string }) => p.id === 'adel');
       const supported = help && dist(help.pos, this.flankPoint) < 8.5;
-      this.condition = Math.max(0, this.condition - (this.traceSnagged ? 1.4 : 0.8) * Math.max(0, alive - Number(!!supported)) * dt);
+      this.condition = Math.max(0, this.condition - (this.traceSnagged ? 1.4 : 0.8) * Math.max(0, alive - Number(!!supported)) * defending);
     }
     this.witnessCheck -= dt;
     if (this.witnessCheck <= 0) {

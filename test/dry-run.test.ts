@@ -171,3 +171,60 @@ it('Hask reads the finished lap after Continue and gives the saddle only once',(
     expect(q.completions(id)).toBe(2);
   }finally{close();}
 });
+
+it('restores one journal with three contracts and pays the right giver once per hand-in', () => {
+  // Stage the travel and drops. Use the live gates, objective events, save
+  // handler, dialogue choices, reward transactions and inventory together.
+  const { c, d, q, gate, close } = pen();
+  const braid = 'side_gut_and_glass', marks = 'side_proving';
+  const dialog = new Dialogue();
+  const turnIn = (npc: string, prompt: string) => {
+    expect(dialog.start(npc)).toBe(true);
+    const choice = dialog.current!.choices.findIndex(row => row.text === prompt);
+    expect(choice, prompt).toBeGreaterThanOrEqual(0);
+    dialog.choose(choice);
+    for (let i = 0; i < 8 && dialog.current && dialog.current.choices.length === 1; i++) dialog.advance();
+    dialog.close();
+  };
+  const use = (id: string) => G.events.emit('world:interact', {id, kind:'quest'});
+  try {
+    expect(q.start(braid, {force:true})).toBe(true);
+    expect(q.start(marks, {force:true})).toBe(true);
+    q.follow(marks);
+    expect(primaryPin(q.getWaypoints(), q.focusId)?.raceGate).toBe(0);
+    for (let i = 0; i < 4; i++) gate(i);
+    c.dismount('step');
+    d.motor.teleport(56,44,-66,0);
+    q.update(.4);
+    expect(q.currentStep(marks)?.id).toBe('marks');
+    for (let i = 1; i <= 3; i++) use('proving_mark_' + i);
+    for (let i = 0; i < 4; i++) {
+      const actor = { id: 200+i, kind:'enemy', enemyId:'jackal', name:'Jackal', level:3, pos:d.motor.pos };
+      G.events.emit('actor:died', {actor, killer:null, xp:0});
+    }
+    for (let i = 1; i <= 3; i++) use('gut_strand_' + i);
+    d.rpg.addItem('kite_sinew',4);
+    d.rpg.addItem('strider_horn',2);
+    d.motor.teleport(20,1,4,0);
+    q.deserialize(q.serialize());
+    expect(q.focusId).toBe(marks);
+    turnIn('hask', 'The run is done.');
+    expect(q.isDone(id)).toBe(true);
+    expect(q.focusId).toBe(marks);
+    turnIn('brask', 'The jezail is proved.');
+    expect(q.isDone(marks)).toBe(true);
+    expect(q.focusId).toBeNull();
+    q.follow(braid);
+    turnIn('nettle', 'I have the makings.');
+    expect(q.currentStep(braid)?.id).toBe('filament');
+    d.rpg.addItem('storm_filament');
+    turnIn('nettle', 'One storm-filament.');
+    q.deserialize(q.serialize());
+    for (const contract of [id, marks, braid]) expect(q.completions(contract)).toBe(1);
+    expect(G.story.get('nettle_tier')).toBe(3);
+    expect(G.story.has('unlock:rifle_jezail')).toBe(true);
+    expect(d.rpg.countItem('camel_saddle')).toBe(1);
+    expect(d.rpg.countItem('whip_ninebraid')).toBe(1);
+    expect(d.rpg.countItem('storm_filament')).toBe(0);
+  } finally { dialog.close(); close(); }
+});

@@ -514,7 +514,7 @@ test('the scout returns to the live boss edge only when the way is clear after p
   G.uzur = { canResumeAtEdge: false, approachSpot: vi.fn(() => null) };
   expect(i.use('uzur_scout_line')).toBe(false);
   const approach = G.quests.getWaypoints();
-  expect(approach[0]).toMatchObject({ x: UZUR_SCOUT.x, z: UZUR_SCOUT.z, label: 'Find Rahe’s scout at the south gate' });
+  expect(approach[0]).toMatchObject({ x: UZUR_SCOUT.x, z: UZUR_SCOUT.z, label: 'Find Rahe’s scout at the south gate', approach: true });
   G.uzur.canResumeAtEdge = true;
   expect(G.quests.getWaypoints()).toEqual(approach);
   expect(i.use('uzur_scout_line')).toBe(true);
