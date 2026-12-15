@@ -38,7 +38,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Sleeper's peaked mass behind the mesas of Redwall at dawn, Lastwater small at its foot on the left, a pale moon overhead.
+- **What:** The Sleeper's spired peak over the red mesas of Redwall at dawn, Lastwater's palms small at its foot on the left, a pale moon overhead; in the wide takes a kite on its line cuts the top right corner.
 - **Where:** A fixed lens at First Sight (18, 192) on the Salt Road, looking north-east; mood dawn.
 - **Why:** The look target for the opening: the final boss is the skyline from the first step (ZONE-DESCRIPTION.md, Main quest; SLEEPER in src/world/zone.ts).
 
@@ -48,7 +48,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Lastwater from the air: the round wall and its four gates, the blue Well-Pool in palms, striped sails over the plaza, and Lastwater Rock throwing its shadow across the town.
+- **What:** Lastwater from the air: the round wall, the blue Well-Pool in palms, the plaza's sails and flat roofs, and Lastwater Rock with its watch-post standing over the town, dunes rolling away on every side.
 - **Where:** A lens 60 m over the dunes south-east of Lastwater (55, 75), looking at the hub; mood golden.
 - **Why:** The hub reads as one shape from above: walled, round, built on the water (src/world/dressing/town.ts).
 
@@ -58,7 +58,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Well-Pool at eye height: Dalia Fenn's water stall and pots on the bank, palms and bunting, mudbrick houses and Lastwater Rock behind.
+- **What:** The Well-Pool at eye height: Dalia Fenn's water stall and pots on the tiled bank, palms and bunting over the green water, mudbrick houses and a striped sail at the edge.
 - **Where:** A lens on the east bank of the Well-Pool (-4, 34), Lastwater; mood golden.
 - **Why:** The look target for the town: water, shade and colour in the middle of the sand (ZONE-DESCRIPTION.md, Look).
 
@@ -68,7 +68,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Razor's slip face from below: a smooth sweep of sand up to a knife-edge crest, the sun low beyond it, the Erg rolling off to the right.
+- **What:** The Razor's slip face from below: a smooth sweep of sand up to the crest, the sun low beyond it with a kite against the glare, the Erg rolling off to the right.
 - **Where:** A lens at the foot of the Razor (-128, 146), looking west up the face; mood golden.
 - **Why:** 'Every big dune face is a slide' (ZONE-DESCRIPTION.md); this is the zone's tallest, the first surf in the main quest (RIDGES razor in src/world/zone.ts).
 
@@ -78,7 +78,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Weak: the Erg Spire is small in the frame. The Great Erg from 90 m up: crest after crest of dunes in warm light, the spire's needle on a ridge.
+- **What:** Weak: the Erg Spire is out of the frame. The Great Erg from 90 m up: crest after crest of dunes in warm light, a camp and its kites on the near ridge.
 - **Where:** A lens 90 m over the east Erg (-90, 90), looking south-west to the Erg Spire (-176, 196); mood golden.
 - **Why:** 'Dunes the size of mountains' is the look of the west half of the zone (ZONE-DESCRIPTION.md; BIOMES erg in src/world/zone.ts).
 
@@ -88,7 +88,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Threadneedle Arch: a banded stone arch standing out of a dune, the sand piled up behind its eye.
+- **What:** Threadneedle Arch: a banded stone arch standing out of the dune, a lantern hung in its eye and the sand piled up behind it.
 - **Where:** A lens at the foot of the arch (-92, 92), looking up the Razor's slope; mood golden.
 - **Why:** The arch is set so a slide off the Razor threads it (ARCHES threadneedle in src/world/zone.ts).
 
@@ -98,7 +98,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Rib Walk's avenue of ribs leading to the Skull's jaw blades in the far middle, the sun low over the dunes, ash-dark sand between the bones.
+- **What:** The Rib Walk's avenue of ribs arching over the ash-dark sand toward the Skull, the spine's knuckles and a rope line down the middle, a dune and the low sun to the left.
 - **Where:** A lens on the Rib Walk (-150, -146), looking south-west to the Skull (-182, -172); mood golden.
 - **Why:** The Wormgrave's look: 'where the great Singers came to die' (BIOMES wormgrave in src/world/zone.ts).
 
@@ -108,7 +108,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Rib Walk end on: two rows of ribs arching over a path of stepping stones and a rope line, the sun over the far bones.
+- **What:** The Rib Walk end on: two rows of ribs arching over the spine's knuckles and a rope line, a fallen rib across the top of the frame, the sun over the far bones.
 - **Where:** A lens at the north-east end of the Rib Walk (-128, -128); mood golden.
 - **Why:** Scale before the ride: ribs taller than towers show how big a Singer is (rib() in src/world/dressing/setpieces.ts).
 
@@ -118,7 +118,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Fulgur Wood: pale green glass trees forking out of the cracked white salt, the Glass Spire on the left edge.
+- **What:** The Fulgur Wood: pale green glass trees forking out of the cracked white salt, lilac peaks behind and the Glass Spire on the left edge.
 - **Where:** A lens on the north-west edge of the wood (98, 168), the Glass Flats; mood golden.
 - **Why:** 'Lightning grows glass trees here' (POI fulgur_forest in src/world/zone.ts).
 
@@ -128,7 +128,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Mirror at noon: a flat white salt pan with glass shards standing in it, the Glass Spire alone on the horizon.
+- **What:** The Mirror at noon: a flat white salt pan with green glass shards standing in it, the Glass Spire alone on the horizon, lilac peaks beyond.
 - **Where:** A lens on the Mirror (126, 120), looking north-east to the Glass Spire; mood noon.
 - **Why:** 'Dead flat, dead white': the emptiest view in the zone (POI mirror_heart in src/world/zone.ts).
 
@@ -138,8 +138,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Red Gate from the road: banded red canyon walls, the arch with the Hollow Banner's pennants high in the gap, a climb rope on the left wall.
-- **Where:** A lens on the Red Road west of the gate (130, -8); mood golden.
+- **What:** The Red Gate from the road: banded red canyon walls closing overhead, the stone arch spanning the gap high above with the Hollow Banner's pennants under it and more strung across the road.
+- **Where:** A lens on the Red Road just west of the gate (168, -3), looking up; mood golden.
 - **Why:** Redwall's look: 'red mesas and slot canyons', the road under an arch 'the size of a cathedral' (POI red_gate in src/world/zone.ts).
 
 ## The Narrows
@@ -148,8 +148,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Weak: the near wall is dark and soft. The Narrows: a slot canyon of red rock a few metres wide, a strip of sky above and sand on the floor.
-- **Where:** A lens inside the Narrows (172, 34), looking south; mood golden.
+- **What:** Weak: the walls are dark and the hero is small. The Narrows: a slot canyon of banded red rock a few metres wide, the hero on the sand between the walls.
+- **Where:** The slot of the Narrows (175.5, 10), Redwall, looking south from behind the hero; mood golden.
 - **Why:** 'A slot canyon barely two camels wide' (POI the_narrows in src/world/zone.ts).
 
 ## The Pulpit from the plain
@@ -158,8 +158,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Weak: the High Spire is hidden behind the rim. The Pulpit from the plain: a fluted red mesa against a deep blue sky, the dark Sleeper's flank on the left.
-- **Where:** A lens on the plain west of Redwall (80, 0), looking north-east to the Pulpit (142, -52); mood golden.
+- **What:** The Pulpit from the plain: a fluted red mesa with the High Spire's needle on its top, a timber climb platform at its rim, the Sleeper's grey spire on the left.
+- **Where:** A lens 30 m over the plain west of Redwall (30, 25), looking east to the Pulpit (142, -52); mood golden.
 - **Why:** The Pulpit carries the Fourth Voice 58 m up (MASSIFS mesa_pulpit and POI spire_redwall in src/world/zone.ts).
 
 ## Farseer Rock and the Sleeper
@@ -168,7 +168,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Farseer Rock with its climb route of ladders and posts, a second mesa beside it and the Sleeper rising behind both.
+- **What:** Farseer Rock with its climb route of lanterns and platforms, a second mesa beside it and the Sleeper's spire rising behind both.
 - **Where:** A lens west of Farseer Rock (10, -10), looking north-east; mood golden.
 - **Why:** Farseer is the lookout at the zone's middle, and from here the mountain is plainly bigger than any mesa (MASSIFS farseer and SLEEPER in src/world/zone.ts).
 
@@ -178,7 +178,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Listeners: a ring of standing stones capped with green bells, all leaning one way, on a dune slope under a sandy haze.
+- **What:** The Listeners: a ring of carved stones crowned with great horns, all turned one way, an old wagon among them, on a dune slope under a hazy sun.
 - **Where:** A lens east of the ring (84, -130), looking west; mood golden.
 - **Why:** 'All leaning toward the mountain' (POI listeners in src/world/zone.ts).
 
@@ -188,8 +188,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Weak: shot from below, the climb is a few small posts. Kite-Mother's Roost: a dark butte with a whip-climb route up its face, sunlight flaring behind.
-- **Where:** A lens north-east of the roost (-50, -150), looking south-west; mood golden.
+- **What:** Kite-Mother's Roost: a dark layered butte with lanterns and timber platforms of a whip-climb route up its face, fossil ribs and a dune beside it.
+- **Where:** A lens north-east of the roost (-50, -150), looking south-west at its face (-92, -200); mood golden.
 - **Why:** One of the five whip climbs (CLIMBS roost in src/world/climbs.ts).
 
 ## Lastwater at night
@@ -198,9 +198,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Lastwater from the air in the night mood: the walled town in cold blue moonlight, the pool dark, lamps lit in the streets.
+- **What:** Lastwater from the air in the night mood: the walled town in cold blue moonlight, the pool dark, lamps lit in the streets, Lastwater Rock's watch-post over it.
 - **Where:** The same lens as lastwater-aerial (55, 75); mood night.
-- **Why:** Night is a quest mood, not an hour of a clock (src/worldlogic/weather.ts; MOODS.night in src/render/atmosphere.ts).
+- **Why:** Night is a band of the game's 36-minute day (SKY in src/worldlogic/weather.ts; MOODS.night in src/render/atmosphere.ts).
 
 ## A sandstorm over Lastwater
 
@@ -208,7 +208,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A sandstorm over Lastwater: the market stalls, palms and bunting in a brown haze, Lastwater Rock a ghost behind them.
+- **What:** A sandstorm over Lastwater: market stalls, palms and bunting in a brown haze, townsfolk in the street, Lastwater Rock a ghost behind them.
 - **Where:** A lens in the plaza by the Well-Pool (-4, 38), Lastwater; weather storm.
 - **Why:** The sandstorm is the zone's weather (Weather.set in src/worldlogic/weather.ts; MOODS.storm in src/render/atmosphere.ts).
 
@@ -218,7 +218,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The boss sky: a blood-red dusk, the sun low, the Sleeper's peaks torn open, and the Erg Spire's signal beam firing into the sky.
+- **What:** The boss sky: a blood-red dusk, and the Sleeper's peak breaking up into floating slabs as the mountain wakes, a signal spire on the mesa to the right.
 - **Where:** A lens 40 m over Lastwater Rock (-20, -10), looking north-east; main quest The Mountain Walks; mood boss.
 - **Why:** 'The Sleeper wakes: blood dusk, the sun behind the mountain' (MOODS.boss in src/render/atmosphere.ts).
 
@@ -228,7 +228,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Cantor's Chamber: two glowing glass pillars, a wall of blue singing figures, the Cantor in a shaft of light and the hero facing him across the glyph floor.
+- **What:** The Cantor's Chamber: two glowing glass pillars, a wall of carved singing figures, the Cantor raising his arms in a shaft of light and the hero facing him across the glyph floor.
 - **Where:** A lens in the chamber (66, -84, 154), the Undercroft; main quest The Undercroft.
 - **Why:** The dungeon's look: carved stone and sound made light (src/render/dungeonVisual.ts; src/dungeon/layout.ts).
 
@@ -238,7 +238,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Erg Spire up close: the banded needle with three floating rings and its prayer flags, dunes rolling away behind.
+- **What:** The Erg Spire up close: the banded needle with its floating rings and crystal crown, dunes rolling away behind.
 - **Where:** A lens north-east of the spire (-150, 170), the Great Erg; mood golden.
 - **Why:** The First Voice, 'half drowned in the dune sea' (POI spire_erg in src/world/zone.ts; spire() in src/world/dressing/sites.ts).
 
@@ -248,9 +248,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Glass Spire in the dusk mood: the needle lit orange against a violet sky full of early stars.
+- **What:** The Glass Spire in the dusk mood: the dark needle against a violet sky, rose-lit peaks along the horizon.
 - **Where:** A lens on the Glass Flats (146, 140), looking north-east; mood dusk.
-- **Why:** Dusk is chapter VII's mood (CHAPTER_MOOD in src/worldlogic/weather.ts).
+- **Why:** Dusk is the short band after the golden hour on the game's 36-minute day (SKY in src/worldlogic/weather.ts).
 
 ## The Dry Sister
 
@@ -258,7 +258,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Dry Sister: a stone well and four palms in a hollow between the dunes, long palm shadows on the rippled sand.
+- **What:** The Dry Sister: a stone well and palms in a hollow between the dunes, long palm shadows on the rippled sand.
 - **Where:** A lens on the rim of the hollow (-72, 50), the Great Erg; mood golden.
 - **Why:** A hidden oasis off the road (POI dry_sister in src/world/zone.ts).
 
@@ -268,7 +268,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Hull: great ribs shored into a shelter with a hide awning, a blue tent and a camel saddle under them, the Marrow Spire and a butte behind.
+- **What:** The Hull: great ribs shored into a shelter with a hide awning, a red rug and goods under it, the Marrow Spire and a butte behind.
 - **Where:** A lens north-east of the Hull (-34, -94), the Wormgrave; mood golden.
 - **Why:** 'A ribcage shored up into a shelter' (src/world/dressing/setpieces.ts; POI the_hull in src/world/zone.ts).
 
@@ -278,6 +278,6 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Hall of Wardens: a brick hall under the dunes, two glowing glass pillars, braziers and the hero small in a pool of light.
+- **What:** The Hall of Wardens: a brick hall under the dunes, a beam of light falling across the floor, glowing glass pillars, braziers and a glass shard on its plinth.
 - **Where:** A lens in the Hall of Wardens (50, -35, 104), the Undercroft; main quest The Undercroft, step Hall of Wardens.
 - **Why:** The dungeon's first room (src/dungeon/layout.ts; src/render/dungeonVisual.ts).
