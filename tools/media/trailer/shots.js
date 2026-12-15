@@ -4,7 +4,7 @@
 // seconds are recorded. Only the canvas is recorded, so the HUD is never in a
 // frame. Staging is the same as the stills (tools/media/shots.js): the story
 // stepped by script, spawned foes, the hero kept alive, held lenses. Moods
-// stand in for hours (the game has no clock).
+// pin the sky (the game's own 36-minute day would drift through a shot).
 //
 // A shot: { name, hour, weather, seed, dur, setup(M, A, T, c), action(M, A, T, c), after(M, A, T, c) }.
 // T.pick(l, p) picks the landscape or the portrait value.
@@ -120,15 +120,15 @@
       A.story('main_08_undercroft:heart'); A.level(12, true); A.clear(); A.god(true);
       const yaw = A.face(66, 158, 66, 172);
       A.place(66, 158, yaw, -85.9);
-      M.cam({ yaw: yaw + 0.25, pitch: 0.05, zoom: T.pick(1.2, 1.4) });
-      A.stick({ x: 0, y: 1 }); await M.secs(1.8); A.stick(null);
+      M.cam({ yaw: yaw + 0.2, pitch: 0.05, zoom: T.pick(1.2, 1.4) });
+      await M.secs(1);
     }, async action(M, A) { await hits(M, A, 4, 14); await A.tap('dash', M); } },
     // the mountain stands up and walks
     { name: 'uzur', hour: 'boss', dur: 4.5, async setup(M, A) {
       A.story('main_10_long_signal:legs'); A.level(15, true);
       const U = A.g.uzur; U.startFight();
       await M.until(() => U.state === 'fight', 60 * 40); await M.secs(4);
-      const x = U.root.x, z = U.root.z, hx = x - 50, hz = z + 140, yaw = A.face(hx, hz, x, z);
+      const x = U.root.x, z = U.root.z, hx = x - 150, hz = z + 50, yaw = A.face(hx, hz, x, z);
       A.god(true); A.place(hx, hz, yaw);
       const y = A.g.motor.pos.y;
       move(M, [hx + Math.sin(yaw) * 18, y + 4, hz + Math.cos(yaw) * 18], [hx + Math.sin(yaw) * 10, y + 3, hz + Math.cos(yaw) * 10], [x, 50, z], [x, 60, z], 4.8, T.pick(55, 66));

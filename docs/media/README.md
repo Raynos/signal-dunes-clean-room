@@ -21,9 +21,10 @@ scimitar, a spear, daggers and a maul in third person, and a horn bow,
 a long rifle and a repeater in first person. Levels 1 to 15 come
 through ten main-quest chapters (Dead Air to The Long Signal), side
 quests, bounties and happenings, with the Undercroft as the mini
-dungeon. The game has no clock: the sky is one of seven moods (dawn,
-noon, golden, dusk, night, the sandstorm and the boss dusk) that the
-main quest picks per chapter, and the sandstorm is the zone's weather.
+dungeon. The sky runs on a 36-minute day of dawn, noon,
+golden, dusk and night that the story can hold (dawn on the first
+road, the boss dusk while the mountain walks), and the sandstorm is
+the zone's weather.
 It is phone first (portrait and landscape touch HUDs) with a desktop
 HUD, built in TypeScript with three.js and Rapier, no server. The
 brief is `README.md`, the zone spec `ZONE-DESCRIPTION.md`, and where
@@ -49,32 +50,31 @@ the day, the caption names the mood instead.
 | [trailer/](trailer/README.md)   | Two trailers, landscape and portrait  |
 
 In all: 153 stills (zone 52, golden 25, HUD 25, combat 29, features
-22), each shot in portrait, landscape and desktop, so 459 takes; 17
-clips with their posters and 4 trailers; about 85 MB.
+22), each shot in portrait, landscape and desktop, so 459 takes; 16
+clips with their posters and 4 trailers; about 110 MB.
 
 ## What is not here yet
 
-- Lightning: the strikes over the Glass Flats are a flash of a few
-  frames and a small spark far off, so neither the still
-  (zone/glass-lightning, "Weak:") nor a lightning clip caught one
-  that reads. The clip was dropped and the trailer has a caravan in
-  that slot. A lens held on a forced strike site
-  (`Weather.strike` in `src/worldlogic/weather.ts`) would fix it.
-- "The Mountain Walks" as a zone still: jumping to that chapter runs
-  the boss's wake cutscene, so the frame was the cutscene; zone/ has
-  the boss dusk from Lastwater Rock instead.
-- Stills tried and dropped, each because the frame did not show what
-  the caption would claim: the Erg in the sandstorm for golden/ (pure
-  haze; golden/sandstorm-lastwater replaces it), the Mother Carrion
-  elite (too small to read in her roost), the signal shard pickup (the
-  shard did not show) and the Singer surfacing (it stayed under the
-  sand in frame).
-- Some frames read weak and say so: zone/the-sink, zone/glass-lightning
-  and zone/red-gate; golden erg-from-above, the-narrows, the-pulpit and
-  kite-roost; combat rifle, finback and marrowjaw; features dune-slide,
-  four-voices, cache, sandstorm-front, glassfall, chord-stones and
-  whip-grapple; and the clip uzur-tor (the hero is small under the
-  boss).
+- A lightning clip. The still now catches one: zone/glass-lightning
+  forces a strike on the Glass Spire (`Weather.strike` in
+  `src/worldlogic/weather.ts`) and the bolt reads, and the landscape
+  take of features/glassfall has one too. The clip was dropped before
+  the strikes read and was not tried again in this re-shoot; the
+  trailer keeps a caravan in that slot.
+- The whip pulling a rider off a camel (the clip whip-pull). Three
+  stagings were tried at V2: the Banner Lancer either charged past
+  the hero or wandered off up the road before the lash reached it, so
+  no take showed the pull. Dropped.
+- Stills dropped before V2 and not tried again in this re-shoot, each
+  because the frame did not show what the caption would claim: the
+  Erg in the sandstorm for golden/ (pure haze; golden/sandstorm-lastwater
+  replaces it), the Mother Carrion elite (too small to read in her
+  roost), the signal shard pickup (the shard did not show) and the
+  Singer surfacing (it stayed under the sand in frame).
+- Some frames read weak and say so: zone/the-sink; golden
+  erg-from-above and the-narrows; hud aiming; combat bow, rifle,
+  finback and uzur-tor; features dune-slide, four-voices and cache;
+  and the clips rifle and uzur-tor.
 - The play-test bots (`tools/autoplay.js` and the rest of `tools/`)
   run on wall-clock timers and would race in stepped clips, so nothing
   here uses them; every move is driven frame by frame from the media
@@ -109,10 +109,9 @@ page-side, and neither changes play:
 
 ## How it was shot
 
-The stills were shot from the production build of commit `b970912`,
-served locally, on 2026-12-01; the clips and trailers from commit
-`aa92536` on 2026-11-30. The game's code is the same at both: the
-commits between them add only this library.
+The stills, clips and trailers were all shot from the production
+build of commit `6c24d35` (the V2 remaster), served locally, on
+2026-12-15.
 
 - **Stills** are shot three times, once per layout, each with that
   layout's own HUD: 402x874 portrait and 874x402 landscape (both
@@ -154,32 +153,30 @@ ln -s "$PWD/node_modules" "$TMPDIR/media-build/node_modules"
 node tools/media/serve.mjs --dir "$TMPDIR/media-build/dist" \
   --out "$TMPDIR/media-frames" --port 5211 &
 
-# 2. shoot (one agent-browser session, closed at the end)
-node tools/media/shoot.mjs list            # every id
-node tools/media/shoot.mjs zone/ hud/pack  # sections and/or ids
-node tools/media/shoot.mjs --view d zone/  # one view of a section
-node tools/media/shoot.mjs all             # everything
+# 2. shoot: a pool of 3 agent-browser sessions on one queue
+node tools/media/shoot.mjs list                       # every id
+node tools/media/shoot.mjs --url http://127.0.0.1:5211 zone/ hud/pack
+node tools/media/shoot.mjs --url http://127.0.0.1:5211 --view d zone/
+node tools/media/shoot.mjs --url http://127.0.0.1:5211 clips/
 
 # 3. captions: edit shots.js / clips.js after looking, then
 node tools/media/readme.mjs
 
-# 4. trailers: record both aspects, the card, the sound, then cut
-node tools/media/trailer/shoot.mjs l all
-node tools/media/trailer/shoot.mjs p all
-node tools/media/trailer/shoot.mjs l --frames "$TMPDIR/media-frames" card
-node tools/media/trailer/shoot.mjs p --frames "$TMPDIR/media-frames" card
-(cd "$TMPDIR/media-build" && node tools/media/trailer/render.mjs)
-node tools/media/trailer/cut.mjs "$TMPDIR/media-frames" docs/media/trailer
+# 4. trailers: every shot in both aspects and the card, the sound
+#    (trailer/render.mjs in a browser of its own, on AUDIO_PORT), then
+#    the cut; 2 workers keep it at 3 browsers in all
+AUDIO_PORT=5232 node tools/media/shoot.mjs --url http://127.0.0.1:5211 \
+  --workers 2 --frames "$TMPDIR/media-frames" trailer
 
 # 5. check, then clean up
 node tools/media/check.mjs
 kill %1; rm -rf "$TMPDIR/media-build" "$TMPDIR/media-frames"
 ```
 
-Run `render.mjs` from the scratch copy, not the repo: it starts its
-own Vite server, and its cache must not land in the shared
-`node_modules`. Shoot in runs of 40 ids or fewer; a long run can lose
-its browser connection.
+`render.mjs` starts its own Vite server on `AUDIO_PORT` with a cache of
+its own (`node_modules/.vite-media-audio`); delete that folder after.
+The pool reopens each browser every 40 takes, so a long run does not
+stall in one browser.
 
 Judge every picture before committing it: reject a black or loading
 frame, a clipped hero, debug overlays, or a frame that does not show

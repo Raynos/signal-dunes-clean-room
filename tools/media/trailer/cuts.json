@@ -10,7 +10,7 @@
         { "shot": "first-sight", "in": 0, "beats": 6 },
         { "shot": "lastwater", "in": 30, "beats": 4 },
         { "shot": "camel", "in": 20, "beats": 4 },
-        { "shot": "slide", "in": 30, "beats": 4 },
+        { "shot": "slide", "in": 15, "beats": 4 },
         { "shot": "singer", "in": 20, "beats": 5 },
         { "shot": "grapple", "in": 15, "beats": 4 },
         { "shot": "fight", "in": 0, "beats": 5 },

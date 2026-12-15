@@ -21,12 +21,12 @@
 //                                          the boss cutscenes' camera, which
 //                                          hides the HUD); pos and at may be
 //                                          functions of the frame for moves
-//   - Time of day: the game has no clock. Its sky is one of seven moods
-//     (src/render/atmosphere.ts MOODS: dawn, noon, golden, dusk, night,
-//     storm, boss) that the main quest picks by chapter
-//     (src/worldlogic/weather.ts). A.hour(mood) pins a mood by name through
-//     the game's own quest override (Weather.override); `hour` in an item is
-//     that mood name.
+//   - Time of day: the sky runs on a 36-minute day (SKY and DAY_SECONDS in
+//     src/worldlogic/weather.ts) through the moods in src/render/atmosphere.ts
+//     MOODS (dawn, noon, golden, dusk, night, plus storm and boss).
+//     A.hour(mood) pins a mood by name through the game's own preview and
+//     quest override (Weather.preview, Weather.override), so the clock cannot
+//     drift it; `hour` in an item is that mood name.
 //   - Weather: 'clear', 'wind', 'storm' (the sandstorm) or 'lightning', with
 //     an intensity, through the game's own Weather.set.
 //   - V2 pins the actual tier before world construction. `fresh` is the game's own
@@ -135,7 +135,7 @@ window.MEDIA_ADAPTER = {
 
   // ----------------------------------------------------------- mood and weather
 
-  /** pin one of the seven sky moods by name (the game has no clock) */
+  /** pin one of the seven sky moods by name (preview holds it off the clock) */
   async hour(mood) {
     const W = this.g.weather;
     this._mood = mood;
@@ -151,6 +151,8 @@ window.MEDIA_ADAPTER = {
     if (W.preview) Object.assign(W.preview, { kind: o.kind, intensity: o.intensity ?? 1 });
     W.set(o.kind, o.intensity ?? 1, 0);
   },
+  /** let the game's own weather run again (happenings), the mood held by override */
+  freeWeather() { this._weather = null; this.g.weather.preview = null; this.g.weather.apply(0); },
   /** run the sky, fog and wind until they settle on the held mood and weather */
   async settle() { await window.MEDIA.frames(20); },
 
@@ -216,6 +218,14 @@ window.MEDIA_ADAPTER = {
     if (!g || !g.__media) return;
     const W = g.weather;
     if (this._mood && W.override !== this._mood) { W.override = this._mood; W.apply(0); }
+    // The game's preview pin wins over override and set(): keep it in step
+    // with mood and weather changed mid-take (clips, trailer ramps).
+    const P = W.preview;
+    if (P && ((this._mood && P.mood !== this._mood) || (this._weather && (P.kind !== this._weather.kind || Math.abs(P.intensity - (this._weather.intensity ?? 1)) > 0.01)))) {
+      if (this._mood) P.mood = this._mood;
+      if (this._weather) Object.assign(P, { kind: this._weather.kind, intensity: this._weather.intensity ?? 1 });
+      W.apply(0);
+    }
     if (this._weather && (W.kind !== this._weather.kind || Math.abs(W.intensity - (this._weather.intensity ?? 1)) > 0.01)) W.set(this._weather.kind, this._weather.intensity ?? 1, 0);
     if (this._god) { const R = g.rpg; if (R.hp < R.maxHp * 0.85) R.hp = Math.round(R.maxHp * 0.85); }
     if (this._stick) g.input.virtualMove(this._stick.x ?? 0, this._stick.y ?? 0);
