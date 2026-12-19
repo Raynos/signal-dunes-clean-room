@@ -192,4 +192,5 @@ Sizes: this folder is in git, so keep stills at their view's size
 (JPEG q80), clips under about 3 MB each, trailers under 15 MB, and the
 whole folder under 120 MB. The polished 30 s trailer is the one
 exception: it runs at about 11 Mbps so sand and dust never block, and
-`tools/media/floors.json` (`maxMBFor`) allows that file 45 MB.
+`tools/media/floors.json` (`maxMBFor`) allows that file 45 MB, which
+takes the folder to about 150 MB until the older cuts go.

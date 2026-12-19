@@ -1,5 +1,22 @@
 # Trailers
 
+## New: the polished 30 s trailer
+
+![Poster, polished 30 s](signal-dunes-trailer-30s-poster.jpg)
+
+[signal-dunes-trailer-30s.mp4](signal-dunes-trailer-30s.mp4), landscape,
+with its storyboard and checks in [TRAILER-30.md](TRAILER-30.md). Twenty
+new shots in three acts: the world (the mountain, Lastwater, the bones,
+the market, lightning on the glass), the play (the Singer, the camel,
+the slide, the whip, four fights), and the mountain itself; then the
+card. The older cuts below stay until this one is approved.
+
+To re-cut it: `render.mjs trailer-30`, `cut.mjs ... trailer-30 --aspect
+l`, `polish.mjs` and `levels.mjs` with `design-30.json`, then
+`review.mjs --card 26`, which must pass.
+
+## The older cuts
+
 Two cuts, 30 s and 15 s, each in landscape (1920x1080) and portrait
 (1080x1920), H.264 at 30 fps with AAC sound. Every shot is the game
 itself with the HUD off, recorded frame by frame on the fixed clock;
@@ -12,6 +29,7 @@ are spawned, the hero cannot die, lenses are held.
 
 | File                                                           | Length |
 |----------------------------------------------------------------|--------|
+| [signal-dunes-trailer-30s.mp4](signal-dunes-trailer-30s.mp4)   | 30 s   |
 | [signal-dunes-30s.mp4](signal-dunes-30s.mp4)                   | 30 s   |
 | [signal-dunes-30s-portrait.mp4](signal-dunes-30s-portrait.mp4) | 30 s   |
 | [signal-dunes-15s.mp4](signal-dunes-15s.mp4)                   | 15 s   |
