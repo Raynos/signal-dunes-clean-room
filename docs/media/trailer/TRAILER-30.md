@@ -3,7 +3,7 @@
 `signal-dunes-trailer-30s.mp4`: landscape, 1920x1080, 30 fps, 30 s.
 Shots are the `t30-` scenes in `tools/media/trailer/shots.js`, the edit
 is `trailer-30` in `cuts.json`, and the sound-design layer is
-`design-30.json`. Shot from a build of commit `b6e7d5c`, 2026-12-18.
+`design-30.json`. Shot from a build of commit `659ecb4`, 2026-12-18.
 
 ## What the room is proud of
 
@@ -49,7 +49,7 @@ Two beats to the second. "Hero" says which way the hero faces.
 | 13.5 | 2     | grapple   | rises with the whip               | side     |
 | 14.5 | 2     | dervish   | scimitar, two cuts on a strider   | side     |
 | 15.5 | 2     | unseat    | whip, lancer out of the saddle    | front    |
-| 16.5 | 2     | finback   | the leap as two pass under        | front    |
+| 16.5 | 2     | finback   | rolls clear as it tears past      | side     |
 | 17.5 | 2     | sweep     | runs in; spear fells two raiders  | side     |
 | 18.5 | 3     | cantor    | blade on the robe; his ring       | side     |
 | 20.0 | 3     | wake      | the mountain stands, from below   | none     |
@@ -64,7 +64,7 @@ The fight music leaves open ground between its blows, and every effect
 pulls the score down to let itself speak. In a cut both read as the
 sound dropping out. `audio.ts` eases that pull, and an edit's `bed`
 lays a pulse of the score's own strings and drums under a state. From
-8 to 26 s the momentary level never falls below -16.3 LUFS.
+8 to 26 s the momentary level never falls below -16.7 LUFS.
 
 ## How the blows land
 
@@ -74,6 +74,13 @@ each strike until the blade itself meets the body, puts the flash at
 that point and rests the blade there for a few ticks. `stand()` keeps a
 foe in its place, facing the hero, until the first blow. Both act only
 while a `t30-` shot is being recorded.
+
+## How the slide stays on the sand
+
+The rig stands the hero upright at one point of the ground, so on a
+steep face one boot hangs, and a tick off the ground stands him up.
+`surf()` in `shots.js` leans him to the slope, holds the surf pose and
+eases his height over a crease. It acts only in `t30-slide`.
 
 ## The bar, and the check
 
@@ -115,9 +122,9 @@ reviewer.
 
 Nits left in:
 
-1. The strider's muzzle brushes the hero's arm at the first cut, 14.7 s.
-2. The hero is small beside the Singer he rides (9.5 s).
-3. The mountain's head is out of frame while its fist lands (21.5 s).
+1. The strider's muzzle brushes the hero's hand at the first cut, 14.6 s.
+2. The hero is about 200 px tall beside the Singer he rides (9.5 s).
+3. The mountain's head is cut by the top edge for the first half second
+   of 21.5 s; it is in frame when the fist lands.
 4. Half of the bones (3.5 s) lie in a dune's shadow.
-5. The scimitar's two cuts (14.7 and 15.25 s) and the Finbacks' burst
-   (16.75 s) fall on half beats.
+5. The scimitar's two cuts (14.6 and 15.2 s) fall between beats.
