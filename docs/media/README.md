@@ -101,6 +101,12 @@ page-side, and neither changes play:
 - God mode: `tools/media/adapter.js` wraps the hero's damage so a blow
   still lands (numbers, flinch, red edge) but health never falls below
   85%, and tops it up each frame; the death stills turn it off.
+- Clean world (`A.clean(true)`, used by the polished 30 s trailer's
+  `t30-` shots): `tools/media/adapter.js` wraps the effects object so
+  ground warnings, dive marks, the Cantor's floor marks and the
+  mountain's route guides are not drawn, and hit-stop and slow motion
+  do not stretch a take. `A.clean(false)` puts them back. Play is
+  unchanged: only what is drawn.
 - Offline music: `tools/media/trailer/audio.ts` builds the game's own
   `AudioEngine` against an offline audio context whose clock it winds
   by hand, renders the instrument and effect buffers on the spot
@@ -184,4 +190,6 @@ what its caption says.
 
 Sizes: this folder is in git, so keep stills at their view's size
 (JPEG q80), clips under about 3 MB each, trailers under 15 MB, and the
-whole folder under 120 MB.
+whole folder under 120 MB. The polished 30 s trailer is the one
+exception: it runs at about 11 Mbps so sand and dust never block, and
+`tools/media/floors.json` (`maxMBFor`) allows that file 45 MB.

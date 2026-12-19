@@ -11,17 +11,24 @@
 //                  logo; CARD.status: stepping, ready (a promise of it)
 (() => {
   const H = window.__media, M = window.MEDIA, A = window.MEDIA_ADAPTER, T = window.TRAILER;
-  const W = (A.trailer && A.trailer.card) || { title: 'THE GAME', sub: '', end: '' };
+  // the default card, or a variant from adapter.trailer.cards: { html, css, hour, scene(M, A) }
+  // (html replaces the title, sub and end lines; scene replaces cardScene)
+  let W = (A.trailer && A.trailer.card) || { title: 'THE GAME', sub: '', end: '' };
   const esc = (s) => String(s || '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
   const C = (window.CARD = {
     status: 'idle', error: '', frame: 0, anims: [],
     /** resolves when the card is ready (or failed); CARD.status says which */
-    async setup() {
+    async setup(variant) {
       C.status = 'running';
       try {
+        if (variant) {
+          W = A.trailer.cards && A.trailer.cards[variant];
+          if (!W) throw new Error('no card variant ' + variant + ' in adapter.trailer.cards');
+        }
         await T.boot({ card: true });
         if (A.trailer.hud) A.trailer.hud(false);
-        await A.trailer.cardScene(M, A);
+        if (W.hour !== undefined && A.hour) { await A.hour(W.hour); if (A.settle) await A.settle(); }
+        await (W.scene || A.trailer.cardScene)(M, A);
         const css = document.createElement('style');
         css.textContent = '.tcard{position:fixed;inset:0;z-index:99999;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;font-family:system-ui,sans-serif;color:#fff;text-align:center}'
           + ' .tcard .tc-title{font-size:clamp(44px,11vw,120px);font-weight:900;letter-spacing:.04em;text-shadow:0 4px 18px #000a;animation:tc-in .5s cubic-bezier(.2,1.4,.4,1) both}'
@@ -30,10 +37,10 @@
           + ' .tcard .tc-flash{position:absolute;inset:0;background:#fff;animation:tc-flash .5s ease-out both}'
           + ' @keyframes tc-flash{0%{opacity:1}100%{opacity:0}}'
           + ' @keyframes tc-in{0%{transform:scale(1.35);opacity:0}35%{opacity:1}100%{transform:scale(1);opacity:1}}'
-          + ' @keyframes tc-fade{0%{opacity:0}100%{opacity:.95}}';
+          + ' @keyframes tc-fade{0%{opacity:0}100%{opacity:.95}}' + (W.css || '');
         document.head.appendChild(css);
         const root = document.createElement('div'); root.className = 'tcard';
-        root.innerHTML = `<div class="tc-title">${esc(W.title)}</div><div class="tc-sub">${esc(W.sub)}</div><div class="tc-end">${esc(W.end)}</div><div class="tc-flash"></div>`;
+        root.innerHTML = W.html || `<div class="tc-title">${esc(W.title)}</div><div class="tc-sub">${esc(W.sub)}</div><div class="tc-end">${esc(W.end)}</div><div class="tc-flash"></div>`;
         document.body.appendChild(root);
         await M.secs(0.5);
         H.freeze();

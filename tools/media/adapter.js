@@ -120,6 +120,33 @@ window.MEDIA_ADAPTER = {
     // camera shake only when an item asks for it
     const shake = g.cam.shake.bind(g.cam);
     g.cam.shake = (a, d) => { if (A._shake) shake(a, d); };
+    // a clean world (A.clean, trailer only): what the game draws in the scene as HUD is never seen. The
+    // ground telegraphs (fx:telegraph: rings, cones, lanes), the dive marks under kites and rays, the
+    // Cantor's floor guides and the mountain's foothold and vent guides are off; hit-stop and slow motion
+    // (which read as freezes in a cut) are skipped. Plates, bars and numbers are page markup, never in a frame.
+    const fx = g.fx, tel = fx.telegraph.bind(fx);
+    fx.telegraph = (e) => { if (!A._clean) tel(e); };
+    for (const k of ['diveShadows', 'cantorFloor', 'mountainSignal']) {
+      const o = fx[k];
+      if (!o || !o.update) continue;
+      const up = o.update.bind(o);
+      o.update = (...a) => {
+        if (A._clean && !(k === 'mountainSignal' && A._signal)) { if (o.mesh) o.mesh.visible = false; if (o.group) o.group.visible = false; return; }
+        if (o.group) o.group.visible = true;
+        up(...a);
+      };
+    }
+    const hs = g.hitStop, sm = g.slowMo;
+    g.hitStop = (s) => { if (!A._clean) hs(s); };
+    g.slowMo = (k, s) => { if (!A._clean) sm(k, s); };
+  },
+
+  _clean: false,
+  _signal: false,
+  /** the world without its HUD (ground warnings, dive marks, floor guides) and without hit-stop, for the trailer; off for stills */
+  clean(on = true) {
+    this._clean = on;
+    if (on) for (const t of this.g.fx.tgs) { t.on = false; t.mesh.visible = false; }
   },
 
   /** p portrait touch, l landscape touch, d desktop mouse: the UI picks its layout from the device and the window */
@@ -342,6 +369,32 @@ window.MEDIA_ADAPTER = {
       if (A.g) { A.cameraFree(); A.stick(null); }
     },
     card: { title: 'SIGNAL DUNES', sub: 'Something under the sand is singing', end: 'Ride it. If you dare.' },
+    // card variants (trailer/card.js; recorded as `card-<name>`)
+    cards: {
+      // the polished cut's card: the game's own seal and title type (public/signal/arrival.css, the loading screen),
+      // centred on a dark plate so it reads over the sand, over the Erg at golden hour with the Sleeper on the skyline
+      t30: {
+        hour: 'golden',
+        html: '<div class="sdc"><span class="signal-seal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'
+          + '<p class="k">The Long Signal</p><h1>Signal Dunes</h1><p class="tag">Something under the sand is singing.</p>'
+          + '<p class="end">Ride it &middot; if you dare</p></div>',
+        css: ' .tcard{background:radial-gradient(ellipse 46% 50% at 50% 50%,rgba(16,23,35,.62),rgba(16,23,35,.3) 55%,rgba(16,23,35,0) 82%)}'
+          + ' .tcard .sdc{display:flex;flex-direction:column;align-items:center;color:#fff0d9;text-shadow:0 2px 14px rgba(16,23,35,.75);animation:tc-in .9s cubic-bezier(.2,1.2,.3,1) both}'
+          + ' .tcard .sdc .signal-seal{color:#d4af79;font-size:min(5.4vw,9.6vh)}'
+          + ' .tcard .sdc .k{margin:1.4vh 0 0;color:#e2c08c;font:700 min(1.4vw,2.5vh)/1.2 system-ui,sans-serif;letter-spacing:.32em;text-transform:uppercase}'
+          + ' .tcard .sdc h1{margin:.6vh 0 0;font:500 min(10.4vw,18.5vh)/.9 "Cormorant Garamond",Georgia,serif;letter-spacing:-.04em}'
+          + ' .tcard .sdc .tag{margin:2.2vh 0 0;font:500 min(3.2vw,5.6vh)/1.2 "Cormorant Garamond",Georgia,serif;font-style:italic;animation:tc-fade .8s .45s both}'
+          + ' .tcard .sdc .end{margin:2.4vh 0 0;padding:.5em 1.3em;border:1px solid rgba(212,175,121,.7);background:rgba(16,23,35,.55);color:#e2c08c;'
+          + 'font:700 min(1.45vw,2.6vh)/1.2 system-ui,sans-serif;letter-spacing:.3em;text-transform:uppercase;animation:tc-fade .8s .9s both}',
+        async scene(M, A) {
+          A.clear();
+          A.place(-60, 40, 0);
+          const g = A.g, t0 = window.__media.frame, h0 = g.terrain.heightAt(-110, 120);
+          M.cam({ pos: (f) => { const t = (f - t0) / 60; return [-112 + t * 5, h0 + 30 + t * 2, 122 - t * 5]; }, at: [138, 45, -178], fov: 48 });
+          await M.secs(0.5);
+        },
+      },
+    },
     async cardScene(M, A) {
       A.clear();
       A.place(15, 186, A.face(15, 186, 138, -178));

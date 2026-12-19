@@ -28,14 +28,16 @@ const SR = 48000;
 const LEAD = 0.06;
 
 interface Cue { at: number; sfx: string; gain?: number; pm?: number }
-interface Edit { beats: number; music: { at: number; state: string }[]; cues: Cue[] }
+/** a score state from beat `at`; `bpm` re-times its arrangement, so its bars sit on the edit's grid */
+interface Music { at: number; state: string; bpm?: number }
+interface Edit { beats: number; bpm?: number; music: Music[]; cues: Cue[] }
 
 /** what the game's audio code must offer the renderer */
 interface Sound {
   /** play effect `name` at `when` seconds on the context clock; false when it does not exist */
   cue(name: string, when: number, opts: { gain: number; pm: number }): boolean;
   /** switch the score to `state` now, and render it ahead until `until` seconds */
-  music(state: string, until: number): void;
+  music(m: Music, until: number): void;
 }
 
 // the bank renders on the main thread, at once: a sample asked for is a sample there
@@ -79,7 +81,11 @@ function buildSound(ctx: OfflineAudioContext): Sound {
   try { eng.unlock(); } finally { Object.assign(w, saved); }
   eng.volumes = { master: 0.95, music: 0.8, sfx: 0.7 };
   eng.applyVolumes();
-  const score = (eng as unknown as { score: { tick(): void } }).score;
+  const score = (eng as unknown as { score: { tick(): void; arrangementFor(state: string): object } }).score;
+  // an edit may pin a state's tempo to its cut grid: this page's score only
+  const tempo: Record<string, number> = {};
+  const arrangementFor = score.arrangementFor.bind(score);
+  score.arrangementFor = (state) => (tempo[state] ? { ...arrangementFor(state), bpm: tempo[state] } : arrangementFor(state));
   return {
     cue(name, when, o) {
       if (!(name in SFX)) return false;
@@ -87,9 +93,10 @@ function buildSound(ctx: OfflineAudioContext): Sound {
       eng.play(name, { vol: o.gain, pitch: o.pm });
       return true;
     },
-    music(state, until) {
+    music(m, until) {
       t = ctx.currentTime;
-      eng.setMusic(state as MusicState, 0.8);
+      if (m.bpm) tempo[m.state] = m.bpm;
+      eng.setMusic(m.state as MusicState, 0.8);
       for (; t < until; t += 0.05) score.tick();
     },
   };
@@ -97,7 +104,7 @@ function buildSound(ctx: OfflineAudioContext): Sound {
 
 async function renderEdit(id: string, post: string): Promise<string> {
   const cuts = await (await fetch('./cuts.json')).json();
-  const e: Edit = cuts.edits[id], beat = 60 / cuts.bpm, len = e.beats * beat;
+  const e: Edit = cuts.edits[id], beat = 60 / (e.bpm ?? cuts.bpm), len = e.beats * beat;
   const ctx = new OfflineAudioContext(2, Math.ceil(SR * len), SR);
   const snd = buildSound(ctx);
   const missing: string[] = [];
@@ -106,7 +113,7 @@ async function renderEdit(id: string, post: string): Promise<string> {
   const music = [...e.music].sort((a, b) => a.at - b.at);
   for (let i = 0; i < music.length; i++) {
     const m = music[i], at = Math.max(0, m.at * beat - LEAD), until = i + 1 < music.length ? music[i + 1].at * beat - LEAD : len;
-    const go = (): void => snd.music(m.state, Math.max(until, at + 0.01));
+    const go = (): void => snd.music(m, Math.max(until, at + 0.01));
     if (at <= 0) go();
     else void ctx.suspend((Math.round((at * SR) / 128) * 128) / SR).then(() => { go(); void ctx.resume(); });
   }
