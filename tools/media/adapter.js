@@ -370,8 +370,7 @@ window.MEDIA_ADAPTER = {
       const A = window.MEDIA_ADAPTER;
       if (A.g) { A.cameraFree(); A.stick(null); }
     },
-    card: { title: 'SIGNAL DUNES', sub: 'Something under the sand is singing', end: 'Ride it. If you dare.' },
-    // card variants (trailer/card.js; recorded as `card-<name>`)
+    // the title card (trailer/card.js; recorded as `card-<name>`)
     cards: {
       // the polished cut's card: the game's own seal and title type (public/signal/arrival.css, the loading screen),
       // centred on a dark plate so it reads over the sand, over the Erg at golden hour with the Sleeper on the skyline
@@ -396,13 +395,6 @@ window.MEDIA_ADAPTER = {
           await M.secs(0.5);
         },
       },
-    },
-    async cardScene(M, A) {
-      A.clear();
-      A.place(15, 186, A.face(15, 186, 138, -178));
-      const t0 = window.__media.frame;
-      M.cam({ pos: (f) => { const t = (f - t0) / 60; return [30 - t * 1.2, 20 + t * 0.15, 200 - t * 0.4]; }, at: [138, 40, -178], fov: 50 });
-      await M.secs(0.5);
     },
   },
 };

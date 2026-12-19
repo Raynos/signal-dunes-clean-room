@@ -7,7 +7,7 @@
  * BufferBank.
  *
  * Served by a Vite dev server as /tools/media/trailer/audio.html;
- * trailer/render.mjs calls `renderEdit('30', postUrl)` and the page posts a
+ * trailer/render.mjs calls `renderEdit('trailer-30', postUrl)` and the page posts a
  * 48 kHz 16-bit stereo WAV to serve.mjs. The edit (tempo, score states and
  * effect cues by beat) is trailer/cuts.json.
  *

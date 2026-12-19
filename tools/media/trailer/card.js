@@ -34,13 +34,11 @@
           + ' .tcard .tc-title{font-size:clamp(44px,11vw,120px);font-weight:900;letter-spacing:.04em;text-shadow:0 4px 18px #000a;animation:tc-in .5s cubic-bezier(.2,1.4,.4,1) both}'
           + ' .tcard .tc-sub{font-size:clamp(14px,2.4vw,24px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;opacity:.9;animation:tc-fade .8s .3s both}'
           + ' .tcard .tc-end{font-size:clamp(12px,1.9vw,17px);font-weight:800;letter-spacing:.3em;text-transform:uppercase;animation:tc-fade .8s .6s both}'
-          + ' .tcard .tc-flash{position:absolute;inset:0;background:#fff;animation:tc-flash .5s ease-out both}'
-          + ' @keyframes tc-flash{0%{opacity:1}100%{opacity:0}}'
           + ' @keyframes tc-in{0%{transform:scale(1.35);opacity:0}35%{opacity:1}100%{transform:scale(1);opacity:1}}'
           + ' @keyframes tc-fade{0%{opacity:0}100%{opacity:.95}}' + (W.css || '');
         document.head.appendChild(css);
         const root = document.createElement('div'); root.className = 'tcard';
-        root.innerHTML = W.html || `<div class="tc-title">${esc(W.title)}</div><div class="tc-sub">${esc(W.sub)}</div><div class="tc-end">${esc(W.end)}</div><div class="tc-flash"></div>`;
+        root.innerHTML = W.html || `<div class="tc-title">${esc(W.title)}</div><div class="tc-sub">${esc(W.sub)}</div><div class="tc-end">${esc(W.end)}</div>`;
         document.body.appendChild(root);
         await M.secs(0.5);
         H.freeze();
