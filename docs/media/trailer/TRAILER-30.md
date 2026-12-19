@@ -3,7 +3,7 @@
 `signal-dunes-trailer-30s.mp4`: landscape, 1920x1080, 30 fps, 30 s.
 Shots are the `t30-` scenes in `tools/media/trailer/shots.js`, the edit
 is `trailer-30` in `cuts.json`, and the sound-design layer is
-`design-30.json`. Shot from a build of commit `71eecd2`, 2026-12-18.
+`design-30.json`. Shot from a build of commit `b6e7d5c`, 2026-12-18.
 
 ## What the room is proud of
 
@@ -12,10 +12,10 @@ is `trailer-30` in `cuts.json`, and the sound-design layer is
 | The mountain on the skyline                 | 0.0, 26.0  |
 | Lastwater, the oasis town                   | 2.0        |
 | The giant's bones in the Erg                | 3.5        |
-| The market under its awnings at dusk        | 5.0        |
+| The market street and its stalls            | 5.0        |
 | Lightning on the Glass Flats                | 6.5        |
 | The Singer breaching                        | 8.0, 24.5  |
-| Riding the Singer                           | 10.0       |
+| Riding the Singer                           | 9.5        |
 | Riding a camel beside a caravan             | 11.0       |
 | Sliding down a dune's slip face             | 12.0       |
 | The whip as a grapple                       | 13.5       |
@@ -40,23 +40,31 @@ Two beats to the second. "Hero" says which way the hero faces.
 | 0.0  | 4     | sight     | crane over the town's wall        | none     |
 | 2.0  | 3     | lastwater | orbit over the oasis              | none     |
 | 3.5  | 3     | skull     | push in on the bones              | none     |
-| 5.0  | 3     | market    | dolly under the awning            | none     |
+| 5.0  | 3     | market    | dolly up the market street        | none     |
 | 6.5  | 3     | glass     | dolly; two bolts at the spire     | none     |
-| 8.0  | 4     | breach    | push in as the Singer breaks out  | none     |
-| 10.0 | 2     | ride      | over the Singer's back            | away     |
+| 8.0  | 3     | breach    | push in as the Singer breaks out  | none     |
+| 9.5  | 3     | ride      | leads the jaws; hero on the back  | front    |
 | 11.0 | 2     | camel     | leads the camel past the caravan  | front    |
 | 12.0 | 3     | slide     | flanks the slide                  | side     |
 | 13.5 | 2     | grapple   | rises with the whip               | side     |
 | 14.5 | 2     | dervish   | scimitar, two cuts on a strider   | side     |
 | 15.5 | 2     | unseat    | whip, lancer out of the saddle    | front    |
-| 16.5 | 2     | finback   | the jump over the burst           | front    |
-| 17.5 | 2     | sweep     | spear fells two raiders           | front    |
+| 16.5 | 2     | finback   | the leap as two pass under        | front    |
+| 17.5 | 2     | sweep     | runs in; spear fells two raiders  | side     |
 | 18.5 | 3     | cantor    | blade on the robe; his ring       | side     |
 | 20.0 | 3     | wake      | the mountain stands, from below   | none     |
 | 21.5 | 3     | stomp     | the fist lands behind the run     | front    |
 | 23.0 | 3     | ram       | the Singer arcs before it         | none     |
-| 24.5 | 3     | hero      | the call; the Singer rises behind | front    |
+| 24.5 | 3     | hero      | scimitar out; the jaws come down  | front    |
 | 26.0 | 8     | card      | title over a drifting vista       | none     |
+
+## How the sound holds
+
+The fight music leaves open ground between its blows, and every effect
+pulls the score down to let itself speak. In a cut both read as the
+sound dropping out. `audio.ts` eases that pull, and an edit's `bed`
+lays a pulse of the score's own strings and drums under a state. From
+8 to 26 s the momentary level never falls below -16.3 LUFS.
 
 ## How the blows land
 
@@ -80,7 +88,7 @@ reviewer.
 | B4   | first frame is a full, bright cover        | pass, machine |
 | B5   | no black, white or flat frame              | pass, machine |
 | B6   | nothing frozen; shots 0.4 to 4.2 s         | pass, machine |
-| B7   | hero faces the lens; one shot from behind  | pass          |
+| B7   | hero faces the lens or is side-on          | pass          |
 | B8   | no sliding feet                            | pass          |
 | B9   | grounded, armed, no clipping               | pass, nit 1   |
 | B10  | one subject, one action, at a glance       | pass, nit 2   |
@@ -108,7 +116,8 @@ reviewer.
 Nits left in:
 
 1. The strider's muzzle brushes the hero's arm at the first cut, 14.7 s.
-2. The rider on the Singer (10.0 s) is small between its back plates.
+2. The hero is small beside the Singer he rides (9.5 s).
 3. The mountain's head is out of frame while its fist lands (21.5 s).
 4. Half of the bones (3.5 s) lie in a dune's shadow.
-5. The scimitar's two cuts (14.7 and 15.25 s) fall on half beats.
+5. The scimitar's two cuts (14.7 and 15.25 s) and the Finbacks' burst
+   (16.75 s) fall on half beats.
