@@ -1,9 +1,9 @@
 {
-  "about": "The sound-design layer under the trailer-30 score (polish.mjs), in seconds on the trailer's clock; one beat is 0.5 s (120 bpm). A boom on frame 0 and on each act change (8 s the Singer, 20 s the mountain), a riser into each, whooshes ending on the cuts, hits on the big impacts (the bolts, the lancer down, the Finback, the strider, the spear, the Cantor, the fist, the Singer before the mountain), the sting under the card at 26 s.",
+  "about": "The sound-design layer under the trailer-30 score (polish.mjs), in seconds on the trailer's clock; one beat is 0.5 s (120 bpm). A boom on frame 0 and on each act change (8 s the Singer, 20 s the mountain), a riser into each, whooshes ending on the cuts, hits on the big impacts (the bolts, the lancer down, the Finback, the strider, the spear, the Cantor, the fist, the Singer before the mountain, its jaws over the hero), the sting under the card at 26 s.",
   "booms": [[0, 0.9], [8, 1.0], [20, 1.0]],
   "risers": [[8, 1.6], [20, 1.4], [26, 1.0]],
-  "whooshes": [2, 3.5, 5, 6.5, 10, 11, 12, 13.5, 14.5, 15.5, 16.5, 17.5, 18.5, 21.5, 23, 24.5],
-  "hits": [[7, 0.8], [15.25, 0.6], [16, 0.8], [17, 0.8], [18, 1.0], [19, 0.6], [19.5, 0.8], [22, 1.0], [23.5, 0.8], [25, 0.9]],
+  "whooshes": [2, 3.5, 5, 6.5, 9.5, 11, 12, 13.5, 14.5, 15.5, 16.5, 17.5, 18.5, 21.5, 23, 24.5],
+  "hits": [[7, 0.8], [15.25, 0.6], [16, 0.8], [16.75, 0.8], [18, 1.0], [19, 0.6], [19.5, 0.8], [22, 1.0], [23.5, 0.8], [25.5, 0.9]],
   "sting": 26,
-  "levels": [[0, -1.5], [7.5, -1.5], [8, 0], [16, 0], [16.8, 2.5], [19.3, 2.5], [20, 0.5], [30, 0.5]]
+  "levels": [[0, -1.5], [7.5, -1.5], [8, 0], [17, 0], [17.4, 1.5], [18.9, 1.5], [19.4, 0], [30, 0]]
 }

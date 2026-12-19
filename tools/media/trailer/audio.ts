@@ -28,9 +28,22 @@ const SR = 48000;
 const LEAD = 0.06;
 
 interface Cue { at: number; sfx: string; gain?: number; pm?: number }
-/** a score state from beat `at`; `bpm` re-times its arrangement, so its bars sit on the edit's grid */
-interface Music { at: number; state: string; bpm?: number }
+/**
+ * a score state from beat `at`; `bpm` re-times its arrangement, so its bars sit on the edit's grid; `bed` lays a
+ * low pulse under it on every beat (the fight music leaves open ground between its blows, which in a cut reads as
+ * the sound dropping out)
+ */
+interface Music { at: number; state: string; bpm?: number; bed?: boolean }
 interface Edit { beats: number; bpm?: number; music: Music[]; cues: Cue[] }
+
+/** the parts of the score's bar and arrangement this page plays on */
+interface Bar { i: number; hit(drum: string, beat: number, vel: number): void; n(inst: string, beat: number, midi: number, len: number, vel: number): void }
+interface Arrangement { bpm: number; bar(b: Bar): void }
+/** the bed: a drum on every beat, the low strings in eighths under it, on the score's own tonic */
+const pulse = (b: Bar): void => {
+  for (let k = 0; k < 8; k++) b.n('str', k / 2, b.i % 4 === 3 && k > 5 ? 39 : 38, 0.48, k % 2 ? 0.36 : 0.5);
+  for (let k = 0; k < 4; k++) { b.hit('taiko', k, k ? 0.3 : 0.42); b.hit('tek', k + 0.5, 0.16); }
+};
 
 /** what the game's audio code must offer the renderer */
 interface Sound {
@@ -81,11 +94,22 @@ function buildSound(ctx: OfflineAudioContext): Sound {
   try { eng.unlock(); } finally { Object.assign(w, saved); }
   eng.volumes = { master: 0.95, music: 0.8, sfx: 0.7 };
   eng.applyVolumes();
-  const score = (eng as unknown as { score: { tick(): void; arrangementFor(state: string): object } }).score;
+  const score = (eng as unknown as { score: { tick(): void; arrangementFor(state: string): Arrangement } }).score;
   // an edit may pin a state's tempo to its cut grid: this page's score only
-  const tempo: Record<string, number> = {};
+  const tempo: Record<string, number> = {}, beds = new Set<string>();
   const arrangementFor = score.arrangementFor.bind(score);
-  score.arrangementFor = (state) => (tempo[state] ? { ...arrangementFor(state), bpm: tempo[state] } : arrangementFor(state));
+  score.arrangementFor = (state) => {
+    const arr = arrangementFor(state);
+    if (!tempo[state] && !beds.has(state)) return arr;
+    const bar = arr.bar;
+    return {
+      ...arr, ...(tempo[state] ? { bpm: tempo[state] } : {}),
+      ...(beds.has(state) ? { bar(b: Bar) { bar.call(arr, b); pulse(b); } } : {}),
+    };
+  };
+  // in play an effect pulls the score down to let it speak (to a third, for a bell); under a cut it only leans on it
+  const duck = eng.duckMusic.bind(eng);
+  eng.duckMusic = (amount, hold = 0.15) => duck(Math.min(amount, 0.3), Math.min(hold, 0.15));
   return {
     cue(name, when, o) {
       if (!(name in SFX)) return false;
@@ -96,6 +120,7 @@ function buildSound(ctx: OfflineAudioContext): Sound {
     music(m, until) {
       t = ctx.currentTime;
       if (m.bpm) tempo[m.state] = m.bpm;
+      if (m.bed) beds.add(m.state);
       eng.setMusic(m.state as MusicState, 0.8);
       for (; t < until; t += 0.05) score.tick();
     },

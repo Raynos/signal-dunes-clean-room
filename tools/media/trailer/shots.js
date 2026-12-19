@@ -299,6 +299,11 @@
   /** the heading of the hero's velocity, or their facing when still */
   const heading = (A) => { const v = A.g.motor.vel; return Math.hypot(v.x, v.z) > 1 ? Math.atan2(-v.x, -v.z) : A.g.motor.yaw; };
 
+  /** sand thrown up at (x, z), on the ground there */
+  const sand = (A, x, z, scale, kind = 'sand_burst') => A.g.events.emit('fx:spawn', { kind, x, y: hy(A, x, z), z, yaw: 0, scale });
+  /** the Singer's jaws held open (0 to 1) while it is staged */
+  const jaws = (A, k = 0.85) => { const Sg = A.g.singer; every(() => { Sg.mouthOpen = k; }); };
+
   /** the hero up on the Singer, called to (x, z), hooked and ridden */
   const mountSinger = async (M, A, x, z) => {
     const Sg = A.g.singer; Sg.rideable = true;
@@ -323,10 +328,10 @@
       orbit(M, A, [-10, 0, 12], 96, 66, 2.75, 1.95, 50, 30, 3.5, 48, [-12, -2, 12]);
       await M.secs(0.2);
     } }),
-    S({ name: 't30-market', hour: 'dusk', dur: 3, async setup(M, A) {
-      // Lastwater's market at dusk: lanterns, awnings, palms and the Well-Pool; a low dolly through it
+    S({ name: 't30-market', hour: 'golden', dur: 3, async setup(M, A) {
+      // Lastwater's market street: the fruit and cloth stalls, lanterns and bunting, the traders about; a low dolly up it
       A.story('main_07_hollow_banner'); A.clear(); A.place(30, 60, 0);
-      move(M, A, [-3.4, 2.6, 24.4], [-7.4, 3.2, 19.4], [-19, 3.9, 4], [-20, 4.1, 4], 3, 54, true);
+      move(M, A, [-5.2, 2.0, 46.2], [-6.4, 1.8, 41.6], [-9.6, 2.3, 33], [-10.2, 2.2, 31], 3, 58, true);
       await M.secs(1);
     } }),
     S({ name: 't30-glass', hour: 'dusk', weather: 'lightning', dur: 3.5, async setup(M, A) {
@@ -358,19 +363,41 @@
       await M.secs(1);
       heroCam(M, A, { follow: true, followYaw: true, ky: 0.05, az: [-1.25, -0.7], d: [52, 34], flatH: [4, 7], lookUp: [4, 8], secs: 4.5, fov: 52, k: 0.3 });
       await M.secs(0.1);
-    }, async action(M, A) { await M.secs(0.3); A.g.singer.rideBreachT = 0; },
+    }, async action(M, A) {
+      await M.secs(0.3); const Sg = A.g.singer; Sg.rideBreachT = 0;
+      // the sand it breaks out of, thrown up under its throat as the head lifts
+      for (let i = 0; i < 12; i++) {
+        const p = Sg.headPos, [fx, fz] = fwd(A.g.motor.yaw), [rx, rz] = rgt(A.g.motor.yaw), s = i % 2 ? 1 : -1;
+        sand(A, p.x - fx * 2 + rx * 3.5 * s, p.z - fz * 2 + rz * 3.5 * s, 4.5); await M.frames(8);
+      }
+    },
     async after(M, A) { A.stick(null); } }),
     S({ name: 't30-ride', hour: 'golden', dur: 4, async setup(M, A) {
-      // on the Singer's back at the surge, the Caller braced between its plates; a close flank, the head cutting the sand ahead
+      // on the Singer's back at the surge: the lens off its jaws at the front quarter, the hero up on the crest
+      // against the sky, the body streaming back down the dunes, the sand thrown off its flanks
       A.story('main_05_undertow:ride'); A.clear(); A.g.cheat.mounts(); A.god(true);
       await mountSinger(M, A, -150, 60);
-      const Sg = A.g.singer;
-      every(() => { Sg.rideBreachT = 99; });
-      run(A, A.g.motor.yaw); A.hold('dash', true);
-      await M.secs(2);
-      heroCam(M, A, { follow: true, followYaw: true, ky: 0.08, az: [-2.15, -2.0], d: [9, 7.8], h: [5.6, 5], lookUp: 0.9, ahead: 2.6, secs: 4.5, fov: 55, k: 0.6 });
+      const Sg = A.g.singer, ride = Sg.riderUpdate.bind(Sg);
+      // the hero stands a little prouder of the plates than in play, where the lens is behind and over them
+      Sg.riderUpdate = (dt) => { ride(dt); if (Sg.mode === 'riding') A.g.motor.pos.y += 1.1; };
+      every(() => { Sg.rideBreachT = 99; Sg.stamina = 1; });
+      // ridden to the same stretch on every take, whichever way it was mounted: down past the Lantern's rock
+      const m = A.g.motor, way = [-66, -32];
+      every(() => { A.g.cam.yaw = A.face(m.pos.x, m.pos.z, way[0], way[1]); });
+      A.stick({ x: 0, y: 1 }); A.hold('dash', true); jaws(A);
+      for (let i = 0; i < 200 && Math.hypot(m.pos.x - way[0], m.pos.z - way[1]) > 9; i++) await M.frames(6);
+      way[0] = 4; way[1] = -134;
+      await M.secs(2.4);
+      let n = 0;
+      every(() => {
+        if (n++ % 4) return;
+        const p = Sg.headPos, [fx, fz] = fwd(m.yaw), [rx, rz] = rgt(m.yaw), s = n % 8 < 4 ? 1 : -1;
+        sand(A, p.x - fx * 15 + rx * 5 * s, p.z - fz * 15 + rz * 5 * s, 1.5);
+      });
+      heroCam(M, A, { follow: true, followYaw: true, ky: 0.2, az: [-0.46, -0.36], d: [19.5, 17.5], h: [1.4, 1.8], minUp: 1, lookUp: -0.6, ahead: 4.2, secs: 3, fov: 50, k: 0.9 });
+      T.note('ride ' + [A.g.motor.pos.x, A.g.motor.pos.z, A.g.motor.yaw].map((v) => v.toFixed(1)).join(' '));
       await M.secs(0.2);
-    }, async after(M, A) { A.hold('dash', false); A.stick(null); } }),
+    }, async after(M, A) { A.hold('dash', false); A.stick(null); delete A.g.singer.riderUpdate; } }),
     S({ name: 't30-camel', hour: 'golden', dur: 4, async setup(M, A) {
       // Patience at the gallop past a caravan on the road; the lens ahead, the hero riding at it
       A.story('main_04_bones'); A.g.cheat.mounts(); A.god(true);
@@ -436,27 +463,33 @@
       const g = A.g, e = c.e; await M.frames(10);
       T.note('rider at ' + Math.hypot(e.pos.x - g.motor.pos.x, e.pos.z - g.motor.pos.z).toFixed(1));
       try { g.combat.startPull(e); } catch (err) { T.note('pull: ' + err); }
+      // the sand comes up under the camel a moment before he lands in it
+      await M.frames(8); sand(A, e.pos.x, e.pos.z, 0.9);
     } }),
     S({ name: 't30-sweep', hour: 'golden', dur: 3, async setup(M, A) {
-      // the spear's Dune Sweep through Hollow Banner raiders under the Hull's ribs; the lens at the front quarter
+      // the hero runs in on two Hollow Banner raiders under the Hull's ribs and the spear's Dune Sweep takes both
       A.story('main_07_hollow_banner'); A.level(12, false); arm(A, 'spear_partisan');
-      const f = fight(A, -72, -94, -52, -112, [['raider_duelist', 1.75, -0.35, { level: 11 }], ['raider', 1.25, 1.35, { level: 11 }]]);
+      const b = 4.2, f = fight(A, -72 - 0.743 * b, -94 + 0.669 * b, -52, -112, [['raider_duelist', 1.75 + b, -0.35, { level: 11 }], ['raider', 1.25 + b, 1.35, { level: 11 }]]);
       tough(f.foes); stand(A, f.foes); contact(A, f.foes, { stop: 2 });
-      heroCam(M, A, { yaw: f.yaw, follow: true, k: 0.05, az: [-1.25, -1.1], d: [5.8, 5.2], h: 1.2, ahead: 0.9, lookUp: 1.1, secs: 3.5, fov: 55 });
+      heroCam(M, A, { yaw: f.yaw, az: [-1.25, -1.1], d: [5.8, 5.2], h: 1.2, ahead: b + 0.9, lookUp: 1.1, secs: 2.5, fov: 55 });
       await M.secs(0.3);
-    }, async action(M, A) { await M.secs(0.4); await A.tap('skill1', M); await M.secs(0.9); } }),
+    }, async action(M, A) {
+      const m = A.g.motor; A.g.cam.yaw = m.yaw;
+      A.stick({ x: 0, y: 1 }); await M.frames(32); A.stick(null);
+      await A.tap('skill1', M); await M.secs(0.9);
+    }, async after(M, A) { A.stick(null); } }),
     S({ name: 't30-finback', herd: false, hour: 'dawn', dur: 4, async setup(M, A, T2, c) {
-      // Finbacks burst out of the sand at the hero; the lens at the front quarter
+      // a Finback bursts out of the sand at the hero, who leaps it; the lens at the front quarter, toward the mesas
       A.story('main_04_bones'); A.level(10, false); arm(A, 'daggers_kris');
       const f = fight(A, -100, -20, -120, -40, [['burrower', 8, -1.5, { level: 9 }], ['burrower', 9, 2, { level: 9 }]]);
       tough(f.foes); c.foes = f.foes;
-      heroCam(M, A, { yaw: f.yaw, follow: true, k: 0.05, az: [0.75, 0.6], d: [6.4, 5.8], h: 1.1, ahead: 1.6, lookUp: 1.6, secs: 4.5, fov: 55 });
+      heroCam(M, A, { yaw: f.yaw, follow: true, k: 0.05, az: [-0.8, -0.65], d: [6.2, 5.4], h: 1.0, ahead: 1.6, lookUp: 1.6, secs: 3, fov: 55 });
       await hits(M, A, 1, 16);
     }, async action(M, A, T2, c) {
-      const p = A.g.motor.pos, f0 = H.frame;
-      for (let i = 0; i < 150 && !c.foes.some((e) => Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 5.6); i++) await M.frames(1);
+      const m = A.g.motor, f0 = H.frame;
+      for (let i = 0; i < 150 && !c.foes.some((e) => Math.hypot(e.pos.x - m.pos.x, e.pos.z - m.pos.z) < 5.6); i++) await M.frames(1);
       T.note('in reach ' + (H.frame - f0) / 2); await A.tap('jump', M);
-    } }),
+    }, async after(M, A) { A.stick(null); } }),
     S({ name: 't30-cantor', dur: 3, async setup(M, A) {
       // the Cantor in his chamber of carved singers; his hymn ring rolling out, the hero's blade at him
       A.story('main_08_undercroft:heart'); A.level(12, false); A.clear(); A.god(true);
@@ -518,18 +551,21 @@
     }, async action(M, A) { A.g.singer.t30 = true; A.g.singer.rideBreachT = 0; },
     async after(M, A) { A.g.singer.t30 = false; A.stick(null); } }),
     S({ name: 't30-hero', herd: false, hour: 'golden', dur: 4, async setup(M, A) {
-      // the Caller, arms thrown wide in the Signal Burst, the Singer arcing out of the sand behind; the lens low at the front
+      // the Caller, feet set and scimitar drawn back, and the Singer rearing out of the sand behind to hang over them,
+      // jaws open; the lens at knee height, pushing in. The heavy cut comes round as the jaws come down
       A.story('main_05_undertow:ride'); A.clear(); A.level(10, false); A.god(true); arm(A, 'scimitar_tulwar');
-      A.g.cheat.spires(); A.g.rpg.unlockUltimate();
-      const x = -150, z = 50, yaw = Math.PI / 2 - 0.2, [fx, fz] = fwd(yaw), Sg = A.g.singer;
-      A.place(x, z, yaw); face(A, yaw);
-      const bx = x - fx * 40, bz = z - fz * 40, sx = bx - fz * 15, sz = bz + fx * 15;
-      Sg.breachNear(bx, bz, 60); Sg.placeHead(sx, sz, A.face(sx, sz, bx, bz), true); await M.frames(1);
-      Sg.startBreach(18, false); Sg.scriptBreached = true;
-      await M.frames(45);
-      T.note('singer ' + Sg.mode + ' ' + [Sg.headPos.x, Sg.headPos.y, Sg.headPos.z].map((v) => v.toFixed(0)).join(' '));
-      heroCam(M, A, { yaw, az: [0.3, 0.12], d: [4.6, 3.5], h: 0.6, minUp: 0.45, lookUp: [1.7, 1.75], secs: 3.2, fov: 58 });
-      await M.secs(0.1);
-    }, async action(M, A) { await M.secs(0.25); await A.tap('skill3', M); } }),
+      const x = -150, z = 50, yaw = Math.PI / 2 - 0.2, [fx, fz] = fwd(yaw), [rx, rz] = rgt(yaw), Sg = A.g.singer;
+      A.place(x, z, yaw); face(A, yaw); jaws(A);
+      await A.tap('attack', M); await M.secs(1.2); // the blade out of its sheath
+      const bx = x - fx * 24 + rx * 10, bz = z - fz * 24 + rz * 10, sx = bx - fx * 26, sz = bz - fz * 26;
+      Sg.breachNear(bx, bz, 60); Sg.placeHead(sx, sz, A.face(sx, sz, x + rx * 3, z + rz * 3), true); await M.frames(1);
+      Sg.startBreach(14, false); Sg.scriptBreached = true;
+      await M.frames(150);
+      const y = hy(A, x, z);
+      heroCam(M, A, { yaw, az: [0.3, 0.2], d: [5.8, 4.5], h: 0.3, minUp: 0.4, lookUp: [3.3, 3.05], secs: 2.6, fov: 70 });
+      await M.frames(6);
+      T.note('singer ' + Sg.mode + ' ' + [Sg.headPos.x - x, Sg.headPos.y - y, Sg.headPos.z - z].map((v) => v.toFixed(0)).join(' '));
+    }, async action(M, A) { await M.frames(14); A.hold('attack', true); await M.secs(1.4); A.hold('attack', false); },
+    async after(M, A) { A.hold('attack', false); } }),
   );
 })();

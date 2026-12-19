@@ -147,6 +147,8 @@ window.MEDIA_ADAPTER = {
   clean(on = true) {
     this._clean = on;
     if (on) for (const t of this.g.fx.tgs) { t.on = false; t.mesh.visible = false; }
+    // the light columns over lit resonators read as waypoint markers
+    this.g.scene.traverse((o) => { if (/column of sound$/.test(o.name)) o.material.visible = !on; });
   },
 
   /** p portrait touch, l landscape touch, d desktop mouse: the UI picks its layout from the device and the window */

@@ -103,15 +103,18 @@ page-side, and neither changes play:
   85%, and tops it up each frame; the death stills turn it off.
 - Clean world (`A.clean(true)`, used by the polished 30 s trailer's
   `t30-` shots): `tools/media/adapter.js` wraps the effects object so
-  ground warnings, dive marks, the Cantor's floor marks and the
-  mountain's route guides are not drawn, and hit-stop and slow motion
-  do not stretch a take. `A.clean(false)` puts them back. Play is
+  ground warnings, dive marks, the Cantor's floor marks, the
+  mountain's route guides and the light columns over lit resonators
+  are not drawn, and hit-stop and slow motion do not stretch a take. `A.clean(false)` puts them back. Play is
   unchanged: only what is drawn.
 - Offline music: `tools/media/trailer/audio.ts` builds the game's own
   `AudioEngine` against an offline audio context whose clock it winds
   by hand, renders the instrument and effect buffers on the spot
   instead of in the worker, and ticks the score itself, so the
-  trailer's sound is the game's real score and effects.
+  trailer's sound is the game's real score and effects. For the 30 s
+  trailer it also eases how far an effect pulls the music down, and
+  lays a low pulse (the score's own strings and drums) under the fight
+  music, whose open bars read as drop-outs in a cut.
 
 ## How it was shot
 
