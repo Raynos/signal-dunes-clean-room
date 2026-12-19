@@ -1,6 +1,7 @@
 # The polished 30 s trailer
 
 `signal-dunes-trailer-30s.mp4`: landscape, 1920x1080, 30 fps, 30 s.
+What ships beside it, and how to remake it, is in [README.md](README.md).
 Shots are the `t30-` scenes in `tools/media/trailer/shots.js`, the edit
 is `trailer-30` in `cuts.json`, and the sound-design layer is
 `design-30.json`. Shot from a build of commit `659ecb4`, 2026-12-18.

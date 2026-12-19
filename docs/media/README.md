@@ -47,11 +47,12 @@ the day, the caption names the mood instead.
 | [combat/](combat/README.md)     | Weapons, skills, enemies, bosses      |
 | [features/](features/README.md) | One showcase per system               |
 | [clips/](clips/README.md)       | Gameplay videos, 10 s or less         |
-| [trailer/](trailer/README.md)   | Two trailers, landscape and portrait  |
+| [trailer/](trailer/README.md)   | The 30 s trailer, with sound          |
 
 In all: 153 stills (zone 52, golden 25, HUD 25, combat 29, features
 22), each shot in portrait, landscape and desktop, so 459 takes; 16
-clips with their posters and 4 trailers; about 110 MB.
+clips with their posters, and one trailer in three files (the master, a
+web copy and a silent loop); about 143 MB.
 
 ## What is not here yet
 
@@ -59,8 +60,8 @@ clips with their posters and 4 trailers; about 110 MB.
   forces a strike on the Glass Spire (`Weather.strike` in
   `src/worldlogic/weather.ts`) and the bolt reads, and the landscape
   take of features/glassfall has one too. The clip was dropped before
-  the strikes read and was not tried again in this re-shoot; the
-  trailer keeps a caravan in that slot.
+  the strikes read and was not tried again in this re-shoot. The
+  trailer does show it: two bolts at the spire, 6.5 s in.
 - The whip pulling a rider off a camel (the clip whip-pull). Three
   stagings were tried at V2: the Banner Lancer either charged past
   the hero or wandered off up the road before the lash reached it, so
@@ -79,7 +80,7 @@ clips with their posters and 4 trailers; about 110 MB.
   run on wall-clock timers and would race in stepped clips, so nothing
   here uses them; every move is driven frame by frame from the media
   adapter.
-- Sound in the clips: clips are silent by spec. The trailers carry the
+- Sound in the clips: clips are silent by spec. The trailer carries the
   game's own score and effects, rendered offline.
 
 ## Single-view shots
@@ -101,26 +102,26 @@ page-side, and neither changes play:
 - God mode: `tools/media/adapter.js` wraps the hero's damage so a blow
   still lands (numbers, flinch, red edge) but health never falls below
   85%, and tops it up each frame; the death stills turn it off.
-- Clean world (`A.clean(true)`, used by the polished 30 s trailer's
-  `t30-` shots): `tools/media/adapter.js` wraps the effects object so
-  ground warnings, dive marks, the Cantor's floor marks, the
-  mountain's route guides and the light columns over lit resonators
-  are not drawn, and hit-stop and slow motion do not stretch a take. `A.clean(false)` puts them back. Play is
-  unchanged: only what is drawn.
+- Clean world (`A.clean(true)`, used by the trailer's shots):
+  `tools/media/adapter.js` wraps the effects object so ground warnings,
+  dive marks, the Cantor's floor marks, the mountain's route guides and
+  the light columns over lit resonators are not drawn, and hit-stop and
+  slow motion do not stretch a take. `A.clean(false)` puts them back.
+  Play is unchanged: only what is drawn.
 - Offline music: `tools/media/trailer/audio.ts` builds the game's own
-  `AudioEngine` against an offline audio context whose clock it winds
-  by hand, renders the instrument and effect buffers on the spot
-  instead of in the worker, and ticks the score itself, so the
-  trailer's sound is the game's real score and effects. For the 30 s
-  trailer it also eases how far an effect pulls the music down, and
-  lays a low pulse (the score's own strings and drums) under the fight
-  music, whose open bars read as drop-outs in a cut.
+  `AudioEngine` against an offline audio context whose clock it winds by
+  hand, renders the instrument and effect buffers on the spot instead of
+  in the worker, and ticks the score itself, so the trailer's sound is
+  the game's real score and effects. It also eases how far an effect
+  pulls the music down, and lays a low pulse (the score's own strings
+  and drums) under the fight music, whose open bars read as drop-outs in
+  a cut.
 
 ## How it was shot
 
-The stills, clips and trailers were all shot from the production
-build of commit `6c24d35` (the V2 remaster), served locally, on
-2026-12-15.
+The stills and clips were all shot from the production build of commit
+`6c24d35` (the V2 remaster), served locally, on 2026-12-15. The trailer
+was shot the same way from commit `659ecb4` on 2026-12-18.
 
 - **Stills** are shot three times, once per layout, each with that
   layout's own HUD: 402x874 portrait and 874x402 landscape (both
@@ -136,9 +137,10 @@ build of commit `6c24d35` (the V2 remaster), served locally, on
   audio). CSS animations are paused with the game between frames; the
   game's frame time is the page's clock, and the HUD's toast timers
   are moved onto it.
-- **Trailers** are recorded the same way at 1920x1080 and 1080x1920
-  with the HUD off, cut on a 120 bpm grid, and scored offline from the
-  game's own audio code (`tools/media/trailer/audio.ts`).
+- **The trailer** is recorded the same way at 1920x1080 with the HUD
+  off, cut on a 120 bpm grid, scored offline from the game's own audio
+  code (`tools/media/trailer/audio.ts`), and mastered over a layer of
+  booms, risers and hits (`tools/media/trailer/design-30.json`).
 - Every shot starts from a fresh save with `?media&fresh&q=2`, a
   seeded RNG. Most stage the scene directly: the
   main quest is stepped to the right chapter through the game's own
@@ -171,29 +173,31 @@ node tools/media/shoot.mjs --url http://127.0.0.1:5211 clips/
 # 3. captions: edit shots.js / clips.js after looking, then
 node tools/media/readme.mjs
 
-# 4. trailers: every shot in both aspects and the card, the sound
-#    (trailer/render.mjs in a browser of its own, on AUDIO_PORT), then
-#    the cut; 2 workers keep it at 3 browsers in all
+# 4. the trailer, all of it: records its 19 shots and the card, then the
+#    score, the cut, the sound design, the review, the web copy and loop
 AUDIO_PORT=5232 node tools/media/shoot.mjs --url http://127.0.0.1:5211 \
-  --workers 2 --frames "$TMPDIR/media-frames" trailer
+  --workers 2 trailer
+#    again from the same frames, after a change to the edit or the sound
+node tools/media/trailer/make.mjs --from "$TMPDIR/media-frames"
 
 # 5. check, then clean up
 node tools/media/check.mjs
 kill %1; rm -rf "$TMPDIR/media-build" "$TMPDIR/media-frames"
 ```
 
-`render.mjs` starts its own Vite server on `AUDIO_PORT` with a cache of
-its own (`node_modules/.vite-media-audio`); delete that folder after.
-The pool reopens each browser every 40 takes, so a long run does not
-stall in one browser.
+The trailer's files change only when its review passes; its strips are
+in `tmp/trailer-make/review`. Add `--out tmp/try` to step 4 to try it
+away from this folder. `render.mjs` starts its own Vite server on
+`AUDIO_PORT` with a cache of its own (`node_modules/.vite-media-audio`);
+delete that folder after. The pool reopens each browser every 40 takes,
+so a long run does not stall in one browser.
 
 Judge every picture before committing it: reject a black or loading
 frame, a clipped hero, debug overlays, or a frame that does not show
 what its caption says.
 
 Sizes: this folder is in git, so keep stills at their view's size
-(JPEG q80), clips under about 3 MB each, trailers under 15 MB, and the
-whole folder under 120 MB. The polished 30 s trailer is the one
-exception: it runs at about 11 Mbps so sand and dust never block, and
-`tools/media/floors.json` (`maxMBFor`) allows that file 45 MB, which
-takes the folder to about 150 MB until the older cuts go.
+(JPEG q80), clips under about 3 MB each, and the whole folder under
+160 MB. The trailer runs at about 11 Mbps so sand and dust never block.
+`tools/media/floors.json` (`trailers.files`) caps the master at 45 MB,
+the web copy at 24 MB and the loop at 8 MB.
