@@ -107,7 +107,7 @@
         { "shot": "t30-breach", "in": 12, "beats": 3 },
         { "shot": "t30-ride", "in": 6, "beats": 3 },
         { "shot": "t30-camel", "in": 52, "beats": 2 },
-        { "shot": "t30-slide", "in": 22, "beats": 3 },
+        { "shot": "t30-slide", "in": 14, "beats": 3 },
         { "shot": "t30-grapple", "in": 8, "beats": 2 },
         { "shot": "t30-dervish", "in": 3, "beats": 2 },
         { "shot": "t30-unseat", "in": 0, "beats": 2 },

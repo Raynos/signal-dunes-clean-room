@@ -488,7 +488,7 @@
     }, async action(M, A, T2, c) {
       const m = A.g.motor, f0 = H.frame;
       for (let i = 0; i < 150 && !c.foes.some((e) => Math.hypot(e.pos.x - m.pos.x, e.pos.z - m.pos.z) < 5.6); i++) await M.frames(1);
-      T.note('in reach ' + (H.frame - f0) / 2); await A.tap('jump', M);
+      T.note('in reach ' + (H.frame - f0) / 2); await M.frames(10); await A.tap('jump', M); // in the air as they pass under
     }, async after(M, A) { A.stick(null); } }),
     S({ name: 't30-cantor', dur: 3, async setup(M, A) {
       // the Cantor in his chamber of carved singers; his hymn ring rolling out, the hero's blade at him
