@@ -301,6 +301,28 @@
 
   /** sand thrown up at (x, z), on the ground there */
   const sand = (A, x, z, scale, kind = 'sand_burst') => A.g.events.emit('fx:spawn', { kind, x, y: hy(A, x, z), z, yaw: 0, scale });
+  /**
+   * A slide that stays on the sand: the rig stands its rider upright at one point of the ground, so on a steep face
+   * one boot hangs and the other sinks, and a tick off the ground stands them up. Here the body leans to the slope
+   * under both boots and the surf pose holds for as long as the shot runs.
+   */
+  const surf = (A) => {
+    const g = A.g, rig = g.playerRig, m = g.motor, anim = rig.anim, up = new g.THREE.Vector3(0, 1, 0), n = new g.THREE.Vector3(), q = new g.THREE.Quaternion(), yaw = new g.THREE.Quaternion();
+    let soft = null, keep = [1, 0, 0], ys = null, v = 0, last = 0; // ys: the height, eased over a crease in the sand
+    anim.update = (dt, d) => {
+      const { x, z } = m.pos, r = 0.45;
+      n.set(hy(A, x - r, z) - hy(A, x + r, z), 2 * r, hy(A, x, z - r) - hy(A, x, z + r)).normalize();
+      soft = soft ? soft.lerp(n, 0.2).normalize() : n.clone();
+      const y0 = hy(A, x, z);
+      if (ys === null) { ys = y0; v = m.vel.y * dt; } else { v += (y0 - last - v) * 0.15; ys = y0 + Math.max(0, Math.min((ys + v - y0) * 0.82, 0.07)); }
+      last = y0;
+      const y = ys;
+      if (m.pos.y - y < 0.6) { d.mode = 'slide'; d.land = 0; if (m.state === 'slide') keep = [d.tuck, d.slope, d.carve]; else [d.tuck, d.slope, d.carve] = keep; rig.group.position.y = y; }
+      rig.group.quaternion.setFromUnitVectors(up, soft).multiply(yaw.setFromAxisAngle(up, m.yaw));
+      Object.getPrototypeOf(anim).update.call(anim, dt, d);
+    };
+    return () => { delete anim.update; };
+  };
   /** the Singer's jaws held open (0 to 1) while it is staged */
   const jaws = (A, k = 0.85) => { const Sg = A.g.singer; every(() => { Sg.mouthOpen = k; }); };
 
@@ -378,14 +400,14 @@
       A.story('main_05_undertow:ride'); A.clear(); A.g.cheat.mounts(); A.god(true);
       await mountSinger(M, A, -150, 60);
       const Sg = A.g.singer, ride = Sg.riderUpdate.bind(Sg);
-      // the hero stands a little prouder of the plates than in play, where the lens is behind and over them
-      Sg.riderUpdate = (dt) => { ride(dt); if (Sg.mode === 'riding') A.g.motor.pos.y += 1.1; };
+      // the boots on the plate, not in it
+      Sg.riderUpdate = (dt) => { ride(dt); if (Sg.mode === 'riding') A.g.motor.pos.y += 0.06; };
       every(() => { Sg.rideBreachT = 99; Sg.stamina = 1; });
       // ridden to the same stretch on every take, whichever way it was mounted: down past the Lantern's rock
       const m = A.g.motor, way = [-66, -32];
       every(() => { A.g.cam.yaw = A.face(m.pos.x, m.pos.z, way[0], way[1]); });
       A.stick({ x: 0, y: 1 }); A.hold('dash', true); jaws(A);
-      for (let i = 0; i < 200 && Math.hypot(m.pos.x - way[0], m.pos.z - way[1]) > 9; i++) await M.frames(6);
+      for (let i = 0; i < 500 && Math.hypot(m.pos.x - way[0], m.pos.z - way[1]) > 9; i++) await M.frames(6);
       way[0] = 4; way[1] = -134;
       await M.secs(2.4);
       let n = 0;
@@ -394,7 +416,7 @@
         const p = Sg.headPos, [fx, fz] = fwd(m.yaw), [rx, rz] = rgt(m.yaw), s = n % 8 < 4 ? 1 : -1;
         sand(A, p.x - fx * 15 + rx * 5 * s, p.z - fz * 15 + rz * 5 * s, 1.5);
       });
-      heroCam(M, A, { follow: true, followYaw: true, ky: 0.2, az: [-0.46, -0.36], d: [19.5, 17.5], h: [1.4, 1.8], minUp: 1, lookUp: -0.6, ahead: 4.2, secs: 3, fov: 50, k: 0.9 });
+      heroCam(M, A, { follow: true, followYaw: true, ky: 0.2, az: [-0.42, -0.36], d: [15.2, 13.6], h: [2.7, 2.9], minUp: 1, lookUp: 0.1, ahead: 1.7, secs: 3, fov: 31, k: 0.9 });
       T.note('ride ' + [A.g.motor.pos.x, A.g.motor.pos.z, A.g.motor.yaw].map((v) => v.toFixed(1)).join(' '));
       await M.secs(0.2);
     }, async after(M, A) { A.hold('dash', false); A.stick(null); delete A.g.singer.riderUpdate; } }),
@@ -412,16 +434,16 @@
       watch(M, [lx, hy(A, lx, lz) + 1.6, lz], [lx + rx * 1.5, hy(A, lx, lz) + 2.0, lz + rz * 1.5], () => c.pos, 1.8, 4.5, 40, 0.25);
       await M.secs(0.1);
     }, async after(M, A) { A.hold('dash', false); A.stick(null); } }),
-    S({ name: 't30-slide', hour: 'golden', dur: 3.5, async setup(M, A) {
+    S({ name: 't30-slide', hour: 'golden', dur: 3.5, async setup(M, A, T2, c) {
       // down the Razor's slip face in a spray of sand; the lens ahead and to the side, the hero surfing at it
       A.story('main_04_bones'); A.clear();
       const yaw = -1.22;
       A.place(-166, 133, yaw);
       run(A, yaw); await M.frames(10); A.hold('slide', true);
-      await M.secs(0.7);
-      heroCam(M, A, { follow: true, followYaw: true, ofYaw: () => heading(A), ky: 0.1, yaw, az: [0.4, 0.5], d: [6.5, 6], h: 0.4, minUp: 0.9, lookUp: 1.1, secs: 4, fov: 52, k: 0.6 });
+      await M.secs(0.5); c.up = surf(A); await M.secs(0.2);
+      heroCam(M, A, { of: () => A.g.playerRig.group.position, follow: true, followYaw: true, ofYaw: () => heading(A), ky: 0.1, yaw, az: [0.4, 0.5], d: [6.5, 6], h: 0.4, minUp: 0.9, lookUp: 1.1, secs: 4, fov: 52, k: 0.6 });
       await M.secs(0.1);
-    }, async after(M, A) { A.hold('slide', false); A.stick(null); } }),
+    }, async after(M, A, T2, c) { if (c && c.up) c.up(); else delete A.g.playerRig.anim.update; A.hold('slide', false); A.stick(null); } }),
     S({ name: 't30-grapple', hour: 'golden', dur: 3, async setup(M, A, T2, c) {
       // the whip cracked at Farseer Rock's first stage, the hero hauled up the banded face; the lens by the face
       A.story('main_04_bones'); A.clear(); A.god(true);
@@ -446,7 +468,7 @@
     S({ name: 't30-dervish', herd: false, hour: 'golden', dur: 3, async setup(M, A) {
       // the scimitar's combo cutting into a horned strider, every cut held until the blade is in him; the lens side-on
       A.story('main_04_bones'); A.level(10, false); arm(A, 'scimitar_tulwar');
-      const f = fight(A, -58, -66, -58, -76, [['strider', 2.25, 0, { level: 9 }]]);
+      const f = fight(A, -58, -66, -58, -76, [['strider', 2.45, 0, { level: 9 }]]);
       tough(f.foes); stand(A, f.foes, true); contact(A, f.foes);
       heroCam(M, A, { yaw: f.yaw, follow: true, k: 0.05, az: [1.25, 1.1], d: [4.8, 4.2], h: 1.1, ahead: 0.8, lookUp: 1.1, secs: 3.5, fov: 52 });
       await M.secs(0.3);
@@ -462,10 +484,13 @@
     }, async action(M, A, T2, c) {
       const g = A.g, e = c.e; await M.frames(10);
       T.note('rider at ' + Math.hypot(e.pos.x - g.motor.pos.x, e.pos.z - g.motor.pos.z).toFixed(1));
+      // the game throws its sand up under the camel as he leaves the saddle; here it waits for him to land
+      const emit = g.events.emit; c.up = () => { g.events.emit = emit; };
+      g.events.emit = function (n, d) { if (n !== 'fx:spawn' || !/^sand/.test(d.kind)) return emit.apply(this, arguments); };
       try { g.combat.startPull(e); } catch (err) { T.note('pull: ' + err); }
-      // the sand comes up under the camel a moment before he lands in it
-      await M.frames(8); sand(A, e.pos.x, e.pos.z, 0.9);
-    } }),
+      // the sand comes up where he lands
+      await M.frames(31); c.up(); const p = A.g.motor.pos, q = 1.5 / Math.hypot(p.x - e.pos.x, p.z - e.pos.z); sand(A, e.pos.x + (p.x - e.pos.x) * q, e.pos.z + (p.z - e.pos.z) * q, 0.35);
+    }, async after(M, A, T2, c) { if (c && c.up) c.up(); } }),
     S({ name: 't30-sweep', hour: 'golden', dur: 3, async setup(M, A) {
       // the hero runs in on two Hollow Banner raiders under the Hull's ribs and the spear's Dune Sweep takes both
       A.story('main_07_hollow_banner'); A.level(12, false); arm(A, 'spear_partisan');
@@ -478,18 +503,29 @@
       A.stick({ x: 0, y: 1 }); await M.frames(32); A.stick(null);
       await A.tap('skill1', M); await M.secs(0.9);
     }, async after(M, A) { A.stick(null); } }),
-    S({ name: 't30-finback', herd: false, hour: 'dawn', dur: 4, async setup(M, A, T2, c) {
-      // a Finback bursts out of the sand at the hero, who leaps it; the lens at the front quarter, toward the mesas
+    S({ name: 't30-finback', herd: false, hour: 'dawn', dur: 3, async setup(M, A, T2, c) {
+      // a Finback tears up out of the sand and charges; the hero rolls out of its line, toward the lens, and it goes by behind
       A.story('main_04_bones'); A.level(10, false); arm(A, 'daggers_kris');
-      const f = fight(A, -100, -20, -120, -40, [['burrower', 8, -1.5, { level: 9 }], ['burrower', 9, 2, { level: 9 }]]);
-      tough(f.foes); c.foes = f.foes;
-      heroCam(M, A, { yaw: f.yaw, follow: true, k: 0.05, az: [-0.8, -0.65], d: [6.2, 5.4], h: 1.0, ahead: 1.6, lookUp: 1.6, secs: 3, fov: 55 });
+      const f = fight(A, -100, -20, -120, -40, [['burrower', 8, 0, { level: 9 }]]), side = c.side ?? -1;
+      tough(f.foes); c.e = f.foes[0]; c.side = side; c.yaw = f.yaw;
+      const [rx, rz] = rgt(f.yaw), cam = A.g.cam, m = A.g.motor;
+      every(() => { cam.yaw = f.yaw; if (c.e.atkPh === 2) c.e.buried = 0.12; });
       await hits(M, A, 1, 16);
+      await M.until(() => c.e.atkPh === 1 && c.e.atkLocked, 60 * 12);
+      // its line is set: a step to the lens side of it, so it goes past him and not through him
+      A.place(m.pos.x + rx * side * 0.9, m.pos.z + rz * side * 0.9, f.yaw);
+      heroCam(M, A, { yaw: f.yaw, follow: true, k: 0.03, az: [side * 1.05, side * 0.95], d: [7.4, 7], h: 1.1, minUp: 0.7, ahead: [2.2, -0.4], lookUp: 0.9, secs: 1.3, fov: 50 });
+      // it comes up out of the sand beside where he stood, its burst small enough to see it through
+      const w = c.e.bs.charge, emit = A.g.events.emit; w.length = 9.2;
+      c.up = () => { A.g.events.emit = emit; };
+      A.g.events.emit = function (n, d) { if (n === 'fx:spawn' && d.kind === 'sand_burst') d.scale *= 0.6; return emit.apply(this, arguments); };
+      await M.until(() => c.e.atkPh === 2, 60 * 4);
     }, async action(M, A, T2, c) {
-      const m = A.g.motor, f0 = H.frame;
-      for (let i = 0; i < 150 && !c.foes.some((e) => Math.hypot(e.pos.x - m.pos.x, e.pos.z - m.pos.z) < 5.6); i++) await M.frames(1);
-      T.note('in reach ' + (H.frame - f0) / 2); await M.frames(10); await A.tap('jump', M); // in the air as they pass under
-    }, async after(M, A) { A.stick(null); } }),
+      const m = A.g.motor;
+      T.note('charge from ' + Math.hypot(c.e.pos.x - m.pos.x, c.e.pos.z - m.pos.z).toFixed(1));
+      await M.frames(11); A.stick({ x: c.side, y: 0 }); await M.frames(1); m.dodge();
+      await M.frames(22); A.stick({ x: c.side, y: -0.35 }); // up out of the roll and away
+    }, async after(M, A, T2, c) { if (c && c.up) c.up(); A.stick(null); } }),
     S({ name: 't30-cantor', dur: 3, async setup(M, A) {
       // the Cantor in his chamber of carved singers; his hymn ring rolling out, the hero's blade at him
       A.story('main_08_undercroft:heart'); A.level(12, false); A.clear(); A.god(true);
@@ -512,7 +548,9 @@
       const r = U.root;
       // the lens y: metres over the ground under it
       const g0 = hy(A, 30, -100), g1 = hy(A, 38, -106);
-      move(M, A, [30, g0 + 6, -100], [38, g1 + 9, -106], [r.x, r.y + 55, r.z], [r.x, r.y + 80, r.z], 4.5, 55);
+      // aimed a touch left of it, to keep a near rock out of the right edge
+      const ox = (r.z + 103) * 0.065, oz = -(r.x - 34) * 0.065;
+      move(M, A, [30, g0 + 6, -100], [38, g1 + 9, -106], [r.x + ox, r.y + 55, r.z + oz], [r.x + ox, r.y + 80, r.z + oz], 4.5, 55);
       U.wake();
       await M.secs(2.4);
     } }),
@@ -529,7 +567,7 @@
       const s = U.stompAt;
       A.place(s.x - 8.5, s.z + 8, yaw); T.note('stomp at ' + [s.x, s.z].map((v) => v.toFixed(0)).join(' '));
       run(A, yaw); A.hold('dash', true);
-      heroCam(M, A, { follow: true, k: 0.35, yaw, az: [-0.35, -0.25], d: [7, 6], h: 0.7, lookUp: [2.9, 3.2], secs: 4, fov: 62 });
+      heroCam(M, A, { follow: true, k: 0.35, yaw, az: [-0.35, -0.25], d: [6, 5.2], h: 0.5, lookUp: [3.9, 3.8], secs: 4, fov: 72 });
       await M.secs(0.4);
     }, async after(M, A) { A.hold('dash', false); A.stick(null); } }),
     S({ name: 't30-ram', hour: 'boss', dur: 4, async setup(M, A) {
@@ -560,12 +598,15 @@
       const bx = x - fx * 24 + rx * 10, bz = z - fz * 24 + rz * 10, sx = bx - fx * 26, sz = bz - fz * 26;
       Sg.breachNear(bx, bz, 60); Sg.placeHead(sx, sz, A.face(sx, sz, x + rx * 3, z + rz * 3), true); await M.frames(1);
       Sg.startBreach(14, false); Sg.scriptBreached = true;
-      await M.frames(150);
+      await M.frames(108); A.hold('attack', true); await M.frames(42);
+      // the cut done, the blade comes up and stays up
+      const cb = A.g.combat;
+      every(() => { if (cb.acting && cb.act.anim === 'scim_spin' && cb.act.t > 0.76) cb.act.t -= 0.0156; });
       const y = hy(A, x, z);
       heroCam(M, A, { yaw, az: [0.3, 0.2], d: [5.8, 4.5], h: 0.3, minUp: 0.4, lookUp: [3.3, 3.05], secs: 2.6, fov: 70 });
       await M.frames(6);
       T.note('singer ' + Sg.mode + ' ' + [Sg.headPos.x - x, Sg.headPos.y - y, Sg.headPos.z - z].map((v) => v.toFixed(0)).join(' '));
-    }, async action(M, A) { await M.frames(14); A.hold('attack', true); await M.secs(1.4); A.hold('attack', false); },
+    }, async action(M, A) { await M.frames(36); A.hold('attack', false); },
     async after(M, A) { A.hold('attack', false); } }),
   );
 })();
